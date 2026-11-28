@@ -5,7 +5,12 @@ Every listed button (a selected unit's or building's command bar, the General's 
 shortcut strip at the screen edge) gets a new
 120 x 96 picture in our own sheets (CCN_Cameos_NN.tga), named in our own
 MappedImage file, and Chaos's CommandButton.ini is copied with only those buttons' ButtonImage values changed.
-Chaos's own pictures are never touched. See docs/superpowers/specs/2026-11-20-cameo-names-design.md.
+See docs/superpowers/specs/2026-11-20-cameo-names-design.md.
+
+Since 2026-11-28 the pictures shown outside the command bar (the selected unit's portrait and upgrade pictures, build
+queues, units in a transport or bunker) are named too: zz_CCN_Redraw.ini defines Chaos's own picture names again,
+pointing at named cells on our sheets, only where every use agrees on one name and icon
+(docs/superpowers/specs/2026-11-28-cameo-names-panel-design.md). Chaos's files are still never written.
 """
 import collections
 import functools
@@ -296,9 +301,17 @@ def layout(keys):
     return out
 
 
-def mapped_images_ini(images):
+IMAGES_INI = "Data\\INI\\MappedImages\\TextureSize_512\\CCN_CameoNames.ini"
+# HandCreated is the last MappedImages folder the game reads (Image.cpp ImageCollection::load), files sorted by name
+# ignoring case; a picture defined again keeps the later fields (INIMappedImage.cpp). So these blocks win over Chaos's.
+REDRAW_INI = "Data\\INI\\MappedImages\\HandCreated\\zz_CCN_Redraw.ini"
+BUTTONS_TITLE = "; Chaos Cameo Names: button pictures with their name (generated, do not edit)"
+REDRAW_TITLE = "; Chaos Cameo Names: Chaos pictures redrawn with their name (generated, do not edit)"
+
+
+def mapped_images_ini(images, title=BUTTONS_TITLE):
     """MappedImage blocks for [(image name, sheet index, left, top)]."""
-    out = ["; Chaos Cameo Names: button pictures with their name (generated, do not edit)", ""]
+    out = [title, ""]
     for name, s, left, top in images:
         out += [f"MappedImage {name}", f"  Texture = {sheet_name(s)}", f"  TextureWidth = {SHEET}",
                 f"  TextureHeight = {SHEET}",
@@ -560,15 +573,35 @@ Redraw = collections.namedtuple("Redraw", "picture name kind md where")
 _REDRAW_USES = {("Object", "SelectPortrait"): "portrait", ("Object", "ButtonImage"): "unit",
                 ("Upgrade", "ButtonImage"): "upgrade"}
 _KNOWN_PICTURE_FIELDS = set(_REDRAW_USES) | {("CommandButton", "ButtonImage")}
+# fields that name other things which can share a picture's name: a 3D model (Chaos's Humm-Vee model AVBradvee), an
+# object (the button building "Warhog"), a cursor, a particle shader, a side. Any other field naming a picture counts
+# as a use, so a new kind of picture field in a Chaos update leaves pictures unnamed rather than wrongly named.
+_NOT_PICTURE_FIELDS = {("Object", "Model"), ("CommandButton", "Object"), ("CommandButton", "CursorName"),
+                       ("ParticleSystem", "Shader"), ("PlayerTemplate", "Side")}
 
 
 def _other_picture_uses(chaos):
     """Lower-case pictures named by any INI field outside the known picture fields (an Animation, a PlayerTemplate
     image ...): redrawing those could show a name where it does not belong."""
     MI = chaos.ini["MappedImage"]
+    skip = _KNOWN_PICTURE_FIELDS | _NOT_PICTURE_FIELDS
     return {tok.lower() for kind, blocks_ in chaos.ini.items() if kind != "MappedImage"
-            for b in blocks_.values() for k, v in _fields(b["lines"]) if (kind, k) not in _KNOWN_PICTURE_FIELDS
+            for b in blocks_.values() for k, v in _fields(b["lines"]) if (kind, k) not in skip
             for tok in v.split() if tok.lower() in MI}
+
+
+def _object_name(chaos, obj):
+    """An object's shown name; a build stub without one (Chaos's SupW_AmericaVehicleChinook: BuildVariations =
+    AmericaVehicleChinook) takes the name its variations agree on, since the factory makes one of those."""
+    OB = chaos.ini["Object"]
+
+    def own(o):
+        return _clean(chaos.strings.get((_first(OB, o, "DisplayName") or "").lower(), ""))
+    name = own(obj)
+    if not name:
+        names = {own(v) for v in (_first(OB, obj, "BuildVariations") or "").split()}
+        name = names.pop() if len(names) == 1 else ""
+    return name
 
 
 def collect_redraws(chaos, skipped=()):
@@ -593,7 +626,7 @@ def collect_redraws(chaos, skipped=()):
     for k in sorted(OB):
         if k not in built and not _first(OB, k, "CommandSet"):
             continue
-        name, kind = _clean(chaos.strings.get((_first(OB, k, "DisplayName") or "").lower(), "")), chaos.kind(k)
+        name, kind = _object_name(chaos, k), chaos.kind(k)
         add(_first(OB, k, "SelectPortrait"), name, kind, "portrait")
         add(_first(OB, k, "ButtonImage"), name, kind, "unit")
         upgrades |= {(_first(OB, k, f"UpgradeCameo{i}") or "").lower() for i in range(1, 6)}
@@ -629,26 +662,33 @@ PAINTERS = {"modern": paint, "classic": paint_classic, "tactical": paint_tactica
 
 
 def build_files(chaos, style="modern"):
-    """{archive path: bytes} for the add-on in the given look ("modern" or "classic"), and the entries/skipped lists.
-    Both looks give the same INI files; only the picture sheets differ."""
+    """({archive path: bytes}, entries, skipped, redraws, left) for the add-on in the given look ("modern", "classic"
+    or "tactical"). All looks give the same INI files; only the picture sheets differ. Button cells come first in a
+    fixed order (CCN_CameoNames.ini does not change when redraws are added); a redraw reuses a button's cell when
+    picture, name and icon match, else gets a new cell after them."""
     painter = PAINTERS[style]
     entries, skipped = collect(chaos)
-    keys = list(dict.fromkeys((e.picture.lower(), e.name, e.kind) for e in entries))
+    redraws, left = collect_redraws(chaos, skipped)
+    button_keys = list(dict.fromkeys((e.picture.lower(), e.name, e.kind) for e in entries))
     first = {}
     for e in entries:
         first.setdefault((e.picture.lower(), e.name, e.kind), e)
+    for r in redraws:
+        first.setdefault((r.picture.lower(), r.name, r.kind), r)
+    keys = list(dict.fromkeys(button_keys + [(r.picture.lower(), r.name, r.kind) for r in redraws]))
     taken, names = set(), {}
-    for k in keys:
+    for k in button_keys:
         names[k] = image_name(first[k].picture, k[1], taken)
     pos = layout(keys)
     sheets = [Image.new("RGB", (SHEET, SHEET), (0, 0, 0)) for _ in range((len(keys) + PER_SHEET - 1) // PER_SHEET)]
     for k in keys:
-        s, left, top = pos[k]
+        s, x, y = pos[k]
         e = first[k]
-        sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind), (left, top))
+        sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind), (x, y))
     files = {"Art\\Textures\\" + sheet_name(i): tga_bytes(img) for i, img in enumerate(sheets)}
-    files["Data\\INI\\MappedImages\\TextureSize_512\\CCN_CameoNames.ini"] = mapped_images_ini(
-        [(names[k], *pos[k]) for k in keys]).encode("latin-1")
+    files[IMAGES_INI] = mapped_images_ini([(names[k], *pos[k]) for k in button_keys]).encode("latin-1")
+    files[REDRAW_INI] = mapped_images_ini([(r.picture, *pos[(r.picture.lower(), r.name, r.kind)]) for r in redraws],
+                                          REDRAW_TITLE).encode("latin-1")
     files["Data\\INI\\CommandButton.ini"] = patch_buttons(
         chaos.command_button_ini(), {e.button: names[(e.picture.lower(), e.name, e.kind)] for e in entries})
-    return files, entries, skipped
+    return files, entries, skipped, redraws, left

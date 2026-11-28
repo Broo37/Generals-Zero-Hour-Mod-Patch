@@ -29,12 +29,12 @@ OUTS = {"modern": DEFAULT_OUT, "classic": CLASSIC_OUT, "tactical": TACTICAL_OUT}
 
 
 def build(chaos_dir, game_dir, out_path, style="modern"):
-    """Write the add-on archive in the given look; returns (entries, skipped). Raises before writing if anything is
-    missing."""
-    files, entries, skipped = build_files(Chaos(chaos_dir, game_dir), style)
+    """Write the add-on archive in the given look; returns (entries, skipped, redraws, left). Raises before writing if
+    anything is missing."""
+    files, entries, skipped, redraws, left = build_files(Chaos(chaos_dir, game_dir), style)
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     bigfile.write_big(out_path, files)
-    return entries, skipped
+    return entries, skipped, redraws, left
 
 
 def main():
@@ -46,12 +46,16 @@ def main():
     ap.add_argument("--game", default=GAME_DIR)
     args = ap.parse_args()
     args.out = args.out or OUTS[args.style]
-    entries, skipped = build(args.chaos, args.game, args.out, args.style)
+    entries, skipped, redraws, left = build(args.chaos, args.game, args.out, args.style)
     pictures = {(e.picture.lower(), e.name, e.kind) for e in entries}
     kinds = collections.Counter(k or "no icon" for _p, _n, k in pictures)
     sheets = sum(1 for e in bigfile.read_entries(args.out) if e[0].startswith("Art\\"))
     print(f"  {len(entries)} buttons -> {len(pictures)} named pictures on {sheets} sheets")
     print("  " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))
+    where = collections.Counter(w for r in redraws for w in r.where)
+    new = {(r.picture.lower(), r.name, r.kind) for r in redraws} - pictures
+    print(f"  {len(redraws)} Chaos pictures named in place (portraits {where['portrait']}, unit pictures "
+          f"{where['unit']}, upgrades {where['upgrade']}; {len(new)} new); {len(left)} shared left as is")
     for e in skipped:
         print(f"  skipped (no name or picture in Chaos): {e.button}")
     print(f"Wrote {args.out}")

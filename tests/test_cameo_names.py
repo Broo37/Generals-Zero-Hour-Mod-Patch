@@ -427,6 +427,11 @@ Object Tank
   ButtonImage = PicTank
   UpgradeCameo1 = Up_Armor
   UpgradeCameo2 = Up_Missing
+  Draw = W3DTankDraw ModuleTag_Draw
+    DefaultConditionState
+      Model = PicTank
+    End
+  End
 End
 Object Jeep
   KindOf = VEHICLE
@@ -490,6 +495,22 @@ Object Ghost
   CommandSet = TankSet
   SelectPortrait = PicGhost_L
 End
+Object StubCar
+  KindOf = VEHICLE
+  ButtonImage = PicStub
+  BuildVariations = RealCar
+End
+Object RealCar
+  KindOf = VEHICLE
+  DisplayName = OBJECT:RealCar
+  CommandSet = CarSet
+  ButtonImage = PicStub
+End
+Object StubMix
+  KindOf = VEHICLE
+  ButtonImage = PicMix
+  BuildVariations = RealCar Tank
+End
 
 Animation A
   Image = PicAnim
@@ -498,6 +519,16 @@ End
 CommandSet TankSet
   1 = Cmd_BuildTank
   2 = Cmd_BuyQueue
+  3 = Cmd_BuildStub
+  4 = Cmd_BuildMix
+End
+CommandButton Cmd_BuildStub
+  Command = UNIT_BUILD
+  Object = StubCar
+End
+CommandButton Cmd_BuildMix
+  Command = UNIT_BUILD
+  Object = StubMix
 End
 CommandButton Cmd_BuildTank
   Command = UNIT_BUILD
@@ -510,6 +541,14 @@ CommandButton Cmd_BuyQueue
   Upgrade = Up_Queue
   TextLabel = CONTROLBAR:Queue
   ButtonImage = PicBtnQueue
+End
+CommandButton Cmd_BuildPicFree
+  Command = UNIT_BUILD
+  Object = PicFree
+  CursorName = PicFree
+End
+ParticleSystem Smoke
+  Shader = PicFree
 End
 
 Upgrade Up_Armor
@@ -529,11 +568,12 @@ Upgrade Up_Queue
 End
 """ + "".join(f"MappedImage {p}\n  Texture = T.tga\nEnd\n" for p in (
     "PicTank_L", "PicTank", "PicHummer_L", "PicTwin_L", "PicLonely_L", "PicCar_L", "PicShared", "PicAnim",
-    "PicBtnTank", "PicBtnQueue", "PicArmor", "PicFree", "PicQueue"))
+    "PicBtnTank", "PicBtnQueue", "PicArmor", "PicFree", "PicQueue", "PicStub", "PicMix"))
 
 FAKE_REDRAW_STRINGS = {"object:tank": "Tank", "object:humvee": "Humm-Vee", "object:advhumvee": "Advanced Humm-Vee",
                        "object:twin": "Twin", "object:lonely": "Lonely", "object:car": "Car", "object:odd": "Odd",
-                       "object:anim": "Anim", "object:ghost": "Ghost", "upgrade:armor": "&Composite Armor ",
+                       "object:anim": "Anim", "object:ghost": "Ghost", "object:realcar": "Real Car",
+                       "upgrade:armor": "&Composite Armor ",
                        "upgrade:free": "Free Fix", "upgrade:queue": "Queue Up", "controlbar:tank": "Tank",
                        "controlbar:queue": "Queue Up"}
 
@@ -595,6 +635,19 @@ class RedrawCollectTests(unittest.TestCase):
         self.assertNotIn("PicGhost_L", self.by_pic)
         self.assertNotIn("PicGhost_L", self.left)
 
+    def test_build_stub_takes_its_variations_name(self):
+        # Chaos's SupW_AmericaVehicleChinook has no name, only BuildVariations = AmericaVehicleChinook: the factory
+        # makes the named Chinook, so its queue picture shows that name (2026-11-28 ruling); variations that disagree
+        # give no name
+        self.assertEqual(self.by_pic["PicStub"][1:3], ("Real Car", "Vehicle"))
+        self.assertIn("PicMix", self.left)
+
+    def test_names_of_other_things_are_not_picture_uses(self):
+        # Chaos's Humm-Vee picture AVBradvee is also its 3D model name, and a button builds the object "Warhog" whose
+        # picture is Warhog: model, object, cursor and shader names are not pictures (2026-11-28 ruling)
+        self.assertEqual(self.by_pic["PicTank"][1:3], ("Tank", "Vehicle"))
+        self.assertEqual(self.by_pic["PicFree"][1:3], ("Free Fix", ""))
+
     def test_button_pictures_are_not_uses(self):
         # command buttons get their own named pictures; their Chaos picture is not redrawn for them
         self.assertNotIn("PicBtnTank", self.by_pic)
@@ -637,15 +690,17 @@ class CameoBuildTests(unittest.TestCase):
         cls.bcn = build_cameo_names
         cls.tmp = tempfile.TemporaryDirectory()
         cls.out = os.path.join(cls.tmp.name, "!!ChaosCameoNames.gib")
-        cls.entries, cls.skipped = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.out)
+        cls.REDRAW = cn.REDRAW_INI
+        cls.entries, cls.skipped, cls.redraws, cls.left = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.out)
         cls.classic_out = os.path.join(cls.tmp.name, "!!ChaosCameoNamesClassic.gib")
-        cls.classic_entries, _ = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.classic_out, style="classic")
+        cls.classic_entries, *_ = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.classic_out, style="classic")
         cls.tactical_out = os.path.join(cls.tmp.name, "!!ChaosCameoNamesTactical.gib")
-        cls.tactical_entries, _ = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.tactical_out, style="tactical")
+        cls.tactical_entries, *_ = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.tactical_out, style="tactical")
         cls.names = sorted(e[0] for e in bigfile.read_entries(cls.out))
         cls.ours = bigfile.read_file(cls.out, cls.BUTTONS)
         cls.chaos = bigfile.read_file(os.path.join(CHAOS_DIR, "!Shw_ini.gib"), cls.BUTTONS)
         cls.images = blocks(bigfile.read_file(cls.out, cls.IMAGES).decode("latin-1"), "MappedImage")
+        cls.redraw = blocks(bigfile.read_file(cls.out, cls.REDRAW).decode("latin-1"), "MappedImage")
         cls.button_image = {}
         for b in cn.parse_ini([cls.ours.decode("latin-1")])["CommandButton"].values():
             cls.button_image[b["name"]] = dict(fields(b["lines"])).get("ButtonImage")
@@ -680,9 +735,10 @@ class CameoBuildTests(unittest.TestCase):
         self.assertEqual(by_button["Airf_Command_PurchaseScienceB1Lancer"], ("Tornado", "General", "SAB1Lancer"))
 
     def test_archive_entries(self):
-        sheets = sorted({dict(fields(b))["Texture"] for b in self.images.values()})
+        sheets = sorted({dict(fields(b))["Texture"] for b in list(self.images.values()) + list(self.redraw.values())})
         self.assertEqual(sheets, [cn.sheet_name(i) for i in range(len(sheets))])
-        self.assertEqual(self.names, sorted([self.BUTTONS, self.IMAGES] + ["Art\\Textures\\" + s for s in sheets]))
+        self.assertEqual(self.names, sorted([self.BUTTONS, self.IMAGES, self.REDRAW] +
+                                            ["Art\\Textures\\" + s for s in sheets]))
 
     def test_buttons_file_only_images_changed(self):
         a, b = self.chaos.splitlines(keepends=True), self.ours.splitlines(keepends=True)
@@ -733,10 +789,68 @@ class CameoBuildTests(unittest.TestCase):
         self.assertGreater(max(max(pic.getpixel((x, y))) for x in range(w - 16, w) for y in range(16)), 240)  # icon
 
     def _cut(self, button, archive=None):
-        d = dict(fields(self.images[self.button_image[button]]))
+        return self._cut_block(self.images[self.button_image[button]], archive)
+
+    def _cut_block(self, body, archive=None):
+        d = dict(fields(body))
         data = bigfile.read_file(archive or self.out, "Art\\Textures\\" + d["Texture"])
         c = {k: int(v) for k, v in re.findall(r"(\w+):(\d+)", d["Coords"])}
         return Image.open(io.BytesIO(data)).convert("RGB").crop((c["Left"], c["Top"], c["Right"], c["Bottom"]))
+
+    def test_redraw_blocks_point_into_our_sheets(self):
+        # every field set, so a Chaos picture defined with Status = ROTATED_90_CLOCKWISE is not drawn rotated
+        chaos_pics = set(cn.Chaos(CHAOS_DIR, GAME_DIR).ini["MappedImage"])
+        self.assertEqual(sorted(self.redraw), sorted(r.picture for r in self.redraws))
+        self.assertFalse({p.lower() for p in self.redraw} & {p.lower() for p in self.left})
+        for name, body in self.redraw.items():
+            d = dict(fields(body))
+            self.assertEqual(sorted(d), ["Coords", "Status", "Texture", "TextureHeight", "TextureWidth"], name)
+            self.assertEqual((d["TextureWidth"], d["TextureHeight"], d["Status"]), ("1024", "1024", "NONE"), name)
+            self.assertRegex(d["Texture"], r"^CCN_Cameos_\d\d\.tga$")
+            self.assertIn(name.lower(), chaos_pics)
+            self.assertFalse(name.startswith("CCN_"), name)
+            c = {k: int(v) for k, v in re.findall(r"(\w+):(\d+)", d["Coords"])}
+            self.assertTrue(0 <= c["Left"] < c["Right"] <= 1024 and 0 <= c["Top"] < c["Bottom"] <= 1024, name)
+            self.assertEqual((c["Right"] - c["Left"], c["Bottom"] - c["Top"]), cn.CELL, name)
+
+    def test_redraw_reuses_button_cells(self):
+        # the same picture + name + icon as a button: the very same cell, no second painting
+        cells = {(e.picture.lower(), e.name, e.kind): self.button_image[e.button] for e in self.entries}
+        reused = 0
+        for r in self.redraws:
+            ccn = cells.get((r.picture.lower(), r.name, r.kind))
+            if ccn:
+                a, b = dict(fields(self.redraw[r.picture])), dict(fields(self.images[ccn]))
+                self.assertEqual((a["Texture"], a["Coords"]), (b["Texture"], b["Coords"]), r.picture)
+                reused += 1
+        self.assertGreater(reused, 300)
+        nuke = {r.picture: r for r in self.redraws}["SNNukeCan"]          # Nuke Cannon in a build queue / transport
+        self.assertEqual(nuke[1:3] + (nuke.where,), ("Nuke Cannon", "Vehicle", ("unit",)))
+        self.assertEqual(dict(fields(self.redraw["SNNukeCan"])), dict(fields(self.images["CCN_SNNukeCan"])))
+
+    def test_shared_portrait_left(self):
+        # Chaos uses SAHummer_L for both the Humm-Vee and the Advanced Humm-Vee: no name rather than a wrong one
+        self.assertIn("SAHummer_L", self.left)
+        self.assertNotIn("SAHummer_L", self.redraw)
+
+    def test_nuke_cannon_portrait_painted(self):
+        # the selected Nuke Cannon's big picture: a new cell with the dark name strip and the tank icon
+        r = {r.picture: r for r in self.redraws}["SNNukeCan_L"]
+        self.assertEqual(r[1:3] + (r.where,), ("Nuke Cannon", "Vehicle", ("portrait",)))
+        self.assertNotEqual(dict(fields(self.redraw["SNNukeCan_L"]))["Coords"],
+                            dict(fields(self.images["CCN_SNNukeCan"]))["Coords"])
+        pic = self._cut_block(self.redraw["SNNukeCan_L"])
+        w, h = pic.size
+        self.assertLess(max(pic.getpixel((1, h - 2))), 110)                        # name strip
+        self.assertGreater(max(max(pic.getpixel((x, y))) for x in range(w - 16, w) for y in range(16)), 240)  # icon
+
+    def test_redraw_counts(self):
+        # pinned from the first build (Chaos v49, 2026-11-28); a Chaos update shows up here
+        cells = {(e.picture.lower(), e.name, e.kind) for e in self.entries}
+        new = {(r.picture.lower(), r.name, r.kind) for r in self.redraws} - cells
+        where = collections.Counter(w for r in self.redraws for w in r.where)
+        self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
+                         (912, 91, {"portrait": 441, "unit": 432, "upgrade": 102}, 535))
 
     def test_stop_button_named_without_icon(self):
         ours = self._cut("Command_Stop")
@@ -753,7 +867,7 @@ class CameoBuildTests(unittest.TestCase):
     def test_classic_same_ini_files(self):
         # both add-ons replace the same files with the same INI bytes: switched on together by mistake, the game
         # still shows one consistent look (whichever archive sorts first)
-        for name in (self.BUTTONS, self.IMAGES):
+        for name in (self.BUTTONS, self.IMAGES, self.REDRAW):
             self.assertEqual(bigfile.read_file(self.classic_out, name), bigfile.read_file(self.out, name), name)
         self.assertEqual(sorted(e[0] for e in bigfile.read_entries(self.classic_out)), self.names)
         self.assertEqual(self.classic_entries, self.entries)
@@ -777,7 +891,7 @@ class CameoBuildTests(unittest.TestCase):
                                 (x, y))
 
     def test_tactical_same_ini_files(self):
-        for name in (self.BUTTONS, self.IMAGES):
+        for name in (self.BUTTONS, self.IMAGES, self.REDRAW):
             self.assertEqual(bigfile.read_file(self.tactical_out, name), bigfile.read_file(self.out, name), name)
         self.assertEqual(sorted(e[0] for e in bigfile.read_entries(self.tactical_out)), self.names)
         self.assertEqual(self.tactical_entries, self.entries)
