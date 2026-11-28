@@ -418,6 +418,193 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(self.skipped, [])
 
 
+FAKE_REDRAW_INI = """
+Object Tank
+  KindOf = VEHICLE SELECTABLE
+  DisplayName = OBJECT:Tank
+  CommandSet = TankSet
+  SelectPortrait = PicTank_L
+  ButtonImage = PicTank
+  UpgradeCameo1 = Up_Armor
+  UpgradeCameo2 = Up_Missing
+End
+Object Jeep
+  KindOf = VEHICLE
+  DisplayName = OBJECT:Humvee
+  CommandSet = JeepSet
+  SelectPortrait = PicHummer_L
+  UpgradeCameo1 = Up_Free
+End
+Object Jeep2
+  KindOf = VEHICLE
+  DisplayName = OBJECT:AdvHumvee
+  CommandSet = JeepSet
+  SelectPortrait = PicHummer_L
+End
+Object Twin1
+  KindOf = INFANTRY
+  DisplayName = OBJECT:Twin
+  CommandSet = TwinSet
+  SelectPortrait = PicTwin_L
+End
+Object Twin2
+  KindOf = INFANTRY
+  DisplayName = OBJECT:Twin
+  CommandSet = TwinSet
+  SelectPortrait = PicTwin_L
+End
+Object Lonely
+  KindOf = VEHICLE
+  DisplayName = OBJECT:Lonely
+  SelectPortrait = PicLonely_L
+End
+Object BaseCar
+  KindOf = VEHICLE
+  DisplayName = OBJECT:Car
+  SelectPortrait = PicCar_L
+End
+ObjectReskin CarB BaseCar
+  CommandSet = CarSet
+End
+Object Odd
+  KindOf = STRUCTURE
+  DisplayName = OBJECT:Odd
+  CommandSet = OddSet
+  ButtonImage = PicShared
+End
+Object Tank2
+  KindOf = VEHICLE
+  DisplayName = OBJECT:Tank
+  CommandSet = TankSet
+  SelectPortrait = PicShared
+End
+Object AnimUnit
+  KindOf = VEHICLE
+  DisplayName = OBJECT:Anim
+  CommandSet = TankSet
+  SelectPortrait = PicAnim
+End
+Object Ghost
+  KindOf = VEHICLE
+  DisplayName = OBJECT:Ghost
+  CommandSet = TankSet
+  SelectPortrait = PicGhost_L
+End
+
+Animation A
+  Image = PicAnim
+End
+
+CommandSet TankSet
+  1 = Cmd_BuildTank
+  2 = Cmd_BuyQueue
+End
+CommandButton Cmd_BuildTank
+  Command = UNIT_BUILD
+  Object = Tank
+  TextLabel = CONTROLBAR:Tank
+  ButtonImage = PicBtnTank
+End
+CommandButton Cmd_BuyQueue
+  Command = PLAYER_UPGRADE
+  Upgrade = Up_Queue
+  TextLabel = CONTROLBAR:Queue
+  ButtonImage = PicBtnQueue
+End
+
+Upgrade Up_Armor
+  DisplayName = UPGRADE:Armor
+  BuildCost = 2000
+  ButtonImage = PicArmor
+End
+Upgrade Up_Free
+  DisplayName = UPGRADE:Free
+  BuildCost = 0
+  ButtonImage = PicFree
+End
+Upgrade Up_Queue
+  DisplayName = UPGRADE:Queue
+  BuildCost = 500
+  ButtonImage = PicQueue
+End
+""" + "".join(f"MappedImage {p}\n  Texture = T.tga\nEnd\n" for p in (
+    "PicTank_L", "PicTank", "PicHummer_L", "PicTwin_L", "PicLonely_L", "PicCar_L", "PicShared", "PicAnim",
+    "PicBtnTank", "PicBtnQueue", "PicArmor", "PicFree", "PicQueue"))
+
+FAKE_REDRAW_STRINGS = {"object:tank": "Tank", "object:humvee": "Humm-Vee", "object:advhumvee": "Advanced Humm-Vee",
+                       "object:twin": "Twin", "object:lonely": "Lonely", "object:car": "Car", "object:odd": "Odd",
+                       "object:anim": "Anim", "object:ghost": "Ghost", "upgrade:armor": "&Composite Armor ",
+                       "upgrade:free": "Free Fix", "upgrade:queue": "Queue Up", "controlbar:tank": "Tank",
+                       "controlbar:queue": "Queue Up"}
+
+
+class RedrawCollectTests(unittest.TestCase):
+    """Pictures shown outside the command bar (unit panel portrait and upgrade pictures, build queue, passengers):
+    each gets a name only if every use agrees on one name and one icon (2026-11-28 design)."""
+
+    @classmethod
+    def setUpClass(cls):
+        chaos = cn.Chaos.__new__(cn.Chaos)          # real Chaos methods on a tiny INI instead of the archives
+        chaos.ini, chaos.strings = cn.parse_ini([FAKE_REDRAW_INI]), FAKE_REDRAW_STRINGS
+        redraws, cls.left = cn.collect_redraws(chaos)
+        cls.by_pic = {r.picture: r for r in redraws}
+        hidden = cn.Entry("Cmd_Hidden", "", "", "PicTank", {}, "")     # a skipped button still showing PicTank
+        _r, cls.left_with_skipped = cn.collect_redraws(chaos, [hidden])
+
+    def test_portrait_unit_and_upgrade_named(self):
+        self.assertEqual(self.by_pic["PicTank_L"][1:3], ("Tank", "Vehicle"))
+        self.assertEqual(self.by_pic["PicTank_L"].where, ("portrait",))
+        self.assertEqual(self.by_pic["PicTank"].where, ("unit",))
+        self.assertEqual(self.by_pic["PicArmor"][1:3], ("Composite Armor", "Upgrade"))   # & and spaces cleaned
+        self.assertEqual(self.by_pic["PicArmor"].md, {"Texture": "T.tga"})
+
+    def test_free_upgrade_has_no_icon(self):
+        self.assertEqual(self.by_pic["PicFree"][1:3], ("Free Fix", ""))
+
+    def test_queue_upgrade_from_button(self):
+        self.assertEqual(self.by_pic["PicQueue"][1:], ("Queue Up", "Upgrade", {"Texture": "T.tga"}, ("upgrade",)))
+
+    def test_shared_with_different_names_left(self):
+        self.assertIn("PicHummer_L", self.left)
+        self.assertNotIn("PicHummer_L", self.by_pic)
+
+    def test_shared_with_same_name_named_once(self):
+        self.assertEqual(self.by_pic["PicTwin_L"][1:3], ("Twin", "Infantry"))
+
+    def test_disagreeing_categories_left(self):
+        # one unit's portrait is another unit's own picture, under another name: no name rather than a wrong one
+        self.assertIn("PicShared", self.left)
+        self.assertNotIn("PicShared", self.by_pic)
+
+    def test_reskin_inherits(self):   # CarB has only a CommandSet: portrait and name come from BaseCar (not used itself)
+        self.assertEqual(self.by_pic["PicCar_L"][1:3], ("Car", "Vehicle"))
+
+    def test_unused_object_ignored(self):
+        self.assertNotIn("PicLonely_L", self.by_pic)
+        self.assertNotIn("PicLonely_L", self.left)
+
+    def test_picture_used_elsewhere_left(self):
+        self.assertIn("PicAnim", self.left)
+        self.assertNotIn("PicAnim", self.by_pic)
+
+    def test_skipped_button_picture_left(self):
+        self.assertIn("PicTank", self.left_with_skipped)
+        self.assertNotIn("PicTank", self.left)
+
+    def test_missing_upgrade_and_picture_ignored(self):
+        self.assertNotIn("PicGhost_L", self.by_pic)
+        self.assertNotIn("PicGhost_L", self.left)
+
+    def test_button_pictures_are_not_uses(self):
+        # command buttons get their own named pictures; their Chaos picture is not redrawn for them
+        self.assertNotIn("PicBtnTank", self.by_pic)
+        self.assertNotIn("PicBtnTank", self.left)
+
+    def test_sorted_output(self):
+        self.assertEqual(list(self.by_pic), sorted(self.by_pic, key=str.lower))
+        self.assertEqual(self.left, sorted(self.left, key=str.lower))
+
+
 class PictureTests(unittest.TestCase):
     def test_picture_without_coords_is_whole_sheet(self):
         # Chaos's TWSweetTooth has no Coords line: the game then draws the whole texture

@@ -500,14 +500,31 @@ def _icon_kind(chaos, d, sw_powers):
     req = _first(chaos.ini["SpecialPower"], sp, "RequiredScience") if sp else None
     if d.get("Command") == "PURCHASE_SCIENCE" or (req and req.lower() != "none"):
         return "General"
-    if d.get("Command") in UPGRADES:
-        try:
-            cost = float(_first(chaos.ini["Upgrade"], d.get("Upgrade", ""), "BuildCost") or 0)
-        except ValueError:
-            cost = 0
-        if cost > 0:
-            return "Upgrade"
+    if d.get("Command") in UPGRADES and _paid(chaos, d.get("Upgrade", "")):
+        return "Upgrade"
     return ""
+
+
+def _paid(chaos, upgrade):
+    """True if the upgrade costs money (BuildCost > 0): those get the up-arrow icon."""
+    try:
+        return float(_first(chaos.ini["Upgrade"], upgrade, "BuildCost") or 0) > 0
+    except ValueError:
+        return False
+
+
+def _clean(raw):
+    """A Generals.str name as shown: hotkey marks (&) dropped, outer spaces stripped."""
+    return raw.replace("&", "").strip()
+
+
+def _in_used_sets(chaos):
+    """Lower-case names of the buttons in a CommandSet that some object or PlayerTemplate uses."""
+    OB = chaos.ini["Object"]
+    used_sets = {v.split()[0].lower() for o in OB.values() for k, v in _fields(o["lines"]) if k.startswith("CommandSet")}
+    used_sets |= {v.split()[0].lower() for p in chaos.ini["PlayerTemplate"].values() for k, v in _fields(p["lines"])
+                  if k.startswith(("PurchaseScienceCommandSet", "SpecialPowerShortcutCommandSet"))}
+    return {v.lower() for key, cs in chaos.ini["CommandSet"].items() if key in used_sets for _k, v in _fields(cs["lines"])}
 
 
 def collect(chaos):
@@ -515,12 +532,9 @@ def collect(chaos):
     building), plus the PlayerTemplates' General's Powers buttons and power shortcut strip. Build buttons carry their
     object's kind (house/soldier/tank/jet icon); other buttons a power or upgrade icon kind, or "" (no icon). Entries
     have a name and a picture; skipped ones lack either (Chaos hides them)."""
-    CB, CS, MI, OB = (chaos.ini[k] for k in ("CommandButton", "CommandSet", "MappedImage", "Object"))
+    CB, MI, OB = (chaos.ini[k] for k in ("CommandButton", "MappedImage", "Object"))
     sw_powers = _superweapon_powers(chaos)
-    used_sets = {v.split()[0].lower() for o in OB.values() for k, v in _fields(o["lines"]) if k.startswith("CommandSet")}
-    used_sets |= {v.split()[0].lower() for p in chaos.ini["PlayerTemplate"].values() for k, v in _fields(p["lines"])
-                  if k.startswith(("PurchaseScienceCommandSet", "SpecialPowerShortcutCommandSet"))}
-    in_sets = {v.lower() for key, cs in CS.items() if key in used_sets for _k, v in _fields(cs["lines"])}
+    in_sets = _in_used_sets(chaos)
     entries, skipped = [], []
     for key, b in sorted(CB.items()):
         d = dict(_fields(b["lines"]))
@@ -530,10 +544,75 @@ def collect(chaos):
         mi = MI.get(d.get("ButtonImage", "").lower())
         obj = d.get("Object", "") if d.get("Command") in BUILD else ""
         kind = chaos.kind(obj) if obj else _icon_kind(chaos, d, sw_powers)
-        e = Entry(b["name"], raw.replace("&", "").strip(), kind, mi["name"] if mi else "",
+        e = Entry(b["name"], _clean(raw), kind, mi["name"] if mi else "",
                   dict(_fields(mi["lines"])) if mi else {}, _first(OB, obj, "Side") or "")
         (entries if e.name and mi else skipped).append(e)
     return entries, skipped
+
+
+# ---------------------------------------------------------------- Chaos pictures redrawn in place (2026-11-28)
+
+# A picture shown outside the command bar: the selected unit's portrait (Object SelectPortrait), its own picture in a
+# build queue or a transport / bunker (Object ButtonImage), an upgrade's picture in the unit panel or a queue (Upgrade
+# ButtonImage). Engine: ControlBar.cpp setPortraitByObject, ControlBarCommand.cpp. CommandButton ButtonImage is not a
+# use: buttons get their own named pictures.
+Redraw = collections.namedtuple("Redraw", "picture name kind md where")
+_REDRAW_USES = {("Object", "SelectPortrait"): "portrait", ("Object", "ButtonImage"): "unit",
+                ("Upgrade", "ButtonImage"): "upgrade"}
+_KNOWN_PICTURE_FIELDS = set(_REDRAW_USES) | {("CommandButton", "ButtonImage")}
+
+
+def _other_picture_uses(chaos):
+    """Lower-case pictures named by any INI field outside the known picture fields (an Animation, a PlayerTemplate
+    image ...): redrawing those could show a name where it does not belong."""
+    MI = chaos.ini["MappedImage"]
+    return {tok.lower() for kind, blocks_ in chaos.ini.items() if kind != "MappedImage"
+            for b in blocks_.values() for k, v in _fields(b["lines"]) if (kind, k) not in _KNOWN_PICTURE_FIELDS
+            for tok in v.split() if tok.lower() in MI}
+
+
+def collect_redraws(chaos, skipped=()):
+    """(redraws, left): Chaos pictures shown as a portrait, unit picture or upgrade picture by an object the player
+    can have (built by a button of a used command set, or with a CommandSet) or an upgrade it shows or buys. A picture
+    is redrawn only if every use agrees on one non-empty name and one icon; otherwise it is left as Chaos drew it (no
+    name rather than a wrong one). Skipped buttons' pictures and pictures used by other INI fields disagree (name "")."""
+    CB, MI, OB, UP = (chaos.ini[k] for k in ("CommandButton", "MappedImage", "Object", "Upgrade"))
+    in_sets = _in_used_sets(chaos)
+    buttons = [dict(_fields(b["lines"])) for key, b in CB.items() if key in in_sets]
+    built = {d.get("Object", "").lower() for d in buttons if d.get("Command") in BUILD}
+    uses, where = collections.defaultdict(set), collections.defaultdict(set)
+
+    def add(picture, name, kind, use=None):
+        p = (picture or "").lower()
+        if p in MI:
+            uses[p].add((name, kind))
+            if use:
+                where[p].add(use)
+
+    upgrades = {d.get("Upgrade", "").lower() for d in buttons if d.get("Command") in UPGRADES}
+    for k in sorted(OB):
+        if k not in built and not _first(OB, k, "CommandSet"):
+            continue
+        name, kind = _clean(chaos.strings.get((_first(OB, k, "DisplayName") or "").lower(), "")), chaos.kind(k)
+        add(_first(OB, k, "SelectPortrait"), name, kind, "portrait")
+        add(_first(OB, k, "ButtonImage"), name, kind, "unit")
+        upgrades |= {(_first(OB, k, f"UpgradeCameo{i}") or "").lower() for i in range(1, 6)}
+    for u in sorted(upgrades & set(UP)):
+        add(_first(UP, u, "ButtonImage"), _clean(chaos.strings.get((_first(UP, u, "DisplayName") or "").lower(), "")),
+            "Upgrade" if _paid(chaos, u) else "", "upgrade")
+    for e in skipped:
+        add(e.picture, "", "")
+    for p in _other_picture_uses(chaos):
+        add(p, "", "")
+    redraws, left = [], []
+    for p in sorted(where):
+        pairs = uses[p]
+        if len(pairs) == 1 and next(iter(pairs))[0]:
+            (name, kind), = pairs
+            redraws.append(Redraw(MI[p]["name"], name, kind, dict(_fields(MI[p]["lines"])), tuple(sorted(where[p]))))
+        else:
+            left.append(MI[p]["name"])
+    return redraws, left
 
 
 def image_name(picture, name, taken):
