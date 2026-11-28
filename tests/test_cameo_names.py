@@ -167,6 +167,40 @@ class ClassicChaosNamesTests(unittest.TestCase):
         self.assertEqual(dict(counts), {1: 358, 2: 446, 3: 71, 4: 7, 5: 1})
 
 
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class RedrawChaosNamesTests(unittest.TestCase):
+    """Every name drawn on a redrawn Chaos picture fits in all three looks, as the button names do (final review:
+    captured tech buildings' sentence-long names did not)."""
+
+    @classmethod
+    def setUpClass(cls):
+        chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        _entries, skipped = cn.collect(chaos)
+        cls.names = sorted({r.name for r in cn.collect_redraws(chaos, skipped)[0]})
+
+    def test_every_name_fits(self):
+        w, h = cn.CELL
+        draw = ImageDraw.Draw(Image.new("RGB", cn.CELL))
+        for name in self.names:
+            font, lines = cn.fit(draw, name, w - 4, round(h * cn.TEXT))                      # Modern
+            for line in lines:
+                self.assertLessEqual(draw.textlength(line, font=font), w - 4, (name, line))
+            lines = cn.classic_lines(name)                                                  # Classic
+            for line in lines:
+                self.assertLessEqual(cn.classic_width(line), cn.MAX_LINE, (name, line))
+            self.assertGreaterEqual(cn.GRID[1] - cn.LINE_STEP * len(lines), 10, name)        # below the badge
+            size, lines = cn.tactical_fit(name)                                             # Tactical
+            font = ImageFont.truetype(cn.TACTICAL_FONT, size)
+            for line in lines:
+                self.assertLessEqual(font.getlength(line), w - 4, (name, line))
+
+    def test_every_character_has_a_letter(self):
+        missing = cn.classic_pixels("")
+        for ch in sorted({ch for n in self.names for ch in n.upper()} - {" "}):
+            px = cn.classic_pixels(ch)
+            self.assertTrue(px and px != missing, repr(ch))
+
+
 def _white_box(img):
     """Bounding box (x0, y0, x1, y1; x1 and y1 exclusive) of the pixels whose three channels are all over 200."""
     r, g, b = img.convert("RGB").split()
@@ -511,6 +545,34 @@ Object StubMix
   ButtonImage = PicMix
   BuildVariations = RealCar Tank
 End
+Object Sturm
+  KindOf = SELECTABLE VEHICLE
+  DisplayName = OBJECT:Sturm
+  SelectPortrait = PicEmplace_L
+End
+Object Emplace
+  KindOf = STRUCTURE
+  DisplayName = OBJECT:Emplace
+  CommandSet = TankSet
+  SelectPortrait = PicEmplace_L
+End
+Object Shy
+  KindOf = SELECTABLE NO_SELECT VEHICLE
+  DisplayName = OBJECT:Shy
+  SelectPortrait = PicTwin_L
+End
+Object SpySat
+  KindOf = STRUCTURE
+  DisplayName = OBJECT:SpySat
+  CommandSet = TankSet
+  SelectPortrait = PicSat_L
+End
+Object Bunker
+  KindOf = STRUCTURE
+  DisplayName = OBJECT:Bunker
+  CommandSet = TankSet
+  SelectPortrait = PicBunker_L
+End
 
 Animation A
   Image = PicAnim
@@ -568,11 +630,16 @@ Upgrade Up_Queue
 End
 """ + "".join(f"MappedImage {p}\n  Texture = T.tga\nEnd\n" for p in (
     "PicTank_L", "PicTank", "PicHummer_L", "PicTwin_L", "PicLonely_L", "PicCar_L", "PicShared", "PicAnim",
-    "PicBtnTank", "PicBtnQueue", "PicArmor", "PicFree", "PicQueue", "PicStub", "PicMix"))
+    "PicBtnTank", "PicBtnQueue", "PicArmor", "PicFree", "PicQueue", "PicStub", "PicMix", "PicEmplace_L", "PicSat_L",
+    "PicBunker_L"))
 
 FAKE_REDRAW_STRINGS = {"object:tank": "Tank", "object:humvee": "Humm-Vee", "object:advhumvee": "Advanced Humm-Vee",
                        "object:twin": "Twin", "object:lonely": "Lonely", "object:car": "Car", "object:odd": "Odd",
                        "object:anim": "Anim", "object:ghost": "Ghost", "object:realcar": "Real Car",
+                       "object:sturm": "Sturmtiger", "object:emplace": "Sturmtiger Emplacement",
+                       "object:shy": "Shy Prop",
+                       "object:spysat": "Spy Satellite -- Capture to reveal the entire map.",
+                       "object:bunker": "Flak Bunker - Capture to shoot down aircraft",
                        "upgrade:armor": "&Composite Armor ",
                        "upgrade:free": "Free Fix", "upgrade:queue": "Queue Up", "controlbar:tank": "Tank",
                        "controlbar:queue": "Queue Up"}
@@ -634,6 +701,20 @@ class RedrawCollectTests(unittest.TestCase):
     def test_missing_upgrade_and_picture_ignored(self):
         self.assertNotIn("PicGhost_L", self.by_pic)
         self.assertNotIn("PicGhost_L", self.left)
+
+    def test_selectable_object_without_command_set_counts(self):
+        # final review: the game shows the portrait of anything selectable. Chaos's Sturmtiger, dropped by a General's
+        # Power, gets its command bar from a rider, not a CommandSet line; its portrait must not say "Emplacement"
+        self.assertIn("PicEmplace_L", self.left)
+        self.assertNotIn("PicEmplace_L", self.by_pic)
+
+    def test_no_select_object_does_not_count(self):
+        self.assertEqual(self.by_pic["PicTwin_L"][1:3], ("Twin", "Infantry"))
+
+    def test_tooltip_sentence_cut_to_the_name(self):
+        # final review: captured tech buildings' DisplayName is a whole sentence after " -- " or " - "
+        self.assertEqual(self.by_pic["PicSat_L"].name, "Spy Satellite")
+        self.assertEqual(self.by_pic["PicBunker_L"].name, "Flak Bunker")
 
     def test_build_stub_takes_its_variations_name(self):
         # Chaos's SupW_AmericaVehicleChinook has no name, only BuildVariations = AmericaVehicleChinook: the factory
@@ -850,7 +931,7 @@ class CameoBuildTests(unittest.TestCase):
         new = {(r.picture.lower(), r.name, r.kind) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (912, 91, {"portrait": 441, "unit": 432, "upgrade": 102}, 535))
+                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 540))
 
     def test_stop_button_named_without_icon(self):
         ours = self._cut("Command_Stop")

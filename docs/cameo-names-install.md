@@ -26,8 +26,9 @@ It works in every game mode and changes no gameplay. Chaos's files are never cha
 pictures and points the buttons at them. For the unit panel, build queue and passengers it redraws Chaos's pictures
 by name (a picture defined again in a later file replaces the earlier one), so no Chaos gameplay file is copied. A
 picture Chaos shares between differently named units (Humm-Vee / Advanced Humm-Vee, Stinger Site / Flak Trooper,
-91 in all) stays as Chaos drew it: no name rather than a wrong one. A build stub without a name of its own (the
-Superweapon General's Chinook) shows the name of the unit the factory makes.
+101 in all, counting every unit you can select, also ones dropped by a General's Power) stays as Chaos drew it: no
+name rather than a wrong one. A build stub without a name of its own (the Superweapon General's Chinook) shows the
+name of the unit the factory makes; a tech building shows its name without the tooltip sentence ("Spy Satellite").
 
 Design: `docs/superpowers/specs/2026-11-20-cameo-names-design.md`, (Classic + icons)
 `docs/superpowers/specs/2026-11-27-cameo-names-classic-design.md`, (Tactical)
@@ -52,11 +53,11 @@ changed). After a Chaos update, rebuild and reinstall, or the old copy hides Cha
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
 - `Art\Textures\CCN_Cameos_00.tga` ... `_20.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
-  1,124 pictures, plus 535 pictures for the redraws). `!!ChaosCameoNamesClassic.gib` and
+  1,124 pictures, plus 540 pictures for the redraws). `!!ChaosCameoNamesClassic.gib` and
   `!!ChaosCameoNamesTactical.gib` have the same files; only the sheets' pictures differ.
 - `Data\INI\MappedImages\TextureSize_512\CCN_CameoNames.ini`: one `CCN_...` picture entry per button picture.
 - `Data\INI\CommandButton.ini`: Chaos's file, the listed buttons pointed at the `CCN_...` pictures.
-- `Data\INI\MappedImages\HandCreated\zz_CCN_Redraw.ini`: 912 of Chaos's own picture names (unit portraits, unit
+- `Data\INI\MappedImages\HandCreated\zz_CCN_Redraw.ini`: 915 of Chaos's own picture names (unit portraits, unit
   pictures, upgrade pictures) defined again on our sheets. The game reads `HandCreated` after the other picture
   folders and files by name ignoring case, and keeps the last definition (engine source `Image.cpp`,
   `INIMappedImage.cpp`), so these replace Chaos's. Picture files are not part of the online game check.
@@ -100,18 +101,21 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 18 | A factory's build queue (a few units queued) shows named pictures | Note the factory |
 | 19 | Units inside a Chinook, Battle Bus or bunker show named pictures on their exit buttons | Note the transport |
 | 20 | A shared picture stays plain: select an Advanced Humm-Vee (its big picture has no name) | Tell Claude if it shows a wrong name |
+| 21 | A captured tech building (Oil Derrick, Spy Satellite) shows only its name on its big picture, no sentence | Note the building |
+| 22 | A Sturmtiger dropped by the GLA General's Power, and the Ambassador inside an Anti-Air Car: their pictures stay plain | Tell Claude if a name shows |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
 ## Results
 
 - 2026-11-28: unit panel, build queue and passengers (user's request with a screenshot of the unit panel; plan
-  `docs/superpowers/plans/2026-11-28-cameo-names-panel.md`). All three looks rebuilt: 67,333,610 bytes each, 21
-  sheets; 912 Chaos pictures named in place (441 portraits, 432 unit pictures, 102 upgrade pictures), 535 new
-  pictures, 91 shared pictures left plain. Buttons unchanged (`CommandButton.ini` and `CCN_CameoNames.ini`
-  byte-identical to the previous build). sha256: Modern `882D3F63...771A843D`, Classic `C89686E9...BA002486`,
-  Tactical `9036EEA7...6A514B9F`. Previous builds in `dist\backup\*.2026-11-28-before-panel.gib`. Preview:
-  `previews\cameo-names-panel.png`. 246 tests pass. **Not installed yet**; checks 16-20 wait for the install.
+  `docs/superpowers/plans/2026-11-28-cameo-names-panel.md`). All three looks rebuilt after the final review's two
+  fixes (every selectable unit counts; tooltip sentences cut): 67,334,185 bytes each, 21 sheets; 915 Chaos pictures
+  named in place (446 portraits, 433 unit pictures, 102 upgrade pictures), 540 new pictures, 101 shared pictures
+  left plain. Buttons unchanged (`CommandButton.ini` and `CCN_CameoNames.ini` byte-identical to the previous build).
+  sha256: Modern `4D493098...AA9D4258`, Classic `C6EAF248...CEA4D10E`, Tactical `5ECD788C...D24F3C32`. Previous
+  builds in `dist\backup\*.2026-11-28-before-panel.gib`. Preview:
+  `previews\cameo-names-panel.png`. **Not installed yet**; checks 16-22 wait for the install.
 - 2026-11-28 (after a laptop restart fixed a GenLauncher crash unrelated to the add-ons): the user reported Cameo
   Names "working" in game. GenLauncher had linked the **Classic** look for that game (13:09), so Classic is the look
   in use. Checks were not reported one by one.

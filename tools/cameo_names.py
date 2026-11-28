@@ -590,13 +590,22 @@ def _other_picture_uses(chaos):
             for tok in v.split() if tok.lower() in MI}
 
 
+_SENTENCE = re.compile(r"\s+-{1,2}\s+")
+
+
+def _short(name):
+    """The name without the tooltip sentence Chaos appends to tech buildings ("Spy Satellite -- Capture to reveal
+    ...", "Flak Bunker - Capture to ...")."""
+    return _SENTENCE.split(name, maxsplit=1)[0].strip()
+
+
 def _object_name(chaos, obj):
     """An object's shown name; a build stub without one (Chaos's SupW_AmericaVehicleChinook: BuildVariations =
     AmericaVehicleChinook) takes the name its variations agree on, since the factory makes one of those."""
     OB = chaos.ini["Object"]
 
     def own(o):
-        return _clean(chaos.strings.get((_first(OB, o, "DisplayName") or "").lower(), ""))
+        return _short(_clean(chaos.strings.get((_first(OB, o, "DisplayName") or "").lower(), "")))
     name = own(obj)
     if not name:
         names = {own(v) for v in (_first(OB, obj, "BuildVariations") or "").split()}
@@ -624,14 +633,19 @@ def collect_redraws(chaos, skipped=()):
 
     upgrades = {d.get("Upgrade", "").lower() for d in buttons if d.get("Command") in UPGRADES}
     for k in sorted(OB):
-        if k not in built and not _first(OB, k, "CommandSet"):
+        # the game shows the portrait of anything selected (Chaos's dropped Sturmtiger has no CommandSet line: a rider
+        # gives it its command bar), so every selectable object counts, not only built ones or those with a CommandSet
+        ko = (_first(OB, k, "KindOf") or "").split()
+        selectable = "SELECTABLE" in ko and "NO_SELECT" not in ko
+        if k not in built and not _first(OB, k, "CommandSet") and not selectable:
             continue
         name, kind = _object_name(chaos, k), chaos.kind(k)
         add(_first(OB, k, "SelectPortrait"), name, kind, "portrait")
         add(_first(OB, k, "ButtonImage"), name, kind, "unit")
         upgrades |= {(_first(OB, k, f"UpgradeCameo{i}") or "").lower() for i in range(1, 6)}
     for u in sorted(upgrades & set(UP)):
-        add(_first(UP, u, "ButtonImage"), _clean(chaos.strings.get((_first(UP, u, "DisplayName") or "").lower(), "")),
+        add(_first(UP, u, "ButtonImage"),
+            _short(_clean(chaos.strings.get((_first(UP, u, "DisplayName") or "").lower(), ""))),
             "Upgrade" if _paid(chaos, u) else "", "upgrade")
     for e in skipped:
         add(e.picture, "", "")
