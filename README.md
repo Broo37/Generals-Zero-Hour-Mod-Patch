@@ -6,6 +6,8 @@ is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own file
 
 ![Button names in the three looks](previews/cameo-names-tactical-final.png)
 
+![Unit panel, upgrade and build-queue pictures named in the three looks](previews/cameo-names-panel.png)
+
 > Not affiliated with EA, the Shockwave team or the Shockwave Chaos team. You need Zero Hour, Shockwave and
 > Shockwave Chaos installed; everything here is built and tested against the Chaos version GenLauncher installs as
 > `49`. This repository holds no game files: the build scripts read your installed Chaos and write the add-ons into
@@ -15,7 +17,7 @@ is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own file
 
 | Add-on | What it does | Details |
 |---|---|---|
-| **Chaos Cameo Names** | The name on every button picture (build bar, unit orders, skills, upgrades, General's Powers, power shortcut strip), plus an icon: house / soldier / tank / jet on build buttons, star = General's Power, lightning = superweapon, up arrow = paid upgrade. Three looks, one add-on each (turn on only one): **Modern** (Arial Narrow Bold), **Classic** (Tiny5 pixel capitals, old C&C style), **Tactical** (Rajdhani Bold, long names wrap). | [docs/cameo-names-install.md](docs/cameo-names-install.md) |
+| **Chaos Cameo Names** | The name on every button picture (build bar, unit orders, skills, upgrades, General's Powers, power shortcut strip) and on the selected unit's big picture, its upgrade pictures, build queues and transport passengers, plus an icon: house / soldier / tank / jet on build buttons, star = General's Power, lightning = superweapon, up arrow = paid upgrade. Three looks, one add-on each (turn on only one): **Modern** (Arial Narrow Bold), **Classic** (Tiny5 pixel capitals, old C&C style), **Tactical** (Rajdhani Bold, long names wrap). | [docs/cameo-names-install.md](docs/cameo-names-install.md) |
 | **Chaos Tooltip Marks** | `+ STRONG vs.` / `- WEAK vs.` at the start of the Strong/Weak lines in button tooltips, so they stand out (the game draws tooltips in one color, so marks instead of colors). | [docs/tooltip-marks-install.md](docs/tooltip-marks-install.md) |
 | **Chaos Private Tweaks** | Generals Challenge missions only: money, a 20-minute truce, a superweapon rule, 30-second strike warnings with a red ring, weapon changes on Dr. Thrax and General Townes. | [docs/private-tweaks-install.md](docs/private-tweaks-install.md) |
 | Chaos Range Rings Test | Experiment: rings on the ground around buildable defenses at the edge of their reach. | [spike_range_rings.py](spike_range_rings.py) |
