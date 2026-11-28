@@ -1,0 +1,6 @@
+# built add-ons: full of Shockwave Chaos's own files, rebuilt from your installed Chaos in a minute
+dist/
+# working notes and caches
+.superpowers/
+__pycache__/
+*.pyc

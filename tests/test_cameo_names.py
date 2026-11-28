@@ -1,0 +1,628 @@
+import collections
+import io
+import itertools
+import os
+import re
+import tempfile
+import unittest
+
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+from tests.ini_blocks import blocks, fields
+from tests.paths import CHAOS_GIB, GAME_DIR, HAVE_CHAOS
+from tools import bigfile
+from tools import cameo_names as cn
+
+CHAOS_DIR = os.path.dirname(CHAOS_GIB)
+
+INI = (b"; Chaos buttons\r\n"
+       b"CommandButton Nuke_Build ;comment\r\n"
+       b"  Command       = UNIT_BUILD\r\n"
+       b"  ButtonImage   = SNNukeCan   ; keep me\r\n"
+       b"  TextLabel     = CONTROLBAR:X\r\n"
+       b"End\r\n"
+       b"\r\n"
+       b"CommandButton Other\r\n"
+       b"  ButtonImage = SNNukeCan\r\n"
+       b"End\r\n")
+
+
+class PatchButtonsTests(unittest.TestCase):
+    def test_patch_changes_only_value(self):
+        out = cn.patch_buttons(INI, {"Nuke_Build": "CCN_New"})
+        self.assertEqual(out, INI.replace(b"ButtonImage   = SNNukeCan   ; keep me",
+                                          b"ButtonImage   = CCN_New   ; keep me"))
+
+    def test_patch_both_copies(self):
+        twice = INI + b"CommandButton Nuke_Build\r\n  ButtonImage = SNOld\r\nEnd\r\n"
+        out = cn.patch_buttons(twice, {"Nuke_Build": "CCN_New"})
+        self.assertEqual(out.count(b"CCN_New"), 2)
+        self.assertIn(b"CommandButton Other\r\n  ButtonImage = SNNukeCan\r\n", out)
+
+    def test_patch_keeps_comment_glued_to_value(self):
+        # Chaos: "ButtonImage = SASpGunship; until Samm makes a new cameo for this..."
+        ini = b"CommandButton G\r\n  ButtonImage       = SASpGunship; until Samm\r\nEnd\r\n"
+        self.assertEqual(cn.patch_buttons(ini, {"G": "CCN_SASpGunship"}),
+                         b"CommandButton G\r\n  ButtonImage       = CCN_SASpGunship; until Samm\r\nEnd\r\n")
+
+    def test_patch_missing_raises(self):
+        with self.assertRaises(KeyError):
+            cn.patch_buttons(INI, {"Nope": "CCN_New"})
+
+
+class LayoutTests(unittest.TestCase):
+    def test_layout_inside_and_apart(self):
+        pos = cn.layout(list(range(170)))
+        self.assertEqual(sorted({s for s, _l, _t in pos.values()}), [0, 1, 2])  # 80 per sheet
+        w, h = cn.CELL
+        for s, group in itertools.groupby(sorted(pos.values()), key=lambda p: p[0]):
+            rects = [(l, t, l + w, t + h) for _s, l, t in group]
+            for r in rects:
+                self.assertTrue(0 <= r[0] and 0 <= r[1] and r[2] <= cn.SHEET and r[3] <= cn.SHEET, r)
+            for a, b in itertools.combinations(rects, 2):  # at least a 2 px gap: no bleeding when filtered
+                self.assertTrue(a[2] + 2 <= b[0] or b[2] + 2 <= a[0] or a[3] + 2 <= b[1] or b[3] + 2 <= a[1], (a, b))
+
+    def test_mapped_images_ini_parses(self):
+        text = cn.mapped_images_ini([("CCN_SNNukeCan", 3, 2, 4)])
+        self.assertEqual(fields(blocks(text, "MappedImage")["CCN_SNNukeCan"]),
+                         [("Texture", "CCN_Cameos_03.tga"), ("TextureWidth", "1024"), ("TextureHeight", "1024"),
+                          ("Coords", "Left:2 Top:4 Right:122 Bottom:100"), ("Status", "NONE")])
+
+
+class PaintTests(unittest.TestCase):
+    GRAY = (128, 128, 128)
+
+    def test_paint_size_strip_icon(self):
+        out = cn.paint(Image.new("RGB", (60, 48), self.GRAY), "Nuke Cannon", "Vehicle")
+        self.assertEqual((out.mode, out.size), ("RGB", cn.CELL))
+        w, h = out.size
+        self.assertEqual(out.getpixel((2, 2)), self.GRAY)                    # top left untouched
+        self.assertLess(out.getpixel((1, h - 2))[0], 100)                    # dark name strip at the bottom
+        badge = [out.getpixel((x, y))[0] for x in range(w - 20, w) for y in range(0, 20)]
+        self.assertGreater(max(badge), 240)                                  # white icon top right
+        self.assertLess(min(badge), 100)                                     # on a dark badge
+
+    def test_new_icons_drawn(self):
+        for kind in ("General", "Superweapon", "Upgrade"):
+            out = cn.paint(Image.new("RGB", (60, 48), self.GRAY), "X", kind)
+            w, _h = out.size
+            badge = [out.getpixel((x, y))[0] for x in range(w - 20, w) for y in range(0, 20)]
+            self.assertGreater(max(badge), 240, kind)                            # white icon
+            self.assertLess(min(badge), 100, kind)                               # on a dark badge
+
+    def test_no_icon_for_other(self):
+        out = cn.paint(Image.new("RGB", (60, 48), self.GRAY), "Balrog", "Other")
+        w, _h = out.size
+        self.assertEqual({out.getpixel((x, y)) for x in range(w - 20, w) for y in range(0, 20)}, {self.GRAY})
+
+    def test_big_picture_scaled_to_cell(self):
+        self.assertEqual(cn.paint(Image.new("RGB", (515, 424), self.GRAY), "Nuke Site", "Building").size, cn.CELL)
+
+    def test_two_lines_only_when_needed(self):
+        d = ImageDraw.Draw(Image.new("RGB", cn.CELL))
+        target = round(cn.CELL[1] * cn.TEXT)
+        self.assertEqual(len(cn.fit(d, "Nuke Cannon", cn.CELL[0] - 4, target)[1]), 1)
+        self.assertEqual(cn.fit(d, "Turbo Nuke Cannon of Doom", cn.CELL[0] - 4, target)[1],
+                         ["Turbo Nuke", "Cannon of Doom"])
+
+
+class ClassicTests(unittest.TestCase):
+    """Classic look: Tiny5 pixel capitals, 1 px right shadow, dark band (design 2026-11-27)."""
+    GRAY = (128, 128, 128)
+
+    def test_lines_wrap_and_break(self):
+        self.assertEqual(cn.classic_lines("Battlemaster"), ["BATTLEMASTER"])
+        self.assertEqual(cn.classic_lines("Mother Of All Bombs"), ["MOTHER OF", "ALL BOMBS"])
+        self.assertEqual(cn.classic_lines("Spy Satellite"), ["SPY SATELLITE"])
+        self.assertEqual(cn.classic_lines("Fortification"), ["FORTIFICATION"])        # fits: no stray hyphen
+        self.assertEqual(cn.classic_lines("Countermeasures"), ["COUNTER-", "MEASURES"])
+        self.assertEqual(cn.classic_lines("Deconstruction"), ["DE-", "CONSTRUCTION"])
+        self.assertEqual(cn.classic_lines("Rider 2 Test | Anti-Infantry Gun"), ["RIDER 2 TEST |", "ANTI-INFANTRY", "GUN"])
+
+    def test_hyphenated_word_that_fits_stays_whole(self):
+        # final review 2026-11-27: greedy filling split "HUMM-" / "VEE" although HUMM-VEE fits on the next line
+        self.assertEqual(cn.classic_lines("Alpha Humm-Vee"), ["ALPHA", "HUMM-VEE"])
+        self.assertEqual(cn.classic_lines("Turbo Mini-Gunner"), ["TURBO", "MINI-GUNNER"])
+        self.assertEqual(cn.classic_lines("Deploy Anti-Tank Mechs"), ["DEPLOY", "ANTI-TANK", "MECHS"])
+
+    def test_width_counts_the_shadow(self):
+        self.assertEqual(cn.classic_width("BATTLEMASTER"), 58)
+
+    def test_paint_classic(self):
+        out = cn.paint_classic(Image.new("RGB", (60, 48), self.GRAY), "Nuke Cannon", "Vehicle")
+        self.assertEqual((out.mode, out.size), ("RGB", cn.CELL))
+        w, h = out.size
+        self.assertEqual(out.getpixel((2, 2)), self.GRAY)                    # top left untouched
+        caption = [out.getpixel((x, y)) for x in range(w) for y in range(84, 94)]
+        self.assertTrue(any(min(p) > 240 for p in caption))                  # white letters
+        self.assertTrue(any(max(p) < 30 for p in caption))                   # black shadow
+        self.assertLess(out.getpixel((0, h - 1))[0], 100)                    # dark band
+        self.assertFalse(any(min(out.getpixel((x, y))) > 240 for x in (0, 1, w - 2, w - 1) for y in range(h)))
+        badge = [out.getpixel((x, y))[0] for x in range(w - 20, w) for y in range(0, 20)]
+        self.assertGreater(max(badge), 240)                                  # same icon badge as the modern look
+        self.assertLess(min(badge), 100)
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class ClassicChaosNamesTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        entries, _ = cn.collect(cn.Chaos(CHAOS_DIR, GAME_DIR))
+        cls.names = sorted({e.name for e in entries})
+
+    def test_every_character_has_a_letter(self):
+        missing = cn.classic_pixels("")                                # Tiny5's "no such letter" box
+        for ch in sorted({ch for n in self.names for ch in n.upper()} - {" "}):
+            px = cn.classic_pixels(ch)
+            self.assertTrue(px and px != missing, repr(ch))
+
+    def test_every_name_fits(self):
+        counts = collections.Counter()
+        for name in self.names:
+            lines = cn.classic_lines(name)
+            counts[len(lines)] += 1
+            for line in lines:
+                self.assertLessEqual(cn.classic_width(line), cn.MAX_LINE, (name, line))
+            self.assertGreaterEqual(cn.GRID[1] - cn.LINE_STEP * len(lines), 10, name)   # top row below the badge
+        self.assertEqual(dict(counts), {1: 358, 2: 446, 3: 71, 4: 7, 5: 1})
+
+
+def _white_box(img):
+    """Bounding box (x0, y0, x1, y1; x1 and y1 exclusive) of the pixels whose three channels are all over 200."""
+    r, g, b = img.convert("RGB").split()
+    return ImageChops.darker(ImageChops.darker(r, g), b).point(lambda v: 255 if v > 200 else 0).getbbox()
+
+
+class TacticalTests(unittest.TestCase):
+    """Tactical look: Rajdhani Bold, wrap before shrink, Modern's strip (design 2026-11-27)."""
+    GRAY = (128, 128, 128)
+
+    def test_wrap_before_shrink(self):
+        self.assertEqual(cn.tactical_fit("Battlemaster"), (15, ["Battlemaster"]))
+        self.assertEqual(cn.tactical_fit("Mother Of All Bombs"), (15, ["Mother Of", "All Bombs"]))
+        self.assertEqual(cn.tactical_fit("Burton's Special Equipment"), (15, ["Burton's Special", "Equipment"]))
+        self.assertEqual(cn.tactical_fit("Self Sustained Nuclear Reaction Warheads"),
+                         (12, ["Self Sustained Nuclear", "Reaction Warheads"]))
+
+    def test_one_long_word_shrinks_on_one_line(self):
+        word = "Antidisestablishmentarianism"                          # 190 px at 15, 112 px at 9
+        self.assertEqual(cn.tactical_fit(word), (9, [word]))
+        out = cn.paint_tactical(Image.new("RGB", (60, 48), (128, 0, 128)), word, "")
+        bb = _white_box(out)
+        self.assertTrue(bb[0] >= 1 and bb[2] <= cn.CELL[0] - 1, bb)
+
+    def test_paint_tactical(self):
+        out = cn.paint_tactical(Image.new("RGB", (60, 48), self.GRAY), "Nuke Cannon", "Vehicle")
+        self.assertEqual((out.mode, out.size), ("RGB", cn.CELL))
+        w, h = out.size
+        self.assertEqual(out.getpixel((2, 2)), self.GRAY)                    # top left untouched
+        self.assertLess(out.getpixel((1, h - 2))[0], 100)                    # dark strip
+        bb = _white_box(out.crop((0, 20, w, h)))                             # below the badge: white letters only
+        self.assertTrue(bb and bb[1] + 20 >= h - 20 and bb[3] + 20 <= h - 1, bb)   # in the strip
+        badge = [out.getpixel((x, y))[0] for x in range(w - 20, w) for y in range(0, 20)]
+        self.assertGreater(max(badge), 240)                                  # same icon badge as the modern look
+        self.assertLess(min(badge), 100)
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class TacticalChaosNamesTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        entries, _ = cn.collect(cn.Chaos(CHAOS_DIR, GAME_DIR))
+        cls.names = sorted({e.name for e in entries})
+
+    def test_every_name_fits(self):
+        lines_count, sizes = collections.Counter(), collections.Counter()
+        for name in self.names:
+            size, lines = cn.tactical_fit(name)
+            lines_count[len(lines)] += 1
+            sizes[size] += 1
+            font = ImageFont.truetype(cn.TACTICAL_FONT, size)
+            for line in lines:
+                self.assertLessEqual(font.getlength(line), cn.CELL[0] - 4, (name, line))
+        self.assertEqual(dict(lines_count), {1: 655, 2: 228})
+        self.assertEqual(dict(sizes), {15: 876, 14: 3, 13: 2, 12: 1, 11: 1})
+
+    def test_no_letter_clipped(self):
+        w, h = cn.CELL
+        for name in self.names:
+            bb = _white_box(cn.paint_tactical(Image.new("RGB", (60, 48), (128, 0, 128)), name, ""))
+            self.assertTrue(bb, name)
+            self.assertTrue(bb[0] >= 1 and bb[2] <= w - 1 and bb[3] <= h - 1, (name, bb))   # 1 px from the edges
+            self.assertGreaterEqual(bb[1], h - 32, name)                     # inside a two-line strip, below the badge
+
+    def test_every_character_has_a_letter(self):
+        font = ImageFont.truetype(cn.TACTICAL_FONT, cn.TACTICAL_PX)
+
+        def mask(ch):
+            im = Image.new("L", (40, 40), 0)
+            ImageDraw.Draw(im).text((10, 5), ch, font=font, fill=255)
+            return im.tobytes()
+
+        missing = mask("")                                         # Rajdhani's "no such letter" box
+        for ch in sorted({ch for n in self.names for ch in n} - {" "}):
+            m = mask(ch)
+            self.assertTrue(any(m) and m != missing, repr(ch))
+
+
+class ParseIniTests(unittest.TestCase):
+    def test_end_in_capitals_closes_block(self):
+        # Chaos ends 60 command sets with END; the game stops there, so must we (else the next set is swallowed)
+        ini = cn.parse_ini(["CommandSet A\n  1 = X\nEND\n\nCommandSet B\n  1 = Y\nEnd\n"])
+        self.assertEqual([fields(ini["CommandSet"][k]["lines"]) for k in ("a", "b")], [[("1", "X")], [("1", "Y")]])
+
+
+FAKE_INI = """
+Object Tank
+  KindOf = VEHICLE SELECTABLE
+  CommandSet = TankSet
+End
+
+Object SWSite
+  KindOf = STRUCTURE FS_SUPERWEAPON
+  Behavior = OCLSpecialPower ModuleTag_Nuke
+    SpecialPowerTemplate = SP_Nuke
+  End
+End
+
+PlayerTemplate FactionX
+  PurchaseScienceCommandSetRank1 = SciSet
+  SpecialPowerShortcutCommandSet = ShortSet
+End
+
+CommandSet TankSet
+  1 = Cmd_BuildTank
+  2 = Cmd_Stop
+  3 = Cmd_Power
+  4 = Cmd_Nuke
+  5 = Cmd_UpPaid
+  6 = Cmd_UpFree
+End
+CommandSet UnusedSet
+  1 = Cmd_Unused
+End
+CommandSet SciSet
+  1 = Cmd_Sci
+  2 = Cmd_SciNoName
+End
+CommandSet ShortSet
+  1 = Cmd_Short
+  2 = Cmd_Para
+End
+
+CommandButton Cmd_BuildTank
+  Command = UNIT_BUILD
+  Object = Tank
+  TextLabel = CONTROLBAR:Tank
+  ButtonImage = PicTank
+End
+CommandButton Cmd_Stop
+  Command = STOP
+  TextLabel = CONTROLBAR:Stop
+  ButtonImage = PicStop
+End
+CommandButton Cmd_Power
+  Command = SPECIAL_POWER
+  TextLabel = CONTROLBAR:Power
+  ButtonImage = PicPower
+End
+CommandButton Cmd_Unused
+  Command = SPECIAL_POWER
+  TextLabel = CONTROLBAR:Power
+  ButtonImage = PicPower
+End
+CommandButton Cmd_Sci
+  Command = PURCHASE_SCIENCE
+  Science = SCIENCE_Foo
+  TextLabel = CONTROLBAR:WrongName
+  ButtonImage = PicSci
+End
+CommandButton Cmd_SciNoName
+  Command = PURCHASE_SCIENCE
+  Options = SCRIPT_ONLY
+  Science = SCIENCE_NoName
+  TextLabel = CONTROLBAR:Moab
+  ButtonImage = PicSci
+End
+CommandButton Cmd_Short
+  Command = SPECIAL_POWER_FROM_SHORTCUT
+  TextLabel = CONTROLBAR:Power
+  ButtonImage = PicPower
+End
+CommandButton Cmd_Nuke
+  Command = SPECIAL_POWER
+  SpecialPower = SP_Nuke
+  TextLabel = CONTROLBAR:Power
+  ButtonImage = PicPower
+End
+CommandButton Cmd_Para
+  Command = SPECIAL_POWER_FROM_SHORTCUT
+  SpecialPower = SP_Para
+  TextLabel = CONTROLBAR:Power
+  ButtonImage = PicPower
+End
+CommandButton Cmd_UpPaid
+  Command = PLAYER_UPGRADE
+  Upgrade = Up_Paid
+  TextLabel = CONTROLBAR:Power
+  ButtonImage = PicPower
+End
+CommandButton Cmd_UpFree
+  Command = OBJECT_UPGRADE
+  Upgrade = Up_Free
+  TextLabel = CONTROLBAR:Power
+  ButtonImage = PicPower
+End
+
+SpecialPower SP_Nuke
+  ReloadTime = 1000
+End
+SpecialPower SP_Para
+  RequiredScience = SCIENCE_Foo
+End
+Upgrade Up_Paid
+  BuildCost = 500
+End
+Upgrade Up_Free
+  BuildCost = 0
+End
+
+Science SCIENCE_Foo
+  DisplayName = SCIENCE:Foo
+End
+Science SCIENCE_NoName
+  IsGrantable = Yes
+End
+""" + "".join(f"MappedImage {p}\n  Texture = T.tga\nEnd\n" for p in ("PicTank", "PicStop", "PicPower", "PicSci"))
+
+FAKE_STRINGS = {"controlbar:tank": "&Tank", "controlbar:stop": "STAHP", "controlbar:power": "Fuel Air Bomb",
+                "controlbar:wrongname": "Wrong", "science:foo": "Foo Strike",
+                "controlbar:moab": "Mother Of All &Bombs"}
+
+
+class CollectTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        chaos = cn.Chaos.__new__(cn.Chaos)          # real Chaos methods on a tiny INI instead of the archives
+        chaos.ini, chaos.strings = cn.parse_ini([FAKE_INI]), FAKE_STRINGS
+        entries, cls.skipped = cn.collect(chaos)
+        cls.by_button = {e.button: (e.name, e.kind, e.picture) for e in entries}
+
+    def test_every_button_of_used_sets(self):
+        self.assertEqual(self.by_button["Cmd_BuildTank"], ("Tank", "Vehicle", "PicTank"))
+        self.assertEqual(self.by_button["Cmd_Stop"], ("STAHP", "", "PicStop"))          # no kind icon
+        self.assertEqual(self.by_button["Cmd_Power"], ("Fuel Air Bomb", "", "PicPower"))
+
+    def test_general_powers_named_from_science(self):
+        self.assertEqual(self.by_button["Cmd_Sci"], ("Foo Strike", "General", "PicSci"))
+
+    def test_general_power_without_science_name_uses_its_label(self):
+        # Chaos's hidden MOAB/Neutron/Anthrax Beta+Gamma buttons: their science has no DisplayName, but the strip
+        # shows their picture once the science is granted (ControlBar.cpp copyImagesFrom), so they need a name too
+        self.assertEqual(self.by_button["Cmd_SciNoName"], ("Mother Of All Bombs", "General", "PicSci"))
+
+    def test_power_shortcut_strip_named(self):
+        # the strip of power buttons at the screen edge (user, 2026-11-26: Laser General's ICBM, Laser Cannon and
+        # Spy Satellite there had no name); Ctrl Bar Pro draws them at 86% of the command bar buttons' size
+        self.assertEqual(self.by_button["Cmd_Short"], ("Fuel Air Bomb", "", "PicPower"))
+
+    def test_icon_kinds(self):
+        # star = General's Power, lightning = superweapon (power of an FS_SUPERWEAPON building), arrow = paid upgrade
+        kinds = {b: v[1] for b, v in self.by_button.items()}
+        self.assertEqual((kinds["Cmd_Nuke"], kinds["Cmd_Para"], kinds["Cmd_UpPaid"], kinds["Cmd_UpFree"]),
+                         ("Superweapon", "General", "Upgrade", ""))
+
+    def test_unused_buttons_left_out(self):
+        self.assertEqual(sorted(self.by_button), ["Cmd_BuildTank", "Cmd_Nuke", "Cmd_Para", "Cmd_Power", "Cmd_Sci",
+                                               "Cmd_SciNoName", "Cmd_Short", "Cmd_Stop", "Cmd_UpFree", "Cmd_UpPaid"])
+        self.assertEqual(self.skipped, [])
+
+
+class PictureTests(unittest.TestCase):
+    def test_picture_without_coords_is_whole_sheet(self):
+        # Chaos's TWSweetTooth has no Coords line: the game then draws the whole texture
+        chaos = cn.Chaos.__new__(cn.Chaos)
+        sheet = Image.new("RGB", (122, 98), (1, 2, 3))
+        sheet.putpixel((121, 97), (200, 0, 0))
+        chaos._sheets = {"sweettooth.tga": sheet}
+        pic = chaos.picture({"Texture": "SweetTooth.tga", "TextureWidth": "122", "TextureHeight": "98"})
+        self.assertEqual((pic.size, pic.getpixel((121, 97))), ((122, 98), (200, 0, 0)))
+
+
+class TgaTests(unittest.TestCase):
+    def test_tga_header(self):
+        img = Image.new("RGB", (4, 2), (10, 20, 30))
+        img.putpixel((0, 0), (255, 0, 0))
+        data = cn.tga_bytes(img)
+        self.assertEqual((data[2], data[16], data[17] & 0x20), (2, 24, 0))   # uncompressed, 24-bit, bottom-left
+        self.assertEqual((int.from_bytes(data[12:14], "little"), int.from_bytes(data[14:16], "little")), (4, 2))
+        self.assertEqual(Image.open(io.BytesIO(data)).convert("RGB").tobytes(), img.tobytes())
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class CameoBuildTests(unittest.TestCase):
+    BUTTONS = "Data\\INI\\CommandButton.ini"
+    IMAGES = "Data\\INI\\MappedImages\\TextureSize_512\\CCN_CameoNames.ini"
+
+    @classmethod
+    def setUpClass(cls):
+        import build_cameo_names
+        cls.bcn = build_cameo_names
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.out = os.path.join(cls.tmp.name, "!!ChaosCameoNames.gib")
+        cls.entries, cls.skipped = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.out)
+        cls.classic_out = os.path.join(cls.tmp.name, "!!ChaosCameoNamesClassic.gib")
+        cls.classic_entries, _ = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.classic_out, style="classic")
+        cls.tactical_out = os.path.join(cls.tmp.name, "!!ChaosCameoNamesTactical.gib")
+        cls.tactical_entries, _ = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.tactical_out, style="tactical")
+        cls.names = sorted(e[0] for e in bigfile.read_entries(cls.out))
+        cls.ours = bigfile.read_file(cls.out, cls.BUTTONS)
+        cls.chaos = bigfile.read_file(os.path.join(CHAOS_DIR, "!Shw_ini.gib"), cls.BUTTONS)
+        cls.images = blocks(bigfile.read_file(cls.out, cls.IMAGES).decode("latin-1"), "MappedImage")
+        cls.button_image = {}
+        for b in cn.parse_ini([cls.ours.decode("latin-1")])["CommandButton"].values():
+            cls.button_image[b["name"]] = dict(fields(b["lines"])).get("ButtonImage")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_collect_matches_list(self):
+        # the reviewed list (previews/cameo-names-list.xlsx) had 671 build buttons; 74 GLA worker buttons in command
+        # sets ending in END were missing from it. Skipped: hidden or unused buttons without a name or picture.
+        self.assertEqual(sum(1 for e in self.entries if e.kind in cn.BUILD_KINDS), 745)
+        self.assertEqual(collections.Counter(e.kind for e in self.entries if e.kind and e.kind not in cn.BUILD_KINDS),
+                         {"Superweapon": 26, "General": 299, "Upgrade": 147})
+        self.assertEqual([e.button for e in self.skipped], [
+            "Command_DetonateBaikonurRocketAtLocation", "Command_HiddenConstructAmericaJetAircraftCarrierRaptor",
+            "Command_LaunchBaikonurRocket"])
+        by_button = {e.button: (e.name, e.kind, e.picture) for e in self.entries}
+        # hidden science buttons whose pictures the power strip borrows after the upgrade (2026-11-27)
+        self.assertEqual(by_button["Command_FAKECOMMAND_PurchaseScienceMOAB"][:2], ("Mother Of All Bombs", "General"))
+        self.assertEqual(by_button["Command_FAKECOMMAND_PurchaseScienceNeutronBomb"][:2], ("Neutron Bomb", "General"))
+        self.assertEqual(by_button["Command_PurchaseScienceAnthraxBombGammaUpgrade"][:2], ("Anthrax Bomb", "General"))
+        for b in ("Lazr_Command_CruiseMissile", "Command_FireLaserUplinkCannonFromShortcut"):
+            self.assertEqual(by_button[b][1], "Superweapon", b)
+        for b in ("Lazr_Command_ParadropFromShortcut", "Lazr_Command_PurchaseScienceParadrop1"):
+            self.assertEqual(by_button[b][1], "General", b)
+        self.assertEqual(by_button["Command_SpySatelliteScanFromShortcut"][1], "")
+        self.assertEqual(by_button["Nuke_Command_ConstructChinaVehicleNukeLauncher"],
+                         ("Nuke Cannon", "Vehicle", "SNNukeCan"))
+        self.assertEqual(by_button["Chem_Command_ConstructGLABarracks"], ("Barracks", "Building", "SUBarracks"))  # END
+        self.assertEqual(by_button["Command_Stop"], ("STAHP", "", "SSStop"))
+        self.assertEqual(by_button["Airf_Command_PurchaseScienceB1Lancer"], ("Tornado", "General", "SAB1Lancer"))
+
+    def test_archive_entries(self):
+        sheets = sorted({dict(fields(b))["Texture"] for b in self.images.values()})
+        self.assertEqual(sheets, [cn.sheet_name(i) for i in range(len(sheets))])
+        self.assertEqual(self.names, sorted([self.BUTTONS, self.IMAGES] + ["Art\\Textures\\" + s for s in sheets]))
+
+    def test_buttons_file_only_images_changed(self):
+        a, b = self.chaos.splitlines(keepends=True), self.ours.splitlines(keepends=True)
+        self.assertEqual(len(a), len(b))
+        changed = [(x, y) for x, y in zip(a, b) if x != y]
+        self.assertGreaterEqual(len(changed), len(self.entries))
+        for x, y in changed:
+            mx, my = (re.match(rb"^(\s*ButtonImage\s*=\s*)(\S+)(.*)$", line, re.S) for line in (x, y))
+            self.assertTrue(mx and my, (x, y))
+            self.assertEqual((mx.group(1), mx.group(3)), (my.group(1), my.group(3)))
+            self.assertTrue(my.group(2).startswith(b"CCN_"), y)
+        for e in self.entries:
+            self.assertTrue(self.button_image[e.button].startswith("CCN_"), e.button)
+
+    def test_every_image_inside_its_sheet(self):
+        used = {v for v in self.button_image.values() if v and v.startswith("CCN_")}
+        self.assertEqual(used, set(self.images))
+        for name, body in self.images.items():
+            d = dict(fields(body))
+            c = {k: int(v) for k, v in re.findall(r"(\w+):(\d+)", d["Coords"])}
+            self.assertTrue(0 <= c["Left"] < c["Right"] <= 1024 and 0 <= c["Top"] < c["Bottom"] <= 1024, name)
+            self.assertEqual((c["Right"] - c["Left"], c["Bottom"] - c["Top"]), cn.CELL, name)
+
+    def test_shared_picture_gets_one_per_name_and_kind(self):
+        # one Chaos picture used for different names (Stinger Site / Flak Trooper) or kinds (SCUD Launcher and the
+        # flying SCUD Launcher: same name, vehicle vs aircraft icon) -> one new picture per (name, kind)
+        by_pic = {}
+        for e in self.entries:
+            by_pic.setdefault(e.picture.lower(), {}).setdefault((e.name, e.kind), set()).add(self.button_image[e.button])
+        shared = {p: v for p, v in by_pic.items() if len(v) > 1}
+        self.assertTrue(shared)
+        self.assertIn(("SCUD Launcher", "Aircraft"), by_pic["suscudlauncher"])
+        for p, per_key in shared.items():
+            self.assertTrue(all(len(s) == 1 for s in per_key.values()), p)
+            images = [next(iter(s)) for s in per_key.values()]
+            self.assertEqual(len(set(images)), len(images), p)
+
+    def test_tao_nuke_cannon_picture(self):
+        name = self.button_image["Nuke_Command_ConstructChinaVehicleNukeLauncher"]
+        self.assertEqual(name, "CCN_SNNukeCan")
+        d = dict(fields(self.images[name]))
+        data = bigfile.read_file(self.out, "Art\\Textures\\" + d["Texture"])
+        self.assertEqual((data[2], data[16], data[17] & 0x20), (2, 24, 0))
+        c = {k: int(v) for k, v in re.findall(r"(\w+):(\d+)", d["Coords"])}
+        pic = Image.open(io.BytesIO(data)).convert("RGB").crop((c["Left"], c["Top"], c["Right"], c["Bottom"]))
+        w, h = pic.size
+        self.assertLess(max(pic.getpixel((1, h - 2))), 110)                        # name strip
+        self.assertGreater(max(max(pic.getpixel((x, y))) for x in range(w - 16, w) for y in range(16)), 240)  # icon
+
+    def _cut(self, button, archive=None):
+        d = dict(fields(self.images[self.button_image[button]]))
+        data = bigfile.read_file(archive or self.out, "Art\\Textures\\" + d["Texture"])
+        c = {k: int(v) for k, v in re.findall(r"(\w+):(\d+)", d["Coords"])}
+        return Image.open(io.BytesIO(data)).convert("RGB").crop((c["Left"], c["Top"], c["Right"], c["Bottom"]))
+
+    def test_stop_button_named_without_icon(self):
+        ours = self._cut("Command_Stop")
+        w, h = ours.size
+        self.assertLess(max(ours.getpixel((1, h - 2))), 110)                       # name strip
+        chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        md = dict(fields(chaos.ini["MappedImage"]["ssstop"]["lines"]))
+        plain = chaos.picture(md).convert("RGBA").resize(cn.CELL, Image.LANCZOS).convert("RGB")
+        for x in range(w - 18, w):                                                 # top right is the plain picture
+            for y in range(18):
+                self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(ours.getpixel((x, y)), plain.getpixel((x, y)))),
+                                (x, y))
+
+    def test_classic_same_ini_files(self):
+        # both add-ons replace the same files with the same INI bytes: switched on together by mistake, the game
+        # still shows one consistent look (whichever archive sorts first)
+        for name in (self.BUTTONS, self.IMAGES):
+            self.assertEqual(bigfile.read_file(self.classic_out, name), bigfile.read_file(self.out, name), name)
+        self.assertEqual(sorted(e[0] for e in bigfile.read_entries(self.classic_out)), self.names)
+        self.assertEqual(self.classic_entries, self.entries)
+
+    def test_classic_sheets_differ(self):
+        sheet = "Art\\Textures\\" + cn.sheet_name(0)
+        self.assertNotEqual(bigfile.read_file(self.classic_out, sheet), bigfile.read_file(self.out, sheet))
+
+    def test_classic_stop_caption(self):
+        ours = self._cut("Command_Stop", self.classic_out)
+        w, h = ours.size
+        caption = [ours.getpixel((x, y)) for x in range(w) for y in range(84, 94)]
+        self.assertTrue(any(min(p) > 240 for p in caption))                       # white pixel letters
+        self.assertTrue(any(max(p) < 30 for p in caption))                        # black shadow
+        chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        md = dict(fields(chaos.ini["MappedImage"]["ssstop"]["lines"]))
+        plain = chaos.picture(md).convert("RGBA").resize(cn.CELL, Image.LANCZOS).convert("RGB")
+        for x in range(w - 18, w):                                                 # no icon: top right is plain
+            for y in range(18):
+                self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(ours.getpixel((x, y)), plain.getpixel((x, y)))),
+                                (x, y))
+
+    def test_tactical_same_ini_files(self):
+        for name in (self.BUTTONS, self.IMAGES):
+            self.assertEqual(bigfile.read_file(self.tactical_out, name), bigfile.read_file(self.out, name), name)
+        self.assertEqual(sorted(e[0] for e in bigfile.read_entries(self.tactical_out)), self.names)
+        self.assertEqual(self.tactical_entries, self.entries)
+
+    def test_tactical_sheets_differ(self):
+        sheet = "Art\\Textures\\" + cn.sheet_name(0)
+        data = bigfile.read_file(self.tactical_out, sheet)
+        self.assertNotIn(data, (bigfile.read_file(self.out, sheet), bigfile.read_file(self.classic_out, sheet)))
+
+    def test_tactical_stop_caption(self):
+        ours = self._cut("Command_Stop", self.tactical_out)
+        w, h = ours.size
+        bb = _white_box(ours.crop((0, h - 18, w, h)))     # the one-line strip; the Stop picture has white of its own
+        self.assertTrue(bb and bb[0] >= 1 and bb[2] <= w - 1 and bb[3] <= 17, bb)   # white letters, not clipped
+        chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        md = dict(fields(chaos.ini["MappedImage"]["ssstop"]["lines"]))
+        plain = chaos.picture(md).convert("RGBA").resize(cn.CELL, Image.LANCZOS).convert("RGB")
+        for x in range(w - 18, w):                                                 # no icon: top right is plain
+            for y in range(18):
+                self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(ours.getpixel((x, y)), plain.getpixel((x, y)))),
+                                (x, y))
+
+    def test_look_output_names(self):
+        self.assertEqual(os.path.basename(self.bcn.CLASSIC_OUT), "!!ChaosCameoNamesClassic.gib")
+        self.assertEqual(os.path.basename(self.bcn.TACTICAL_OUT), "!!ChaosCameoNamesTactical.gib")
+        self.assertEqual(self.bcn.OUTS, {"modern": self.bcn.DEFAULT_OUT, "classic": self.bcn.CLASSIC_OUT,
+                                         "tactical": self.bcn.TACTICAL_OUT})
+
+    def test_output_name_wins_over_chaos(self):
+        self.assertEqual(os.path.basename(self.bcn.DEFAULT_OUT), "!!ChaosCameoNames.gib")
+        self.assertLess("!!ChaosCameoNames.big".lower(), "!Shw_ini.big".lower())   # the game keeps the first copy
+
+
+if __name__ == "__main__":
+    unittest.main()

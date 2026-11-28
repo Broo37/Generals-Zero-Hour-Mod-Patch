@@ -1,0 +1,57 @@
+# Shockwave Chaos Mod Patch
+
+Fan-made add-ons for **[C&C: Shockwave Chaos](https://www.moddb.com/mods/cc-shockwave-chaos)**, the enhancement of
+**[C&C: Shockwave](https://www.moddb.com/mods/cc-shockwave)** for Command & Conquer Generals: Zero Hour. Each add-on
+is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own files are never changed.
+
+![Button names in the three looks](previews/cameo-names-tactical-final.png)
+
+> Not affiliated with EA, the Shockwave team or the Shockwave Chaos team. You need Zero Hour, Shockwave and
+> Shockwave Chaos installed; everything here is built and tested against the Chaos version GenLauncher installs as
+> `49`. This repository holds no game files: the build scripts read your installed Chaos and write the add-ons into
+> `dist\` (not included). The pictures in `previews\` are made from Chaos's button art.
+
+## Add-ons
+
+| Add-on | What it does | Details |
+|---|---|---|
+| **Chaos Cameo Names** | The name on every button picture (build bar, unit orders, skills, upgrades, General's Powers, power shortcut strip), plus an icon: house / soldier / tank / jet on build buttons, star = General's Power, lightning = superweapon, up arrow = paid upgrade. Three looks, one add-on each (turn on only one): **Modern** (Arial Narrow Bold), **Classic** (Tiny5 pixel capitals, old C&C style), **Tactical** (Rajdhani Bold, long names wrap). | [docs/cameo-names-install.md](docs/cameo-names-install.md) |
+| **Chaos Tooltip Marks** | `+ STRONG vs.` / `- WEAK vs.` at the start of the Strong/Weak lines in button tooltips, so they stand out (the game draws tooltips in one color, so marks instead of colors). | [docs/tooltip-marks-install.md](docs/tooltip-marks-install.md) |
+| **Chaos Private Tweaks** | Generals Challenge missions only: money, a 20-minute truce, a superweapon rule, 30-second strike warnings with a red ring, weapon changes on Dr. Thrax and General Townes. | [docs/private-tweaks-install.md](docs/private-tweaks-install.md) |
+| Chaos Range Rings Test | Experiment: rings on the ground around buildable defenses at the edge of their reach. | [spike_range_rings.py](spike_range_rings.py) |
+
+## Build
+
+Windows, Python 3.14, [Pillow](https://pypi.org/project/pillow/) (for Cameo Names). The scripts expect the default
+EA install folder (`C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\...`); `--chaos` and `--game`
+point them elsewhere.
+
+```powershell
+python -I -m unittest discover -s tests -t .
+python -I build_cameo_names.py                    # Modern; add --style classic or --style tactical
+python -I build_tooltip_marks.py
+python -I build_private.py
+```
+
+Rebuild after every Chaos update: the add-ons carry copies of Chaos files (button list, game text, mission maps), and
+an old copy hides Chaos's changes. The builds and tests stop when Chaos changes something they rely on.
+
+## Install
+
+Copy the built `.gib` into `<game>\GLM\Shockwave Chaos Mod\Addons\<add-on name>\1\` and turn the add-on on in
+GenLauncher. Each add-on's doc has the exact steps and an in-game checklist.
+
+In multiplayer, everyone in the game needs the same Cameo Names and Private Tweaks add-ons (they change game
+files); Tooltip Marks changes only text.
+
+## Credits
+
+- [C&C: Shockwave](https://www.moddb.com/mods/cc-shockwave) and
+  [C&C: Shockwave Chaos](https://www.moddb.com/mods/cc-shockwave-chaos) and their authors: everything here builds on
+  their work.
+- Fonts under the SIL Open Font License: Tiny5 ([tools/fonts/OFL.txt](tools/fonts/OFL.txt)) and Rajdhani Bold by
+  Indian Type Foundry ([tools/fonts/OFL-Rajdhani.txt](tools/fonts/OFL-Rajdhani.txt)). The Modern look uses Arial
+  Narrow Bold from Windows (not included).
+- How the engine works was read from TheSuperHackers'
+  [GeneralsGameCode](https://github.com/TheSuperHackers/GeneralsGameCode).
+- Built with [Claude Code](https://claude.com/claude-code).

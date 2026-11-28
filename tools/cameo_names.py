@@ -1,0 +1,575 @@
+"""Chaos Cameo Names: button pictures with the button's name (bottom) and, for build buttons, General's Powers,
+superweapons and paid upgrades, an icon (top right). Three looks: paint (Modern), paint_classic, paint_tactical.
+
+Every listed button (a selected unit's or building's command bar, the General's Powers screen, and the power
+shortcut strip at the screen edge) gets a new
+120 x 96 picture in our own sheets (CCN_Cameos_NN.tga), named in our own
+MappedImage file, and Chaos's CommandButton.ini is copied with only those buttons' ButtonImage values changed.
+Chaos's own pictures are never touched. See docs/superpowers/specs/2026-11-20-cameo-names-design.md.
+"""
+import collections
+import functools
+import io
+import math
+import os
+import re
+
+from PIL import Image, ImageDraw, ImageFont
+
+from tools import bigfile
+
+CELL = (120, 96)          # twice the usual 60 x 48 button picture
+TEXT = 0.15               # name font size, share of the picture height ("smallest" in preview 3)
+ICON = 0.13               # icon size, share of the picture height
+SHEET = 1024
+PITCH = (CELL[0] + 2, CELL[1] + 2)   # 2 px gap so filtering never bleeds a neighbour in
+COLS, ROWS = SHEET // PITCH[0], SHEET // PITCH[1]
+PER_SHEET = COLS * ROWS   # 8 x 10 = 80
+FONT = r"C:\Windows\Fonts\ARIALNB.TTF"   # Arial Narrow Bold
+BUILD = ("UNIT_BUILD", "DOZER_CONSTRUCT")
+KINDS = (("STRUCTURE", "Building"), ("INFANTRY", "Infantry"), ("AIRCRAFT", "Aircraft"), ("VEHICLE", "Vehicle"))
+BUILD_KINDS = tuple(label for _w, label in KINDS) + ("Other",)
+UPGRADES = ("PLAYER_UPGRADE", "OBJECT_UPGRADE")
+
+# ---------------------------------------------------------------- painting
+
+# our own simple icon shapes on a 0..1 square
+_PLANE = [(.5, .02), (.56, .18), (.57, .38), (.96, .62), (.96, .71), (.57, .59), (.56, .80), (.72, .91), (.72, .98),
+          (.5, .93), (.28, .98), (.28, .91), (.44, .80), (.43, .59), (.04, .71), (.04, .62), (.43, .38), (.44, .18)]
+_HOUSE = [(.08, .96), (.08, .46), (.5, .08), (.92, .46), (.92, .96)]
+_SOLDIER = [(.16, .40), (.84, .40), (.76, .70), (.66, .70), (.68, .98), (.53, .98), (.5, .76), (.47, .98), (.32, .98),
+            (.34, .70), (.24, .70)]
+_STAR = [(.5 + .5 * math.cos(math.radians(-90 + 36 * i)) * (1 if i % 2 == 0 else .42),
+          .54 + .5 * math.sin(math.radians(-90 + 36 * i)) * (1 if i % 2 == 0 else .42)) for i in range(10)]
+_BOLT = [(.62, 0), (.16, .58), (.46, .58), (.32, 1), (.84, .38), (.54, .38), (.72, 0)]
+_ARROW = [(.5, .02), (.95, .5), (.68, .5), (.68, .98), (.32, .98), (.32, .5), (.05, .5)]
+
+
+def icon_mask(kind, size):
+    """White-on-black mask of the kind icon, drawn 4x and scaled down for smooth edges; None for other kinds."""
+    s = size * 4
+    im = Image.new("L", (s, s), 0)
+    d = ImageDraw.Draw(im)
+
+    def P(pts):
+        return [(x * s, y * s) for x, y in pts]
+
+    if kind == "Aircraft":
+        d.polygon(P(_PLANE), fill=255)
+    elif kind == "Building":
+        d.polygon(P(_HOUSE), fill=255)
+        d.rectangle(P([(.40, .62), (.60, .96)]), fill=0)                          # door
+    elif kind == "Infantry":
+        d.ellipse(P([(.33, .02), (.67, .34)]), fill=255)                         # head
+        d.polygon(P(_SOLDIER), fill=255)
+    elif kind == "Vehicle":
+        d.rounded_rectangle(P([(.04, .64), (.96, .90)]), radius=.12 * s, fill=255)  # tracks
+        for x in (.18, .34, .50, .66, .82):
+            d.ellipse(P([(x - .06, .71), (x + .06, .83)]), fill=0)               # wheels
+        d.polygon(P([(.12, .62), (.88, .62), (.80, .48), (.20, .48)]), fill=255)  # hull
+        d.rounded_rectangle(P([(.32, .28), (.62, .50)]), radius=.06 * s, fill=255)  # turret
+        d.rectangle(P([(.60, .34), (.98, .41)]), fill=255)                       # barrel
+    elif kind == "General":                      # star: General's Power (promotion screen, side strip)
+        d.polygon(P(_STAR), fill=255)
+    elif kind == "Superweapon":                  # lightning bolt (user's pick over crosshair, 2026-11-27)
+        d.polygon(P(_BOLT), fill=255)
+    elif kind == "Upgrade":                      # up arrow: paid upgrade
+        d.polygon(P(_ARROW), fill=255)
+    else:
+        return None
+    return im.resize((size, size), Image.LANCZOS)
+
+
+def _two_lines(name):
+    words = name.split()
+    if len(words) < 2:
+        return [name]
+    i = min(range(1, len(words)), key=lambda k: abs(len(" ".join(words[:k])) - len(" ".join(words[k:]))))
+    return [" ".join(words[:i]), " ".join(words[i:])]
+
+
+def fit(draw, name, width, target):
+    """(font, lines): one line unless that needs a font under 80% of target, then two balanced lines."""
+    for lines, low in (([name], round(target * .8)), (_two_lines(name), max(5, target // 2))):
+        for s in range(target, low - 1, -1):
+            f = ImageFont.truetype(FONT, s)
+            if all(draw.textlength(line, font=f) <= width for line in lines):
+                return f, lines
+    return ImageFont.truetype(FONT, max(5, target // 2)), _two_lines(name)
+
+
+def _badge(base, kind):
+    """The kind icon, white on a dark rounded badge, top right of an RGBA CELL picture (unchanged if no icon)."""
+    w, h = CELL
+    mask = icon_mask(kind, round(h * ICON))
+    if not mask:
+        return base
+    pad = max(2, round(h * .03))
+    bw = mask.width + 2 * pad
+    over = Image.new("RGBA", CELL, (0, 0, 0, 0))
+    ImageDraw.Draw(over).rounded_rectangle((w - bw - 1, 1, w - 1, bw + 1), radius=pad * 1.5, fill=(0, 0, 0, 150))
+    base = Image.alpha_composite(base, over)
+    base.paste(Image.new("RGBA", mask.size, (255, 255, 255, 255)), (w - bw - 1 + pad, 1 + pad), mask)
+    return base
+
+
+def paint(img, name, kind):
+    """The picture scaled to CELL with the name on a dark bottom strip and the kind icon top right (RGB)."""
+    base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
+    w, h = CELL
+    font, lines = fit(ImageDraw.Draw(base), name, w - 4, round(h * TEXT))
+    asc, desc = font.getmetrics()
+    lh = asc + desc - round(desc * .5)
+    strip = lh * len(lines) + 4
+    over = Image.new("RGBA", CELL, (0, 0, 0, 0))
+    ImageDraw.Draw(over).rectangle((0, h - strip, w, h), fill=(0, 0, 0, 165))
+    base = _badge(Image.alpha_composite(base, over), kind)
+    d = ImageDraw.Draw(base)
+    y = h - strip + 2
+    for line in lines:
+        d.text(((w - d.textlength(line, font=font)) / 2, y), line, font=font, fill=(255, 255, 255, 255),
+               stroke_width=1, stroke_fill=(0, 0, 0, 255))
+        y += lh
+    return base.convert("RGB")
+
+
+# ---------------------------------------------------------------- the Classic look (Tiny5 pixel capitals)
+
+CLASSIC_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Tiny5.ttf")   # SIL OFL, fonts/OFL.txt
+CLASSIC_PX = 8            # Tiny5's pixel size: capitals 5 px tall, no smoothing
+GRID = (60, 48)           # the old cameo grid; drawn at CELL / GRID = 2x
+LINE_STEP = 6             # 5 px capitals + 1 px gap
+MAX_LINE = 58             # line width incl. its right shadow; centred x0 = (60 - w) // 2 >= 1, so nothing is clipped
+BAND_ALPHA = 150
+BREAKS = {"COUNTERMEASURES": 7, "FUNDAMENTALIST": 8, "COMMUNICATIONS": 7, "DECONSTRUCTION": 2, "FLAMETHROWER": 5,
+          "SHARPSHOOTER": 5}  # syllable break of the words too wide for one line in Tiny5 (index inside the word)
+_PAD = 2                  # left margin of the scratch image, so letters with a negative bearing are not cut
+
+
+@functools.lru_cache(maxsize=None)
+def _tiny5():
+    return ImageFont.truetype(CLASSIC_FONT, CLASSIC_PX)
+
+
+def _classic_mask(text):
+    im = Image.new("1", (len(text) * CLASSIC_PX * 2 + 2 * _PAD, CLASSIC_PX * 4), 0)
+    d = ImageDraw.Draw(im)
+    d.fontmode = "1"
+    d.text((_PAD, CLASSIC_PX), text, font=_tiny5(), fill=1)
+    return im
+
+
+@functools.lru_cache(maxsize=None)
+def _cap_top():
+    return _classic_mask("H").getbbox()[1]
+
+
+@functools.lru_cache(maxsize=None)
+def classic_pixels(text):
+    """frozenset of the lit (x, y) grid pixels of text; x = 0 at the pen start, y = 0 at the top of the capitals."""
+    im = _classic_mask(text)
+    w, h = im.size
+    data, top = im.convert("L").tobytes(), _cap_top()
+    return frozenset((x - _PAD, y - top) for y in range(h) for x in range(w) if data[y * w + x])
+
+
+@functools.lru_cache(maxsize=None)
+def classic_width(text):
+    """Grid columns from the pen start to the last lit column, plus 1 for the right shadow (0 for blank text)."""
+    bb = _classic_mask(text).getbbox()
+    return bb[2] - _PAD + 1 if bb else 0
+
+
+def _classic_parts(word):
+    """A word as line-breakable parts. A word that fits on a line is never split (user's rule, 2026-11-27); a wider
+    one splits after each hyphen, a part still wider at its BREAKS syllable, else (safety net for future names) at
+    the longest prefix that fits with a hyphen."""
+    if classic_width(word) <= MAX_LINE:
+        return [word]
+    parts = []
+    for p in re.findall(r"[^-]+-?|-", word):
+        k = BREAKS.get(p.rstrip("-"))
+        parts += [p[:k] + "-", p[k:]] if k and classic_width(p) > MAX_LINE else [p]
+    out = []
+    for p in parts:
+        while classic_width(p) > MAX_LINE:
+            k = max(i for i in range(1, len(p)) if classic_width(p[:i] + "-") <= MAX_LINE)
+            out.append(p[:k] + "-")
+            p = p[k:]
+        out.append(p)
+    return out
+
+
+def classic_lines(name):
+    """The name in capitals, greedily wrapped into lines no wider than MAX_LINE (parts of one word join directly)."""
+    lines = []
+    for word in name.upper().split():
+        for i, part in enumerate(_classic_parts(word)):
+            joined = (lines[-1] + ("" if i else " ") + part) if lines else None
+            if joined and classic_width(joined) <= MAX_LINE:
+                lines[-1] = joined
+            else:
+                lines.append(part)
+    return lines
+
+
+def paint_classic(img, name, kind):
+    """The picture scaled to CELL, the name in Tiny5 capitals with a 1 px right shadow on a dark band along the
+    bottom (last line ends on grid row 46), drawn at 2x; the same icon badge as paint() (RGB)."""
+    base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
+    s = CELL[0] // GRID[0]
+    lines = classic_lines(name)
+    top = GRID[1] - LINE_STEP * len(lines)
+    over = Image.new("RGBA", CELL, (0, 0, 0, 0))
+    ImageDraw.Draw(over).rectangle((0, (top - 1) * s, CELL[0], CELL[1]), fill=(0, 0, 0, BAND_ALPHA))
+    base = _badge(Image.alpha_composite(base, over), kind)
+    white = set()
+    for i, line in enumerate(lines):
+        x0, y0 = (GRID[0] - classic_width(line)) // 2, top + LINE_STEP * i
+        white |= {(x0 + x, y0 + y) for x, y in classic_pixels(line)}
+    shadow = {(x + 1, y) for x, y in white} - white
+    d = ImageDraw.Draw(base)
+    for pts, colour in ((shadow, (0, 0, 0, 255)), (white, (255, 255, 255, 255))):
+        for x, y in pts:
+            d.rectangle((x * s, y * s, x * s + s - 1, y * s + s - 1), fill=colour)
+    return base.convert("RGB")
+
+
+# ---------------------------------------------------------------- the Tactical look (Rajdhani Bold)
+
+TACTICAL_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Rajdhani-Bold.ttf")  # OFL-Rajdhani.txt
+TACTICAL_PX = 15          # capitals 10 px tall, as Modern's Arial Narrow Bold at 14 px
+
+
+@functools.lru_cache(maxsize=None)
+def _rajdhani(px):
+    return ImageFont.truetype(TACTICAL_FONT, px)
+
+
+def tactical_fit(name):
+    """(pixel size, lines): wrap before shrink. One line at full size if it fits, else Modern's two balanced lines at
+    the largest size (TACTICAL_PX down to 8) at which every line fits."""
+    width = CELL[0] - 4
+    if _rajdhani(TACTICAL_PX).getlength(name) <= width:
+        return TACTICAL_PX, [name]
+    lines = _two_lines(name)
+    for s in range(TACTICAL_PX, 7, -1):
+        if all(_rajdhani(s).getlength(line) <= width for line in lines):
+            return s, lines
+    return 8, lines
+
+
+def paint_tactical(img, name, kind):
+    """The picture scaled to CELL with the name in Rajdhani Bold on Modern's dark bottom strip and the kind icon top
+    right (RGB)."""
+    base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
+    w, h = CELL
+    size, lines = tactical_fit(name)
+    font = _rajdhani(size)
+    left, top, right, bottom = font.getbbox("H")
+    cap = bottom - top
+    step = cap + max(3, round(cap * .45))         # capital height + room for descenders (g, p, y, comma)
+    strip = step * len(lines) + 4
+    over = Image.new("RGBA", CELL, (0, 0, 0, 0))
+    ImageDraw.Draw(over).rectangle((0, h - strip, w, h), fill=(0, 0, 0, 165))
+    base = _badge(Image.alpha_composite(base, over), kind)
+    d = ImageDraw.Draw(base)
+    for i, line in enumerate(lines):
+        d.text(((w - font.getlength(line)) / 2, h - strip + 3 + i * step - top), line, font=font,
+               fill=(255, 255, 255, 255), stroke_width=1, stroke_fill=(0, 0, 0, 255))
+    return base.convert("RGB")
+
+
+# ---------------------------------------------------------------- sheets and INI text
+
+def sheet_name(i):
+    return f"CCN_Cameos_{i:02d}.tga"
+
+
+def layout(keys):
+    """{key: (sheet index, left, top)} in order, PER_SHEET per sheet, cells PITCH apart."""
+    out = {}
+    for n, k in enumerate(keys):
+        s, cell = divmod(n, PER_SHEET)
+        row, col = divmod(cell, COLS)
+        out[k] = (s, col * PITCH[0], row * PITCH[1])
+    return out
+
+
+def mapped_images_ini(images):
+    """MappedImage blocks for [(image name, sheet index, left, top)]."""
+    out = ["; Chaos Cameo Names: button pictures with their name (generated, do not edit)", ""]
+    for name, s, left, top in images:
+        out += [f"MappedImage {name}", f"  Texture = {sheet_name(s)}", f"  TextureWidth = {SHEET}",
+                f"  TextureHeight = {SHEET}",
+                f"  Coords = Left:{left} Top:{top} Right:{left + CELL[0]} Bottom:{top + CELL[1]}",
+                "  Status = NONE", "End", ""]
+    return "\r\n".join(out)
+
+
+def tga_bytes(img):
+    """24-bit uncompressed TGA with bottom-left origin, the same kind of file as Chaos's picture sheets."""
+    img = img.convert("RGB")
+    w, h = img.size
+    header = bytes([0, 0, 2]) + bytes(9) + w.to_bytes(2, "little") + h.to_bytes(2, "little") + bytes([24, 0])
+    rows = [img.crop((0, y, w, y + 1)).tobytes("raw", "BGR") for y in range(h - 1, -1, -1)]
+    return header + b"".join(rows)
+
+
+_HEADER_LINE = re.compile(r"^CommandButton\s+(\S+)\s*$")
+_IMAGE_LINE = re.compile(r"^(\s*ButtonImage\s*=\s*)((?:[^\s;/]|/(?!/))+)(.*)$", re.S)   # value stops at ; or //
+
+
+def _strip(line):
+    return re.split(r";|//", line, maxsplit=1)[0].rstrip()
+
+
+def patch_buttons(ini, images):
+    """Chaos's CommandButton.ini bytes with the ButtonImage value of each button in {button: image} replaced; every
+    other byte unchanged. A button defined more than once is changed everywhere. KeyError if a button is missing."""
+    lines = ini.decode("latin-1").splitlines(keepends=True)
+    done, current = collections.Counter(), None
+    for i, raw in enumerate(lines):
+        body = raw.rstrip("\r\n")
+        code = _strip(body)
+        m = _HEADER_LINE.match(code)
+        if m:
+            current = m.group(1) if m.group(1) in images else None
+            continue
+        if code.strip() == "End":
+            current = None
+            continue
+        if current:
+            im = _IMAGE_LINE.match(body)
+            if im and "=" in code:
+                lines[i] = im.group(1) + images[current] + im.group(3) + raw[len(body):]
+                done[current] += 1
+    missing = sorted(set(images) - set(done))
+    if missing:
+        raise KeyError(f"buttons not found or without a ButtonImage line: {missing[:5]}")
+    return "".join(lines).encode("latin-1")
+
+
+# ---------------------------------------------------------------- reading Chaos
+
+def _fields(lines):
+    out = []
+    for line in lines:
+        if "=" in line:
+            k, v = line.split("=", 1)
+            out.append((k.strip(), " ".join(v.split())))
+    return out
+
+
+_HEADER = re.compile(r"^([A-Za-z]\w*)\s+(\S+)(?:\s+(\S+))?\s*$")
+
+
+def _is_header(code):
+    m = _HEADER.match(code) if code and "=" not in code else None
+    return m if m and m.group(1) != "End" else None
+
+
+def parse_ini(texts):
+    """{kind: {name_lower: {"name", "lines", "parent"}}} from INI texts in load order (later wins, like the game).
+    Objects run to the next top-level header, because some Chaos files put a nested End in column 0."""
+    out = collections.defaultdict(dict)
+    for text in texts:
+        lines = [_strip(line) for line in text.splitlines()]
+        i = 0
+        while i < len(lines):
+            m = _is_header(lines[i])
+            if not m:
+                i += 1
+                continue
+            kind, name, parent = m.groups()
+            j = i + 1
+            if kind in ("Object", "ObjectReskin", "ChildObject"):
+                while j < len(lines) and not _is_header(lines[j]):
+                    j += 1
+                kind, nxt = "Object", j
+            else:
+                while j < len(lines) and lines[j].strip().lower() != "end":   # Chaos writes END too
+                    j += 1
+                nxt = j + 1
+            out[kind][name.lower()] = {"name": name, "lines": lines[i + 1:j], "parent": parent}
+            i = nxt
+    return out
+
+
+def _first(blocks_, name, key, depth=0):
+    b = blocks_.get((name or "").lower())
+    if not b:
+        return None
+    for k, v in _fields(b["lines"]):
+        if k == key:
+            return v
+    return _first(blocks_, b["parent"], key, depth + 1) if b["parent"] and depth < 5 else None
+
+
+def _archives(dirs):
+    out = []
+    for d in dirs:
+        for f in sorted(os.listdir(d)):
+            if f.lower().endswith((".gib", ".big")):
+                p = os.path.join(d, f)
+                out.append((p, {e[0].lower(): e[0] for e in bigfile.read_entries(p)}))
+    return out
+
+
+class Chaos:
+    """Read-only view of Chaos v49 on top of Zero Hour: INI (base INIZH.big, Chaos files replacing the same path),
+    Chaos's Generals.str names, and picture sheets (Chaos archives first, then Zero Hour's, then the original
+    Generals folder next to it, which Zero Hour also reads, e.g. SAControlBar512_001.tga in its Textures.big)."""
+
+    def __init__(self, chaos_dir, game_dir):
+        generals = os.path.join(os.path.dirname(os.path.abspath(game_dir)), "Command and Conquer Generals")
+        self.chaos_ini = os.path.join(chaos_dir, "!Shw_ini.gib")
+        files = {}
+        for arc in (os.path.join(game_dir, "INIZH.big"), self.chaos_ini):
+            for e in bigfile.read_entries(arc):
+                if e[0].lower().endswith(".ini"):
+                    files[e[0].lower()] = (arc, e[0])
+        self.ini = parse_ini(bigfile.read_file(a, n).decode("latin-1") for a, n in (files[k] for k in sorted(files)))
+        strs = bigfile.read_file(self.chaos_ini, "Data\\Generals.str").decode("latin-1")
+        self.strings = {m.group(1).lower(): m.group(2)
+                        for m in re.finditer(r"^\s*(\S+)\s*\r?\n\s*\"([^\"]*)\"", strs, re.M)}
+        dirs = (chaos_dir, game_dir) + ((generals,) if os.path.isdir(generals) else ())
+        self._dirs, self._arch, self._sheets = dirs, None, {}
+
+    def command_button_ini(self):
+        return bigfile.read_file(self.chaos_ini, "Data\\INI\\CommandButton.ini")
+
+    def kind(self, obj):
+        ko = (_first(self.ini["Object"], obj, "KindOf") or "").split()
+        return next((label for word, label in KINDS if word in ko), "Other")
+
+    def picture(self, md):
+        """The button picture cut from its sheet (sheet size may differ from the INI's TextureWidth/Height)."""
+        key = md["Texture"].lower()
+        if key not in self._sheets:
+            if self._arch is None:
+                self._arch = _archives(self._dirs)
+            stem = os.path.splitext(key)[0]
+            for p, ents in self._arch:
+                hit = next((ents[n] for n in ("art\\textures\\" + stem + ".tga", "art\\textures\\" + stem + ".dds")
+                            if n in ents), None)
+                if hit:
+                    self._sheets[key] = Image.open(io.BytesIO(bigfile.read_file(p, hit))).convert("RGB")
+                    break
+            else:
+                raise KeyError(f"picture sheet {md['Texture']} not found in Chaos or game archives")
+        img = self._sheets[key]
+        if "Coords" not in md:          # no Coords: the game draws the whole texture
+            return img.copy()
+        c = {k: int(v) for k, v in re.findall(r"(\w+):\s*(-?\d+)", md["Coords"])}
+        sx, sy = img.width / int(md["TextureWidth"]), img.height / int(md["TextureHeight"])
+        return img.crop((round(c["Left"] * sx), round(c["Top"] * sy), round(c["Right"] * sx), round(c["Bottom"] * sy)))
+
+
+Entry = collections.namedtuple("Entry", "button name kind picture md side")
+
+
+def _label(chaos, d):
+    """The string key of a button's name: a General's Powers button shows its science's name (like its tooltip), or
+    its own TextLabel when the science has none (Chaos's hidden MOAB / Neutron Bomb / Anthrax Beta+Gamma buttons,
+    whose pictures the power strip borrows once the science is granted)."""
+    if d.get("Command") == "PURCHASE_SCIENCE":
+        sciences = (d.get("Science") or "").split()
+        sci_name = _first(chaos.ini["Science"], sciences[0], "DisplayName") if sciences else None
+        if sci_name and chaos.strings.get(sci_name.lower()):
+            return sci_name
+    return d.get("TextLabel", "")
+
+
+def _superweapon_powers(chaos):
+    """Lower-case SpecialPower names that a building with KindOf FS_SUPERWEAPON fires."""
+    OB = chaos.ini["Object"]
+    out = set()
+    for o in OB.values():
+        if "FS_SUPERWEAPON" in (_first(OB, o["name"], "KindOf") or "").split():
+            out |= {m.group(1).lower() for line in o["lines"]
+                    for m in [re.search(r"SpecialPowerTemplate\s*=\s*(\S+)", line)] if m}
+    return out
+
+
+def _icon_kind(chaos, d, sw_powers):
+    """Icon of a non-build button: "Superweapon", "General", "Upgrade" (paid) or "" (none), in that precedence."""
+    sp = d.get("SpecialPower", "").lower()
+    if sp and sp in sw_powers:
+        return "Superweapon"
+    req = _first(chaos.ini["SpecialPower"], sp, "RequiredScience") if sp else None
+    if d.get("Command") == "PURCHASE_SCIENCE" or (req and req.lower() != "none"):
+        return "General"
+    if d.get("Command") in UPGRADES:
+        try:
+            cost = float(_first(chaos.ini["Upgrade"], d.get("Upgrade", ""), "BuildCost") or 0)
+        except ValueError:
+            cost = 0
+        if cost > 0:
+            return "Upgrade"
+    return ""
+
+
+def collect(chaos):
+    """(entries, skipped): every button in a CommandSet that some object uses (the command bar of a selected unit or
+    building), plus the PlayerTemplates' General's Powers buttons and power shortcut strip. Build buttons carry their
+    object's kind (house/soldier/tank/jet icon); other buttons a power or upgrade icon kind, or "" (no icon). Entries
+    have a name and a picture; skipped ones lack either (Chaos hides them)."""
+    CB, CS, MI, OB = (chaos.ini[k] for k in ("CommandButton", "CommandSet", "MappedImage", "Object"))
+    sw_powers = _superweapon_powers(chaos)
+    used_sets = {v.split()[0].lower() for o in OB.values() for k, v in _fields(o["lines"]) if k.startswith("CommandSet")}
+    used_sets |= {v.split()[0].lower() for p in chaos.ini["PlayerTemplate"].values() for k, v in _fields(p["lines"])
+                  if k.startswith(("PurchaseScienceCommandSet", "SpecialPowerShortcutCommandSet"))}
+    in_sets = {v.lower() for key, cs in CS.items() if key in used_sets for _k, v in _fields(cs["lines"])}
+    entries, skipped = [], []
+    for key, b in sorted(CB.items()):
+        d = dict(_fields(b["lines"]))
+        if key not in in_sets:
+            continue
+        raw = chaos.strings.get(_label(chaos, d).lower(), "")
+        mi = MI.get(d.get("ButtonImage", "").lower())
+        obj = d.get("Object", "") if d.get("Command") in BUILD else ""
+        kind = chaos.kind(obj) if obj else _icon_kind(chaos, d, sw_powers)
+        e = Entry(b["name"], raw.replace("&", "").strip(), kind, mi["name"] if mi else "",
+                  dict(_fields(mi["lines"])) if mi else {}, _first(OB, obj, "Side") or "")
+        (entries if e.name and mi else skipped).append(e)
+    return entries, skipped
+
+
+def image_name(picture, name, taken):
+    """A readable, unique MappedImage name for a new picture."""
+    base = "CCN_" + picture
+    n, k = base, 2
+    while n.lower() in taken:
+        n, k = f"{base}_{k}", k + 1
+    taken.add(n.lower())
+    return n
+
+
+PAINTERS = {"modern": paint, "classic": paint_classic, "tactical": paint_tactical}
+
+
+def build_files(chaos, style="modern"):
+    """{archive path: bytes} for the add-on in the given look ("modern" or "classic"), and the entries/skipped lists.
+    Both looks give the same INI files; only the picture sheets differ."""
+    painter = PAINTERS[style]
+    entries, skipped = collect(chaos)
+    keys = list(dict.fromkeys((e.picture.lower(), e.name, e.kind) for e in entries))
+    first = {}
+    for e in entries:
+        first.setdefault((e.picture.lower(), e.name, e.kind), e)
+    taken, names = set(), {}
+    for k in keys:
+        names[k] = image_name(first[k].picture, k[1], taken)
+    pos = layout(keys)
+    sheets = [Image.new("RGB", (SHEET, SHEET), (0, 0, 0)) for _ in range((len(keys) + PER_SHEET - 1) // PER_SHEET)]
+    for k in keys:
+        s, left, top = pos[k]
+        e = first[k]
+        sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind), (left, top))
+    files = {"Art\\Textures\\" + sheet_name(i): tga_bytes(img) for i, img in enumerate(sheets)}
+    files["Data\\INI\\MappedImages\\TextureSize_512\\CCN_CameoNames.ini"] = mapped_images_ini(
+        [(names[k], *pos[k]) for k in keys]).encode("latin-1")
+    files["Data\\INI\\CommandButton.ini"] = patch_buttons(
+        chaos.command_button_ini(), {e.button: names[(e.picture.lower(), e.name, e.kind)] for e in entries})
+    return files, entries, skipped

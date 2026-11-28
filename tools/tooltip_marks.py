@@ -1,0 +1,71 @@
+"""Chaos Tooltip Marks: start every "Strong vs" / "Weak vs" line of Chaos's button tooltips with "+ STRONG vs." /
+"- WEAK vs.", so the two most useful lines stand out.
+
+The marks are plain text on purpose: the engine draws a tooltip's whole description in one color, and reads
+Generals.str one byte per letter (GameText.cpp translateCopy, *inbuf & 0x00FF), so only Latin-1 characters exist
+there (no colors, no emoji). Everything except the marks stays byte for byte as Chaos wrote it.
+"""
+import collections
+import glob
+import os
+import re
+
+from tools import bigfile
+
+STRONG = "+ STRONG vs."
+WEAK = "- WEAK vs."
+STR_NAME = "Data\\Generals.str"
+
+# A line start: the string's opening quote, or a \n escape (backslash + n) followed by spaces and at most one stray
+# quote. "Strong vs" / "Weak vs" there, with or without its dot, becomes the mark; group 1 (spacing, quote) stays.
+_LINE = re.compile(r'((?:\\n|")[ ]*(?:"[ ]*)?)(Strong|Weak) vs\.?')
+_ANY = re.compile(r"(?i)\b(strong|weak)\s+v(?:s|ersus)\b")
+_MARK = {"Strong": STRONG, "Weak": WEAK}
+
+
+def _sub(text):
+    counts = collections.Counter({"Strong": 0, "Weak": 0})
+
+    def repl(m):
+        counts[m.group(2)] += 1
+        return m.group(1) + _MARK[m.group(2)]
+    return _LINE.sub(repl, text), counts
+
+
+def mark(text):
+    """Chaos's Generals.str text (decoded as Latin-1) with every Strong vs / Weak vs line marked."""
+    return _sub(text)[0]
+
+
+def _ours(text, m):
+    word = m.group(0)
+    return ((word == "STRONG vs" and text[m.start() - 2:m.start()] == "+ ")
+            or (word == "WEAK vs" and text[m.start() - 2:m.start()] == "- "))
+
+
+def leftovers(text):
+    """A short snippet for every strong/weak vs (any case, also "versus") that is not one of our marks."""
+    return [text[max(0, m.start() - 20):m.end() + 20] for m in _ANY.finditer(text) if not _ours(text, m)]
+
+
+def build_files(raw):
+    """({STR_NAME: marked bytes}, Counter of marked lines). Raises ValueError if a line is left unmarked (new wording
+    in a Chaos update) or nothing was marked."""
+    marked, counts = _sub(raw.decode("latin-1"))
+    left = leftovers(marked)
+    if left:
+        raise ValueError("Strong/Weak vs text the marks do not cover (new wording?):\n  "
+                         + "\n  ".join(repr(s) for s in left))
+    if not sum(counts.values()):
+        raise ValueError("no 'Strong vs' / 'Weak vs' line found in Generals.str: has Chaos changed its wording?")
+    return {STR_NAME: marked.encode("latin-1")}, counts
+
+
+def source_archive(chaos_dir):
+    """The Chaos archive whose Generals.str the game reads: the first .gib holding it in load order. The game sorts
+    archive names lower-case (FileSystem.cpp toPathKeyChar; retail _stricmp), so "!Shw_ini" comes before "!ShwAudio",
+    and the first archive loaded keeps a file."""
+    for path in sorted(glob.glob(os.path.join(chaos_dir, "*.gib")), key=lambda p: os.path.basename(p).lower()):
+        if any(name.lower() == STR_NAME.lower() for name, _off, _size in bigfile.read_entries(path)):
+            return path
+    raise FileNotFoundError(f"no archive in {chaos_dir} holds {STR_NAME}")
