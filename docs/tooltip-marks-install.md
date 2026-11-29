@@ -19,6 +19,9 @@ Why plain marks and not color or symbols: the game draws a tooltip's whole descr
 text one byte per letter (`GameText.cpp` translateCopy), so only basic Latin letters exist there: no colors, no
 emoji, no arrows. It works with any Cameo Names look (or none) and changes no gameplay: it is text only.
 
+Since 2026-11-29 every Cameo Names look carries these marks too (in its own `Generals.str`, with a numbers line in
+each build tooltip), so Tooltip Marks is only needed when you play without Cameo Names.
+
 Design: `docs/superpowers/specs/2026-11-28-tooltip-marks-design.md`. Code: `tools/tooltip_marks.py`,
 `build_tooltip_marks.py`; tests: `tests/test_tooltip_marks.py`.
 

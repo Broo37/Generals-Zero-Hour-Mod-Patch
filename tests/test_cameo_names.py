@@ -1233,6 +1233,7 @@ class TgaTests(unittest.TestCase):
 class CameoBuildTests(unittest.TestCase):
     BUTTONS = "Data\\INI\\CommandButton.ini"
     IMAGES = "Data\\INI\\MappedImages\\TextureSize_512\\CCN_CameoNames.ini"
+    STR = "Data\\Generals.str"
 
     @classmethod
     def setUpClass(cls):
@@ -1254,6 +1255,11 @@ class CameoBuildTests(unittest.TestCase):
         cls.button_image = {}
         for b in cn.parse_ini([cls.ours.decode("latin-1")])["CommandButton"].values():
             cls.button_image[b["name"]] = dict(fields(b["lines"])).get("ButtonImage")
+        cls.str_bytes = bigfile.read_file(cls.out, cls.STR)
+        cls.tips = cn.str_entries(cls.str_bytes.decode("latin-1"))
+        cls.descript = {b["name"]: dict(fields(b["lines"])).get("DescriptLabel")
+                        for b in cn.parse_ini([cls.ours.decode("latin-1")])["CommandButton"].values()}
+        cls.chaos_strings = cn.Chaos(CHAOS_DIR, GAME_DIR).strings
 
     @classmethod
     def tearDownClass(cls):
@@ -1287,21 +1293,66 @@ class CameoBuildTests(unittest.TestCase):
     def test_archive_entries(self):
         sheets = sorted({dict(fields(b))["Texture"] for b in list(self.images.values()) + list(self.redraw.values())})
         self.assertEqual(sheets, [cn.sheet_name(i) for i in range(len(sheets))])
-        self.assertEqual(self.names, sorted([self.BUTTONS, self.IMAGES, self.REDRAW] +
+        self.assertEqual(self.names, sorted([self.BUTTONS, self.IMAGES, self.REDRAW, self.STR] +
                                             ["Art\\Textures\\" + s for s in sheets]))
 
-    def test_buttons_file_only_images_changed(self):
+    def test_buttons_file_only_images_and_tooltips_changed(self):
         a, b = self.chaos.splitlines(keepends=True), self.ours.splitlines(keepends=True)
         self.assertEqual(len(a), len(b))
-        changed = [(x, y) for x, y in zip(a, b) if x != y]
-        self.assertGreaterEqual(len(changed), len(self.entries))
-        for x, y in changed:
-            mx, my = (re.match(rb"^(\s*ButtonImage\s*=\s*)(\S+)(.*)$", line, re.S) for line in (x, y))
-            self.assertTrue(mx and my, (x, y))
-            self.assertEqual((mx.group(1), mx.group(3)), (my.group(1), my.group(3)))
-            self.assertTrue(my.group(2).startswith(b"CCN_"), y)
+        for x, y in ((x, y) for x, y in zip(a, b) if x != y):
+            for field, prefix in ((rb"ButtonImage", b"CCN_"), (rb"DescriptLabel", b"CCN_TIP:")):
+                mx, my = (re.match(rb"^(\s*" + field + rb"\s*=\s*)(\S+)(.*)$", line, re.S) for line in (x, y))
+                if mx and my:
+                    self.assertEqual((mx.group(1), mx.group(3)), (my.group(1), my.group(3)))
+                    self.assertTrue(my.group(2).startswith(prefix), y)
+                    break
+            else:
+                self.fail((x, y))
         for e in self.entries:
             self.assertTrue(self.button_image[e.button].startswith("CCN_"), e.button)
+
+    def test_every_build_tooltip_resolves(self):
+        # no "MISSING" tooltip from us: every label Chaos could show, and every CCN_TIP label, is in our copy
+        for button, label in self.descript.items():
+            if label and (label.lower() in self.chaos_strings or label.startswith(cn.TIP_PREFIX)):
+                self.assertIn(label.lower(), self.tips, button)
+
+    def test_tooltip_numbers_are_the_buttons_own(self):
+        tip = lambda b: self.tips[self.descript[b].lower()].rsplit("\\n", 1)[1].strip()
+        self.assertEqual(tip("Command_ConstructAmericaAirfield"), "HP 1500 \xb7 Build 30s")
+        self.assertEqual(tip("AirF_Command_ConstructAmericaAirfield"), "HP 2500 \xb7 Build 30s")
+        self.assertEqual(tip("Command_ConstructChinaTankOverlord"), "HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 20s")
+        self.assertEqual(tip("Command_ConstructAmericaVehicleAvenger"), "HP 300 \xb7 Range 290 \xb7 Speed 40 \xb7 Build 10s")
+
+    def test_marks_kept_entries_only_appended(self):
+        from tools import tooltip_marks as tm
+        marked = tm.build_files(bigfile.read_file(tm.source_archive(CHAOS_DIR), tm.STR_NAME))[0][tm.STR_NAME]
+        self.assertTrue(self.str_bytes.startswith(marked))
+        # each CCN_TIP text is the marked text of the button's Chaos label (marks included) plus the numbers line
+        texts = cn.str_entries(marked.decode("latin-1"))
+        chaos_label = {b["name"]: dict(fields(b["lines"])).get("DescriptLabel")
+                       for b in cn.parse_ini([self.chaos.decode("latin-1")])["CommandButton"].values()}
+        tipped = [b for b, label in self.descript.items() if label and label.startswith(cn.TIP_PREFIX)]
+        for button in tipped:
+            self.assertEqual(self.tips[self.descript[button].lower()].rsplit("\\n", 1)[0],
+                             texts[chaos_label[button].lower()], button)
+        # pinned from the first build (Chaos v49, 2026-11-29): build tooltips that carry a STRONG mark
+        self.assertEqual(sum(1 for b in tipped if tm.STRONG in self.tips[self.descript[b].lower()]), 488)
+
+    def test_tip_labels_new_and_one_per_button(self):
+        ours = sorted(k for k in self.tips if k.startswith("ccn_tip:"))
+        self.assertFalse([k for k in self.chaos_strings if k.startswith("ccn_tip:")])
+        self.assertEqual(ours, sorted(v.lower() for v in self.descript.values() if v and v.startswith(cn.TIP_PREFIX)))
+        # pinned from the first build (Chaos v49, 2026-11-29): every build button but one, whose DescriptLabel has
+        # no text in Chaos (the planning prototype gave 744 too)
+        self.assertEqual(len(ours), 744)
+
+    def test_load_order(self):
+        # the game keeps the first copy in lower-case name order: ours over Tooltip Marks' and Chaos's Generals.str
+        for out in self.bcn.OUTS.values():
+            name = os.path.basename(out).lower()
+            self.assertLess(name, "!!chaostooltipmarks.gib")
+            self.assertLess(name, "!shw_ini.gib")
 
     def test_every_image_inside_its_sheet(self):
         used = {v for v in self.button_image.values() if v and v.startswith("CCN_")}
@@ -1419,7 +1470,7 @@ class CameoBuildTests(unittest.TestCase):
     def test_classic_same_ini_files(self):
         # both add-ons replace the same files with the same INI bytes: switched on together by mistake, the game
         # still shows one consistent look (whichever archive sorts first)
-        for name in (self.BUTTONS, self.IMAGES, self.REDRAW):
+        for name in (self.BUTTONS, self.IMAGES, self.REDRAW, self.STR):
             self.assertEqual(bigfile.read_file(self.classic_out, name), bigfile.read_file(self.out, name), name)
         self.assertEqual(sorted(e[0] for e in bigfile.read_entries(self.classic_out)), self.names)
         self.assertEqual(self.classic_entries, self.entries)
@@ -1443,7 +1494,7 @@ class CameoBuildTests(unittest.TestCase):
                                 (x, y))
 
     def test_tactical_same_ini_files(self):
-        for name in (self.BUTTONS, self.IMAGES, self.REDRAW):
+        for name in (self.BUTTONS, self.IMAGES, self.REDRAW, self.STR):
             self.assertEqual(bigfile.read_file(self.tactical_out, name), bigfile.read_file(self.out, name), name)
         self.assertEqual(sorted(e[0] for e in bigfile.read_entries(self.tactical_out)), self.names)
         self.assertEqual(self.tactical_entries, self.entries)

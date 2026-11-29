@@ -21,7 +21,7 @@ import re
 
 from PIL import Image, ImageDraw, ImageFont
 
-from tools import bigfile
+from tools import bigfile, tooltip_marks
 
 CELL = (120, 96)          # twice the usual 60 x 48 button picture
 TEXT = 0.15               # name font size, share of the picture height ("smallest" in preview 3)
@@ -443,6 +443,7 @@ class Chaos:
 
     def __init__(self, chaos_dir, game_dir):
         generals = os.path.join(os.path.dirname(os.path.abspath(game_dir)), "Command and Conquer Generals")
+        self.chaos_dir = chaos_dir
         self.chaos_ini = os.path.join(chaos_dir, "!Shw_ini.gib")
         files = {}
         for arc in (os.path.join(game_dir, "INIZH.big"), self.chaos_ini):
@@ -457,6 +458,10 @@ class Chaos:
 
     def command_button_ini(self):
         return bigfile.read_file(self.chaos_ini, "Data\\INI\\CommandButton.ini")
+
+    def generals_str(self):
+        """Raw Data\\Generals.str of the Chaos archive the game reads it from (Tooltip Marks' source)."""
+        return bigfile.read_file(tooltip_marks.source_archive(self.chaos_dir), tooltip_marks.STR_NAME)
 
     def kind(self, obj):
         ko = (_first(self.ini["Object"], obj, "KindOf") or "").split()
@@ -922,6 +927,14 @@ def build_files(chaos, style="modern"):
     files[IMAGES_INI] = mapped_images_ini([(names[k], *pos[k]) for k in button_keys]).encode("latin-1")
     files[REDRAW_INI] = mapped_images_ini([(r.picture, *pos[(r.picture.lower(), r.name, r.kind)]) for r in redraws],
                                           REDRAW_TITLE).encode("latin-1")
+    # tooltip numbers (2026-11-29): Tooltip Marks' marked copy of Chaos's Generals.str, byte for byte, plus one text per
+    # build button; each of those buttons' DescriptLabel points at its own text
+    str_files, _counts = tooltip_marks.build_files(chaos.generals_str())
+    marked = str_files[tooltip_marks.STR_NAME].decode("latin-1")
+    tips = tooltip_texts(chaos, entries, str_entries(marked))
+    files[tooltip_marks.STR_NAME] = append_tips(marked, dict(tips.values())).encode("latin-1")
+    buttons = patch_buttons(chaos.command_button_ini(),
+                            {e.button: names[(e.picture.lower(), e.name, e.kind)] for e in entries})
     files["Data\\INI\\CommandButton.ini"] = patch_buttons(
-        chaos.command_button_ini(), {e.button: names[(e.picture.lower(), e.name, e.kind)] for e in entries})
+        buttons, {b: label for b, (label, _t) in tips.items()}, "DescriptLabel")
     return files, entries, skipped, redraws, left

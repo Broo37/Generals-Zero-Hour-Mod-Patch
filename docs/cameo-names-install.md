@@ -47,8 +47,39 @@ python -I build_cameo_names.py --style classic
 python -I build_cameo_names.py --style tactical
 ```
 
-The add-on carries a copy of Chaos's `Data\INI\CommandButton.ini` (only the `ButtonImage` lines of build buttons
-changed). After a Chaos update, rebuild and reinstall, or the old copy hides Chaos's new buttons.
+The add-on carries a copy of Chaos's `Data\INI\CommandButton.ini` (only the `ButtonImage` lines of the listed
+buttons and the `DescriptLabel` lines of build buttons changed) and of Chaos's `Data\Generals.str`. After a Chaos
+update, rebuild and reinstall, or the old copies hide Chaos's new buttons and texts.
+
+## Numbers in build tooltips (2026-11-29)
+
+Every build button's tooltip (unit or building) gets one more line at the end, under the `- WEAK vs.` line, with
+that button's own numbers:
+
+```
+Overlord Tank                                $2000
+Super Heavy Tank.
+...
++ STRONG vs. Vehicles, Structures
+- WEAK vs. Infantry, Aircraft
+HP 1100 · Range 175 · Speed 20 · Build 20s
+```
+
+- `HP`: the unit's maximum health. `Range`: the attack range of its first weapon that really attacks (a target
+  designator or a healing tool does not count, so the Avenger shows its anti-air range, 290). `Speed`: its normal
+  move speed. `Build`: build time in seconds (one decimal when not whole, `Build 7.5s`).
+- Base values only: no upgrades, veterancy or General's bonuses, no damage. A number Chaos does not give, or gives
+  in a way that cannot be read, is left out, never guessed (buildings have no Speed, unarmed units no Range).
+- Each button gets its own numbers, also where Chaos's buttons share one text (the Air Force General's Airfield
+  shows HP 2500, the normal Airfield HP 1500).
+- How: the archive carries `Data\Generals.str`: Chaos's text with Tooltip Marks' marks (and its Rebel RPD quote fix),
+  byte for byte, plus one new `CCN_TIP:<button>` text per build button (744 on Chaos v49), and its
+  `CommandButton.ini` points each build button's `DescriptLabel` at that text. A button with no number keeps
+  Chaos's own text, so no tooltip shows the engine's `MISSING` text.
+- With Chaos Tooltip Marks also on, Cameo Names' copy of `Generals.str` wins (`!!chaoscameonames...` sorts before
+  `!!chaostooltipmarks.gib`); its marks are included, so nothing is lost. Generals.str text is not part of the
+  online game check.
+- After a Chaos update, rebuild both add-ons: Cameo Names carries its own copy of Chaos's text.
 
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
@@ -56,13 +87,16 @@ changed). After a Chaos update, rebuild and reinstall, or the old copy hides Cha
   1,124 pictures, plus 540 pictures for the redraws). `!!ChaosCameoNamesClassic.gib` and
   `!!ChaosCameoNamesTactical.gib` have the same files; only the sheets' pictures differ.
 - `Data\INI\MappedImages\TextureSize_512\CCN_CameoNames.ini`: one `CCN_...` picture entry per button picture.
-- `Data\INI\CommandButton.ini`: Chaos's file, the listed buttons pointed at the `CCN_...` pictures.
+- `Data\INI\CommandButton.ini`: Chaos's file, the listed buttons pointed at the `CCN_...` pictures and the build
+  buttons' tooltips at their `CCN_TIP:...` texts.
+- `Data\Generals.str`: Chaos's text with Tooltip Marks' marks, plus one `CCN_TIP:<button>` text per build button
+  (its Chaos text and a numbers line), see "Numbers in build tooltips".
 - `Data\INI\MappedImages\HandCreated\zz_CCN_Redraw.ini`: 915 of Chaos's own picture names (unit portraits, unit
   pictures, upgrade pictures) defined again on our sheets. The game reads `HandCreated` after the other picture
   folders and files by name ignoring case, and keeps the last definition (engine source `Image.cpp`,
   `INIMappedImage.cpp`), so these replace Chaos's. Picture files are not part of the online game check.
 
-`!!` sorts before Chaos's `!Shw_ini.gib`, so the game keeps our `CommandButton.ini`. It shares no file with
+`!!` sorts before Chaos's `!Shw_ini.gib`, so the game keeps our `CommandButton.ini` and `Generals.str`. It shares no file with
 Chaos Private Tweaks or Ctrl Bar Pro.
 
 ## Install
