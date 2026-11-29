@@ -337,9 +337,11 @@ def _strip(line):
     return re.split(r";|//", line, maxsplit=1)[0].rstrip()
 
 
-def patch_buttons(ini, images):
-    """Chaos's CommandButton.ini bytes with the ButtonImage value of each button in {button: image} replaced; every
-    other byte unchanged. A button defined more than once is changed everywhere. KeyError if a button is missing."""
+def patch_buttons(ini, images, field="ButtonImage"):
+    """Chaos's CommandButton.ini bytes with the value of `field` (ButtonImage, or DescriptLabel for the tooltip texts)
+    of each button in {button: value} replaced; every other byte unchanged. A button defined more than once is changed
+    everywhere. KeyError if a button is missing or has no such line."""
+    value_line = re.compile(_IMAGE_LINE.pattern.replace("ButtonImage", re.escape(field)), re.S)
     lines = ini.decode("latin-1").splitlines(keepends=True)
     done, current = collections.Counter(), None
     for i, raw in enumerate(lines):
@@ -353,13 +355,13 @@ def patch_buttons(ini, images):
             current = None
             continue
         if current:
-            im = _IMAGE_LINE.match(body)
+            im = value_line.match(body)
             if im and "=" in code:
                 lines[i] = im.group(1) + images[current] + im.group(3) + raw[len(body):]
                 done[current] += 1
     missing = sorted(set(images) - set(done))
     if missing:
-        raise KeyError(f"buttons not found or without a ButtonImage line: {missing[:5]}")
+        raise KeyError(f"buttons not found or without a {field} line: {missing[:5]}")
     return "".join(lines).encode("latin-1")
 
 
@@ -419,6 +421,11 @@ def _first(blocks_, name, key, depth=0):
     return _first(blocks_, b["parent"], key, depth + 1) if b["parent"] and depth < 5 else None
 
 
+def str_entries(text):
+    """{label lower-case: quoted text} of a Generals.str text."""
+    return {m.group(1).lower(): m.group(2) for m in re.finditer(r"^\s*(\S+)\s*\r?\n\s*\"([^\"]*)\"", text, re.M)}
+
+
 def _archives(dirs):
     out = []
     for d in dirs:
@@ -444,8 +451,7 @@ class Chaos:
                     files[e[0].lower()] = (arc, e[0])
         self.ini = parse_ini(bigfile.read_file(a, n).decode("latin-1") for a, n in (files[k] for k in sorted(files)))
         strs = bigfile.read_file(self.chaos_ini, "Data\\Generals.str").decode("latin-1")
-        self.strings = {m.group(1).lower(): m.group(2)
-                        for m in re.finditer(r"^\s*(\S+)\s*\r?\n\s*\"([^\"]*)\"", strs, re.M)}
+        self.strings = str_entries(strs)
         dirs = (chaos_dir, game_dir) + ((generals,) if os.path.isdir(generals) else ())
         self._dirs, self._arch, self._sheets = dirs, None, {}
 
@@ -678,7 +684,7 @@ def now_set(chaos, obj):
     return sets[0]
 
 
-DOT = " · "                # middle dot, Latin-1 like all of Generals.str
+DOT = " \xb7 "             # middle dot, Latin-1 like all of Generals.str
 
 
 def _number(value):
@@ -735,8 +741,45 @@ def numbers(chaos, obj):
 
 
 def numbers_line(chaos, obj):
-    """"HP 1100 · Range 175 · Speed 20 · Build 20s", or "" when nothing can be read."""
+    """The numbers joined by DOT ("HP 1100 . Range 175 . Speed 20 . Build 20s"), or "" when nothing can be read."""
     return DOT.join(f"{k} {v}" for k, v in numbers(chaos, obj).items())
+
+
+TIP_PREFIX = "CCN_TIP:"        # our Generals.str labels: one tooltip text per build button
+
+
+def tip_text(text, line):
+    """A tooltip text with the numbers line under it, indented like the text's last line (Chaos's " - WEAK vs.")."""
+    last = text.rsplit("\\n", 1)[-1]
+    return text + "\\n" + last[:len(last) - len(last.lstrip(" "))] + line
+
+
+def append_tips(text, tips):
+    """The Generals.str text with one entry per {label: text} appended in the file's own format (label line, quoted
+    text, END; a blank line before each), in its own line end."""
+    eol = "\r\n" if "\r\n" in text else "\n"
+    out = text if text.endswith("\n") else text + eol
+    for label, tip in tips.items():
+        out += eol + label + eol + '"' + tip + '"' + eol + "END" + eol
+    return out
+
+
+def tooltip_texts(chaos, entries, marked):
+    """{button: (our label, text)} for the build buttons among entries whose object has a numbers line and whose
+    DescriptLabel has a text in `marked` ({label lower-case: text}): that text plus the button's own numbers. Other
+    buttons keep Chaos's label, so no tooltip ever shows the engine's MISSING text."""
+    CB = chaos.ini["CommandButton"]
+    out = {}
+    for e in entries:
+        b = CB.get(e.button.lower())
+        d = dict(_fields(b["lines"])) if b else {}
+        label = d.get("DescriptLabel", "")
+        if d.get("Command") not in BUILD or not d.get("Object") or label.lower() not in marked:
+            continue
+        line = numbers_line(chaos, d["Object"])
+        if line:
+            out[e.button] = (TIP_PREFIX + e.button, tip_text(marked[label.lower()], line))
+    return out
 
 
 # ---------------------------------------------------------------- Chaos pictures redrawn in place (2026-11-28)

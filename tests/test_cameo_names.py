@@ -49,6 +49,16 @@ class PatchButtonsTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             cn.patch_buttons(INI, {"Nope": "CCN_New"})
 
+    def test_patch_other_field_every_copy(self):
+        ini = (b"CommandButton B\r\n  DescriptLabel = CONTROLBAR:Old ; c\r\nEnd\r\n"
+               b"CommandButton B\r\n  DescriptLabel   = CONTROLBAR:Old2\r\nEnd\r\n")
+        out = cn.patch_buttons(ini, {"B": "CCN_TIP:B"}, "DescriptLabel")
+        self.assertEqual(out, ini.replace(b"CONTROLBAR:Old2", b"CCN_TIP:B").replace(b"CONTROLBAR:Old ", b"CCN_TIP:B "))
+
+    def test_patch_other_field_missing_raises(self):
+        with self.assertRaises(KeyError):
+            cn.patch_buttons(INI, {"Other": "CCN_TIP:Other"}, "DescriptLabel")
+
 
 class LayoutTests(unittest.TestCase):
     def test_layout_inside_and_apart(self):
@@ -817,6 +827,77 @@ class NumbersTests(unittest.TestCase):
         self.assertEqual(self.line("LostLoco"), "Build 5s")                         # SET_NORMAL names no Locomotor
         self.assertEqual(self.line("Plain"), "")
         self.assertEqual(self.line("NoSuchObject"), "")
+
+
+FAKE_TIP_BUTTONS = """
+CommandButton Cmd_Tank
+  Command = UNIT_BUILD
+  Object = Tank
+  DescriptLabel = CONTROLBAR:TipTank
+End
+CommandButton Cmd_TankB
+  Command = UNIT_BUILD
+  Object = TankB
+  DescriptLabel = CONTROLBAR:TipTank
+End
+CommandButton Cmd_Plain
+  Command = DOZER_CONSTRUCT
+  Object = Plain
+  DescriptLabel = CONTROLBAR:TipPlain
+End
+CommandButton Cmd_Ghost
+  Command = UNIT_BUILD
+  Object = NoSuchObject
+  DescriptLabel = CONTROLBAR:TipTank
+End
+CommandButton Cmd_NoText
+  Command = UNIT_BUILD
+  Object = Tank
+  DescriptLabel = CONTROLBAR:Missing
+End
+CommandButton Cmd_Stop
+  Command = STOP
+  DescriptLabel = CONTROLBAR:TipTank
+End
+"""
+
+
+class TooltipTextTests(unittest.TestCase):
+    """Part 1: one Generals.str text per build button (approach C)."""
+
+    def test_str_entries(self):
+        text = 'A:One\n"First \\n line"\nEND\n\nB:Two\n"Second"\nEND'
+        self.assertEqual(cn.str_entries(text), {"a:one": "First \\n line", "b:two": "Second"})
+
+    def test_tip_text_indents_like_the_last_line(self):
+        self.assertEqual(cn.tip_text("Tank.\\n\\n + STRONG vs. X\\n - WEAK vs. Y", "HP 1"),
+                         "Tank.\\n\\n + STRONG vs. X\\n - WEAK vs. Y\\n HP 1")
+        self.assertEqual(cn.tip_text("Tank.\\nWeak vs. Y", "HP 1"), "Tank.\\nWeak vs. Y\\nHP 1")
+        self.assertEqual(cn.tip_text("Tank.", "HP 1"), "Tank.\\nHP 1")
+
+    def test_append_tips_in_the_files_own_format(self):
+        lf = 'A:One\n"First"\nEND'                       # Chaos v49: LF, no final newline
+        self.assertEqual(cn.append_tips(lf, {"CCN_TIP:B": "Two \xb7 2"}), lf + '\n\nCCN_TIP:B\n"Two \xb7 2"\nEND\n')
+        crlf = 'A:One\r\n"First"\r\nEND\r\n'
+        self.assertEqual(cn.append_tips(crlf, {"CCN_TIP:B": "Two"}), crlf + '\r\nCCN_TIP:B\r\n"Two"\r\nEND\r\n')
+
+    def test_appended_entries_read_back(self):
+        out = cn.append_tips('A:One\n"First"\nEND', {"CCN_TIP:B": "Two", "CCN_TIP:C": "Three"})
+        self.assertEqual(cn.str_entries(out), {"a:one": "First", "ccn_tip:b": "Two", "ccn_tip:c": "Three"})
+
+    def test_one_text_per_build_button(self):
+        # Cmd_TankB shares Cmd_Tank's Chaos text but gets its own numbers (the Airfield / Air Force Airfield case);
+        # no number (Cmd_Plain), a missing object (Cmd_Ghost), a missing text (Cmd_NoText) or a non-build button
+        # (Cmd_Stop): no entry, the button keeps Chaos's label
+        chaos = _fake_units(FAKE_TIP_BUTTONS)
+        entries = [cn.Entry(b, "N", "Vehicle", "Pic", {}, "")
+                   for b in ("Cmd_Tank", "Cmd_TankB", "Cmd_Plain", "Cmd_Ghost", "Cmd_NoText", "Cmd_Stop")]
+        marked = {"controlbar:tiptank": "Tank.\\n - WEAK vs. Y", "controlbar:tipplain": "Plain."}
+        self.assertEqual(cn.tooltip_texts(chaos, entries, marked), {
+            "Cmd_Tank": ("CCN_TIP:Cmd_Tank",
+                         "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 20s"),
+            "Cmd_TankB": ("CCN_TIP:Cmd_TankB",
+                          "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 7.5s")})
 
 
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
