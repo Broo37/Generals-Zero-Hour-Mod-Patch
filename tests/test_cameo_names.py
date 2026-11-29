@@ -774,6 +774,72 @@ class WeaponTests(unittest.TestCase):
         self.assertIsNone(cn.now_set(self.chaos, "Truck"))
 
 
+class NumbersTests(unittest.TestCase):
+    """Part 1: the numbers line of a build button's object."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units()
+
+    def line(self, obj):
+        return cn.numbers_line(self.chaos, obj)
+
+    def test_all_four_numbers(self):
+        self.assertEqual(self.line("Tank"), "HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 20s")   # SET_NORMAL's first
+
+    def test_range_skips_a_weapon_that_does_no_harm(self):
+        # Chaos's Avenger: its PRIMARY only marks targets, its SECONDARY anti-air stand-in has the range
+        self.assertEqual(self.line("Spotter"), "HP 300 \xb7 Range 290 \xb7 Build 10s")
+
+    def test_no_range_without_a_real_attack(self):
+        for obj in ("Medic", "Truck", "Fake"):
+            self.assertNotIn("Range", self.line(obj), obj)
+
+    def test_rider_vehicle_range_from_its_rider_set(self):
+        self.assertEqual(cn.numbers(self.chaos, "Bike"), {"Range": "175"})
+
+    def test_build_keeps_one_decimal(self):
+        self.assertEqual(self.line("TankB"), "HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 7.5s")
+
+    def test_whole_numbers_round_half_up(self):
+        self.assertEqual(cn.numbers(self.chaos, "Spearman"), {"Range": "38"})     # AttackRange 37.5
+
+    def test_reskin_of_reskin(self):
+        self.assertEqual(self.line("TankD"), self.line("TankB"))
+
+    def test_stub_takes_numbers_its_variations_agree_on(self):
+        self.assertEqual(self.line("Stub"), "HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 12s")   # its own Build
+        self.assertEqual(self.line("MixStub"), "Build 12s")
+        self.assertEqual(self.line("GhostStub"), "")                                # a variation is missing
+
+    def test_unreadable_or_missing_numbers_left_out(self):
+        self.assertEqual(self.line("Odd"), "Build 30s")                             # MaxHealth = lots
+        self.assertEqual(self.line("LostLoco"), "Build 5s")                         # SET_NORMAL names no Locomotor
+        self.assertEqual(self.line("Plain"), "")
+        self.assertEqual(self.line("NoSuchObject"), "")
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class ChaosUnitTests(unittest.TestCase):
+    """Numbers and badges on the real Chaos v49 objects."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+
+    def test_numbers_on_chaos(self):
+        line = lambda obj: cn.numbers_line(self.chaos, obj)
+        self.assertEqual(line("ChinaTankOverlord"), "HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 20s")
+        self.assertEqual(line("AmericaTankAvenger"), "HP 300 \xb7 Range 290 \xb7 Speed 40 \xb7 Build 10s")
+        self.assertEqual(line("AmericaAirfield"), "HP 1500 \xb7 Build 30s")
+        self.assertEqual(line("AirF_AmericaAirfield"), "HP 2500 \xb7 Build 30s")   # shares the Airfield's text
+        self.assertEqual(line("AmericaVehicleMedic"), "HP 240 \xb7 Speed 60 \xb7 Build 10s")
+        self.assertEqual(line("ChinaGunBattery"), "HP 3000 \xb7 Range 420 \xb7 Build 30s")
+        for obj in ("AmericaVehicleCommandTruck", "FakeGLACommandCenter", "ChinaVehicleSupplyTruck",
+                    "Armor_AmericaVehicleSupplyTruck"):                            # the last: only a car-bomb set
+            self.assertNotIn("Range", line(obj), obj)
+
+
 FAKE_REDRAW_INI = """
 Object Tank
   KindOf = VEHICLE SELECTABLE

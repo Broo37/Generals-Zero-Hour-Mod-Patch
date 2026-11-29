@@ -678,6 +678,67 @@ def now_set(chaos, obj):
     return sets[0]
 
 
+DOT = " · "                # middle dot, Latin-1 like all of Generals.str
+
+
+def _number(value):
+    try:
+        return float(value.split()[0]) if value else None
+    except (ValueError, IndexError):
+        return None
+
+
+def _normal_locomotor(lines):
+    for k, v in _fields(lines):
+        w = v.split()
+        if k == "Locomotor" and len(w) >= 2 and w[0].upper() == "SET_NORMAL":
+            return w[1]
+    return None
+
+
+def _unit_numbers(chaos, obj):
+    """{field: float} of HP, Range and Speed that can be read for one (non-stub) object."""
+    out = {"HP": _number(_first(chaos.ini["Object"], obj, "MaxHealth"))}
+    s = now_set(chaos, obj)
+    weapon = next((s.weapons[k] for k in SLOTS if s and k in s.weapons and any(hits(chaos, s.weapons[k]))), None)
+    out["Range"] = _number(_first(chaos.ini["Weapon"], weapon, "AttackRange")) if weapon else None
+    loco = _own_or_parent(chaos, obj, _normal_locomotor)
+    out["Speed"] = _number(_first(chaos.ini["Locomotor"], loco, "Speed")) if loco else None
+    return out
+
+
+def numbers(chaos, obj):
+    """{"HP", "Range", "Speed", "Build": formatted value} of what can be read for a build button's object, in that
+    order; a value that cannot be read is left out. Range is the attack range of the first weapon of the set the
+    object is built with that is a real attack. A build stub (BuildVariations) keeps its own Build and takes HP,
+    Range and Speed only where every variation gives the same value."""
+    OB = chaos.ini["Object"]
+    if (obj or "").lower() not in OB:
+        return {}
+    variations = (_first(OB, obj, "BuildVariations") or "").split()
+    if variations:
+        each = [_unit_numbers(chaos, v) for v in variations]
+        got = {k: (each[0][k] if all(e[k] == each[0][k] for e in each) else None) for k in each[0]}
+    else:
+        got = _unit_numbers(chaos, obj)
+    got["Build"] = _number(_first(OB, obj, "BuildTime"))
+    out = {}
+    for k in ("HP", "Range", "Speed", "Build"):
+        x = got[k]
+        if x is None:
+            continue
+        if k == "Build":
+            out[k] = f"{x:.0f}s" if x == int(x) else f"{x:.1f}s"
+        else:
+            out[k] = str(int(x + 0.5))
+    return out
+
+
+def numbers_line(chaos, obj):
+    """"HP 1100 · Range 175 · Speed 20 · Build 20s", or "" when nothing can be read."""
+    return DOT.join(f"{k} {v}" for k, v in numbers(chaos, obj).items())
+
+
 # ---------------------------------------------------------------- Chaos pictures redrawn in place (2026-11-28)
 
 # A picture shown outside the command bar: the selected unit's portrait (Object SelectPortrait), its own picture in a
