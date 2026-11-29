@@ -521,7 +521,8 @@ class Chaos:
         return img.crop((round(c["Left"] * sx), round(c["Top"] * sy), round(c["Right"] * sx), round(c["Bottom"] * sy)))
 
 
-Entry = collections.namedtuple("Entry", "button name kind picture md side")
+# hit: what a build button's object can hit, (air, ground) or None (can_hit, 2026-11-29); None on other buttons
+Entry = collections.namedtuple("Entry", "button name kind picture md side hit", defaults=(None,))
 
 
 def _label(chaos, d):
@@ -607,7 +608,8 @@ def collect(chaos):
         obj = d.get("Object", "") if d.get("Command") in BUILD else ""
         kind = chaos.kind(obj) if obj else _icon_kind(chaos, d, sw_powers)
         e = Entry(b["name"], _clean(raw), kind, mi["name"] if mi else "",
-                  dict(_fields(mi["lines"])) if mi else {}, _first(OB, obj, "Side") or "")
+                  dict(_fields(mi["lines"])) if mi else {}, _first(OB, obj, "Side") or "",
+                  can_hit(chaos, obj) if obj else None)
         (entries if e.name and mi else skipped).append(e)
     return entries, skipped
 
@@ -882,7 +884,8 @@ def tooltip_texts(chaos, entries, marked):
 # build queue or a transport / bunker (Object ButtonImage), an upgrade's picture in the unit panel or a queue (Upgrade
 # ButtonImage). Engine: ControlBar.cpp setPortraitByObject, ControlBarCommand.cpp. CommandButton ButtonImage is not a
 # use: buttons get their own named pictures.
-Redraw = collections.namedtuple("Redraw", "picture name kind md where")
+# hit: the can-hit badge every portrait / unit use agrees on, else None (name and icon keep their own rule)
+Redraw = collections.namedtuple("Redraw", "picture name kind md where hit", defaults=(None,))
 _REDRAW_USES = {("Object", "SelectPortrait"): "portrait", ("Object", "ButtonImage"): "unit",
                 ("Upgrade", "ButtonImage"): "upgrade"}
 _KNOWN_PICTURE_FIELDS = set(_REDRAW_USES) | {("CommandButton", "ButtonImage")}
@@ -935,14 +938,16 @@ def collect_redraws(chaos, skipped=()):
     in_sets = _in_used_sets(chaos)
     buttons = [dict(_fields(b["lines"])) for key, b in CB.items() if key in in_sets]
     built = {d.get("Object", "").lower() for d in buttons if d.get("Command") in BUILD}
-    uses, where = collections.defaultdict(set), collections.defaultdict(set)
+    uses, where, hit_of = collections.defaultdict(set), collections.defaultdict(set), collections.defaultdict(set)
 
-    def add(picture, name, kind, use=None):
+    def add(picture, name, kind, use=None, hit=None):
         p = (picture or "").lower()
         if p in MI:
             uses[p].add((name, kind))
             if use:
                 where[p].add(use)
+            if use in ("portrait", "unit"):
+                hit_of[p].add(hit)
 
     upgrades = {d.get("Upgrade", "").lower() for d in buttons if d.get("Command") in UPGRADES}
     for k in sorted(OB):
@@ -952,9 +957,9 @@ def collect_redraws(chaos, skipped=()):
         selectable = "SELECTABLE" in ko and "NO_SELECT" not in ko
         if k not in built and not _first(OB, k, "CommandSet") and not selectable:
             continue
-        name, kind = _object_name(chaos, k), chaos.kind(k)
-        add(_first(OB, k, "SelectPortrait"), name, kind, "portrait")
-        add(_first(OB, k, "ButtonImage"), name, kind, "unit")
+        name, kind, hit = _object_name(chaos, k), chaos.kind(k), can_hit(chaos, k)
+        add(_first(OB, k, "SelectPortrait"), name, kind, "portrait", hit)
+        add(_first(OB, k, "ButtonImage"), name, kind, "unit", hit)
         upgrades |= {(_first(OB, k, f"UpgradeCameo{i}") or "").lower() for i in range(1, 6)}
     for u in sorted(upgrades & set(UP)):
         add(_first(UP, u, "ButtonImage"),
@@ -969,7 +974,9 @@ def collect_redraws(chaos, skipped=()):
         pairs = uses[p]
         if len(pairs) == 1 and next(iter(pairs))[0]:
             (name, kind), = pairs
-            redraws.append(Redraw(MI[p]["name"], name, kind, dict(_fields(MI[p]["lines"])), tuple(sorted(where[p]))))
+            hit = next(iter(hit_of[p])) if len(hit_of[p]) == 1 else None
+            redraws.append(Redraw(MI[p]["name"], name, kind, dict(_fields(MI[p]["lines"])), tuple(sorted(where[p])),
+                                  hit))
         else:
             left.append(MI[p]["name"])
     return redraws, left
@@ -988,6 +995,11 @@ def image_name(picture, name, taken):
 PAINTERS = {"modern": paint, "classic": paint_classic, "tactical": paint_tactical}
 
 
+def cell_key(x):
+    """One painted cell per (picture, name, icon kind, can-hit badge) of an Entry or Redraw."""
+    return x.picture.lower(), x.name, x.kind, x.hit
+
+
 def build_files(chaos, style="modern"):
     """({archive path: bytes}, entries, skipped, redraws, left) for the add-on in the given look ("modern", "classic"
     or "tactical"). All looks give the same INI files; only the picture sheets differ. Button cells come first in a
@@ -996,13 +1008,13 @@ def build_files(chaos, style="modern"):
     painter = PAINTERS[style]
     entries, skipped = collect(chaos)
     redraws, left = collect_redraws(chaos, skipped)
-    button_keys = list(dict.fromkeys((e.picture.lower(), e.name, e.kind) for e in entries))
+    button_keys = list(dict.fromkeys(cell_key(e) for e in entries))
     first = {}
     for e in entries:
-        first.setdefault((e.picture.lower(), e.name, e.kind), e)
+        first.setdefault(cell_key(e), e)
     for r in redraws:
-        first.setdefault((r.picture.lower(), r.name, r.kind), r)
-    keys = list(dict.fromkeys(button_keys + [(r.picture.lower(), r.name, r.kind) for r in redraws]))
+        first.setdefault(cell_key(r), r)
+    keys = list(dict.fromkeys(button_keys + [cell_key(r) for r in redraws]))
     taken, names = set(), {}
     for k in button_keys:
         names[k] = image_name(first[k].picture, k[1], taken)
@@ -1011,10 +1023,10 @@ def build_files(chaos, style="modern"):
     for k in keys:
         s, x, y = pos[k]
         e = first[k]
-        sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind), (x, y))
+        sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind, e.hit), (x, y))
     files = {"Art\\Textures\\" + sheet_name(i): tga_bytes(img) for i, img in enumerate(sheets)}
     files[IMAGES_INI] = mapped_images_ini([(names[k], *pos[k]) for k in button_keys]).encode("latin-1")
-    files[REDRAW_INI] = mapped_images_ini([(r.picture, *pos[(r.picture.lower(), r.name, r.kind)]) for r in redraws],
+    files[REDRAW_INI] = mapped_images_ini([(r.picture, *pos[cell_key(r)]) for r in redraws],
                                           REDRAW_TITLE).encode("latin-1")
     # tooltip numbers (2026-11-29): Tooltip Marks' marked copy of Chaos's Generals.str, byte for byte, plus one text per
     # build button; each of those buttons' DescriptLabel points at its own text
@@ -1023,7 +1035,7 @@ def build_files(chaos, style="modern"):
     tips = tooltip_texts(chaos, entries, str_entries(marked))
     files[tooltip_marks.STR_NAME] = append_tips(marked, dict(tips.values())).encode("latin-1")
     buttons = patch_buttons(chaos.command_button_ini(),
-                            {e.button: names[(e.picture.lower(), e.name, e.kind)] for e in entries})
+                            {e.button: names[cell_key(e)] for e in entries})
     files["Data\\INI\\CommandButton.ini"] = patch_buttons(
         buttons, {b: label for b, (label, _t) in tips.items()}, "DescriptLabel")
     return files, entries, skipped, redraws, left

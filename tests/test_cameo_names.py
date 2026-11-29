@@ -347,9 +347,16 @@ class ParseIniTests(unittest.TestCase):
 
 
 FAKE_INI = """
+Weapon TGun
+  AttackRange = 100.0
+End
 Object Tank
   KindOf = VEHICLE SELECTABLE
   CommandSet = TankSet
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY TGun
+  End
 End
 
 Object SWSite
@@ -481,6 +488,11 @@ class CollectTests(unittest.TestCase):
         chaos.ini, chaos.strings = cn.parse_ini([FAKE_INI]), FAKE_STRINGS
         entries, cls.skipped = cn.collect(chaos)
         cls.by_button = {e.button: (e.name, e.kind, e.picture) for e in entries}
+        cls.hits = {e.button: e.hit for e in entries}
+
+    def test_build_button_carries_what_it_can_hit(self):
+        self.assertEqual(self.hits["Cmd_BuildTank"], ("off", "now"))
+        self.assertEqual({b for b, h in self.hits.items() if h}, {"Cmd_BuildTank"})
 
     def test_every_button_of_used_sets(self):
         self.assertEqual(self.by_button["Cmd_BuildTank"], ("Tank", "Vehicle", "PicTank"))
@@ -1036,11 +1048,18 @@ class ChaosUnitTests(unittest.TestCase):
 
 
 FAKE_REDRAW_INI = """
+Weapon RGun
+  AttackRange = 100.0
+End
 Object Tank
   KindOf = VEHICLE SELECTABLE
   DisplayName = OBJECT:Tank
   CommandSet = TankSet
   SelectPortrait = PicTank_L
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY RGun
+  End
   ButtonImage = PicTank
   UpgradeCameo1 = Up_Armor
   UpgradeCameo2 = Up_Missing
@@ -1068,6 +1087,10 @@ Object Twin1
   DisplayName = OBJECT:Twin
   CommandSet = TwinSet
   SelectPortrait = PicTwin_L
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY RGun
+  End
 End
 Object Twin2
   KindOf = INFANTRY
@@ -1252,7 +1275,19 @@ class RedrawCollectTests(unittest.TestCase):
         self.assertEqual(self.by_pic["PicFree"][1:3], ("Free Fix", ""))
 
     def test_queue_upgrade_from_button(self):
-        self.assertEqual(self.by_pic["PicQueue"][1:], ("Queue Up", "Upgrade", {"Texture": "T.tga"}, ("upgrade",)))
+        self.assertEqual(self.by_pic["PicQueue"][1:5], ("Queue Up", "Upgrade", {"Texture": "T.tga"}, ("upgrade",)))
+
+    def test_portrait_and_unit_picture_carry_what_it_can_hit(self):
+        self.assertEqual(self.by_pic["PicTank_L"].hit, ("off", "now"))
+        self.assertEqual(self.by_pic["PicTank"].hit, ("off", "now"))
+
+    def test_badge_disagreement_keeps_name_and_icon(self):
+        # the Ranger portrait case: one user armed, one not -> name and icon, no badge
+        self.assertEqual(self.by_pic["PicTwin_L"][1:3], ("Twin", "Infantry"))
+        self.assertIsNone(self.by_pic["PicTwin_L"].hit)
+
+    def test_upgrade_pictures_have_no_badge(self):
+        self.assertIsNone(self.by_pic["PicArmor"].hit)
 
     def test_shared_with_different_names_left(self):
         self.assertIn("PicHummer_L", self.left)
@@ -1482,10 +1517,11 @@ class CameoBuildTests(unittest.TestCase):
         # flying SCUD Launcher: same name, vehicle vs aircraft icon) -> one new picture per (name, kind)
         by_pic = {}
         for e in self.entries:
-            by_pic.setdefault(e.picture.lower(), {}).setdefault((e.name, e.kind), set()).add(self.button_image[e.button])
+            by_pic.setdefault(e.picture.lower(), {}).setdefault((e.name, e.kind, e.hit), set()).add(
+                self.button_image[e.button])
         shared = {p: v for p, v in by_pic.items() if len(v) > 1}
         self.assertTrue(shared)
-        self.assertIn(("SCUD Launcher", "Aircraft"), by_pic["suscudlauncher"])
+        self.assertIn("SCUD Launcher", {k[0] for k in by_pic["suscudlauncher"] if k[1] == "Aircraft"})
         for p, per_key in shared.items():
             self.assertTrue(all(len(s) == 1 for s in per_key.values()), p)
             images = [next(iter(s)) for s in per_key.values()]
@@ -1530,10 +1566,10 @@ class CameoBuildTests(unittest.TestCase):
 
     def test_redraw_reuses_button_cells(self):
         # the same picture + name + icon as a button: the very same cell, no second painting
-        cells = {(e.picture.lower(), e.name, e.kind): self.button_image[e.button] for e in self.entries}
+        cells = {(e.picture.lower(), e.name, e.kind, e.hit): self.button_image[e.button] for e in self.entries}
         reused = 0
         for r in self.redraws:
-            ccn = cells.get((r.picture.lower(), r.name, r.kind))
+            ccn = cells.get((r.picture.lower(), r.name, r.kind, r.hit))
             if ccn:
                 a, b = dict(fields(self.redraw[r.picture])), dict(fields(self.images[ccn]))
                 self.assertEqual((a["Texture"], a["Coords"]), (b["Texture"], b["Coords"]), r.picture)
@@ -1562,12 +1598,43 @@ class CameoBuildTests(unittest.TestCase):
     def test_redraw_counts(self):
         # pinned from the first build (Chaos v49, 2026-11-28); a Chaos update shows up here. 2026-11-29 tidy: the
         # Ambulance Repair Crew upgrade picture now matches its button ("Ambulance Repair Crew." lost its dot) and
-        # reuses that cell, so 540 new cells became 539
-        cells = {(e.picture.lower(), e.name, e.kind) for e in self.entries}
-        new = {(r.picture.lower(), r.name, r.kind) for r in self.redraws} - cells
+        # reuses that cell, so 540 new cells became 539. 2026-11-29 badge: 551. The badge joins the cell key, and 12
+        # redraw pictures whose uses disagree on the badge keep name and icon without one, so they no longer match
+        # their (badged) button cell: Listening Outpost, Exosuit, Ranger (shared with the unarmed engineer), MiG,
+        # Tank Hunter, Spectre Gunship, Assault Airship, Combat Cycle, Hip, Technical, Rocket Buggy, War Truck
+        cells = {(e.picture.lower(), e.name, e.kind, e.hit) for e in self.entries}
+        new = {(r.picture.lower(), r.name, r.kind, r.hit) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 539))
+                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 551))
+
+    def test_badge_pixels(self):
+        ranger = self._cut("Command_ConstructAmericaInfantryRanger")
+        air = [ranger.getpixel((x, y)) for x in range(3, 18) for y in range(3, 18)]
+        ground = [ranger.getpixel((x, y)) for x in range(3, 18) for y in range(19, 34)]
+        self.assertGreater(sum(1 for r, g, b in ground if r > b + 100 and r > 150), 100)   # lit amber tile
+        self.assertFalse([p for p in air if p[2] > 150 and p[2] > p[0] + 60])             # no lit sky tile
+        dozer = self._cut("Command_ConstructAmericaDozer")                                  # no badge at all
+        md = next(e.md for e in self.entries if e.button == "Command_ConstructAmericaDozer")
+        plain = cn.Chaos(CHAOS_DIR, GAME_DIR).picture(md).convert("RGBA").resize(cn.CELL, Image.LANCZOS).convert("RGB")
+        for x in range(0, 22):
+            for y in range(0, 38):
+                self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(dozer.getpixel((x, y)), plain.getpixel((x, y)))),
+                                (x, y))
+
+    def test_badge_never_on_the_name(self):
+        # the badged name with the most lines in each look: its strip starts below the badge box
+        gray = Image.new("RGB", (60, 48), (128, 128, 128))
+        names = {e.name for e in self.entries if e.hit} | {r.name for r in self.redraws if r.hit}
+        lines = {"modern": lambda n: len(cn.fit(ImageDraw.Draw(Image.new("RGB", cn.CELL)), n, cn.CELL[0] - 4,
+                                                round(cn.CELL[1] * cn.TEXT))[1]),
+                 "classic": lambda n: len(cn.classic_lines(n)), "tactical": lambda n: len(cn.tactical_fit(n)[1])}
+        for style, painter in cn.PAINTERS.items():
+            name = max(sorted(names), key=lines[style])
+            plain, badged = painter(gray, name, "Vehicle"), painter(gray, name, "Vehicle", ("now", "now"))
+            strip = min(y for y in range(cn.CELL[1]) if plain.getpixel((10, y)) != (128, 128, 128))
+            bb = ImageChops.difference(plain, badged).getbbox()
+            self.assertLess(bb[3], strip, (style, name))
 
     def test_stop_button_named_without_icon(self):
         ours = self._cut("Command_Stop")

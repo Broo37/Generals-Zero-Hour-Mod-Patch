@@ -18,7 +18,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tools import bigfile  # noqa: E402
-from tools.cameo_names import Chaos, build_files, str_entries  # noqa: E402
+from tools.cameo_names import Chaos, build_files, cell_key, str_entries  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME_DIR = r"C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
@@ -49,13 +49,14 @@ def main():
     args = ap.parse_args()
     args.out = args.out or OUTS[args.style]
     entries, skipped, redraws, left = build(args.chaos, args.game, args.out, args.style)
-    pictures = {(e.picture.lower(), e.name, e.kind) for e in entries}
-    kinds = collections.Counter(k or "no icon" for _p, _n, k in pictures)
+    pictures = {cell_key(e) for e in entries}
+    kinds = collections.Counter(k or "no icon" for _p, _n, k, _h in pictures)
     sheets = sum(1 for e in bigfile.read_entries(args.out) if e[0].startswith("Art\\"))
-    print(f"  {len(entries)} buttons -> {len(pictures)} named pictures on {sheets} sheets")
+    print(f"  {len(entries)} buttons -> {len(pictures)} named pictures on {sheets} sheets; "
+          f"{sum(1 for k in pictures if k[3])} with a can-hit badge")
     print("  " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))
     where = collections.Counter(w for r in redraws for w in r.where)
-    new = {(r.picture.lower(), r.name, r.kind) for r in redraws} - pictures
+    new = {cell_key(r) for r in redraws} - pictures
     print(f"  {len(redraws)} Chaos pictures named in place (portraits {where['portrait']}, unit pictures "
           f"{where['unit']}, upgrades {where['upgrade']}; {len(new)} new); {len(left)} shared left as is")
     tips = str_entries(bigfile.read_file(args.out, "Data\\Generals.str").decode("latin-1"))
