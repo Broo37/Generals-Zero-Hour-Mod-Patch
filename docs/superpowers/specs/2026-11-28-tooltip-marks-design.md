@@ -20,7 +20,9 @@ stand out.
 - No color, no emoji, no symbols outside Latin-1: the engine reads `Generals.str` one byte per letter
   (`GameText.cpp` translateCopy, `*inbuf & 0x00FF`) and draws the whole description in one color. Not possible
   without a modified game exe, which the user declined before.
-- No rewording of any tooltip. Every other byte of Chaos's file stays as it is.
+- No rewording of any tooltip. Every other byte of Chaos's file stays as it is. Exception (user's call 2026-11-28,
+  after the final review found it): the stray quote before the Rebel RPD upgrade's Strong/Weak lines is dropped,
+  so those lines show in game.
 - The 5 "Effective against ..." lines (tank shell buttons HE / AP / HESH, Flak Trooper's description) stay unmarked:
   they are part of the description, not the strong/weak summary (my call, told to the user).
 - Failure even if it works: the add-on hides Chaos's own text changes after a Chaos update (stale copy). Rebuild
@@ -52,7 +54,8 @@ stand out.
 ## How (decided)
 
 - `+ STRONG vs.` replaces `Strong vs.` / `Strong vs`; `- WEAK vs.` replaces `Weak vs.` / `Weak vs` (the dot is
-  added where missing, my call so all lines look the same). Leading spaces and the stray quote stay.
+  added where missing, my call so all lines look the same). Leading spaces stay; a stray quote just before the words
+  is dropped (user's call 2026-11-28; today only the Rebel RPD upgrade).
 - Archive `dist\!!ChaosTooltipMarks.gib` holding only `Data\Generals.str`. `!!` sorts before Chaos's
   `!Shw_ini.gib`, so the game keeps our copy. GenLauncher add-on folder `Addons\Chaos Tooltip Marks\1\`.
 - Build from the installed Chaos archive (read only), like `build_cameo_names.py`.

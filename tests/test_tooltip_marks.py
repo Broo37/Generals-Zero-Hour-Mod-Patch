@@ -18,9 +18,9 @@ class MarkTests(unittest.TestCase):
         self.assertEqual(tm.mark(r'"Strong vs. Structures \n \n Countdown Timer: 4:00"'),
                          r'"+ STRONG vs. Structures \n \n Countdown Timer: 4:00"')
 
-    def test_spacing_and_stray_quote_kept(self):
+    def test_spacing_kept_stray_quote_dropped(self):   # a stray quote ends the string in the engine: drop it
         self.assertEqual(tm.mark(r'"A\n  Strong vs. B \n\nWeak vs. C \n "Strong vs. D"'),
-                         r'"A\n  + STRONG vs. B \n\n- WEAK vs. C \n "+ STRONG vs. D"')
+                         r'"A\n  + STRONG vs. B \n\n- WEAK vs. C \n + STRONG vs. D"')
 
     def test_missing_dot_added(self):
         self.assertEqual(tm.mark(r'"A\n Strong vs Tanks\n Weak vs Infantry, Aircraft"'),
@@ -93,18 +93,26 @@ class ChaosMarkTests(unittest.TestCase):
     def test_counts(self):   # tripwire: Chaos v49 as installed 2026-10-30
         self.assertEqual((self.orig.count("Strong vs"), self.orig.count("Weak vs")), (391, 366))
         self.assertEqual((self.marked.count(tm.STRONG), self.marked.count(tm.WEAK)), (391, 366))
-        self.assertEqual(len(self.marked) - len(self.orig), 1529)
+        self.assertEqual(len(self.marked) - len(self.orig), 1528)   # 1529 for the marks, -1 for the RPD stray quote
 
     def test_nothing_left_unmarked(self):
         self.assertEqual(tm.leftovers(self.marked), [])
 
-    def test_only_the_marks_change(self):
+    RPD_STRAY = r'Structures.\n\n "Strong vs. Infantry'   # Chaos's only stray quote before a Strong/Weak line
+
+    def test_only_the_marks_and_the_rpd_quote_change(self):
+        self.assertEqual(self.orig.count(self.RPD_STRAY), 1)
+        fixed = self.orig.replace(self.RPD_STRAY, self.RPD_STRAY.replace('"', ""))
         undo = self.marked.replace(tm.STRONG, "Strong vs").replace(tm.WEAK, "Weak vs")
-        self.assertEqual(undo, re.sub(r"(Strong|Weak) vs\.", r"\1 vs", self.orig))
+        self.assertEqual(undo, re.sub(r"(Strong|Weak) vs\.", r"\1 vs", fixed))
+
+    def test_rpd_upgrade_shows_its_lines(self):   # the engine reads a string up to its first unescaped quote
+        shown = self.marked.split("CONTROLBAR:TooltipRPDMachineGunUpgrade", 1)[1].split('"')[1]
+        self.assertTrue(shown.endswith(r"+ STRONG vs. Infantry \n - WEAK vs. Tanks, Structures"), shown)
 
     def test_structure_kept(self):
-        for ch in ('"', "\n", "\\"):
-            self.assertEqual(self.marked.count(ch), self.orig.count(ch), repr(ch))
+        for ch, removed in (('"', 1), ("\n", 0), ("\\", 0)):
+            self.assertEqual(self.marked.count(ch), self.orig.count(ch) - removed, repr(ch))
 
         def eff(t):
             return len(re.findall(r"(?i)effective against", t))

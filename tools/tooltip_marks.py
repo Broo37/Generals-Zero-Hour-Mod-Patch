@@ -3,7 +3,8 @@
 
 The marks are plain text on purpose: the engine draws a tooltip's whole description in one color, and reads
 Generals.str one byte per letter (GameText.cpp translateCopy, *inbuf & 0x00FF), so only Latin-1 characters exist
-there (no colors, no emoji). Everything except the marks stays byte for byte as Chaos wrote it.
+there (no colors, no emoji). Everything except the marks stays byte for byte as Chaos wrote it, save one stray
+quote that hid the Rebel RPD upgrade's Strong/Weak lines (user's call, 2026-11-28).
 """
 import collections
 import glob
@@ -16,9 +17,11 @@ STRONG = "+ STRONG vs."
 WEAK = "- WEAK vs."
 STR_NAME = "Data\\Generals.str"
 
-# A line start: the string's opening quote, or a \n escape (backslash + n) followed by spaces and at most one stray
-# quote. "Strong vs" / "Weak vs" there, with or without its dot, becomes the mark; group 1 (spacing, quote) stays.
-_LINE = re.compile(r'((?:\\n|")[ ]*(?:"[ ]*)?)(Strong|Weak) vs\.?')
+# A line start: the string's opening quote, or a \n escape (backslash + n) followed by spaces. "Strong vs" /
+# "Weak vs" there, with or without its dot, becomes the mark; group 1 (quote or \n, spacing) stays. A stray quote
+# just before the words is dropped: the engine ends a string at its first unescaped quote (GameText.cpp
+# readToEndOfQuote), so Chaos's Rebel RPD upgrade tooltip (\n "Strong vs. ...) never showed its Strong/Weak lines.
+_LINE = re.compile(r'((?:\\n|")[ ]*)(?:"[ ]*)?(Strong|Weak) vs\.?')
 _ANY = re.compile(r"(?i)\b(strong|weak)\s+v(?:s|ersus)\b")
 _MARK = {"Strong": STRONG, "Weak": WEAK}
 
