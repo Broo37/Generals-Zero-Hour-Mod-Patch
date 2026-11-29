@@ -21,6 +21,7 @@ is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own file
 | **Chaos Tooltip Marks** | `+ STRONG vs.` / `- WEAK vs.` at the start of the Strong/Weak lines in button tooltips, so they stand out (the game draws tooltips in one color, so marks instead of colors). | [docs/tooltip-marks-install.md](docs/tooltip-marks-install.md) |
 | **Chaos Private Tweaks** | Generals Challenge missions only: money, a 20-minute truce, a superweapon rule, 30-second strike warnings with a red ring, weapon changes on Dr. Thrax and General Townes. | [docs/private-tweaks-install.md](docs/private-tweaks-install.md) |
 | Chaos Range Rings Test | Experiment: rings on the ground around buildable defenses at the edge of their reach. | [spike_range_rings.py](spike_range_rings.py) |
+| Engine Fix (`modded.exe`) | Not an add-on: GenLauncher's game exe with 37 bytes changed. Fixes a crash in the Overlord tank/truck drawing (Avenger turret, Warhog pods...) and lets the game use 4 GB of memory. Built by `build_exe_patch.py`. | [docs/exe-patch-install.md](docs/exe-patch-install.md) |
 
 ## Build
 
