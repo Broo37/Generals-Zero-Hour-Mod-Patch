@@ -118,7 +118,38 @@ def _badge(base, kind):
     return base
 
 
-def paint(img, name, kind):
+# "what it can hit" badge, top left (2026-11-29, user's pick "sky over ground"): a jet tile over a tank tile; filled =
+# can hit now, outlined = later (upgrade, rider, passengers), dim = no. The veterancy chevron is top right.
+AIR, GROUND, ON_TILE, DIM = (94, 200, 255), (242, 169, 59), (10, 10, 12), (86, 86, 92)
+ATTACK_BOX = (1, 1, 20, 36)                # left, top, right, bottom of the dark rounded box
+_TILE, _TILES = 15, ((3, 3), (3, 19))      # tile size; air tile and ground tile top left corners
+
+
+def attack_badge(base, hit):
+    """The can-hit badge on an RGBA CELL picture for hit = (air, ground), each "now", "later" or "off"; base unchanged
+    when hit is None."""
+    if not hit:
+        return base
+    over = Image.new("RGBA", CELL, (0, 0, 0, 0))
+    ImageDraw.Draw(over).rounded_rectangle(ATTACK_BOX, radius=4.5, fill=(0, 0, 0, 150))
+    base = Image.alpha_composite(base, over)
+    for (x, y), level, colour, kind in zip(_TILES, hit, (AIR, GROUND), ("Aircraft", "Vehicle")):
+        if level != "off":
+            s = 4 * _TILE                          # drawn 4x, scaled down for smooth edges
+            layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+            d = ImageDraw.Draw(layer)
+            if level == "now":
+                d.rounded_rectangle((0, 0, s - 1, s - 1), radius=10, fill=colour + (255,))
+            else:
+                d.rounded_rectangle((2, 2, s - 3, s - 3), radius=10, outline=colour + (255,), width=5)
+            base.alpha_composite(layer.resize((_TILE, _TILE), Image.LANCZOS), (x, y))
+        mask = icon_mask(kind, 11)
+        tint = ON_TILE if level == "now" else colour if level == "later" else DIM
+        base.paste(Image.new("RGBA", mask.size, tint + (255,)), (x + 2, y + 2), mask)
+    return base
+
+
+def paint(img, name, kind, hit=None):
     """The picture scaled to CELL with the name on a dark bottom strip and the kind icon top right (RGB)."""
     base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
     w, h = CELL
@@ -128,7 +159,7 @@ def paint(img, name, kind):
     strip = lh * len(lines) + 4
     over = Image.new("RGBA", CELL, (0, 0, 0, 0))
     ImageDraw.Draw(over).rectangle((0, h - strip, w, h), fill=(0, 0, 0, 165))
-    base = _badge(Image.alpha_composite(base, over), kind)
+    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit)
     d = ImageDraw.Draw(base)
     y = h - strip + 2
     for line in lines:
@@ -218,7 +249,7 @@ def classic_lines(name):
     return lines
 
 
-def paint_classic(img, name, kind):
+def paint_classic(img, name, kind, hit=None):
     """The picture scaled to CELL, the name in Tiny5 capitals with a 1 px right shadow on a dark band along the
     bottom (last line ends on grid row 46), drawn at 2x; the same icon badge as paint() (RGB)."""
     base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
@@ -227,7 +258,7 @@ def paint_classic(img, name, kind):
     top = GRID[1] - LINE_STEP * len(lines)
     over = Image.new("RGBA", CELL, (0, 0, 0, 0))
     ImageDraw.Draw(over).rectangle((0, (top - 1) * s, CELL[0], CELL[1]), fill=(0, 0, 0, BAND_ALPHA))
-    base = _badge(Image.alpha_composite(base, over), kind)
+    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit)
     white = set()
     for i, line in enumerate(lines):
         x0, y0 = (GRID[0] - classic_width(line)) // 2, top + LINE_STEP * i
@@ -264,7 +295,7 @@ def tactical_fit(name):
     return 8, lines
 
 
-def paint_tactical(img, name, kind):
+def paint_tactical(img, name, kind, hit=None):
     """The picture scaled to CELL with the name in Rajdhani Bold on Modern's dark bottom strip and the kind icon top
     right (RGB)."""
     base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
@@ -277,7 +308,7 @@ def paint_tactical(img, name, kind):
     strip = step * len(lines) + 4
     over = Image.new("RGBA", CELL, (0, 0, 0, 0))
     ImageDraw.Draw(over).rectangle((0, h - strip, w, h), fill=(0, 0, 0, 165))
-    base = _badge(Image.alpha_composite(base, over), kind)
+    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit)
     d = ImageDraw.Draw(base)
     for i, line in enumerate(lines):
         d.text(((w - font.getlength(line)) / 2, h - strip + 3 + i * step - top), line, font=font,

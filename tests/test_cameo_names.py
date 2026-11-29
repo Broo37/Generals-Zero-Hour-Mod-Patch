@@ -293,6 +293,52 @@ class TacticalChaosNamesTests(unittest.TestCase):
             self.assertTrue(any(m) and m != missing, repr(ch))
 
 
+class AttackBadgeTests(unittest.TestCase):
+    """Part 2: sky over ground, top left (user's pick F4, 2026-11-29)."""
+    GRAY = (128, 128, 128, 255)
+
+    def base(self):
+        return Image.new("RGBA", cn.CELL, self.GRAY)
+
+    def tile(self, img, row):               # row 0 = air tile, 1 = ground tile
+        return [img.getpixel((x, y)) for x in range(3, 18) for y in range(3 + 16 * row, 18 + 16 * row)]
+
+    def test_no_hit_no_change(self):
+        self.assertEqual(cn.attack_badge(self.base(), None).tobytes(), self.base().tobytes())
+
+    def test_stays_in_its_box(self):
+        for hit in itertools.product(("now", "later", "off"), repeat=2):
+            if hit != ("off", "off"):
+                out = cn.attack_badge(self.base(), hit)
+                bb = ImageChops.difference(out.convert("RGB"), self.base().convert("RGB")).getbbox()
+                self.assertTrue(bb[0] >= 1 and bb[1] >= 1 and bb[2] <= 21 and bb[3] <= 37, (hit, bb))
+
+    def test_now_tiles_filled_with_a_dark_silhouette(self):
+        out = cn.attack_badge(self.base(), ("now", "now"))
+        air, ground = self.tile(out, 0), self.tile(out, 1)
+        self.assertGreater(sum(1 for r, g, b, _a in air if b > r + 60), 100)        # sky blue tile
+        self.assertGreater(sum(1 for r, g, b, _a in ground if r > b + 100), 100)    # amber tile
+        for t in (air, ground):
+            self.assertGreater(sum(1 for p in t if max(p[:3]) < 40), 15)            # near-black jet (19) / tank (29)
+
+    def test_later_tile_outlined(self):
+        air = self.tile(cn.attack_badge(self.base(), ("later", "off")), 0)
+        self.assertGreater(sum(1 for r, g, b, _a in air if b > r + 60), 20)         # outline + coloured jet
+        self.assertEqual(sum(1 for p in air if max(p[:3]) < 40), 0)                 # not filled
+
+    def test_off_tile_dim(self):
+        ground = self.tile(cn.attack_badge(self.base(), ("now", "off")), 1)
+        self.assertTrue(all(max(p[:3]) - min(p[:3]) <= 12 for p in ground))        # no colour
+        self.assertTrue(any(p[0] >= 75 for p in ground))                            # dim tank on the dark box
+
+    def test_painters_draw_it(self):
+        img = Image.new("RGB", (60, 48), (128, 128, 128))
+        for style, painter in cn.PAINTERS.items():
+            bb = ImageChops.difference(painter(img, "Tank", "Vehicle"),
+                                       painter(img, "Tank", "Vehicle", ("off", "now"))).getbbox()
+            self.assertTrue(bb and bb[2] <= 21 and bb[3] <= 37, (style, bb))
+
+
 class ParseIniTests(unittest.TestCase):
     def test_end_in_capitals_closes_block(self):
         # Chaos ends 60 command sets with END; the game stops there, so must we (else the next set is swallowed)
