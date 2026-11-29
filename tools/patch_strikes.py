@@ -18,6 +18,7 @@ power is fired at the ring 30 s later. The 2026-11-23 rule aiming powers at shie
 of set spots, 2026-11-26).
 """
 import collections
+import functools
 
 from tools import mapwrite, markers, warn
 from tools.base_spots import pick_base_spots
@@ -390,7 +391,8 @@ def power_of(script):
     return next((p for a in script.actions if a.name in FIRE_ACTIONS for p in [_fire_power(a)] if p in RADIUS), None)
 
 
-def _team_of(buf, script, spec):
+def _team_of(script, spec, named):
+    """`named()` gives {object or build-list name: team}; it is only called for a NAMED_ fire action."""
     key = (script.side, script.name)
     if key in spec.teams:
         return spec.teams[key]
@@ -400,9 +402,7 @@ def _team_of(buf, script, spec):
         return "team" + (script.side if first.startswith("<") else first)
     if a.name.startswith("TEAM_"):
         return first
-    named = {e.name: "team" + e.side for e in build_lists(buf) if e.name}
-    named.update({o.name: o.team for o in placed(buf) if o.name})
-    return named.get(first)
+    return named().get(first)
 
 
 def _power_script(scripts, side, name):
@@ -418,6 +418,13 @@ def power_entries(path, buf):
         return []
     scripts, objects = iter_scripts(buf), {o.name: o for o in placed(buf) if o.name}
     hm = heightmap(buf) if spec.fixed else None
+
+    @functools.cache
+    def named():  # built once per map, and only if some script fires from a named object
+        teams = {e.name: "team" + e.side for e in build_lists(buf) if e.name}
+        teams.update({name: o.team for name, o in objects.items()})
+        return teams
+
     out = []
     for i, (side, name) in enumerate(spec.scripts):
         s = _power_script(scripts, side, name)
@@ -427,7 +434,7 @@ def power_entries(path, buf):
         if (side, name) in spec.sources:
             sources, button = spec.sources[(side, name)], POWER_BUTTONS.get(power)
         else:
-            sources, button = (warn.Source("team", _team_of(buf, s, spec), None),), POWER_BUTTONS[power]
+            sources, button = (warn.Source("team", _team_of(s, spec, named), None),), POWER_BUTTONS[power]
         spot = None
         if (side, name) in spec.fixed:
             o = objects[spec.fixed[(side, name)]]

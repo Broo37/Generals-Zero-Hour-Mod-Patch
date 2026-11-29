@@ -34,14 +34,21 @@ class PatchStrikesTests(unittest.TestCase):
             money = patch_money.patch_map(path, mapfile.decompress_map(bigfile.read_file(CHAOS_GIB, path)))
             cls.truce[path] = patch_truce.patch_truce(path, money)
             cls.out[path] = patch_strikes.patch_strikes(path, cls.truce[path])
+        cls._scripts, cls._entries = {}, {}  # parsed once: the built maps never change after this
+
+    def scripts(self, path):
+        """The built map's scripts (read-only: every test shares them)."""
+        if path not in self._scripts:
+            self._scripts[path] = mapfile.iter_scripts(self.out[path])
+        return self._scripts[path]
 
     def find(self, path, side, name):
-        found = [s for s in mapfile.iter_scripts(self.out[path]) if (s.side, s.name) == (side, name)]
+        found = [s for s in self.scripts(path) if (s.side, s.name) == (side, name)]
         self.assertEqual(len(found), 1, f"{path}: {side} / {name}")
         return found[0]
 
     def by_name(self, path):
-        return {s.name: s for s in mapfile.iter_scripts(self.out[path]) if s.name.startswith("PRIV ")}
+        return {s.name: s for s in self.scripts(path) if s.name.startswith("PRIV ")}
 
     # ---------------------------------------------------------------- superweapons
 
@@ -224,11 +231,11 @@ class PatchStrikesTests(unittest.TestCase):
             with self.subTest(map=path):
                 keys = [self.ps.sw_key(g) for g in self.ps.GROUPS.get(path, [])]
                 self.assertEqual(len(keys), len(set(keys)))
-                spawned = {values(a)[0] for s in mapfile.iter_scripts(self.out[path]) for a in s.actions
+                spawned = {values(a)[0] for s in self.scripts(path) for a in s.actions
                            if a.name in ("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION", "CREATE_NAMED_ON_TEAM_AT_WAYPOINT")}
                 for k in keys:
                     self.assertIn(self.w.names(k)["marker"], spawned)
-                names = [s.name for s in mapfile.iter_scripts(self.out[path]) if s.name.startswith("PRIV ")]
+                names = [s.name for s in self.scripts(path) if s.name.startswith("PRIV ")]
                 self.assertEqual(len(names), len(set(names)))
 
     def test_spot_marks_at_map_start(self):
@@ -356,17 +363,19 @@ class PatchStrikesTests(unittest.TestCase):
     # ---------------------------------------------------------------- general's powers
 
     def entries(self, path):
-        return self.ps.power_entries(path, self.truce[path])
+        if path not in self._entries:
+            self._entries[path] = self.ps.power_entries(path, self.truce[path])
+        return self._entries[path]
 
     def rewritten(self, path, e):
-        found = [s for s in mapfile.iter_scripts(self.out[path]) if (s.side, s.name) == (e.side, e.script)
+        found = [s for s in self.scripts(path) if (s.side, s.name) == (e.side, e.script)
                  and any(c.name == "COUNTER" and values(c)[0] == self.w.names(e.key)["pending"] for cl in s.conditions for c in cl)]
         self.assertEqual(len(found), 1, f"{path}: {e.side} / {e.script}")
         return found[0]
 
     def test_no_shield_rule_left(self):
         for path in self.out:
-            for s in mapfile.iter_scripts(self.out[path]):
+            for s in self.scripts(path):
                 for a in s.actions + [c for cl in s.conditions for c in cl]:
                     self.assertNotIn("PRIV Shields", values(a), f"{path}: {s.name}")
 
@@ -563,7 +572,7 @@ class PatchStrikesTests(unittest.TestCase):
             touched = {(g.side, n) for g in self.ps.GROUPS.get(path, []) for n in g.retire}
             touched |= {(e.side, e.script) for e in self.entries(path)} if path in self.ps.POWERS else set()
             before = [summary(s) for s in mapfile.iter_scripts(self.truce[path]) if (s.side, s.name) not in touched]
-            after = [summary(s) for s in mapfile.iter_scripts(self.out[path])
+            after = [summary(s) for s in self.scripts(path)
                      if (s.side, s.name) not in touched and not (s.name.startswith("PRIV ") and
                                                                   not s.name.startswith("PRIV Truce"))]
             self.assertEqual(after, before, path)

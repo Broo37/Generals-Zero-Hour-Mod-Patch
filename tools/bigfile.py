@@ -1,34 +1,60 @@
 """Read and write C&C Generals .big/.gib archives (BIGF format)."""
+import functools
 import struct
+
+_MORE = 1 << 16  # bytes to read on when the header-size field falls short of the file table
+_MAX_TABLE = 16 << 20  # a header-size field above this is not believed
 
 
 def read_entries(path):
     """Return [(name, offset, size)] for every file in the archive."""
     with open(path, "rb") as f:
-        magic = f.read(4)
-        if magic not in (b"BIGF", b"BIG4"):
-            raise ValueError(f"{path}: not a BIG archive (magic={magic!r})")
-        f.read(4)
-        count, _header = struct.unpack(">II", f.read(8))
-        entries = []
-        for _ in range(count):
-            offset, size = struct.unpack(">II", f.read(8))
-            name = bytearray()
-            while (c := f.read(1)) not in (b"\x00", b""):
-                name += c
-            entries.append((name.decode("latin-1"), offset, size))
-        return entries
+        return list(_index(f, path)[0])
 
 
 def read_file(path, name):
-    """Return the bytes of one archived file; names match case-insensitively."""
-    want = name.lower()
-    for entry, offset, size in read_entries(path):
-        if entry.lower() == want:
-            with open(path, "rb") as f:
-                f.seek(offset)
-                return f.read(size)
-    raise KeyError(name)
+    """Return the bytes of one archived file; names match case-insensitively (the first of equal names wins)."""
+    with open(path, "rb") as f:
+        hit = _index(f, path)[1].get(name.lower())
+        if hit is None:
+            raise KeyError(name)
+        f.seek(hit[0])
+        return f.read(hit[1])
+
+
+def _index(f, path):
+    """Read the file table in one go; parsing is cached on the table's bytes, so a rewritten archive is re-parsed."""
+    head = f.read(16)
+    if head[:4] not in (b"BIGF", b"BIG4"):
+        raise ValueError(f"{path}: not a BIG archive (magic={head[:4]!r})")
+    if len(head) < 16:
+        raise ValueError(f"{path}: header cut short")
+    count, header = struct.unpack_from(">II", head, 8)
+    table = f.read(header - 16 if 16 < header <= _MAX_TABLE else _MORE)
+    while (parsed := _parse_table(count, table)) is None:
+        more = f.read(_MORE)
+        if not more:
+            raise ValueError(f"{path}: file table cut short")
+        table += more
+    return parsed
+
+
+@functools.lru_cache(maxsize=32)
+def _parse_table(count, table):
+    """((name, offset, size), ...) and {lower-case name: (offset, size)}, or None if `table` ends too early."""
+    entries = []
+    pos = 0
+    for _ in range(count):
+        end = table.find(b"\x00", pos + 8)
+        if end < 0:
+            return None
+        offset, size = struct.unpack_from(">II", table, pos)
+        entries.append((table[pos + 8:end].decode("latin-1"), offset, size))
+        pos = end + 1
+    by_name = {}
+    for name, offset, size in entries:
+        by_name.setdefault(name.lower(), (offset, size))
+    return tuple(entries), by_name
 
 
 def write_big(path, files):
