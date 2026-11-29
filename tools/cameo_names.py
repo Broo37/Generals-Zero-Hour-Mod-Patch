@@ -570,6 +570,114 @@ def collect(chaos):
     return entries, skipped
 
 
+# ---------------------------------------------------------------- numbers and what a unit can hit (2026-11-29)
+
+# docs/superpowers/specs/2026-11-29-cameo-names-tooltip-numbers-attack-badge-design.md. Engine defaults
+# (WeaponTemplate::WeaponTemplate in GeneralsMD/.../GameLogic/Object/Weapon.cpp, EA's Zero Hour source):
+# m_antiMask = WEAPON_ANTI_GROUND ("but not air or projectile"), m_damageType = DAMAGE_EXPLOSION.
+WeaponSet = collections.namedtuple("WeaponSet", "conditions weapons")
+SLOTS = ("PRIMARY", "SECONDARY", "TERTIARY")
+# damage types that only mark, clean, heal, disable or deploy: such a weapon is not an attack (plus every SUBDUAL_*)
+NO_HARM = frozenset({"STATUS", "HAZARD_CLEANUP", "HEALING", "DEPLOY", "DISARM", "SURRENDER", "HACK"})
+_CONTAIN = re.compile(r"^\s*Behavior\s*=\s*(\w*Contain)(?:\s|$)", re.I)
+
+
+def _own_or_parent(chaos, obj, read, depth=0):
+    """read(lines) of the object's own lines, else of its parent's (ObjectReskin / ChildObject), depth 5 at most;
+    read returns None for "not here"."""
+    b = chaos.ini["Object"].get((obj or "").lower())
+    if not b:
+        return None
+    got = read(b["lines"])
+    if got is not None:
+        return got
+    return _own_or_parent(chaos, b["parent"], read, depth + 1) if b["parent"] and depth < 5 else None
+
+
+def _read_sets(lines):
+    sets, cur = [], None
+    for line in lines:
+        s = line.strip()
+        if cur is None:
+            if s.lower() == "weaponset":
+                cur = (set(), {}, set())                     # conditions, {slot: weapon}, never-auto slots
+        elif s.lower() == "end":
+            cond, weapons, never = cur
+            sets.append(WeaponSet(frozenset(cond), {k: v for k, v in weapons.items() if k not in never}))
+            cur = None
+        elif "=" in s:
+            cond, weapons, never = cur
+            k, v = s.split("=", 1)
+            key, w = k.strip().lower(), v.split()
+            if key == "conditions":
+                cond |= {x.upper() for x in w if x.upper() != "NONE"}
+            elif key == "weapon" and len(w) >= 2 and w[0].upper() in SLOTS and w[1].upper() != "NONE":
+                weapons[w[0].upper()] = w[1]
+            elif key == "autochoosesources" and len(w) >= 2 and w[0].upper() in SLOTS and w[1].upper() == "NONE":
+                never.add(w[0].upper())
+    return sets or None          # no WeaponSet of its own: the parent's (a reskin's own set replaces all inherited)
+
+
+def weapon_sets(chaos, obj):
+    """The object's WeaponSets in order, its own or else its parent's, without car-bomb sets (only when an enemy
+    terrorist takes it over) and without NONE weapons or slots the set never fires on its own."""
+    return [s for s in (_own_or_parent(chaos, obj, _read_sets) or []) if "CARBOMB" not in s.conditions]
+
+
+def hits(chaos, weapon):
+    """(air, ground) for a weapon that is a real attack; (False, False) for a missing weapon or one that does no
+    harm. AntiAirborneInfantry, missiles, projectiles and mines are not counted."""
+    b = chaos.ini["Weapon"].get((weapon or "").lower())
+    if not b:
+        return False, False
+    f = {k.lower(): v.split()[0].lower() for k, v in _fields(b["lines"]) if v}
+    damage = f.get("damagetype", "explosion").upper()
+    if damage in NO_HARM or damage.startswith("SUBDUAL_"):
+        return False, False
+    return f.get("antiairbornevehicle", "no") == "yes", f.get("antiground", "yes") == "yes"
+
+
+def _read_contains(lines):
+    out, cur = [], None
+    for line in lines:
+        if cur is None:
+            m = _CONTAIN.match(line)
+            if m:
+                cur = (m.group(1), [])
+        elif line.strip().lower() == "end":
+            out.append((cur[0], dict(_fields(cur[1]))))
+            cur = None
+        else:
+            cur[1].append(line)
+    return out or None
+
+
+def contains(chaos, obj):
+    """[(module name, {field: value})] of the object's *Contain modules, its own or else its parent's."""
+    return _own_or_parent(chaos, obj, _read_contains) or []
+
+
+def now_set(chaos, obj):
+    """The weapon set the object has when built: a rider vehicle's starting rider's set, else the set with no
+    conditions, else the first; None without sets."""
+    sets = weapon_sets(chaos, obj)
+    if not sets:
+        return None
+    flags = set()
+    for name, f in contains(chaos, obj):
+        if name.lower() == "riderchangecontain" and f.get("InitialPayload"):
+            rider = f["InitialPayload"].split()[0].lower()
+            for k, v in f.items():
+                w = v.split()
+                if re.fullmatch(r"Rider\d+", k, re.I) and len(w) >= 3 and w[0].lower() == rider:
+                    flags.add(w[2].upper())
+    for want in (frozenset(flags), frozenset()):
+        for s in sets:
+            if s.conditions == want:
+                return s
+    return sets[0]
+
+
 # ---------------------------------------------------------------- Chaos pictures redrawn in place (2026-11-28)
 
 # A picture shown outside the command bar: the selected unit's portrait (Object SelectPortrait), its own picture in a

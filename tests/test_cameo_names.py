@@ -489,6 +489,291 @@ class CleanTests(unittest.TestCase):
         self.assertEqual(cn._clean("&Camoflauge"), "Camoflauge")
 
 
+FAKE_UNITS_INI = """
+Weapon Gun
+  AttackRange = 175.0
+  DamageType = ARMOR_PIERCING
+End
+Weapon Flak
+  AttackRange = 290.0
+  PrimaryDamage = 0.0001
+  DamageType = SMALL_ARMS
+  AntiAirborneVehicle = Yes
+  AntiGround = No
+End
+Weapon Marker
+  AttackRange = 200.0
+  DamageType = STATUS
+End
+Weapon Cleaner
+  AttackRange = 100.0
+  DamageType = HAZARD_CLEANUP
+End
+Weapon Emp
+  AttackRange = 150.0
+  DamageType = SUBDUAL_VEHICLE
+  AntiAirborneVehicle = Yes
+End
+Weapon ParaGun
+  AttackRange = 120.0
+  AntiAirborneInfantry = Yes
+  AntiGround = No
+End
+Weapon Boom
+  AttackRange = 5.0
+End
+Weapon Spear
+  AttackRange = 37.5
+End
+Locomotor TankLoco
+  Speed = 20
+End
+Locomotor SwimLoco
+  Speed = 99
+End
+
+Object Tank
+  KindOf = VEHICLE SELECTABLE
+  BuildTime = 20.0
+  Locomotor = SET_WANDER SwimLoco
+  Locomotor = SET_NORMAL TankLoco SwimLoco
+  Body = ActiveBody ModuleTag_Body
+    MaxHealth = 1100.0
+    InitialHealth = 1100.0
+  End
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY Gun
+  End
+  WeaponSet
+    Conditions = PLAYER_UPGRADE
+    Weapon = PRIMARY Gun
+    Weapon = SECONDARY Flak
+  End
+  WeaponSet
+    Conditions = CARBOMB
+    Weapon = PRIMARY Boom
+  End
+End
+Object Spotter
+  KindOf = VEHICLE SELECTABLE
+  BuildTime = 10.0
+  Body = ActiveBody ModuleTag_Body
+    MaxHealth = 300.0
+  End
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY Marker
+    Weapon = SECONDARY Flak
+  End
+  Behavior = OverlordContain ModuleTag_Turret
+    Slots = 1
+    AllowInsideKindOf = PORTABLE_STRUCTURE
+    PassengersAllowedToFire = Yes
+    PayloadTemplateName = SpotterTurret
+  End
+End
+Object SpotterTurret
+  KindOf = PORTABLE_STRUCTURE
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY Flak
+  End
+End
+Object Medic
+  KindOf = VEHICLE SELECTABLE
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY Cleaner
+  End
+End
+Object Fake
+  KindOf = STRUCTURE
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY Boom
+    AutoChooseSources = PRIMARY NONE
+  End
+End
+Object Truck
+  KindOf = VEHICLE SELECTABLE
+  WeaponSet
+    Conditions = CARBOMB
+    Weapon = PRIMARY Boom
+  End
+End
+Object Bus
+  KindOf = VEHICLE SELECTABLE
+  Behavior = TransportContain ModuleTag_Bus
+    Slots = 8
+    PassengersAllowedToFire = Yes
+  End
+End
+Object Soldier
+  KindOf = INFANTRY SELECTABLE
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY Gun
+  End
+End
+Object AASoldier
+  KindOf = INFANTRY SELECTABLE
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY flak
+  End
+End
+Object GunBus
+  KindOf = VEHICLE SELECTABLE
+  Behavior = TransportContain ModuleTag_Bus
+    Slots = 8
+    PassengersAllowedToFire = Yes
+    InitialPayload = AASoldier 1
+  End
+End
+Object Crawler
+  KindOf = VEHICLE SELECTABLE
+  Behavior = TransportContain ModuleTag_Bus
+    Slots = 8
+    InitialPayload = Soldier 2
+  End
+End
+Object Bunker
+  KindOf = STRUCTURE
+  Behavior = GarrisonContain ModuleTag_Garrison
+    ContainMax = 5
+  End
+End
+Object Bike
+  KindOf = VEHICLE SELECTABLE
+  WeaponSet
+    Conditions = None
+  End
+  WeaponSet
+    Conditions = WEAPON_RIDER1
+    Weapon = PRIMARY Gun
+  End
+  WeaponSet
+    Conditions = WEAPON_RIDER2
+    Weapon = PRIMARY Flak
+  End
+  Behavior = RiderChangeContain ModuleTag_Riders
+    Rider1 = Soldier RIDER1 WEAPON_RIDER1 STATUS_RIDER1 BikeCommandSet SET_NORMAL
+    Rider2 = AASoldier RIDER2 WEAPON_RIDER2 STATUS_RIDER2 BikeCommandSet SET_NORMAL
+    InitialPayload = Soldier 1
+  End
+End
+Object Para
+  KindOf = INFANTRY SELECTABLE
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY ParaGun
+  End
+End
+Object Jammer
+  KindOf = VEHICLE SELECTABLE
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY Emp
+  End
+End
+Object Spearman
+  KindOf = INFANTRY SELECTABLE
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY Spear
+  End
+End
+ObjectReskin TankB Tank
+  BuildTime = 7.5
+End
+ObjectReskin TankC Tank
+  WeaponSet
+    Conditions = None
+    Weapon = PRIMARY Flak
+  End
+End
+ObjectReskin TankD TankB
+Object Stub
+  KindOf = VEHICLE SELECTABLE
+  BuildTime = 12.0
+  BuildVariations = Tank TankB
+End
+Object MixStub
+  KindOf = VEHICLE SELECTABLE
+  BuildTime = 12.0
+  BuildVariations = Tank Spotter
+End
+Object GhostStub
+  KindOf = VEHICLE SELECTABLE
+  BuildVariations = Tank Missing
+End
+Object LostLoco
+  KindOf = VEHICLE SELECTABLE
+  BuildTime = 5
+  Locomotor = SET_NORMAL NoSuchLoco
+End
+Object Plain
+  KindOf = STRUCTURE
+End
+Object Odd
+  KindOf = STRUCTURE
+  BuildTime = 30
+  Body = StructureBody ModuleTag_Body
+    MaxHealth = lots
+  End
+End
+"""
+
+
+def _fake_units(extra=""):
+    chaos = cn.Chaos.__new__(cn.Chaos)          # real Chaos methods on a tiny INI instead of the archives
+    chaos.ini, chaos.strings = cn.parse_ini([FAKE_UNITS_INI + extra]), {}
+    return chaos
+
+
+class WeaponTests(unittest.TestCase):
+    """Reading weapon sets, the real-attack rule and crews (2026-11-29 design, part 2)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units()
+
+    def sets(self, obj):
+        return [(sorted(s.conditions), s.weapons) for s in cn.weapon_sets(self.chaos, obj)]
+
+    def test_weapon_sets_in_order_car_bomb_dropped(self):
+        self.assertEqual(self.sets("Tank"), [([], {"PRIMARY": "Gun"}),
+                                             (["PLAYER_UPGRADE"], {"PRIMARY": "Gun", "SECONDARY": "Flak"})])
+        self.assertEqual(self.sets("Truck"), [])          # only a car-bomb set: nothing left (plan-time finding 2)
+
+    def test_never_auto_slot_dropped(self):
+        self.assertEqual(self.sets("Fake"), [([], {})])   # Chaos's fake buildings: SuicideWeapon, AutoChoose NONE
+
+    def test_reskin_chain_inherits_own_sets_replace(self):
+        self.assertEqual(self.sets("TankD"), self.sets("Tank"))            # reskin of a reskin
+        self.assertEqual(self.sets("TankC"), [([], {"PRIMARY": "Flak"})])  # own WeaponSet replaces all inherited
+
+    def test_hits(self):
+        self.assertEqual(cn.hits(self.chaos, "Gun"), (False, True))    # AntiGround unset: Yes (Weapon.cpp default)
+        self.assertEqual(cn.hits(self.chaos, "Flak"), (True, False))   # tiny damage still counts
+        self.assertEqual(cn.hits(self.chaos, "flak"), (True, False))   # names ignore case
+        for w in ("Marker", "Cleaner", "Emp", "ParaGun", "NoSuchWeapon"):
+            self.assertEqual(cn.hits(self.chaos, w), (False, False), w)
+
+    def test_contains(self):
+        mods = cn.contains(self.chaos, "GunBus")
+        self.assertEqual([m for m, _f in mods], ["TransportContain"])
+        self.assertEqual(mods[0][1]["InitialPayload"], "AASoldier 1")
+        self.assertEqual([m for m, _f in cn.contains(self.chaos, "Bunker")], ["GarrisonContain"])
+        self.assertEqual(cn.contains(self.chaos, "Tank"), [])
+
+    def test_now_set(self):
+        self.assertEqual(cn.now_set(self.chaos, "Tank").weapons, {"PRIMARY": "Gun"})
+        self.assertEqual(cn.now_set(self.chaos, "Bike").weapons, {"PRIMARY": "Gun"})   # born with its Rider1
+        self.assertIsNone(cn.now_set(self.chaos, "Truck"))
+
+
 FAKE_REDRAW_INI = """
 Object Tank
   KindOf = VEHICLE SELECTABLE
