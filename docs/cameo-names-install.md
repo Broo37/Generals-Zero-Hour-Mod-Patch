@@ -108,6 +108,19 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 
 ## Results
 
+- 2026-11-29: the user saw "Cold Fissusion" and "Bush Wookie" on unit panel pictures. Those are Chaos's own unit
+  names (the unit's DisplayName, 179 differ from the build button's name, mostly jokes); the user chose to keep them
+  ("if that the jokes, we adapt to jokes") and Chaos's spelling too, but to tidy Chaos's slips ("just correct the
+  stray dot or symbol"). Our bug: the line-break code in "Crate \n Drop" was drawn as the two characters `\n`. Now a
+  stray end dot goes (166 taunt buttons "Taunts.", Scout Car, Launch Smoke Grenades, Ambulance / Stryker Repair Crew,
+  the taunt menu buttons; "B.L.T." keeps its dots), the leftover "Rider N Test |" label goes (5 Technical rider
+  buttons show Anti-Infantry Gun ... Flak Cannon), and the space before the colon goes (2 doctrine upgrades). 21
+  pictures changed per look, the other 2,018 pixel-identical; the Ambulance Repair Crew upgrade picture now reuses its
+  button's cell (539 new pictures). 259 tests. sha256: Modern `F24689A2...1784084F`, Classic `71FDFE92...D5C2E11E`,
+  Tactical `6E7649BD...BD95711E`. Previous builds in `dist\backup\*.2026-11-29-before-tidy.gib`. Preview
+  `previews\cameo-names-tidy.png`. Installed 2026-11-29 into all three add-on folders (one admin prompt; installed
+  files' sha256 match the build). To check in game: the taunt buttons say "Taunts", a Technical's rider buttons say
+  Anti-Infantry Gun ... Flak Cannon.
 - 2026-11-28: unit panel, build queue and passengers (user's request with a screenshot of the unit panel; plan
   `docs/superpowers/plans/2026-11-28-cameo-names-panel.md`). All three looks rebuilt after the final review's two
   fixes (every selectable unit counts; tooltip sentences cut): 67,334,185 bytes each, 21 sheets; 915 Chaos pictures
@@ -115,7 +128,9 @@ Chaos Private Tweaks or Ctrl Bar Pro.
   left plain. Buttons unchanged (`CommandButton.ini` and `CCN_CameoNames.ini` byte-identical to the previous build).
   sha256: Modern `4D493098...AA9D4258`, Classic `C6EAF248...CEA4D10E`, Tactical `5ECD788C...D24F3C32`. Previous
   builds in `dist\backup\*.2026-11-28-before-panel.gib`. Preview:
-  `previews\cameo-names-panel.png`. **Not installed yet**; checks 16-22 wait for the install.
+  `previews\cameo-names-panel.png`. Installed 2026-11-28 into all three add-on folders (one admin prompt; installed
+  files' sha256 match the build). The user had the **Tactical** look switched on in their last game. Checks 16-22
+  are next.
 - 2026-11-28 (after a laptop restart fixed a GenLauncher crash unrelated to the add-ons): the user reported Cameo
   Names "working" in game. GenLauncher had linked the **Classic** look for that game (13:09), so Classic is the look
   in use. Checks were not reported one by one.

@@ -527,8 +527,15 @@ def _paid(chaos, upgrade):
 
 
 def _clean(raw):
-    """A Generals.str name as shown: hotkey marks (&) dropped, outer spaces stripped."""
-    return raw.replace("&", "").strip()
+    """A Generals.str name as shown: hotkey marks (&) dropped, a line-break code with its spaces (\\n, Chaos's
+    "Crate \\n Drop") made one space, outer spaces stripped. Chaos's slips are tidied, its spelling and jokes are not
+    (user, 2026-11-29): a leftover test label before "|" ("Rider 2 Test | Anti-Infantry Gun"), a space before a
+    colon or other mark ("Military Doctrine : War Wolf") and a stray end dot ("Scout Car.", not "B.L.T.") go."""
+    name = re.sub(r"\s*\\n\s*", " ", raw.replace("&", "")).rsplit("|", 1)[-1]
+    name = re.sub(r"\s+([:,.!?])", r"\1", name).strip()
+    if name.endswith(".") and "." not in name[:-1].rsplit(" ", 1)[-1]:
+        name = name[:-1]
+    return name
 
 
 def _in_used_sets(chaos):

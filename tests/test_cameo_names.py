@@ -164,7 +164,8 @@ class ClassicChaosNamesTests(unittest.TestCase):
             for line in lines:
                 self.assertLessEqual(cn.classic_width(line), cn.MAX_LINE, (name, line))
             self.assertGreaterEqual(cn.GRID[1] - cn.LINE_STEP * len(lines), 10, name)   # top row below the badge
-        self.assertEqual(dict(counts), {1: 358, 2: 446, 3: 71, 4: 7, 5: 1})
+        # 2026-11-29 tidy: the 3-line "Rider N Test | ..." names became 1-2 lines (was {1: 358, 2: 446, 3: 71, ...})
+        self.assertEqual(dict(counts), {1: 359, 2: 449, 3: 67, 4: 7, 5: 1})
 
 
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
@@ -254,8 +255,11 @@ class TacticalChaosNamesTests(unittest.TestCase):
             font = ImageFont.truetype(cn.TACTICAL_FONT, size)
             for line in lines:
                 self.assertLessEqual(font.getlength(line), cn.CELL[0] - 4, (name, line))
-        self.assertEqual(dict(lines_count), {1: 655, 2: 228})
-        self.assertEqual(dict(sizes), {15: 876, 14: 3, 13: 2, 12: 1, 11: 1})
+        # 2026-11-29 tidy: Anti-Infantry Gun, Anti-Tank Cannon and Flak Cannon (rider labels dropped) fit on one line
+        self.assertEqual(dict(lines_count), {1: 658, 2: 225})
+        # 2026-11-29 tidy: "Rider 3 Test | Anti-Infantry Cannon" (13) and "Rider 5 Test | Heavy Machine Gun" (14) lost
+        # their test labels and fit at full size (was {15: 876, 14: 3, 13: 2, 12: 1, 11: 1})
+        self.assertEqual(dict(sizes), {15: 878, 14: 2, 13: 1, 12: 1, 11: 1})
 
     def test_no_letter_clipped(self):
         w, h = cn.CELL
@@ -450,6 +454,39 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(sorted(self.by_button), ["Cmd_BuildTank", "Cmd_Nuke", "Cmd_Para", "Cmd_Power", "Cmd_Sci",
                                                "Cmd_SciNoName", "Cmd_Short", "Cmd_Stop", "Cmd_UpFree", "Cmd_UpPaid"])
         self.assertEqual(self.skipped, [])
+
+
+class CleanTests(unittest.TestCase):
+    def test_line_break_code_becomes_a_space(self):
+        # Chaos's CONTROLBAR:CrateDrop is "Crate \n Drop": the game breaks the line there, so the picture must not
+        # show the two characters \n (seen on the built pictures, 2026-11-29)
+        self.assertEqual(cn._clean("Crate \\n Drop"), "Crate Drop")
+
+    def test_spacing_inside_a_joke_name_kept(self):
+        # Chaos's own text stays as written (user, 2026-11-29: "if that the jokes, we adapt to jokes")
+        self.assertEqual(cn._clean("M E G A  M A R A U D E R"), "M E G A  M A R A U D E R")
+
+    def test_hotkey_mark_dropped(self):
+        self.assertEqual(cn._clean(" Cold Fusion &Reactor "), "Cold Fusion Reactor")
+
+    # Chaos's own slips in its button text are tidied, its spelling is not (user, 2026-11-29: "on chaos own mistake
+    # just correct the stray dot or symbol")
+    def test_stray_end_dot_dropped(self):
+        self.assertEqual([cn._clean(n) for n in ("Scout &Car.", "Taunts.", "Exit taunt menu.")],
+                         ["Scout Car", "Taunts", "Exit taunt menu"])
+
+    def test_abbreviation_end_dot_kept(self):
+        self.assertEqual([cn._clean(n) for n in ("B.L.T.", "Lockdown M.R.L.S.")], ["B.L.T.", "Lockdown M.R.L.S."])
+
+    def test_space_before_colon_dropped(self):
+        self.assertEqual(cn._clean("Military Doctrine : War Wolf"), "Military Doctrine: War Wolf")
+
+    def test_test_label_before_bar_dropped(self):
+        # Chaos's rider buttons say "Rider 2 Test | Anti-Infantry Gun": a leftover test label, then the real name
+        self.assertEqual(cn._clean("Rider 2 Test | Anti-Infantry &Gun"), "Anti-Infantry Gun")
+
+    def test_spelling_kept(self):
+        self.assertEqual(cn._clean("&Camoflauge"), "Camoflauge")
 
 
 FAKE_REDRAW_INI = """
@@ -926,12 +963,14 @@ class CameoBuildTests(unittest.TestCase):
         self.assertGreater(max(max(pic.getpixel((x, y))) for x in range(w - 16, w) for y in range(16)), 240)  # icon
 
     def test_redraw_counts(self):
-        # pinned from the first build (Chaos v49, 2026-11-28); a Chaos update shows up here
+        # pinned from the first build (Chaos v49, 2026-11-28); a Chaos update shows up here. 2026-11-29 tidy: the
+        # Ambulance Repair Crew upgrade picture now matches its button ("Ambulance Repair Crew." lost its dot) and
+        # reuses that cell, so 540 new cells became 539
         cells = {(e.picture.lower(), e.name, e.kind) for e in self.entries}
         new = {(r.picture.lower(), r.name, r.kind) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 540))
+                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 539))
 
     def test_stop_button_named_without_icon(self):
         ours = self._cut("Command_Stop")

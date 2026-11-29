@@ -85,6 +85,10 @@ agreed.
 - Same look as the build buttons (120 x 96, name strip at the "smallest" size) but **no kind icon**: house, soldier,
   tank and jet don't fit a skill or an upgrade.
 - Names are Chaos's own text, jokes included ("STAHP" on Stop).
+- 2026-11-29 (user: "on chaos own mistake just correct the stray dot or symbol"): Chaos's slips are tidied, its
+  spelling is not ("Camoflauge" stays). A stray end dot goes ("Taunts.", "Scout Car."; "B.L.T." keeps its dots), a
+  space before a colon goes ("Military Doctrine : War Wolf"), a leftover test label before "|" goes ("Rider 2 Test |
+  Anti-Infantry Gun" shows "Anti-Infantry Gun"), and the line-break code `\n` becomes a space ("Crate \n Drop").
 - Fix: Chaos ends 60 command sets with `END` in capitals. The game reads that as the end of the block (Chaos works),
   but our reader didn't, so 74 GLA worker build buttons (Thrax, Demo, ...) were missed. Blocks now end on any case.
 

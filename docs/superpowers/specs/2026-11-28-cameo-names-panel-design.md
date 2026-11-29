@@ -56,6 +56,9 @@ build queue, and the units inside a transport or bunker. The user wants those na
   (buildable, or with a command bar; upgrades listed in `UpgradeCameo1-5` or bought by a button) is collected with the
   name it would show there. It gets a named copy only if all its uses agree on one non-empty name and one icon.
 - Names: unit = its DisplayName from Chaos's Generals.str; upgrade = its DisplayName. Icons as the buttons do.
+  179 of these differ from the build button's name, mostly Chaos jokes ("Bush Wookie" for Bullshit Sniper, "Cold
+  Fissusion Reactor"); they stay as Chaos wrote them (user, 2026-11-29: "if that the jokes, we adapt to jokes").
+  Slips are tidied as on the buttons (see the 2026-11-20 design).
 - Where a named copy for the same picture + name + icon already exists (a button's), reuse that cell; otherwise paint
   a new cell with the active look's painter.
 - Redefinitions go to `Data\INI\MappedImages\HandCreated\zz_CCN_Redraw.ini` (HandCreated is read last; "zz" sorts
