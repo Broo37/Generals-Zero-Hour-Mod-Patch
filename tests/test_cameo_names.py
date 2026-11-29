@@ -900,6 +900,44 @@ class TooltipTextTests(unittest.TestCase):
                           "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 7.5s")})
 
 
+class CanHitTests(unittest.TestCase):
+    """Part 2: what a unit can hit, now or later (2026-11-29 design + plan-time findings)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units()
+
+    def hit(self, obj):
+        return cn.can_hit(self.chaos, obj)
+
+    def test_now_and_later(self):
+        self.assertEqual(self.hit("Tank"), ("later", "now"))       # air only after the upgrade; car bomb ignored
+
+    def test_marker_ignored_turret_adds_no_ground(self):
+        self.assertEqual(self.hit("Spotter"), ("now", "off"))      # Chaos's Avenger: air only
+
+    def test_unarmed_get_no_badge(self):
+        for obj in ("Medic", "Fake", "Truck", "Crawler", "Para", "Jammer", "Plain", "NoSuchObject"):
+            self.assertIsNone(self.hit(obj), obj)
+
+    def test_passengers_that_fire_out(self):
+        self.assertEqual(self.hit("Bus"), ("later", "later"))
+        self.assertEqual(self.hit("Bunker"), ("later", "later"))   # garrison
+        self.assertEqual(self.hit("GunBus"), ("now", "later"))     # comes with an anti-air soldier inside
+
+    def test_rider_vehicle(self):
+        self.assertEqual(self.hit("Bike"), ("later", "now"))       # its rider's gun now, another rider's flak later
+
+    def test_reskins(self):
+        self.assertEqual(self.hit("TankD"), ("later", "now"))
+        self.assertEqual(self.hit("TankC"), ("now", "off"))
+
+    def test_stubs(self):
+        self.assertEqual(self.hit("Stub"), ("later", "now"))
+        self.assertIsNone(self.hit("MixStub"))                     # variations disagree
+        self.assertIsNone(self.hit("GhostStub"))                   # a variation is missing
+
+
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
 class ChaosUnitTests(unittest.TestCase):
     """Numbers and badges on the real Chaos v49 objects."""
@@ -919,6 +957,36 @@ class ChaosUnitTests(unittest.TestCase):
         for obj in ("AmericaVehicleCommandTruck", "FakeGLACommandCenter", "ChinaVehicleSupplyTruck",
                     "Armor_AmericaVehicleSupplyTruck"):                            # the last: only a car-bomb set
             self.assertNotIn("Range", line(obj), obj)
+
+    def test_can_hit_on_chaos(self):
+        expect = {"AmericaTankAvenger": ("now", "off"), "AmericaInfantryRanger": ("off", "now"),
+                  "AmericaInfantryMissileDefender": ("now", "now"), "ChinaGunBattery": ("now", "off"),
+                  "ChinaTankOverlord": ("later", "now"), "ChinaBunker": ("later", "later"),
+                  "GLAVehicleBattleBus": ("now", "now"), "AmericaVehicleHumvee": ("now", "now"),
+                  "ChinaVehicleTroopCrawler": ("off", "later"), "AmericaTankPaladin": ("off", "now")}
+        for obj, hit in expect.items():
+            self.assertEqual(cn.can_hit(self.chaos, obj), hit, obj)
+        for obj in ("AmericaVehicleMedic", "AmericaVehicleCommandTruck", "FakeGLACommandCenter",
+                    "ChinaVehicleSupplyTruck", "Armor_AmericaVehicleSupplyTruck", "AmericaVehicleDozer",
+                    "ChinaVehicleDozer", "GLAVehicleBlackMarketTank", "AmericaPowerPlant"):
+            self.assertIsNone(cn.can_hit(self.chaos, obj), obj)
+
+    def test_can_hit_counts(self):
+        # pinned from the first build (Chaos v49, 2026-11-29), over the objects of every build button of a used
+        # command set; the planning prototype gave these numbers
+        CB, OB = self.chaos.ini["CommandButton"], self.chaos.ini["Object"]
+        in_sets = cn._in_used_sets(self.chaos)
+        objs = {d.get("Object", "").lower() for k, b in CB.items() if k in in_sets
+                for d in [dict(fields(b["lines"]))] if d.get("Command") in cn.BUILD} & set(OB)
+        counts = collections.Counter(("Building" if self.chaos.kind(o) == "Building" else "Unit",
+                                      cn.can_hit(self.chaos, o)) for o in objs)
+        self.assertEqual(counts, {
+            ("Unit", ("off", "now")): 252, ("Unit", ("now", "now")): 110, ("Unit", ("later", "now")): 32,
+            ("Unit", ("later", "later")): 9, ("Unit", ("off", "later")): 9, ("Unit", ("now", "off")): 6,
+            ("Unit", None): 80,
+            ("Building", None): 176, ("Building", ("off", "now")): 19, ("Building", ("now", "off")): 15,
+            ("Building", ("later", "later")): 14, ("Building", ("later", "now")): 11, ("Building", ("now", "now")): 10,
+            ("Building", ("now", "later")): 1})
 
 
 FAKE_REDRAW_INI = """

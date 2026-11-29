@@ -750,6 +750,64 @@ def numbers_line(chaos, obj):
     return DOT.join(f"{k} {v}" for k, v in numbers(chaos, obj).items())
 
 
+_LEVEL = {"off": 0, "later": 1, "now": 2}
+
+
+def _hit_tiles(chaos, obj, depth):
+    """[air, ground] levels of one (non-stub) object: its own weapons, then its crew from birth."""
+    tiles = ["off", "off"]
+
+    def lift(i, level):
+        if _LEVEL[level] > _LEVEL[tiles[i]]:
+            tiles[i] = level
+
+    def merge(hit):
+        for i, level in enumerate(hit or ()):
+            lift(i, level)
+
+    now = now_set(chaos, obj)
+    for s in weapon_sets(chaos, obj):
+        level = "now" if s == now else "later"
+        for w in s.weapons.values():
+            for i, yes in enumerate(hits(chaos, w)):
+                if yes:
+                    lift(i, level)
+    if depth > 0:
+        for name, f in contains(chaos, obj):
+            fire = (f.get("PassengersAllowedToFire", "").lower().split()[:1] == ["yes"]
+                    or name.lower() == "garrisoncontain")
+            turret = (f.get("PayloadTemplateName") or "").split()
+            if turret:                                   # a built-in turret (Chaos's Avenger laser turret)
+                merge(can_hit(chaos, turret[0], depth - 1))
+            payload = (f.get("InitialPayload") or "").split()
+            if fire and payload and name.lower() != "riderchangecontain":   # starting gunners (a rider: now_set)
+                merge(can_hit(chaos, payload[0], depth - 1))
+            turret_only = turret and "INFANTRY" not in f.get("AllowInsideKindOf", "").upper().split()
+            if fire and not turret_only:                 # passengers or a garrison may fire out later
+                lift(0, "later")
+                lift(1, "later")
+    return tiles
+
+
+def can_hit(chaos, obj, depth=2):
+    """(air, ground), each "now", "later" or "off", for what the object can hit with real attacks: its own weapons
+    (the set it is built with now, every other set later), a built-in turret and starting gunners as its own, and
+    passengers or a garrison that may fire out (later). None when both are off. A build stub takes what all its
+    variations agree on, else None. Crew lookups go `depth` levels deep."""
+    OB = chaos.ini["Object"]
+    if (obj or "").lower() not in OB:
+        return None
+    def one(o):                                          # the rule for one object (a variation is not a stub again)
+        if o.lower() not in OB:
+            return "missing"
+        tiles = _hit_tiles(chaos, o, depth)
+        return None if tiles == ["off", "off"] else tuple(tiles)
+    variations = (_first(OB, obj, "BuildVariations") or "").split()
+    got = {one(v) for v in variations} if variations else {one(obj)}
+    hit = got.pop() if len(got) == 1 else None
+    return None if hit == "missing" else hit
+
+
 TIP_PREFIX = "CCN_TIP:"        # our Generals.str labels: one tooltip text per build button
 
 
