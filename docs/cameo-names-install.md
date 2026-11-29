@@ -98,8 +98,8 @@ veterancy chevron is drawn top right too): a **jet tile above a tank tile**.
 Where: build buttons, and the redrawn Chaos pictures (the selected unit's big picture, build queue, units inside a
 transport or bunker), so a selected enemy shows its badge too. Not on upgrade pictures. A picture Chaos shares
 between units that disagree on the badge keeps its name and icon without a badge (the Ranger's queue / passenger
-picture, shared with Chaos's unarmed engineer also named "Ranger"). 12 such pictures no longer match their badged
-build button, so they got cells of their own on Chaos v49 (539 new redraw cells became 551).
+picture, shared with Chaos's unarmed engineer also named "Ranger"). 13 such pictures no longer match their badged
+build button, so they got cells of their own on Chaos v49 (539 new redraw cells became 552).
 
 How it is decided (`can_hit` in `tools/cameo_names.py`), from the unit's own `WeaponSet` blocks:
 
@@ -112,7 +112,9 @@ How it is decided (`can_hit` in `tools/cameo_names.py`), from the unit's own `We
 - Crew from birth counts as the unit's own: a built-in turret (`PayloadTemplateName`, the Avenger's anti-air laser
   turret) and starting gunners in a contain whose passengers may fire (`InitialPayload`: the Humvee's Missile
   Defender, the Battle Bus's Tunnel Defender, the Listening Outpost's Tank Hunters). Passengers or a garrison that
-  may fire out add air and ground later, unless the contain holds only its built-in turret.
+  may fire out add air and ground later, but only where infantry or vehicles may get in (`AllowInsideKindOf` empty or
+  naming `INFANTRY` / `VEHICLE`, e.g. the Tank Bunker): a contain that holds only a built-in turret or what an upgrade
+  puts there (the Armor General's Dozer and its energy shield, Paladin, Patriot) adds nothing.
 - No damage threshold: Chaos's tiny-damage stand-ins count, because they stand for a real attack (the Avenger's
   anti-air `AvengerAirGunAirDummy`, damage 0.0001, aims its laser turret).
 
@@ -138,7 +140,7 @@ The same weapon rule picks the tooltip's `Range` (the first weapon of the built 
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
 - `Art\Textures\CCN_Cameos_00.tga` ... `_21.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
-  1,132 pictures, 352 of them with a can-hit badge, plus 551 pictures for the redraws). `!!ChaosCameoNamesClassic.gib` and
+  1,132 pictures, 351 of them with a can-hit badge, plus 552 pictures for the redraws). `!!ChaosCameoNamesClassic.gib` and
   `!!ChaosCameoNamesTactical.gib` have the same files; only the sheets' pictures differ.
 - `Data\INI\MappedImages\TextureSize_512\CCN_CameoNames.ini`: one `CCN_...` picture entry per button picture.
 - `Data\INI\CommandButton.ini`: Chaos's file, the listed buttons pointed at the `CCN_...` pictures and the build
@@ -206,12 +208,12 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 
 - 2026-11-29: numbers in build tooltips + "what it can hit" badge (plan
   `docs/superpowers/plans/2026-11-29-cameo-names-tooltip-numbers-attack-badge.md`). **Built, not installed.** All
-  three looks: 71,479,714 bytes each, 22 sheets; 1,779 buttons on 1,132 pictures (352 with a badge), 915 Chaos
-  pictures named in place (446 portraits, 433 unit pictures, 102 upgrades; 551 new pictures), 101 shared left
-  plain; 744 build tooltips with numbers. Can-hit over the objects of every build button: units 252 ground /
-  110 both / 32 ground + air later / 9 both later / 9 ground later / 6 air / 80 none; buildings 19 ground /
-  15 air / 14 both later / 11 ground + air later / 10 both / 1 air + ground later / 176 none. 320 tests. sha256:
-  Modern `F9EC8957...A3D60659`, Classic `795C785D...5282CB83`, Tactical `4BEBBA25...590981DE`. Previous builds in
+  three looks: 71,479,711 bytes each, 22 sheets; 1,779 buttons on 1,132 pictures (351 with a badge), 915 Chaos
+  pictures named in place (446 portraits, 433 unit pictures, 102 upgrades; 552 new pictures), 101 shared left
+  plain; 744 build tooltips with numbers. Can-hit over the objects of every build button: units 255 ground /
+  110 both / 29 ground + air later / 8 both later / 9 ground later / 6 air / 81 none; buildings 24 ground /
+  16 air / 14 both later / 6 ground + air later / 10 both / 176 none. 320 tests. sha256:
+  Modern `0ADB101E...6871D767`, Classic `B0733567...967686DC`, Tactical `1779B13B...DA7990DF`. Previous builds in
   `dist\backup\*.2026-11-29-before-badge.gib`. Preview `previews\cameo-names-badge.png`. Checks 23-30 wait for the
   install.
 - 2026-11-29: the user saw "Cold Fissusion" and "Bush Wookie" on unit panel pictures. Those are Chaos's own unit

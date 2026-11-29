@@ -815,8 +815,11 @@ def _hit_tiles(chaos, obj, depth):
             payload = (f.get("InitialPayload") or "").split()
             if fire and payload and name.lower() != "riderchangecontain":   # starting gunners (a rider: now_set)
                 merge(can_hit(chaos, payload[0], depth - 1))
-            turret_only = turret and "INFANTRY" not in f.get("AllowInsideKindOf", "").upper().split()
-            if fire and not turret_only:                 # passengers or a garrison may fire out later
+            # passengers are infantry or vehicles (the Tank Bunker): a contain whose AllowInsideKindOf leaves both out
+            # holds only its built-in turret or what an upgrade puts there (Chaos's Armor General Dozer: the energy
+            # shield; final review 2026-11-29), and adds nothing
+            allow = set(f.get("AllowInsideKindOf", "").upper().split())
+            if fire and (not allow or allow & {"INFANTRY", "VEHICLE"}):   # passengers / a garrison fire out later
                 lift(0, "later")
                 lift(1, "later")
     return tiles

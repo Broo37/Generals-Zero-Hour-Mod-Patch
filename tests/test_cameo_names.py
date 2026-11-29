@@ -784,6 +784,14 @@ End
 Object Plain
   KindOf = STRUCTURE
 End
+Object ShieldDozer
+  KindOf = VEHICLE SELECTABLE
+  Behavior = OverlordContain ModuleTag_Shield
+    Slots = 1
+    AllowInsideKindOf = PORTABLE_STRUCTURE
+    PassengersAllowedToFire = Yes
+  End
+End
 Object Odd
   KindOf = STRUCTURE
   BuildTime = 30
@@ -975,7 +983,9 @@ class CanHitTests(unittest.TestCase):
         self.assertEqual(self.hit("Spotter"), ("now", "off"))      # Chaos's Avenger: air only
 
     def test_unarmed_get_no_badge(self):
-        for obj in ("Medic", "Fake", "Truck", "Crawler", "Para", "Jammer", "Plain", "NoSuchObject"):
+        # ShieldDozer: a contain only an upgrade's object fits in (Chaos's Armor General Dozer, final review): no
+        # infantry can get in, so no passengers fire out
+        for obj in ("Medic", "Fake", "Truck", "Crawler", "Para", "Jammer", "Plain", "ShieldDozer", "NoSuchObject"):
             self.assertIsNone(self.hit(obj), obj)
 
     def test_passengers_that_fire_out(self):
@@ -1021,12 +1031,15 @@ class ChaosUnitTests(unittest.TestCase):
                   "AmericaInfantryMissileDefender": ("now", "now"), "ChinaGunBattery": ("now", "off"),
                   "ChinaTankOverlord": ("later", "now"), "ChinaBunker": ("later", "later"),
                   "GLAVehicleBattleBus": ("now", "now"), "AmericaVehicleHumvee": ("now", "now"),
-                  "ChinaVehicleTroopCrawler": ("off", "later"), "AmericaTankPaladin": ("off", "now")}
+                  "ChinaVehicleTroopCrawler": ("off", "later"), "AmericaTankPaladin": ("off", "now"),
+                  "Armor_AmericaTankPaladin": ("off", "now"), "Armor_AmericaPatriotBattery": ("now", "off"),
+                  "GLATankBunker": ("later", "later")}                      # garrison of attacking vehicles
         for obj, hit in expect.items():
             self.assertEqual(cn.can_hit(self.chaos, obj), hit, obj)
         for obj in ("AmericaVehicleMedic", "AmericaVehicleCommandTruck", "FakeGLACommandCenter",
                     "ChinaVehicleSupplyTruck", "Armor_AmericaVehicleSupplyTruck", "AmericaVehicleDozer",
-                    "ChinaVehicleDozer", "GLAVehicleBlackMarketTank", "AmericaPowerPlant"):
+                    "ChinaVehicleDozer", "GLAVehicleBlackMarketTank", "AmericaPowerPlant",
+                    "Armor_AmericaVehicleDozer"):
             self.assertIsNone(cn.can_hit(self.chaos, obj), obj)
 
     def test_can_hit_counts(self):
@@ -1038,13 +1051,15 @@ class ChaosUnitTests(unittest.TestCase):
                 for d in [dict(fields(b["lines"]))] if d.get("Command") in cn.BUILD} & set(OB)
         counts = collections.Counter(("Building" if self.chaos.kind(o) == "Building" else "Unit",
                                       cn.can_hit(self.chaos, o)) for o in objs)
+        # Final review fix: a contain only an upgrade's object fits in (AllowInsideKindOf without INFANTRY or VEHICLE)
+        # adds no passengers; 10 objects changed: Armor General Dozer (no badge), Paladin, Patriot, Battery Cannon,
+        # Guardian and Vulcan turrets; Laser General Aurora, Comanche, Celebrus turret; Spectre Gattling Cannon
         self.assertEqual(counts, {
-            ("Unit", ("off", "now")): 252, ("Unit", ("now", "now")): 110, ("Unit", ("later", "now")): 32,
-            ("Unit", ("later", "later")): 9, ("Unit", ("off", "later")): 9, ("Unit", ("now", "off")): 6,
-            ("Unit", None): 80,
-            ("Building", None): 176, ("Building", ("off", "now")): 19, ("Building", ("now", "off")): 15,
-            ("Building", ("later", "later")): 14, ("Building", ("later", "now")): 11, ("Building", ("now", "now")): 10,
-            ("Building", ("now", "later")): 1})
+            ("Unit", ("off", "now")): 255, ("Unit", ("now", "now")): 110, ("Unit", ("later", "now")): 29,
+            ("Unit", ("later", "later")): 8, ("Unit", ("off", "later")): 9, ("Unit", ("now", "off")): 6,
+            ("Unit", None): 81,
+            ("Building", None): 176, ("Building", ("off", "now")): 24, ("Building", ("now", "off")): 16,
+            ("Building", ("later", "later")): 14, ("Building", ("later", "now")): 6, ("Building", ("now", "now")): 10})
 
 
 FAKE_REDRAW_INI = """
@@ -1601,12 +1616,14 @@ class CameoBuildTests(unittest.TestCase):
         # reuses that cell, so 540 new cells became 539. 2026-11-29 badge: 551. The badge joins the cell key, and 12
         # redraw pictures whose uses disagree on the badge keep name and icon without one, so they no longer match
         # their (badged) button cell: Listening Outpost, Exosuit, Ranger (shared with the unarmed engineer), MiG,
-        # Tank Hunter, Spectre Gunship, Assault Airship, Combat Cycle, Hip, Technical, Rocket Buggy, War Truck
+        # Tank Hunter, Spectre Gunship, Assault Airship, Combat Cycle, Hip, Technical, Rocket Buggy, War Truck. Final
+        # review fix (upgrade-only contains add no passengers): 552; Spectre Gunship now agrees and reuses its button
+        # cell, the Wraith and Overlord unit pictures now disagree with another user of the same picture
         cells = {(e.picture.lower(), e.name, e.kind, e.hit) for e in self.entries}
         new = {(r.picture.lower(), r.name, r.kind, r.hit) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 551))
+                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 552))
 
     def test_badge_pixels(self):
         ranger = self._cut("Command_ConstructAmericaInfantryRanger")
