@@ -81,10 +81,64 @@ HP 1100 · Range 175 · Speed 20 · Build 20s
   online game check.
 - After a Chaos update, rebuild both add-ons: Cameo Names carries its own copy of Chaos's text.
 
+## What it can hit badge (2026-11-29)
+
+Every picture of something that can attack gets a small badge top left (the kind icon stays top right, the
+veterancy chevron is drawn top right too): a **jet tile above a tank tile**.
+
+- Top tile = can hit **aircraft** (sky blue), bottom tile = can hit **ground** units and buildings (amber).
+- **Filled** tile with a dark jet / tank: it can hit that now, as built.
+- **Outlined** tile with a coloured jet / tank: only later: after an upgrade (Overlord: air later), with another
+  rider (Combat Cycle), with veterancy, or with passengers / a garrison that may fire out (China Bunker, Troop
+  Crawler).
+- **Dim** gray jet / tank: it cannot hit that.
+- No badge at all: it cannot attack (Dozer, Ambulance, power plants, the Command Truck, supply trucks), or a build
+  stub whose random units disagree (the GLA Black Market Tank).
+
+Where: build buttons, and the redrawn Chaos pictures (the selected unit's big picture, build queue, units inside a
+transport or bunker), so a selected enemy shows its badge too. Not on upgrade pictures. A picture Chaos shares
+between units that disagree on the badge keeps its name and icon without a badge (the Ranger's queue / passenger
+picture, shared with Chaos's unarmed engineer also named "Ranger"). 12 such pictures no longer match their badged
+build button, so they got cells of their own on Chaos v49 (539 new redraw cells became 551).
+
+How it is decided (`can_hit` in `tools/cameo_names.py`), from the unit's own `WeaponSet` blocks:
+
+- A weapon hits aircraft if `AntiAirborneVehicle = Yes`, ground if `AntiGround` is Yes (the engine's default when
+  unset: `WeaponTemplate` in `Weapon.cpp` starts with ground only). Paratroopers (`AntiAirborneInfantry`), missiles,
+  projectiles and mines do not count.
+- Now = the set the unit is built with (`Conditions = None`, or a rider vehicle's starting rider); later = every
+  other set. Sets used only when an enemy terrorist takes the vehicle over (`CARBOMB`) are ignored. A slot the set
+  never fires on its own (`AutoChooseSources = <slot> None`, the fake buildings' self-destruct) does not count.
+- Crew from birth counts as the unit's own: a built-in turret (`PayloadTemplateName`, the Avenger's anti-air laser
+  turret) and starting gunners in a contain whose passengers may fire (`InitialPayload`: the Humvee's Missile
+  Defender, the Battle Bus's Tunnel Defender, the Listening Outpost's Tank Hunters). Passengers or a garrison that
+  may fire out add air and ground later, unless the contain holds only its built-in turret.
+- No damage threshold: Chaos's tiny-damage stand-ins count, because they stand for a real attack (the Avenger's
+  anti-air `AvengerAirGunAirDummy`, damage 0.0001, aims its laser turret).
+
+Weapons that do no harm do not count. The damage types ignored, with a Chaos example each:
+
+| Damage type | Chaos example |
+|---|---|
+| `STATUS` | `AvengerTargetDesignator` (Avenger's target designator), the Command Truck's dummy weapon |
+| `HAZARD_CLEANUP` | `AmbulanceCleanHazardWeapon` (Ambulance) |
+| `HEALING` | `EmergencyRepairVehicleHealWeapon`, `EngineerBuildingRepairWeapon` |
+| `DEPLOY` | `TroopCrawlerAssault` (Troop Crawler unloads its squad) |
+| `DISARM` | `DozerMineDisarmingWeapon`, `WorkerMineDisarmingWeapon` |
+| `SURRENDER` | `RangerFlashBangGrenadeWeapon`, `ColonelBurtonKnifeWeapon` (knocks out, does not kill) |
+| `HACK` | `BlackLotusVehicleDisableHack`, `BlackLotusStealCashHack` |
+| `SUBDUAL_*` (every one) | `SUBDUAL_VEHICLE`: `GLAJarmenKellVehiclePilotSniperRifle` (Jarmen Kell's vehicle-pilot shot); `SUBDUAL_BUILDING`: `MicrowaveTankBuildingDisabler`; `SUBDUAL_MISSILE`: `ECMTankMissileJammer`; `SUBDUAL_UNRESISTABLE`: `SturmtigerStunWeapon` |
+
+Other Chaos damage types count as attacks. Of the doubtful ones, only `UNRESISTABLE` is on a buildable unit:
+the Angry Mob's `GLAAngryMobNexusHarmlessWeapon`, a stand-in for the mob's own attack (ground), so it counts;
+`KILL_PILOT` and `PENALTY` weapons are on no buildable unit's weapon set.
+
+The same weapon rule picks the tooltip's `Range` (the first weapon of the built set that counts).
+
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
-- `Art\Textures\CCN_Cameos_00.tga` ... `_20.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
-  1,124 pictures, plus 540 pictures for the redraws). `!!ChaosCameoNamesClassic.gib` and
+- `Art\Textures\CCN_Cameos_00.tga` ... `_21.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
+  1,132 pictures, 352 of them with a can-hit badge, plus 551 pictures for the redraws). `!!ChaosCameoNamesClassic.gib` and
   `!!ChaosCameoNamesTactical.gib` have the same files; only the sheets' pictures differ.
 - `Data\INI\MappedImages\TextureSize_512\CCN_CameoNames.ini`: one `CCN_...` picture entry per button picture.
 - `Data\INI\CommandButton.ini`: Chaos's file, the listed buttons pointed at the `CCN_...` pictures and the build
@@ -137,11 +191,29 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 20 | A shared picture stays plain: select an Advanced Humm-Vee (its big picture has no name) | Tell Claude if it shows a wrong name |
 | 21 | A captured tech building (Oil Derrick, Spy Satellite) shows only its name on its big picture, no sentence | Note the building |
 | 22 | A Sturmtiger dropped by the GLA General's Power, and the Ambassador inside an Anti-Air Car: their pictures stay plain | Tell Claude if a name shows |
+| 23 | Overlord's build tooltip ends with `HP 1100 · Range 175 · Speed 20 · Build 20s`, under its `- WEAK vs.` line | Our `Generals.str` isn't loaded: check the add-on is on |
+| 24 | Air Force General's Airfield tooltip says `HP 2500` (the normal Airfield `HP 1500`) | Note the button |
+| 25 | Tooltips still show the `+ STRONG vs.` / `- WEAK vs.` marks; no tooltip shows `MISSING` | Note the button |
+| 26 | Badges: Ranger ground; Missile Defender both; Gun Battery air; Avenger air only; Overlord ground with outlined air | Note the button |
+| 27 | Battle Bus and Humvee filled both (they come with a gunner inside); China Bunker outlined both; Troop Crawler outlined ground | Note the button |
+| 28 | No badge on the Dozer, Ambulance or a power plant | Note the button |
+| 29 | Select an enemy unit: its big picture shows its badge | Note the unit |
+| 30 | A veteran unit's build button / queue picture: chevron top right, badge top left, both visible | Tell Claude if they overlap |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
 ## Results
 
+- 2026-11-29: numbers in build tooltips + "what it can hit" badge (plan
+  `docs/superpowers/plans/2026-11-29-cameo-names-tooltip-numbers-attack-badge.md`). **Built, not installed.** All
+  three looks: 71,479,714 bytes each, 22 sheets; 1,779 buttons on 1,132 pictures (352 with a badge), 915 Chaos
+  pictures named in place (446 portraits, 433 unit pictures, 102 upgrades; 551 new pictures), 101 shared left
+  plain; 744 build tooltips with numbers. Can-hit over the objects of every build button: units 252 ground /
+  110 both / 32 ground + air later / 9 both later / 9 ground later / 6 air / 80 none; buildings 19 ground /
+  15 air / 14 both later / 11 ground + air later / 10 both / 1 air + ground later / 176 none. 320 tests. sha256:
+  Modern `F9EC8957...A3D60659`, Classic `795C785D...5282CB83`, Tactical `4BEBBA25...590981DE`. Previous builds in
+  `dist\backup\*.2026-11-29-before-badge.gib`. Preview `previews\cameo-names-badge.png`. Checks 23-30 wait for the
+  install.
 - 2026-11-29: the user saw "Cold Fissusion" and "Bush Wookie" on unit panel pictures. Those are Chaos's own unit
   names (the unit's DisplayName, 179 differ from the build button's name, mostly jokes); the user chose to keep them
   ("if that the jokes, we adapt to jokes") and Chaos's spelling too, but to tidy Chaos's slips ("just correct the
