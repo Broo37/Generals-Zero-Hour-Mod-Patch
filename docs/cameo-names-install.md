@@ -207,15 +207,15 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 ## Results
 
 - 2026-11-29: numbers in build tooltips + "what it can hit" badge (plan
-  `docs/superpowers/plans/2026-11-29-cameo-names-tooltip-numbers-attack-badge.md`). **Built, not installed.** All
+  `docs/superpowers/plans/2026-11-29-cameo-names-tooltip-numbers-attack-badge.md`). All
   three looks: 71,479,711 bytes each, 22 sheets; 1,779 buttons on 1,132 pictures (351 with a badge), 915 Chaos
   pictures named in place (446 portraits, 433 unit pictures, 102 upgrades; 552 new pictures), 101 shared left
   plain; 744 build tooltips with numbers. Can-hit over the objects of every build button: units 255 ground /
   110 both / 29 ground + air later / 8 both later / 9 ground later / 6 air / 81 none; buildings 24 ground /
   16 air / 14 both later / 6 ground + air later / 10 both / 176 none. 320 tests. sha256:
   Modern `0ADB101E...6871D767`, Classic `B0733567...967686DC`, Tactical `1779B13B...DA7990DF`. Previous builds in
-  `dist\backup\*.2026-11-29-before-badge.gib`. Preview `previews\cameo-names-badge.png`. Checks 23-30 wait for the
-  install.
+  `dist\backup\*.2026-11-29-before-badge.gib`. Preview `previews\cameo-names-badge.png`. Installed 2026-11-29 into
+  all three add-on folders (one admin prompt; installed files' sha256 match the build). Checks 23-30 are next.
 - 2026-11-29: the user saw "Cold Fissusion" and "Bush Wookie" on unit panel pictures. Those are Chaos's own unit
   names (the unit's DisplayName, 179 differ from the build button's name, mostly jokes); the user chose to keep them
   ("if that the jokes, we adapt to jokes") and Chaos's spelling too, but to tidy Chaos's slips ("just correct the
