@@ -21,7 +21,8 @@ is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own file
 | **Chaos Tooltip Marks** | `+ STRONG vs.` / `- WEAK vs.` at the start of the Strong/Weak lines in button tooltips, so they stand out (the game draws tooltips in one color, so marks instead of colors). | [docs/tooltip-marks-install.md](docs/tooltip-marks-install.md) |
 | **Chaos Private Tweaks** | Generals Challenge missions only: money, a 20-minute truce, a superweapon rule, 30-second strike warnings with a red ring, weapon changes on Dr. Thrax and General Townes. | [docs/private-tweaks-install.md](docs/private-tweaks-install.md) |
 | Chaos Range Rings Test | Experiment: rings on the ground around buildable defenses at the edge of their reach. | [spike_range_rings.py](spike_range_rings.py) |
-| Engine Fix (`modded.exe`) | Not an add-on: GenLauncher's game exe with 37 bytes changed. Fixes a crash in the Overlord tank/truck drawing (Avenger turret, Warhog pods...) and lets the game use 4 GB of memory. Built by `build_exe_patch.py`. | [docs/exe-patch-install.md](docs/exe-patch-install.md) |
+| Overlord Fix (`OverlordFix.asi`) | Not a GenLauncher add-on: a small file for the game's `MSS` folder that fixes the Overlord tank/truck drawing crash (Avenger turret, Warhog pods...) in memory when the game starts, before GenTool loads. The exe file stays as it is, so it works with GenTool. Logs to `%TEMP%\OverlordFix.log`. Built by `build_overlord_asi.py`. | [docs/exe-patch-install.md](docs/exe-patch-install.md#overlord-fix-add-on-overlordfixasi) |
+| Engine Fix (`modded.exe`) | Not an add-on: GenLauncher's game exe with 37 bytes changed. The same Overlord fix plus 4 GB of memory. With GenTool (GenLauncher's default) a changed exe gives a black screen, so use the Overlord Fix above instead. Built by `build_exe_patch.py`. | [docs/exe-patch-install.md](docs/exe-patch-install.md) |
 
 ## Build
 
@@ -34,6 +35,7 @@ python -I -m unittest discover -s tests -t .
 python -I build_cameo_names.py                    # Modern; add --style classic or --style tactical
 python -I build_tooltip_marks.py
 python -I build_private.py
+python -I build_overlord_asi.py
 ```
 
 Rebuild after every Chaos update: the add-ons carry copies of Chaos files (button list, game text, mission maps), and
