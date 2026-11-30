@@ -206,6 +206,8 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 
 ## Results
 
+- 2026-11-30: tooltip numbers and the can-hit badge checked in game (Tactical look): "tooltip and attack badge work
+  wonderfully". Checks 23-30 passed.
 - 2026-11-29: numbers in build tooltips + "what it can hit" badge (plan
   `docs/superpowers/plans/2026-11-29-cameo-names-tooltip-numbers-attack-badge.md`). All
   three looks: 71,479,711 bytes each, 22 sheets; 1,779 buttons on 1,132 pictures (351 with a badge), 915 Chaos
