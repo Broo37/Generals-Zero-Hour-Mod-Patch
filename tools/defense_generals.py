@@ -56,11 +56,12 @@ GENERALS = (
                    _b("Gattling Cannon", "Nuke_ChinaGattlingCannon"),
                    _b("Gattling Cannon", "Nuke_ChinaGattlingCannon"))),
     # EMP Patriot: the general's own Patriot slot (cheaper than the pop-up Patriot), detects; Fortified Fire Base the
-    # ground gun; no small-arms, flame, poison or gattling building, so anti_infantry is None.
+    # ground gun, and the anti_infantry stand-in: explosive, no small-arms defense (its 90-damage howitzer beats the
+    # Patriots' 15-damage ground missiles).
     General(4, "SupW", "FactionAmericaSuperWeaponGeneral", "SupW_AmericaCommandCenter", "SupW_AmericaVehicleDozer",
             _roles(_b("EMP Patriot System", "SupW_AmericaPatriotBattery"),
                    _b("Fortified Fire Base", "SupW_AmericaFireBase"),
-                   None,
+                   _b("Fortified Fire Base", "SupW_AmericaFireBase"),
                    _b("EMP Patriot System", "SupW_AmericaPatriotBattery"),
                    _b("EMP Patriot System", "SupW_AmericaPatriotBattery"))),
     # AP Gattling Cannon: air + ground, detects; Ramjet Turret: armour-piercing ground gun.
@@ -70,12 +71,12 @@ GENERALS = (
                    _b("AP Gattling Cannon", "Tank_ChinaGattlingCannon"),
                    _b("AP Gattling Cannon", "Tank_ChinaGattlingCannon"),
                    _b("AP Gattling Cannon", "Tank_ChinaGattlingCannon"))),
-    # Laser Defense Turret: the Patriot slot, air + ground, detects; Advanced Laser Turret (Strategy Center): the
-    # 250-damage ground laser; every gun is explosive, so anti_infantry is None.
+    # Laser Defense Turret: the Patriot slot, air + ground, detects, and the anti_infantry stand-in: explosive, no
+    # small-arms defense; Advanced Laser Turret (Strategy Center): the 250-damage ground laser.
     General(6, "Lazr", "FactionAmericaLaserGeneral", "Lazr_AmericaCommandCenter", "Lazr_AmericaVehicleDozer",
             _roles(_b("Laser Defense Turret", "Lazr_AmericaPatriotBattery"),
                    _b("Advanced Laser Turret", "Lazr_CelebrusTurret"),
-                   None,
+                   _b("Laser Defense Turret", "Lazr_AmericaPatriotBattery"),
                    _b("Laser Defense Turret", "Lazr_AmericaPatriotBattery"),
                    _b("Laser Defense Turret", "Lazr_AmericaPatriotBattery"))),
     # Stinger Site: air + ground; Machine Gun Nest: vulcan anti-infantry; Tunnel Network: the detector.
