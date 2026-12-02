@@ -1,13 +1,14 @@
-"""Add new scripts to a decompressed C&C Generals / Zero Hour map.
+"""Add new scripts and trigger areas to a decompressed C&C Generals / Zero Hour map.
 
 New Script chunks go at the start of the first ScriptList (the first side's scripts); a ScriptGroup can go at
 the end of the last ScriptList, which the engine runs after everything else.
 Missing condition/action names are appended to the CkMp name table. The size fields of
-the enclosing ScriptList, PlayerScriptsList and SidesList chunks are fixed up.
+the enclosing ScriptList, PlayerScriptsList and SidesList chunks are fixed up. New trigger areas are appended
+to the PolygonTriggers chunk.
 """
 import struct
 
-from tools.mapfile import MapFile, Reader, _read_sides  # noqa: F401 (Reader used by rewrite_script)
+from tools.mapfile import MapFile, Reader, _polygon_triggers, _read_sides
 
 # name -> (engine type number, param types). Checked against every challenge map by tests.
 SPEC = {
@@ -45,6 +46,12 @@ SPEC = {
     "PLAY_SOUND_EFFECT": (7, [12]),                                      # sound
     "OBJECT_CREATE_RADAR_EVENT": (213, [14, 29]),                        # named object, radar event type
     "NAMED_DELETE": (71, [14]),                                          # named object
+    # Defense Checklist (2026-12-02); numbers from the engine enum (Scripts.h), names from ScriptEngine.cpp
+    "DECREMENT_COUNTER": (16, [0, 4]),                                   # value, counter
+    "DISPLAY_COUNTER": (236, [4, 25]),                                   # counter, string label
+    "HIDE_COUNTER": (237, [4]),                                          # counter
+    # condition: side, comparison, count, object type or list, trigger area
+    "PLAYER_HAS_COMPARISON_UNIT_TYPE_IN_TRIGGER_AREA": (73, [11, 6, 0, 15, 9]),
 }
 REAL = 1  # param type of a float value (seconds)
 COORD3D = 16  # param type of a position: an (x, y, z) tuple of floats
@@ -199,9 +206,10 @@ def _script_list(m, last):
     raise ValueError("map has no ScriptList")
 
 
-def encode_group(m, name, scripts):
-    """Return an active, non-subroutine ScriptGroup chunk holding whole Script chunks."""
-    return _chunk(m, "ScriptGroup", _astr(name) + bytes([1, 0]) + b"".join(scripts))
+def encode_group(m, name, scripts, active=True):
+    """Return a non-subroutine ScriptGroup chunk holding whole Script chunks. The engine never runs the scripts
+    of an inactive group until the group is switched on."""
+    return _chunk(m, "ScriptGroup", _astr(name) + bytes([1 if active else 0, 0]) + b"".join(scripts))
 
 
 def insert_scripts(buf, chunks, last=False):
@@ -215,4 +223,31 @@ def insert_scripts(buf, chunks, last=False):
     for h in headers:
         size = struct.unpack_from("<i", out, h + 6)[0]
         struct.pack_into("<i", out, h + 6, size + len(blob))
+    return bytes(out)
+
+
+def add_polygons(buf, areas):
+    """Return the map with new trigger areas (not water, no layer) appended to the PolygonTriggers chunk. areas is a
+    list of (name, [(x, y), ...]); ids count up from the highest one on the map. Raises ValueError for a name the
+    map already has."""
+    m = MapFile(buf)
+    for cname, ver, ds, de in m.chunks(m.body, len(buf)):
+        if cname == "PolygonTriggers":
+            break
+    else:
+        raise ValueError("map has no PolygonTriggers")
+    if ver != 4:
+        raise ValueError(f"PolygonTriggers version {ver} not supported")
+    old = _polygon_triggers(buf)
+    taken, top = {p.name for p in old}, max((p.id for p in old), default=0)
+    blob = b""
+    for new_id, (name, points) in enumerate(areas, top + 1):
+        if name in taken:
+            raise ValueError(f"trigger area {name!r} already exists")
+        taken.add(name)
+        blob += _astr(name) + _astr("") + struct.pack("<iBBii", new_id, 0, 0, 0, len(points))  # water, river, start
+        blob += b"".join(struct.pack("<iii", x, y, 0) for x, y in points)
+    out = bytearray(buf[:de] + blob + buf[de:])
+    struct.pack_into("<i", out, ds - 4, de - ds + len(blob))
+    struct.pack_into("<i", out, ds, len(old) + len(areas))
     return bytes(out)

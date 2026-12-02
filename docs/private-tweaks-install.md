@@ -1,7 +1,8 @@
 # Chaos Private Tweaks: install and test
 
 Private add-on for Shockwave Chaos v49. It only changes the 9 Generals Challenge missions: money, a 20-minute
-truce, the superweapon rule and 30-second strike warnings with a red ring on all of them, plus weapon changes on Dr. Thrax and General Townes (Tao's is built but switched off).
+truce, the superweapon rule and 30-second strike warnings with a red ring on all of them, a defense checklist on Dr. Thrax's mission (see "Defense plan"), plus weapon changes on Dr. Thrax and
+General Townes (Tao's is built but switched off).
 
 **Weapon changes and map.ini:** the game ignores a map.ini `Weapon` block whose name already exists (it builds an
 unused copy). So each changed weapon is a renamed copy (`Priv...`) of Chaos's, and the unit's `WeaponSet`s are
@@ -143,3 +144,200 @@ GPS scrambler) and the intro cinematics get no warning either.
 
 Old builds: `dist\backup\!!!ChaosPrivateTweaks.2026-11-23-1658.gib` (before the END fix),
 `dist\backup\!!!ChaosPrivateTweaks.2026-11-27-before-warnings.gib` (shield aiming, no warnings).
+
+## Defense plan (Phase 1: Dr. Thrax)
+
+A checklist of what defense to build, where, how many and by when. It is only on **Dr. Thrax's mission** so far
+(`GC_ChemGeneral`, all three difficulties, all 12 generals you can play). The other 8 missions come later, after you
+tell me where their attacks come from. It only reads what you own. It never changes units, money, the enemy or the
+truce.
+
+Code: `tools/defense_data.py` (the plan: `PLANS`), `tools/defense_generals.py` (the buildings per general),
+`tools/defense_scripts.py` (the map scripts), `tools/markers.py` (the green ring). Switch: `DEFENSE_PLAN = True` in
+`build_private.py`; with `False` the add-on is built without the checklist. Design:
+`docs/superpowers/specs/2026-12-02-defense-checklist-design.md`.
+
+### What you see
+
+- **At the start:** the Objectives window (the button next to the idle-worker spanner by the minimap) holds the plan:
+  a header, one numbered line per task, and a last line "Defense plan: see Objectives (button by the minimap)". The
+  mission's own opening captions still show after ours.
+- **Top left of the screen:** a clock and up to 3 task lines. During the truce:
+
+  ```text
+  Truce ends: 12:41
+  North gate, Stinger Site left: 6
+  North-west gate, Stinger Site left: 3
+  North gate, Toxin Network left: 3
+  ```
+
+  The number counts down as you build. A building counts **from the moment your dozer starts it**. If you cancel it,
+  the number goes back up. Build **inside the gate's green ring**: a building standing anywhere inside the ring, even
+  right on its inner edge, is counted. The counting area is a 16-sided shape that reaches a little past the drawn
+  ring, so a building just outside it may count too; one far from the ring does not.
+- **Green ring:** a faint green ring on the ground at each gate that still has open tasks. Build inside it. It goes away
+  when the gate's last task is done.
+- **A task is done:** its corner line goes away, a caption "Done: North gate, 6 x Stinger Site" shows, the Objectives
+  window gets that line, and the next waiting task appears in the corner. A task that is done stays done, even if the
+  buildings are destroyed later.
+- **Truce over:** a caption "Truce over". The top clock then counts down to the next attack ("Tank attack in: 4:20").
+  When it reaches zero a caption "Tank attack now: North gate" shows and the clock moves on to the next attack. After
+  the last one the clock goes away.
+- A "Done", "Truce over" or "attack now" caption waits while a superweapon warning caption is on screen, so it never
+  covers one. The corner line still changes at once.
+- **Save and load:** the corner lines come back at once. The Objectives window after a load is one of two things, and
+  the in-game check (item 9) tells which: it either **still shows the plan** (the game saved it), or it is **empty**
+  until the next "Done", "Truce over" or "attack now" caption, then it gets the whole plan back. Either way nothing is
+  lost, and no line shows twice.
+
+The game shows no match clock, so times are written as **time after the truce**. "truce + 3:00" means 3:00 after the
+truce ends, which is 23:00 on a clock that started with the match. "by truce end" means ready before 20:00, so
+build it during the truce.
+
+### The gates (all difficulties)
+
+| Gate | Where (map units) | Which enemy attack comes in here |
+|---|---|---|
+| North gate | (800, 820), radius 300 | Thrax's hunting teams, the Hand of Nurgle, the bombers, and his middle back-door path |
+| North-west gate | (210, 945), radius 300 | his west back-door path and the acid truck path; the Kirov flies in over here |
+| East gate | (1170, 290), radius 300 | the road over the bridge from his base |
+
+You start in the south-west corner of the map. North of your base is one wide open plain, so the North and
+North-west gates are not split by walls or cliffs. They are split by the roads his teams take (the two rings are about
+600 apart). The East gate is across the river, at the bridge. The gate spots come from reading the map's ground and his
+waypoint paths. Where north is on your minimap with the default camera is still to be confirmed in the game (checklist
+item 7).
+
+### The plan, by difficulty
+
+How the times were worked out: Thrax's wave clock starts when the truce ends. A team arrives after it is released,
+built, and has driven or flown its route. The deadline is the first arrival minus 1 minute, rounded down to 30 seconds.
+"By truce end" means the first team arrives within about a minute and a half of the truce ending.
+
+The counts below are before merging. For each general, tasks at the same gate that name the **same building** are added
+into one line ("6 x Stinger Site"), their reasons joined ("Nurgle + bombers + tanks") and the earliest deadline kept.
+The corner never lists the same building twice for one gate.
+
+**Easy (5 tasks)**
+
+| # | Gate | Build (role) | Count | Deadline | Why | First arrives |
+|---|---|---|---|---|---|---|
+| 1 | North | anti-missile | 1 | by truce end | Hand of Nurgle: a missile launcher that out-ranges most defenses; shoot its missiles down (or hunt it) | 1:23 |
+| 2 | North | anti-air | 1 | by truce end | bombers | 1:01 |
+| 3 | North | anti-tank | 1 | by truce end | tanks (Maus team) | 0:54 |
+| 4 | North-west | anti-air | 2 | truce + 3:00 | Kirov if you own a superweapon: his hardest air unit, it comes only then | 4:04 |
+| 5 | East | anti-tank | 1 | truce + 12:30 | tanks. Easy sends no team east (see "What can change the timing"); this is the first Easy army anywhere | 13:31 |
+
+Attack clock (after the truce): Tank North-west at 13:30, Tank North-west at 25:20, Tank North at 36:50.
+
+**Normal (7 tasks)**
+
+| # | Gate | Build (role) | Count | Deadline | Why | First arrives |
+|---|---|---|---|---|---|---|
+| 1 | North | anti-missile | 2 | by truce end | Hand of Nurgle | 1:23 |
+| 2 | North | anti-air | 2 | by truce end | bombers | 1:01 |
+| 3 | North | anti-tank | 2 | by truce end | tanks | 0:54 |
+| 4 | North-west | anti-air | 3 | truce + 3:00 | Kirov if you own a superweapon | 4:04 |
+| 5 | North | anti-infantry | 2 | truce + 4:00 | rebels coming down the middle back-door path | 5:04 |
+| 6 | East | anti-tank | 1 | truce + 6:00 | toxin trucks over the bridge | 7:20 |
+| 7 | North | detector | 1 | truce + 14:30 | Jarmen Kell, a stealth sniper | 15:38 |
+
+Attack clock (after the truce): Tank North at 4:20, Tank North at 6:20, Tank North at 9:50, Tank East at 14:50.
+The first waves read as you told me: North (4:24), then North-west (5:07), then East (7:20).
+
+**Hard (8 tasks)**
+
+| # | Gate | Build (role) | Count | Deadline | Why | First arrives |
+|---|---|---|---|---|---|---|
+| 1 | North | anti-missile | 3 | by truce end | Hand of Nurgle | 1:23 |
+| 2 | North | anti-air | 3 | by truce end | bombers (and biplanes at 8:57) | 1:01 |
+| 3 | North | anti-tank | 3 | by truce end | tanks | 0:54 |
+| 4 | East | anti-tank | 2 | truce + 0:30 | toxin trucks over the bridge | 1:49 |
+| 5 | North-west | anti-air | 4 | truce + 3:00 | Kirov if you own a superweapon | 4:04 |
+| 6 | North | anti-infantry | 3 | truce + 3:30 | tunnel defenders | 4:47 |
+| 7 | East | anti-infantry | 2 | truce + 3:30 | rebels over the bridge | 4:56 |
+| 8 | North | detector | 1 | truce + 11:00 | Jarmen Kell | 12:02 |
+
+Attack clock (after the truce): Tank East at 1:40, Tank North-west at 4:10, Tank East at 6:30, Air North at 8:50,
+Tank East at 11:30.
+
+Anti-missile: a general with no building that shoots down missiles (Leang) gets no task for it. The gate's other line
+carries "hunt Nurgle" in its reason instead: send units to kill the Hand of Nurgle.
+
+### The buildings, per general (a first pick)
+
+Each task names one building for the general you play. A task counts only that building. This table is **a first
+pick**, made from Chaos's own files, and you may want to change it after a match. The names are Chaos's own spelling.
+
+| General | Anti-air | Anti-tank | Anti-infantry | Detector | Anti-missile |
+|---|---|---|---|---|---|
+| Air Force | Advanced Patriot Missile System | Fire Base | Sentinel Tower | Advanced Patriot Missile System | Advanced Patriot Missile System |
+| Toxin | Stinger Site | Stinger Site | Toxin Network | Toxin Network | Stinger Site |
+| Nuke | Gattling Cannon | Nuke Site | Gattling Cannon | Gattling Cannon | Gattling Cannon |
+| Superweapon | EMP Patriot System | Fortified Fire Base | Fortified Fire Base | EMP Patriot System | EMP Patriot System |
+| Tank | AP Gattling Cannon | Ramjet Turret | AP Gattling Cannon | AP Gattling Cannon | AP Gattling Cannon |
+| Laser | Laser Defense Turret | Advanced Laser Turret | Laser Defense Turret | Laser Defense Turret | Laser Defense Turret |
+| Stealth | Stinger Site | Stinger Site | Machine Gun Nest | Tunnel Network | Stinger Site |
+| Infantry | Fortified Gattling Cannon | Mortar Pit | Fortified Gattling Cannon | Fortified Gattling Cannon | Fortified Gattling Cannon |
+| Demolition | Stinger Site | Anti-Tank Redoubt | Tunnel Network | Tunnel Network | Stinger Site |
+| Leang (Special Weapons) | Gun Battery | Hellstorm Cannon | Sentinel Cannon | Sentinel Cannon | none |
+| Deathstrike (Salvage) | SA2 Sam Site | Pak-43 | Flame Network | Flame Network | SA2 Sam Site |
+| Ironside (Armor) | Phalanx | Guardian Defence Turret | Vaporiser Vulcan Turret | Gazer Aircraft Detection Turret | Phalanx |
+
+**Judgement picks you may want to change:**
+
+- **Superweapon general:** the EMP Patriot instead of the Pop-Up Patriot.
+- **Demolition general:** the Anti-Tank Redoubt for tanks. It needs a Palace first.
+- **Laser general:** the Advanced Laser Turret for tanks. It needs a Strategy Center first.
+- **Ironside:** the Gazer turret as the detector. It has no real gun, but it is the only building that spots stealth.
+- **Stand-ins for anti-infantry:** the Fortified Fire Base (Superweapon general) and the Laser Defense Turret (Laser
+  general), because neither has a small-arms defense. Explosive guns are fine against infantry.
+- **Leang** has no anti-missile building (see above).
+
+To change one, tell me the general, the role and the building. It is one line in `tools/defense_generals.py`.
+
+### What can change the timing
+
+The times above are the earliest the clock allows, worked out from Thrax's own scripts. These things can move them:
+
+1. **A big base on Normal and Hard can release his waves at the truce end.** Normal wave 3 fires early if your base is
+   worth 35000 or more, and Hard waves 1 to 3 at 10000, 20000 and 30000. After 20 minutes your base may well be worth
+   that. Then the East attack can come much sooner than the plan says (Normal about 1:18, Hard about 0:31 after the
+   truce, instead of 7:20 and 1:49). The plan follows your own experience (East last), so it uses the normal clock.
+2. **The Hand of Nurgle, the Maus tanks and the bombers come at the truce end only if you own a Tech Center** (Strategy
+   Center and the like). Without one they come at about 16:00 after the truce.
+3. **On Easy, Thrax sends no team east.** The East task is kept as a fallback, with the time of his first army anywhere.
+4. **The Kirov comes only once you own a superweapon.** The earliest it can be there is about 4 minutes after the truce
+   ends. If you never build one, the North-west anti-air is early but harmless.
+5. **North and North-west are one open plain.** Thrax's routes split them, not walls. A team may use the other gate
+   than the plan says.
+
+**If the timing is off after a match, tell me:** which attack came, from where, and about how long after the truce
+ended (the top clock tells you when the truce ended). I will move that task's deadline or gate.
+
+### How to change a plan
+
+Tell me, for example, "the East attack came at 3:00 on Normal" or "make the Kirov line 6". I edit
+`PLANS` in `tools/defense_data.py`: each task is a gate, a role, a count, a deadline in seconds after the truce, and a
+reason. Then rebuild and reinstall (see "Rebuild" and "Install" above). Limits: at most 3 task lines in the corner, and
+every line is at most 60 characters.
+
+### In-game checklist (Generals Challenge, Dr. Thrax, any general, Normal first)
+
+| # | Check | If it fails |
+|---|---|---|
+| 1 | The Objectives window shows the plan at the start, with the buildings of the general you play | Tell me what the window shows. It may cut or wrap long lines |
+| 2 | The mission's own opening captions still show | Tell me which one went missing |
+| 3 | The corner shows "Truce ends" and the first 3 task lines. After the truce the top clock counts down to the next attack, and that attack arrives about when the clock runs out | Tell me the clock and when the attack really came |
+| 4 | Starting a defense in the gate's ring lowers its number by 1. Cancelling it brings the number back | Tell me the building and where it stood. It may be outside the ring |
+| 5 | When a task is done: the line goes away, the "Done" caption shows, the next task appears, the window gets a "Done" line | Tell me which step is missing |
+| 6 | The green ring shows where to build and goes away when the gate's tasks are done | If you see no ring, the ring picture did not load: tell me |
+| 7 | The compass names match the minimap (North is up) | Tell me which way each gate really is |
+| 8 | There is no FPS change you can feel | Tell me the map and the difficulty |
+| 9 | Save, then load: the corner lines are still there. The Objectives window either still shows the plan, or is empty until the next "Done", "Truce over" or "attack now" caption and then gets the whole plan back. **Note which of the two happened** | Tell me what was missing after the load, and whether the window was empty right after it |
+| 10 | The gates match where Dr. Thrax really attacks (North first, then North-west, then East) | Tell me where each attack came in |
+| 11 | The North gate's anti-missile building (for most generals the same as the anti-air one) shoots down the Hand of Nurgle's missiles | Tell me which general and which building. The first pick may need to change |
+
+### Results
+
+(fill in after testing)

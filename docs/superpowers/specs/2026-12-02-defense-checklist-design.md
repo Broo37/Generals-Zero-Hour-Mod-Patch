@@ -132,6 +132,10 @@ Verified on 2026-12-02 in EA's Zero Hour source (`electronicarts/CnC_Generals_Ze
    scripts send the plan again (section 4). The user saves and loads in every challenge mission because of crash risk
    ("i always do save and load"), so this matters.
 
+   *Note, 2026-12-02 (final review):* EA's `GameClient::xfer` saves and restores the briefing list from snapshot
+   version 2 on, so the list may survive a load (Chaos v49 is unchecked). The resend (section 4) covers both cases and
+   the in-game check (item 9) decides which one happens.
+
 ## Approaches
 
 How to show it:
@@ -208,7 +212,9 @@ general's scripts are switched on, so the other 11 sets cost nothing while the g
 ### 3. Gates (counting areas)
 
 - Reuse a map's own area when it covers the gate well.
-- Otherwise add a new polygon named `PRIV DP <gate>`: 8 corners, around 300 radius around the gate point. This needs a
+- Otherwise add a new polygon named `PRIV DP <gate>`: 16 corners (8 at first; changed in the final review,
+  2026-12-02), flat sides at half the green ring's size from the gate point so the whole ring counts, and the
+  build refuses two new areas that overlap. This needs a
   PolygonTriggers writer in `tools/mapwrite.py`; the reader is in `tools/mapfile.py`.
 - Gate names are compass words as the player sees them on the minimap with the default camera. Before naming the
   gates on all maps, confirm on one map in game which map direction shows as north.
@@ -333,8 +339,8 @@ In-game checklist (Phase 1, GC_ChemGeneral):
 6. The gate ring shows where to build and goes away when the gate's tasks are done.
 7. The compass names match the minimap.
 8. There is no FPS change that can be felt.
-9. Save, then load: the corner lines are still there, and the Objectives window gets the plan back at the next task
-   done, truce end or attack.
+9. Save, then load: the corner lines are still there, and the Objectives window either still shows the plan or gets
+   it back at the next task done, truce end or attack. Note which of the two happened.
 10. The gates match where Dr. Thrax actually attacks (North first, then North-west, then East).
 
 ## Who decided what
@@ -369,8 +375,8 @@ In-game checklist (Phase 1, GC_ChemGeneral):
 ## Known limits and risks
 
 - A defense counts from the moment the dozer starts it, not when it is finished (engine fact 4).
-- After a load, the Objectives window stays empty until the next task done, truce end or attack (engine fact 9). The
-  corner lines are back at once.
+- After a load, the Objectives window either still shows the plan or stays empty until the next task done, truce end
+  or attack (engine fact 9). The corner lines are back at once.
 - A defense built just outside a gate's area does not count. The ring is there to prevent that.
 - The window may cut or wrap long lines; Phase 1 checks this.
 - The plans are a first guess and will need tuning to the user's style.

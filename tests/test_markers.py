@@ -1,4 +1,5 @@
 """Marker object, ring picture, strike names and map strings for strike warnings (tools/markers.py)."""
+import hashlib
 import io
 import math
 import os
@@ -9,6 +10,8 @@ from tools import markers
 
 ENGINE = r"C:\Users\admin\AppData\Local\Temp\claude\88c88bbb1a10cc66\7a06c0a3-c1b0-4708-86eb-2e04aacb1871\scratchpad\src\ghc"
 KINDOF_CPP = os.path.join(ENGINE, "GeneralsMD", "Code", "GameEngine", "Source", "Common", "System", "KindOf.cpp")
+# ring_tga() as it was before it shared its drawing with the gate ring (the bytes also depend on Pillow's resize)
+RING_SHA256 = "fd53de6e59190a10039d54700d43966aabac3f1d0d56cc843e45c8cc3a58de86"
 
 
 def parse_str(text):
@@ -54,6 +57,37 @@ class MarkerTests(unittest.TestCase):
         self.assertGreater(a, 150)
         self.assertGreater(r, 200)
         self.assertLess(g, 100)
+
+    def test_gate_ring_picture(self):
+        from PIL import Image
+        self.assertEqual(markers.GATE_COLOR, (70, 230, 110, 150))
+        img = Image.open(io.BytesIO(markers.gate_tga()))
+        self.assertEqual((img.size, img.mode), ((512, 512), "RGBA"))
+        self.assertEqual(img.getpixel((256, 256))[3], 0)  # centre transparent
+        middle = round(256 - 256 * 250 / 256 + 9 / 2)  # middle of the ring's width, left side of the middle row
+        for got, want in zip(img.getpixel((middle, 256)), markers.GATE_COLOR):
+            self.assertAlmostEqual(got, want, delta=3)  # smoothing may round by a step or two
+        self.assertEqual(img.getpixel((middle + 12, 256))[3], 0)  # a ring, not a disc
+        self.assertEqual(hashlib.sha256(markers.ring_tga()).hexdigest(), RING_SHA256)
+
+    def test_gate_ini(self):
+        self.assertEqual(markers.GATE_TEXTURE, "PRIV_GateRing")
+        text = markers.gate_ini([600, 600, 650])
+        names = re.findall(r"^Object (\S+)$", text, re.M)
+        self.assertEqual(names, ["PRIVGateRing600", "PRIVGateRing650"])
+        self.assertEqual(names, [markers.gate_type(600), markers.gate_type(650)])
+        self.assertNotIn("ParticleSysBone", text)
+        for d, block in zip((600, 650), re.split(r"^Object ", text, flags=re.M)[1:]):
+            self.assertIn(f"; Chaos Private Tweaks defense plan: green ring of {d} at a gate with open tasks\n", block)
+            kindof = re.search(r"^\s*KindOf\s*=\s*(.*)$", block, re.M).group(1).split()
+            for k in ("FS_FAKE", "INERT", "UNATTACKABLE", "NO_COLLIDE"):
+                self.assertIn(k, kindof)
+            self.assertNotIn("SELECTABLE", kindof)
+            self.assertRegex(block, r"ShadowTexture\s*=\s*PRIV_GateRing\b")
+            self.assertRegex(block, rf"ShadowSizeX\s*=\s*{d}\b")
+            self.assertRegex(block, rf"ShadowSizeY\s*=\s*{d}\b")
+            self.assertRegex(block, r"Model\s*=\s*NVMBuggy_m")
+            self.assertRegex(block, r"Body\s*=\s*ImmortalBody")
 
     def test_map_str_format(self):
         entries = {"PRIV:SWScudBase": "ENEMY SCUD STORM INCOMING - GET OUT OF THE RED RING", "PRIV:SWScudClock": "Scud Storm launch: "}

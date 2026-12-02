@@ -1,3 +1,4 @@
+import struct
 import unittest
 
 from tests.paths import CHAOS_GIB, HAVE_CHAOS
@@ -29,6 +30,21 @@ def values(a):
 def summary(s):
     return (s.side, s.name, s.active, [[c.name for c in cl] for cl in s.conditions],
             [(a.name, values(a)) for a in s.actions])
+
+
+def polygon_records(buf):
+    """Every PolygonTriggers entry, all fields: (name, layer, id, water, river, river start, [(x, y, z), ...])."""
+    m = mapfile.MapFile(buf)
+    (ds, de), = [(d, e) for n, _v, d, e in m.chunks(m.body, len(buf)) if n == "PolygonTriggers"]
+    r, out = mapfile.Reader(buf, ds), []
+    for _ in range(r.i32()):
+        head = (r.astr(), r.astr(), r.i32(), r.u8(), r.u8(), r.i32())
+        out.append(head + ([(r.i32(), r.i32(), r.i32()) for _ in range(r.i32())],))
+    assert r.p == de, "PolygonTriggers size does not match its polygons"
+    return out
+
+
+OCTAGON = [(100, 0), (200, 0), (300, 100), (300, 200), (200, 300), (100, 300), (0, 200), (0, 100)]
 
 
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
@@ -200,6 +216,57 @@ class MapWriteTests(unittest.TestCase):
         self.assertEqual([(a.name, values(a)) for a in got.actions], calls)
         for a in got.actions:
             self.assertEqual((a.type_value, [p.ptype for p in a.params]), self.mw.SPEC[a.name])
+
+    def test_new_calls_round_trip(self):
+        # Defense Checklist (2026-12-02): counter lines in the corner and live unit counts in a trigger area
+        condition = ("PLAYER_HAS_COMPARISON_UNIT_TYPE_IN_TRIGGER_AREA",
+                     ["ThePlayer", 2, 1, "Chem_GLAStingerSite", "PlayerArea"])
+        actions = [("DISPLAY_COUNTER", ["PRIV 1 DP 01", "PRIV:x"]),
+                   ("HIDE_COUNTER", ["PRIV 1 DP 01"]),
+                   ("DECREMENT_COUNTER", [1, "PRIV DP Free"])]
+        buf, m = self.mw.ensure_names(self.orig[MAPS[0]], [condition[0]] + [n for n, _ in actions])
+        s = self.mw.encode_script(m, "PRIV DP Calls", [condition], actions, oneshot=False, delay=1)
+        got = mapfile.iter_scripts(self.mw.insert_scripts(buf, [s]))[0]
+        (clause,) = got.conditions
+        calls = clause + got.actions
+        self.assertEqual([(a.name, values(a)) for a in calls], [condition] + actions)
+        for a in calls:
+            self.assertEqual((a.type_value, [p.ptype for p in a.params]), self.mw.SPEC[a.name], a.name)
+
+    def test_inactive_group(self):
+        buf, m = self.mw.ensure_names(self.orig[MAPS[0]], ["CONDITION_TRUE", "ScriptGroup"] + [n for n, _ in ACTIONS])
+        s = self.mw.encode_script(m, "PRIV DP Asleep", [("CONDITION_TRUE", [])], ACTIONS[:1], oneshot=True, delay=0)
+        out = self.mw.insert_scripts(buf, [self.mw.encode_group(m, "G", [s], active=False)])
+        got = next(x for x in mapfile.iter_scripts(out) if x.name == "PRIV DP Asleep")
+        self.assertEqual((got.group, got.group_active, got.group_subroutine, got.active), ("G", 0, 0, 1))
+
+    def test_add_polygons_round_trip(self):
+        buf = self.orig[MAPS[0]]
+        south = [(0, 0), (50, 0), (50, 50)]
+        out = self.mw.add_polygons(buf, [("PRIV DP North gate", OCTAGON), ("PRIV DP South gate", south)])
+        self.assertEqual(mapfile.polygons(out),
+                         {**mapfile.polygons(buf), "PRIV DP North gate": OCTAGON, "PRIV DP South gate": south})
+        before, after = polygon_records(buf), polygon_records(out)
+        self.assertEqual(after[:len(before)], before)
+        top = max(rec[2] for rec in before)
+        self.assertEqual(after[len(before):],
+                         [("PRIV DP North gate", "", top + 1, 0, 0, 0, [(x, y, 0) for x, y in OCTAGON]),
+                          ("PRIV DP South gate", "", top + 2, 0, 0, 0, [(x, y, 0) for x, y in south])])
+        ids = [rec[2] for rec in after]
+        self.assertEqual(len(ids), len(set(ids)))
+        # nothing else in the map moved: the other chunks are byte for byte the same
+        m, m2 = mapfile.MapFile(buf), mapfile.MapFile(out)
+        old = [(n, v, buf[d:e]) for n, v, d, e in m.chunks(m.body, len(buf)) if n != "PolygonTriggers"]
+        new = [(n, v, out[d:e]) for n, v, d, e in m2.chunks(m2.body, len(out)) if n != "PolygonTriggers"]
+        self.assertEqual(new, old)
+        self.assertEqual(list(m2.chunks(m2.body, len(out)))[-1][3], len(out))
+
+    def test_add_polygons_rejects_existing(self):
+        buf = self.orig[MAPS[0]]
+        with self.assertRaises(ValueError):
+            self.mw.add_polygons(buf, [("PlayerArea", OCTAGON)])
+        with self.assertRaises(ValueError):  # the second one would repeat the first
+            self.mw.add_polygons(buf, [("PRIV DP Gate", OCTAGON), ("PRIV DP Gate", OCTAGON)])
 
     def test_missing_name_added(self):
         buf = self.orig["maps\\GC_ChemGeneral\\GC_ChemGeneral.map"]

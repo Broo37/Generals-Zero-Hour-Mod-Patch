@@ -47,6 +47,7 @@ class WarnTests(unittest.TestCase):
             ("OBJECT_CREATE_RADAR_EVENT", ["PRIV Mark SW Scud", 3]),
             ("PLAY_SOUND_EFFECT", ["AirRaidSiren"]),
             ("SHOW_MILITARY_CAPTION", ["PRIV:SWScudBase", 8000]),
+            ("SET_MILLISECOND_TIMER", ["PRIV Caption Busy", 8.0]),
             ("SET_MILLISECOND_TIMER", ["PRIV SW Scud Launch", 30.0]),
             ("DISPLAY_COUNTDOWN_TIMER", ["PRIV SW Scud Launch", "PRIV:SWScudClock"]),
             ("SET_MILLISECOND_TIMER", ["PRIV SW Scud Give Up", 90.0]),
@@ -57,6 +58,15 @@ class WarnTests(unittest.TestCase):
         s = self.read([mapwrite.encode_script(self.m, "PRIV T", [("CONDITION_TRUE", [])], acts, oneshot=True,
                                               delay=0)])["PRIV T"]
         self.assertEqual(s.actions[0].params[3].coord, (500.0, 600.0, 31.25))
+
+    def test_warn_sets_busy(self):
+        # one timer for every strike: while it runs, a strike caption is on screen
+        self.assertEqual(self.w.BUSY, "PRIV Caption Busy")
+        for key, spot in (("SW Scud", self.w.Spot("base", (500.0, 600.0, 31.25), None)),
+                          ("PW 2", self.w.Spot("far", None, "Waypoint 6"))):
+            acts = self.w.warn_actions(key, spot, 300, [])
+            caption = [name for name, _ in acts].index("SHOW_MILITARY_CAPTION")
+            self.assertEqual(acts[caption + 1], ("SET_MILLISECOND_TIMER", [self.w.BUSY, 8.0]))
 
     def test_waypoint_spot_uses_create_at_waypoint(self):
         acts = self.w.warn_actions("PW 2", self.w.Spot("far", None, "Waypoint 6"), 300, [])
