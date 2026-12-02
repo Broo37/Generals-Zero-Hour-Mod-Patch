@@ -71,7 +71,8 @@ def build(chaos_gib, out_path):
     files[RING_TGA] = markers.ring_tga()
     files[SPOT_TGA] = markers.spot_tga()
     for name, additions in INI_MERGES:
-        files[name] = merge_map_ini(bigfile.read_file(chaos_gib, name), open(additions, "rb").read())
+        with open(additions, "rb") as f:
+            files[name] = merge_map_ini(bigfile.read_file(chaos_gib, name), f.read())
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     bigfile.write_big(out_path, files)
 

@@ -113,10 +113,16 @@ class BuildTests(unittest.TestCase):
 
     def test_maps_have_truce(self):
         for path in MAPS:
-            # the defense plan's loose scripts go in front of the truce's (they must fire before the map's captions)
-            names = [s.name for s in mapfile.iter_scripts(bigfile.read_file(self.out, path))
-                     if not s.name.startswith("PRIV DP")][:3]
-            self.assertEqual(names, ["PRIV Truce Start", "PRIV Truce Keep", "PRIV Truce End"], path)
+            names = [s.name for s in mapfile.iter_scripts(bigfile.read_file(self.out, path))]
+            if path == CHEM_MAP:
+                # the defense plan's loose scripts go in front (they must fire before the map's captions); only those
+                # leading ones are skipped, the truce block right behind them must stay contiguous
+                lead = 0
+                while names[lead].startswith("PRIV DP"):
+                    lead += 1
+                self.assertGreater(lead, 0)
+                names = names[lead:]
+            self.assertEqual(names[:3], ["PRIV Truce Start", "PRIV Truce Keep", "PRIV Truce End"], path)
 
     def test_inis(self):
         ini = bigfile.read_file(self.out, INI_NAME)
