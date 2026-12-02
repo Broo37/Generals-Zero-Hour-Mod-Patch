@@ -21,6 +21,7 @@ is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own file
 | **Chaos Tooltip Marks** | `+ STRONG vs.` / `- WEAK vs.` at the start of the Strong/Weak lines in button tooltips, so they stand out (the game draws tooltips in one color, so marks instead of colors). | [docs/tooltip-marks-install.md](docs/tooltip-marks-install.md) |
 | **Chaos Private Tweaks** | Generals Challenge missions only: money, a 20-minute truce, a superweapon rule, 30-second strike warnings with a red ring, weapon changes on Dr. Thrax and General Townes. | [docs/private-tweaks-install.md](docs/private-tweaks-install.md) |
 | **Chaos Avenger Reach** | Every Avenger (normal, Laser General's, Superweapon General's) shoots down missiles out to 180 instead of 100, and the circle under it is drawn to match. Every game mode, enemy AI Avengers included. | [docs/avenger-reach-install.md](docs/avenger-reach-install.md) |
+| **Chaos Zoom Out** | Test: the camera can rise to 450 instead of Chaos's 390, so about 1.3x more ground fits on screen. Every match opens at that height, and scrolling in works as before. | [docs/zoom-out-install.md](docs/zoom-out-install.md) |
 | Chaos Range Rings Test | Experiment: rings on the ground around buildable defenses at the edge of their reach. | [spike_range_rings.py](spike_range_rings.py) |
 | Overlord Fix (`OverlordFix.asi`) | Not a GenLauncher add-on: a small file for the game's `MSS` folder that fixes the Overlord tank/truck drawing crash (Avenger turret, Warhog pods...) in memory when the game starts, before GenTool loads. The exe file stays as it is, so it works with GenTool. Logs to `%TEMP%\OverlordFix.log`. Built by `build_overlord_asi.py`. | [docs/exe-patch-install.md](docs/exe-patch-install.md#overlord-fix-add-on-overlordfixasi) |
 | Engine Fix (`modded.exe`) | Not an add-on: GenLauncher's game exe with 37 bytes changed. The same Overlord fix plus 4 GB of memory. With GenTool (GenLauncher's default) a changed exe gives a black screen, so use the Overlord Fix above instead. Built by `build_exe_patch.py`. | [docs/exe-patch-install.md](docs/exe-patch-install.md) |
@@ -37,6 +38,7 @@ python -I build_cameo_names.py                    # Modern; add --style classic 
 python -I build_tooltip_marks.py
 python -I build_private.py
 python -I build_avenger_reach.py
+python -I build_zoom_out.py
 python -I build_overlord_asi.py
 ```
 
@@ -48,8 +50,8 @@ an old copy hides Chaos's changes. The builds and tests stop when Chaos changes 
 Copy the built `.gib` into `<game>\GLM\Shockwave Chaos Mod\Addons\<add-on name>\1\` and turn the add-on on in
 GenLauncher. Each add-on's doc has the exact steps and an in-game checklist.
 
-In multiplayer, everyone in the game needs the same Cameo Names, Private Tweaks and Avenger Reach add-ons (they
-change game files); Tooltip Marks changes only text.
+In multiplayer, everyone in the game needs the same Cameo Names, Private Tweaks, Avenger Reach and Zoom Out add-ons
+(they change game files); Tooltip Marks changes only text.
 
 ## Credits
 
