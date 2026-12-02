@@ -53,8 +53,8 @@ update, rebuild and reinstall, or the old copies hide Chaos's new buttons and te
 
 ## Numbers in build tooltips (2026-11-29)
 
-Every build button's tooltip (unit or building) gets one more line at the end, under the `- WEAK vs.` line, with
-that button's own numbers:
+Every build button's tooltip (unit or building) ends with that button's own numbers on two lines, under the
+`- WEAK vs.` line: the fight (HP, Range, Damage), then moving and building (Speed, Build time):
 
 ```
 Overlord Tank                                $2000
@@ -62,13 +62,22 @@ Super Heavy Tank.
 ...
 + STRONG vs. Vehicles, Structures
 - WEAK vs. Infantry, Aircraft
-HP 1100 · Range 175 · Speed 20 · Build 20s
+HP 1100 · Range 175 · Dmg 80 [70/s]
+Speed 20 · Build 20s
 ```
 
 - `HP`: the unit's maximum health. `Range`: the attack range of its first weapon that really attacks (a target
   designator or a healing tool does not count, so the Avenger shows its anti-air range, 290). `Speed`: its normal
   move speed. `Build`: build time in seconds (one decimal when not whole, `Build 7.5s`).
-- Base values only: no upgrades, veterancy or General's bonuses, no damage. A number Chaos does not give, or gives
+- `Dmg`: the damage of one shot of that same weapon, then [damage per second], counted in the game's 1/30 s steps
+  with clips and reloads (Overlord: 80 per shell, 2 shells then a 2 s reload, 70 per second). Jets show one shot
+  only (`Dmg 100`: they fly home to rearm). The aim some weapons take before firing is counted. The Avenger shows
+  its laser turret's gun (`Dmg 30 [75/s]`), not its anti-air aiming stand-in. No `Dmg` for suicide units, fake
+  instant-kill weapons (terrorists, bomb trucks, the Battle Dozer's crush) and Chaos's damage-1 placeholders.
+  Damage done by a shell's own explosion is not counted, so a few units read low. Splash damage and armor are not
+  counted: the STRONG / WEAK lines say what a unit is good
+  against. Design: `docs/superpowers/specs/2026-12-01-tooltip-damage-design.md`.
+- Base values only: no upgrades, veterancy or General's bonuses. A number Chaos does not give, or gives
   in a way that cannot be read, is left out, never guessed (buildings have no Speed, unarmed units no Range).
 - Each button gets its own numbers, also where Chaos's buttons share one text (the Air Force General's Airfield
   shows HP 2500, the normal Airfield HP 1500).
@@ -193,7 +202,7 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 20 | A shared picture stays plain: select an Advanced Humm-Vee (its big picture has no name) | Tell Claude if it shows a wrong name |
 | 21 | A captured tech building (Oil Derrick, Spy Satellite) shows only its name on its big picture, no sentence | Note the building |
 | 22 | A Sturmtiger dropped by the GLA General's Power, and the Ambassador inside an Anti-Air Car: their pictures stay plain | Tell Claude if a name shows |
-| 23 | Overlord's build tooltip ends with `HP 1100 · Range 175 · Speed 20 · Build 20s`, under its `- WEAK vs.` line | Our `Generals.str` isn't loaded: check the add-on is on |
+| 23 | Overlord's build tooltip ends with two lines, `HP 1100 · Range 175 · Dmg 80 [70/s]` and `Speed 20 · Build 20s`, under its `- WEAK vs.` line | Our `Generals.str` isn't loaded: check the add-on is on |
 | 24 | Air Force General's Airfield tooltip says `HP 2500` (the normal Airfield `HP 1500`) | Note the button |
 | 25 | Tooltips still show the `+ STRONG vs.` / `- WEAK vs.` marks; no tooltip shows `MISSING` | Note the button |
 | 26 | Badges: Ranger ground; Missile Defender both; Gun Battery air; Avenger air only; Overlord ground with outlined air | Note the button |
@@ -201,10 +210,17 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 28 | No badge on the Dozer, Ambulance or a power plant | Note the button |
 | 29 | Select an enemy unit: its big picture shows its badge | Note the unit |
 | 30 | A veteran unit's build button / queue picture: chevron top right, badge top left, both visible | Tell Claude if they overlap |
+| 31 | Damage: Hand of Nurgle `Dmg 150 [10/s]`, Raptor `Dmg 100` (no per second), Avenger `Dmg 30 [75/s]`; no `Dmg` on a Terrorist or the Dozer | Note the button |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
 ## Results
+
+- 2026-12-01: damage added to the build tooltips, numbers now on two lines (user's pick C, first line HP, Range,
+  Dmg; per second in brackets). After the final review (damage-1 placeholders left out, no `[0/s]`, the aim before
+  firing counted) rebuilt all three looks, 71,486,151 bytes each (sha256 Modern `3613B4D8...`, Classic
+  `8F8E1246...`, Tactical `EB48E411...`); 744 build tooltips, 408 with `Dmg`, 385 of them with per second.
+  368 tests pass. Old builds kept as `dist\backup\*.2026-12-01-before-damage.gib`. Awaiting install and check 31.
 
 - 2026-11-30: tooltip numbers and the can-hit badge checked in game (Tactical look): "tooltip and attack badge work
   wonderfully". Checks 23-30 passed.

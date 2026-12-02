@@ -857,42 +857,42 @@ class NumbersTests(unittest.TestCase):
     def setUpClass(cls):
         cls.chaos = _fake_units()
 
-    def line(self, obj):
-        return cn.numbers_line(self.chaos, obj)
+    def lines(self, obj):
+        return cn.numbers_lines(self.chaos, obj)
 
     def test_all_four_numbers(self):
-        self.assertEqual(self.line("Tank"), "HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 20s")   # SET_NORMAL's first
+        self.assertEqual(self.lines("Tank"), ["HP 1100 \xb7 Range 175", "Speed 20 \xb7 Build 20s"])   # SET_NORMAL's first
 
     def test_range_skips_a_weapon_that_does_no_harm(self):
         # Chaos's Avenger: its PRIMARY only marks targets, its SECONDARY anti-air stand-in has the range
-        self.assertEqual(self.line("Spotter"), "HP 300 \xb7 Range 290 \xb7 Build 10s")
+        self.assertEqual(self.lines("Spotter"), ["HP 300 \xb7 Range 290", "Build 10s"])
 
     def test_no_range_without_a_real_attack(self):
         for obj in ("Medic", "Truck", "Fake"):
-            self.assertNotIn("Range", self.line(obj), obj)
+            self.assertNotIn("Range", " ".join(self.lines(obj)), obj)
 
     def test_rider_vehicle_range_from_its_rider_set(self):
         self.assertEqual(cn.numbers(self.chaos, "Bike"), {"Range": "175"})
 
     def test_build_keeps_one_decimal(self):
-        self.assertEqual(self.line("TankB"), "HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 7.5s")
+        self.assertEqual(self.lines("TankB"), ["HP 1100 \xb7 Range 175", "Speed 20 \xb7 Build 7.5s"])
 
     def test_whole_numbers_round_half_up(self):
         self.assertEqual(cn.numbers(self.chaos, "Spearman"), {"Range": "38"})     # AttackRange 37.5
 
     def test_reskin_of_reskin(self):
-        self.assertEqual(self.line("TankD"), self.line("TankB"))
+        self.assertEqual(self.lines("TankD"), self.lines("TankB"))
 
     def test_stub_takes_numbers_its_variations_agree_on(self):
-        self.assertEqual(self.line("Stub"), "HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 12s")   # its own Build
-        self.assertEqual(self.line("MixStub"), "Build 12s")
-        self.assertEqual(self.line("GhostStub"), "")                                # a variation is missing
+        self.assertEqual(self.lines("Stub"), ["HP 1100 \xb7 Range 175", "Speed 20 \xb7 Build 12s"])   # its own Build
+        self.assertEqual(self.lines("MixStub"), ["Build 12s"])
+        self.assertEqual(self.lines("GhostStub"), [])                                # a variation is missing
 
     def test_unreadable_or_missing_numbers_left_out(self):
-        self.assertEqual(self.line("Odd"), "Build 30s")                             # MaxHealth = lots
-        self.assertEqual(self.line("LostLoco"), "Build 5s")                         # SET_NORMAL names no Locomotor
-        self.assertEqual(self.line("Plain"), "")
-        self.assertEqual(self.line("NoSuchObject"), "")
+        self.assertEqual(self.lines("Odd"), ["Build 30s"])                           # MaxHealth = lots
+        self.assertEqual(self.lines("LostLoco"), ["Build 5s"])                       # SET_NORMAL names no Locomotor
+        self.assertEqual(self.lines("Plain"), [])
+        self.assertEqual(self.lines("NoSuchObject"), [])
 
 
 FAKE_TIP_BUTTONS = """
@@ -928,6 +928,115 @@ End
 """
 
 
+DAMAGE_WEAPONS = {    # name: fields (2026-12-01 tooltip damage design)
+    "Cannon": "AttackRange = 150.0\nPrimaryDamage = 60.0\nDelayBetweenShots = 2000",
+    "Burst": "PrimaryDamage = 80.0\nDelayBetweenShots = 300\nClipSize = 2\nClipReloadTime = 2000",
+    "Rifle": "PrimaryDamage = 6.0\nDelayBetweenShots = 85\nClipSize = 4\nClipReloadTime = 700",
+    "Mg": "PrimaryDamage = 5.0\nDelayBetweenShots = 110",
+    "Fast": "PrimaryDamage = 30.0\nDelayBetweenShots = 100",
+    "Small": "PrimaryDamage = 2.5\nDelayBetweenShots = 1000",
+    "Spread": "PrimaryDamage = 10.0\nDelayBetweenShots = Min:100 Max:200",
+    "NoDelay": "PrimaryDamage = 12.0",
+    "Tick": "PrimaryDamage = 12.0\nDelayBetweenShots = 1",
+    "Commented": "PrimaryDamage = 60 ; x\nDelayBetweenShots = 2000",
+    "Jet": "PrimaryDamage = 100.0\nDelayBetweenShots = 75\nClipSize = 4\nClipReloadTime = 2000\n"
+           "AutoReloadsClip = RETURN_TO_BASE",
+    "Once": "PrimaryDamage = 40.0\nDelayBetweenShots = 500\nAutoReloadsClip = No",
+    "Blast": "PrimaryDamage = 300.0\nClipSize = 1",
+    "Kill": "PrimaryDamage = 20000.0\nDelayBetweenShots = 500",
+    # final review 2026-12-01: Chaos's damage-1 placeholders, a per second that rounds to 0, pre-attack delays
+    "One": "PrimaryDamage = 1.0\nDelayBetweenShots = 1000",
+    "Slow": "PrimaryDamage = 2.0\nClipSize = 1\nClipReloadTime = 200000",
+    "Aim": "PrimaryDamage = 60.0\nDelayBetweenShots = 1000\nPreAttackDelay = 1000",
+    "AimClip": "PrimaryDamage = 60.0\nDelayBetweenShots = 500\nClipSize = 3\nClipReloadTime = 1000\n"
+               "PreAttackDelay = 1000\nPreAttackType = PER_CLIP",
+    "AimAttack": "PrimaryDamage = 60.0\nDelayBetweenShots = 1000\nPreAttackDelay = 3000\nPreAttackType = PER_ATTACK",
+    "AimNoDelay": "PrimaryDamage = 50.0\nPreAttackDelay = 500",
+}
+
+
+def _armed(name, weapon, extra=""):
+    return (f"Object {name}\n  KindOf = VEHICLE SELECTABLE\n{extra}  WeaponSet\n    Conditions = None\n"
+            f"    Weapon = PRIMARY {weapon}\n  End\nEnd\n")
+
+
+def _turret(name):
+    return f"  Behavior = OverlordContain ModuleTag_Turret\n    Slots = 1\n    PayloadTemplateName = {name}\n  End\n"
+
+
+DAMAGE_INI = ("".join(f"Weapon {w}\n" + "".join(f"  {f}\n" for f in fs.split("\n")) + "End\n"
+                      for w, fs in DAMAGE_WEAPONS.items())
+              + "".join(_armed("U" + w, w) for w in DAMAGE_WEAPONS)
+              + _armed("CannonTurret", "Cannon") + _armed("FlakTurret", "Flak")
+              + _armed("Carrier", "Flak", _turret("CannonTurret")) + _armed("FlakCarrier", "Flak", _turret("FlakTurret"))
+              + _armed("LoopA", "Flak", _turret("LoopB")) + _armed("LoopB", "Flak", _turret("LoopA"))
+              + _armed("OneCarrier", "One", _turret("CannonTurret"))
+              + "Object DmgStub\n  KindOf = VEHICLE SELECTABLE\n  BuildVariations = UCannon UCommented\nEnd\n"
+              + "Object DmgMix\n  KindOf = VEHICLE SELECTABLE\n  BuildVariations = UCannon UBurst\nEnd\n"
+              + _armed("Full", "Cannon", "  BuildTime = 10\n  Locomotor = SET_NORMAL TankLoco\n"
+                                         "  Body = ActiveBody ModuleTag_Body\n    MaxHealth = 400.0\n  End\n"))
+
+
+class DamageTests(unittest.TestCase):
+    """The Dmg field: per shot and per second of the Range weapon (2026-12-01 tooltip damage design)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(DAMAGE_INI)
+
+    def dmg(self, obj):
+        return cn.damage(self.chaos, obj)
+
+    def test_per_shot_and_per_second(self):
+        for obj, want in (("UCannon", "60 [30/s]"), ("UBurst", "80 [70/s]"), ("URifle", "6 [24/s]"),
+                          ("UMg", "5 [38/s]"), ("USmall", "2.5 [3/s]"), ("UTick", "12 [360/s]")):
+            self.assertEqual(self.dmg(obj), want, obj)
+
+    def test_frames_like_the_engine(self):     # 100 ms is 3 frames in float32 (a double would give 4)
+        self.assertEqual(self.dmg("UFast"), "30 [300/s]")
+
+    def test_min_max_delay_uses_the_mean(self):  # 3 and 6 frames
+        self.assertEqual(self.dmg("USpread"), "10 [67/s]")
+
+    def test_comment_after_damage(self):
+        self.assertEqual(self.dmg("UCommented"), "60 [30/s]")
+
+    def test_per_shot_only(self):
+        for obj, want in (("UJet", "100"), ("UOnce", "40"), ("UBlast", "300"), ("UNoDelay", "12")):
+            self.assertEqual(self.dmg(obj), want, obj)
+
+    def test_left_out(self):
+        for obj in ("UKill", "Tank", "FlakCarrier", "LoopA", "Plain", "NoSuchObject"):
+            self.assertIsNone(self.dmg(obj), obj)
+
+    def test_stand_in_reads_the_turret(self):
+        self.assertEqual(self.dmg("Carrier"), "60 [30/s]")
+
+    def test_damage_one_is_a_placeholder(self):   # Chaos: "minimal damage becouse the officer cannot be killed"
+        self.assertIsNone(self.dmg("UOne"))
+        self.assertEqual(self.dmg("OneCarrier"), "60 [30/s]")
+
+    def test_never_zero_per_second(self):
+        self.assertEqual(self.dmg("USlow"), "2")
+
+    def test_pre_attack_delay(self):              # Weapon.cpp getPreAttackDelay: per shot unless PER_CLIP / PER_ATTACK
+        self.assertEqual(self.dmg("UAim"), "60 [30/s]")          # 30 + 30 frames a shot
+        self.assertEqual(self.dmg("UAimClip"), "60 [60/s]")      # 2 x 15 + 30 reload + 30 once a clip
+        self.assertEqual(self.dmg("UAimAttack"), "60 [60/s]")    # once per target: no effect on a long fight
+        self.assertEqual(self.dmg("UAimNoDelay"), "50 [94/s]")   # 1 + 15 frames: the aim gives it a time per shot
+
+    def test_numbers_order_and_stubs(self):
+        self.assertEqual(list(cn.numbers(self.chaos, "Full")), ["HP", "Range", "Dmg", "Speed", "Build"])
+        self.assertEqual(cn.numbers(self.chaos, "Full")["Dmg"], "60 [30/s]")
+        self.assertEqual(cn.numbers(self.chaos, "DmgStub").get("Dmg"), "60 [30/s]")
+        self.assertNotIn("Dmg", cn.numbers(self.chaos, "DmgMix"))
+
+    def test_two_lines_fight_then_move_and_build(self):    # user's pick C, first line HP - Range - Dmg
+        self.assertEqual(cn.numbers_lines(self.chaos, "Full"),
+                         ["HP 400 \xb7 Range 150 \xb7 Dmg 60 [30/s]", "Speed 20 \xb7 Build 10s"])
+        self.assertEqual(cn.numbers_lines(self.chaos, "UCannon"), ["Range 150 \xb7 Dmg 60 [30/s]"])
+
+
 class TooltipTextTests(unittest.TestCase):
     """Part 1: one Generals.str text per build button (approach C)."""
 
@@ -936,10 +1045,10 @@ class TooltipTextTests(unittest.TestCase):
         self.assertEqual(cn.str_entries(text), {"a:one": "First \\n line", "b:two": "Second"})
 
     def test_tip_text_indents_like_the_last_line(self):
-        self.assertEqual(cn.tip_text("Tank.\\n\\n + STRONG vs. X\\n - WEAK vs. Y", "HP 1"),
-                         "Tank.\\n\\n + STRONG vs. X\\n - WEAK vs. Y\\n HP 1")
-        self.assertEqual(cn.tip_text("Tank.\\nWeak vs. Y", "HP 1"), "Tank.\\nWeak vs. Y\\nHP 1")
-        self.assertEqual(cn.tip_text("Tank.", "HP 1"), "Tank.\\nHP 1")
+        self.assertEqual(cn.tip_text("Tank.\\n\\n + STRONG vs. X\\n - WEAK vs. Y", ["HP 1", "Speed 2"]),
+                         "Tank.\\n\\n + STRONG vs. X\\n - WEAK vs. Y\\n HP 1\\n Speed 2")
+        self.assertEqual(cn.tip_text("Tank.\\nWeak vs. Y", ["HP 1"]), "Tank.\\nWeak vs. Y\\nHP 1")
+        self.assertEqual(cn.tip_text("Tank.", ["HP 1", "Build 2s"]), "Tank.\\nHP 1\\nBuild 2s")
 
     def test_append_tips_in_the_files_own_format(self):
         lf = 'A:One\n"First"\nEND'                       # Chaos v49: LF, no final newline
@@ -961,9 +1070,9 @@ class TooltipTextTests(unittest.TestCase):
         marked = {"controlbar:tiptank": "Tank.\\n - WEAK vs. Y", "controlbar:tipplain": "Plain."}
         self.assertEqual(cn.tooltip_texts(chaos, entries, marked), {
             "Cmd_Tank": ("CCN_TIP:Cmd_Tank",
-                         "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 20s"),
+                         "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Range 175\\n Speed 20 \xb7 Build 20s"),
             "Cmd_TankB": ("CCN_TIP:Cmd_TankB",
-                          "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 7.5s")})
+                          "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Range 175\\n Speed 20 \xb7 Build 7.5s")})
 
 
 class CanHitTests(unittest.TestCase):
@@ -1015,13 +1124,23 @@ class ChaosUnitTests(unittest.TestCase):
         cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
 
     def test_numbers_on_chaos(self):
-        line = lambda obj: cn.numbers_line(self.chaos, obj)
-        self.assertEqual(line("ChinaTankOverlord"), "HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 20s")
-        self.assertEqual(line("AmericaTankAvenger"), "HP 300 \xb7 Range 290 \xb7 Speed 40 \xb7 Build 10s")
-        self.assertEqual(line("AmericaAirfield"), "HP 1500 \xb7 Build 30s")
-        self.assertEqual(line("AirF_AmericaAirfield"), "HP 2500 \xb7 Build 30s")   # shares the Airfield's text
-        self.assertEqual(line("AmericaVehicleMedic"), "HP 240 \xb7 Speed 60 \xb7 Build 10s")
-        self.assertEqual(line("ChinaGunBattery"), "HP 3000 \xb7 Range 420 \xb7 Build 30s")
+        lines = lambda obj: cn.numbers_lines(self.chaos, obj)
+        line = lambda obj: " ".join(lines(obj))
+        self.assertEqual(lines("ChinaTankOverlord"), ["HP 1100 \xb7 Range 175 \xb7 Dmg 80 [70/s]", "Speed 20 \xb7 Build 20s"])
+        self.assertEqual(lines("AmericaTankAvenger"),                              # Dmg from its laser turret
+                         ["HP 300 \xb7 Range 290 \xb7 Dmg 30 [75/s]", "Speed 40 \xb7 Build 10s"])
+        self.assertEqual(lines("AmericaAirfield"), ["HP 1500", "Build 30s"])
+        self.assertEqual(lines("AirF_AmericaAirfield"), ["HP 2500", "Build 30s"])   # shares the Airfield's text
+        self.assertEqual(lines("AmericaVehicleMedic"), ["HP 240", "Speed 60 \xb7 Build 10s"])
+        self.assertEqual(lines("ChinaGunBattery"), ["HP 3000 \xb7 Range 420 \xb7 Dmg 115 [54/s]", "Build 30s"])
+        for obj, dmg in (("AmericaTankCrusader", "Dmg 60 [30/s]"), ("ChinaTankGattling", "Dmg 15 [38/s]"),
+                         ("AmericaInfantryRanger", "Dmg 6 [24/s]"), ("GLAInfantryRebel", "Dmg 5 [38/s]"),
+                         ("Chem_GLAVehicleHandOfNurgle", "Dmg 150 [10/s]"),
+                         ("AmericaVehicleTomahawk", "Dmg 150 [22/s]"),     # with its aim before firing
+                         ("AmericaJetRaptor", "Dmg 100")):                    # a jet flies home to rearm: per shot
+            self.assertTrue(lines(obj)[0].endswith(" " + dmg), (obj, lines(obj)))
+        for obj in ("GLAInfantryTerrorist", "AmericaVehicleBattleDozer"):          # suicide / crush stand-ins
+            self.assertNotIn("Dmg", line(obj), obj)
         for obj in ("AmericaVehicleCommandTruck", "FakeGLACommandCenter", "ChinaVehicleSupplyTruck",
                     "Armor_AmericaVehicleSupplyTruck"):                            # the last: only a car-bomb set
             self.assertNotIn("Range", line(obj), obj)
@@ -1482,24 +1601,27 @@ class CameoBuildTests(unittest.TestCase):
                 self.assertIn(label.lower(), self.tips, button)
 
     def test_tooltip_numbers_are_the_buttons_own(self):
-        tip = lambda b: self.tips[self.descript[b].lower()].rsplit("\\n", 1)[1].strip()
-        self.assertEqual(tip("Command_ConstructAmericaAirfield"), "HP 1500 \xb7 Build 30s")
-        self.assertEqual(tip("AirF_Command_ConstructAmericaAirfield"), "HP 2500 \xb7 Build 30s")
-        self.assertEqual(tip("Command_ConstructChinaTankOverlord"), "HP 1100 \xb7 Range 175 \xb7 Speed 20 \xb7 Build 20s")
-        self.assertEqual(tip("Command_ConstructAmericaVehicleAvenger"), "HP 300 \xb7 Range 290 \xb7 Speed 40 \xb7 Build 10s")
+        tip = lambda b: [x.strip() for x in self.tips[self.descript[b].lower()].split("\\n")[-2:]]   # last 2 lines
+        self.assertEqual(tip("Command_ConstructAmericaAirfield"), ["HP 1500", "Build 30s"])
+        self.assertEqual(tip("AirF_Command_ConstructAmericaAirfield"), ["HP 2500", "Build 30s"])
+        self.assertEqual(tip("Command_ConstructChinaTankOverlord"),
+                         ["HP 1100 \xb7 Range 175 \xb7 Dmg 80 [70/s]", "Speed 20 \xb7 Build 20s"])
+        self.assertEqual(tip("Command_ConstructAmericaVehicleAvenger"),
+                         ["HP 300 \xb7 Range 290 \xb7 Dmg 30 [75/s]", "Speed 40 \xb7 Build 10s"])
 
     def test_marks_kept_entries_only_appended(self):
         from tools import tooltip_marks as tm
         marked = tm.build_files(bigfile.read_file(tm.source_archive(CHAOS_DIR), tm.STR_NAME))[0][tm.STR_NAME]
         self.assertTrue(self.str_bytes.startswith(marked))
-        # each CCN_TIP text is the marked text of the button's Chaos label (marks included) plus the numbers line
+        # each CCN_TIP text is the marked text of the button's Chaos label (marks included) plus 1 or 2 numbers lines
         texts = cn.str_entries(marked.decode("latin-1"))
         chaos_label = {b["name"]: dict(fields(b["lines"])).get("DescriptLabel")
                        for b in cn.parse_ini([self.chaos.decode("latin-1")])["CommandButton"].values()}
         tipped = [b for b, label in self.descript.items() if label and label.startswith(cn.TIP_PREFIX)]
         for button in tipped:
-            self.assertEqual(self.tips[self.descript[button].lower()].rsplit("\\n", 1)[0],
-                             texts[chaos_label[button].lower()], button)
+            text, tip = texts[chaos_label[button].lower()], self.tips[self.descript[button].lower()]
+            self.assertTrue(tip.startswith(text + "\\n"), button)
+            self.assertIn(tip[len(text):].count("\\n"), (1, 2), button)
         # pinned from the first build (Chaos v49, 2026-11-29): build tooltips that carry a STRONG mark
         self.assertEqual(sum(1 for b in tipped if tm.STRONG in self.tips[self.descript[b].lower()]), 488)
 

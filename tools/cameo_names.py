@@ -18,6 +18,7 @@ import io
 import math
 import os
 import re
+import struct
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -740,22 +741,98 @@ def _normal_locomotor(lines):
     return None
 
 
-def _unit_numbers(chaos, obj):
-    """{field: float} of HP, Range and Speed that can be read for one (non-stub) object."""
-    out = {"HP": _number(_first(chaos.ini["Object"], obj, "MaxHealth"))}
+def _attack_weapon(chaos, obj):
+    """The first weapon of the set the object is built with that is a real attack (the Range and Dmg weapon)."""
     s = now_set(chaos, obj)
-    weapon = next((s.weapons[k] for k in SLOTS if s and k in s.weapons and any(hits(chaos, s.weapons[k]))), None)
+    return next((s.weapons[k] for k in SLOTS if s and k in s.weapons and any(hits(chaos, s.weapons[k]))), None)
+
+
+LOGIC_FPS = 30                 # game logic frames per second (GameCommon.h LOGICFRAMES_PER_SECOND)
+KILL_DAMAGE = 10000.0          # suicide and instant-kill stand-ins (terrorists, bomb trucks): no Dmg shown
+PLACEHOLDER_DAMAGE = 1.0       # Chaos's stand-ins: 0.0001 aiming dummies and damage-1 placeholders (final review)
+
+
+def _f32(x):
+    return struct.unpack("<f", struct.pack("<f", x))[0]
+
+
+_MSEC_TO_FRAMES = _f32(LOGIC_FPS / 1000)
+
+
+def _frames(ms):
+    """A duration in whole logic frames, rounded up in float32 as the engine reads every weapon time
+    (INI.cpp parseDurationUnsignedInt, Weapon.cpp parseShotDelay): 100 ms is 3 frames, 85 ms is 3."""
+    return math.ceil(_f32(_f32(ms) * _MSEC_TO_FRAMES))
+
+
+def _turret(chaos, obj):
+    """The built-in turret's object name (a contain's PayloadTemplateName, Chaos's Avenger laser turret), or None."""
+    return next((f["PayloadTemplateName"].split()[0] for _m, f in contains(chaos, obj)
+                 if (f.get("PayloadTemplateName") or "").split()), None)
+
+
+def damage(chaos, obj):
+    """The Dmg field of one (non-stub) object: "<per shot> [<per second>/s]", "<per shot>" when the weapon does not
+    reload on its own (jets fly home to rearm) or Chaos gives it no time per shot, or None. The weapon is the Range
+    weapon; a stand-in of PLACEHOLDER_DAMAGE or less (the Avenger's anti-air dummy, Chaos's damage-1 placeholders) is
+    replaced by the built-in turret's weapon, one level only. Damage of KILL_DAMAGE or more is a suicide or
+    instant-kill stand-in: None. Per second counts the aim before firing (PreAttackDelay) and is left out when it
+    rounds to 0. Base values only: no splash, armor, bonuses, veterancy or spin-up (2026-12-01 tooltip damage
+    design)."""
+    W = chaos.ini["Weapon"]
+    weapon = _attack_weapon(chaos, obj)
+    if not weapon:
+        return None
+    dmg = _number(_first(W, weapon, "PrimaryDamage")) or 0.0
+    if dmg <= PLACEHOLDER_DAMAGE:
+        turret = _turret(chaos, obj)
+        weapon = _attack_weapon(chaos, turret) if turret else None
+        dmg = (_number(_first(W, weapon, "PrimaryDamage")) or 0.0) if weapon else 0.0
+        if dmg <= PLACEHOLDER_DAMAGE:
+            return None
+    if dmg >= KILL_DAMAGE:
+        return None
+    shot = str(int(dmg + 0.5)) if dmg >= 10 or dmg == int(dmg) else f"{dmg:.1f}"
+    delay = _first(W, weapon, "DelayBetweenShots") or ""
+    pair = {k.lower(): float(v) for k, v in re.findall(r"(?i)\b(min|max)\s*:\s*(\d+(?:\.\d+)?)", delay)}
+    if "min" in pair and "max" in pair:
+        delay_ms, step = (pair["min"] + pair["max"]) / 2, (_frames(pair["min"]) + _frames(pair["max"])) / 2
+    else:
+        delay_ms = _number(delay) or 0.0
+        step = _frames(delay_ms)
+    clip = int(_number(_first(W, weapon, "ClipSize")) or 0)
+    reload_ms = _number(_first(W, weapon, "ClipReloadTime")) or 0.0
+    auto = (_first(W, weapon, "AutoReloadsClip") or "Yes").split()[0].upper()
+    # the aim before firing (Weapon.cpp getPreAttackDelay): before every shot by default, once a clip for PER_CLIP
+    # (every shot when there is no clip), once a target for PER_ATTACK (no effect on a long fight)
+    aim_ms = _number(_first(W, weapon, "PreAttackDelay")) or 0.0
+    aim_type = (_first(W, weapon, "PreAttackType") or "PER_SHOT").split()[0].upper()
+    aims = 0 if aim_type == "PER_ATTACK" or aim_ms <= 0 else 1 if aim_type == "PER_CLIP" and clip > 0 else max(1, clip)
+    own_cycle = (delay_ms if clip <= 0 else (clip - 1) * delay_ms + reload_ms) + aims * aim_ms
+    if auto in ("NO", "RETURN_TO_BASE") or own_cycle <= 0:
+        return shot
+    step = max(1, step)                                   # the engine fires at most once per frame
+    cycle = (step if clip <= 0 else (clip - 1) * step + max(1, _frames(reload_ms))) + aims * _frames(aim_ms)
+    per_second = int(dmg * max(1, clip) * LOGIC_FPS / cycle + 0.5)
+    return f"{shot} [{per_second}/s]" if per_second else shot     # never "[0/s]"
+
+
+def _unit_numbers(chaos, obj):
+    """{field: value} of HP, Range, Dmg and Speed that can be read for one (non-stub) object (Dmg already text)."""
+    out = {"HP": _number(_first(chaos.ini["Object"], obj, "MaxHealth"))}
+    weapon = _attack_weapon(chaos, obj)
     out["Range"] = _number(_first(chaos.ini["Weapon"], weapon, "AttackRange")) if weapon else None
+    out["Dmg"] = damage(chaos, obj)
     loco = _own_or_parent(chaos, obj, _normal_locomotor)
     out["Speed"] = _number(_first(chaos.ini["Locomotor"], loco, "Speed")) if loco else None
     return out
 
 
 def numbers(chaos, obj):
-    """{"HP", "Range", "Speed", "Build": formatted value} of what can be read for a build button's object, in that
-    order; a value that cannot be read is left out. Range is the attack range of the first weapon of the set the
-    object is built with that is a real attack. A build stub (BuildVariations) keeps its own Build and takes HP,
-    Range and Speed only where every variation gives the same value."""
+    """{"HP", "Range", "Dmg", "Speed", "Build": formatted value} of what can be read for a build button's object, in
+    that order; a value that cannot be read is left out. Range is the attack range of the first weapon of the set the
+    object is built with that is a real attack; Dmg see damage(). A build stub (BuildVariations) keeps its own Build
+    and takes HP, Range, Dmg and Speed only where every variation gives the same value."""
     OB = chaos.ini["Object"]
     if (obj or "").lower() not in OB:
         return {}
@@ -767,20 +844,28 @@ def numbers(chaos, obj):
         got = _unit_numbers(chaos, obj)
     got["Build"] = _number(_first(OB, obj, "BuildTime"))
     out = {}
-    for k in ("HP", "Range", "Speed", "Build"):
+    for k in ("HP", "Range", "Dmg", "Speed", "Build"):
         x = got[k]
         if x is None:
             continue
         if k == "Build":
             out[k] = f"{x:.0f}s" if x == int(x) else f"{x:.1f}s"
+        elif k == "Dmg":
+            out[k] = x
         else:
             out[k] = str(int(x + 0.5))
     return out
 
 
-def numbers_line(chaos, obj):
-    """The numbers joined by DOT ("HP 1100 . Range 175 . Speed 20 . Build 20s"), or "" when nothing can be read."""
-    return DOT.join(f"{k} {v}" for k, v in numbers(chaos, obj).items())
+NUMBER_LINES = (("HP", "Range", "Dmg"), ("Speed", "Build"))   # the fight, then moving and building (user's pick C)
+
+
+def numbers_lines(chaos, obj):
+    """The numbers as up to two lines joined by DOT: ["HP 1100 . Range 175 . Dmg 80 [70/s]", "Speed 20 . Build 20s"];
+    a line with nothing to show is left out, [] when nothing can be read."""
+    got = numbers(chaos, obj)
+    lines = [DOT.join(f"{k} {got[k]}" for k in keys if k in got) for keys in NUMBER_LINES]
+    return [line for line in lines if line]
 
 
 _LEVEL = {"off": 0, "later": 1, "now": 2}
@@ -847,10 +932,12 @@ def can_hit(chaos, obj, depth=2):
 TIP_PREFIX = "CCN_TIP:"        # our Generals.str labels: one tooltip text per build button
 
 
-def tip_text(text, line):
-    """A tooltip text with the numbers line under it, indented like the text's last line (Chaos's " - WEAK vs.")."""
+def tip_text(text, lines):
+    """A tooltip text with the numbers lines under it, each indented like the text's last line (Chaos's
+    " - WEAK vs.")."""
     last = text.rsplit("\\n", 1)[-1]
-    return text + "\\n" + last[:len(last) - len(last.lstrip(" "))] + line
+    indent = last[:len(last) - len(last.lstrip(" "))]
+    return text + "".join("\\n" + indent + line for line in lines)
 
 
 def append_tips(text, tips):
@@ -875,9 +962,9 @@ def tooltip_texts(chaos, entries, marked):
         label = d.get("DescriptLabel", "")
         if d.get("Command") not in BUILD or not d.get("Object") or label.lower() not in marked:
             continue
-        line = numbers_line(chaos, d["Object"])
-        if line:
-            out[e.button] = (TIP_PREFIX + e.button, tip_text(marked[label.lower()], line))
+        lines = numbers_lines(chaos, d["Object"])
+        if lines:
+            out[e.button] = (TIP_PREFIX + e.button, tip_text(marked[label.lower()], lines))
     return out
 
 
