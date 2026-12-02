@@ -16,6 +16,8 @@ RING_COLOR = (255, 40, 40, 235)
 TEX = 512
 EDGE = 250 / 256  # outer edge of the ring as a share of the half size (the spike's value)
 RING_WIDTH = 9  # pixels at 512
+GATE_TEXTURE = "PRIV_GateRing"  # the defense plan's ring: a gate with open tasks
+GATE_COLOR = (70, 230, 110, 150)
 
 STRIKE_NAMES = {
     # superweapons
@@ -64,16 +66,26 @@ STRIKE_NAMES = {
 }
 
 
-def ring_tga():
-    """The red ring picture as a 512x512 RGBA TGA (drawn 4x larger and scaled down for smooth edges)."""
+def _ring_tga(color):
+    """A ring picture as a 512x512 RGBA TGA (drawn 4x larger and scaled down for smooth edges)."""
     ss = 4
     size = TEX * ss
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     c, r = size / 2, size / 2 * EDGE
-    ImageDraw.Draw(img).ellipse((c - r, c - r, c + r, c + r), outline=RING_COLOR, width=RING_WIDTH * ss)
+    ImageDraw.Draw(img).ellipse((c - r, c - r, c + r, c + r), outline=color, width=RING_WIDTH * ss)
     buf = io.BytesIO()
     img.resize((TEX, TEX), Image.LANCZOS).save(buf, format="TGA")
     return buf.getvalue()
+
+
+def ring_tga():
+    """The red strike ring picture."""
+    return _ring_tga(RING_COLOR)
+
+
+def gate_tga():
+    """The green gate ring picture."""
+    return _ring_tga(GATE_COLOR)
 
 
 def marker_type(diameter):
@@ -124,8 +136,9 @@ SPOT_TEXTURE = "PRIV_StrikeSpot"
 SPOT_DIAMETER = 150
 SPOT_COLOR = (255, 190, 40, 220)
 
+# a marker without smoke: the strike spot and the gate rings
 _SPOT = """Object {name}
-  ; Chaos Private Tweaks strike warning: amber mark on a spot where warned strikes land
+  ; Chaos Private Tweaks {note}
   Draw = W3DModelDraw ModuleTag_01
     OkToChangeModelColor = Yes
     ConditionState = NONE
@@ -150,7 +163,8 @@ End
 
 
 def spot_ini():
-    return _SPOT.format(name=SPOT_TYPE, diameter=SPOT_DIAMETER, texture=SPOT_TEXTURE)
+    return _SPOT.format(name=SPOT_TYPE, note="strike warning: amber mark on a spot where warned strikes land",
+                        diameter=SPOT_DIAMETER, texture=SPOT_TEXTURE)
 
 
 def spot_tga():
@@ -167,6 +181,17 @@ def spot_tga():
     buf = io.BytesIO()
     img.resize((TEX, TEX), Image.LANCZOS).save(buf, format="TGA")
     return buf.getvalue()
+
+
+def gate_type(diameter):
+    return f"PRIVGateRing{diameter}"
+
+
+def gate_ini(diameters):
+    """The INI text defining one green gate ring object per diameter."""
+    return "\n".join(_SPOT.format(name=gate_type(d), note=f"defense plan: green ring of {d} at a gate with open tasks",
+                                  diameter=d, texture=GATE_TEXTURE)
+                     for d in sorted(set(diameters)))
 
 
 def _slug(key):

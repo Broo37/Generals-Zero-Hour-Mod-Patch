@@ -2,6 +2,7 @@
 
 A strike has a key (e.g. "SW Scud", "PW 3"). Its warning spawns a named neutral marker (the red ring) at the target,
 pings the radar, sounds the siren, shows a caption and a 30 s clock, and switches on the fire scripts and Cancel.
+While the caption is on screen the shared BUSY timer runs, so other captions can wait for it.
 Fire: once the 30 s are up, one fire script per source fires the power at the marker, ends the warning and starts the
 Clear timer. Clear deletes the marker after the strike has landed. Cancel ends a warning nothing could fire within
 90 s. The caller writes the warn scripts' conditions and whatever else they do (counters, turns).
@@ -18,6 +19,7 @@ LEAD = 30.0  # seconds from warning to launch
 GIVE_UP = 90.0  # seconds after the warning that Cancel ends a strike nothing fired
 RADAR_UNDER_ATTACK = 3  # RadarEventType RADAR_EVENT_UNDER_ATTACK
 CAPTION_MS = 8000
+BUSY = "PRIV Caption Busy"  # one timer shared by every strike, running as long as its caption shows
 SIREN = "AirRaidSiren"
 GE, EQ = 3, 2
 
@@ -37,7 +39,8 @@ def fire_name(key, variant, j):
 
 
 def warn_actions(key, spot, diameter, fire_names):
-    """What a warning does: ring, ping, siren, caption, 30 s clock, give-up timer, fire scripts and Cancel on."""
+    """What a warning does: ring, ping, siren, caption (and BUSY), 30 s clock, give-up timer, fire scripts and
+    Cancel on."""
     n = names(key)
     if spot.waypoint:
         spawn = ("CREATE_NAMED_ON_TEAM_AT_WAYPOINT", [n["marker"], markers.marker_type(diameter), NEUTRAL_TEAM,
@@ -49,6 +52,7 @@ def warn_actions(key, spot, diameter, fire_names):
             ("OBJECT_CREATE_RADAR_EVENT", [n["marker"], RADAR_UNDER_ATTACK]),
             ("PLAY_SOUND_EFFECT", [SIREN]),
             ("SHOW_MILITARY_CAPTION", [markers.caption_label(key, spot.kind), CAPTION_MS]),
+            ("SET_MILLISECOND_TIMER", [BUSY, CAPTION_MS / 1000]),
             ("SET_MILLISECOND_TIMER", [n["launch"], LEAD]),
             ("DISPLAY_COUNTDOWN_TIMER", [n["launch"], markers.clock_label(key)]),
             ("SET_MILLISECOND_TIMER", [n["give_up"], GIVE_UP])] + \
