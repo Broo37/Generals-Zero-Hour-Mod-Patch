@@ -172,9 +172,9 @@ Code: `tools/defense_data.py` (the plan: `PLANS`), `tools/defense_generals.py` (
   ```
 
   The number counts down as you build. A building counts **from the moment your dozer starts it**. If you cancel it,
-  the number goes back up. Only buildings **inside the gate's green ring** count: a building standing anywhere inside
-  the ring, even right on its inner edge, is counted. The counting area is a 16-sided shape that reaches a little
-  past the drawn ring.
+  the number goes back up. Build **inside the gate's green ring**: a building standing anywhere inside the ring, even
+  right on its inner edge, is counted. The counting area is a 16-sided shape that reaches a little past the drawn
+  ring, so a building just outside it may count too; one far from the ring does not.
 - **Green ring:** a faint green ring on the ground at each gate that still has open tasks. Build inside it. It goes away
   when the gate's last task is done.
 - **A task is done:** its corner line goes away, a caption "Done: North gate, 6 x Stinger Site" shows, the Objectives
