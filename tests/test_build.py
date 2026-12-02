@@ -6,6 +6,7 @@ import unittest
 
 from tests.paths import CHAOS_GIB, HAVE_CHAOS, INI_NAME, MAP_NAME
 from tools import bigfile, mapfile
+from tools.defense_scripts import counters_used
 from tools.patch_money import MAPS, PatchMismatch
 
 TOWNES_INI = "maps\\GC_LaserGeneral\\map.ini"
@@ -13,6 +14,8 @@ TAO_INI = "maps\\GC_NukeGeneral\\map.ini"
 MARKER_INI = "Data\\INI\\Object\\PRIVStrikeMarkers.ini"
 RING_TGA = "Art\\Textures\\PRIV_StrikeRing.tga"
 SPOT_TGA = "Art\\Textures\\PRIV_StrikeSpot.tga"
+GATE_TGA = "Art\\Textures\\PRIV_GateRing.tga"
+CHEM_MAP = "maps\\GC_ChemGeneral\\GC_ChemGeneral.map"
 
 
 def map_str(path):
@@ -37,7 +40,9 @@ class BuildTests(unittest.TestCase):
         names = sorted(e[0] for e in bigfile.read_entries(self.out))
         tao = [TAO_INI] if self.bp.TAO_RANGE else []  # Tao's siege-range change can be switched off
         strs = [map_str(p) for p in MAPS]
-        self.assertEqual(names, sorted(list(MAPS) + [INI_NAME, TOWNES_INI] + tao + strs + [MARKER_INI, RING_TGA, SPOT_TGA]))
+        gate = [GATE_TGA] if self.bp.DEFENSE_PLAN else []
+        self.assertEqual(names, sorted(list(MAPS) + [INI_NAME, TOWNES_INI] + tao + strs
+                                       + [MARKER_INI, RING_TGA, SPOT_TGA] + gate))
 
     def test_maps_are_patched(self):
         for path in MAPS:
@@ -64,7 +69,7 @@ class BuildTests(unittest.TestCase):
                     for a in s.actions:
                         if a.name == "SHOW_MILITARY_CAPTION":
                             used.add(a.params[0].str_value)
-                        elif a.name == "DISPLAY_COUNTDOWN_TIMER":
+                        elif a.name in ("DISPLAY_COUNTDOWN_TIMER", "DISPLAY_COUNTER"):
                             used.add(a.params[1].str_value)
                 used = {u for u in used if u.startswith("PRIV:")}
                 self.assertTrue(used)
@@ -78,14 +83,23 @@ class BuildTests(unittest.TestCase):
             spawned = {a.params[1].str_value for s in mapfile.iter_scripts(bigfile.read_file(self.out, path))
                        for a in s.actions if a.name in ("UNIT_SPAWN_NAMED_LOCATION_ORIENTATION",
                                                         "CREATE_NAMED_ON_TEAM_AT_WAYPOINT")
-                       and a.params[0].str_value.startswith(("PRIV Mark ", "PRIV Spot "))}
+                       and a.params[0].str_value.startswith(("PRIV Mark ", "PRIV Spot ", "PRIV DP Ring "))}
             with self.subTest(map=path):
                 self.assertTrue(spawned)
                 self.assertEqual(spawned - defined, set())
 
+    def test_gate_types_exist(self):
+        ini = bigfile.read_file(self.out, MARKER_INI).decode("ascii")
+        defined = set(re.findall(r"^Object (\S+)$", ini, re.M))
+        rings = {a.params[1].str_value for s in mapfile.iter_scripts(bigfile.read_file(self.out, CHEM_MAP))
+                 for a in s.actions if a.name == "UNIT_SPAWN_NAMED_LOCATION_ORIENTATION"
+                 and a.params[0].str_value.startswith("PRIV DP Ring ")}
+        self.assertTrue(rings)
+        self.assertEqual(rings - defined, set())
+
     def test_ring_texture_shipped(self):
         from PIL import Image
-        for name in (RING_TGA, SPOT_TGA):
+        for name in (RING_TGA, SPOT_TGA, GATE_TGA):
             img = Image.open(io.BytesIO(bigfile.read_file(self.out, name)))
             self.assertEqual((img.size, img.mode), ((512, 512), "RGBA"), name)
         ini = bigfile.read_file(self.out, MARKER_INI).decode("ascii")
@@ -99,7 +113,9 @@ class BuildTests(unittest.TestCase):
 
     def test_maps_have_truce(self):
         for path in MAPS:
-            names = [s.name for s in mapfile.iter_scripts(bigfile.read_file(self.out, path))[:3]]
+            # the defense plan's loose scripts go in front of the truce's (they must fire before the map's captions)
+            names = [s.name for s in mapfile.iter_scripts(bigfile.read_file(self.out, path))
+                     if not s.name.startswith("PRIV DP")][:3]
             self.assertEqual(names, ["PRIV Truce Start", "PRIV Truce Keep", "PRIV Truce End"], path)
 
     def test_inis(self):
@@ -119,6 +135,34 @@ class BuildTests(unittest.TestCase):
 
     def test_default_output_name(self):
         self.assertEqual(os.path.basename(self.bp.DEFAULT_OUT), "!!!ChaosPrivateTweaks.gib")
+
+    def test_counter_budget(self):
+        for path in MAPS:
+            with self.subTest(map=path):
+                self.assertLess(len(counters_used(bigfile.read_file(self.out, path))), 256)
+
+    def test_defense_on_chem(self):
+        for path in MAPS:
+            names = [s.name for s in mapfile.iter_scripts(bigfile.read_file(self.out, path))]
+            with self.subTest(map=path):
+                if path == CHEM_MAP:
+                    self.assertIn("PRIV DP Start", names)
+                    self.assertEqual(len([n for n in names if n.startswith("PRIV DP Find ")]), 36)  # 12 x 3
+                else:
+                    self.assertEqual([n for n in names if n.startswith("PRIV DP")], [])
+
+    def test_switch_off(self):
+        out = os.path.join(self.tmp.name, "off.gib")
+        self.bp.DEFENSE_PLAN = False
+        try:
+            self.bp.build(CHAOS_GIB, out)
+        finally:
+            self.bp.DEFENSE_PLAN = True
+        self.assertNotIn(GATE_TGA, {e[0] for e in bigfile.read_entries(out)})
+        names = [s.name for s in mapfile.iter_scripts(bigfile.read_file(out, CHEM_MAP))]
+        self.assertEqual([n for n in names if n.startswith("PRIV DP")], [])
+        self.assertNotIn("PRIV:DP_", bigfile.read_file(out, map_str(CHEM_MAP)).decode("ascii"))
+        self.assertNotIn("PRIVGateRing", bigfile.read_file(out, MARKER_INI).decode("ascii"))
 
     def test_mismatch_writes_nothing(self):
         out = os.path.join(self.tmp.name, "second.gib")
