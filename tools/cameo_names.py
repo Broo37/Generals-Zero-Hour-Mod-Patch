@@ -397,6 +397,35 @@ def patch_buttons(ini, images, field="ButtonImage"):
     return "".join(lines).encode("latin-1")
 
 
+def add_field(ini, values, field):
+    """Chaos's CommandButton.ini bytes with a "  <field> = <value>" line added right before the End of each button in
+    {button: value}, in that End line's own line end, or the line before's when End ends the file without one
+    (2026-12-02: Chaos's Summon the Balrog, the file's last button, has no DescriptLabel); every other byte unchanged.
+    KeyError if a button is missing or already has such a line."""
+    has_field = re.compile(r"^\s*" + re.escape(field) + r"\s*=")
+    out, done, current, present = [], collections.Counter(), None, False
+    for raw in ini.decode("latin-1").splitlines(keepends=True):
+        body = raw.rstrip("\r\n")
+        code = _strip(body)
+        m = _HEADER_LINE.match(code)
+        if m:
+            current, present = (m.group(1) if m.group(1) in values else None), False
+        elif current and code.strip().lower() == "end":
+            if present:
+                raise KeyError(f"{current} already has a {field} line")
+            eol = raw[len(body):] or (out[-1][len(out[-1].rstrip("\r\n")):] if out else "") or "\r\n"
+            out.append(f"  {field} = {values[current]}" + eol)
+            done[current] += 1
+            current = None
+        elif current and has_field.match(code):
+            present = True
+        out.append(raw)
+    missing = sorted(set(values) - set(done))
+    if missing:
+        raise KeyError(f"buttons not found: {missing[:5]}")
+    return "".join(out).encode("latin-1")
+
+
 # ---------------------------------------------------------------- reading Chaos
 
 def _fields(lines):
@@ -1050,24 +1079,32 @@ def _dmg_text(chaos, weapon, dmg):
 
 
 def _unit_numbers(chaos, obj):
-    """{field: value} of HP, Speed, each target's Range and Dmg and who is Inside (NUMBER_KEYS) for one (non-stub)
-    object; None where it cannot be read (Dmg and Inside already text)."""
+    """{field: value} of HP, Speed, Power, each target's Range and Dmg and who is Inside (NUMBER_KEYS) for one
+    (non-stub) object; None where it cannot be read or Power is 0 (Dmg and Inside already text)."""
     out = {"HP": _number(_first(chaos.ini["Object"], obj, "MaxHealth"))}
     loco = _own_or_parent(chaos, obj, _normal_locomotor)
     out["Speed"] = _number(_first(chaos.ini["Locomotor"], loco, "Speed")) if loco else None
+    out["Power"] = _number(_first(chaos.ini["Object"], obj, "EnergyProduction")) or None   # units count too
     for label, t in TARGETS:
         out[label + " Range"], out[label + " Dmg"] = _target(chaos, obj, t)
     out["Inside"] = _inside_text(chaos, obj)
     return out
 
 
-TOP_LINE = ("HP", "Speed", "Build")       # the unit, then one line per target (user's pick B, 2026-12-02)
+TOP_LINE = ("HP", "Speed", "Power", "Build")   # the unit, then one line per target (user's pick B, 2026-12-02);
+                                               # Power signed, everywhere it is not 0 (user, 2026-12-02)
 NUMBER_KEYS = TOP_LINE + tuple(f"{label} {k}" for label, _t in TARGETS for k in ("Range", "Dmg")) + ("Inside",)
 
 
+def _secs(x):
+    """Seconds as the tooltips show them: whole ("8s") or with one decimal ("7.5s")."""
+    return f"{x:.0f}s" if x == int(x) else f"{x:.1f}s"
+
+
 def numbers(chaos, obj):
-    """{"HP", "Speed", "Build", "Ground Range", "Ground Dmg", "Air Range", "Air Dmg": formatted value} of what can be
-    read for a build button's object, in that order (NUMBER_KEYS); a value that cannot be read is left out. Range and
+    """{"HP", "Speed", "Power", "Build", "Ground Range", "Ground Dmg", "Air Range", "Air Dmg", "Inside": formatted
+    value} of what can be read for a build button's object, in that order (NUMBER_KEYS); a value that cannot be read
+    is left out, Power also when it is 0, and it is signed ("+5" makes power, "-10" uses it). Range and
     Dmg per target: see _target. A build stub (BuildVariations) keeps its own Build and takes every other field only
     where every variation gives the same value."""
     OB = chaos.ini["Object"]
@@ -1086,7 +1123,9 @@ def numbers(chaos, obj):
         if x is None:
             continue
         if k == "Build":
-            out[k] = f"{x:.0f}s" if x == int(x) else f"{x:.1f}s"
+            out[k] = _secs(x)
+        elif k == "Power":
+            out[k] = f"{int(x):+d}"
         elif k.endswith("Dmg") or k == "Inside":
             out[k] = x
         else:
@@ -1098,7 +1137,8 @@ TIP_LINE_MAX = 58   # characters that fit one tooltip line at the user's 2560x16
 
 
 def numbers_lines(chaos, obj):
-    """The numbers as lines (2026-12-02 per-target design, user's pick B): the unit, "HP 300 . Speed 40 . Build 8s",
+    """The numbers as lines (2026-12-02 per-target design, user's pick B): the unit, "HP 300 . Speed 40 . Build 8s"
+    (with "Power -2" before Build when it uses or makes power, 2026-12-02),
     then one line per target it can hit when built, ground first, "Ground: Range 150 . Dmg 15 [38/s]" / "Air: Range
     350 . Dmg 12 [30/s]" (DOT between fields); one "Ground + Air:" line when both would read the same. A line with
     nothing to show is left out, [] when nothing can be read. A target line longer than TIP_LINE_MAX (a squad of
@@ -1184,7 +1224,46 @@ def can_hit(chaos, obj, depth=2):
     return None if hit == "missing" else hit
 
 
-TIP_PREFIX = "CCN_TIP:"        # our Generals.str labels: one tooltip text per build button
+POWER_COMMANDS = ("SPECIAL_POWER", "SPECIAL_POWER_FROM_SHORTCUT", "SPECIAL_POWER_CONSTRUCT",
+                  "SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT")
+
+
+def _power(d):
+    """A power button's power, as the engine reads it: the first word of `SpecialPower` (INI::parseSpecialPowerTemplate;
+    Chaos's GPS Scrambler buttons name three); None for any other button."""
+    words = (d.get("SpecialPower") or "").split() if d.get("Command") in POWER_COMMANDS else []
+    return words[0] if words else None
+
+
+def cooldown_text(ms):
+    """A power's ReloadTime as its tooltip line (2026-12-02, the user's word "Cooldown"): seconds under a minute
+    ("Cooldown 7.5s"), else minutes and seconds ("Cooldown 3:00"); None when it does not wait."""
+    if not ms or ms <= 0:
+        return None
+    s = ms / 1000
+    if s < 60:
+        return "Cooldown " + _secs(s)
+    whole = int(s + 0.5)
+    return f"Cooldown {whole // 60}:{whole % 60:02d}"
+
+
+def button_lines(chaos, d):
+    """The lines a button's tooltip gets under its text, from its CommandButton fields `d`: a build button its object's
+    numbers, a power button its Cooldown, an upgrade button its Research time (2026-12-02 cooldown design); [] when
+    there is nothing to show (no wait, no time, a missing power or upgrade, any other button)."""
+    command = d.get("Command")
+    if command in BUILD:
+        return numbers_lines(chaos, d["Object"]) if d.get("Object") else []
+    if command in POWER_COMMANDS:
+        line = cooldown_text(_number(_first(chaos.ini["SpecialPower"], _power(d), "ReloadTime")))
+        return [line] if line else []
+    if command in UPGRADES:
+        t = _number(_first(chaos.ini["Upgrade"], d.get("Upgrade"), "BuildTime"))
+        return [f"Research {_secs(t)}"] if t and t > 0 else []
+    return []
+
+
+TIP_PREFIX = "CCN_TIP:"        # our Generals.str labels: one tooltip text per build, power and upgrade button
 
 
 def tip_text(text, lines):
@@ -1205,21 +1284,86 @@ def append_tips(text, tips):
     return out
 
 
+RANK_SCIENCE = re.compile(r"^science_(chaos)?rank\d+$", re.I)    # the promotion ranks, never a power's science
+
+
+def science_cooldowns(chaos):
+    """{Science Description label, lower-case: "Cooldown m:ss"} for the General's Powers (promotion) screen, which
+    shows a science's text, not its button's (ControlBarPopupDescription.cpp; 2026-12-02 cooldown design). A
+    science's cooldowns are those of the powers on used power buttons that require it, or, when none does (levels 2
+    and 3), its prerequisite sciences' (ranks skipped, at most 5 deep). One text is shared by every science that
+    names it, often of several generals: it gets the line only when all of them lead to one cooldown (Carpet Bomb,
+    3:00 for one general and 4:00 for another, gets none)."""
+    CB, SP, SC = (chaos.ini[k] for k in ("CommandButton", "SpecialPower", "Science"))
+    used = [dict(_fields(CB[k]["lines"])) for k in sorted(_in_used_sets(chaos)) if k in CB]
+    by_science = collections.defaultdict(set)
+    for d in used:
+        power = _power(d)
+        ms = _number(_first(SP, power, "ReloadTime")) if power else None
+        science = (_first(SP, power, "RequiredScience") or "").lower() if power else ""
+        if ms and ms > 0 and science and science != "none":
+            by_science[science].add(ms)
+
+    def cooldowns(science, depth=0):
+        if science in by_science or depth >= 5:
+            return by_science.get(science, set())
+        return set().union(*(cooldowns(p, depth + 1) for p in (_first(SC, science, "PrerequisiteSciences") or "")
+                             .lower().split() if not RANK_SCIENCE.match(p)))
+
+    users = collections.defaultdict(set)        # Description label -> the sciences that show it
+    for s in SC.values():
+        label = (_first(SC, s["name"], "Description") or "").lower()
+        if label:
+            users[label].add(s["name"].lower())
+    out = {}
+    for d in used:
+        if d.get("Command") != "PURCHASE_SCIENCE":
+            continue
+        for science in (d.get("Science") or "").split():
+            label = (_first(SC, science, "Description") or "").lower()
+            values = set().union(*(cooldowns(u) for u in users.get(label, ())))
+            if label and len(values) == 1:
+                out[label] = cooldown_text(values.pop())
+    return out
+
+
+def edit_entries(text, new):
+    """The Generals.str text with the quoted text of each label in {label lower-case: text} replaced, every copy of
+    it, every other byte unchanged (labels found the way str_entries finds them). KeyError if a label is not there."""
+    found = set()
+
+    def swap(m):
+        label = m.group(2).lower()
+        if label not in new:
+            return m.group(0)
+        found.add(label)
+        return m.group(1) + new[label] + '"'
+
+    out = re.sub(r'^(\s*(\S+)\s*\r?\n\s*")([^"]*)"', swap, text, flags=re.M)
+    missing = sorted(set(new) - found)
+    if missing:
+        raise KeyError(f"labels not found in Generals.str: {missing[:5]}")
+    return out
+
+
 def tooltip_texts(chaos, entries, marked):
-    """{button: (our label, text)} for the build buttons among entries whose object has a numbers line and whose
-    DescriptLabel has a text in `marked` ({label lower-case: text}): that text plus the button's own numbers. Other
-    buttons keep Chaos's label, so no tooltip ever shows the engine's MISSING text."""
+    """{button: (our label, text)} for the buttons among entries that have lines to show (button_lines: a build
+    button's numbers, a power's Cooldown, an upgrade's Research) and whose DescriptLabel has a text in `marked`
+    ({label lower-case: text}): that text plus the button's own lines. A button with no DescriptLabel at all (Chaos's
+    Summon the Balrog) gets its lines alone. Other buttons keep Chaos's label, so no tooltip ever shows the engine's
+    MISSING text."""
     CB = chaos.ini["CommandButton"]
     out = {}
     for e in entries:
         b = CB.get(e.button.lower())
         d = dict(_fields(b["lines"])) if b else {}
-        label = d.get("DescriptLabel", "")
-        if d.get("Command") not in BUILD or not d.get("Object") or label.lower() not in marked:
+        label = d.get("DescriptLabel")
+        if label is not None and label.lower() not in marked:
             continue
-        lines = numbers_lines(chaos, d["Object"])
+        lines = button_lines(chaos, d)
         if lines:
-            out[e.button] = (TIP_PREFIX + e.button, tip_text(marked[label.lower()], lines))
+            out[e.button] = (TIP_PREFIX + e.button,
+                             tip_text(marked[label.lower()], lines) if label is not None else "\\n".join(lines))
     return out
 
 
@@ -1373,14 +1517,26 @@ def build_files(chaos, style="modern"):
     files[IMAGES_INI] = mapped_images_ini([(names[k], *pos[k]) for k in button_keys]).encode("latin-1")
     files[REDRAW_INI] = mapped_images_ini([(r.picture, *pos[cell_key(r)]) for r in redraws],
                                           REDRAW_TITLE).encode("latin-1")
-    # tooltip numbers (2026-11-29): Tooltip Marks' marked copy of Chaos's Generals.str, byte for byte, plus one text per
-    # build button; each of those buttons' DescriptLabel points at its own text
+    # tooltip numbers (2026-11-29): Tooltip Marks' marked copy of Chaos's Generals.str, byte for byte but for the
+    # promotion-screen texts that get a Cooldown line (2026-12-02), plus one text per build, power and upgrade button;
+    # each of those buttons' DescriptLabel points at its own text
     str_files, _counts = tooltip_marks.build_files(chaos.generals_str())
     marked = str_files[tooltip_marks.STR_NAME].decode("latin-1")
-    tips = tooltip_texts(chaos, entries, str_entries(marked))
-    files[tooltip_marks.STR_NAME] = append_tips(marked, dict(tips.values())).encode("latin-1")
+    texts = str_entries(marked)
+    tips = tooltip_texts(chaos, entries, texts)
+    CB = chaos.ini["CommandButton"]
+    plain = set()             # labels a shown button keeps: the game shows them as they are, so they are not edited
+    for e in entries:
+        d = dict(_fields(CB[e.button.lower()]["lines"]))
+        if e.button not in tips and d.get("Command") != "PURCHASE_SCIENCE":
+            plain.add((d.get("DescriptLabel") or "").lower())
+    science = {label: tip_text(texts[label], [line]) for label, line in science_cooldowns(chaos).items()
+               if label in texts and label not in plain}
+    files[tooltip_marks.STR_NAME] = append_tips(edit_entries(marked, science), dict(tips.values())).encode("latin-1")
     buttons = patch_buttons(chaos.command_button_ini(),
                             {e.button: names[cell_key(e)] for e in entries})
-    files["Data\\INI\\CommandButton.ini"] = patch_buttons(
-        buttons, {b: label for b, (label, _t) in tips.items()}, "DescriptLabel")
+    has_label = {b for b in tips if "DescriptLabel" in dict(_fields(CB[b.lower()]["lines"]))}
+    buttons = patch_buttons(buttons, {b: label for b, (label, _t) in tips.items() if b in has_label}, "DescriptLabel")
+    files["Data\\INI\\CommandButton.ini"] = add_field(    # a button Chaos left without one gets the line (2026-12-02)
+        buttons, {b: label for b, (label, _t) in tips.items() if b not in has_label}, "DescriptLabel")
     return files, entries, skipped, redraws, left

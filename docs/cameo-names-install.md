@@ -68,8 +68,12 @@ Ground: Range 150 · Dmg 15 [38/s]
 Air: Range 350 · Dmg 12 [30/s]
 ```
 
-- `HP`: the unit's maximum health. `Speed`: its normal move speed. `Build`: build time in seconds (one decimal when
-  not whole, `Build 7.5s`). An unarmed unit or building has only this line (Airfield `HP 1500 · Build 30s`).
+- `HP`: the unit's maximum health. `Speed`: its normal move speed. `Power` (2026-12-02): what it does to the power
+  bar, `Power -10` uses ten, `Power +5` makes five; units count too (Chrono Soldier `Power -2`, Command Truck
+  `Power +5`), and it shows even where Chaos's text already says "Power Required: 4" (the user's pick, so the numbers
+  always read the same; Chaos's Laser Celebrus text says 5, it uses 4). `Build`: build time in seconds (one decimal
+  when not whole, `Build 7.5s`). An unarmed unit or building has only this line (Airfield
+  `HP 1500 · Power -1 · Build 30s`).
 - `Ground:` / `Air:`: the first weapon of the unit that really attacks that target (a target designator or a
   healing tool does not count). When both would read the same there is one `Ground + Air:` line (Missile Defender
   `Ground + Air: Range 175 · Dmg 40 [40/s]`); a target the unit cannot hit when built has no line (Overlord: only
@@ -102,13 +106,46 @@ Air: Range 350 · Dmg 12 [30/s]
 - Each button gets its own numbers, also where Chaos's buttons share one text (the Air Force General's Airfield
   shows HP 2500, the normal Airfield HP 1500).
 - How: the archive carries `Data\Generals.str`: Chaos's text with Tooltip Marks' marks (and its Rebel RPD quote fix),
-  byte for byte, plus one new `CCN_TIP:<button>` text per build button (744 on Chaos v49), and its
-  `CommandButton.ini` points each build button's `DescriptLabel` at that text. A button with no number keeps
-  Chaos's own text, so no tooltip shows the engine's `MISSING` text.
+  byte for byte but for the 55 promotion-screen texts that get a `Cooldown` line (below), plus one new
+  `CCN_TIP:<button>` text per build, power and upgrade button (1297 on Chaos v49: 745 build, 409 power, 143
+  upgrade), and its `CommandButton.ini` points each such button's `DescriptLabel` at that text (Summon the Balrog,
+  which Chaos left without one, gets one added: the only added line). A button with nothing to show keeps Chaos's
+  own text, so no tooltip shows the engine's `MISSING` text.
 - With Chaos Tooltip Marks also on, Cameo Names' copy of `Generals.str` wins (`!!chaoscameonames...` sorts before
   `!!chaostooltipmarks.gib`); its marks are included, so nothing is lost. Generals.str text is not part of the
   online game check.
 - After a Chaos update, rebuild both add-ons: Cameo Names carries its own copy of Chaos's text.
+
+## Cooldown and research in tooltips (2026-12-02)
+
+The game's own tooltip adds only the name, the cost and "Requires: ...", so these times from Chaos's files were never
+shown. Design: `docs/superpowers/specs/2026-12-02-tooltip-cooldown-research-power-design.md`.
+
+```
+Napalm Strike                     Bunker Busters             $1500
+(Chaos's text)                    (Chaos's text)
+Cooldown 3:00                     Research 40s
+```
+
+- `Cooldown` (the user's word): how long a power takes to come back (its `ReloadTime`), on every power button with
+  a wait: command center, power strip, unit abilities (409 buttons). Under a minute it shows seconds
+  (Booby Trap `Cooldown 7.5s`), from a minute up minutes (`Cooldown 1:00`, Nuke general's Artillery Barrage
+  `Cooldown 10:00`). Each general's own: Napalm Strike `Cooldown 3:00`, the Spec general's `Cooldown 4:00`. Abilities
+  with no wait (cleanup area, laser-guided missiles) get nothing.
+- Chaos's own text already gives the time on 179 of these tooltips and agrees. On 9 it is out of date, and the line
+  shows what the game really uses: B52 Cruise Missile 4:00 (text 3:00), Black Market Nuke 6:00 (5:00), Tech Lab Ambush
+  3:00 (4:00), the early Leaflet Drop 5:10 (3:30), the Nuke general's Artillery Barrage 10:00 (5:00).
+- Promotion screen (General's Powers): the text there belongs to the science, and one text is shared by every
+  general with that power. It gets `Cooldown` only when all of them agree: 55 texts, which 112 of the 166 sciences
+  you can pick use (levels 2 and 3 show level 1's power). Carpet Bomb (3:00 / 4:00), Leaflet Drop (3:30 / 5:10) and
+  GPS Scrambler (4:00 / the Stealth general's 3:00) differ by general and stay as they are; the 48 sciences without
+  a power (unit unlocks, bonuses) too.
+- `Research`: an upgrade's time in seconds, like `Build` (143 buttons, `Research 40s` to `Research 120s`). Menu
+  switches (taunt menus) have no time and get nothing. A bought upgrade shows Chaos's "already bought" text instead.
+- Summon the Balrog has no tooltip text in Chaos; it now gets its numbers alone
+  (`HP 5000 · Speed 50 · Build 100s`, `Ground: Range 45 · Dmg 4500 [1364/s]`).
+- Next round: the 212 weapon switch / fire buttons (HE Shells, Canister Rounds, Fire Wall...) with the Range and Dmg
+  of the weapon they pick.
 
 ## What it can hit badge (2026-11-29)
 
@@ -232,11 +269,22 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 30 | A veteran unit's build button / queue picture: chevron top right, badge top left, both visible | Tell Claude if they overlap |
 | 31 | Damage: Hand of Nurgle `Dmg 150 [10/s]`, Raptor `Dmg 100` (no per second), Avenger `Dmg 30 [75/s]`; no `Dmg` on the Dozer | Note the button |
 | 32 | Hidden damage: Tank General's Emperor Overlord `Dmg 90 [93/s]`, Stinger Site `Dmg 40 [32/s] ×3` (the `×` shows, not a box), Angry Mob `Dmg 10 [16/s] ×8 + 25 [14/s] ×12` on one line, Terrorist `Dmg 500`, Grinder Cannon `Dmg 264 [48/s]` | Note the button |
-| 33 | One line per target: Gattling Tank `Ground: Range 150 · Dmg 15 [38/s]` then `Air: Range 350 · Dmg 12 [30/s]` under `HP 300 · Speed 40 · Build 8s`; Missile Defender one line `Ground + Air: Range 175 · Dmg 40 [40/s]`; Stinger Site `Ground: Range 225 · Dmg 40 [32/s] ×3` and `Air: Range 400 · Dmg 30 [24/s] ×3`; Airfield one line `HP 1500 · Build 30s`; ME262 (Salvage General) only `Air: Range 430 · Dmg 8 [120/s]`; Flak Trooper `Air: Range 400` with no `Dmg`; Humm-Vee its own `Ground: Range 150 · Dmg 15 [56/s]` then `Inside: Missile Defender ×2`; Battle Bus only `Inside: RPG Trooper ×4` under its top line (the × shows, not a box); no line cut off or wrapped | Note the button and the line |
+| 33 | One line per target: Gattling Tank `Ground: Range 150 · Dmg 15 [38/s]` then `Air: Range 350 · Dmg 12 [30/s]` under `HP 300 · Speed 40 · Build 8s`; Missile Defender one line `Ground + Air: Range 175 · Dmg 40 [40/s]`; Stinger Site `Ground: Range 225 · Dmg 40 [32/s] ×3` and `Air: Range 400 · Dmg 30 [24/s] ×3`; Airfield one line `HP 1500 · Power -1 · Build 30s` (Power since check 34's build); ME262 (Salvage General) only `Air: Range 430 · Dmg 8 [120/s]`; Flak Trooper `Air: Range 400` with no `Dmg`; Humm-Vee its own `Ground: Range 150 · Dmg 15 [56/s]` then `Inside: Missile Defender ×2`; Battle Bus only `Inside: RPG Trooper ×4` under its top line (the × shows, not a box); no line cut off or wrapped | Note the button and the line |
+| 34 | Cooldown, research and power: Napalm Strike on the power strip ends with `Cooldown 3:00`; promotion screen A10 Strike (levels 1-3) ends with `Cooldown 4:00`, Carpet Bomb has no Cooldown; Bunker Busters `Research 40s`; Particle Cannon `HP 7000 · Power -10 · Build 60s`; Power Plant `Power +5`; Booby Trap `Cooldown 7.5s`; GPS Scrambler `Cooldown 4:00`; Summon the Balrog (Mordor) shows its numbers; no line wrapped | Note the button and the line |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
 ## Results
+
+- 2026-12-02, cooldown, research and power: "nice idea bro, go 1,2,3 bro, also please make recheck if there is button
+  that overlook bro". Power in the top line everywhere (user's pick, even where Chaos already says "Power
+  Required"), `Cooldown 3:00` on 409 power buttons and 55 promotion texts, `Research 40s` on 143 upgrade buttons,
+  Summon the Balrog's numbers-only tooltip. The recheck left 212 weapon switch / fire buttons for the next round.
+  The final review found the GPS Scrambler buttons name three powers; the game reads the first, and so does the
+  tool now (`Cooldown 4:00`; its promotion text left as is, 4:00 / 3:00 by general). 427 tests pass. Rebuilt all
+  three looks, 71,573,897 bytes each (sha256 Modern `CDDAF511...`, Classic `D8EFDBDC...`, Tactical `868ABF89...`);
+  backups `dist\backup\*.2026-12-02-before-cooldown.gib`. Installed 2026-12-02 into all three Addons folders (one
+  UAC, hashes match). Check 34 pending.
 
 - 2026-12-02, one line per target: "is damage to shoot air unit is different damage to shoot ground unit?" -> "yes bro
   add the air gun too, redesign the word again bro" -> pick B: `HP · Speed · Build`, then `Ground:` / `Air:` /

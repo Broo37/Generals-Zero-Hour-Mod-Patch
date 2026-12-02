@@ -6,8 +6,9 @@ superweapon, paid upgrade). Three looks, one add-on each (turn on only one in Ge
 
 usage: python -I build_cameo_names.py [--style modern|classic|tactical] [--out <file>]
                                       [--chaos <Chaos v49 folder>] [--game <ZH folder>]
-Each look also carries Chaos's Data\\Generals.str: Tooltip Marks' marked copy plus one text per build button with
-that button's own numbers (HP, Range, Speed, Build), so with Tooltip Marks also on, this copy wins (marks included).
+Each look also carries Chaos's Data\\Generals.str: Tooltip Marks' marked copy plus one text per build, power and
+upgrade button with that button's own lines (a build button's numbers, a power's Cooldown, an upgrade's Research
+time), so with Tooltip Marks also on, this copy wins (marks included).
 Chaos's and the game's archives are only read, never written. Rebuild after a Chaos update.
 """
 import argparse
@@ -60,7 +61,7 @@ def main():
     print(f"  {len(redraws)} Chaos pictures named in place (portraits {where['portrait']}, unit pictures "
           f"{where['unit']}, upgrades {where['upgrade']}; {len(new)} new); {len(left)} shared left as is")
     tips = str_entries(bigfile.read_file(args.out, "Data\\Generals.str").decode("latin-1"))
-    print(f"  {sum(1 for k in tips if k.startswith('ccn_tip:'))} build tooltips with numbers")
+    print(f"  {sum(1 for k in tips if k.startswith('ccn_tip:'))} tooltips with numbers or times")
     for e in skipped:
         print(f"  skipped (no name or picture in Chaos): {e.button}")
     print(f"Wrote {args.out}")

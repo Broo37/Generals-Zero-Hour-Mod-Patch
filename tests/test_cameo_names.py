@@ -59,6 +59,22 @@ class PatchButtonsTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             cn.patch_buttons(INI, {"Other": "CCN_TIP:Other"}, "DescriptLabel")
 
+    def test_add_field_before_end(self):              # Nuke_Build has no DescriptLabel (Chaos's Summon the Balrog)
+        out = cn.add_field(INI, {"Nuke_Build": "CCN_TIP:Nuke_Build"}, "DescriptLabel")
+        self.assertEqual(out, INI.replace(b"CONTROLBAR:X\r\nEnd\r\n",
+                                          b"CONTROLBAR:X\r\n  DescriptLabel = CCN_TIP:Nuke_Build\r\nEnd\r\n", 1))
+
+    def test_add_field_before_a_last_end_without_line_end(self):     # Chaos's Balrog: the file's last button
+        ini = b"CommandButton B\r\n  Command = UNIT_BUILD\r\nEnd"
+        self.assertEqual(cn.add_field(ini, {"B": "x"}, "DescriptLabel"),
+                         b"CommandButton B\r\n  Command = UNIT_BUILD\r\n  DescriptLabel = x\r\nEnd")
+
+    def test_add_field_refuses_missing_or_present(self):
+        with self.assertRaises(KeyError):
+            cn.add_field(INI, {"Nope": "x"}, "DescriptLabel")
+        with self.assertRaises(KeyError):
+            cn.add_field(INI, {"Other": "x"}, "ButtonImage")
+
 
 class LayoutTests(unittest.TestCase):
     def test_layout_inside_and_apart(self):
@@ -900,6 +916,60 @@ class NumbersTests(unittest.TestCase):
         self.assertEqual(self.lines("NoSuchObject"), [])
 
 
+POWER_INI = """
+Object Reactor
+  MaxHealth = 800
+  BuildTime = 10.0
+  EnergyProduction = 5
+End
+Object Uplink
+  MaxHealth = 7000
+  BuildTime = 60.0
+  EnergyProduction = -10 ; uses ten
+End
+Object Shed
+  MaxHealth = 100
+  BuildTime = 5.0
+  EnergyProduction = 0
+End
+ObjectReskin PoweredTank Tank
+  EnergyProduction = -2
+End
+Object MixedStub
+  BuildVariations = Reactor Uplink
+  BuildTime = 12.0
+End
+Object TwinStub
+  BuildVariations = Uplink Uplink
+  BuildTime = 12.0
+End
+"""
+
+
+class PowerTests(unittest.TestCase):
+    """2026-12-02 design: Power in the top line, signed, wherever EnergyProduction is not 0 (units too)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(POWER_INI)
+
+    def lines(self, obj):
+        return cn.numbers_lines(self.chaos, obj)
+
+    def test_power_signed_between_speed_and_build(self):
+        self.assertEqual(self.lines("Reactor"), ["HP 800 \xb7 Power +5 \xb7 Build 10s"])
+        self.assertEqual(self.lines("Uplink"), ["HP 7000 \xb7 Power -10 \xb7 Build 60s"])
+        self.assertEqual(self.lines("PoweredTank"),
+                         ["HP 1100 \xb7 Speed 20 \xb7 Power -2 \xb7 Build 20s", "Ground: Range 175"])
+
+    def test_zero_power_left_out(self):
+        self.assertEqual(self.lines("Shed"), ["HP 100 \xb7 Build 5s"])
+
+    def test_stub_power_where_variations_agree(self):
+        self.assertEqual(self.lines("MixedStub"), ["Build 12s"])
+        self.assertEqual(self.lines("TwinStub"), ["HP 7000 \xb7 Power -10 \xb7 Build 12s"])
+
+
 FAKE_TIP_BUTTONS = """
 CommandButton Cmd_Tank
   Command = UNIT_BUILD
@@ -1303,8 +1373,91 @@ class InsideTests(unittest.TestCase):
         self.assertEqual(self.lines("OddStub"), ["Build 15s"])
 
 
+TIME_BUTTONS = """
+CommandButton Cmd_Napalm
+  Command = SPECIAL_POWER_FROM_SHORTCUT
+  SpecialPower = NapalmPower
+  DescriptLabel = CONTROLBAR:TipPower
+End
+CommandButton Cmd_Trap
+  Command = SPECIAL_POWER
+  SpecialPower = TrapPower
+  DescriptLabel = CONTROLBAR:TipPower
+End
+CommandButton Cmd_Cleanup
+  Command = SPECIAL_POWER
+  SpecialPower = CleanupPower
+  DescriptLabel = CONTROLBAR:TipPower
+End
+CommandButton Cmd_Scrambler
+  Command = SPECIAL_POWER
+  SpecialPower = NoSuchPower
+  DescriptLabel = CONTROLBAR:TipPower
+End
+CommandButton Cmd_Gps
+  Command = SPECIAL_POWER
+  SpecialPower = NapalmPower NapalmPowerV2 NapalmPowerV3
+  DescriptLabel = CONTROLBAR:TipPower
+End
+CommandButton Cmd_Busters
+  Command = PLAYER_UPGRADE
+  Upgrade = Upgrade_Busters
+  DescriptLabel = CONTROLBAR:TipUpgrade
+End
+CommandButton Cmd_TauntMenu
+  Command = OBJECT_UPGRADE
+  Upgrade = Upgrade_Menu
+  DescriptLabel = CONTROLBAR:TipUpgrade
+End
+SpecialPower NapalmPower
+  ReloadTime = 180000 ; 3 min
+End
+SpecialPower TrapPower
+  ReloadTime = 7500
+End
+SpecialPower CleanupPower
+  ReloadTime = 0
+End
+Upgrade Upgrade_Busters
+  BuildTime = 40.0
+End
+Upgrade Upgrade_Menu
+  BuildTime = 0.0
+End
+"""
+
+
 class TooltipTextTests(unittest.TestCase):
-    """Part 1: one Generals.str text per build button (approach C)."""
+    """Part 1: one Generals.str text per build button (approach C); since 2026-12-02 also per power button (Cooldown)
+    and upgrade button (Research)."""
+
+    def test_cooldown_text(self):
+        self.assertEqual([cn.cooldown_text(ms) for ms in (7500, 30000, 59000, 60000, 180000, 310000, 600000)],
+                         ["Cooldown 7.5s", "Cooldown 30s", "Cooldown 59s", "Cooldown 1:00", "Cooldown 3:00",
+                          "Cooldown 5:10", "Cooldown 10:00"])
+        for ms in (None, 0, -5):
+            self.assertIsNone(cn.cooldown_text(ms))
+
+    def test_one_text_per_power_and_upgrade_button(self):
+        # no wait (Cmd_Cleanup), a power that is not there (Cmd_Scrambler) or no time (a menu switch): no entry;
+        # several powers named (Chaos's GPS Scrambler): the engine reads the first (INI::parseSpecialPowerTemplate)
+        chaos = _fake_units(TIME_BUTTONS)
+        entries = [cn.Entry(b, "N", "", "Pic", {}, "") for b in
+                   ("Cmd_Napalm", "Cmd_Trap", "Cmd_Cleanup", "Cmd_Scrambler", "Cmd_Gps", "Cmd_Busters",
+                    "Cmd_TauntMenu")]
+        marked = {"controlbar:tippower": "Burns.", "controlbar:tipupgrade": "Pierces.\\n + STRONG vs. Bunkers"}
+        self.assertEqual(cn.tooltip_texts(chaos, entries, marked), {
+            "Cmd_Napalm": ("CCN_TIP:Cmd_Napalm", "Burns.\\nCooldown 3:00"),
+            "Cmd_Trap": ("CCN_TIP:Cmd_Trap", "Burns.\\nCooldown 7.5s"),
+            "Cmd_Gps": ("CCN_TIP:Cmd_Gps", "Burns.\\nCooldown 3:00"),
+            "Cmd_Busters": ("CCN_TIP:Cmd_Busters", "Pierces.\\n + STRONG vs. Bunkers\\n Research 40s")})
+
+    def test_button_without_text_gets_its_numbers_only(self):      # Chaos's Summon the Balrog has no DescriptLabel
+        chaos = _fake_units(FAKE_TIP_BUTTONS + "CommandButton Cmd_Silent\n  Command = UNIT_BUILD\n  Object = Tank\nEnd\n")
+        entries = [cn.Entry("Cmd_Silent", "N", "Vehicle", "Pic", {}, "")]
+        self.assertEqual(cn.tooltip_texts(chaos, entries, {}),
+                         {"Cmd_Silent": ("CCN_TIP:Cmd_Silent",
+                                         "HP 1100 \xb7 Speed 20 \xb7 Build 20s\\nGround: Range 175")})
 
     def test_str_entries(self):
         text = 'A:One\n"First \\n line"\nEND\n\nB:Two\n"Second"\nEND'
@@ -1339,6 +1492,105 @@ class TooltipTextTests(unittest.TestCase):
                          "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Speed 20 \xb7 Build 20s\\n Ground: Range 175"),
             "Cmd_TankB": ("CCN_TIP:Cmd_TankB",
                           "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Speed 20 \xb7 Build 7.5s\\n Ground: Range 175")})
+
+
+SCIENCE_INI = """
+Science SCIENCE_Rank3
+End
+Science SCIENCE_Strike1
+  PrerequisiteSciences = SCIENCE_Rank3
+  Description = CONTROLBAR:TipStrike
+End
+Science SCIENCE_Strike2
+  PrerequisiteSciences = SCIENCE_Strike1 SCIENCE_Rank3
+  Description = CONTROLBAR:TipStrike2
+End
+Science AirF_SCIENCE_Strike1
+  Description = CONTROLBAR:TipStrike
+End
+Science SCIENCE_Bomb
+  Description = CONTROLBAR:TipBomb
+End
+Science SCIENCE_Unlock
+  Description = CONTROLBAR:TipUnlock
+End
+SpecialPower StrikePower
+  RequiredScience = SCIENCE_Strike1
+  ReloadTime = 240000
+End
+SpecialPower AirF_StrikePower
+  RequiredScience = AirF_SCIENCE_Strike1
+  ReloadTime = 240000
+End
+SpecialPower BombPower
+  RequiredScience = SCIENCE_Bomb
+  ReloadTime = 180000
+End
+SpecialPower AirF_BombPower
+  RequiredScience = SCIENCE_Bomb
+  ReloadTime = 240000
+End
+SpecialPower UnusedPower
+  RequiredScience = SCIENCE_Unlock
+  ReloadTime = 60000
+End
+Science SCIENCE_Jam
+  Description = CONTROLBAR:TipJam
+End
+Science Slth_SCIENCE_JamV2
+  Description = CONTROLBAR:TipJam
+End
+SpecialPower JamPower
+  RequiredScience = SCIENCE_Jam
+  ReloadTime = 240000
+End
+SpecialPower Slth_JamPowerV2
+  RequiredScience = Slth_SCIENCE_JamV2
+  ReloadTime = 180000
+End
+""" + "".join(f"CommandButton Cmd_{n}\n  Command = SPECIAL_POWER\n  SpecialPower = {p}\nEnd\n" for n, p in
+              (("Strike", "StrikePower"), ("AirFStrike", "AirF_StrikePower"), ("Bomb", "BombPower"),
+               ("AirFBomb", "AirF_BombPower"), ("Jam", "JamPower JamPowerV2 JamPowerV3"),
+               ("SlthJam", "Slth_JamPowerV2"))) + "".join(
+    f"CommandButton Cmd_Buy{n}\n  Command = PURCHASE_SCIENCE\n  Science = {s}\nEnd\n" for n, s in
+    (("Strike1", "SCIENCE_Strike1"), ("Strike2", "SCIENCE_Strike2"), ("AirFStrike", "AirF_SCIENCE_Strike1"),
+     ("Bomb", "SCIENCE_Bomb"), ("Unlock", "SCIENCE_Unlock"), ("Jam", "SCIENCE_Jam"))) + """
+CommandSet SciSet
+  1 = Cmd_Strike
+  2 = Cmd_AirFStrike
+  3 = Cmd_Bomb
+  4 = Cmd_AirFBomb
+  5 = Cmd_BuyStrike1
+  6 = Cmd_BuyStrike2
+  7 = Cmd_BuyAirFStrike
+  8 = Cmd_BuyBomb
+  9 = Cmd_BuyUnlock
+  10 = Cmd_Jam
+  11 = Cmd_SlthJam
+  12 = Cmd_BuyJam
+End
+PlayerTemplate FactionSci
+  PurchaseScienceCommandSet = SciSet
+End
+"""
+
+
+class ScienceTests(unittest.TestCase):
+    """2026-12-02 design: the promotion screen shows a science's text, shared by every general who has that power."""
+
+    def test_science_cooldowns(self):
+        # Strike: both generals 4:00, level 2 through its level 1; Bomb: 3:00 / 4:00, left out; Unlock: its power
+        # is on no used button; Jam (Chaos's GPS Scrambler): its button names three powers, the engine takes the
+        # first (4:00), and the shared text's other science leads to 3:00, so it is left out (final review)
+        self.assertEqual(cn.science_cooldowns(_fake_units(SCIENCE_INI)),
+                         {"controlbar:tipstrike": "Cooldown 4:00", "controlbar:tipstrike2": "Cooldown 4:00"})
+
+    def test_edit_entries(self):
+        text = 'A:One\n"First"\nEND\n\nB:Two\n"Second \\n line"\nEND\n\nB:Two\n"Second \\n line"\nEND'
+        self.assertEqual(cn.edit_entries(text, {"b:two": "New"}),
+                         'A:One\n"First"\nEND\n\nB:Two\n"New"\nEND\n\nB:Two\n"New"\nEND')    # every copy
+        with self.assertRaises(KeyError):
+            cn.edit_entries(text, {"c:three": "x"})
 
 
 class CanHitTests(unittest.TestCase):
@@ -1398,12 +1650,17 @@ class ChaosUnitTests(unittest.TestCase):
                                                       "Air: Range 350 \xb7 Dmg 12 [30/s]"])
         self.assertEqual(lines("ChinaTankOverlord"), ["HP 1100 \xb7 Speed 20 \xb7 Build 20s",
                                                       "Ground: Range 175 \xb7 Dmg 80 [70/s]"])
+        # 2026-12-02: Power in the top line, signed, units too (the game counts units in the power bar)
+        self.assertEqual(lines("AmericaParticleCannonUplink"), ["HP 7000 \xb7 Power -10 \xb7 Build 60s"])
+        self.assertEqual(lines("AmericaVehicleCommandTruck")[0], "HP 900 \xb7 Speed 30 \xb7 Power +5 \xb7 Build 20s")
+        self.assertEqual(lines("AmericaInfantryChronoSoldier")[0], "HP 360 \xb7 Speed 25 \xb7 Power -2 \xb7 Build 30s")
         self.assertEqual(lines("AmericaTankAvenger"),                              # Dmg from its laser turret
                          ["HP 300 \xb7 Speed 40 \xb7 Build 10s", "Air: Range 290 \xb7 Dmg 30 [75/s]"])
-        self.assertEqual(lines("AmericaAirfield"), ["HP 1500 \xb7 Build 30s"])
-        self.assertEqual(lines("AirF_AmericaAirfield"), ["HP 2500 \xb7 Build 30s"])   # shares the Airfield's text
+        self.assertEqual(lines("AmericaAirfield"), ["HP 1500 \xb7 Power -1 \xb7 Build 30s"])
+        self.assertEqual(lines("AirF_AmericaAirfield"), ["HP 2500 \xb7 Power -1 \xb7 Build 30s"])   # shares its text
         self.assertEqual(lines("AmericaVehicleMedic"), ["HP 240 \xb7 Speed 60 \xb7 Build 10s"])
-        self.assertEqual(lines("ChinaGunBattery"), ["HP 3000 \xb7 Build 30s", "Air: Range 420 \xb7 Dmg 115 [54/s]"])
+        self.assertEqual(lines("ChinaGunBattery"), ["HP 3000 \xb7 Power -4 \xb7 Build 30s",          # Chaos: 4
+                                                    "Air: Range 420 \xb7 Dmg 115 [54/s]"])
         self.assertEqual(lines("Tank_ChinaTankOriginalEmperor"),                  # a damage-1 dummy, then its gun
                          ["HP 1700 \xb7 Speed 20 \xb7 Build 30s", "Ground: Range 175 \xb7 Dmg 90 [93/s]"])
         self.assertEqual(lines("Salv_GLAJetME262Fighter"),                        # its ground dummy: no line
@@ -1464,6 +1721,13 @@ class ChaosUnitTests(unittest.TestCase):
         for obj in ("AmericaVehicleCommandTruck", "FakeGLACommandCenter", "ChinaVehicleSupplyTruck",
                     "Armor_AmericaVehicleSupplyTruck"):                            # the last: only a car-bomb set
             self.assertNotIn("Range", line(obj), obj)
+
+    def test_science_cooldowns_on_chaos(self):
+        out = cn.science_cooldowns(self.chaos)
+        self.assertEqual(out["controlbar:tooltipusasciencea10strike"], "Cooldown 4:00")          # 6 sciences agree
+        self.assertEqual(out["controlbar:spec_tooltipchinasciencenapalmstrike2and3"], "Cooldown 4:00")   # levels 2-3
+        self.assertNotIn("controlbar:tooltipchinasciencecarpetbomb", out)                         # 3:00 / 4:00
+        self.assertNotIn("controlbar:tooltipsciencegpsscrambler", out)       # 4:00 / 3:00 (final review)
 
     def test_can_hit_on_chaos(self):
         expect = {"AmericaTankAvenger": ("now", "off"), "AmericaInfantryRanger": ("off", "now"),
@@ -1901,6 +2165,10 @@ class CameoBuildTests(unittest.TestCase):
 
     def test_buttons_file_only_images_and_tooltips_changed(self):
         a, b = self.chaos.splitlines(keepends=True), self.ours.splitlines(keepends=True)
+        # the one line we add (2026-12-02): a DescriptLabel for the build button Chaos left without one
+        added = [i for i, y in enumerate(b) if y.strip() == b"DescriptLabel = CCN_TIP:Command_SummonBalrog"]
+        self.assertEqual(len(added), 1)
+        del b[added[0]]
         self.assertEqual(len(a), len(b))
         for x, y in ((x, y) for x, y in zip(a, b) if x != y):
             for field, prefix in ((rb"ButtonImage", b"CCN_"), (rb"DescriptLabel", b"CCN_TIP:")):
@@ -1922,8 +2190,9 @@ class CameoBuildTests(unittest.TestCase):
 
     def test_tooltip_numbers_are_the_buttons_own(self):
         tip = lambda b, n: [x.strip() for x in self.tips[self.descript[b].lower()].split("\\n")[-n:]]   # last n lines
-        self.assertEqual(tip("Command_ConstructAmericaAirfield", 2), ["Power Required: 1", "HP 1500 \xb7 Build 30s"])
-        self.assertEqual(tip("AirF_Command_ConstructAmericaAirfield", 1), ["HP 2500 \xb7 Build 30s"])
+        self.assertEqual(tip("Command_ConstructAmericaAirfield", 2),
+                         ["Power Required: 1", "HP 1500 \xb7 Power -1 \xb7 Build 30s"])
+        self.assertEqual(tip("AirF_Command_ConstructAmericaAirfield", 1), ["HP 2500 \xb7 Power -1 \xb7 Build 30s"])
         self.assertEqual(tip("Command_ConstructChinaTankOverlord", 2),
                          ["HP 1100 \xb7 Speed 20 \xb7 Build 20s", "Ground: Range 175 \xb7 Dmg 80 [70/s]"])
         self.assertEqual(tip("Command_ConstructAmericaVehicleAvenger", 2),
@@ -1931,11 +2200,26 @@ class CameoBuildTests(unittest.TestCase):
         self.assertEqual(tip("Command_ConstructChinaTankGattling", 3),     # 2026-12-02 per-target design
                          ["HP 300 \xb7 Speed 40 \xb7 Build 8s", "Ground: Range 150 \xb7 Dmg 15 [38/s]",
                           "Air: Range 350 \xb7 Dmg 12 [30/s]"])
+        for button, last in (("Command_ShortcutNapalmStrike", "Cooldown 3:00"),     # 2026-12-02 cooldown design
+                             ("Spec_Command_ShortcutNapalmStrike", "Cooldown 4:00"),   # same power, other general
+                             ("Command_SpySatelliteScan", "Cooldown 1:00"),
+                             ("Command_ChinaInfantryOfficerTrapAttack", "Cooldown 7.5s"),
+                             ("Command_A10ThunderboltMissileStrike", "Cooldown 4:00"),
+                             # names three powers; the engine takes the first, SuperweaponGPSScrambler (final review)
+                             ("Command_GPSScrambler", "Cooldown 4:00"),
+                             ("Command_GPSScramblerFromShortcut", "Cooldown 4:00"),
+                             ("Command_UpgradeAmericaBunkerBusters", "Research 40s"),
+                             ("Command_UpgradeCobaltBomb", "Research 120s")):
+            self.assertEqual(tip(button, 1), [last], button)
+        # Chaos gave Summon the Balrog no text: its numbers alone (MaxHealth 5000, BalrogLocomotor 50, BuildTime 100;
+        # sword 4500, range 45, 2 s reload + 1.3 s swing = 99 frames, so 1364/s)
+        self.assertEqual(self.tips["ccn_tip:command_summonbalrog"],
+                         "HP 5000 \xb7 Speed 50 \xb7 Build 100s\\nGround: Range 45 \xb7 Dmg 4500 [1364/s]")
 
     def test_marks_kept_entries_only_appended(self):
         from tools import tooltip_marks as tm
         marked = tm.build_files(bigfile.read_file(tm.source_archive(CHAOS_DIR), tm.STR_NAME))[0][tm.STR_NAME]
-        self.assertTrue(self.str_bytes.startswith(marked))
+        # (the file's own entries: test_plain_labels_unchanged, since the promotion-screen texts are edited in place)
         # each CCN_TIP text is the marked text of the button's Chaos label (marks included) plus 1 to 4 numbers lines
         # (the unit, ground, air, who is inside: the Support Crawler has all four; no line in the game splits before Dmg)
         texts = cn.str_entries(marked.decode("latin-1"))
@@ -1943,19 +2227,64 @@ class CameoBuildTests(unittest.TestCase):
                        for b in cn.parse_ini([self.chaos.decode("latin-1")])["CommandButton"].values()}
         tipped = [b for b, label in self.descript.items() if label and label.startswith(cn.TIP_PREFIX)]
         for button in tipped:
-            text, tip = texts[chaos_label[button].lower()], self.tips[self.descript[button].lower()]
+            tip = self.tips[self.descript[button].lower()]
+            if not chaos_label[button]:              # Chaos gave it no text (Summon the Balrog): its lines alone
+                self.assertIn(tip.count("\\n") + 1, (1, 2, 3, 4), button)
+                continue
+            text = texts[chaos_label[button].lower()]
             self.assertTrue(tip.startswith(text + "\\n"), button)
             self.assertIn(tip[len(text):].count("\\n"), (1, 2, 3, 4), button)
         # pinned from the first build (Chaos v49, 2026-11-29): build tooltips that carry a STRONG mark
-        self.assertEqual(sum(1 for b in tipped if tm.STRONG in self.tips[self.descript[b].lower()]), 488)
+        chaos_command = {b["name"]: dict(fields(b["lines"])).get("Command")
+                         for b in cn.parse_ini([self.chaos.decode("latin-1")])["CommandButton"].values()}
+        self.assertEqual(sum(1 for b in tipped if chaos_command[b] in cn.BUILD
+                             and tm.STRONG in self.tips[self.descript[b].lower()]), 488)
+
+    def test_no_tip_line_too_long(self):
+        # the lines we add (numbers, Cooldown, Research) fit one tooltip line at the user's 2560x1600 (2026-12-02)
+        ours = re.compile(r"^(HP \d|Speed \d|Power [+-]\d|Build \d|Ground:|Ground \+ Air:|Air:|Inside:|Dmg \d"
+                          r"|Cooldown \d|Research \d)")      # our lines only, not Chaos's "Build concrete wall..."
+        checked = 0
+        for label, text in self.tips.items():
+            for line in text.split("\\n")[-5:]:
+                if ours.match(line.strip()) and (label.startswith("ccn_tip:") or "Cooldown" in line):
+                    checked += 1
+                    self.assertLessEqual(len(line.strip()), cn.TIP_LINE_MAX, (label, line))
+        self.assertGreater(checked, 1300)
+
+    def test_plain_labels_unchanged(self):
+        # every text except our CCN_TIP texts and the edited science texts is the marked text, byte for byte; an
+        # edited science text is the marked text plus one "Cooldown" line; no button that keeps Chaos's label
+        # (PURCHASE_SCIENCE buttons aside, whose label the game never shows) points at an edited text
+        from tools import tooltip_marks as tm
+        marked = cn.str_entries(tm.build_files(bigfile.read_file(tm.source_archive(CHAOS_DIR), tm.STR_NAME))[0]
+                                [tm.STR_NAME].decode("latin-1"))
+        edited = {k for k in marked if self.tips[k] != marked[k]}
+        for k in edited:
+            self.assertRegex(self.tips[k][len(marked[k]):], r"^\\n *Cooldown (\d+(\.\d)?s|\d+:\d\d)$", k)
+            self.assertTrue(self.tips[k].startswith(marked[k]), k)
+        # pinned from the first build (Chaos v49, 2026-12-02): 56 texts, which 113 of the 166 shown sciences use (the
+        # recheck's 113; levels 1-3 of a power and several generals share one text); final review: 55 / 112, the GPS
+        # Scrambler text left out (its power 4:00, the Stealth general's 3:00)
+        self.assertEqual(len(edited), 55)
+        self.assertNotIn("controlbar:tooltipsciencegpsscrambler", edited)
+        commands = {b["name"]: dict(fields(b["lines"])).get("Command")
+                    for b in cn.parse_ini([self.chaos.decode("latin-1")])["CommandButton"].values()}
+        shown = {e.button for e in self.entries}
+        for button, label in self.descript.items():
+            if button in shown and label and not label.startswith(cn.TIP_PREFIX) \
+                    and commands.get(button) != "PURCHASE_SCIENCE":
+                self.assertNotIn(label.lower(), edited, button)
 
     def test_tip_labels_new_and_one_per_button(self):
         ours = sorted(k for k in self.tips if k.startswith("ccn_tip:"))
         self.assertFalse([k for k in self.chaos_strings if k.startswith("ccn_tip:")])
         self.assertEqual(ours, sorted(v.lower() for v in self.descript.values() if v and v.startswith(cn.TIP_PREFIX)))
         # pinned from the first build (Chaos v49, 2026-11-29): every build button but one, whose DescriptLabel has
-        # no text in Chaos (the planning prototype gave 744 too)
-        self.assertEqual(len(ours), 744)
+        # no text in Chaos (the planning prototype gave 744 too); 2026-12-02 recheck: + 407 power buttons with a
+        # cooldown (+ the 2 GPS Scrambler buttons, final review), + 143 upgrade buttons with a research time, + Summon
+        # the Balrog (no text in Chaos, numbers only)
+        self.assertEqual(len(ours), 744 + 409 + 143 + 1)
 
     def test_load_order(self):
         # the game keeps the first copy in lower-case name order: ours over Tooltip Marks' and Chaos's Generals.str
