@@ -53,29 +53,49 @@ update, rebuild and reinstall, or the old copies hide Chaos's new buttons and te
 
 ## Numbers in build tooltips (2026-11-29)
 
-Every build button's tooltip (unit or building) ends with that button's own numbers on two lines, under the
-`- WEAK vs.` line: the fight (HP, Range, Damage), then moving and building (Speed, Build time):
+Every build button's tooltip (unit or building) ends with that button's own numbers, under the `- WEAK vs.` line:
+first the unit (HP, Speed, Build time), then one line per target it can hit when built, ground first, each with
+the Range and Damage of the gun it uses on that target (2026-12-02, the user's pick B):
 
 ```
-Overlord Tank                                $2000
-Super Heavy Tank.
+Gattling Tank                                 $700
+Anti-Air Tank.
 ...
-+ STRONG vs. Vehicles, Structures
-- WEAK vs. Infantry, Aircraft
-HP 1100 · Range 175 · Dmg 80 [70/s]
-Speed 20 · Build 20s
++ STRONG vs. Infantry, Aircraft
+- WEAK vs. Tanks
+HP 300 · Speed 40 · Build 8s
+Ground: Range 150 · Dmg 15 [38/s]
+Air: Range 350 · Dmg 12 [30/s]
 ```
 
-- `HP`: the unit's maximum health. `Range`: the attack range of its first weapon that really attacks (a target
-  designator or a healing tool does not count, so the Avenger shows its anti-air range, 290). `Speed`: its normal
-  move speed. `Build`: build time in seconds (one decimal when not whole, `Build 7.5s`).
+- `HP`: the unit's maximum health. `Speed`: its normal move speed. `Build`: build time in seconds (one decimal when
+  not whole, `Build 7.5s`). An unarmed unit or building has only this line (Airfield `HP 1500 · Build 30s`).
+- `Ground:` / `Air:`: the first weapon of the unit that really attacks that target (a target designator or a
+  healing tool does not count). When both would read the same there is one `Ground + Air:` line (Missile Defender
+  `Ground + Air: Range 175 · Dmg 40 [40/s]`); a target the unit cannot hit when built has no line (Overlord: only
+  `Ground:`; Avenger and Gun Battery: only `Air:`; the ME262's ground slot is an empty dummy, so only `Air:`). A
+  built-in turret counts as the unit's own (E100's flak platform: `Air: Range 370 · Dmg 13 [75/s]`). Design:
+  `docs/superpowers/specs/2026-12-02-tooltip-per-target-design.md`.
+- `Inside:`: the soldiers a vehicle comes with, named with Chaos's names, without their damage (Humm-Vee
+  `Inside: Missile Defender ×2` under its own `Ground:` gun; Battle Bus `Inside: RPG Trooper ×4`; Troop Crawler
+  `Inside: Red Guard ×8`; one soldier has no `×1`, Anti-Air Car `Inside: Ambassador`). Their damage depends on who
+  rides inside, so it is in their own tooltip, not the vehicle's.
+- `Range`: that weapon's attack range (the Avenger's anti-air range, 290).
 - `Dmg`: the damage of one shot of that same weapon, then [damage per second], counted in the game's 1/30 s steps
   with clips and reloads (Overlord: 80 per shell, 2 shells then a 2 s reload, 70 per second). Jets show one shot
   only (`Dmg 100`: they fly home to rearm). The aim some weapons take before firing is counted. The Avenger shows
-  its laser turret's gun (`Dmg 30 [75/s]`), not its anti-air aiming stand-in. No `Dmg` for suicide units, fake
-  instant-kill weapons (terrorists, bomb trucks, the Battle Dozer's crush) and Chaos's damage-1 placeholders.
-  Damage done by a shell's own explosion is not counted, so a few units read low. Splash damage and armor are not
-  counted: the STRONG / WEAK lines say what a unit is good
+  its laser turret's gun (`Dmg 30 [75/s]`), not its anti-air aiming stand-in; the Tank General's Emperor Overlord
+  shows its real gun (`Dmg 90 [93/s]`), not the damage-1 dummy it lists first. Where Chaos hides the damage
+  elsewhere, the tooltip finds it: in the shell (Grinder Cannon `Dmg 264 [48/s]`, 33 flechettes), in an aura
+  (Microwave Tank `Dmg 10 [38/s]`), in a gun fired only on order (Field Gun `Dmg 380 [30/s]`). Units whose soldiers
+  are part of them (spawned, back when killed) show the soldiers' gun times how many, per target, with the soldiers'
+  Range when they all share one (Stinger Site `Ground: Range 225 · Dmg 40 [32/s] ×3` and
+  `Air: Range 400 · Dmg 30 [24/s] ×3`; Angry Mob `Ground: Dmg 10 [16/s] ×8 + 25 [14/s] ×12`, no Range: stones,
+  pistols and molotovs differ). Suicide units show their blast once, under the targets their bomb hits
+  (Terrorist `Dmg 500`, Bomb Truck `Dmg 2000`). A Range with no `Dmg`: the Battle Dozer's crush, the Hijacker
+  Cannon, the Guard Tower's airstrike call, and the Flak Trooper's air cannon (`Air: Range 400`: its damage comes
+  from flak bursts it scatters at random, which cannot be counted). A beam or flame wall that keeps burning counts one hit, so the Big Laser Tank and the
+  Harkonnen read low. Splash damage and armor are not counted: the STRONG / WEAK lines say what a unit is good
   against. Design: `docs/superpowers/specs/2026-12-01-tooltip-damage-design.md`.
 - Base values only: no upgrades, veterancy or General's bonuses. A number Chaos does not give, or gives
   in a way that cannot be read, is left out, never guessed (buildings have no Speed, unarmed units no Range).
@@ -202,7 +222,7 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 20 | A shared picture stays plain: select an Advanced Humm-Vee (its big picture has no name) | Tell Claude if it shows a wrong name |
 | 21 | A captured tech building (Oil Derrick, Spy Satellite) shows only its name on its big picture, no sentence | Note the building |
 | 22 | A Sturmtiger dropped by the GLA General's Power, and the Ambassador inside an Anti-Air Car: their pictures stay plain | Tell Claude if a name shows |
-| 23 | Overlord's build tooltip ends with two lines, `HP 1100 · Range 175 · Dmg 80 [70/s]` and `Speed 20 · Build 20s`, under its `- WEAK vs.` line | Our `Generals.str` isn't loaded: check the add-on is on |
+| 23 | Overlord's build tooltip ends with two lines, `HP 1100 · Speed 20 · Build 20s` and `Ground: Range 175 · Dmg 80 [70/s]`, under its `- WEAK vs.` line | Our `Generals.str` isn't loaded: check the add-on is on |
 | 24 | Air Force General's Airfield tooltip says `HP 2500` (the normal Airfield `HP 1500`) | Note the button |
 | 25 | Tooltips still show the `+ STRONG vs.` / `- WEAK vs.` marks; no tooltip shows `MISSING` | Note the button |
 | 26 | Badges: Ranger ground; Missile Defender both; Gun Battery air; Avenger air only; Overlord ground with outlined air | Note the button |
@@ -210,17 +230,43 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 28 | No badge on the Dozer, Ambulance or a power plant | Note the button |
 | 29 | Select an enemy unit: its big picture shows its badge | Note the unit |
 | 30 | A veteran unit's build button / queue picture: chevron top right, badge top left, both visible | Tell Claude if they overlap |
-| 31 | Damage: Hand of Nurgle `Dmg 150 [10/s]`, Raptor `Dmg 100` (no per second), Avenger `Dmg 30 [75/s]`; no `Dmg` on a Terrorist or the Dozer | Note the button |
+| 31 | Damage: Hand of Nurgle `Dmg 150 [10/s]`, Raptor `Dmg 100` (no per second), Avenger `Dmg 30 [75/s]`; no `Dmg` on the Dozer | Note the button |
+| 32 | Hidden damage: Tank General's Emperor Overlord `Dmg 90 [93/s]`, Stinger Site `Dmg 40 [32/s] ×3` (the `×` shows, not a box), Angry Mob `Dmg 10 [16/s] ×8 + 25 [14/s] ×12` on one line, Terrorist `Dmg 500`, Grinder Cannon `Dmg 264 [48/s]` | Note the button |
+| 33 | One line per target: Gattling Tank `Ground: Range 150 · Dmg 15 [38/s]` then `Air: Range 350 · Dmg 12 [30/s]` under `HP 300 · Speed 40 · Build 8s`; Missile Defender one line `Ground + Air: Range 175 · Dmg 40 [40/s]`; Stinger Site `Ground: Range 225 · Dmg 40 [32/s] ×3` and `Air: Range 400 · Dmg 30 [24/s] ×3`; Airfield one line `HP 1500 · Build 30s`; ME262 (Salvage General) only `Air: Range 430 · Dmg 8 [120/s]`; Flak Trooper `Air: Range 400` with no `Dmg`; Humm-Vee its own `Ground: Range 150 · Dmg 15 [56/s]` then `Inside: Missile Defender ×2`; Battle Bus only `Inside: RPG Trooper ×4` under its top line (the × shows, not a box); no line cut off or wrapped | Note the button and the line |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
 ## Results
 
+- 2026-12-02, one line per target: "is damage to shoot air unit is different damage to shoot ground unit?" -> "yes bro
+  add the air gun too, redesign the word again bro" -> pick B: `HP · Speed · Build`, then `Ground:` / `Air:` /
+  `Ground + Air:` lines with Range and Dmg (built on the personal account). Before install the user turned down
+  soldiers' damage on a vehicle ("i look at humvee not inside"): starting passengers now show as
+  `Inside: Missile Defender ×2`, without damage (17 tooltips). 413 tests pass. Rebuilt all three looks, 71,493,345
+  bytes each (sha256 Modern `1048C0FC...`, Classic `EBFE1B28...`, Tactical `5716847D...`); installed 2026-12-02 into
+  all three Addons folders (one UAC, hashes match). Check 33 pending.
+
+- 2026-12-02, second round: "you have already re check that unit which doesnt have dps but it can attack?" A survey
+  found 69 attackers without `Dmg`; the user took groups 1-3 ("yes bro do the work first and we install it together
+  with overlord fix"). Now read: the gun behind a stand-in (shell payload, aura, gun fired on order, anti-air-only
+  gun), crews (`×` head counts), suicide blasts, real damage-1 guns; weapon fields given twice read the engine's way
+  (last line). 70 of 795 build objects changed, 60 tooltips in the game (the other 10 are on no button). Rebuilt all
+  three looks, 71,487,010 bytes each (sha256 Modern `3935FD0B...`, Classic `DE29ADA6...`, Tactical `8C448F40...`);
+  398 tests pass. Installed 2026-12-02 into all three Addons folders together with the Emperor fix (one UAC
+  prompt, hashes match); awaiting checks 31-32. The installed build before both is kept as
+  `dist\backup\*.2026-12-02-before-emperor.gib`.
+
+- 2026-12-02: first in-game look at check 31: "the overlord special for tank china general no dps". The Tank
+  General's Emperor Overlord had no `Dmg` (a damage-1 dummy gun listed before its real gun). Fixed: a stand-in now
+  takes the next gun of the same set that hits the same targets; it shows `Dmg 90 [93/s]`. Only this tooltip changed
+  (1 of 795 build objects; `Generals.str` differs in that one entry). Built 71,486,167 bytes each (sha256 Modern
+  `0D97A712...`, Classic `C6929451...`, Tactical `05778F78...`), 369 tests; installed with the second round above.
+
 - 2026-12-01: damage added to the build tooltips, numbers now on two lines (user's pick C, first line HP, Range,
   Dmg; per second in brackets). After the final review (damage-1 placeholders left out, no `[0/s]`, the aim before
   firing counted) rebuilt all three looks, 71,486,151 bytes each (sha256 Modern `3613B4D8...`, Classic
   `8F8E1246...`, Tactical `EB48E411...`); 744 build tooltips, 408 with `Dmg`, 385 of them with per second.
-  368 tests pass. Old builds kept as `dist\backup\*.2026-12-01-before-damage.gib`. Awaiting install and check 31.
+  368 tests pass. Old builds kept as `dist\backup\*.2026-12-01-before-damage.gib`. Installed 2026-12-02 into all three Addons folders (one UAC prompt, hashes match); awaiting check 31.
 
 - 2026-11-30: tooltip numbers and the can-hit badge checked in game (Tactical look): "tooltip and attack badge work
   wonderfully". Checks 23-30 passed.

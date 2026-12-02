@@ -825,6 +825,11 @@ class WeaponTests(unittest.TestCase):
 
     def test_never_auto_slot_dropped(self):
         self.assertEqual(self.sets("Fake"), [([], {})])   # Chaos's fake buildings: SuicideWeapon, AutoChoose NONE
+        self.assertEqual(cn.weapon_sets(self.chaos, "Fake")[0].ordered, {"PRIMARY": "Boom"})   # kept apart
+
+    def test_modules(self):
+        self.assertEqual(cn.modules(self.chaos, "Bike", "RiderChangeContain")[0][-1], ("InitialPayload", "Soldier 1"))
+        self.assertEqual(cn.modules(self.chaos, "TankD", "RiderChangeContain"), [])
 
     def test_reskin_chain_inherits_own_sets_replace(self):
         self.assertEqual(self.sets("TankD"), self.sets("Tank"))            # reskin of a reskin
@@ -861,30 +866,30 @@ class NumbersTests(unittest.TestCase):
         return cn.numbers_lines(self.chaos, obj)
 
     def test_all_four_numbers(self):
-        self.assertEqual(self.lines("Tank"), ["HP 1100 \xb7 Range 175", "Speed 20 \xb7 Build 20s"])   # SET_NORMAL's first
+        self.assertEqual(self.lines("Tank"), ["HP 1100 \xb7 Speed 20 \xb7 Build 20s", "Ground: Range 175"])   # SET_NORMAL's first
 
     def test_range_skips_a_weapon_that_does_no_harm(self):
         # Chaos's Avenger: its PRIMARY only marks targets, its SECONDARY anti-air stand-in has the range
-        self.assertEqual(self.lines("Spotter"), ["HP 300 \xb7 Range 290", "Build 10s"])
+        self.assertEqual(self.lines("Spotter"), ["HP 300 \xb7 Build 10s", "Air: Range 290"])
 
     def test_no_range_without_a_real_attack(self):
         for obj in ("Medic", "Truck", "Fake"):
             self.assertNotIn("Range", " ".join(self.lines(obj)), obj)
 
     def test_rider_vehicle_range_from_its_rider_set(self):
-        self.assertEqual(cn.numbers(self.chaos, "Bike"), {"Range": "175"})
+        self.assertEqual(cn.numbers(self.chaos, "Bike"), {"Ground Range": "175"})
 
     def test_build_keeps_one_decimal(self):
-        self.assertEqual(self.lines("TankB"), ["HP 1100 \xb7 Range 175", "Speed 20 \xb7 Build 7.5s"])
+        self.assertEqual(self.lines("TankB"), ["HP 1100 \xb7 Speed 20 \xb7 Build 7.5s", "Ground: Range 175"])
 
     def test_whole_numbers_round_half_up(self):
-        self.assertEqual(cn.numbers(self.chaos, "Spearman"), {"Range": "38"})     # AttackRange 37.5
+        self.assertEqual(cn.numbers(self.chaos, "Spearman"), {"Ground Range": "38"})     # AttackRange 37.5
 
     def test_reskin_of_reskin(self):
         self.assertEqual(self.lines("TankD"), self.lines("TankB"))
 
     def test_stub_takes_numbers_its_variations_agree_on(self):
-        self.assertEqual(self.lines("Stub"), ["HP 1100 \xb7 Range 175", "Speed 20 \xb7 Build 12s"])   # its own Build
+        self.assertEqual(self.lines("Stub"), ["HP 1100 \xb7 Speed 20 \xb7 Build 12s", "Ground: Range 175"])   # its own Build
         self.assertEqual(self.lines("MixStub"), ["Build 12s"])
         self.assertEqual(self.lines("GhostStub"), [])                                # a variation is missing
 
@@ -952,6 +957,29 @@ DAMAGE_WEAPONS = {    # name: fields (2026-12-01 tooltip damage design)
                "PreAttackDelay = 1000\nPreAttackType = PER_CLIP",
     "AimAttack": "PrimaryDamage = 60.0\nDelayBetweenShots = 1000\nPreAttackDelay = 3000\nPreAttackType = PER_ATTACK",
     "AimNoDelay": "PrimaryDamage = 50.0\nPreAttackDelay = 500",
+    # 2026-12-02 in-game check: Chaos's Tank General Emperor Overlord, a damage-1 dummy before its real gun
+    "AirBurst": "PrimaryDamage = 8.0\nDelayBetweenShots = 40\nAntiGround = No\nAntiAirborneVehicle = Yes",
+    # 2026-12-02 second round: attackers that showed no Dmg
+    "Dummy": "AttackRange = 100.0",
+    "Shell": "PrimaryDamage = 1.0\nClipSize = 1\nClipReloadTime = 5500\nProjectileObject = ShellBody\n"
+             "ProjectileDetonationWeapon = Shard",
+    "Shard": "PrimaryDamage = 8.0",
+    "Emitter": "PrimaryDamage = 10.0\nDelayBetweenShots = 250",
+    "Clear1": "PrimaryDamage = 1.0\nDelayBetweenShots = 100\nDamageType = KILL_GARRISONED",
+    "OneSlow": "PrimaryDamage = 1.0\nClipSize = 1\nClipReloadTime = 15500",
+    "Twice": "PrimaryDamage = 30.0\nDelayBetweenShots = 500\nDelayBetweenShots = 100",
+    # 2026-12-02 per-target design: a damage-1 gun whose shot creates objects (Chaos's Flak Trooper's air cannon)
+    "OneOcl": "PrimaryDamage = 1.0\nDelayBetweenShots = 1000\nAntiGround = No\nAntiAirborneVehicle = Yes\n"
+              "ProjectileDetonationOCL = OCL_Burst",
+    "FireOneOcl": "PrimaryDamage = 1.0\nDelayBetweenShots = 1000\nFireOCL = OCL_X",
+    "OneSlowBoth": "AttackRange = 500.0\nPrimaryDamage = 1.0\nClipSize = 1\nClipReloadTime = 15500\n"
+                   "AntiAirborneVehicle = Yes",                                # Chaos's Hijacker Cannon
+    "Both": "AttackRange = 175.0\nPrimaryDamage = 40.0\nDelayBetweenShots = 1000\nAntiAirborneVehicle = Yes",
+    "BothGround": "AttackRange = 175.0\nPrimaryDamage = 40.0\nDelayBetweenShots = 1000",
+    "BothAir": "AttackRange = 175.0\nPrimaryDamage = 40.0\nDelayBetweenShots = 1000\nAntiGround = No\n"
+               "AntiAirborneVehicle = Yes",
+    "Cannon61": "AttackRange = 150.0\nPrimaryDamage = 61.0\nDelayBetweenShots = 2000",
+    "Cannon62": "AttackRange = 150.0\nPrimaryDamage = 62.0\nDelayBetweenShots = 2000",
 }
 
 
@@ -964,6 +992,70 @@ def _turret(name):
     return f"  Behavior = OverlordContain ModuleTag_Turret\n    Slots = 1\n    PayloadTemplateName = {name}\n  End\n"
 
 
+def _two_guns(name, first, second, extra=""):
+    return (f"Object {name}\n  KindOf = VEHICLE SELECTABLE\n{extra}  WeaponSet\n    Conditions = None\n"
+            f"    Weapon = PRIMARY {first}\n    Weapon = SECONDARY {second}\n  End\nEnd\n")
+
+
+def _module(kind, *fields):
+    return f"  Behavior = {kind} ModuleTag_{kind}\n" + "".join(f"    {f}\n" for f in fields) + "  End\n"
+
+
+def _plain(name, body):
+    return f"Object {name}\n  KindOf = STRUCTURE\n{body}End\n"
+
+
+_DEAD = "FireWeaponWhenDeadBehavior"
+SECOND_ROUND_INI = (   # 2026-12-02 second in-game round: attackers that showed no Dmg
+    "Object FieldGun\n  KindOf = STRUCTURE\n  WeaponSet\n    Conditions = None\n    Weapon = PRIMARY Dummy\n"
+    "    Weapon = SECONDARY Cannon\n    AutoChooseSources = SECONDARY NONE\n  End\nEnd\n"
+    + "Object ShellAndBombs\n  KindOf = AIRCRAFT\n  WeaponSet\n    Conditions = None\n    Weapon = PRIMARY Shell\n"
+      "    Weapon = TERTIARY Cannon\n    AutoChooseSources = TERTIARY NONE\n  End\nEnd\n"
+    + _plain("ShellBody", _module(_DEAD, "DeathWeapon = Shard", "StartsActive = Yes") * 2
+             + _module(_DEAD, "DeathWeapon = Shard") + _module("FireWeaponUpdate", "Weapon = Shard"))
+    + _armed("Microwave", "Clear1", _module("FireWeaponUpdate", "Weapon = Dummy")
+             + _module("FireWeaponUpdate", "Weapon = Emitter"))
+    + _two_guns("AirGunCarrier", "One", "AirBurst", _turret("CannonTurret"))
+    + _armed("Squad", "Flak", _module("SpawnBehavior", "SpawnNumber = 5", "SpawnTemplateName = UCannon",
+                                      "SpawnTemplateName = UCannon", "SpawnTemplateName = UMg"))
+    + _armed("Mob", "Flak", "  Body = ActiveBody ModuleTag_Body\n    MaxHealth = 99999.0\n  End\n"
+             + _module("SpawnBehavior", "SpawnNumber = 6", "SpawnTemplateName = UCannon", "SpawnTemplateName = UMg",
+                       "SpawnTemplateName = USmall", "SpawnTemplateName = UBurst"))
+    + _plain("Site", _module("SpawnBehavior", "SpawnNumber = 3", "SpawnTemplateName = UCannon"))
+    + _plain("Pit", _module("SpawnBehavior", "SpawnNumber = 1", "SpawnTemplateName = UCannon"))
+    + _plain("Depot", _module("SpawnBehavior", "SpawnNumber = 1", "SpawnTemplateName = UCannon", "OneShot = Yes"))
+    + _plain("Nest", _module("SpawnBehavior", "SpawnNumber = 2", "SpawnTemplateName = Site"))
+    + _plain("ArmedBus", "  Behavior = TransportContain ModuleTag_Bus\n    PassengersAllowedToFire = Yes\n"
+                         "    InitialPayload = UCannon 4\n  End\n")
+    + _armed("Bomber", "Kill", _module(_DEAD, "DeathWeapon = Blast", "StartsActive = Yes")
+             + _module(_DEAD, "DeathWeapon = Blast", "StartsActive = No", "TriggeredBy = Upgrade_X")
+             + _module(_DEAD, "DeathWeapon = Blast", "StartsActive = Yes", "RequiredStatus = IS_CARBOMB")
+             + _module("SlowDeathBehavior", "Weapon = FINAL Small")
+             + _module("SlowDeathBehavior", "Weapon = INITIAL Blast", "Weapon = FINAL Shard"))
+    + "Object RiderBomb\n  KindOf = VEHICLE\n  WeaponSet\n    Conditions = WEAPON_RIDER1\n    Weapon = PRIMARY Kill\n"
+      "  End\n  Behavior = RiderChangeContain ModuleTag_Riders\n"
+      "    Rider1 = Soldier RIDER1 WEAPON_RIDER1 STATUS_RIDER1 Cs SET_NORMAL\n"
+      "    Rider2 = AASoldier RIDER2 WEAPON_RIDER2 STATUS_RIDER2 Cs SET_NORMAL\n    InitialPayload = Soldier 1\n  End\n"
+    + _module(_DEAD, "DeathWeapon = Blast", "StartsActive = Yes", "RequiredStatus = STATUS_RIDER1")
+    + _module(_DEAD, "DeathWeapon = Shard", "StartsActive = Yes", "RequiredStatus = STATUS_RIDER2") + "End\n")
+PER_TARGET_INI = (   # 2026-12-02 per-target design
+    _two_guns("GroundAndAir", "Cannon", "AirBurst")                         # Chaos's Gattling Tank
+    + _two_guns("ZeroAirGun", "Dummy", "AirBurst")                          # Chaos's ME262: a damage-0 ground dummy
+    + _armed("AirTurret", "AirBurst") + _armed("AirCarrier", "Flak", _turret("AirTurret"))   # Chaos's Avenger
+    + _armed("TurretAir", "Cannon", _turret("AirTurret"))                   # Chaos's E100 and its flak platform
+    + _armed("OclCarrier", "FireOneOcl", _turret("CannonTurret"))
+    + _plain("MixedSite", _module("SpawnBehavior", "SpawnNumber = 2", "SpawnTemplateName = UAirBurst",
+                                  "SpawnTemplateName = UCannon"))
+    + _armed("GroundGunBus", "Cannon", "  Behavior = TransportContain ModuleTag_Bus\n    PassengersAllowedToFire = Yes\n"
+                                       "    InitialPayload = UAirBurst 2\n  End\n")                 # Chaos's Humvee
+    + _two_guns("TwoMatching", "BothGround", "BothAir")                     # Chaos's Tunnel Defender's rockets
+    + _two_guns("OtherAir", "Cannon", "BothAir")
+    + "Object HalfStub\n  KindOf = VEHICLE SELECTABLE\n  BuildVariations = GroundAndAir OtherAir\nEnd\n"
+    + _two_guns("RangeOnlyGround", "Dummy", "AirBurst")
+    + _plain("LongSite", _module("SpawnBehavior", "SpawnNumber = 5", "SpawnTemplateName = UCannon",
+                                 "SpawnTemplateName = UCannon61", "SpawnTemplateName = UCannon62")))
+
+
 DAMAGE_INI = ("".join(f"Weapon {w}\n" + "".join(f"  {f}\n" for f in fs.split("\n")) + "End\n"
                       for w, fs in DAMAGE_WEAPONS.items())
               + "".join(_armed("U" + w, w) for w in DAMAGE_WEAPONS)
@@ -971,10 +1063,13 @@ DAMAGE_INI = ("".join(f"Weapon {w}\n" + "".join(f"  {f}\n" for f in fs.split("\n
               + _armed("Carrier", "Flak", _turret("CannonTurret")) + _armed("FlakCarrier", "Flak", _turret("FlakTurret"))
               + _armed("LoopA", "Flak", _turret("LoopB")) + _armed("LoopB", "Flak", _turret("LoopA"))
               + _armed("OneCarrier", "One", _turret("CannonTurret"))
+              + _two_guns("DummyFirst", "One", "Burst") + _two_guns("DummyAirGun", "One", "AirBurst")
+              + _two_guns("DummyFirstCarrier", "One", "Burst", _turret("CannonTurret"))
               + "Object DmgStub\n  KindOf = VEHICLE SELECTABLE\n  BuildVariations = UCannon UCommented\nEnd\n"
               + "Object DmgMix\n  KindOf = VEHICLE SELECTABLE\n  BuildVariations = UCannon UBurst\nEnd\n"
               + _armed("Full", "Cannon", "  BuildTime = 10\n  Locomotor = SET_NORMAL TankLoco\n"
-                                         "  Body = ActiveBody ModuleTag_Body\n    MaxHealth = 400.0\n  End\n"))
+                                         "  Body = ActiveBody ModuleTag_Body\n    MaxHealth = 400.0\n  End\n")
+              + SECOND_ROUND_INI + PER_TARGET_INI)
 
 
 class DamageTests(unittest.TestCase):
@@ -984,8 +1079,8 @@ class DamageTests(unittest.TestCase):
     def setUpClass(cls):
         cls.chaos = _fake_units(DAMAGE_INI)
 
-    def dmg(self, obj):
-        return cn.damage(self.chaos, obj)
+    def dmg(self, obj, t=cn.HIT_GROUND):
+        return cn.damage(self.chaos, obj, t)
 
     def test_per_shot_and_per_second(self):
         for obj, want in (("UCannon", "60 [30/s]"), ("UBurst", "80 [70/s]"), ("URifle", "6 [24/s]"),
@@ -1009,12 +1104,97 @@ class DamageTests(unittest.TestCase):
         for obj in ("UKill", "Tank", "FlakCarrier", "LoopA", "Plain", "NoSuchObject"):
             self.assertIsNone(self.dmg(obj), obj)
 
-    def test_stand_in_reads_the_turret(self):
-        self.assertEqual(self.dmg("Carrier"), "60 [30/s]")
+    def test_stand_in_reads_the_turret(self):                          # Chaos's Avenger and its laser turret
+        self.assertEqual(self.dmg("AirCarrier", cn.HIT_AIR), "8 [120/s]")
+        self.assertIsNone(self.dmg("FlakCarrier", cn.HIT_AIR))              # a turret that is a stand-in too
+        self.assertIsNone(self.dmg("AirCarrier"))                       # nothing of it hits ground
 
-    def test_damage_one_is_a_placeholder(self):   # Chaos: "minimal damage becouse the officer cannot be killed"
-        self.assertIsNone(self.dmg("UOne"))
-        self.assertEqual(self.dmg("OneCarrier"), "60 [30/s]")
+    def test_turret_covers_a_target_the_unit_does_not(self):          # Chaos's E100 and its flak platform
+        self.assertEqual(self.dmg("TurretAir", cn.HIT_AIR), "8 [120/s]")
+        self.assertEqual(self.dmg("TurretAir"), "60 [30/s]")
+        self.assertEqual(self.dmg("Carrier"), "60 [30/s]")             # own gun air only, turret's ground
+        self.assertIsNone(self.dmg("Carrier", cn.HIT_AIR))
+        self.assertEqual(cn._target(self.chaos, "TurretAir", cn.HIT_AIR), (None, "8 [120/s]"))   # the turret's range
+
+    def test_each_target_has_its_own_gun(self):                       # Chaos's Gattling Tank
+        self.assertEqual(self.dmg("GroundAndAir"), "60 [30/s]")
+        self.assertEqual(self.dmg("GroundAndAir", cn.HIT_AIR), "8 [120/s]")
+        self.assertEqual(cn._target(self.chaos, "GroundAndAir", cn.HIT_GROUND), (150.0, "60 [30/s]"))
+        self.assertEqual(cn._target(self.chaos, "GroundAndAir", cn.HIT_AIR), (None, "8 [120/s]"))   # no AttackRange
+        self.assertEqual(self.dmg("UCannon", cn.HIT_AIR), None)
+
+    def test_damage_one_that_creates_objects_is_not_itself(self):     # Chaos's Flak Trooper: random flak bursts
+        self.assertIsNone(self.dmg("UOneOcl", cn.HIT_AIR))
+        self.assertIsNone(self.dmg("UFireOneOcl"))
+        self.assertEqual(self.dmg("OclCarrier"), "60 [30/s]")          # what replaces it still does
+        self.assertEqual(self.dmg("UOne"), "1 [1/s]")
+
+    def test_crew_per_target(self):
+        self.assertEqual(self.dmg("MixedSite"), "60 [30/s]")
+        self.assertEqual(self.dmg("MixedSite", cn.HIT_AIR), "8 [120/s]")
+        self.assertEqual(cn._crew_target(self.chaos, "Site", cn.HIT_GROUND), (150.0, "60 [30/s] \xd73"))
+        self.assertEqual(cn._crew_target(self.chaos, "Squad", cn.HIT_GROUND)[0], None)   # 150 and none: no Range
+        self.assertEqual(cn._crew_target(self.chaos, "Site", cn.HIT_AIR), (None, None))
+
+    def test_passengers_do_not_fill_a_target(self):                  # Chaos's Humvee and its Missile Defenders
+        # user 2026-12-02: "i look at humvee not inside": the soldiers it comes with are named, not counted
+        self.assertEqual(self.dmg("GroundGunBus"), "60 [30/s]")
+        self.assertIsNone(self.dmg("GroundGunBus", cn.HIT_AIR))
+
+    def test_blast_under_the_targets_its_weapon_hits(self):
+        self.assertEqual(self.dmg("Bomber"), "608")
+        self.assertIsNone(self.dmg("Bomber", cn.HIT_AIR))
+
+    def test_damage_one_counts_only_when_nothing_replaces_it(self):
+        self.assertEqual(self.dmg("OneCarrier"), "60 [30/s]")   # Chaos: "minimal damage becouse the officer cannot..."
+        self.assertEqual(self.dmg("UOne"), "1 [1/s]")           # Chaos's Red Guard: a real 1-damage gun
+        self.assertIsNone(self.dmg("UOneSlow"))                 # under 1 a second (Chaos's Hijacker Cannon)
+        self.assertIsNone(self.dmg("UClear1"))                  # a garrison clearer (KILL_GARRISONED)
+
+    def test_stand_in_reads_the_next_gun_for_the_same_targets(self):   # Chaos's Tank General Emperor Overlord
+        self.assertEqual(self.dmg("DummyFirst"), "80 [70/s]")
+        self.assertEqual(self.dmg("DummyFirstCarrier"), "80 [70/s]")   # its own gun before a turret's
+
+    def test_stand_in_reads_a_gun_fired_only_on_order(self):           # Chaos's Field Gun
+        self.assertEqual(self.dmg("FieldGun"), "60 [30/s]")
+
+    def test_stand_in_reads_what_its_shot_carries(self):               # Chaos's Grinder Cannon, MiG bombers
+        # detonation weapon 8 + two active death weapons 2 x 8 + a FireWeaponUpdate once 8; the inactive one left out;
+        # the stand-in's own timing: one shot per 165 frames
+        self.assertEqual(self.dmg("UShell"), "32 [6/s]")
+        self.assertEqual(self.dmg("ShellAndBombs"), "32 [6/s]")   # before bombs on order (Chaos's Desert Fly)
+
+    def test_stand_in_reads_an_aura(self):                             # Chaos's Microwave Tank
+        self.assertEqual(self.dmg("Microwave"), "10 [38/s]")           # the harmless decal weapon is skipped
+
+    def test_a_gun_for_another_target_does_not_stand_in(self):         # Chaos's ME262: ground dummy, air cannons
+        self.assertIsNone(self.dmg("ZeroAirGun"))
+        self.assertEqual(self.dmg("ZeroAirGun", cn.HIT_AIR), "8 [120/s]")
+        self.assertEqual(self.dmg("DummyAirGun"), "1 [1/s]")           # a damage-1 gun nothing replaces: itself
+        self.assertEqual(self.dmg("DummyAirGun", cn.HIT_AIR), "8 [120/s]")
+        self.assertEqual(self.dmg("AirGunCarrier"), "60 [30/s]")       # its turret's (Chaos's Desert Fly)
+        self.assertEqual(self.dmg("AirGunCarrier", cn.HIT_AIR), "8 [120/s]")
+
+    def test_crew_from_a_spawner(self):
+        self.assertEqual(self.dmg("Squad"), "60 [30/s] \xd74 + 5 [38/s] \xd71")   # names in turn: C C M C C
+        self.assertEqual(self.dmg("Site"), "60 [30/s] \xd73")
+        self.assertEqual(self.dmg("Pit"), "60 [30/s]")               # a lone member: no x1
+        self.assertIsNone(self.dmg("Depot"))                         # a one-shot spawn is a unit of its own
+        self.assertIsNone(self.dmg("Nest"))                          # one level only
+
+    def test_starting_passengers_are_not_a_crew(self):               # Chaos's Battle Bus: whoever rides in it
+        self.assertIsNone(self.dmg("ArmedBus"))
+        self.assertIsNone(self.dmg("ArmedBus", cn.HIT_AIR))
+        self.assertEqual(cn._crew(self.chaos, "ArmedBus"), {})
+        self.assertEqual(cn._crew(self.chaos, "Site"), {"UCannon": 3})   # spawned soldiers still are
+
+    def test_suicide_unit_shows_its_blast(self):
+        # 300 from the active death weapon (not the upgrade's, not the car bomb's) + the bigger slow death 300 + 8
+        self.assertEqual(self.dmg("Bomber"), "608")
+        self.assertEqual(self.dmg("RiderBomb"), "300")               # its starting rider's status only
+
+    def test_weapon_field_given_twice_last_wins(self):              # Chaos's Big Laser Tank, SEAL guns
+        self.assertEqual(self.dmg("UTwice"), "30 [300/s]")
 
     def test_never_zero_per_second(self):
         self.assertEqual(self.dmg("USlow"), "2")
@@ -1025,16 +1205,102 @@ class DamageTests(unittest.TestCase):
         self.assertEqual(self.dmg("UAimAttack"), "60 [60/s]")    # once per target: no effect on a long fight
         self.assertEqual(self.dmg("UAimNoDelay"), "50 [94/s]")   # 1 + 15 frames: the aim gives it a time per shot
 
-    def test_numbers_order_and_stubs(self):
-        self.assertEqual(list(cn.numbers(self.chaos, "Full")), ["HP", "Range", "Dmg", "Speed", "Build"])
-        self.assertEqual(cn.numbers(self.chaos, "Full")["Dmg"], "60 [30/s]")
-        self.assertEqual(cn.numbers(self.chaos, "DmgStub").get("Dmg"), "60 [30/s]")
-        self.assertNotIn("Dmg", cn.numbers(self.chaos, "DmgMix"))
+    def lines(self, obj):
+        return cn.numbers_lines(self.chaos, obj)
 
-    def test_two_lines_fight_then_move_and_build(self):    # user's pick C, first line HP - Range - Dmg
-        self.assertEqual(cn.numbers_lines(self.chaos, "Full"),
-                         ["HP 400 \xb7 Range 150 \xb7 Dmg 60 [30/s]", "Speed 20 \xb7 Build 10s"])
-        self.assertEqual(cn.numbers_lines(self.chaos, "UCannon"), ["Range 150 \xb7 Dmg 60 [30/s]"])
+    def test_numbers_order_and_stubs(self):
+        self.assertEqual(list(cn.numbers(self.chaos, "Full")), ["HP", "Speed", "Build", "Ground Range", "Ground Dmg"])
+        self.assertEqual(cn.numbers(self.chaos, "Full")["Ground Dmg"], "60 [30/s]")
+        self.assertEqual(cn.numbers(self.chaos, "DmgStub").get("Ground Dmg"), "60 [30/s]")
+        self.assertNotIn("Ground Dmg", cn.numbers(self.chaos, "DmgMix"))
+        self.assertNotIn("Ground Range", cn.numbers(self.chaos, "DmgMix"))       # 150 and none
+
+    def test_unit_line_then_one_line_per_target(self):    # user's pick B (2026-12-02), Range before Dmg
+        self.assertEqual(self.lines("Full"), ["HP 400 \xb7 Speed 20 \xb7 Build 10s", "Ground: Range 150 \xb7 Dmg 60 [30/s]"])
+        self.assertEqual(self.lines("UCannon"), ["Ground: Range 150 \xb7 Dmg 60 [30/s]"])
+        self.assertEqual(self.lines("GroundAndAir"), ["Ground: Range 150 \xb7 Dmg 60 [30/s]", "Air: Dmg 8 [120/s]"])
+
+    def test_same_line_for_both_targets_merges(self):     # Chaos's Missile Defender; the Tunnel Defender's two guns
+        self.assertEqual(self.lines("UBoth"), ["Ground + Air: Range 175 \xb7 Dmg 40 [40/s]"])
+        self.assertEqual(self.lines("TwoMatching"), ["Ground + Air: Range 175 \xb7 Dmg 40 [40/s]"])
+
+    def test_range_without_dmg_kept(self):                # Chaos's Hijacker Cannon
+        self.assertEqual(self.lines("UOneSlowBoth"), ["Ground + Air: Range 500"])
+        self.assertEqual(self.lines("RangeOnlyGround"), ["Ground: Range 100", "Air: Dmg 8 [120/s]"])   # no merge
+
+    def test_stub_keeps_the_target_its_variations_agree_on(self):
+        self.assertEqual(self.lines("HalfStub"), ["Ground: Range 150 \xb7 Dmg 60 [30/s]"])
+
+    def test_long_line_splits_before_dmg(self):           # Chaos's Armor General Marine squad (on no button)
+        self.assertEqual(self.lines("Mob"),                # kinds of member with other ranges: no Range
+                         ["HP 99999", "Ground:", "Dmg 60 [30/s] \xd72 + 5 [38/s] \xd72 + 2.5 [3/s] \xd71 + 80 [70/s] \xd71",
+                          "Air: Range 290"])
+        self.assertEqual(self.lines("LongSite"),
+                         ["Ground: Range 150", "Dmg 60 [30/s] \xd72 + 61 [31/s] \xd72 + 62 [31/s] \xd71"])
+        self.assertEqual(self.lines("Site"), ["Ground: Range 150 \xb7 Dmg 60 [30/s] \xd73"])   # short: stays put
+
+
+def _bus(name, payload, extra="", fire=True):
+    return (f"Object {name}\n  KindOf = VEHICLE SELECTABLE\n  BuildTime = 15\n{extra}"
+            f"  Behavior = TransportContain ModuleTag_Bus\n{'    PassengersAllowedToFire = Yes' + chr(10) if fire else ''}"
+            f"    InitialPayload = {payload}\n  End\nEnd\n")
+
+
+INSIDE_INI = (   # 2026-12-02 in-game feedback: the soldiers a vehicle comes with are named, without their damage
+    "Object Trooper\n  KindOf = INFANTRY SELECTABLE\n  DisplayName = OBJECT:Trooper\n  WeaponSet\n"
+    "    Conditions = None\n    Weapon = PRIMARY Cannon\n  End\nEnd\n"
+    "Object Envoy\n  KindOf = INFANTRY SELECTABLE\n  DisplayName = OBJECT:Envoy\nEnd\n"
+    "Object Nameless\n  KindOf = INFANTRY SELECTABLE\nEnd\n"
+    + _bus("TroopBus", "Trooper 4")                                                    # Chaos's Battle Bus
+    + _bus("GunCar", "Trooper 2", "  WeaponSet\n    Conditions = None\n    Weapon = PRIMARY Cannon\n  End\n")   # Humvee
+    + _bus("EnvoyCar", "Envoy 1", fire=False)                                          # Chaos's Anti-Air Car
+    + _bus("ClosedBus", "Trooper 8", fire=False)                                       # Chaos's Troop Crawler
+    + _bus("GhostBus", "Nameless 2")
+    + "Object TwoKinds\n  KindOf = VEHICLE SELECTABLE\n  Behavior = TransportContain ModuleTag_A\n"
+      "    InitialPayload = Trooper 2\n  End\n  Behavior = TransportContain ModuleTag_B\n"
+      "    InitialPayload = Envoy 1\n  End\nEnd\n"
+    + "Object BusStub\n  KindOf = VEHICLE SELECTABLE\n  BuildTime = 15\n  BuildVariations = TroopBus TroopBus\nEnd\n"
+    + "Object OddStub\n  KindOf = VEHICLE SELECTABLE\n  BuildTime = 15\n  BuildVariations = TroopBus ClosedBus\nEnd\n")
+
+
+class InsideTests(unittest.TestCase):
+    """The soldiers a vehicle comes with: one "Inside:" line naming them, no damage (user, 2026-12-02: "i look at
+    humvee not inside"; a Battle Bus does 40 a shot only while its starting soldiers ride in it)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(DAMAGE_INI + INSIDE_INI)
+        cls.chaos.strings = {"object:trooper": "Trooper", "object:envoy": "&Envoy"}
+
+    def lines(self, obj):
+        return cn.numbers_lines(self.chaos, obj)
+
+    def test_who_is_inside(self):
+        self.assertEqual(cn._inside(self.chaos, "TroopBus"), {"Trooper": 4})
+        self.assertEqual(cn._inside(self.chaos, "ClosedBus"), {"Trooper": 8})       # firing out or not
+        self.assertEqual(cn._inside(self.chaos, "TwoKinds"), {"Trooper": 2, "Envoy": 1})
+        self.assertEqual(cn._inside(self.chaos, "Bike"), {})                         # a rider drives it: its own gun
+        self.assertEqual(cn._inside(self.chaos, "Bus"), {})                          # empty at the start
+        self.assertEqual(cn._inside(self.chaos, "Site"), {})                         # spawned soldiers are its crew
+
+    def test_passengers_named_not_counted(self):
+        self.assertEqual(self.lines("TroopBus"), ["Build 15s", "Inside: Trooper \xd74"])
+        self.assertEqual(self.lines("GunCar"),                                       # its own gun only, then who
+                         ["Build 15s", "Ground: Range 150 \xb7 Dmg 60 [30/s]", "Inside: Trooper \xd72"])
+        self.assertEqual(self.lines("ClosedBus"), ["Build 15s", "Inside: Trooper \xd78"])
+
+    def test_one_passenger_without_count(self):
+        self.assertEqual(self.lines("EnvoyCar"), ["Build 15s", "Inside: Envoy"])     # hotkey mark dropped, no x1
+
+    def test_two_kinds(self):
+        self.assertEqual(self.lines("TwoKinds"), ["Inside: Trooper \xd72 + Envoy"])
+
+    def test_no_name_no_line(self):                                                  # never a code name
+        self.assertEqual(self.lines("GhostBus"), ["Build 15s"])
+
+    def test_stub_shows_it_where_variations_agree(self):
+        self.assertEqual(self.lines("BusStub"), ["Build 15s", "Inside: Trooper \xd74"])
+        self.assertEqual(self.lines("OddStub"), ["Build 15s"])
 
 
 class TooltipTextTests(unittest.TestCase):
@@ -1070,9 +1336,9 @@ class TooltipTextTests(unittest.TestCase):
         marked = {"controlbar:tiptank": "Tank.\\n - WEAK vs. Y", "controlbar:tipplain": "Plain."}
         self.assertEqual(cn.tooltip_texts(chaos, entries, marked), {
             "Cmd_Tank": ("CCN_TIP:Cmd_Tank",
-                         "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Range 175\\n Speed 20 \xb7 Build 20s"),
+                         "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Speed 20 \xb7 Build 20s\\n Ground: Range 175"),
             "Cmd_TankB": ("CCN_TIP:Cmd_TankB",
-                          "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Range 175\\n Speed 20 \xb7 Build 7.5s")})
+                          "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Speed 20 \xb7 Build 7.5s\\n Ground: Range 175")})
 
 
 class CanHitTests(unittest.TestCase):
@@ -1126,20 +1392,74 @@ class ChaosUnitTests(unittest.TestCase):
     def test_numbers_on_chaos(self):
         lines = lambda obj: cn.numbers_lines(self.chaos, obj)
         line = lambda obj: " ".join(lines(obj))
-        self.assertEqual(lines("ChinaTankOverlord"), ["HP 1100 \xb7 Range 175 \xb7 Dmg 80 [70/s]", "Speed 20 \xb7 Build 20s"])
+        # 2026-12-02 per-target design (user's pick B): the unit, then one line per target
+        self.assertEqual(lines("ChinaTankGattling"), ["HP 300 \xb7 Speed 40 \xb7 Build 8s",
+                                                      "Ground: Range 150 \xb7 Dmg 15 [38/s]",
+                                                      "Air: Range 350 \xb7 Dmg 12 [30/s]"])
+        self.assertEqual(lines("ChinaTankOverlord"), ["HP 1100 \xb7 Speed 20 \xb7 Build 20s",
+                                                      "Ground: Range 175 \xb7 Dmg 80 [70/s]"])
         self.assertEqual(lines("AmericaTankAvenger"),                              # Dmg from its laser turret
-                         ["HP 300 \xb7 Range 290 \xb7 Dmg 30 [75/s]", "Speed 40 \xb7 Build 10s"])
-        self.assertEqual(lines("AmericaAirfield"), ["HP 1500", "Build 30s"])
-        self.assertEqual(lines("AirF_AmericaAirfield"), ["HP 2500", "Build 30s"])   # shares the Airfield's text
-        self.assertEqual(lines("AmericaVehicleMedic"), ["HP 240", "Speed 60 \xb7 Build 10s"])
-        self.assertEqual(lines("ChinaGunBattery"), ["HP 3000 \xb7 Range 420 \xb7 Dmg 115 [54/s]", "Build 30s"])
+                         ["HP 300 \xb7 Speed 40 \xb7 Build 10s", "Air: Range 290 \xb7 Dmg 30 [75/s]"])
+        self.assertEqual(lines("AmericaAirfield"), ["HP 1500 \xb7 Build 30s"])
+        self.assertEqual(lines("AirF_AmericaAirfield"), ["HP 2500 \xb7 Build 30s"])   # shares the Airfield's text
+        self.assertEqual(lines("AmericaVehicleMedic"), ["HP 240 \xb7 Speed 60 \xb7 Build 10s"])
+        self.assertEqual(lines("ChinaGunBattery"), ["HP 3000 \xb7 Build 30s", "Air: Range 420 \xb7 Dmg 115 [54/s]"])
+        self.assertEqual(lines("Tank_ChinaTankOriginalEmperor"),                  # a damage-1 dummy, then its gun
+                         ["HP 1700 \xb7 Speed 20 \xb7 Build 30s", "Ground: Range 175 \xb7 Dmg 90 [93/s]"])
+        self.assertEqual(lines("Salv_GLAJetME262Fighter"),                        # its ground dummy: no line
+                         ["HP 400 \xb7 Speed 190 \xb7 Build 20s", "Air: Range 430 \xb7 Dmg 8 [120/s]"])
+        for obj in ("AmericaInfantryMissileDefender", "GLAInfantryTunnelDefender"):   # one gun / two matching
+            self.assertEqual(lines(obj), ["HP 100 \xb7 Speed 20 \xb7 Build 5s",
+                                          "Ground + Air: Range 175 \xb7 Dmg 40 [40/s]"], obj)
+        self.assertEqual(lines("GLAStingerSite"), ["HP 1000 \xb7 Build 15s",          # the crew's range per target
+                                                   "Ground: Range 225 \xb7 Dmg 40 [32/s] \xd73",
+                                                   "Air: Range 400 \xb7 Dmg 30 [24/s] \xd73"])
+        # the soldiers a vehicle comes with: named, not counted (user 2026-12-02, "i look at humvee not inside")
+        self.assertEqual(lines("GLAVehicleBattleBus"), ["HP 400 \xb7 Speed 70 \xb7 Build 15s",
+                                                        "Inside: RPG Trooper \xd74"])   # Chaos's name, Tunnel Defender
+        self.assertEqual(lines("Spec_ChinaVehicleListeningOutpost"),
+                         ["HP 240 \xb7 Speed 40 \xb7 Build 15s", "Air: Range 220 \xb7 Dmg 5 [150/s]",
+                          "Inside: Grenadier Tank Hunter \xd72"])
+        self.assertEqual(lines("ChinaVehicleTroopCrawler"),                       # they cannot fire out
+                         ["HP 240 \xb7 Speed 40 \xb7 Build 15s", "Inside: Red Guard \xd78"])
+        self.assertEqual(lines("ChinaVehicleBullfrog")[-1], "Inside: Ambassador")   # one: no x1
+        self.assertEqual(lines("AmericaVehicleSwatVan")[-1], "Inside: Officer \xd78")   # both variations agree
+        self.assertEqual(lines("Demo_GLAInfantryAngryMobNexus"),                  # mixed kinds: no Range
+                         ["HP 99999 \xb7 Speed 18 \xb7 Build 15s", "Ground: Dmg 10 [16/s] \xd78 + 25 [14/s] \xd712"])
+        self.assertEqual(lines("Slth_GLAVehicleHijackerCannon"),                  # 1 every 15.5 s: Range only
+                         ["HP 180 \xb7 Speed 120 \xb7 Build 35s", "Ground + Air: Range 500"])
+        self.assertEqual(lines("GLAInfantryFlakTrooper"),                         # flak bursts it creates: no Dmg
+                         ["HP 150 \xb7 Speed 20 \xb7 Build 7s", "Ground: Range 185 \xb7 Dmg 80 [53/s]", "Air: Range 400"])
+        self.assertEqual(lines("AmericaVehicleHumvee"),                           # its own gun, then who is inside
+                         ["HP 240 \xb7 Speed 60 \xb7 Build 10s", "Ground: Range 150 \xb7 Dmg 15 [56/s]",
+                          "Inside: Missile Defender \xd72"])
+        self.assertEqual(lines("GLATankE100")[2], "Air: Range 370 \xb7 Dmg 13 [75/s]")        # its flak platform
+        self.assertEqual(lines("Spec_ChinaTankGattling")[2], "Air: Range 350 \xb7 Dmg 10 [25/s]")   # its turret
+        self.assertEqual(lines("Armor_AmericaInfantryMarineSqadNexus"),           # three kinds, 50 characters
+                         ["HP 99999 \xb7 Speed 20 \xb7 Build 15s",
+                          "Ground: Dmg 4 [34/s] \xd76 + 65 [30/s] \xd75 + 10 [7/s] \xd71",
+                          "Air: Range 250 \xb7 Dmg 40 [27/s]"])
         for obj, dmg in (("AmericaTankCrusader", "Dmg 60 [30/s]"), ("ChinaTankGattling", "Dmg 15 [38/s]"),
                          ("AmericaInfantryRanger", "Dmg 6 [24/s]"), ("GLAInfantryRebel", "Dmg 5 [38/s]"),
                          ("Chem_GLAVehicleHandOfNurgle", "Dmg 150 [10/s]"),
-                         ("AmericaVehicleTomahawk", "Dmg 150 [22/s]"),     # with its aim before firing
-                         ("AmericaJetRaptor", "Dmg 100")):                    # a jet flies home to rearm: per shot
-            self.assertTrue(lines(obj)[0].endswith(" " + dmg), (obj, lines(obj)))
-        for obj in ("GLAInfantryTerrorist", "AmericaVehicleBattleDozer"):          # suicide / crush stand-ins
+                         ("AmericaVehicleTomahawk", "Dmg 150 [20/s]"),     # its aim before firing, given twice: last
+                         ("AmericaInfantrySEAL", "Dmg 25 [231/s]"),        # ClipSize given twice: the last, 8
+                         ("AmericaJetRaptor", "Dmg 100"),                     # a jet flies home to rearm: per shot
+                         # 2026-12-02 second in-game round: attackers that showed no Dmg
+                         ("Spec_ChinaVehicleGrinderCannon", "Dmg 264 [48/s]"),   # 33 flechettes x 8 per shell
+                         ("GLAPlaneDesertFly", "Dmg 60 [1800/s]"),       # bullets burst for 20 + 40, one a frame
+                         ("AmericaFieldGun", "Dmg 380 [30/s]"),           # fired only on order
+                         ("AmericaTankMicrowave", "Dmg 10 [38/s]"),       # its aura
+                         ("Infa_ChinaInfantryRedguard", "Dmg 1 [5/s]"),   # a real 1-damage gun
+                         ("GLAStingerSite", "Dmg 40 [32/s] \xd73"),       # spawned soldiers
+                         ("AmericaInfantryMarineSqadNexus", "Dmg 5.5 [64/s] \xd76 + 40 [40/s] \xd74"),
+                         ("GLAInfantryTerrorist", "Dmg 500"), ("GLAVehicleBombTruck", "Dmg 2000"),   # the blast once
+                         ("Demo_GLAVehicleCombatBike", "Dmg 700")):       # its starting terrorist's bomb
+            self.assertTrue(lines(obj)[1].endswith(" " + dmg), (obj, lines(obj)))   # the Ground line
+        for obj in ("AmericaVehicleBattleDozer",                                   # a crush stand-in
+                    "Nuke_ChinaVehicleConvoyNukeTruck",                            # its death weapon is missing
+                    "Slth_GLAVehicleHijackerCannon",                               # 1 every 15.5 s: a stand-in
+                    "Tank_ChinaSupplyCenter"):                                     # its one-shot truck is its own
             self.assertNotIn("Dmg", line(obj), obj)
         for obj in ("AmericaVehicleCommandTruck", "FakeGLACommandCenter", "ChinaVehicleSupplyTruck",
                     "Armor_AmericaVehicleSupplyTruck"):                            # the last: only a car-bomb set
@@ -1601,19 +1921,23 @@ class CameoBuildTests(unittest.TestCase):
                 self.assertIn(label.lower(), self.tips, button)
 
     def test_tooltip_numbers_are_the_buttons_own(self):
-        tip = lambda b: [x.strip() for x in self.tips[self.descript[b].lower()].split("\\n")[-2:]]   # last 2 lines
-        self.assertEqual(tip("Command_ConstructAmericaAirfield"), ["HP 1500", "Build 30s"])
-        self.assertEqual(tip("AirF_Command_ConstructAmericaAirfield"), ["HP 2500", "Build 30s"])
-        self.assertEqual(tip("Command_ConstructChinaTankOverlord"),
-                         ["HP 1100 \xb7 Range 175 \xb7 Dmg 80 [70/s]", "Speed 20 \xb7 Build 20s"])
-        self.assertEqual(tip("Command_ConstructAmericaVehicleAvenger"),
-                         ["HP 300 \xb7 Range 290 \xb7 Dmg 30 [75/s]", "Speed 40 \xb7 Build 10s"])
+        tip = lambda b, n: [x.strip() for x in self.tips[self.descript[b].lower()].split("\\n")[-n:]]   # last n lines
+        self.assertEqual(tip("Command_ConstructAmericaAirfield", 2), ["Power Required: 1", "HP 1500 \xb7 Build 30s"])
+        self.assertEqual(tip("AirF_Command_ConstructAmericaAirfield", 1), ["HP 2500 \xb7 Build 30s"])
+        self.assertEqual(tip("Command_ConstructChinaTankOverlord", 2),
+                         ["HP 1100 \xb7 Speed 20 \xb7 Build 20s", "Ground: Range 175 \xb7 Dmg 80 [70/s]"])
+        self.assertEqual(tip("Command_ConstructAmericaVehicleAvenger", 2),
+                         ["HP 300 \xb7 Speed 40 \xb7 Build 10s", "Air: Range 290 \xb7 Dmg 30 [75/s]"])
+        self.assertEqual(tip("Command_ConstructChinaTankGattling", 3),     # 2026-12-02 per-target design
+                         ["HP 300 \xb7 Speed 40 \xb7 Build 8s", "Ground: Range 150 \xb7 Dmg 15 [38/s]",
+                          "Air: Range 350 \xb7 Dmg 12 [30/s]"])
 
     def test_marks_kept_entries_only_appended(self):
         from tools import tooltip_marks as tm
         marked = tm.build_files(bigfile.read_file(tm.source_archive(CHAOS_DIR), tm.STR_NAME))[0][tm.STR_NAME]
         self.assertTrue(self.str_bytes.startswith(marked))
-        # each CCN_TIP text is the marked text of the button's Chaos label (marks included) plus 1 or 2 numbers lines
+        # each CCN_TIP text is the marked text of the button's Chaos label (marks included) plus 1 to 4 numbers lines
+        # (the unit, ground, air, who is inside: the Support Crawler has all four; no line in the game splits before Dmg)
         texts = cn.str_entries(marked.decode("latin-1"))
         chaos_label = {b["name"]: dict(fields(b["lines"])).get("DescriptLabel")
                        for b in cn.parse_ini([self.chaos.decode("latin-1")])["CommandButton"].values()}
@@ -1621,7 +1945,7 @@ class CameoBuildTests(unittest.TestCase):
         for button in tipped:
             text, tip = texts[chaos_label[button].lower()], self.tips[self.descript[button].lower()]
             self.assertTrue(tip.startswith(text + "\\n"), button)
-            self.assertIn(tip[len(text):].count("\\n"), (1, 2), button)
+            self.assertIn(tip[len(text):].count("\\n"), (1, 2, 3, 4), button)
         # pinned from the first build (Chaos v49, 2026-11-29): build tooltips that carry a STRONG mark
         self.assertEqual(sum(1 for b in tipped if tm.STRONG in self.tips[self.descript[b].lower()]), 488)
 

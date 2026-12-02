@@ -620,7 +620,8 @@ def collect(chaos):
 # docs/superpowers/specs/2026-11-29-cameo-names-tooltip-numbers-attack-badge-design.md. Engine defaults
 # (WeaponTemplate::WeaponTemplate in GeneralsMD/.../GameLogic/Object/Weapon.cpp, EA's Zero Hour source):
 # m_antiMask = WEAPON_ANTI_GROUND ("but not air or projectile"), m_damageType = DAMAGE_EXPLOSION.
-WeaponSet = collections.namedtuple("WeaponSet", "conditions weapons")
+WeaponSet = collections.namedtuple("WeaponSet", "conditions weapons ordered", defaults=(None,))   # ordered: fired
+                                                                       # only on the player's order (AutoChooseSources NONE)
 SLOTS = ("PRIMARY", "SECONDARY", "TERTIARY")
 # damage types that only mark, clean, heal, disable or deploy: such a weapon is not an attack (plus every SUBDUAL_*)
 NO_HARM = frozenset({"STATUS", "HAZARD_CLEANUP", "HEALING", "DEPLOY", "DISARM", "SURRENDER", "HACK"})
@@ -648,7 +649,8 @@ def _read_sets(lines):
                 cur = (set(), {}, set())                     # conditions, {slot: weapon}, never-auto slots
         elif s.lower() == "end":
             cond, weapons, never = cur
-            sets.append(WeaponSet(frozenset(cond), {k: v for k, v in weapons.items() if k not in never}))
+            sets.append(WeaponSet(frozenset(cond), {k: v for k, v in weapons.items() if k not in never},
+                                  {k: v for k, v in weapons.items() if k in never}))
             cur = None
         elif "=" in s:
             cond, weapons, never = cur
@@ -702,20 +704,51 @@ def contains(chaos, obj):
     return _own_or_parent(chaos, obj, _read_contains) or []
 
 
-def now_set(chaos, obj):
-    """The weapon set the object has when built: a rider vehicle's starting rider's set, else the set with no
-    conditions, else the first; None without sets."""
-    sets = weapon_sets(chaos, obj)
-    if not sets:
-        return None
-    flags = set()
+_MODULE = re.compile(r"^\s*Behavior\s*=\s*(\w+)(?:\s|$)", re.I)
+
+
+def _read_modules(lines, kind):
+    out, cur = [], None
+    for line in lines:
+        if cur is None:
+            m = _MODULE.match(line)
+            if m and m.group(1).lower() == kind.lower():
+                cur = []
+        elif line.strip().lower() == "end":
+            out.append(_fields(cur))
+            cur = None
+        else:
+            cur.append(line)
+    return out or None
+
+
+def modules(chaos, obj, kind):
+    """[[(field, value)]] of the object's Behavior modules of one kind in order, its own or else its parent's; a list
+    of pairs because a field may repeat (SpawnTemplateName)."""
+    return _own_or_parent(chaos, obj, lambda lines: _read_modules(lines, kind)) or []
+
+
+def _riders(chaos, obj):
+    """The Rider lines' words (template, model flag, weapon set flag, status, ...) of the rider a rider vehicle is
+    built with."""
+    out = []
     for name, f in contains(chaos, obj):
         if name.lower() == "riderchangecontain" and f.get("InitialPayload"):
             rider = f["InitialPayload"].split()[0].lower()
             for k, v in f.items():
                 w = v.split()
                 if re.fullmatch(r"Rider\d+", k, re.I) and len(w) >= 3 and w[0].lower() == rider:
-                    flags.add(w[2].upper())
+                    out.append(w)
+    return out
+
+
+def now_set(chaos, obj):
+    """The weapon set the object has when built: a rider vehicle's starting rider's set, else the set with no
+    conditions, else the first; None without sets."""
+    sets = weapon_sets(chaos, obj)
+    if not sets:
+        return None
+    flags = {w[2].upper() for w in _riders(chaos, obj)}
     for want in (frozenset(flags), frozenset()):
         for s in sets:
             if s.conditions == want:
@@ -741,10 +774,17 @@ def _normal_locomotor(lines):
     return None
 
 
-def _attack_weapon(chaos, obj):
-    """The first weapon of the set the object is built with that is a real attack (the Range and Dmg weapon)."""
+# what a tooltip line is for (2026-12-02 per-target design): an index into hits()' (air, ground); AIR and GROUND
+# are the badge's tile colours
+HIT_AIR, HIT_GROUND = 0, 1
+TARGETS = (("Ground", HIT_GROUND), ("Air", HIT_AIR))     # line label and target, ground first
+
+
+def _gun(chaos, obj, t):
+    """The first weapon of the set the object is built with that is a real attack on target t (HIT_AIR /
+    HIT_GROUND): the gun of that target's line, or None."""
     s = now_set(chaos, obj)
-    return next((s.weapons[k] for k in SLOTS if s and k in s.weapons and any(hits(chaos, s.weapons[k]))), None)
+    return next((s.weapons[k] for k in SLOTS if s and k in s.weapons and hits(chaos, s.weapons[k])[t]), None)
 
 
 LOGIC_FPS = 30                 # game logic frames per second (GameCommon.h LOGICFRAMES_PER_SECOND)
@@ -771,42 +811,234 @@ def _turret(chaos, obj):
                  if (f.get("PayloadTemplateName") or "").split()), None)
 
 
-def damage(chaos, obj):
-    """The Dmg field of one (non-stub) object: "<per shot> [<per second>/s]", "<per shot>" when the weapon does not
-    reload on its own (jets fly home to rearm) or Chaos gives it no time per shot, or None. The weapon is the Range
-    weapon; a stand-in of PLACEHOLDER_DAMAGE or less (the Avenger's anti-air dummy, Chaos's damage-1 placeholders) is
-    replaced by the built-in turret's weapon, one level only. Damage of KILL_DAMAGE or more is a suicide or
-    instant-kill stand-in: None. Per second counts the aim before firing (PreAttackDelay) and is left out when it
-    rounds to 0. Base values only: no splash, armor, bonuses, veterancy or spin-up (2026-12-01 tooltip damage
-    design)."""
-    W = chaos.ini["Weapon"]
-    weapon = _attack_weapon(chaos, obj)
-    if not weapon:
+def _last(blocks_, name, key, depth=0):
+    """A field of a flat block (a Weapon) as the engine reads it: the last line wins (Chaos lists the Big Laser Tank's
+    DelayBetweenShots and the SEAL guns' ClipSize twice), else the parent's."""
+    b = blocks_.get((name or "").lower())
+    if not b:
         return None
-    dmg = _number(_first(W, weapon, "PrimaryDamage")) or 0.0
-    if dmg <= PLACEHOLDER_DAMAGE:
-        turret = _turret(chaos, obj)
-        weapon = _attack_weapon(chaos, turret) if turret else None
-        dmg = (_number(_first(W, weapon, "PrimaryDamage")) or 0.0) if weapon else 0.0
-        if dmg <= PLACEHOLDER_DAMAGE:
-            return None
-    if dmg >= KILL_DAMAGE:
+    got = [v for k, v in _fields(b["lines"]) if k == key]
+    if got:
+        return got[-1]
+    return _last(blocks_, b["parent"], key, depth + 1) if b["parent"] and depth < 5 else None
+
+
+def _weapon(chaos, weapon, key):
+    return _last(chaos.ini["Weapon"], weapon, key)
+
+
+def _primary_damage(chaos, weapon):
+    return (_number(_weapon(chaos, weapon, "PrimaryDamage")) or 0.0) if weapon else 0.0
+
+
+def _harm(chaos, weapon):
+    """The weapon's damage when it is a real attack (hits) under KILL_DAMAGE, else 0."""
+    d = _primary_damage(chaos, weapon)
+    return d if any(hits(chaos, weapon)) and d < KILL_DAMAGE else 0.0
+
+
+def _starts_active(fields):
+    return (dict(fields).get("StartsActive") or "").lower().split()[:1] == ["yes"]
+
+
+def _shot_payload(chaos, weapon):
+    """The damage one shot of a stand-in weapon carries on (Chaos's Grinder Cannon: a shell that bursts into 33
+    flechettes; the MiG bombers' bombs; the Big Laser Tank's beam): its ProjectileDetonationWeapon and, on its
+    projectile, the death weapons that start active and each FireWeaponUpdate weapon counted once (how long the
+    projectile lives is not read, so a beam or a flame wall that burns for a while is a minimum)."""
+    names = (_weapon(chaos, weapon, "ProjectileDetonationWeapon") or "").split()[:1]
+    for p in (_weapon(chaos, weapon, "ProjectileObject") or "").split()[:1]:
+        for f in modules(chaos, p, "FireWeaponWhenDeadBehavior"):
+            if _starts_active(f):
+                names += (dict(f).get("DeathWeapon") or "").split()[:1]
+        for f in modules(chaos, p, "FireWeaponUpdate"):
+            names += (dict(f).get("Weapon") or "").split()[:1]
+    return sum(_harm(chaos, w) for w in names)
+
+
+def _aura(chaos, obj, t):
+    """The first weapon the object fires around itself on its own (a FireWeaponUpdate: Chaos's Microwave Tank burns
+    the infantry near it) that hits target t and does more than PLACEHOLDER_DAMAGE, or None."""
+    for f in modules(chaos, obj, "FireWeaponUpdate"):
+        for w in (dict(f).get("Weapon") or "").split()[:1]:
+            if hits(chaos, w)[t] and _harm(chaos, w) > PLACEHOLDER_DAMAGE:
+                return w
+    return None
+
+
+def _stand_in_job(chaos, obj, stand_in, t):
+    """(weapon whose timing counts, damage per shot) of what does a stand-in's job on target t, or None. In order:
+    another gun of the set the object is built with that hits t (the Tank General's Emperor Overlord: a damage-1
+    dummy, then its real gun; 2026-12-02 in-game check); what the stand-in's own shot carries (_shot_payload, the
+    stand-in's timing; Chaos's Desert Fly: bullets that burst for 20 + 40); the built-in turret's gun for t, one level
+    only (Chaos's Avenger); an aura on t (_aura); a gun of the set fired only on the player's order that hits t
+    (Chaos's Field Gun; after the others, so the Desert Fly's bombs on order do not hide its machine gun). Every one
+    does more than PLACEHOLDER_DAMAGE. A gun for the other target is never a stand-in's job: it has its own line
+    (2026-12-02 per-target design; Chaos's ME262)."""
+    s = now_set(chaos, obj)
+    guns = lambda d: [w for w in (d.get(k) for k in SLOTS)
+                      if w and w != stand_in and hits(chaos, w)[t] and _harm(chaos, w) > PLACEHOLDER_DAMAGE]
+    own, ordered = (guns(s.weapons), guns(s.ordered or {})) if s else ([], [])
+    if own:
+        return own[0], _primary_damage(chaos, own[0])
+    carried = _shot_payload(chaos, stand_in)
+    if carried > PLACEHOLDER_DAMAGE:
+        return stand_in, carried
+    turret = _turret(chaos, obj)
+    w = _gun(chaos, turret, t) if turret else None
+    if _harm(chaos, w) > PLACEHOLDER_DAMAGE:
+        return w, _primary_damage(chaos, w)
+    w = _aura(chaos, obj, t) or next(iter(ordered), None)
+    return (w, _primary_damage(chaos, w)) if w else None
+
+
+def _fires_out(name, f):
+    """Whether passengers of this contain module fire out (a garrison always does)."""
+    return f.get("PassengersAllowedToFire", "").lower().split()[:1] == ["yes"] or name.lower() == "garrisoncontain"
+
+
+def _crew(chaos, obj):
+    """{member: count} of who fights for the object as part of it: the units a SpawnBehavior keeps replacing, its
+    SpawnTemplateNames taken in turn up to SpawnNumber (squads, Stinger Sites; a OneShot spawn is a unit of its own,
+    the Supply Center's truck). Starting passengers are not a crew but whoever rides inside (_inside)."""
+    out = {}
+    for f in modules(chaos, obj, "SpawnBehavior"):
+        d = dict(f)
+        names = [v.split()[0] for k, v in f if k == "SpawnTemplateName" and v.split()]
+        if not names or (d.get("OneShot") or "").lower().split()[:1] == ["yes"]:
+            continue
+        for i in range(int(_number(d.get("SpawnNumber")) or 0)):
+            out[names[i % len(names)]] = out.get(names[i % len(names)], 0) + 1
+    return out
+
+
+def _inside(chaos, obj):
+    """{member: count} of the passengers the object comes with (a contain's InitialPayload, firing out or not: the
+    Battle Bus's RPG Troopers, the Troop Crawler's Red Guards); a rider (RiderChangeContain) drives it and is not."""
+    out = {}
+    for name, f in contains(chaos, obj):
+        payload = (f.get("InitialPayload") or "").split()
+        if payload and name.lower() != "riderchangecontain":
+            out[payload[0]] = out.get(payload[0], 0) + (int(_number(payload[1]) or 1) if len(payload) > 1 else 1)
+    return out
+
+
+def _inside_text(chaos, obj):
+    """The passengers as shown, "Missile Defender \xd72", "Trooper \xd72 + Envoy" (one: no count), or None when there
+    are none or one has no name (never a code name). Named only, no damage (user, 2026-12-02: "i look at humvee not
+    inside"): a Battle Bus does 40 a shot only while its starting soldiers ride in it."""
+    inside = _inside(chaos, obj)
+    names = {member: _object_name(chaos, member) for member in inside}
+    if not inside or not all(names.values()):
         return None
-    shot = str(int(dmg + 0.5)) if dmg >= 10 or dmg == int(dmg) else f"{dmg:.1f}"
-    delay = _first(W, weapon, "DelayBetweenShots") or ""
+    return " + ".join(names[m] if n == 1 else f"{names[m]} \xd7{n}" for m, n in inside.items())
+
+
+def _crew_target(chaos, obj, t):
+    """(Range, Dmg) of the crew (_crew) on target t. Dmg: each kind of gun with its head count, "40 [40/s] \xd74",
+    "5.5 [64/s] \xd76 + 40 [40/s] \xd74"; one lone member without "\xd71"; None when no member has a Dmg of its own on
+    t. Range: the members' with a Dmg on t when they all have the same (Chaos's Stinger Site), else None (the Angry
+    Mob's stones, pistols and molotovs)."""
+    kinds, ranges = {}, set()
+    for member, n in _crew(chaos, obj).items():
+        r, d = _target(chaos, member, t, crew=False)
+        if d:
+            kinds[d] = kinds.get(d, 0) + n
+            ranges.add(r)
+    if not kinds:
+        return None, None
+    text = next(iter(kinds)) if list(kinds.values()) == [1] else " + ".join(f"{d} \xd7{n}" for d, n in kinds.items())
+    return (ranges.pop() if len(ranges) == 1 else None), text
+
+
+def _blast(chaos, obj):
+    """What a suicide unit does when it goes off: its death weapons that work from the start (FireWeaponWhenDeadBehavior
+    with StartsActive; a RequiredStatus only when the starting rider gives it, Chaos's Combat Bike and its terrorist)
+    plus the most any SlowDeathBehavior's weapons do. 0 when nothing does damage (the Battle Dozer's crush stand-in,
+    deaths that only create objects)."""
+    status = {w[3].upper() for w in _riders(chaos, obj) if len(w) > 3}
+    ok = lambda d: set((d.get("RequiredStatus") or "").upper().split()) <= status
+    total = 0.0
+    for f in modules(chaos, obj, "FireWeaponWhenDeadBehavior"):
+        if _starts_active(f) and ok(dict(f)):
+            total += sum(_harm(chaos, w) for w in (dict(f).get("DeathWeapon") or "").split()[:1])
+    slow = [sum(_harm(chaos, v.split()[1]) for k, v in f if k == "Weapon" and len(v.split()) > 1)
+            for f in modules(chaos, obj, "SlowDeathBehavior") if ok(dict(f))]
+    return total + max(slow, default=0.0)
+
+
+def _shot(dmg):
+    return str(int(dmg + 0.5)) if dmg >= 10 or dmg == int(dmg) else f"{dmg:.1f}"
+
+
+def _creates_objects(chaos, weapon):
+    """Whether the weapon's shot creates objects (FireOCL / ProjectileDetonationOCL): its damage is then done by what
+    it creates (Chaos's Flak Trooper: random flak bursts), not by its own damage-1 placeholder."""
+    return any((_weapon(chaos, weapon, k) or "").split()[:1] for k in ("FireOCL", "ProjectileDetonationOCL"))
+
+
+def _target(chaos, obj, t, crew=True, turret=True):
+    """(Range, Dmg) of one (non-stub) object on target t (HIT_AIR / HIT_GROUND): Range a number or None, Dmg
+    "<per shot> [<per second>/s]", "<per shot>" when the weapon does not reload on its own (jets fly home to rearm) or
+    Chaos gives it no time per shot, or None (2026-12-02 per-target design).
+    The gun is _gun's. Without one, the built-in turret's line on t (its own rules, no crew, one level; Chaos's E100
+    and its flak platform). Chaos's stand-ins (2026-12-02 in-game round): a gun of KILL_DAMAGE or more is a suicide
+    unit's, which shows its blast once (_blast); one of PLACEHOLDER_DAMAGE or less is replaced by what does its job on
+    t (_stand_in_job). No Dmg of its own on t: the crew's Range and Dmg (_crew_target, unless crew is False). Last, a
+    damage-1 gun nothing replaces counts as itself when it does at least 1 a second (Chaos's Red Guard), but not a
+    garrison clearer (KILL_GARRISONED) nor a gun whose shot creates objects (_creates_objects). Per second counts the
+    aim before firing (PreAttackDelay) and is left out when it rounds to 0. Base values only: no splash, armor,
+    bonuses, veterancy or spin-up (2026-12-01 tooltip damage design)."""
+    weapon = _gun(chaos, obj, t)
+    built_in = _turret(chaos, obj) if turret and not weapon else None
+    if built_in:
+        got = _target(chaos, built_in, t, crew=False, turret=False)
+        if got != (None, None):
+            return got
+    rng = _number(_weapon(chaos, weapon, "AttackRange")) if weapon else None
+    dmg = _primary_damage(chaos, weapon)
+    if weapon and dmg >= KILL_DAMAGE:
+        blast = _blast(chaos, obj)
+        return rng, (_shot(blast) if blast else None)
+    if weapon and dmg > PLACEHOLDER_DAMAGE:
+        return rng, _dmg_text(chaos, weapon, dmg)
+    job = _stand_in_job(chaos, obj, weapon, t) if weapon else None
+    if job:
+        return rng, _dmg_text(chaos, *job)
+    if crew:
+        got = _crew_target(chaos, obj, t)
+        if got[1]:
+            return got
+    if (weapon and dmg >= PLACEHOLDER_DAMAGE and not _creates_objects(chaos, weapon)
+            and (_weapon(chaos, weapon, "DamageType") or "").upper().split()[:1] != ["KILL_GARRISONED"]):
+        text = _dmg_text(chaos, weapon, dmg)
+        if "/s" in text:
+            return rng, text
+    return rng, None
+
+
+def damage(chaos, obj, t, crew=True):
+    """The Dmg field of one (non-stub) object on target t, or None (see _target)."""
+    return _target(chaos, obj, t, crew)[1]
+
+
+def _dmg_text(chaos, weapon, dmg):
+    """dmg per shot with the weapon's timing: "<per shot> [<per second>/s]", or "<per shot>" (see damage)."""
+    shot = _shot(dmg)
+    delay = _weapon(chaos, weapon, "DelayBetweenShots") or ""
     pair = {k.lower(): float(v) for k, v in re.findall(r"(?i)\b(min|max)\s*:\s*(\d+(?:\.\d+)?)", delay)}
     if "min" in pair and "max" in pair:
         delay_ms, step = (pair["min"] + pair["max"]) / 2, (_frames(pair["min"]) + _frames(pair["max"])) / 2
     else:
         delay_ms = _number(delay) or 0.0
         step = _frames(delay_ms)
-    clip = int(_number(_first(W, weapon, "ClipSize")) or 0)
-    reload_ms = _number(_first(W, weapon, "ClipReloadTime")) or 0.0
-    auto = (_first(W, weapon, "AutoReloadsClip") or "Yes").split()[0].upper()
+    clip = int(_number(_weapon(chaos, weapon, "ClipSize")) or 0)
+    reload_ms = _number(_weapon(chaos, weapon, "ClipReloadTime")) or 0.0
+    auto = (_weapon(chaos, weapon, "AutoReloadsClip") or "Yes").split()[0].upper()
     # the aim before firing (Weapon.cpp getPreAttackDelay): before every shot by default, once a clip for PER_CLIP
     # (every shot when there is no clip), once a target for PER_ATTACK (no effect on a long fight)
-    aim_ms = _number(_first(W, weapon, "PreAttackDelay")) or 0.0
-    aim_type = (_first(W, weapon, "PreAttackType") or "PER_SHOT").split()[0].upper()
+    aim_ms = _number(_weapon(chaos, weapon, "PreAttackDelay")) or 0.0
+    aim_type = (_weapon(chaos, weapon, "PreAttackType") or "PER_SHOT").split()[0].upper()
     aims = 0 if aim_type == "PER_ATTACK" or aim_ms <= 0 else 1 if aim_type == "PER_CLIP" and clip > 0 else max(1, clip)
     own_cycle = (delay_ms if clip <= 0 else (clip - 1) * delay_ms + reload_ms) + aims * aim_ms
     if auto in ("NO", "RETURN_TO_BASE") or own_cycle <= 0:
@@ -818,21 +1050,26 @@ def damage(chaos, obj):
 
 
 def _unit_numbers(chaos, obj):
-    """{field: value} of HP, Range, Dmg and Speed that can be read for one (non-stub) object (Dmg already text)."""
+    """{field: value} of HP, Speed, each target's Range and Dmg and who is Inside (NUMBER_KEYS) for one (non-stub)
+    object; None where it cannot be read (Dmg and Inside already text)."""
     out = {"HP": _number(_first(chaos.ini["Object"], obj, "MaxHealth"))}
-    weapon = _attack_weapon(chaos, obj)
-    out["Range"] = _number(_first(chaos.ini["Weapon"], weapon, "AttackRange")) if weapon else None
-    out["Dmg"] = damage(chaos, obj)
     loco = _own_or_parent(chaos, obj, _normal_locomotor)
     out["Speed"] = _number(_first(chaos.ini["Locomotor"], loco, "Speed")) if loco else None
+    for label, t in TARGETS:
+        out[label + " Range"], out[label + " Dmg"] = _target(chaos, obj, t)
+    out["Inside"] = _inside_text(chaos, obj)
     return out
 
 
+TOP_LINE = ("HP", "Speed", "Build")       # the unit, then one line per target (user's pick B, 2026-12-02)
+NUMBER_KEYS = TOP_LINE + tuple(f"{label} {k}" for label, _t in TARGETS for k in ("Range", "Dmg")) + ("Inside",)
+
+
 def numbers(chaos, obj):
-    """{"HP", "Range", "Dmg", "Speed", "Build": formatted value} of what can be read for a build button's object, in
-    that order; a value that cannot be read is left out. Range is the attack range of the first weapon of the set the
-    object is built with that is a real attack; Dmg see damage(). A build stub (BuildVariations) keeps its own Build
-    and takes HP, Range, Dmg and Speed only where every variation gives the same value."""
+    """{"HP", "Speed", "Build", "Ground Range", "Ground Dmg", "Air Range", "Air Dmg": formatted value} of what can be
+    read for a build button's object, in that order (NUMBER_KEYS); a value that cannot be read is left out. Range and
+    Dmg per target: see _target. A build stub (BuildVariations) keeps its own Build and takes every other field only
+    where every variation gives the same value."""
     OB = chaos.ini["Object"]
     if (obj or "").lower() not in OB:
         return {}
@@ -844,28 +1081,47 @@ def numbers(chaos, obj):
         got = _unit_numbers(chaos, obj)
     got["Build"] = _number(_first(OB, obj, "BuildTime"))
     out = {}
-    for k in ("HP", "Range", "Dmg", "Speed", "Build"):
+    for k in NUMBER_KEYS:
         x = got[k]
         if x is None:
             continue
         if k == "Build":
             out[k] = f"{x:.0f}s" if x == int(x) else f"{x:.1f}s"
-        elif k == "Dmg":
+        elif k.endswith("Dmg") or k == "Inside":
             out[k] = x
         else:
             out[k] = str(int(x + 0.5))
     return out
 
 
-NUMBER_LINES = (("HP", "Range", "Dmg"), ("Speed", "Build"))   # the fight, then moving and building (user's pick C)
+TIP_LINE_MAX = 58   # characters that fit one tooltip line at the user's 2560x1600 (2026-12-01 tooltip damage design)
 
 
 def numbers_lines(chaos, obj):
-    """The numbers as up to two lines joined by DOT: ["HP 1100 . Range 175 . Dmg 80 [70/s]", "Speed 20 . Build 20s"];
-    a line with nothing to show is left out, [] when nothing can be read."""
+    """The numbers as lines (2026-12-02 per-target design, user's pick B): the unit, "HP 300 . Speed 40 . Build 8s",
+    then one line per target it can hit when built, ground first, "Ground: Range 150 . Dmg 15 [38/s]" / "Air: Range
+    350 . Dmg 12 [30/s]" (DOT between fields); one "Ground + Air:" line when both would read the same. A line with
+    nothing to show is left out, [] when nothing can be read. A target line longer than TIP_LINE_MAX (a squad of
+    three kinds of gun) puts Dmg on a line of its own, so the game does not wrap it at a random spot. Last, the
+    soldiers it comes with, named without damage: "Inside: Missile Defender \xd72" (user, 2026-12-02)."""
     got = numbers(chaos, obj)
-    lines = [DOT.join(f"{k} {got[k]}" for k in keys if k in got) for keys in NUMBER_LINES]
-    return [line for line in lines if line]
+    top = DOT.join(f"{k} {got[k]}" for k in TOP_LINE if k in got)
+    fields = {label: [f"{k} {got[f'{label} {k}']}" for k in ("Range", "Dmg") if f"{label} {k}" in got]
+              for label, _t in TARGETS}
+    if fields["Ground"] and fields["Ground"] == fields["Air"]:
+        rows = [("Ground + Air", fields["Ground"])]
+    else:
+        rows = [(label, fields[label]) for label, _t in TARGETS if fields[label]]
+    lines = [top] if top else []
+    for label, row in rows:
+        line = f"{label}: " + DOT.join(row)
+        if len(line) > TIP_LINE_MAX and row[-1].startswith("Dmg "):
+            lines += [(f"{label}: " + DOT.join(row[:-1])).rstrip(), row[-1]]
+        else:
+            lines.append(line)
+    if "Inside" in got:                       # the soldiers it comes with, named only (user, 2026-12-02)
+        lines.append(f"Inside: {got['Inside']}")
+    return lines
 
 
 _LEVEL = {"off": 0, "later": 1, "now": 2}
@@ -892,8 +1148,7 @@ def _hit_tiles(chaos, obj, depth):
                     lift(i, level)
     if depth > 0:
         for name, f in contains(chaos, obj):
-            fire = (f.get("PassengersAllowedToFire", "").lower().split()[:1] == ["yes"]
-                    or name.lower() == "garrisoncontain")
+            fire = _fires_out(name, f)
             turret = (f.get("PayloadTemplateName") or "").split()
             if turret:                                   # a built-in turret (Chaos's Avenger laser turret)
                 merge(can_hit(chaos, turret[0], depth - 1))

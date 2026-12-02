@@ -79,6 +79,61 @@ engine's frames make it 38.)
   target). Without it 64 per-second numbers were too high, 10 by 1.5x or more (Pop-up Patriot 168 vs about 55).
   Tomahawk becomes `Dmg 150 [22/s]`.
 
+## In-game fix (2026-12-02)
+
+- User: "the overlord special for tank china general no dps". The Tank General's Emperor Overlord
+  (`Tank_ChinaTankOriginalEmperor`) fires `Tank_OverlordTankGun_Dummy` (damage 1) from PRIMARY and its real gun
+  `Tank_OverlordTankGun` (90, 2 shells, 1.6 s reload) from SECONDARY, and has no turret, so it lost its `Dmg`.
+- Rule now (`_real_gun`): a stand-in's job goes first to another weapon of the same set that hits everything the
+  stand-in hits and does more than 1, then to the built-in turret as before. The Emperor shows `Dmg 90 [93/s]`; the
+  ME262 keeps no `Dmg` (its stand-in is a ground weapon, its cannons are anti-air only); the Desert Fly keeps its ball
+  turret's `2.5 [38/s]` (its own second gun is anti-air only). Only this one of 795 build objects changed.
+
+## Second in-game round (2026-12-02): attackers without Dmg
+
+- User: "okay bro so you have already re check that unit which doesnt have dps but it can attack?" A survey of all
+  795 build objects found 69 that attack from the start but showed no `Dmg`. My proposal, groups 1 to 3, the user
+  took ("yes bro do the work first and we install it together with overlord fix"); 5 special ones stay without
+  (Guard Tower's airstrike call, Hijacker Cannon, Stryker Medic's gas, Fancy Limo; the Underminer got a number after
+  all, below).
+- **1. The unit's own gun, hidden behind a stand-in** (`_stand_in_job`, in this order):
+  1. another gun of the set that hits everything the stand-in hits (the Emperor, above);
+  2. what the stand-in's shot carries (`_shot_payload`), with the stand-in's timing: its `ProjectileDetonationWeapon`
+     and, on its projectile, the death weapons that start active plus each `FireWeaponUpdate` weapon counted once.
+     Grinder Cannon `264 [48/s]` (33 flechettes x 8), EMP MiG Bomber `100`, Nuke MiG Bomber `320`, Big Laser Tank
+     `8 [34/s]` and Harkonnen Flamethrower `1.3 [19/s]` (beam and flame wall burn for a while: minimums), Desert Fly
+     `60 [1800/s]` (each bullet bursts for 20 + 40, one bullet a frame; it showed its ball turret's `2.5 [38/s]`);
+  3. the built-in turret (as before);
+  4. an aura, a `FireWeaponUpdate` on the unit itself: Microwave Tanks `10 [38/s]`;
+  5. a gun fired only on the player's order (`AutoChooseSources = <slot> NONE`, kept apart as `WeaponSet.ordered`)
+     that hits everything: Field Gun `380 [30/s]`, Underminer `3200 [286/s]`. After the others, so the Desert Fly's
+     bombs on order do not hide its machine gun;
+  6. last, a gun for part of the targets: ME262 `8 [120/s]` (a ground dummy, anti-air cannons; also no Range).
+- **2. Crews** (`_crew`, only when the unit has no Dmg of its own): what a `SpawnBehavior` keeps replacing, its
+  `SpawnTemplateName`s taken in turn up to `SpawnNumber` (squads, Stinger / Mortar / AT / PakGun / MG Sites, Scud
+  Position, Sturmtiger Bunker; a `OneShot` spawn is a unit of its own, so the Tank General's Supply Center does not
+  get its armed truck), and starting passengers of a contain they fire out of (Battle Bus, Balloon, Listening
+  Outposts). Shown as each kind of gun with its head count, the user's `Dmg 40 [20/s] ×3`: Stinger Site
+  `40 [32/s] ×3`, Battle Bus `40 [40/s] ×4`, Marine Squad `5.5 [64/s] ×6 + 40 [40/s] ×4`; one lone member without
+  `×1` (Scud Position `400 [31/s]`). Members' own crews are not followed (one level). `×` is Latin-1 0xD7, like the
+  middle dot.
+- **3. Suicide units** (Range weapon of `KILL_DAMAGE` or more): the blast once, no per second (`_blast`): death
+  weapons that start active (`FireWeaponWhenDeadBehavior` with `StartsActive = Yes`; a `RequiredStatus` only when the
+  starting rider gives it) plus the most any `SlowDeathBehavior`'s weapons do. Terrorist `500`, Bomb Truck `2000`,
+  Combat Bike `700`, Scrap Car `900`, Chicken `75`. Still none: Battle Dozer (crush), Acid Truck and UltraFrosty (an
+  object-creation death), Nuke Convoy Truck (its `TaoBunkerNukeWeapon` does not exist in Chaos).
+- **Real damage-1 guns**: a damage-1 stand-in nothing replaces counts as itself when it does at least 1 a second and
+  is not a garrison clearer (`KILL_GARRISONED`): Red Guard `1 [5/s]`, GLA Power Plant's windmill `1 [10/s]`; the
+  Hijacker Cannon (1 every 15.5 s) and the Stryker Medic's gas stay without. This undoes the final review's cost.
+- **Weapon fields given twice**: the engine keeps the last line; the reader took the first. 8 Chaos weapons repeat a
+  field with another value; on the tooltips: SEALs `25 [375/s]` -> `25 [231/s]` (ClipSize 0 then 8),
+  Tomahawk `150 [22/s]` -> `150 [20/s]` (PreAttackDelay 250 PER_SHOT then 841 PER_CLIP), the Big Laser Tank's delay.
+- **Long lines**: a fight line over 58 characters puts Dmg on a line of its own (only the Armor General's Marine
+  squad, three kinds of gun, 67 characters; the next longest is 55). A safeguard: that squad is on no button.
+- 70 of 795 build objects changed (with the Emperor above); 60 tooltips in the game. The other 10 (the Marine Squads,
+  the Infantry General's four squad Nexus units, the Engineer's Stinger Site) are on no command set Chaos uses, so
+  no player can build them; the squads I listed in the survey were mostly these.
+
 ## Left to the builder
 
 Where the field is computed in `tools/cameo_names.py` (`numbers()` / `numbers_line()`), the float32 frame rounding,
