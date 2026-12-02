@@ -185,6 +185,7 @@ class Script:
     group: str = ""  # name of the ScriptGroup holding it ("" for a loose script)
     group_active: int = 1
     group_subroutine: int = 0
+    difficulties: tuple[int, int, int] = (1, 1, 1)  # the easy, normal and hard flags
 
 
 def _read_action(m, ver, ds):
@@ -215,7 +216,7 @@ def _read_script(m, ds, de, side):
         r.astr()
     off = r.p
     script = Script(name, off, m.buf[off], side=side, subroutine=m.buf[off + 5], oneshot=m.buf[off + 1],
-                    chunk_start=ds - 10, chunk_end=de)
+                    chunk_start=ds - 10, chunk_end=de, difficulties=tuple(m.buf[off + 2:off + 5]))
     r.p += 6  # active, oneshot, easy, normal, hard, subroutine
     script.delay = r.i32()  # delay seconds (Script v2)
     for cname, cver, cds, cde in m.chunks(r.p, de):
@@ -380,8 +381,11 @@ def waypoints(buf):
     return out
 
 
+Polygon = collections.namedtuple("Polygon", "name id water points")
+
+
 def _polygon_triggers(buf):
-    """[(name, is water, [(x, y), ...])] from the PolygonTriggers chunk."""
+    """Every Polygon (name, id, is water, [(x, y), ...]) of the PolygonTriggers chunk."""
     m = MapFile(buf)
     out = []
     for name, ver, ds, _de in m.chunks(m.body, len(buf)):
@@ -392,7 +396,7 @@ def _polygon_triggers(buf):
             pname = r.astr()
             if ver >= 4:
                 r.astr()  # layer name
-            r.i32()  # id
+            pid = r.i32()
             water = False
             if ver >= 2:
                 water = bool(r.u8())
@@ -401,18 +405,18 @@ def _polygon_triggers(buf):
             count = r.i32()
             points = [struct.unpack_from("<ii", buf, r.p + 12 * i) for i in range(count)]  # x, y, z per point
             r.p += 12 * len(points)
-            out.append((pname, water, points))
+            out.append(Polygon(pname, pid, water, points))
     return out
 
 
 def polygons(buf):
     """{trigger area name: [(x, y), ...]} from the PolygonTriggers chunk."""
-    return {name: points for name, _water, points in _polygon_triggers(buf)}
+    return {p.name: p.points for p in _polygon_triggers(buf)}
 
 
 def water_areas(buf):
     """Every water area of the map as a list of (x, y) points."""
-    return [points for _name, water, points in _polygon_triggers(buf) if water]
+    return [p.points for p in _polygon_triggers(buf) if p.water]
 
 
 MAP_XY_FACTOR = 10.0  # world units per height-map cell

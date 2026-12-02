@@ -63,6 +63,19 @@ class MapFileTests(unittest.TestCase):
         scourges = [o for o in self.mapfile.placed(self.buf) if o.template == "Chem_GLAVehicleScudLauncher"]
         self.assertEqual([o.team for o in scourges], ["teamSkirmishGLA"] * 3)
 
+    def test_difficulty_flags(self):
+        from tools import mapwrite
+        for s in self.mapfile.iter_scripts(self.buf):
+            self.assertEqual(len(s.difficulties), 3, s.name)
+            self.assertLessEqual(set(s.difficulties), {0, 1}, s.name)
+        flags = [(1, 0, 0), (0, 1, 0), (0, 0, 1)]
+        buf, m = mapwrite.ensure_names(self.buf, ["CONDITION_TRUE", "DISABLE_SCRIPT"])
+        chunks = [mapwrite.encode_script(m, f"PRIV DP Level {k}", [("CONDITION_TRUE", [])],
+                                         [("DISABLE_SCRIPT", ["PRIV DP Nothing"])], oneshot=True, delay=0,
+                                         difficulties=f) for k, f in enumerate(flags)]
+        got = self.mapfile.iter_scripts(mapwrite.insert_scripts(buf, chunks))[:3]
+        self.assertEqual([s.difficulties for s in got], flags)
+
     def test_dosh(self):
         s = self.scripts["DOSH"]
         self.assertEqual(s.active, 1)
