@@ -40,6 +40,9 @@ PLANS: dict[str, dict[str, Plan]] = {}  # map path -> difficulty -> Plan
 # condition '_SUB - Mega Buggy' also needs Thrax's Scud Storm, which he builds during the truce). The Kirov ('GLA
 # Airship01') comes only once the player owns a superweapon: 60 s build + 1835 / 10 flight. Attacks: one per wave,
 # the wave's first arrival on its clock.
+# Gate centres sit off the raw crossings: the North and East crossings (775, 795) and (975, 345) are 492 apart, so
+# 300-radius rings centred on them would overlap and one building would count for two gates. The centres moved out
+# along each route; each crossing stays inside its ring.
 _CHEM_GATES = (Gate("N", "North gate", (800, 820), 300),
                Gate("NW", "North-west gate", (210, 945), 300),
                Gate("E", "East gate", (1170, 290), 300))
@@ -50,7 +53,8 @@ PLANS["maps\\GC_ChemGeneral\\GC_ChemGeneral.map"] = {
         Task("N", "anti_air", 1, 0, "bombers"),  # Bombers: 40 s + 1899 / 90 = 1:01
         Task("N", "anti_tank", 1, 0, "tanks"),  # GLA Maus Team: its quads, 2160 / 40 = 0:54
         Task("NW", "anti_air", 2, 180, "Kirov"),  # GLA Airship01: 60 + 184 = 4:04
-        # _FIRST_WAVE_E (escalation 60 = 12:00) is the first Easy army; no Easy team is routed east
+        # No Easy team is routed east; the task stays because the user named the East gate. 12:30 is the first Easy
+        # army's arrival anywhere (_FIRST_WAVE_E, escalation 60, at the NW gate 13:31): a conservative fallback.
         Task("E", "anti_tank", 1, 750, "tanks"),
     ), (
         Attack("Tank", "NW", 810),  # _FIRST_WAVE_E: GC GLA Toxin Trucks E W1 (west Backdoor) 13:31
@@ -63,8 +67,10 @@ PLANS["maps\\GC_ChemGeneral\\GC_ChemGeneral.map"] = {
         Task("N", "anti_tank", 2, 0, "tanks"),
         Task("NW", "anti_air", 3, 180, "Kirov"),
         Task("N", "anti_infantry", 2, 240, "infantry"),  # GC GLA Rebels N (_FIRST_WAVE_N, escalation 18) 5:04
+        # Clock branch. A big base (35000 in PlayerArea) can release wave 3 (and its East teams) at the truce end;
+        # the clock branch stands because the user's experience is that East attacks come last.
         Task("E", "anti_tank", 1, 360, "tanks"),  # GC GLA Toxin Trucks N W2 - 1 ('Center', escalation 30) 7:20
-        Task("N", "detector", 2, 870, "stealth"),  # GLA D2H JKell - N (Jarmen Kell, _FORTH_WAVE_N) 15:38
+        Task("N", "detector", 1, 870, "stealth"),  # GLA D2H JKell - N (Jarmen Kell, _FORTH_WAVE_N) 15:38
     ), (
         Attack("Tank", "N", 260),  # _FIRST_WAVE_N: GC GLA Toxin Trucks N W1 - 2 4:24
         Attack("Tank", "N", 380),  # _SECOND_WAVE_N (escalation 30): GC GLA Toxin Trucks N W2 - 2 6:26
@@ -75,11 +81,13 @@ PLANS["maps\\GC_ChemGeneral\\GC_ChemGeneral.map"] = {
         Task("N", "anti_missile", 3, 0, "Nurgle", "hunt Nurgle"),
         Task("N", "anti_air", 3, 0, "bombers"),  # and Biplanes (_FORTH_WAVE_H) 8:57
         Task("N", "anti_tank", 3, 0, "tanks"),
+        # Clock branch for both East tasks. A big base (10000 / 20000 / 30000 in PlayerArea) can release waves 1-3
+        # at the truce end; the clock branch stands because the user's experience is that East attacks come last.
         Task("E", "anti_tank", 2, 30, "tanks"),  # GC GLA Toxin Trucks H W1 - 2 ('Center', escalation 6) 1:49
         Task("NW", "anti_air", 4, 180, "Kirov"),
         Task("N", "anti_infantry", 3, 210, "infantry"),  # GC Tunnel Defender N (_SECOND_WAVE_H, escalation 18) 4:47
         Task("E", "anti_infantry", 2, 210, "infantry"),  # GC GLA Rebels H2 ('Flank' from Team Rally 5) 4:56
-        Task("N", "detector", 3, 660, "stealth"),  # GLA D2H JKell - H (Jarmen Kell, _FIFTH_WAVE_H) 12:02
+        Task("N", "detector", 1, 660, "stealth"),  # GLA D2H JKell - H (Jarmen Kell, _FIFTH_WAVE_H) 12:02
     ), (
         Attack("Tank", "E", 100),  # _FIRST_WAVE_H (escalation 6): GC GLA Toxin Trucks H W1 - 2 1:49
         Attack("Tank", "NW", 250),  # _SECOND_WAVE_H (escalation 18): GC GLA Toxin Trucks H W2 - 1 4:19
