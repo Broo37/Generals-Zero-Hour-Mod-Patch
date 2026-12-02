@@ -20,6 +20,7 @@ is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own file
 | **Chaos Cameo Names** | The name on every button picture (build bar, unit orders, skills, upgrades, General's Powers, power shortcut strip) and on the selected unit's big picture, its upgrade pictures, build queues and transport passengers, plus an icon: house / soldier / tank / jet on build buttons, star = General's Power, lightning = superweapon, up arrow = paid upgrade. Three looks, one add-on each (turn on only one): **Modern** (Arial Narrow Bold), **Classic** (Tiny5 pixel capitals, old C&C style), **Tactical** (Rajdhani Bold, long names wrap). Every build tooltip also ends with that unit's own numbers (HP, Range, Speed, Build time), with Tooltip Marks' marks included. A small jet-over-tank badge top left shows what a unit can hit (filled = now, outlined = later, e.g. after an upgrade or with passengers; no badge = cannot attack). | [docs/cameo-names-install.md](docs/cameo-names-install.md) |
 | **Chaos Tooltip Marks** | `+ STRONG vs.` / `- WEAK vs.` at the start of the Strong/Weak lines in button tooltips, so they stand out (the game draws tooltips in one color, so marks instead of colors). | [docs/tooltip-marks-install.md](docs/tooltip-marks-install.md) |
 | **Chaos Private Tweaks** | Generals Challenge missions only: money, a 20-minute truce, a superweapon rule, 30-second strike warnings with a red ring, weapon changes on Dr. Thrax and General Townes. | [docs/private-tweaks-install.md](docs/private-tweaks-install.md) |
+| **Chaos Avenger Reach** | Every Avenger (normal, Laser General's, Superweapon General's) shoots down missiles out to 180 instead of 100, and the circle under it is drawn to match. Every game mode, enemy AI Avengers included. | [docs/avenger-reach-install.md](docs/avenger-reach-install.md) |
 | Chaos Range Rings Test | Experiment: rings on the ground around buildable defenses at the edge of their reach. | [spike_range_rings.py](spike_range_rings.py) |
 | Overlord Fix (`OverlordFix.asi`) | Not a GenLauncher add-on: a small file for the game's `MSS` folder that fixes the Overlord tank/truck drawing crash (Avenger turret, Warhog pods...) in memory when the game starts, before GenTool loads. The exe file stays as it is, so it works with GenTool. Logs to `%TEMP%\OverlordFix.log`. Built by `build_overlord_asi.py`. | [docs/exe-patch-install.md](docs/exe-patch-install.md#overlord-fix-add-on-overlordfixasi) |
 | Engine Fix (`modded.exe`) | Not an add-on: GenLauncher's game exe with 37 bytes changed. The same Overlord fix plus 4 GB of memory. With GenTool (GenLauncher's default) a changed exe gives a black screen, so use the Overlord Fix above instead. Built by `build_exe_patch.py`. | [docs/exe-patch-install.md](docs/exe-patch-install.md) |
@@ -35,10 +36,11 @@ python -I -m unittest discover -s tests -t .
 python -I build_cameo_names.py                    # Modern; add --style classic or --style tactical
 python -I build_tooltip_marks.py
 python -I build_private.py
+python -I build_avenger_reach.py
 python -I build_overlord_asi.py
 ```
 
-Rebuild after every Chaos update: the add-ons carry copies of Chaos files (button list, game text, mission maps), and
+Rebuild after every Chaos update: the add-ons carry copies of Chaos files (button list, game text, mission maps, weapons), and
 an old copy hides Chaos's changes. The builds and tests stop when Chaos changes something they rely on.
 
 ## Install
@@ -46,8 +48,8 @@ an old copy hides Chaos's changes. The builds and tests stop when Chaos changes 
 Copy the built `.gib` into `<game>\GLM\Shockwave Chaos Mod\Addons\<add-on name>\1\` and turn the add-on on in
 GenLauncher. Each add-on's doc has the exact steps and an in-game checklist.
 
-In multiplayer, everyone in the game needs the same Cameo Names and Private Tweaks add-ons (they change game
-files); Tooltip Marks changes only text.
+In multiplayer, everyone in the game needs the same Cameo Names, Private Tweaks and Avenger Reach add-ons (they
+change game files); Tooltip Marks changes only text.
 
 ## Credits
 

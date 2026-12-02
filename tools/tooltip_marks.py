@@ -64,11 +64,11 @@ def build_files(raw):
     return {STR_NAME: marked.encode("latin-1")}, counts
 
 
-def source_archive(chaos_dir):
-    """The Chaos archive whose Generals.str the game reads: the first .gib holding it in load order. The game sorts
-    archive names lower-case (FileSystem.cpp toPathKeyChar; retail _stricmp), so "!Shw_ini" comes before "!ShwAudio",
-    and the first archive loaded keeps a file."""
+def source_archive(chaos_dir, name=STR_NAME):
+    """The Chaos archive whose copy of `name` (default Generals.str) the game reads: the first .gib holding it in load
+    order. The game sorts archive names lower-case (FileSystem.cpp toPathKeyChar; retail _stricmp), so "!Shw_ini"
+    comes before "!ShwAudio", and the first archive loaded keeps a file."""
     for path in sorted(glob.glob(os.path.join(chaos_dir, "*.gib")), key=lambda p: os.path.basename(p).lower()):
-        if any(name.lower() == STR_NAME.lower() for name, _off, _size in bigfile.read_entries(path)):
+        if any(n.lower() == name.lower() for n, _off, _size in bigfile.read_entries(path)):
             return path
-    raise FileNotFoundError(f"no archive in {chaos_dir} holds {STR_NAME}")
+    raise FileNotFoundError(f"no archive in {chaos_dir} holds {name}")
