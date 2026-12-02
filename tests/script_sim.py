@@ -82,9 +82,11 @@ class Sim:
     def set_timer(self, name, seconds):
         self.timers[name] = int(round(seconds * FPS))
 
-    def load(self):
-        """A saved game loaded: the Objectives list is empty, everything else is kept."""
-        self.window = []
+    def load(self, keep_objectives=False):
+        """A saved game loaded: everything is kept, and the Objectives list too if the game saves it (EA's
+        GameClient::xfer may; unconfirmed for Chaos), else it is empty."""
+        if not keep_objectives:
+            self.window = []
 
     # ---------------------------------------------------------------- running
 

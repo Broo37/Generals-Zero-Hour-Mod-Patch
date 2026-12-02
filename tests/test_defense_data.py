@@ -220,6 +220,20 @@ class ChemPlanTests(unittest.TestCase):
             for at in easier | harder:
                 self.assertLessEqual(easier[at], harder[at], at)
 
+    def test_kirov_line_names_its_trigger(self):
+        # the Kirov has no clock: the window must say what brings it (spec: attacks without a clock)
+        for difficulty, p in dd.PLANS[self.PATH].items():
+            kirov = [t for t in p.tasks if t.gate == "NW"]
+            self.assertEqual(len(kirov), 1, difficulty)
+            self.assertIn("superweapon", kirov[0].reason, difficulty)
+            self.assertEqual(kirov[0].deadline, 180, difficulty)
+            for g in dg.GENERALS:
+                for i, r in enumerate(dd.resolve(p, g), 1):
+                    if r.gate.key == "NW":
+                        text = " ".join(dd.window_lines(i, r))
+                        self.assertIn("superweapon", text, (difficulty, g.key))
+                        self.assertIn("truce + 3:00", text, (difficulty, g.key))
+
 
 if __name__ == "__main__":
     unittest.main()

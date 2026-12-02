@@ -10,8 +10,10 @@ DIFFICULTIES = ("Easy", "Normal", "Hard")
 FLAGS = {"Easy": (1, 0, 0), "Normal": (0, 1, 0), "Hard": (0, 0, 1)}  # a script's difficulty flags
 MAX_LINE = 60  # every window line, corner label and caption
 
-# name: as shown ("North gate"); centre (x, y) and radius in world units; area: an existing map area, or None for a
-# new 8-corner area "PRIV DP <name>" of that radius.
+# name: as shown ("North gate"); centre (x, y) and radius in world units (the green ring's size is
+# markers.ring_diameter(radius)); area: an existing map area, or None for a new 16-corner area "PRIV DP <name>" whose
+# flat sides lie at half that ring size from the centre, so the whole ring counts. The build refuses two such areas
+# that overlap.
 Gate = collections.namedtuple("Gate", "key name centre radius area", defaults=(None,))
 # gate: a Gate key; count 1..4; deadline: seconds after the truce (0 or less: before it ends); reason: short
 # ("tanks"); fallback: the note for the gate when the general has no building for the role ("hunt Nurgle").
@@ -52,9 +54,10 @@ PLANS["maps\\GC_ChemGeneral\\GC_ChemGeneral.map"] = {
         Task("N", "anti_missile", 1, 0, "Nurgle", "hunt Nurgle"),  # Hand of Nurgles: 18 s + 1950 / 30 = 1:23
         Task("N", "anti_air", 1, 0, "bombers"),  # Bombers: 40 s + 1899 / 90 = 1:01
         Task("N", "anti_tank", 1, 0, "tanks"),  # GLA Maus Team: its quads, 2160 / 40 = 0:54
-        Task("NW", "anti_air", 2, 180, "Kirov"),  # GLA Airship01: 60 + 184 = 4:04
-        # No Easy team is routed east; the task stays because the user named the East gate. 12:30 is the first Easy
-        # army's arrival anywhere (_FIRST_WAVE_E, escalation 60, at the NW gate 13:31): a conservative fallback.
+        Task("NW", "anti_air", 2, 180, "Kirov if you own a superweapon"),  # GLA Airship01: 60 + 184 = 4:04
+        # No Easy team is routed east; the task stays because the user named the East gate. 12:30 is a fallback
+        # deadline: the first Easy army's arrival (_FIRST_WAVE_E, escalation 60, 13:31 at the NW gate) minus 60 s,
+        # rounded down to 30 s.
         Task("E", "anti_tank", 1, 750, "tanks"),
     ), (
         Attack("Tank", "NW", 810),  # _FIRST_WAVE_E: GC GLA Toxin Trucks E W1 (west Backdoor) 13:31
@@ -65,7 +68,7 @@ PLANS["maps\\GC_ChemGeneral\\GC_ChemGeneral.map"] = {
         Task("N", "anti_missile", 2, 0, "Nurgle", "hunt Nurgle"),
         Task("N", "anti_air", 2, 0, "bombers"),
         Task("N", "anti_tank", 2, 0, "tanks"),
-        Task("NW", "anti_air", 3, 180, "Kirov"),
+        Task("NW", "anti_air", 3, 180, "Kirov if you own a superweapon"),
         Task("N", "anti_infantry", 2, 240, "infantry"),  # GC GLA Rebels N (_FIRST_WAVE_N, escalation 18) 5:04
         # Clock branch. A big base (35000 in PlayerArea) can release wave 3 (and its East teams) at the truce end;
         # the clock branch stands because the user's experience is that East attacks come last.
@@ -84,7 +87,7 @@ PLANS["maps\\GC_ChemGeneral\\GC_ChemGeneral.map"] = {
         # Clock branch for both East tasks. A big base (10000 / 20000 / 30000 in PlayerArea) can release waves 1-3
         # at the truce end; the clock branch stands because the user's experience is that East attacks come last.
         Task("E", "anti_tank", 2, 30, "tanks"),  # GC GLA Toxin Trucks H W1 - 2 ('Center', escalation 6) 1:49
-        Task("NW", "anti_air", 4, 180, "Kirov"),
+        Task("NW", "anti_air", 4, 180, "Kirov if you own a superweapon"),
         Task("N", "anti_infantry", 3, 210, "infantry"),  # GC Tunnel Defender N (_SECOND_WAVE_H, escalation 18) 4:47
         Task("E", "anti_infantry", 2, 210, "infantry"),  # GC GLA Rebels H2 ('Flank' from Team Rally 5) 4:56
         Task("N", "detector", 1, 660, "stealth"),  # GLA D2H JKell - H (Jarmen Kell, _FIFTH_WAVE_H) 12:02

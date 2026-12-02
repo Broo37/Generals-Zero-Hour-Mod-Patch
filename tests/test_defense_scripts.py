@@ -29,6 +29,16 @@ OTHER_MAP = "maps\\GC_NukeGeneral\\GC_NukeGeneral.map"
 RE_TASK = re.compile(r"PRIV 1 DP \d\d")
 
 
+def inside(poly, x, y):
+    """Crossing-number test: is (x, y) inside the polygon (a list of corners)?"""
+    n, hit = len(poly), False
+    for k in range(n):
+        (x1, y1), (x2, y2) = poly[k], poly[(k + 1) % n]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            hit = not hit
+    return hit
+
+
 def build(path):
     from tools import patch_money, patch_strikes, patch_truce
     raw = mapfile.decompress_map(bigfile.read_file(CHAOS_GIB, path))
@@ -171,11 +181,60 @@ class DefenseScriptsTests(unittest.TestCase):
 
     def test_new_area_and_diameters(self):
         points = mapfile.polygons(self.out)["PRIV DP North gate"]
-        self.assertEqual(len(points), 8)
+        self.assertEqual(len(points), 16)
+        # flat sides 200 (half the ring picture) from the centre, so the corners sit at 200 / cos(pi / 16)
         for x, y in points:
-            self.assertAlmostEqual(math.hypot(x - 500, y - 1150), 200, delta=1)
+            self.assertAlmostEqual(math.hypot(x - 500, y - 1150), 200 / math.cos(math.pi / 16), delta=1)
         self.assertEqual(self.ds.gate_diameters(MAP_NAME, plans=PLANS),
                          {markers.ring_diameter(200), markers.ring_diameter(300)})
+
+    def test_gate_ring_matches_counting_area(self):
+        sim, _ = self.sim()
+        sim.frame()
+        for j, gate in ((1, NORTH), (2, EAST)):
+            kind, (x, y, z) = sim.objects[self.ds.ring_name(j)]
+            self.assertEqual(kind, markers.gate_type(markers.ring_diameter(gate.radius)))
+            self.assertEqual((x, y), gate.centre)
+            self.assertIsInstance(z, float)
+        half = markers.ring_diameter(NORTH.radius) / 2
+        points = mapfile.polygons(self.out)["PRIV DP North gate"]
+        for deg in range(360):  # the drawn ring's outer edge is inside the counting area
+            a = math.radians(deg)
+            r = half * markers.EDGE
+            self.assertTrue(inside(points, 500 + r * math.cos(a), 1150 + r * math.sin(a)), deg)
+        for x, y in points:
+            self.assertLessEqual(math.hypot(x - 500, y - 1150), half / math.cos(math.pi / 16) + 1)
+
+    def test_thrax_gate_areas(self):
+        out = self.ds.patch_defense(MAP_NAME, self.base)  # the real plans
+        areas = mapfile.polygons(out)
+        gates = [g for g in dd.PLANS[MAP_NAME]["Normal"].gates]
+        polys = [areas[self.ds.area_name(g)] for g in gates]
+        self.assertEqual([g.key for g in gates], ["N", "NW", "E"])
+        self.assertTrue(inside(areas["PRIV DP North gate"], 1060, 930))
+        for a in range(3):
+            for b in range(a + 1, 3):
+                box = [(max(min(p[i] for p in polys[k]) for k in (a, b)),
+                        min(max(p[i] for p in polys[k]) for k in (a, b))) for i in (0, 1)]
+                for gx in range(int(box[0][0] * 2), int(box[0][1] * 2) + 1):
+                    for gy in range(int(box[1][0] * 2), int(box[1][1] * 2) + 1):
+                        x, y = gx / 2, gy / 2
+                        self.assertFalse(inside(polys[a], x, y) and inside(polys[b], x, y),
+                                         f"{gates[a].key} and {gates[b].key} share ({x}, {y})")
+
+    def test_overlapping_gate_areas_refused(self):
+        near = dd.Gate("E", "East gate", (600, 1150), 200)  # 100 from North: the two areas overlap
+        bad = {MAP_NAME: {"Normal": plan(2)._replace(gates=(NORTH, near))}}
+        before = bytes(self.base)
+        with self.assertRaises(self.ds.DefenseMismatch) as e:
+            self.ds.patch_defense(MAP_NAME, self.base, plans=bad)
+        self.assertIn("overlap", str(e.exception))
+        self.assertIn("North gate", str(e.exception))
+        self.assertIn("East gate", str(e.exception))
+        self.assertEqual(self.base, before)
+        far = near._replace(centre=(1000, 1150))  # 500 apart: clear of each other
+        ok = {MAP_NAME: {"Normal": plan(2)._replace(gates=(NORTH, far))}}
+        self.ds.patch_defense(MAP_NAME, self.base, plans=ok)
 
     def test_budget(self):
         self.assertLess(len(self.ds.counters_used(self.out)), 256)
@@ -297,16 +356,23 @@ class DefenseScriptsTests(unittest.TestCase):
         self.assertEqual(sim.counters[self.ds.task_counter(1)], -2)
 
     def test_load_resends_plan(self):
-        sim, counts = self.sim()
-        sim.frame()
-        self.finish(counts, AIRF, 1)
-        sim.run(3)
-        sim.load()
-        self.finish(counts, AIRF, 2)
-        sim.run(10)
         done = [self.lab("Normal", AIRF.key, f"T{i:02d}", "Done") for i in (1, 2)]
-        self.assertEqual(sim.window, [self.lab("Normal", None, "Plan", "Head")] + self.lines(AIRF) + done)
-        self.assertEqual(sim.screen, done[1])
+        head, see = self.lab("Normal", None, "Plan", "Head"), self.lab(None, None, "Plan", "See")
+        for keep in (False, True):  # the game may or may not save the Objectives list
+            with self.subTest(keep_objectives=keep):
+                sim, counts = self.sim()
+                sim.frame()
+                self.finish(counts, AIRF, 1)
+                sim.run(3)
+                before = list(sim.window)
+                sim.load(keep_objectives=keep)
+                self.assertEqual(sim.window, before if keep else [])
+                self.finish(counts, AIRF, 2)
+                sim.run(10)
+                kept = [see] if keep else []  # the see-line stays only if the window kept the history
+                self.assertEqual(sim.window, [head] + self.lines(AIRF) + kept + done)
+                self.assertEqual(len(set(sim.window)), len(sim.window))
+                self.assertEqual(sim.screen, done[1])
 
     def test_clock_runs_through_attacks(self):
         sim, _ = self.sim()

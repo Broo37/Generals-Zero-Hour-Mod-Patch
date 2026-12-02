@@ -249,10 +249,29 @@ def _group(m, path, d, plan, g, gates, player):
     return mapwrite.encode_group(m, grp, out, active=False)
 
 
-def _corners(centre, radius):
-    cx, cy = centre
-    return [(round(cx + radius * math.cos(math.pi * k / 4)), round(cy + radius * math.sin(math.pi * k / 4)))
-            for k in range(8)]
+CORNERS = 16
+
+
+def _corners(gate):
+    """A new gate's counting area: CORNERS corners (corner k at angle 2 pi k / CORNERS) whose flat sides lie at half
+    the green ring picture's size from the centre, so the whole drawn ring is inside it."""
+    cx, cy = gate.centre
+    reach = markers.ring_diameter(gate.radius) / 2 / math.cos(math.pi / CORNERS)
+    return [(round(cx + reach * math.cos(2 * math.pi * k / CORNERS)),
+             round(cy + reach * math.sin(2 * math.pi * k / CORNERS))) for k in range(CORNERS)]
+
+
+def _overlap(a, b):
+    """True if two convex polygons share an inner point (separating axis test; touching sides do not count)."""
+    for poly in (a, b):
+        for k in range(len(poly)):
+            (x1, y1), (x2, y2) = poly[k], poly[(k + 1) % len(poly)]
+            nx, ny = y2 - y1, x1 - x2
+            pa = [nx * x + ny * y for x, y in a]
+            pb = [nx * x + ny * y for x, y in b]
+            if max(pa) <= min(pb) or max(pb) <= min(pa):
+                return False
+    return True
 
 
 def _problems(path, buf, plan_by_d):
@@ -272,6 +291,12 @@ def _problems(path, buf, plan_by_d):
                 problems.append(f"{d}: gate {g.key!r}: the map has no area {g.area!r}")
             elif g.area is None and area_name(g) in areas:
                 problems.append(f"{d}: gate {g.key!r}: area {area_name(g)!r} is already on the map")
+    new = [g for g in seen.values() if g.area is None]
+    for k, g in enumerate(new):
+        for h in new[k + 1:]:
+            if _overlap(_corners(g), _corners(h)):
+                problems.append(f"gates {g.key!r} ({g.name}) and {h.key!r} ({h.name}): the counting areas overlap, "
+                                "one building would count for both")
     return problems
 
 
@@ -311,7 +336,7 @@ def patch_defense(path, buf, plans=None):
     for d, plan in plan_by_d.items():
         groups += [_group(m, path, d, plan, g, gates, player) for g in dg.GENERALS]
     out = mapwrite.insert_scripts(out, loose + groups)
-    new = [(area_name(g), _corners(g.centre, g.radius)) for _j, g in gates.values() if g.area is None]
+    new = [(area_name(g), _corners(g)) for _j, g in gates.values() if g.area is None]
     if new:
         out = mapwrite.add_polygons(out, new)
     used = len(counters_used(out))

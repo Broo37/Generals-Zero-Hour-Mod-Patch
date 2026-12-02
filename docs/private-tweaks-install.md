@@ -172,7 +172,9 @@ Code: `tools/defense_data.py` (the plan: `PLANS`), `tools/defense_generals.py` (
   ```
 
   The number counts down as you build. A building counts **from the moment your dozer starts it**. If you cancel it,
-  the number goes back up. Only buildings **inside the gate's green ring** count.
+  the number goes back up. Only buildings **inside the gate's green ring** count: a building standing anywhere inside
+  the ring, even right on its inner edge, is counted. The counting area is a 16-sided shape that reaches a little
+  past the drawn ring.
 - **Green ring:** a faint green ring on the ground at each gate that still has open tasks. Build inside it. It goes away
   when the gate's last task is done.
 - **A task is done:** its corner line goes away, a caption "Done: North gate, 6 x Stinger Site" shows, the Objectives
@@ -183,8 +185,10 @@ Code: `tools/defense_data.py` (the plan: `PLANS`), `tools/defense_generals.py` (
   the last one the clock goes away.
 - A "Done", "Truce over" or "attack now" caption waits while a superweapon warning caption is on screen, so it never
   covers one. The corner line still changes at once.
-- **Save and load:** the corner lines come back at once. The Objectives window is empty after a load until the next
-  "Done", "Truce over" or "attack now" caption, then it gets the whole plan back. Nothing is lost.
+- **Save and load:** the corner lines come back at once. The Objectives window after a load is one of two things, and
+  the in-game check (item 9) tells which: it either **still shows the plan** (the game saved it), or it is **empty**
+  until the next "Done", "Truce over" or "attack now" caption, then it gets the whole plan back. Either way nothing is
+  lost, and no line shows twice.
 
 The game shows no match clock, so times are written as **time after the truce**. "truce + 3:00" means 3:00 after the
 truce ends, which is 23:00 on a clock that started with the match. "by truce end" means ready before 20:00, so
@@ -221,7 +225,7 @@ The corner never lists the same building twice for one gate.
 | 1 | North | anti-missile | 1 | by truce end | Hand of Nurgle: a missile launcher that out-ranges most defenses; shoot its missiles down (or hunt it) | 1:23 |
 | 2 | North | anti-air | 1 | by truce end | bombers | 1:01 |
 | 3 | North | anti-tank | 1 | by truce end | tanks (Maus team) | 0:54 |
-| 4 | North-west | anti-air | 2 | truce + 3:00 | the Kirov airship, his hardest air unit. It comes only once you own a superweapon | 4:04 |
+| 4 | North-west | anti-air | 2 | truce + 3:00 | Kirov if you own a superweapon: his hardest air unit, it comes only then | 4:04 |
 | 5 | East | anti-tank | 1 | truce + 12:30 | tanks. Easy sends no team east (see "What can change the timing"); this is the first Easy army anywhere | 13:31 |
 
 Attack clock (after the truce): Tank North-west at 13:30, Tank North-west at 25:20, Tank North at 36:50.
@@ -233,7 +237,7 @@ Attack clock (after the truce): Tank North-west at 13:30, Tank North-west at 25:
 | 1 | North | anti-missile | 2 | by truce end | Hand of Nurgle | 1:23 |
 | 2 | North | anti-air | 2 | by truce end | bombers | 1:01 |
 | 3 | North | anti-tank | 2 | by truce end | tanks | 0:54 |
-| 4 | North-west | anti-air | 3 | truce + 3:00 | the Kirov | 4:04 |
+| 4 | North-west | anti-air | 3 | truce + 3:00 | Kirov if you own a superweapon | 4:04 |
 | 5 | North | anti-infantry | 2 | truce + 4:00 | rebels coming down the middle back-door path | 5:04 |
 | 6 | East | anti-tank | 1 | truce + 6:00 | toxin trucks over the bridge | 7:20 |
 | 7 | North | detector | 1 | truce + 14:30 | Jarmen Kell, a stealth sniper | 15:38 |
@@ -249,7 +253,7 @@ The first waves read as you told me: North (4:24), then North-west (5:07), then 
 | 2 | North | anti-air | 3 | by truce end | bombers (and biplanes at 8:57) | 1:01 |
 | 3 | North | anti-tank | 3 | by truce end | tanks | 0:54 |
 | 4 | East | anti-tank | 2 | truce + 0:30 | toxin trucks over the bridge | 1:49 |
-| 5 | North-west | anti-air | 4 | truce + 3:00 | the Kirov | 4:04 |
+| 5 | North-west | anti-air | 4 | truce + 3:00 | Kirov if you own a superweapon | 4:04 |
 | 6 | North | anti-infantry | 3 | truce + 3:30 | tunnel defenders | 4:47 |
 | 7 | East | anti-infantry | 2 | truce + 3:30 | rebels over the bridge | 4:56 |
 | 8 | North | detector | 1 | truce + 11:00 | Jarmen Kell | 12:02 |
@@ -330,7 +334,7 @@ every line is at most 60 characters.
 | 6 | The green ring shows where to build and goes away when the gate's tasks are done | If you see no ring, the ring picture did not load: tell me |
 | 7 | The compass names match the minimap (North is up) | Tell me which way each gate really is |
 | 8 | There is no FPS change you can feel | Tell me the map and the difficulty |
-| 9 | Save, then load: the corner lines are still there, and the Objectives window gets the plan back at the next "Done", "Truce over" or "attack now" caption | Tell me what was missing after the load |
+| 9 | Save, then load: the corner lines are still there. The Objectives window either still shows the plan, or is empty until the next "Done", "Truce over" or "attack now" caption and then gets the whole plan back. **Note which of the two happened** | Tell me what was missing after the load, and whether the window was empty right after it |
 | 10 | The gates match where Dr. Thrax really attacks (North first, then North-west, then East) | Tell me where each attack came in |
 | 11 | The North gate's anti-missile building (for most generals the same as the anti-air one) shoots down the Hand of Nurgle's missiles | Tell me which general and which building. The first pick may need to change |
 

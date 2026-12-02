@@ -118,7 +118,7 @@ class BuildTests(unittest.TestCase):
                 # the defense plan's loose scripts go in front (they must fire before the map's captions); only those
                 # leading ones are skipped, the truce block right behind them must stay contiguous
                 lead = 0
-                while names[lead].startswith("PRIV DP"):
+                while lead < len(names) and names[lead].startswith("PRIV DP"):
                     lead += 1
                 self.assertGreater(lead, 0)
                 names = names[lead:]
