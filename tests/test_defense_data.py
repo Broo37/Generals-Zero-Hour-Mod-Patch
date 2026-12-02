@@ -1,3 +1,4 @@
+import collections
 import unittest
 
 from tools import defense_data as dd
@@ -195,6 +196,29 @@ class CheckPlanTests(unittest.TestCase):
         for path, by_difficulty in dd.PLANS.items():
             for difficulty, p in by_difficulty.items():
                 self.assertEqual(dd.check_plan(p), [], f"{path} {difficulty}")
+
+
+class ChemPlanTests(unittest.TestCase):
+    PATH = "maps\\GC_ChemGeneral\\GC_ChemGeneral.map"
+
+    def test_chem_plan_shape(self):
+        plans = dd.PLANS[self.PATH]
+        self.assertEqual(tuple(plans), dd.DIFFICULTIES)
+        counts = []
+        for difficulty, p in plans.items():
+            with self.subTest(difficulty=difficulty):
+                # The user's three gates, in the order the attacks come.
+                self.assertEqual(tuple(g.key for g in p.gates), ("N", "NW", "E"))
+                self.assertEqual(p.tasks[0].gate, "N")
+                for n, t in enumerate(p.tasks):
+                    if t.gate == "NW":
+                        self.assertTrue(any(u.gate == "NW" and u.role == "anti_air" for u in p.tasks[:n + 1]),
+                                        f"NW task {t} comes before the NW anti_air")
+                self.assertEqual(dd.check_plan(p), [])
+            counts.append(collections.Counter({(t.gate, t.role): t.count for t in p.tasks}))
+        for easier, harder in zip(counts, counts[1:]):
+            for at in easier | harder:
+                self.assertLessEqual(easier[at], harder[at], at)
 
 
 if __name__ == "__main__":

@@ -24,6 +24,71 @@ Resolved = collections.namedtuple("Resolved", "gate building count deadline reas
 
 PLANS: dict[str, dict[str, Plan]] = {}  # map path -> difficulty -> Plan
 
+# ---------------------------------------------------------------- Dr. Thrax (GC_ChemGeneral)
+# Gates and attack order from the user (2026-12-02): north first, then north-west, then east; Hand of Nurgle the
+# hardest in the north, the Kirov (GLA Airship) in the north-west, an easy army in the east. Spots from the ground:
+# - N: where the shortest ground route from all of Thrax's rally points and war factories (his hunters) enters
+#   PlayerOuterPerimeter, about (775, 795); also the end of his middle 'Backdoor' path (W86 at (730, 1395)).
+# - NW: his west 'Backdoor' path (W71..W79, ends at (366, 1457)) and his 'AcidTruckAttackPath' down the west edge
+#   enter at (365, 895) and (55, 995), 325 apart: one gate between them.
+# - E: the road over the bridge (KandaharBridge pair (1529, 269)-(1836, 457)), where his 'Center' and 'Flank' paths
+#   and Team Rally 5 come in, enters at about (975, 345); the centre sits 200 out along it so no two rings overlap.
+# Times: his wave clock is 'GC - EscalationTimer' (SkirmishGLA, held to the truce end), +1 every 12 s. First arrival =
+# trigger + build + drive (Chaos BuildTime and Locomotor Speed, the team's fastest unit); deadline = first arrival
+# - 60 s, rounded down to 30 s. Waves use their escalation-only branch (the base-value branches can fire sooner).
+# 'Hand of Nurgles', 'GLA Maus Team' and 'Bombers' come at the truce end once the player owns a Tech Center (their
+# condition '_SUB - Mega Buggy' also needs Thrax's Scud Storm, which he builds during the truce). The Kirov ('GLA
+# Airship01') comes only once the player owns a superweapon: 60 s build + 1835 / 10 flight. Attacks: one per wave,
+# the wave's first arrival on its clock.
+_CHEM_GATES = (Gate("N", "North gate", (800, 820), 300),
+               Gate("NW", "North-west gate", (210, 945), 300),
+               Gate("E", "East gate", (1170, 290), 300))
+_CHEM = "Dr. Thrax"
+PLANS["maps\\GC_ChemGeneral\\GC_ChemGeneral.map"] = {
+    "Easy": Plan(_CHEM, _CHEM_GATES, (
+        Task("N", "anti_missile", 1, 0, "Nurgle", "hunt Nurgle"),  # Hand of Nurgles: 18 s + 1950 / 30 = 1:23
+        Task("N", "anti_air", 1, 0, "bombers"),  # Bombers: 40 s + 1899 / 90 = 1:01
+        Task("N", "anti_tank", 1, 0, "tanks"),  # GLA Maus Team: its quads, 2160 / 40 = 0:54
+        Task("NW", "anti_air", 2, 180, "Kirov"),  # GLA Airship01: 60 + 184 = 4:04
+        # _FIRST_WAVE_E (escalation 60 = 12:00) is the first Easy army; no Easy team is routed east
+        Task("E", "anti_tank", 1, 750, "tanks"),
+    ), (
+        Attack("Tank", "NW", 810),  # _FIRST_WAVE_E: GC GLA Toxin Trucks E W1 (west Backdoor) 13:31
+        Attack("Tank", "NW", 1520),  # _SECOND_WAVE_E (escalation 120): GC GLA Toxin & scorp E W2 25:22
+        Attack("Tank", "N", 2210),  # _THIRD_WAVE_E (escalation 180): GC GLA Quads E W3 (middle Backdoor) 36:53
+    )),
+    "Normal": Plan(_CHEM, _CHEM_GATES, (
+        Task("N", "anti_missile", 2, 0, "Nurgle", "hunt Nurgle"),
+        Task("N", "anti_air", 2, 0, "bombers"),
+        Task("N", "anti_tank", 2, 0, "tanks"),
+        Task("NW", "anti_air", 3, 180, "Kirov"),
+        Task("N", "anti_infantry", 2, 240, "infantry"),  # GC GLA Rebels N (_FIRST_WAVE_N, escalation 18) 5:04
+        Task("E", "anti_tank", 1, 360, "tanks"),  # GC GLA Toxin Trucks N W2 - 1 ('Center', escalation 30) 7:20
+        Task("N", "detector", 2, 870, "stealth"),  # GLA D2H JKell - N (Jarmen Kell, _FORTH_WAVE_N) 15:38
+    ), (
+        Attack("Tank", "N", 260),  # _FIRST_WAVE_N: GC GLA Toxin Trucks N W1 - 2 4:24
+        Attack("Tank", "N", 380),  # _SECOND_WAVE_N (escalation 30): GC GLA Toxin Trucks N W2 - 2 6:26
+        Attack("Tank", "N", 590),  # _THIRD_WAVE_N (escalation 48): GC GLA Toxin Trucks N W3 - 4 9:56
+        Attack("Tank", "E", 890),  # _FORTH_WAVE_N (escalation 72): GC GLA Bomb Trucks N W4 - 5 14:55
+    )),
+    "Hard": Plan(_CHEM, _CHEM_GATES, (
+        Task("N", "anti_missile", 3, 0, "Nurgle", "hunt Nurgle"),
+        Task("N", "anti_air", 3, 0, "bombers"),  # and Biplanes (_FORTH_WAVE_H) 8:57
+        Task("N", "anti_tank", 3, 0, "tanks"),
+        Task("E", "anti_tank", 2, 30, "tanks"),  # GC GLA Toxin Trucks H W1 - 2 ('Center', escalation 6) 1:49
+        Task("NW", "anti_air", 4, 180, "Kirov"),
+        Task("N", "anti_infantry", 3, 210, "infantry"),  # GC Tunnel Defender N (_SECOND_WAVE_H, escalation 18) 4:47
+        Task("E", "anti_infantry", 2, 210, "infantry"),  # GC GLA Rebels H2 ('Flank' from Team Rally 5) 4:56
+        Task("N", "detector", 3, 660, "stealth"),  # GLA D2H JKell - H (Jarmen Kell, _FIFTH_WAVE_H) 12:02
+    ), (
+        Attack("Tank", "E", 100),  # _FIRST_WAVE_H (escalation 6): GC GLA Toxin Trucks H W1 - 2 1:49
+        Attack("Tank", "NW", 250),  # _SECOND_WAVE_H (escalation 18): GC GLA Toxin Trucks H W2 - 1 4:19
+        Attack("Tank", "E", 390),  # _THIRD_WAVE_H (escalation 30): GC GLA Bomb Trucks H W3 - 5 6:31
+        Attack("Air", "N", 530),  # _FORTH_WAVE_H (escalation 42): Biplanes 8:57
+        Attack("Tank", "E", 690),  # _FIFTH_WAVE_H (escalation 54): GC GLA Buggies H W5 - 2 11:31
+    )),
+}
+
 
 def resolve(plan, general):
     """The plan's task list for one general. A task whose role the general has no building for is dropped and leaves
