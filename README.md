@@ -8,7 +8,7 @@ is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own file
 
 ![Unit panel, upgrade and build-queue pictures named in the three looks](previews/cameo-names-panel.png)
 
-> Not affiliated with EA, the Shockwave team or the Shockwave Chaos team. You need Zero Hour, Shockwave and
+> Not affiliated with EA, the Shockwave team, the Shockwave Chaos team or the Contra team. You need Zero Hour, Shockwave and
 > Shockwave Chaos installed; everything here is built and tested against the Chaos version GenLauncher installs as
 > `49`. This repository holds no game files: the build scripts read your installed Chaos and write the add-ons into
 > `dist\` (not included). The pictures in `previews\` are made from Chaos's button art.
@@ -56,11 +56,29 @@ GenLauncher. Each add-on's doc has the exact steps and an in-game checklist.
 In multiplayer, everyone in the game needs the same Cameo Names, Private Tweaks, Avenger Reach and Zoom Out add-ons
 (they change game files); Tooltip Marks changes only text.
 
+## Contra add-ons
+
+For **[Contra](https://www.moddb.com/mods/contra)** X 10.0.2 Beta 2 Patch 1, the same way: each add-on is a `.gib` that
+GenLauncher loads next to Contra, and Contra's own files are never changed.
+
+| Add-on | What it does | Details |
+|---|---|---|
+| **Contra Cameo Names** | Chaos Cameo Names on Contra, drawn on the pictures of Contra's **HD Cameos** add-on: names and icons on every button, the can-hit badge, names on the unit panel, queues and passengers, and the tooltip numbers (top line, `Ground:` / `Air:` lines, `Inside:`, Cooldown, Research, Strong/Weak marks). Where Contra's own text already says `Countdown Timer` or `Power Required`, that line gets the real number instead of a second line (14 countdowns and 8 power lines were out of date, e.g. A-10 Strike 5:45 -> 5:00). The side strip's "select all" buttons get the unit's icon, badge and numbers. Three looks: Modern, Classic, Tactical (turn on only one). | [docs/contra-cameo-names-install.md](docs/contra-cameo-names-install.md) |
+
+```powershell
+python -I build_contra_cameo_names.py             # Modern; add --style classic or --style tactical
+```
+
+Copy the built `.gib` into `<game>\GLM\Contra\Addons\<add-on name>\1\`; see the add-on's doc. In multiplayer, everyone
+in the game needs it.
+
 ## Credits
 
 - [C&C: Shockwave](https://www.moddb.com/mods/cc-shockwave) and
   [C&C: Shockwave Chaos](https://www.moddb.com/mods/cc-shockwave-chaos) and their authors: everything here builds on
   their work.
+- [Contra](https://www.moddb.com/mods/contra) and its team, including the HD Cameos add-on whose pictures Contra
+  Cameo Names draws on.
 - Fonts under the SIL Open Font License: Tiny5 ([tools/fonts/OFL.txt](tools/fonts/OFL.txt)) and Rajdhani Bold by
   Indian Type Foundry ([tools/fonts/OFL-Rajdhani.txt](tools/fonts/OFL-Rajdhani.txt)). The Modern look uses Arial
   Narrow Bold from Windows (not included).

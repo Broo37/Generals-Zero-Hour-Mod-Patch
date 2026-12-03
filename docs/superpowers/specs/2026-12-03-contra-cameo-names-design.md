@@ -250,3 +250,26 @@ leaks into another button.
 - Where the reader lives (`tools/contra.py`, or a class next to `Chaos`) and how Chaos-only special cases are gated.
 - How the corrected count is reported.
 - Exact parse of Contra quirks beyond the ones listed, as found while building.
+
+## As built (2026-12-03, branch `worktree-contra-cameo-names`)
+
+- **Where it lives.** The reader is `tools/contra.py`: `Contra(cameo_names.Chaos)`, which inherits `kind()` and
+  `picture()`. Contra-only behavior is switched on by reader attributes the Chaos class lacks: `TITLE`,
+  `SELECT_ALL_AS_UNITS`, `INLINE_STRONG_WEAK_OK` and `adjust_tip()`. Cameo Names reads each with
+  `getattr(..., default)`, so Chaos runs the old path.
+- **Chaos unchanged.** The three Chaos looks rebuilt byte-identical: Modern CDDAF511, Classic D8EFDBDC,
+  Tactical 868ABF89.
+- **Corrected count.** It is `Contra.corrections`, counted per button whose text changed, and the build script prints
+  it.
+- **Contra quirk found while building.** 9 Strong/Weak sit inside a sentence ("Armed with lasers. Strong vs.
+  vehicles and infantry."). They stay unmarked (marks go at line starts, as for Chaos), and `tooltip_marks` allows
+  them for Contra only. A Strong/Weak at a line start that the marks miss still stops the build.
+- **Build** (all three looks, 64,612,770 bytes each: Modern 7C9C5449, Classic DBC6D939, Tactical EDB33489):
+  - 1,469 buttons -> 969 named pictures on 20 sheets, 289 with a badge;
+  - 961 pictures named in place, 128 shared pictures left as drawn;
+  - 963 tooltip texts;
+  - 22 Contra lines corrected (14 Countdown Timer, 8 Power);
+  - 92 AI-only or script buttons skipped (no name or picture).
+- **Tests.** 532 pass, 31 of them new in `tests/test_contra.py`, `tests/test_cameo_names.py` and
+  `tests/test_tooltip_marks.py`.
+- **Not yet:** the weapon-button lines (waiting for that round on main), installing, and the in-game checks.
