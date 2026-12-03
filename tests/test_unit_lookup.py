@@ -150,7 +150,13 @@ ARMOR_INI = (
       "  ArmorSet\n    Armor = Soft\n  End\nEnd\n"                      # no Conditions line: the set as built
     + "ObjectReskin ReskinGuy ToughGuy\nEnd\n"
     + "Object StubGuy\n  KindOf = INFANTRY\n  BuildVariations = SoftGuy\nEnd\n"
-    + "Object Squishy\n  KindOf = INFANTRY\n  CrushableLevel = 0\nEnd\n")
+    + "Object Squishy\n  KindOf = INFANTRY\n  CrushableLevel = 0\nEnd\n"
+    + "Armor Invulnerable\n  Armor = DEFAULT 0%\nEnd\n"
+    + _armored("MobNexus", "Invulnerable", "INFANTRY UNATTACKABLE",              # the Angry Mob's unseen holder
+               "  Behavior = SpawnBehavior ModuleTag_05\n    SpawnTemplateName = SoftGuy\n"
+               "    SpawnTemplateName = ToughGuy\n  End\n")
+    + _armored("ChemMobNexus", "Invulnerable", "INFANTRY MOB_NEXUS",            # Chaos's Toxin copy: no UNATTACKABLE
+               "  Behavior = SpawnBehavior ModuleTag_05\n    SpawnTemplateName = ToughGuy\n  End\n"))
 
 
 class ArmorRankTests(unittest.TestCase):
@@ -217,6 +223,12 @@ class ArmorRankTests(unittest.TestCase):
     def test_unknown_damage_type_raises(self):
         with self.assertRaisesRegex(ValueError, "WEIRD_NEW"):
             ul.armor_lines({}, {"WEIRD_NEW"}, False)
+
+    def test_shot_at(self):                    # an unattackable spawner is fought through what it spawns
+        self.assertEqual(ul.shot_at(self.chaos, "MobNexus"), "SoftGuy")
+        self.assertEqual(ul.shot_at(self.chaos, "ChemMobNexus"), "ToughGuy")
+        self.assertEqual(ul.shot_at(self.chaos, "SoftGuy"), "SoftGuy")
+        self.assertEqual(ul.shot_at(self.chaos, "StubGuy"), "StubGuy")         # armor_table follows the stub itself
 
     def test_crushable(self):
         self.assertTrue(ul.crushable(self.chaos, "Squishy", 1))
@@ -341,6 +353,12 @@ class ChaosPageTests(unittest.TestCase):
         self.assertEqual([self.data["generals"][g]["side"] for g, _at in c["by"]], ["GLASalvageGeneral"])
         self.assertEqual(c["cost"], 2500)
         self.assertEqual(c["lines"], cn.numbers_lines(self.chaos, "Salv_GLAInfantryAngryMan"))
+
+    def test_angry_mob_ranked_by_its_members(self):   # the nexus itself is immortal; players shoot the mob
+        for obj in ("GLAInfantryAngryMobNexus", "Chem_GLAInfantryAngryMobNexus", "Demo_GLAInfantryAngryMobNexus"):
+            c = next(c for c in self.data["cards"] if c["id"] == obj)
+            self.assertTrue(all(self.data["lists"][main] for main, _trip, _defense in c["best"]), obj)   # all generals
+            self.assertNotIn(["AP", 0], c["shrugs"], obj)          # not the holder's 0% everything
 
     def test_page_is_offline_and_small(self):
         self.assertNotRegex(self.html, r"(?i)(https?:)?//[a-z0-9.-]+\.[a-z]{2,}/")   # no external address

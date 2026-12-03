@@ -16,6 +16,7 @@
            padding: 10px 16px; }
   .bar { max-width: 640px; margin: 0 auto; }
   label.me { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 15px; }
+  label.me span { flex: none; }
   select, input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
                   border-radius: 8px; min-height: 44px; padding: 8px 10px; width: 100%; min-width: 0; }
   input { margin-top: 8px; }
@@ -46,7 +47,7 @@
 <body>
 <header>
   <div class="bar">
-    <label class="me">Me <select id="me"><option value="">Pick your general</option></select></label>
+    <label class="me"><span>Me</span> <select id="me"><option value="">Pick your general</option></select></label>
     <input id="find" type="search" placeholder="Unit or building name" autocomplete="off" autocapitalize="off"
            spellcheck="false" aria-label="Find a unit">
   </div>
@@ -208,7 +209,14 @@
     if (card() >= 0) { fromList = false; history.replaceState(null, "", hashFor(me.value)); }
     render();
   });
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hashchange", function () {
+    // Once open, the picker decides (Back must not undo a pick made on a card) and the address is put in step
+    // with it, so a reload shows the same general. A link's general counts only while none is picked.
+    var side = params().g;
+    if (!me.value && Object.prototype.hasOwnProperty.call(bySide, side)) { me.value = side; writeSaved(side); }
+    else if ((side || "") !== me.value) { history.replaceState(null, "", hashFor(me.value, params().u)); }
+    render();
+  });
   render();
 }());
 </script>

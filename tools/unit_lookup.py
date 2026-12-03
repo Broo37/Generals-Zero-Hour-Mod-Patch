@@ -201,6 +201,18 @@ def coefficient(table, kind):
     return table.get(kind, table.get("DEFAULT", 1.0))
 
 
+def shot_at(chaos, obj):
+    """The object a player actually shoots: a mob holder's or unattackable spawner's first spawned unit (Chaos's
+    Angry Mobs are immortal holders of the mob members: KindOf MOB_NEXUS, the base one also UNATTACKABLE, plus
+    SpawnTemplateName), else obj."""
+    OB = chaos.ini["Object"]
+    if {"MOB_NEXUS", "UNATTACKABLE"} & set((cn._first(OB, obj, "KindOf") or "").split()):
+        spawn = (cn._first(OB, obj, "SpawnTemplateName") or "").split()
+        if spawn and spawn[0].lower() in OB:
+            return spawn[0]
+    return obj
+
+
 def target_class(chaos, obj):
     """HIT_AIR for an aircraft (KindOf AIRCRAFT), else HIT_GROUND: which of a unit's guns can hit it."""
     return cn.HIT_AIR if "AIRCRAFT" in (cn._first(chaos.ini["Object"], obj, "KindOf") or "").split() else cn.HIT_GROUND
@@ -307,7 +319,8 @@ def build_data(chaos, tooltips=None):
 
     cards = []
     for obj in first:
-        table, t = armor_table(chaos, obj), target_class(chaos, obj)
+        target = shot_at(chaos, obj)
+        table, t = armor_table(chaos, target), target_class(chaos, target)
         key = (tuple(sorted(table.items())), t)
         if key not in rankings:                  # cards with the same armor and class share their lists
             rankings[key] = []
@@ -315,7 +328,7 @@ def build_data(chaos, tooltips=None):
                 best, trips = rank(units, table, t)
                 rankings[key].append([list_id(best[:BEST]), list_id(trips[:TRIPS]),
                                       list_id(rank(defenses, table, t)[0][:DEFENSES])])
-        extra, shrugs = armor_lines(table, dealt, crushable(chaos, obj, top_crusher))
+        extra, shrugs = armor_lines(table, dealt, crushable(chaos, target, top_crusher))
         by = []
         for i, m in enumerate(made):
             if obj in m:
