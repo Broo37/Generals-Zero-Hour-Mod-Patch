@@ -1,6 +1,7 @@
 """Contra Cameo Names: the Contra reader and Contra's own tooltip lines (2026-12-03 design)."""
 import collections
 import os
+import re
 import tempfile
 import unittest
 
@@ -189,6 +190,16 @@ class OwnLinesTests(unittest.TestCase):
         self.assertEqual(self.tips({"Uplink": "Uplink."}), {"Cmd_Uplink": "Uplink.\\nHP 7000 \xb7 Power -4 \xb7 Build 60s"})
 
 
+class OutputNameTests(unittest.TestCase):
+    def test_output_names_sort_before_patch1(self):
+        # the game keeps the first archive's copy by lower-case name: our CommandButton.ini must beat Patch 1's
+        import build_contra_cameo_names as bcc
+        for path in bcc.OUTS.values():
+            name = os.path.basename(path).lower()
+            self.assertLess(name, "!!contraxbeta2_patch1.gib")
+            self.assertLess(name, "!!contraxbeta2_cameoshd.gib")
+
+
 @unittest.skipUnless(HAVE_CONTRA, "Contra X Beta 2 Patch 1 + HD Cameos not installed")
 class ContraInstalledTests(unittest.TestCase):
     """The installed Contra X 10.0.2 Beta 2 Patch 1: stops when Contra changes what the add-on relies on."""
@@ -235,6 +246,22 @@ class ContraInstalledTests(unittest.TestCase):
         self.assertNotIn("Power ", after[1])
         self.assertIn("HP ", tips["AirF_SelectAurorasFromShortcut"])
         self.assertEqual(self.contra.corrections["Countdown Timer"], 14)     # 2026-12-03 probe
+
+    def test_build_classic(self):
+        import build_contra_cameo_names as bcc
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "classic.gib")
+            bcc.build(CONTRA_DIR, HD_CAMEOS_GIB, GAME_DIR, out, "classic")
+            names = {n for n, _o, _s in bigfile.read_entries(out)}
+            images = bigfile.read_file(out, cn.IMAGES_INI).decode("latin-1")
+            buttons = bigfile.read_file(out, "Data\\INI\\CommandButton.ini").decode("latin-1")
+        self.assertTrue({"Data\\INI\\CommandButton.ini", "Data\\Generals.str", cn.IMAGES_INI, cn.REDRAW_INI} <= names)
+        self.assertGreaterEqual(sum(1 for n in names if n.startswith("Art\\Textures\\")), 15)
+        self.assertIn("Contra Cameo Names", images.splitlines()[0])
+        defined = {m.lower() for m in re.findall(r"^MappedImage\s+(\S+)", images, re.M)}
+        used = {m.lower() for m in re.findall(r"^\s*ButtonImage\s*=\s*(CCN_\S+)", buttons, re.M)}
+        self.assertTrue(used)
+        self.assertEqual(used - defined, set())
 
 
 if __name__ == "__main__":

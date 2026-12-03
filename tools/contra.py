@@ -80,6 +80,7 @@ class Contra(cn.Chaos):
     """Read-only view of Contra on top of Zero Hour, with HD Cameos' picture definitions when `hd_gib` is given.
     kind() and picture() are Chaos's: pictures come from Contra's archives, then Zero Hour's, then Generals'."""
 
+    TITLE = "Contra Cameo Names"    # the generated INI files' title comment
     SELECT_ALL_AS_UNITS = True      # side strip "select all <unit>" buttons: the unit's icon, badge and numbers
     INLINE_STRONG_WEAK_OK = True    # 9 Strong/Weak inside a sentence stay unmarked (marks go at line starts)
 

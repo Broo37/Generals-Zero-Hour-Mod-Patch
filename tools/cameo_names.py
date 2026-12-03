@@ -1797,9 +1797,13 @@ def build_files(chaos, style="modern"):
         e = first[k]
         sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind, e.hit), (x, y))
     files = {"Art\\Textures\\" + sheet_name(i): tga_bytes(img) for i, img in enumerate(sheets)}
-    files[IMAGES_INI] = mapped_images_ini([(names[k], *pos[k]) for k in button_keys]).encode("latin-1")
+    title = getattr(chaos, "TITLE", None)          # Contra's add-on names itself; Chaos's titles stay byte for byte
+    buttons_title = f"; {title}: button pictures with their name (generated, do not edit)" if title else BUTTONS_TITLE
+    redraw_title = (f"; {title}: {title.split()[0]} pictures redrawn with their name (generated, do not edit)"
+                    if title else REDRAW_TITLE)
+    files[IMAGES_INI] = mapped_images_ini([(names[k], *pos[k]) for k in button_keys], buttons_title).encode("latin-1")
     files[REDRAW_INI] = mapped_images_ini([(r.picture, *pos[cell_key(r)]) for r in redraws],
-                                          REDRAW_TITLE).encode("latin-1")
+                                          redraw_title).encode("latin-1")
     # tooltip numbers (2026-11-29): Tooltip Marks' marked copy of Chaos's Generals.str, byte for byte but for the
     # promotion-screen texts that get a Cooldown line (2026-12-02), plus one text per build, power and upgrade button;
     # each of those buttons' DescriptLabel points at its own text
