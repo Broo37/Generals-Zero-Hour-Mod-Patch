@@ -860,6 +860,20 @@ def _primary_damage(chaos, weapon):
     return (_number(_weapon(chaos, weapon, "PrimaryDamage")) or 0.0) if weapon else 0.0
 
 
+def damage_kind(chaos, weapon):
+    """The weapon's DamageType, upper case (the last line wins, like every weapon field); EXPLOSION when it gives
+    none (the engine's default, WeaponTemplate::WeaponTemplate)."""
+    w = (_weapon(chaos, weapon, "DamageType") or "").split()
+    return w[0].upper() if w else "EXPLOSION"
+
+
+def _main_kind(chaos, parts):
+    """The damage type of what does most of a summed damage, [(weapon, harm)]: the weapon with the largest harm, the
+    first on a tie; EXPLOSION for no parts (2026-12-03 Unit Lookup design)."""
+    best = max(parts, key=lambda p: p[1], default=None)
+    return damage_kind(chaos, best[0]) if best else "EXPLOSION"
+
+
 def _harm(chaos, weapon):
     """The weapon's damage when it is a real attack (hits) under KILL_DAMAGE, else 0."""
     d = _primary_damage(chaos, weapon)
@@ -870,11 +884,8 @@ def _starts_active(fields):
     return (dict(fields).get("StartsActive") or "").lower().split()[:1] == ["yes"]
 
 
-def _shot_payload(chaos, weapon):
-    """The damage one shot of a stand-in weapon carries on (Chaos's Grinder Cannon: a shell that bursts into 33
-    flechettes; the MiG bombers' bombs; the Big Laser Tank's beam): its ProjectileDetonationWeapon and, on its
-    projectile, the death weapons that start active and each FireWeaponUpdate weapon counted once (how long the
-    projectile lives is not read, so a beam or a flame wall that burns for a while is a minimum)."""
+def _shot_payload_parts(chaos, weapon):
+    """[(weapon, harm)] of what one shot of a stand-in weapon carries on (see _shot_payload), in order."""
     names = (_weapon(chaos, weapon, "ProjectileDetonationWeapon") or "").split()[:1]
     for p in (_weapon(chaos, weapon, "ProjectileObject") or "").split()[:1]:
         for f in modules(chaos, p, "FireWeaponWhenDeadBehavior"):
@@ -882,7 +893,15 @@ def _shot_payload(chaos, weapon):
                 names += (dict(f).get("DeathWeapon") or "").split()[:1]
         for f in modules(chaos, p, "FireWeaponUpdate"):
             names += (dict(f).get("Weapon") or "").split()[:1]
-    return sum(_harm(chaos, w) for w in names)
+    return [(w, _harm(chaos, w)) for w in names]
+
+
+def _shot_payload(chaos, weapon):
+    """The damage one shot of a stand-in weapon carries on (Chaos's Grinder Cannon: a shell that bursts into 33
+    flechettes; the MiG bombers' bombs; the Big Laser Tank's beam): its ProjectileDetonationWeapon and, on its
+    projectile, the death weapons that start active and each FireWeaponUpdate weapon counted once (how long the
+    projectile lives is not read, so a beam or a flame wall that burns for a while is a minimum)."""
+    return sum(h for _w, h in _shot_payload_parts(chaos, weapon))
 
 
 def _aura(chaos, obj, t):
@@ -896,7 +915,8 @@ def _aura(chaos, obj, t):
 
 
 def _stand_in_job(chaos, obj, stand_in, t):
-    """(weapon whose timing counts, damage per shot) of what does a stand-in's job on target t, or None. In order:
+    """(weapon whose timing counts, damage per shot, damage type) of what does a stand-in's job on target t, or None
+    (the type: the carried shot's main part, _main_kind, else the weapon's own). In order:
     another gun of the set the object is built with that hits t (the Tank General's Emperor Overlord: a damage-1
     dummy, then its real gun; 2026-12-02 in-game check); what the stand-in's own shot carries (_shot_payload, the
     stand-in's timing; Chaos's Desert Fly: bullets that burst for 20 + 40); the built-in turret's gun for t, one level
@@ -909,16 +929,17 @@ def _stand_in_job(chaos, obj, stand_in, t):
                       if w and w != stand_in and hits(chaos, w)[t] and _harm(chaos, w) > PLACEHOLDER_DAMAGE]
     own, ordered = (guns(s.weapons), guns(s.ordered or {})) if s else ([], [])
     if own:
-        return own[0], _primary_damage(chaos, own[0])
-    carried = _shot_payload(chaos, stand_in)
+        return own[0], _primary_damage(chaos, own[0]), damage_kind(chaos, own[0])
+    parts = _shot_payload_parts(chaos, stand_in)
+    carried = sum(h for _w, h in parts)
     if carried > PLACEHOLDER_DAMAGE:
-        return stand_in, carried
+        return stand_in, carried, _main_kind(chaos, parts)
     turret = _turret(chaos, obj)
     w = _gun(chaos, turret, t) if turret else None
     if _harm(chaos, w) > PLACEHOLDER_DAMAGE:
-        return w, _primary_damage(chaos, w)
+        return w, _primary_damage(chaos, w), damage_kind(chaos, w)
     w = _aura(chaos, obj, t) or next(iter(ordered), None)
-    return (w, _primary_damage(chaos, w)) if w else None
+    return (w, _primary_damage(chaos, w), damage_kind(chaos, w)) if w else None
 
 
 def _fires_out(name, f):
@@ -963,21 +984,27 @@ def _inside_text(chaos, obj):
     return " + ".join(names[m] if n == 1 else f"{names[m]} \xd7{n}" for m, n in inside.items())
 
 
-def _crew_target(chaos, obj, t):
-    """(Range, Dmg) of the crew (_crew) on target t. Dmg: each kind of gun with its head count, "40 [40/s] \xd74",
-    "5.5 [64/s] \xd76 + 40 [40/s] \xd74"; one lone member without "\xd71"; None when no member has a Dmg of its own on
-    t. Range: the members' with a Dmg on t when they all have the same (Chaos's Stinger Site), else None (the Angry
-    Mob's stones, pistols and molotovs)."""
-    kinds, ranges = {}, set()
+def _crew_hits(chaos, obj, t):
+    """(Range, [Hit]) of the crew (_crew) on target t: each member's hits with its head count, in member order; [] when
+    no member has a Dmg of its own on t. Range: the members' with a Dmg on t when they all have the same (Chaos's
+    Stinger Site), else None (the Angry Mob's stones, pistols and molotovs)."""
+    hits, ranges = [], set()
     for member, n in _crew(chaos, obj).items():
-        r, d = _target(chaos, member, t, crew=False)
-        if d:
-            kinds[d] = kinds.get(d, 0) + n
+        r, member_hits = target_hits(chaos, member, t, crew=False)
+        if member_hits:
+            hits += [h._replace(count=h.count * n) for h in member_hits]
             ranges.add(r)
-    if not kinds:
-        return None, None
-    text = next(iter(kinds)) if list(kinds.values()) == [1] else " + ".join(f"{d} \xd7{n}" for d, n in kinds.items())
-    return (ranges.pop() if len(ranges) == 1 else None), text
+    if not hits:
+        return None, []
+    return (ranges.pop() if len(ranges) == 1 else None), hits
+
+
+def _crew_target(chaos, obj, t):
+    """(Range, Dmg) of the crew on target t (_crew_hits). Dmg: each kind of gun with its head count, "40 [40/s] \xd74",
+    "5.5 [64/s] \xd76 + 40 [40/s] \xd74"; one lone member without "\xd71"; None when no member has a Dmg of its own on
+    t (hits_text)."""
+    rng, hits = _crew_hits(chaos, obj, t)
+    return rng, hits_text(hits)
 
 
 def _blast(chaos, obj):
@@ -996,6 +1023,18 @@ def _blast(chaos, obj):
     return total + max(slow, default=0.0)
 
 
+def _blast_parts(chaos, obj):
+    """[(weapon, harm)] of what _blast adds up: the active death weapons, then the SlowDeathBehavior group with the
+    largest total (the first on a tie). For the blast's damage type (_main_kind)."""
+    status = {w[3].upper() for w in _riders(chaos, obj) if len(w) > 3}
+    ok = lambda d: set((d.get("RequiredStatus") or "").upper().split()) <= status
+    parts = [(w, _harm(chaos, w)) for f in modules(chaos, obj, "FireWeaponWhenDeadBehavior")
+             if _starts_active(f) and ok(dict(f)) for w in (dict(f).get("DeathWeapon") or "").split()[:1]]
+    groups = [[(v.split()[1], _harm(chaos, v.split()[1])) for k, v in f if k == "Weapon" and len(v.split()) > 1]
+              for f in modules(chaos, obj, "SlowDeathBehavior") if ok(dict(f))]
+    return parts + max(groups, key=lambda g: sum(h for _w, h in g), default=[])
+
+
 def _shot(dmg):
     return str(int(dmg + 0.5)) if dmg >= 10 or dmg == int(dmg) else f"{dmg:.1f}"
 
@@ -1006,14 +1045,51 @@ def _creates_objects(chaos, weapon):
     return any((_weapon(chaos, weapon, k) or "").split()[:1] for k in ("FireOCL", "ProjectileDetonationOCL"))
 
 
+# one source of damage numbers for the tooltips and the Unit Lookup page (2026-12-03 Unit Lookup design): shot =
+# damage per shot (a suicide unit's blast), per_second = the tooltip's [x/s] or None, per_trip = damage in one go when
+# there is no per second (shot x max(1, ClipSize), or the blast), kind = damage type, count = head count (crews)
+Hit = collections.namedtuple("Hit", "shot per_second per_trip kind count")
+
+
+def _weapon_hit(chaos, weapon, dmg, kind):
+    """The Hit of dmg per shot with the weapon's timing."""
+    per_second = _per_second(chaos, weapon, dmg)
+    clip = int(_number(_weapon(chaos, weapon, "ClipSize")) or 0)
+    return Hit(dmg, per_second, None if per_second else dmg * max(1, clip), kind, 1)
+
+
+def _hit_text(h):
+    return _shot(h.shot) + (f" [{h.per_second}/s]" if h.per_second else "")
+
+
+def hits_text(hits):
+    """The Dmg text of hits: one gun "60 [30/s]" (or "100" without a per second); a crew each kind of gun with its
+    head count, "40 [40/s] \xd74", "5.5 [64/s] \xd76 + 40 [40/s] \xd74" (hits that read the same merge, first seen
+    first), one lone member without "\xd71"; None for no hits."""
+    groups = {}
+    for h in hits:
+        groups[_hit_text(h)] = groups.get(_hit_text(h), 0) + h.count
+    if not groups:
+        return None
+    if list(groups.values()) == [1]:
+        return next(iter(groups))
+    return " + ".join(f"{text} \xd7{n}" for text, n in groups.items())
+
+
 def _target(chaos, obj, t, crew=True, turret=True):
-    """(Range, Dmg) of one (non-stub) object on target t (HIT_AIR / HIT_GROUND): Range a number or None, Dmg
-    "<per shot> [<per second>/s]", "<per shot>" when the weapon does not reload on its own (jets fly home to rearm) or
-    Chaos gives it no time per shot, or None (2026-12-02 per-target design).
+    """(Range, Dmg) of one (non-stub) object on target t: target_hits as the tooltip shows it (hits_text)."""
+    rng, hits = target_hits(chaos, obj, t, crew, turret)
+    return rng, hits_text(hits)
+
+
+def target_hits(chaos, obj, t, crew=True, turret=True):
+    """(Range, [Hit]) of one (non-stub) object on target t (HIT_AIR / HIT_GROUND): Range a number or None, the hits
+    whose text (hits_text) is the tooltip's Dmg: "<per shot> [<per second>/s]", "<per shot>" when the weapon does not
+    reload on its own (jets fly home to rearm) or Chaos gives it no time per shot, or [] (2026-12-02 per-target design).
     The gun is _gun's. Without one, the built-in turret's line on t (its own rules, no crew, one level; Chaos's E100
     and its flak platform). Chaos's stand-ins (2026-12-02 in-game round): a gun of KILL_DAMAGE or more is a suicide
     unit's, which shows its blast once (_blast); one of PLACEHOLDER_DAMAGE or less is replaced by what does its job on
-    t (_stand_in_job). No Dmg of its own on t: the crew's Range and Dmg (_crew_target, unless crew is False). Last, a
+    t (_stand_in_job). No Dmg of its own on t: the crew's Range and hits (_crew_hits, unless crew is False). Last, a
     damage-1 gun nothing replaces counts as itself when it does at least 1 a second (Chaos's Red Guard), but not a
     garrison clearer (KILL_GARRISONED) nor a gun whose shot creates objects (_creates_objects). Per second counts the
     aim before firing (PreAttackDelay) and is left out when it rounds to 0. Base values only: no splash, armor,
@@ -1021,29 +1097,29 @@ def _target(chaos, obj, t, crew=True, turret=True):
     weapon = _gun(chaos, obj, t)
     built_in = _turret(chaos, obj) if turret and not weapon else None
     if built_in:
-        got = _target(chaos, built_in, t, crew=False, turret=False)
-        if got != (None, None):
+        got = target_hits(chaos, built_in, t, crew=False, turret=False)
+        if got != (None, []):
             return got
     rng = _number(_weapon(chaos, weapon, "AttackRange")) if weapon else None
     dmg = _primary_damage(chaos, weapon)
     if weapon and dmg >= KILL_DAMAGE:
         blast = _blast(chaos, obj)
-        return rng, (_shot(blast) if blast else None)
+        return rng, ([Hit(blast, None, blast, _main_kind(chaos, _blast_parts(chaos, obj)), 1)] if blast else [])
     if weapon and dmg > PLACEHOLDER_DAMAGE:
-        return rng, _dmg_text(chaos, weapon, dmg)
+        return rng, [_weapon_hit(chaos, weapon, dmg, damage_kind(chaos, weapon))]
     job = _stand_in_job(chaos, obj, weapon, t) if weapon else None
     if job:
-        return rng, _dmg_text(chaos, *job)
+        return rng, [_weapon_hit(chaos, *job)]
     if crew:
-        got = _crew_target(chaos, obj, t)
+        got = _crew_hits(chaos, obj, t)
         if got[1]:
             return got
     if (weapon and dmg >= PLACEHOLDER_DAMAGE and not _creates_objects(chaos, weapon)
             and (_weapon(chaos, weapon, "DamageType") or "").upper().split()[:1] != ["KILL_GARRISONED"]):
-        text = _dmg_text(chaos, weapon, dmg)
-        if "/s" in text:
-            return rng, text
-    return rng, None
+        hit = _weapon_hit(chaos, weapon, dmg, damage_kind(chaos, weapon))
+        if hit.per_second:
+            return rng, [hit]
+    return rng, []
 
 
 def damage(chaos, obj, t, crew=True):
@@ -1053,7 +1129,13 @@ def damage(chaos, obj, t, crew=True):
 
 def _dmg_text(chaos, weapon, dmg):
     """dmg per shot with the weapon's timing: "<per shot> [<per second>/s]", or "<per shot>" (see damage)."""
-    shot = _shot(dmg)
+    per_second = _per_second(chaos, weapon, dmg)
+    return f"{_shot(dmg)} [{per_second}/s]" if per_second else _shot(dmg)
+
+
+def _per_second(chaos, weapon, dmg):
+    """dmg per shot as damage per second with the weapon's timing, the tooltip's [x/s]; None when the weapon does not
+    reload on its own (jets fly home to rearm), Chaos gives it no time per shot, or it rounds to 0 (never "[0/s]")."""
     delay = _weapon(chaos, weapon, "DelayBetweenShots") or ""
     pair = {k.lower(): float(v) for k, v in re.findall(r"(?i)\b(min|max)\s*:\s*(\d+(?:\.\d+)?)", delay)}
     if "min" in pair and "max" in pair:
@@ -1071,11 +1153,10 @@ def _dmg_text(chaos, weapon, dmg):
     aims = 0 if aim_type == "PER_ATTACK" or aim_ms <= 0 else 1 if aim_type == "PER_CLIP" and clip > 0 else max(1, clip)
     own_cycle = (delay_ms if clip <= 0 else (clip - 1) * delay_ms + reload_ms) + aims * aim_ms
     if auto in ("NO", "RETURN_TO_BASE") or own_cycle <= 0:
-        return shot
+        return None
     step = max(1, step)                                   # the engine fires at most once per frame
     cycle = (step if clip <= 0 else (clip - 1) * step + max(1, _frames(reload_ms))) + aims * _frames(aim_ms)
-    per_second = int(dmg * max(1, clip) * LOGIC_FPS / cycle + 0.5)
-    return f"{shot} [{per_second}/s]" if per_second else shot     # never "[0/s]"
+    return int(dmg * max(1, clip) * LOGIC_FPS / cycle + 0.5) or None
 
 
 def _unit_numbers(chaos, obj):

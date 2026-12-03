@@ -1310,6 +1310,54 @@ class DamageTests(unittest.TestCase):
         self.assertEqual(self.lines("Site"), ["Ground: Range 150 \xb7 Dmg 60 [30/s] \xd73"])   # short: stays put
 
 
+# 2026-12-03 Unit Lookup page: a weapon with its own damage type (the others take the engine default, EXPLOSION)
+FLAME_INI = ("Weapon Flamer\n  PrimaryDamage = 20.0\n  DelayBetweenShots = 500\n  DamageType = FLAME\nEnd\n"
+             + _armed("UFlamer", "Flamer"))
+
+
+class TargetHitsTests(unittest.TestCase):
+    """The per-target damage as data (2026-12-03 Unit Lookup design): the same numbers the tooltip prints, plus the
+    damage type, the head count and the damage in one trip for weapons without a per second."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(DAMAGE_INI + FLAME_INI)
+
+    def hits(self, obj, t=cn.HIT_GROUND):
+        return cn.target_hits(self.chaos, obj, t)[1]
+
+    def test_gun(self):
+        H = cn.Hit
+        self.assertEqual(cn.target_hits(self.chaos, "UCannon", cn.HIT_GROUND), (150.0, [H(60.0, 30, None, "EXPLOSION", 1)]))
+        self.assertEqual(self.hits("UFlamer"), [H(20.0, 40, None, "FLAME", 1)])
+
+    def test_per_trip_when_no_per_second(self):
+        H = cn.Hit
+        self.assertEqual(self.hits("UJet"), [H(100.0, None, 400.0, "EXPLOSION", 1)])     # clip of 4, flies home
+        self.assertEqual(self.hits("UOnce"), [H(40.0, None, 40.0, "EXPLOSION", 1)])      # no clip: one shot
+
+    def test_blast(self):
+        b = cn._blast(self.chaos, "Bomber")
+        self.assertEqual(self.hits("Bomber"), [cn.Hit(b, None, b, "EXPLOSION", 1)])
+
+    def test_crew_counts(self):
+        H = cn.Hit
+        self.assertEqual(self.hits("Site"), [H(60.0, 30, None, "EXPLOSION", 3)])
+        self.assertEqual(self.hits("Squad"), [H(60.0, 30, None, "EXPLOSION", 4), H(5.0, 38, None, "EXPLOSION", 1)])
+
+    def test_nothing(self):
+        self.assertEqual(self.hits("UCannon", cn.HIT_AIR), [])
+
+    def test_main_kind(self):
+        self.assertEqual(cn._main_kind(self.chaos, [("Shard", 8.0), ("Flamer", 20.0)]), "FLAME")
+        self.assertEqual(cn._main_kind(self.chaos, []), "EXPLOSION")
+
+    def test_text_matches_damage(self):   # every fixture object, both targets: hits_text is today's Dmg text
+        for name in self.chaos.ini["Object"]:
+            for t in (cn.HIT_GROUND, cn.HIT_AIR):
+                self.assertEqual(cn.hits_text(self.hits(name, t)), cn.damage(self.chaos, name, t), name)
+
+
 def _bus(name, payload, extra="", fire=True):
     return (f"Object {name}\n  KindOf = VEHICLE SELECTABLE\n  BuildTime = 15\n{extra}"
             f"  Behavior = TransportContain ModuleTag_Bus\n{'    PassengersAllowedToFire = Yes' + chr(10) if fire else ''}"
