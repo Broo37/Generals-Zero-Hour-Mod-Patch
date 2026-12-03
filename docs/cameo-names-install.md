@@ -317,7 +317,8 @@ Chaos Private Tweaks or Ctrl Bar Pro.
   bike, the Exo Suit) were not counted. Chaos's text and every earlier tooltip unchanged (diff against the installed
   build: 0 changed, 135 added, one added `DescriptLabel`). 514 tests pass. Rebuilt all three looks, 71,592,076 bytes
   each (sha256 Modern `A150079B...`, Classic `5EA65E93...`, Tactical `0BF46CE3...`); backups
-  `dist\backup\*.2026-12-03-before-weapons.gib`. Not installed yet; check 35 pending.
+  `dist\backup\*.2026-12-03-before-weapons.gib`. Installed 2026-12-03 into all three Addons folders (one UAC,
+  hashes match). Check 35 pending.
 
 - 2026-12-02, cooldown, research and power: "nice idea bro, go 1,2,3 bro, also please make recheck if there is button
   that overlook bro". Power in the top line everywhere (user's pick, even where Chaos already says "Power
