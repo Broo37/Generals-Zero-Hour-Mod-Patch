@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Unit Lookup</title>
+<style>
+  :root { color-scheme: dark; --bg: #0f1216; --panel: #181d23; --line: #2a313a; --text: #ece8e1; --dim: #9aa3ad;
+          --accent: #e8a33d; }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); overflow-wrap: anywhere;
+         font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line);
+           padding: 10px 16px; }
+  .bar { max-width: 640px; margin: 0 auto; }
+  label.me { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 15px; }
+  select, input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
+                  border-radius: 8px; min-height: 44px; padding: 8px 10px; width: 100%; min-width: 0; }
+  input { margin-top: 8px; }
+  select:focus, input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  main { max-width: 640px; margin: 0 auto; padding: 4px 16px 48px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;
+         min-height: 48px; padding: 10px 2px; background: none; border: 0; border-bottom: 1px solid var(--line);
+         color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .row-by { color: var(--dim); font-size: 15px; text-align: right; max-width: 45%; }
+  .row-alias { color: var(--dim); }
+  .hint { color: var(--dim); }
+  .back { min-height: 44px; padding: 8px 0; background: none; border: 0; color: var(--accent); font: inherit;
+          cursor: pointer; }
+  h2 { font-size: 24px; line-height: 1.25; margin: 4px 0 6px; }
+  h3 { font-size: 19px; margin: 22px 0 2px; color: var(--accent); }
+  h4 { font-size: 16px; margin: 14px 0 2px; color: var(--accent); }
+  p { margin: 2px 0; }
+  .by { color: var(--text); }
+  .meta { color: var(--dim); }
+  .nums { margin-top: 10px; padding: 10px 12px; background: var(--panel); border-radius: 8px;
+          font-variant-numeric: tabular-nums; }
+  .sub { color: var(--dim); font-size: 14px; margin-bottom: 4px; }
+  .pick { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .small { margin-top: 22px; font-size: 15px; color: var(--dim); }
+  .small b { color: var(--text); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <label class="me">Me <select id="me"><option value="">Pick your general</option></select></label>
+    <input id="find" type="search" placeholder="Unit or building name" autocomplete="off" autocapitalize="off"
+           spellcheck="false" aria-label="Find a unit">
+  </div>
+</header>
+<main>
+  <section id="list" aria-live="polite"></section>
+  <article id="card" hidden></article>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+(function () {
+  "use strict";
+  var D = JSON.parse(document.getElementById("data").textContent);
+  var KEY = "unitLookup.general", DOT = " · ";
+  var me = document.getElementById("me"), find = document.getElementById("find");
+  var listEl = document.getElementById("list"), cardEl = document.getElementById("card");
+  var byId = {}, bySide = {}, fromList = false;
+  D.cards.forEach(function (c, i) { byId[c.id] = i; });
+  D.generals.forEach(function (g, i) { bySide[g.side] = i; });
+  var shorts = D.cards.map(function (c) {
+    return c.by.map(function (b) { return D.generals[b[0]].short; }).join(", ");
+  });
+  var hay = D.cards.map(function (c, i) {
+    return { name: c.name.toLowerCase(), alias: (c.alias || "").toLowerCase(),
+             all: (c.name + " " + (c.alias || "") + " " + shorts[i]).toLowerCase() };
+  });
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) { e.className = cls; }
+    if (text !== undefined && text !== null) { e.textContent = text; }
+    return e;
+  }
+  function readSaved() { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
+  function writeSaved(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* blocked: pick again next time */ } }
+  function params() {
+    var out = {};
+    location.hash.replace(/^#/, "").split("&").forEach(function (kv) {
+      var i = kv.indexOf("=");
+      if (i > 0) { try { out[kv.slice(0, i)] = decodeURIComponent(kv.slice(i + 1)); } catch (e) { /* bad address */ } }
+    });
+    return out;
+  }
+  function hashFor(side, id) {
+    var p = [];
+    if (side) { p.push("g=" + encodeURIComponent(side)); }
+    if (id) { p.push("u=" + encodeURIComponent(id)); }
+    return "#" + p.join("&");
+  }
+  function general() { return Object.prototype.hasOwnProperty.call(bySide, me.value) ? bySide[me.value] : -1; }
+  function card() { var u = params().u; return u && Object.prototype.hasOwnProperty.call(byId, u) ? byId[u] : -1; }
+
+  D.generals.forEach(function (g) { var o = el("option", null, g.label); o.value = g.side; me.appendChild(o); });
+  var start = params().g || readSaved();
+  if (Object.prototype.hasOwnProperty.call(bySide, start)) { me.value = start; writeSaved(start); }
+
+  function renderList() {
+    var words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
+    listEl.textContent = "";
+    if (!words.length) { listEl.appendChild(el("p", "hint", "Type part of a unit or building name.")); return; }
+    var found = [];
+    hay.forEach(function (h, i) {
+      if (words.every(function (w) { return h.all.indexOf(w) >= 0; })) {
+        var at = h.name.indexOf(words[0]), atAlias = h.alias.indexOf(words[0]);
+        found.push([at >= 0 ? at : atAlias >= 0 ? 500 + atAlias : 999, h.name, i]);
+      }
+    });
+    found.sort(function (a, b) { return a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[2] - b[2]); });
+    if (!found.length) { listEl.appendChild(el("p", "hint", "No unit matches.")); return; }
+    found.slice(0, 50).forEach(function (f) {
+      var c = D.cards[f[2]], row = el("button", "row");
+      row.type = "button";
+      var name = el("span", "row-name", c.name);
+      if (c.alias && f[0] >= 500 && f[0] < 999) { name.appendChild(el("span", "row-alias", " (" + c.alias + ")")); }
+      row.appendChild(name);
+      row.appendChild(el("span", "row-by", shorts[f[2]]));
+      row.addEventListener("click", function () { fromList = true; location.hash = hashFor(me.value, c.id); });
+      listEl.appendChild(row);
+    });
+  }
+
+  function pickRows(parent, rows, unit) {
+    rows.forEach(function (p) {
+      parent.appendChild(el("p", "pick", p[0] + DOT + p[1] + unit + (p[2] ? DOT + "$" + p[2] : "")));
+    });
+  }
+  function armorText(rows) {
+    return rows.map(function (r) { return r[0] + " " + r[1] + "%"; }).join(DOT);
+  }
+  function smallLine(parent, head, text) {
+    var p = el("p");
+    p.appendChild(el("b", null, head + " "));
+    p.appendChild(document.createTextNode(text));
+    parent.appendChild(p);
+  }
+
+  function renderCard(i) {
+    var c = D.cards[i], g = general();
+    cardEl.textContent = "";
+    var back = el("button", "back", "‹ Back");
+    back.type = "button";
+    back.addEventListener("click", function () {
+      if (fromList) { history.back(); } else { history.replaceState(null, "", hashFor(me.value)); render(); }
+    });
+    cardEl.appendChild(back);
+    cardEl.appendChild(el("h2", null, c.name));
+    if (c.alias) { cardEl.appendChild(el("p", "meta", "Build button: " + c.alias)); }
+    c.by.forEach(function (b) { cardEl.appendChild(el("p", "by", D.generals[b[0]].short + (b[1] ? DOT + b[1] : ""))); });
+    var meta = [];
+    if (c.cost) { meta.push("$" + c.cost); }
+    if (c.needs) { meta.push("needs " + c.needs); }
+    if (meta.length) { cardEl.appendChild(el("p", "meta", meta.join(DOT))); }
+    if (c.lines.length) {
+      var nums = el("div", "nums");
+      c.lines.forEach(function (line) { nums.appendChild(el("p", null, line)); });
+      cardEl.appendChild(nums);
+    }
+
+    var best = el("section");
+    if (g < 0) {
+      best.appendChild(el("h3", null, "Your best"));
+      best.appendChild(el("p", "hint", "Pick your general at the top."));
+    } else {
+      var ids = c.best[g], main = D.lists[ids[0]], trip = D.lists[ids[1]], defense = D.lists[ids[2]];
+      best.appendChild(el("h3", null, "Your best (" + D.generals[g].short + ")"));
+      best.appendChild(el("p", "sub", "Fastest damage, as built"));
+      if (!main.length && !trip.length) { best.appendChild(el("p", "hint", "Nothing of yours can hit it.")); }
+      pickRows(best, main, "/s");
+      if (trip.length) { best.appendChild(el("h4", null, "Hit and run")); pickRows(best, trip, " a trip"); }
+      if (defense.length) { best.appendChild(el("h4", null, "Your defenses")); pickRows(best, defense, "/s"); }
+    }
+    cardEl.appendChild(best);
+
+    var small = el("section", "small");
+    if (c.extra.length) { smallLine(small, "Takes extra:", armorText(c.extra)); }
+    if (c.shrugs.length) { smallLine(small, "Shrugs off:", armorText(c.shrugs)); }
+    if (!c.extra.length && !c.shrugs.length) { small.appendChild(el("p", null, "Normal armor")); }
+    if (c.says.length) {
+      small.appendChild(el("p", null, ""));
+      smallLine(small, "Chaos says:", "");
+      c.says.forEach(function (line) { small.appendChild(el("p", null, line)); });
+    }
+    cardEl.appendChild(small);
+  }
+
+  function render() {
+    var i = card();
+    cardEl.hidden = i < 0;
+    listEl.hidden = i >= 0;
+    if (i >= 0) { renderCard(i); window.scrollTo(0, 0); } else { renderList(); }
+  }
+
+  me.addEventListener("change", function () {
+    writeSaved(me.value);
+    history.replaceState(null, "", hashFor(me.value, params().u));
+    render();
+  });
+  find.addEventListener("input", function () {
+    if (card() >= 0) { fromList = false; history.replaceState(null, "", hashFor(me.value)); }
+    render();
+  });
+  window.addEventListener("hashchange", render);
+  render();
+}());
+</script>
+</body>
+</html>

@@ -5,6 +5,8 @@ general's units beat it. See docs/superpowers/specs/2026-12-03-unit-lookup-page-
 Python works everything out (this module, on top of tools.cameo_names); the page only searches and shows.
 """
 import collections
+import json
+import os
 import re
 
 from tools import cameo_names as cn
@@ -55,30 +57,45 @@ def _shown(chaos, d):
                 and chaos.ini["MappedImage"].get((d.get("ButtonImage") or "").lower()))
 
 
+def starts(chaos, general):
+    """The objects a general starts with: its StartingBuilding and StartingUnitN (ValueError without a
+    StartingBuilding)."""
+    fields = cn._fields(chaos.ini["PlayerTemplate"][general.template.lower()]["lines"])
+    if not any(k == "StartingBuilding" and v.split() for k, v in fields):
+        raise ValueError(f"{general.template}: no StartingBuilding")
+    return [v.split()[0] for k, v in fields if re.fullmatch(r"StartingBuilding|StartingUnit\d+", k) and v.split()]
+
+
+def _build_buttons(chaos, obj):
+    """[(button block, its fields)] of the build buttons (Command UNIT_BUILD / DOZER_CONSTRUCT with an Object) in the
+    object's command sets, shown or not."""
+    CB, CS = chaos.ini["CommandButton"], chaos.ini["CommandSet"]
+    out = []
+    for set_name in _command_sets(chaos, obj):
+        for _slot, button in cn._fields((CS.get(set_name.lower()) or {"lines": []})["lines"]):
+            b = CB.get(button.split()[0].lower()) if button.split() else None
+            d = dict(cn._fields(b["lines"])) if b else {}
+            if d.get("Command") in cn.BUILD and (d.get("Object") or "").split():
+                out.append((b, d))
+    return out
+
+
 def buildable(chaos, general):
     """{made object's INI name: [Build]} of everything the general can build: from its StartingBuilding and
     StartingUnitN, every build button (Command UNIT_BUILD / DOZER_CONSTRUCT with an Object, a name and a picture) in
     the command sets of each object reached, repeated for what those make. The object's Side is not read (Chaos's
     Disgruntled Civilian says GLA, but only GLA Salvage builds it). Raises ValueError for a general without a
     StartingBuilding or a reached button whose Object is not in the INI."""
-    OB, CB, CS = (chaos.ini[k] for k in ("Object", "CommandButton", "CommandSet"))
-    fields = cn._fields(chaos.ini["PlayerTemplate"][general.template.lower()]["lines"])
-    if not any(k == "StartingBuilding" and v.split() for k, v in fields):
-        raise ValueError(f"{general.template}: no StartingBuilding")
-    todo = [v.split()[0] for k, v in fields if re.fullmatch(r"StartingBuilding|StartingUnit\d+", k) and v.split()]
-    seen, out = set(), {}
+    OB = chaos.ini["Object"]
+    todo, seen, out = starts(chaos, general), set(), {}
     while todo:
         obj = todo.pop(0)
         if obj.lower() in seen:
             continue
         seen.add(obj.lower())
         builder = OB[obj.lower()]["name"] if obj.lower() in OB else obj
-        for set_name in _command_sets(chaos, obj):
-            for _slot, button in cn._fields((CS.get(set_name.lower()) or {"lines": []})["lines"]):
-                b = CB.get(button.split()[0].lower()) if button.split() else None
-                d = dict(cn._fields(b["lines"])) if b else {}
-                if d.get("Command") not in cn.BUILD or not (d.get("Object") or "").split() or not _shown(chaos, d):
-                    continue
+        for b, d in _build_buttons(chaos, obj):
+            if _shown(chaos, d):
                 made = OB.get(d["Object"].split()[0].lower())
                 if not made:
                     raise ValueError(f"{b['name']}: its Object {d['Object']} is not in the INI")
@@ -237,3 +254,95 @@ def crushable(chaos, obj, top_crusher):
     ThingTemplate.cpp) is below top_crusher, the highest CrusherLevel among what the playable generals build."""
     level = cn._number(cn._first(chaos.ini["Object"], _as_built(chaos, obj), "CrushableLevel"))
     return (255 if level is None else level) < top_crusher
+
+
+# ---------------------------------------------------------------- cards and the page
+
+_SAYS = re.compile(r"(?i)^(strong|weak)\s+vs\b")
+PAGE_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "unit_lookup_page.html")
+DATA_MARKER = "/*DATA*/"
+BEST, TRIPS, DEFENSES = 5, 3, 3          # rows shown: Your best, Hit and run, Your defenses
+
+
+def chaos_says(text):
+    """Chaos's own Strong vs / Weak vs lines of one Generals.str tooltip text (lines split at its \\n codes), as
+    written."""
+    return [s for s in (part.strip() for part in text.split("\\n")) if _SAYS.match(s)]
+
+
+def build_data(chaos, tooltips=None):
+    """The page's data, ready for JSON: "generals" (side, label, short), "lists" (shared pick lists, each pick [name,
+    value, cost]), "cards" (one per object some general builds: id, name (the unit's own, as the game shows it on
+    the unit), alias (its build button's name when that differs, else ""), kind, by = [[general index, building
+    names]], cost, needs, lines = the tooltip's numbers lines, extra / shrugs = armor lines, says = Chaos's lines,
+    best = per general [Your best, Hit and run, Your defenses] list indexes) and "counts". `tooltips`: {label
+    lower-case: text} of Chaos's original Generals.str (read from Chaos when None)."""
+    if tooltips is None:
+        tooltips = cn.str_entries(chaos.generals_str().decode("latin-1"))
+    OB, CB = chaos.ini["Object"], chaos.ini["CommandButton"]
+    gens = generals(chaos)
+    made = [buildable(chaos, g) for g in gens]
+    first = {}                                   # object -> the first button reaching it (its name on the card)
+    for m in made:
+        for obj, builds in m.items():
+            first.setdefault(obj, builds[0])
+    fields = {obj: dict(cn._fields(CB[b.button.lower()]["lines"])) for obj, b in first.items()}
+    buttons = {obj: cn._clean(chaos.strings.get(cn._label(chaos, d).lower(), "")) for obj, d in fields.items()}
+    # the name the game shows on the unit itself (what the player sees on an enemy), else the button's; the button's
+    # name is kept as an alias when it differs (Chaos's "Angry Man" button builds the "Disgruntled Civilian")
+    names = {obj: cn._object_name(chaos, obj) or buttons[obj] for obj in first}
+    attackers = {obj: attacker(chaos, obj, names[obj]) for obj in first}
+    dealt = {h.kind for a in attackers.values() for hits in a.hits.values() for h in hits}
+    top_crusher = max((cn._number(cn._first(OB, _as_built(chaos, o), "CrusherLevel")) or 0 for o in first), default=0)
+    pools = [([attackers[o] for o in m if chaos.kind(o) != "Building"],
+              [attackers[o] for o in m if chaos.kind(o) == "Building"]) for m in made]
+    lists, list_ids, rankings = [], {}, {}
+
+    def list_id(picks):
+        key = tuple((p.name, p.value, p.cost) for p in picks)
+        if key not in list_ids:
+            list_ids[key] = len(lists)
+            lists.append([list(k) for k in key])
+        return list_ids[key]
+
+    cards = []
+    for obj in first:
+        table, t = armor_table(chaos, obj), target_class(chaos, obj)
+        key = (tuple(sorted(table.items())), t)
+        if key not in rankings:                  # cards with the same armor and class share their lists
+            rankings[key] = []
+            for units, defenses in pools:
+                best, trips = rank(units, table, t)
+                rankings[key].append([list_id(best[:BEST]), list_id(trips[:TRIPS]),
+                                      list_id(rank(defenses, table, t)[0][:DEFENSES])])
+        extra, shrugs = armor_lines(table, dealt, crushable(chaos, obj, top_crusher))
+        by = []
+        for i, m in enumerate(made):
+            if obj in m:
+                at = []
+                for b in m[obj]:
+                    name = cn._object_name(chaos, b.builder)
+                    if name and name not in at:
+                        at.append(name)
+                by.append([i, " or ".join(at)])
+        alias = buttons[obj] if buttons[obj].lower() != names[obj].lower() else ""
+        cards.append({"id": obj, "name": names[obj], "alias": alias, "kind": chaos.kind(obj), "by": by,
+                      "cost": attackers[obj].cost,
+                      "needs": needs_text(chaos, obj), "lines": cn.numbers_lines(chaos, obj),
+                      "extra": [list(r) for r in extra], "shrugs": [list(r) for r in shrugs],
+                      "says": chaos_says(tooltips.get((fields[obj].get("DescriptLabel") or "").lower(), "")),
+                      "best": rankings[key]})
+    reached = set(first) | {o for g in gens for o in starts(chaos, g)}
+    hidden = {b["name"] for o in reached for b, d in _build_buttons(chaos, o) if not _shown(chaos, d)}
+    return {"generals": [{"side": g.side, "label": g.label, "short": g.short} for g in gens], "lists": lists,
+            "cards": cards, "counts": {"generals": len(gens), "cards": len(cards), "hidden": len(hidden)}}
+
+
+def page_html(data):
+    """The whole page: the template with the data as JSON inside its data block; every "</" is written "<\\/" so
+    no text can end the block early."""
+    with open(PAGE_TEMPLATE, encoding="utf-8") as f:
+        template = f.read()
+    if template.count(DATA_MARKER) != 1:
+        raise ValueError(f"{PAGE_TEMPLATE}: expected one {DATA_MARKER} marker")
+    return template.replace(DATA_MARKER, json.dumps(data, ensure_ascii=True, separators=(",", ":")).replace("</", "<\\/"))

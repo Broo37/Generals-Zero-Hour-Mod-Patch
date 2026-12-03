@@ -1,6 +1,8 @@
 """Unit Lookup page (docs/superpowers/specs/2026-12-03-unit-lookup-page-design.md)."""
 import functools
+import json
 import os
+import re
 import unittest
 
 from tests.paths import CHAOS_GIB, GAME_DIR, HAVE_CHAOS
@@ -251,6 +253,99 @@ class ChaosRankTests(unittest.TestCase):
                     self.assertEqual([p.value for p in picks], sorted((p.value for p in picks), reverse=True))
                     if t == cn.HIT_AIR:
                         self.assertTrue(all(self.attackers[p.obj].hits[cn.HIT_AIR] for p in picks), (side, target))
+
+
+class ChaosSaysTests(unittest.TestCase):
+    """Chaos's own Strong vs / Weak vs lines of a tooltip, as written."""
+
+    def test_chaos_says(self):
+        text = (r"Hyper-Sonic Bomber.\n Armed with a precision bomb.\n \n Strong vs. Structures \n"
+                r" Weak vs. Fighters, Anti-Air Units")
+        self.assertEqual(ul.chaos_says(text), ["Strong vs. Structures", "Weak vs. Fighters, Anti-Air Units"])
+        self.assertEqual(ul.chaos_says("Just a unit."), [])
+
+    def test_any_case_dot_or_not(self):
+        self.assertEqual(ul.chaos_says(r"Tank.\nstrong vs Infantry\nWEAK VS. Aircraft"),
+                         ["strong vs Infantry", "WEAK VS. Aircraft"])
+
+
+class PageTests(unittest.TestCase):
+    """The page writer: one file, the data inside as JSON that no text can break out of."""
+
+    def test_data_is_text_safe(self):          # Review Focus: a name with < & " survives as data
+        html = ul.page_html({"generals": [], "lists": [], "cards": [{"name": '<b>"x"&</script>'}]})
+        self.assertNotIn('</script>"', html)
+        block = re.search(r'id="data">(.*?)</script>', html, re.S).group(1)
+        self.assertEqual(json.loads(block)["cards"][0]["name"], '<b>"x"&</script>')
+
+    def test_marker_filled_and_text_only(self):
+        html = ul.page_html({"generals": [], "lists": [], "cards": []})
+        self.assertNotIn("/*DATA*/", html)
+        self.assertNotIn("innerHTML", html)        # every text goes in through textContent
+
+
+class BuildDataTests(unittest.TestCase):
+    """The page's data from the walk fixture."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake(WALK_INI, WALK_STRINGS)
+        cls.data = ul.build_data(cls.chaos, tooltips={})
+
+    def card(self, obj):
+        return next(c for c in self.data["cards"] if c["id"] == obj)
+
+    def test_every_card_has_a_unique_id_and_a_name(self):
+        ids = [c["id"] for c in self.data["cards"]]
+        self.assertEqual(sorted(ids), ["Drone", "GLABarracks", "SharedTruck", "StubObj", "TankA", "TankFactory"])
+        self.assertTrue(all(c["name"] for c in self.data["cards"]))
+        self.assertEqual((self.card("TankFactory")["name"], self.card("TankFactory")["alias"]),
+                         ("Tank Factory", "TankFactory"))          # its own name first, the button's as alias
+        self.assertEqual((self.card("TankA")["name"], self.card("TankA")["alias"]), ("TankA", ""))   # no own name
+        self.assertEqual(self.data["counts"], {"generals": 2, "cards": 6, "hidden": 1})            # Build_Hidden
+
+    def test_builders_and_needs(self):
+        shared = self.card("SharedTruck")
+        self.assertEqual([self.data["generals"][g]["short"] for g, _at in shared["by"]], ["Tank", "GLA"])
+        self.assertEqual(self.card("TankA")["needs"], "Tank Factory or Other Factory + Science X")
+        self.assertEqual(self.card("TankA")["by"], [[0, "Tank Factory"]])
+
+    def test_one_ranking_entry_per_general(self):
+        for c in self.data["cards"]:
+            self.assertEqual(len(c["best"]), len(self.data["generals"]), c["id"])
+            for main, trip, defense in c["best"]:
+                for i in (main, trip, defense):
+                    self.assertIsInstance(self.data["lists"][i], list)
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class ChaosPageTests(unittest.TestCase):
+    """The data and the page on the real Chaos v49."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _real_chaos()
+        cls.data = ul.build_data(cls.chaos)
+        cls.html = ul.page_html(cls.data)
+
+    def test_fifteen_generals_and_unique_cards(self):
+        self.assertEqual(len(self.data["generals"]), 15)
+        ids = [c["id"] for c in self.data["cards"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertGreater(len(ids), 700)
+
+    def test_disgruntled_civilian_card(self):
+        c = next(c for c in self.data["cards"] if c["id"] == "Salv_GLAInfantryAngryMan")
+        self.assertEqual(c["name"], "Disgruntled Civilian")       # the name on the unit, as seen on an enemy
+        self.assertEqual(c["alias"], "Angry Man")                  # its build button's name
+        self.assertEqual([self.data["generals"][g]["side"] for g, _at in c["by"]], ["GLASalvageGeneral"])
+        self.assertEqual(c["cost"], 2500)
+        self.assertEqual(c["lines"], cn.numbers_lines(self.chaos, "Salv_GLAInfantryAngryMan"))
+
+    def test_page_is_offline_and_small(self):
+        self.assertNotRegex(self.html, r"(?i)(https?:)?//[a-z0-9.-]+\.[a-z]{2,}/")   # no external address
+        self.assertNotRegex(self.html, r"(?i)<(link|img|iframe)\b")
+        self.assertLess(len(self.html.encode("utf-8")), 1_000_000)
 
 
 if __name__ == "__main__":
