@@ -25,6 +25,7 @@ is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own file
 | Chaos Range Rings Test | Experiment: rings on the ground around buildable defenses at the edge of their reach. | [spike_range_rings.py](spike_range_rings.py) |
 | Overlord Fix (`OverlordFix.asi`) | Not a GenLauncher add-on: a small file for the game's `MSS` folder that fixes the Overlord tank/truck drawing crash (Avenger turret, Warhog pods...) in memory when the game starts, before GenTool loads. The exe file stays as it is, so it works with GenTool. Logs to `%TEMP%\OverlordFix.log`. Built by `build_overlord_asi.py`. | [docs/exe-patch-install.md](docs/exe-patch-install.md#overlord-fix-add-on-overlordfixasi) |
 | Engine Fix (`modded.exe`) | Not an add-on: GenLauncher's game exe with 37 bytes changed. The same Overlord fix plus 4 GB of memory. With GenTool (GenLauncher's default) a changed exe gives a black screen, so use the Overlord Fix above instead. Built by `build_exe_patch.py`. | [docs/exe-patch-install.md](docs/exe-patch-install.md) |
+| Unit Lookup page | Not an add-on: one offline web page for the phone (`dist\unit-lookup.html`). Type a unit's or building's name and see its numbers, who builds it, its armor, Chaos's Strong/Weak lines and your general's 5 units that hurt it most. Built by `build_unit_lookup.py`. | [docs/unit-lookup.md](docs/unit-lookup.md) |
 
 ## Build
 
@@ -40,6 +41,7 @@ python -I build_private.py
 python -I build_avenger_reach.py
 python -I build_zoom_out.py
 python -I build_overlord_asi.py
+python -I build_unit_lookup.py                    # the phone page, dist\unit-lookup.html
 ```
 
 Rebuild after every Chaos update: the add-ons carry copies of Chaos files (button list, game text, mission maps, weapons), and
