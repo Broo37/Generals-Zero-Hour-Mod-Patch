@@ -70,6 +70,9 @@
   var shorts = D.cards.map(function (c) {
     return c.by.map(function (b) { return D.generals[b[0]].short; }).join(", ");
   });
+  var rowKey = D.cards.map(function (c, i) { return c.name.toLowerCase() + "|" + shorts[i]; });
+  var keyCount = Object.create(null);           // rows alike in name and generals get the button name and cost
+  rowKey.forEach(function (k) { keyCount[k] = (keyCount[k] || 0) + 1; });
   var hay = D.cards.map(function (c, i) {
     return { name: c.name.toLowerCase(), alias: (c.alias || "").toLowerCase(),
              all: (c.name + " " + (c.alias || "") + " " + shorts[i]).toLowerCase() };
@@ -101,8 +104,12 @@
   function card() { var u = params().u; return u && Object.prototype.hasOwnProperty.call(byId, u) ? byId[u] : -1; }
 
   D.generals.forEach(function (g) { var o = el("option", null, g.label); o.value = g.side; me.appendChild(o); });
-  var start = params().g || readSaved();
+  // your last pick (saved data) first; the address (a home-screen icon made after picking) when saved data is blocked
+  // or empty, so an old icon does not undo a newer pick; then the address is put in step with the picker
+  var saved = readSaved(), linked = params().g;
+  var start = Object.prototype.hasOwnProperty.call(bySide, saved) ? saved : linked;
   if (Object.prototype.hasOwnProperty.call(bySide, start)) { me.value = start; writeSaved(start); }
+  if ((linked || "") !== me.value) { history.replaceState(null, "", hashFor(me.value, params().u)); }
 
   function renderList() {
     var words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -120,8 +127,11 @@
     found.slice(0, 50).forEach(function (f) {
       var c = D.cards[f[2]], row = el("button", "row");
       row.type = "button";
-      var name = el("span", "row-name", c.name);
-      if (c.alias && f[0] >= 500 && f[0] < 999) { name.appendChild(el("span", "row-alias", " (" + c.alias + ")")); }
+      var name = el("span", "row-name", c.name), twin = keyCount[rowKey[f[2]]] > 1;
+      if (c.alias && (twin || (f[0] >= 500 && f[0] < 999))) {
+        name.appendChild(el("span", "row-alias", " (" + c.alias + ")"));
+      }
+      if (twin && c.cost) { name.appendChild(el("span", "row-alias", " $" + c.cost)); }
       row.appendChild(name);
       row.appendChild(el("span", "row-by", shorts[f[2]]));
       row.addEventListener("click", function () { fromList = true; location.hash = hashFor(me.value, c.id); });

@@ -1,5 +1,7 @@
 # built add-ons: full of Shockwave Chaos's own files, rebuilt from your installed Chaos in a minute
 dist/
+# browser-check snapshots and screenshots of those pages (Chaos names and numbers)
+.playwright-mcp/
 # working notes and caches
 .superpowers/
 __pycache__/

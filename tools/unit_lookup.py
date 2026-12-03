@@ -252,13 +252,17 @@ def label(kind):
 
 def armor_lines(table, dealt, crushable):
     """(Takes extra, Shrugs off) as [(label, percent)]: of the damage types some playable unit or defense deals
-    (`dealt`, plus CRUSH when the unit can be run over), up to 3 above 100% highest first and up to 3 at or below 50%
-    lowest first, ties by label. Both empty: the card says "Normal armor"."""
-    kinds = set(dealt) | ({"CRUSH"} if crushable else set())
-    rows = [(label(k), int(coefficient(table, k) * 100 + 0.5)) for k in sorted(kinds)]
-    extra = sorted((r for r in rows if r[1] > 100), key=lambda r: (-r[1], r[0]))[:3]
-    shrugs = sorted((r for r in rows if r[1] <= 50), key=lambda r: (r[1], r[0]))[:3]
-    return extra, shrugs
+    (`dealt`: a set, or {type: how many units deal it}; CRUSH counts only when the unit can be run over), up to 3 above
+    100% highest first and up to 3 at or below 50% lowest first. Equal percents: the type more units deal first (a
+    type one unit deals would otherwise crowd out the common ones), then by label. Both empty: "Normal armor"."""
+    counts = collections.Counter(dealt)
+    crush = counts.pop("CRUSH", 0)
+    if crushable:
+        counts["CRUSH"] = max(crush, 1)
+    rows = [(label(k), int(coefficient(table, k) * 100 + 0.5), counts[k]) for k in sorted(counts)]
+    extra = sorted((r for r in rows if r[1] > 100), key=lambda r: (-r[1], -r[2], r[0]))[:3]
+    shrugs = sorted((r for r in rows if r[1] <= 50), key=lambda r: (r[1], -r[2], r[0]))[:3]
+    return [r[:2] for r in extra], [r[:2] for r in shrugs]
 
 
 def crushable(chaos, obj, top_crusher):
@@ -274,6 +278,17 @@ _SAYS = re.compile(r"(?i)^(strong|weak)\s+vs\b")
 PAGE_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "unit_lookup_page.html")
 DATA_MARKER = "/*DATA*/"
 BEST, TRIPS, DEFENSES = 5, 3, 3          # rows shown: Your best, Hit and run, Your defenses
+
+
+def _rows(picks, n):
+    """The first n rows of a ranked list; a row alike in name, value and cost to one above it is left out (two
+    objects that look the same on the page would only take a second place)."""
+    out, seen = [], set()
+    for p in picks:
+        if (p.name, p.value, p.cost) not in seen and len(out) < n:
+            seen.add((p.name, p.value, p.cost))
+            out.append(p)
+    return out
 
 
 def chaos_says(text):
@@ -303,9 +318,14 @@ def build_data(chaos, tooltips=None):
     # the name the game shows on the unit itself (what the player sees on an enemy), else the button's; the button's
     # name is kept as an alias when it differs (Chaos's "Angry Man" button builds the "Disgruntled Civilian")
     names = {obj: cn._object_name(chaos, obj) or buttons[obj] for obj in first}
-    attackers = {obj: attacker(chaos, obj, names[obj]) for obj in first}
-    dealt = {h.kind for a in attackers.values() for hits in a.hits.values() for h in hits}
-    top_crusher = max((cn._number(cn._first(OB, _as_built(chaos, o), "CrusherLevel")) or 0 for o in first), default=0)
+    # a pick is something to find on your own build bar, so it carries the button's name ("Advanced Biplane", not a
+    # second "Biplane")
+    attackers = {obj: attacker(chaos, obj, buttons[obj] or names[obj]) for obj in first}
+    crushers = [cn._number(cn._first(OB, _as_built(chaos, o), "CrusherLevel")) or 0 for o in first]
+    top_crusher = max(crushers, default=0)
+    dealt = collections.Counter(k for a in attackers.values()     # {damage type: how many objects deal it}
+                                for k in {h.kind for hits in a.hits.values() for h in hits})
+    dealt["CRUSH"] = sum(1 for level in crushers if level > 0)
     pools = [([attackers[o] for o in m if chaos.kind(o) != "Building"],
               [attackers[o] for o in m if chaos.kind(o) == "Building"]) for m in made]
     lists, list_ids, rankings = [], {}, {}
@@ -326,8 +346,8 @@ def build_data(chaos, tooltips=None):
             rankings[key] = []
             for units, defenses in pools:
                 best, trips = rank(units, table, t)
-                rankings[key].append([list_id(best[:BEST]), list_id(trips[:TRIPS]),
-                                      list_id(rank(defenses, table, t)[0][:DEFENSES])])
+                rankings[key].append([list_id(_rows(best, BEST)), list_id(_rows(trips, TRIPS)),
+                                      list_id(_rows(rank(defenses, table, t)[0], DEFENSES))])
         extra, shrugs = armor_lines(table, dealt, crushable(chaos, target, top_crusher))
         by = []
         for i, m in enumerate(made):

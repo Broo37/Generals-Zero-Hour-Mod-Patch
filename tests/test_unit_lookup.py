@@ -220,6 +220,13 @@ class ArmorRankTests(unittest.TestCase):
         self.assertEqual(ul.armor_lines(table, set(table), False)[0],
                          [("Poison", 230), ("Laser", 220), ("Sniper", 210)])
 
+    def test_armor_lines_common_types_first(self):   # equal percents: types more units deal win the 3 places
+        table = {"DEFAULT": 0.0}
+        dealt = {"MELEE": 1, "LAND_MINE": 5, "MICROWAVE": 4, "SNIPER": 50, "POISON": 40}
+        self.assertEqual(ul.armor_lines(table, dealt, False)[1], [("Sniper", 0), ("Poison", 0), ("Mine", 0)])
+        self.assertEqual(ul.armor_lines({"FLAME": 2.0, "SNIPER": 2.0}, {"FLAME": 9, "SNIPER": 3}, False)[0],
+                         [("Flame", 200), ("Sniper", 200)])
+
     def test_unknown_damage_type_raises(self):
         with self.assertRaisesRegex(ValueError, "WEIRD_NEW"):
             ul.armor_lines({}, {"WEIRD_NEW"}, False)
@@ -322,6 +329,21 @@ class BuildDataTests(unittest.TestCase):
         self.assertEqual(self.card("TankA")["needs"], "Tank Factory or Other Factory + Science X")
         self.assertEqual(self.card("TankA")["by"], [[0, "Tank Factory"]])
 
+    def test_picks_use_the_build_button_name(self):    # a pick is found on your build bar, so its button's name
+        chaos = _fake(WALK_INI.replace("  CommandSet = TankFactorySet\n", "  CommandSet = TankFactorySet\n"
+                                       "  WeaponSet\n    Conditions = None\n    Weapon = PRIMARY Flamer\n  End\n")
+                      + FLAME_INI, WALK_STRINGS)
+        names = {p[0] for lst in ul.build_data(chaos, tooltips={})["lists"] for p in lst}
+        self.assertEqual(names, {"TankFactory"})                   # the button's name, not its own "Tank Factory"
+
+    def test_identical_pick_rows_shown_once(self):     # two objects alike in name, damage and cost: one row
+        gun = "  WeaponSet\n    Conditions = None\n    Weapon = PRIMARY Flamer\n  End\n"
+        ini = (WALK_INI.replace("Object TankA\n  KindOf = VEHICLE\n", "Object TankA\n  KindOf = VEHICLE\n" + gun)
+               .replace("Object SharedTruck\n  KindOf = VEHICLE\n", "Object SharedTruck\n  KindOf = VEHICLE\n" + gun))
+        data = ul.build_data(_fake(ini + FLAME_INI, {**WALK_STRINGS, "controlbar:sharedtruck": "TankA"}), tooltips={})
+        self.assertIn(["TankA", 40, 0], [p for lst in data["lists"] for p in lst])
+        self.assertTrue(all(len(lst) == len({tuple(p) for p in lst}) for lst in data["lists"]), data["lists"])
+
     def test_one_ranking_entry_per_general(self):
         for c in self.data["cards"]:
             self.assertEqual(len(c["best"]), len(self.data["generals"]), c["id"])
@@ -359,6 +381,11 @@ class ChaosPageTests(unittest.TestCase):
             c = next(c for c in self.data["cards"] if c["id"] == obj)
             self.assertTrue(all(self.data["lists"][main] for main, _trip, _defense in c["best"]), obj)   # all generals
             self.assertNotIn(["AP", 0], c["shrugs"], obj)          # not the holder's 0% everything
+
+    def test_shrugs_off_names_common_types(self):    # was "Melee 0% · Microwave 0% · Mine 0%" on most cards
+        c = next(c for c in self.data["cards"] if c["id"] == "AmericaVehicleCommandTruck")
+        self.assertIn(["Sniper", 0], c["shrugs"])
+        self.assertLess(sum(1 for c in self.data["cards"] if c["shrugs"][:1] == [["Melee", 0]]), 100)
 
     def test_page_is_offline_and_small(self):
         self.assertNotRegex(self.html, r"(?i)(https?:)?//[a-z0-9.-]+\.[a-z]{2,}/")   # no external address

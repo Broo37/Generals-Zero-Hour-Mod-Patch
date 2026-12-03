@@ -40,13 +40,14 @@ Access is put in front of it, and the page is made of the Chaos team's work, so 
 
 ## Using it
 
-- **Me** (top): your general, picked once. The page remembers it in two places: Chrome's saved data for the page,
-  and the page address (`#g=...`), which is why the home-screen icon opens with it. Once the page is open, the picker
-  decides; changing it updates the address.
+- **Me** (top): your general, picked once. The page remembers it in two places: Chrome's saved data for the page
+  (your last pick wins) and the page address (`#g=...`), which is why the home-screen icon opens with it when saved
+  data is blocked. Once the page is open, the picker decides; changing it updates the address.
 - **Search**: type part of a name; every word you type must match. It finds the unit's own name, its build button's
   name (when different) and the general that builds it (`laser` lists the Laser General's units). Buildings are
-  included. Tap a row to open its card; **‹ Back** (or the phone's back button) returns to the list with your
-  search still typed.
+  included. Rows alike in name and general get the build button's name and the cost (`Worker (Assault Worker)
+  $2500`). Tap a row to open its card; **‹ Back** (or the phone's back button) returns to the list with your search
+  still typed.
 
 ### What a card shows
 
@@ -56,10 +57,10 @@ Access is put in front of it, and the page is made of the Chaos team's work, so 
 | Who builds it | Each general that can build it, and from which building (`Salvage · Barracks`). |
 | `$1200 · needs Air Field` | Cost and what it needs first (`or` between alternatives, `+` between requirements). |
 | Numbers box | The same lines as the Cameo Names build tooltip: HP, Speed, Power, Build time, then Range and Damage per shot [per second] for each target it can hit. |
-| **Your best** | Your general's 5 units that hurt it fastest: damage per second against its armor, as built. The soldiers a vehicle comes with count, each with its own weapon. Ties: cheaper first. "Nothing of yours can hit it." when none can (for example no anti-air against a jet). |
+| **Your best** | Your general's 5 units that hurt it fastest: damage per second against its armor, as built, each named as its build button says (what you look for on your build bar). The soldiers a vehicle comes with count, each with its own weapon. Ties: cheaper first. "Nothing of yours can hit it." when none can (for example no anti-air against a jet). |
 | **Hit and run** | Up to 3 units that hit once and go: jets that fly home to reload and suicide units, ranked by damage per trip against its armor. |
 | **Your defenses** | Your 3 best buildings against it, by damage per second. |
-| Takes extra / Shrugs off | Its armor: up to 3 damage types that do more than normal (over 100%) and up to 3 that do half or less, out of the types some playable unit deals. `Crush` counts only when something can run it over. "Normal armor" when none stand out. |
+| Takes extra / Shrugs off | Its armor: up to 3 damage types that do more than normal (over 100%) and up to 3 that do half or less, out of the types some playable unit deals; at equal percents, the types more units deal come first. `Crush` counts only when something can run it over. "Normal armor" when none stand out. |
 | Chaos says | Chaos's own `Strong vs.` / `Weak vs.` lines from the build tooltip, as written. |
 
 ### What it does not know
@@ -93,6 +94,6 @@ back through the address, so open the page from the home-screen icon or bookmark
 
 ## Results
 
-- 2026-12-03: built `dist\unit-lookup.html` (676,872 bytes): 15 generals, 735 cards, 0 hidden build buttons. Checked
+- 2026-12-03: built `dist\unit-lookup.html` (681,277 bytes): 15 generals, 735 cards, 0 hidden build buttons. Checked
   in a 360 x 800 browser: search, cards, Back, the remembered general, a Raptor under the Salvage General, "No unit
-  matches.", no sideways scrolling on any of the 735 cards, no page errors. 556 tests pass. Awaiting phone checks 1-6.
+  matches.", no sideways scrolling on any of the 735 cards, no page errors. 560 tests pass. Awaiting phone checks 1-6.
