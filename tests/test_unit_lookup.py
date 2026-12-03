@@ -4,6 +4,7 @@ import os
 import unittest
 
 from tests.paths import CHAOS_GIB, GAME_DIR, HAVE_CHAOS
+from tests.test_cameo_names import DAMAGE_INI, FLAME_INI, _fake_units
 from tools import cameo_names as cn
 from tools import unit_lookup as ul
 
@@ -131,6 +132,125 @@ class ChaosGeneralsTests(unittest.TestCase):
                     for side, made in by.items() if "Salv_GLAInfantryAngryMan" in made}
         self.assertEqual(builders, {"GLASalvageGeneral": ["Salv_GLABarracks"]})
         self.assertIn("Palace", ul.needs_text(self.chaos, "Salv_GLAInfantryAngryMan"))
+
+
+def _armored(name, armor, kind="INFANTRY", extra=""):
+    return (f"Object {name}\n  KindOf = {kind}\n{extra}  ArmorSet\n    Conditions = None\n    Armor = {armor}\n"
+            f"  End\nEnd\n")
+
+
+ARMOR_INI = (
+    "Armor Tough\n  Armor = DEFAULT 50%\n  Armor = SNIPER 170%\nEnd\n"
+    + "Armor Soft\n  Armor = FLAME 200%\nEnd\n"
+    + _armored("ToughGuy", "Tough") + _armored("SoftGuy", "Soft") + _armored("JetGuy", "Soft", "AIRCRAFT")
+    + "Object Naked\n  KindOf = INFANTRY\nEnd\n"
+    + "Object UpgradedGuy\n  KindOf = INFANTRY\n  ArmorSet\n    Conditions = PLAYER_UPGRADE\n    Armor = Tough\n  End\n"
+      "  ArmorSet\n    Armor = Soft\n  End\nEnd\n"                      # no Conditions line: the set as built
+    + "ObjectReskin ReskinGuy ToughGuy\nEnd\n"
+    + "Object StubGuy\n  KindOf = INFANTRY\n  BuildVariations = SoftGuy\nEnd\n"
+    + "Object Squishy\n  KindOf = INFANTRY\n  CrushableLevel = 0\nEnd\n")
+
+
+class ArmorRankTests(unittest.TestCase):
+    """Armor tables, the armor lines and the Your best / Hit and run ranking (2026-12-03 design, Ranking)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(DAMAGE_INI + FLAME_INI + ARMOR_INI)
+        a = lambda obj: ul.attacker(cls.chaos, obj, obj[1:])
+        cls.cannon, cls.flamer, cls.jet, cls.airgun = (a(o) for o in ("UCannon", "UFlamer", "UJet", "UAirBurst"))
+
+    def test_armor_table_and_coefficient(self):
+        t = ul.armor_table(self.chaos, "ToughGuy")
+        self.assertEqual((ul.coefficient(t, "SNIPER"), ul.coefficient(t, "FLAME")), (1.7, 0.5))
+        self.assertEqual(ul.armor_table(self.chaos, "Naked"), {})
+        self.assertEqual(ul.coefficient(ul.armor_table(self.chaos, "Naked"), "FLAME"), 1.0)
+
+    def test_armor_set_as_built_parent_and_stub(self):
+        self.assertEqual(ul.armor_table(self.chaos, "UpgradedGuy"), {"FLAME": 2.0})     # not the upgrade's set
+        self.assertEqual(ul.armor_table(self.chaos, "ReskinGuy"), ul.armor_table(self.chaos, "ToughGuy"))
+        self.assertEqual(ul.armor_table(self.chaos, "StubGuy"), {"FLAME": 2.0})         # its first variation's
+
+    def test_target_class(self):
+        self.assertEqual((ul.target_class(self.chaos, "JetGuy"), ul.target_class(self.chaos, "SoftGuy")),
+                         (cn.HIT_AIR, cn.HIT_GROUND))
+
+    def test_attacker_hits(self):
+        self.assertEqual(self.flamer.hits, {cn.HIT_GROUND: [cn.Hit(20.0, 40, None, "FLAME", 1)], cn.HIT_AIR: []})
+
+    def test_rank_orders_by_armor(self):       # a flamer beats a bigger cannon on Soft armor (80/s vs 30/s)
+        main, trip = ul.rank([self.cannon, self.flamer, self.jet], ul.armor_table(self.chaos, "SoftGuy"), cn.HIT_GROUND)
+        self.assertEqual([(p.obj, p.value) for p in main], [("UFlamer", 80), ("UCannon", 30)])
+        self.assertEqual([(p.obj, p.value) for p in trip], [("UJet", 400)])     # a jet that flies home: per trip
+
+    def test_air_target_needs_air_hits(self):
+        main, _ = ul.rank([self.cannon, self.airgun], {}, cn.HIT_AIR)
+        self.assertEqual([p.obj for p in main], ["UAirBurst"])
+
+    def test_tie_cheaper_first(self):
+        dear, cheap = self.cannon._replace(cost=900), ul.attacker(self.chaos, "UCommented", "Commented")._replace(cost=500)
+        main, _ = ul.rank([dear, cheap], {}, cn.HIT_GROUND)                     # both 60 every 2 s: 30/s
+        self.assertEqual([(p.obj, p.cost) for p in main], [("UCommented", 500), ("UCannon", 900)])
+
+    def test_nothing_can_hit(self):
+        self.assertEqual(ul.rank([self.cannon], {}, cn.HIT_AIR), ([], []))
+
+    def test_same_name_two_cards(self):        # Review Focus: two objects shown alike stay two picks
+        twins = [ul.attacker(self.chaos, "UCannon", "Twin"), ul.attacker(self.chaos, "UCommented", "Twin")]
+        main, _ = ul.rank(twins, {}, cn.HIT_GROUND)
+        self.assertEqual(sorted((p.obj, p.name) for p in main), [("UCannon", "Twin"), ("UCommented", "Twin")])
+
+    def test_armor_lines(self):
+        self.assertEqual(ul.armor_lines(ul.armor_table(self.chaos, "ToughGuy"), {"SNIPER", "FLAME", "GATTLING"}, False),
+                         ([("Sniper", 170)], [("Flame", 50), ("Gattling", 50)]))
+        self.assertEqual(ul.armor_lines({}, {"FLAME"}, False), ([], []))
+        self.assertEqual(ul.armor_lines({"CRUSH": 2.0}, {"FLAME"}, True), ([("Crush", 200)], []))
+        self.assertEqual(ul.armor_lines({"CRUSH": 2.0}, {"FLAME"}, False), ([], []))
+
+    def test_armor_lines_keep_three(self):
+        table = {k: 2.0 + i / 10 for i, k in enumerate(("FLAME", "SNIPER", "LASER", "POISON"))}
+        self.assertEqual(ul.armor_lines(table, set(table), False)[0],
+                         [("Poison", 230), ("Laser", 220), ("Sniper", 210)])
+
+    def test_unknown_damage_type_raises(self):
+        with self.assertRaisesRegex(ValueError, "WEIRD_NEW"):
+            ul.armor_lines({}, {"WEIRD_NEW"}, False)
+
+    def test_crushable(self):
+        self.assertTrue(ul.crushable(self.chaos, "Squishy", 1))
+        self.assertFalse(ul.crushable(self.chaos, "Squishy", 0))
+        self.assertFalse(ul.crushable(self.chaos, "ToughGuy", 200))           # engine default 255: never
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class ChaosRankTests(unittest.TestCase):
+    """Armor lines and rankings on the real Chaos v49."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = ch = _real_chaos()
+        cls.made = {g.side: ul.buildable(ch, g) for g in ul.generals(ch)}
+        objs = sorted({o for m in cls.made.values() for o in m})
+        cls.attackers = {o: ul.attacker(ch, o, o) for o in objs}
+        cls.dealt = {h.kind for a in cls.attackers.values() for hs in a.hits.values() for h in hs}
+        cls.objs = objs
+
+    def test_disgruntled_civilian_armor(self):
+        extra, shrugs = ul.armor_lines(ul.armor_table(self.chaos, "Salv_GLAInfantryAngryMan"), self.dealt, False)
+        self.assertIn(("Sniper", 170), extra)
+        self.assertLessEqual(shrugs[0][1], 10)
+
+    def test_rankings_hold_together(self):
+        sample = self.objs[::len(self.objs) // 20][:20]
+        for side, made in self.made.items():
+            units = [self.attackers[o] for o in made if self.chaos.kind(o) != "Building"]
+            for target in sample:
+                t = ul.target_class(self.chaos, target)
+                for picks in ul.rank(units, ul.armor_table(self.chaos, target), t):
+                    self.assertTrue(all(p.obj in made for p in picks), (side, target))
+                    self.assertEqual([p.value for p in picks], sorted((p.value for p in picks), reverse=True))
+                    if t == cn.HIT_AIR:
+                        self.assertTrue(all(self.attackers[p.obj].hits[cn.HIT_AIR] for p in picks), (side, target))
 
 
 if __name__ == "__main__":
