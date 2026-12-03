@@ -12,6 +12,7 @@ Contra's and the game's archives are only read, never written.
 """
 import collections
 import os
+import re
 
 from tools import bigfile
 from tools import cameo_names as cn
@@ -20,6 +21,45 @@ from tools import tooltip_marks
 INI_DIR = "data\\ini\\"
 DEFAULT_DIR = INI_DIR + "default\\"
 COMMAND_BUTTON_INI = "Data\\INI\\CommandButton.ini"
+
+
+# Contra's own number lines (user's pick 2026-12-03, "Correct Contra's line"): where its text already states a power's
+# countdown or a building's power, that line gets the real number and no second line is added
+COUNTDOWN = re.compile(r"Countdown Timer:\s*(\d+):(\d\d)")
+POWER_LINE = re.compile(r"Power (Required|Supplied):\s*(\d+)")
+
+
+def countdown_text(ms):
+    """A ReloadTime in Contra's countdown format, always m:ss ("0:30", "5:00", "10:00")."""
+    whole = int(ms / 1000 + 0.5)
+    return f"{whole // 60}:{whole % 60:02d}"
+
+
+def _swap_number(text, m, group, value):
+    return text[:m.start(group)] + value + text[m.end(group):]
+
+
+def fix_countdown(text, ms):
+    """(text, Contra states a countdown): its one "Countdown Timer: m:ss" set to the power's real ReloadTime. Two or
+    more (a normal and an upgraded time), or no usable ReloadTime, leave the text as written."""
+    found = list(COUNTDOWN.finditer(text))
+    if len(found) != 1 or not ms or ms <= 0:
+        return text, bool(found)
+    m = found[0]
+    return text[:m.start(1)] + countdown_text(ms) + text[m.end(2):], True
+
+
+def fix_power(text, power):
+    """(text, Contra states power): its one "Power Required: N" / "Power Supplied: N" set to the size of the object's
+    signed power ("-4" / "+5", as numbers() gives it), only when the word agrees with the sign (Required uses power,
+    Supplied makes it). None (0, unknown, variations disagreeing) or several lines leave the text as written."""
+    found = list(POWER_LINE.finditer(text))
+    if len(found) != 1 or power is None:
+        return text, bool(found)
+    m, n = found[0], int(power)
+    if (m.group(1) == "Required" and n < 0) or (m.group(1) == "Supplied" and n > 0):
+        return _swap_number(text, m, 2, str(abs(n))), True
+    return text, True
 
 
 def ini_archives(contra_dir, hd_gib, game_dir):
@@ -59,6 +99,31 @@ class Contra(cn.Chaos):
         self._dirs = (contra_dir, game_dir) + ((generals,) if os.path.isdir(generals) else ())
         self._arch, self._sheets = None, {}
         self.corrections = collections.Counter()
+
+    def adjust_tip(self, d, text, lines):
+        """(text, lines) for a button with CommandButton fields `d`, its tooltip text (None: no DescriptLabel) and
+        Cameo Names' lines for it. A power button whose text states a countdown gets it corrected and no Cooldown
+        line; a unit's button (build or select-all) whose text states power gets it corrected and no Power in the top
+        line. Each changed text counts in self.corrections."""
+        if text is None:
+            return text, lines
+        power = cn._power(d)
+        if power:
+            new, stated = fix_countdown(text, cn._number(cn._first(self.ini["SpecialPower"], power, "ReloadTime")))
+            if not stated:
+                return text, lines
+            if new != text:
+                self.corrections["Countdown Timer"] += 1
+            return new, [line for line in lines if not line.startswith("Cooldown ")]
+        unit = cn.unit_object(self, d)
+        if unit:
+            new, stated = fix_power(text, cn.numbers(self, unit).get("Power"))
+            if not stated:
+                return text, lines
+            if new != text:
+                self.corrections["Power"] += 1
+            return new, cn.numbers_lines(self, unit, without=("Power",))
+        return text, lines
 
     def command_button_ini(self):
         """The Data\\INI\\CommandButton.ini the game keeps (Patch 1's)."""

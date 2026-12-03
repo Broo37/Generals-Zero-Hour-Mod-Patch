@@ -1246,16 +1246,17 @@ def numbers(chaos, obj):
 TIP_LINE_MAX = 58   # characters that fit one tooltip line at the user's 2560x1600 (2026-12-01 tooltip damage design)
 
 
-def numbers_lines(chaos, obj):
+def numbers_lines(chaos, obj, without=()):
     """The numbers as lines (2026-12-02 per-target design, user's pick B): the unit, "HP 300 . Speed 40 . Build 8s"
     (with "Power -2" before Build when it uses or makes power, 2026-12-02),
     then one line per target it can hit when built, ground first, "Ground: Range 150 . Dmg 15 [38/s]" / "Air: Range
     350 . Dmg 12 [30/s]" (DOT between fields); one "Ground + Air:" line when both would read the same. A line with
     nothing to show is left out, [] when nothing can be read. A target line longer than TIP_LINE_MAX (a squad of
     three kinds of gun) puts Dmg on a line of its own, so the game does not wrap it at a random spot. Last, the
-    soldiers it comes with, named without damage: "Inside: Missile Defender \xd72" (user, 2026-12-02)."""
+    soldiers it comes with, named without damage: "Inside: Missile Defender \xd72" (user, 2026-12-02). Top-line fields
+    named in `without` are left out (Contra: its own "Power Required: N" line already says Power, 2026-12-03)."""
     got = numbers(chaos, obj)
-    top = DOT.join(f"{k} {got[k]}" for k in TOP_LINE if k in got)
+    top = DOT.join(f"{k} {got[k]}" for k in TOP_LINE if k in got and k not in without)
     fields = {label: [f"{k} {got[f'{label} {k}']}" for k in ("Range", "Dmg") if f"{label} {k}" in got]
               for label, _t in TARGETS}
     if fields["Ground"] and fields["Ground"] == fields["Air"]:
@@ -1623,10 +1624,13 @@ def tooltip_texts(chaos, entries, marked, iconize=None):
     button's numbers, a power's Cooldown, an upgrade's Research, a weapon button's weapon) and whose DescriptLabel has
     a text in `marked` ({label lower-case: text}): that text plus the button's own lines. A button with no
     DescriptLabel at all (Chaos's Summon the Balrog) or an empty text (Chaos's "Nada" on some weapon buttons) gets its
-    lines alone. Other buttons keep Chaos's label, so no tooltip ever shows the engine's MISSING text. `iconize`
-    (the Tactical look's tip_font.iconize, 2026-12-03) rewrites each of the button's own lines, never Chaos's text."""
+    lines alone. Other buttons keep Chaos's label, so no tooltip ever shows the engine's MISSING text. A reader with
+    adjust_tip (Contra, 2026-12-03) may change the text and the lines first: a button whose text it changed gets its
+    own text even with no lines. `iconize` (the Tactical look's tip_font.iconize, 2026-12-03) then rewrites each of the
+    button's own lines, never the mod's text."""
     CB = chaos.ini["CommandButton"]
     users = button_users(chaos)
+    adjust = getattr(chaos, "adjust_tip", None)
     out = {}
     for e in entries:
         b = CB.get(e.button.lower())
@@ -1634,12 +1638,14 @@ def tooltip_texts(chaos, entries, marked, iconize=None):
         label = d.get("DescriptLabel")
         if label is not None and label.lower() not in marked:
             continue
+        text = marked[label.lower()] if label is not None else None
         lines = button_lines(chaos, d, users.get(e.button.lower(), ()))
+        new, lines = adjust(d, text, lines) if adjust else (text, lines)
         if iconize:
             lines = [iconize(line) for line in lines]
-        if lines:
-            text = marked[label.lower()] if label is not None else ""
-            out[e.button] = (TIP_PREFIX + e.button, tip_text(text, lines) if text.strip() else "\\n".join(lines))
+        if lines or new != text:
+            out[e.button] = (TIP_PREFIX + e.button,
+                             tip_text(new, lines) if new is not None and new.strip() else "\\n".join(lines))
     return out
 
 

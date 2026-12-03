@@ -1,4 +1,5 @@
 """Contra Cameo Names: the Contra reader and Contra's own tooltip lines (2026-12-03 design)."""
+import collections
 import os
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ from tests.paths import CONTRA_DIR, GAME_DIR, HAVE_CONTRA, HD_CAMEOS_GIB
 from tools import bigfile
 from tools import cameo_names as cn
 from tools import contra
+from tools import tooltip_marks
 
 STR = 'CONTROLBAR:X\n"Text"\nEND\n'
 TANK = "Object Tank\n  MaxHealth = 100\nEnd\n"
@@ -81,6 +83,112 @@ class ReaderTests(unittest.TestCase):
                           "data\\ini\\commandbutton.ini", "data\\ini\\weapon.ini"])
 
 
+LINES_INI = """
+Object Uplink
+  MaxHealth = 7000
+  BuildTime = 60.0
+  EnergyProduction = -4
+End
+Object Reactor
+  MaxHealth = 800
+  BuildTime = 10.0
+  EnergyProduction = 5
+End
+Object UplinkA
+  MaxHealth = 7000
+  BuildTime = 60.0
+  EnergyProduction = -4
+End
+Object UplinkB
+  MaxHealth = 7000
+  BuildTime = 60.0
+  EnergyProduction = -6
+End
+Object MixedStub
+  BuildVariations = UplinkA UplinkB
+  BuildTime = 12.0
+End
+SpecialPower A10
+  ReloadTime = 300000 (5:00 min)
+End
+SpecialPower Frenzy
+  ReloadTime = 240000
+End
+SpecialPower Napalm
+  ReloadTime = 180000
+End
+""" + "".join(f"CommandButton Cmd_{n}\n  Command = {c}\n  {k} = {v}\n  DescriptLabel = CONTROLBAR:Tip{n}\nEnd\n"
+              for n, c, k, v in (("A10", "SPECIAL_POWER_FROM_SHORTCUT", "SpecialPower", "A10"),
+                                 ("Frenzy", "SPECIAL_POWER", "SpecialPower", "Frenzy"),
+                                 ("Napalm", "SPECIAL_POWER", "SpecialPower", "Napalm"),
+                                 ("Uplink", "DOZER_CONSTRUCT", "Object", "Uplink"),
+                                 ("Reactor", "DOZER_CONSTRUCT", "Object", "Reactor"),
+                                 ("Stub", "DOZER_CONSTRUCT", "Object", "MixedStub")))
+
+
+class OwnLinesTests(unittest.TestCase):
+    """Contra's own "Countdown Timer: m:ss" and "Power Required/Supplied: N" get the real number instead of a second
+    line (user's pick 2026-12-03, "Correct Contra's line")."""
+
+    def setUp(self):
+        self.r = contra.Contra.__new__(contra.Contra)       # Contra's rules on a tiny INI instead of the archives
+        self.r.ini, self.r.strings = cn.parse_ini([LINES_INI]), {}
+        self.r.corrections = collections.Counter()
+
+    def tips(self, texts):
+        """{button: tip text} for buttons Cmd_<name> with {name: Contra text} as their own DescriptLabel text."""
+        entries = [cn.Entry("Cmd_" + n, n, "", "Pic", {}, "") for n in texts]
+        marked = {f"controlbar:tip{n}".lower(): t for n, t in texts.items()}
+        return {b: t for b, (_label, t) in cn.tooltip_texts(self.r, entries, marked).items()}
+
+    def test_countdown_text(self):
+        self.assertEqual([contra.countdown_text(ms) for ms in (30000, 59000, 60000, 300000, 600000)],
+                         ["0:30", "0:59", "1:00", "5:00", "10:00"])
+
+    def test_wrong_countdown_corrected_no_cooldown_line(self):
+        got = self.tips({"A10": "Strong vs. Buildings. \\n\\n Countdown Timer: 5:45"})
+        self.assertEqual(got, {"Cmd_A10": "Strong vs. Buildings. \\n\\n Countdown Timer: 5:00"})
+        self.assertEqual(self.r.corrections["Countdown Timer"], 1)
+
+    def test_right_countdown_no_tip(self):
+        self.assertEqual(self.tips({"A10": "Strong vs. Buildings. \\n\\n Countdown Timer: 5:00"}), {})
+        self.assertEqual(self.r.corrections["Countdown Timer"], 0)
+
+    def test_no_countdown_gets_cooldown_line(self):
+        self.assertEqual(self.tips({"Napalm": "Burns."}), {"Cmd_Napalm": "Burns.\\nCooldown 3:00"})
+
+    def test_two_countdowns_left_alone(self):
+        self.assertEqual(self.tips({"A10": "Countdown Timer: 2:00 \\n Upgraded: Countdown Timer: 1:30"}), {})
+
+    def test_shared_label_corrected_per_button(self):
+        self.r.ini = cn.parse_ini([LINES_INI.replace("CONTROLBAR:TipFrenzy", "CONTROLBAR:TipA10")])
+        entries = [cn.Entry(b, "N", "", "Pic", {}, "") for b in ("Cmd_A10", "Cmd_Frenzy")]
+        got = cn.tooltip_texts(self.r, entries, {"controlbar:tipa10": "Rage. \\n Countdown Timer: 1:00"})
+        self.assertEqual({b: t for b, (_l, t) in got.items()},
+                         {"Cmd_A10": "Rage. \\n Countdown Timer: 5:00", "Cmd_Frenzy": "Rage. \\n Countdown Timer: 4:00"})
+
+    def test_power_required_corrected_top_line_without_power(self):
+        self.assertEqual(self.tips({"Uplink": "Uplink. \\n\\n Power Required: 8"}),
+                         {"Cmd_Uplink": "Uplink. \\n\\n Power Required: 4\\n HP 7000 \xb7 Build 60s"})
+        self.assertEqual(self.r.corrections["Power"], 1)
+
+    def test_power_supplied_corrected(self):
+        self.assertEqual(self.tips({"Reactor": "Plant. \\n Power Supplied: 3"}),
+                         {"Cmd_Reactor": "Plant. \\n Power Supplied: 5\\n HP 800 \xb7 Build 10s"})
+
+    def test_power_word_and_sign_must_agree(self):
+        self.assertEqual(self.tips({"Reactor": "Plant. \\n Power Required: 5"}),
+                         {"Cmd_Reactor": "Plant. \\n Power Required: 5\\n HP 800 \xb7 Build 10s"})
+        self.assertEqual(self.r.corrections["Power"], 0)
+
+    def test_stub_power_disagreement_keeps_contra_line(self):
+        self.assertEqual(self.tips({"Stub": "Stub. \\n Power Required: 9"}),
+                         {"Cmd_Stub": "Stub. \\n Power Required: 9\\n HP 7000 \xb7 Build 12s"})
+
+    def test_no_contra_power_line_keeps_power_in_top_line(self):        # Chaos's rule where Contra says nothing
+        self.assertEqual(self.tips({"Uplink": "Uplink."}), {"Cmd_Uplink": "Uplink.\\nHP 7000 \xb7 Power -4 \xb7 Build 60s"})
+
+
 @unittest.skipUnless(HAVE_CONTRA, "Contra X Beta 2 Patch 1 + HD Cameos not installed")
 class ContraInstalledTests(unittest.TestCase):
     """The installed Contra X 10.0.2 Beta 2 Patch 1: stops when Contra changes what the add-on relies on."""
@@ -107,6 +215,26 @@ class ContraInstalledTests(unittest.TestCase):
         self.assertEqual(aurora.kind, "Aircraft")
         self.assertIsNotNone(aurora.hit)
         self.assertEqual((powers.name, powers.kind, powers.hit), ("Special Powers", "", None))
+
+    def test_real_corrections(self):
+        self.contra.corrections = collections.Counter()
+        entries = cn.collect(self.contra)[0]
+        marked = tooltip_marks.build_files(self.contra.generals_str(), inline_ok=True)[0][tooltip_marks.STR_NAME]
+        tips = {b: t for b, (_l, t) in
+                cn.tooltip_texts(self.contra, entries, cn.str_entries(marked.decode("latin-1"))).items()}
+        a10 = tips["Command_A10ThunderboltMissileStrikeFromShortcut"]
+        self.assertIn("Countdown Timer: 5:00", a10)
+        self.assertNotIn("Cooldown", a10)
+        CB = self.contra.ini["CommandButton"]
+        cannon = next(e.button for e in entries
+                      if cn._first(CB, e.button, "Object") == "Boss_AmericaParticleCannonUplink"
+                      and cn._first(CB, e.button, "Command") == "DOZER_CONSTRUCT")
+        after = tips[cannon].split("Power Required: 4\\n", 1)
+        self.assertEqual(len(after), 2, tips[cannon])
+        self.assertIn("HP ", after[1])
+        self.assertNotIn("Power ", after[1])
+        self.assertIn("HP ", tips["AirF_SelectAurorasFromShortcut"])
+        self.assertEqual(self.contra.corrections["Countdown Timer"], 14)     # 2026-12-03 probe
 
 
 if __name__ == "__main__":

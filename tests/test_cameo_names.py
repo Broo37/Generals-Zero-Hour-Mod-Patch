@@ -1029,6 +1029,10 @@ class PowerTests(unittest.TestCase):
     def lines(self, obj):
         return cn.numbers_lines(self.chaos, obj)
 
+    def test_numbers_lines_without_power(self):     # Contra: its own "Power Required: N" line says it (2026-12-03)
+        self.assertIn("Power -2", self.lines("PoweredTank")[0])
+        self.assertNotIn("Power", cn.numbers_lines(self.chaos, "PoweredTank", without=("Power",))[0])
+
     def test_power_signed_between_speed_and_build(self):
         self.assertEqual(self.lines("Reactor"), ["HP 800 \xb7 Power +5 \xb7 Build 10s"])
         self.assertEqual(self.lines("Uplink"), ["HP 7000 \xb7 Power -10 \xb7 Build 60s"])
