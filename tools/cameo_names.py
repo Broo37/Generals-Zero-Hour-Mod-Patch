@@ -1247,11 +1247,14 @@ def cooldown_text(ms):
     return f"Cooldown {whole // 60}:{whole % 60:02d}"
 
 
-def button_lines(chaos, d):
+def button_lines(chaos, d, users=()):
     """The lines a button's tooltip gets under its text, from its CommandButton fields `d`: a build button its object's
-    numbers, a power button its Cooldown, an upgrade button its Research time (2026-12-02 cooldown design); [] when
-    there is nothing to show (no wait, no time, a missing power or upgrade, any other button)."""
+    numbers, a power button its Cooldown, an upgrade button its Research time (2026-12-02 cooldown design), a weapon
+    switch / fire button its weapon's line over the units `users` that carry it (weapon_lines, 2026-12-03); [] when
+    there is nothing to show (no wait, no time, a missing power or upgrade, no line, any other button)."""
     command = d.get("Command")
+    if command in WEAPON_COMMANDS:
+        return weapon_lines(chaos, d, list(users))
     if command in BUILD:
         return numbers_lines(chaos, d["Object"]) if d.get("Object") else []
     if command in POWER_COMMANDS:
@@ -1263,7 +1266,165 @@ def button_lines(chaos, d):
     return []
 
 
-TIP_PREFIX = "CCN_TIP:"        # our Generals.str labels: one tooltip text per build, power and upgrade button
+# ---------------------------------------------------------------- weapon buttons (2026-12-03)
+
+# docs/superpowers/specs/2026-12-03-tooltip-weapon-buttons-design.md: a weapon switch / fire button shows the weapon its
+# slot picks, as a build tooltip's target line, "a \xbb b" where the full upgrades change a number (the user's pick).
+WEAPON_COMMANDS = ("SWITCH_WEAPON", "FIRE_WEAPON")
+UPGRADE_FLAGS = frozenset({"PLAYER_UPGRADE", "CRATEUPGRADE_ONE", "CRATEUPGRADE_TWO"})   # bought, Salvage crates 1, 2
+VETERANCY = frozenset({"HERO", "VETERAN", "ELITE"})                                     # never an upgrade, never shown
+
+
+def button_users(chaos):
+    """{button lower-case: sorted (object name, rider weapon-set flag)} of the units that carry the button: through
+    their command sets (every field whose key starts with CommandSet, upgrade command sets included; flag "", the
+    unit as built), or through a rider (a RiderChangeContain RiderN line's command set: Jarmen Kell on a combat bike;
+    flag that rider's weapon-set flag). Cutscene and minigame units (CINE_..., Minigame...) left out."""
+    held = {key: {v.lower() for _k, v in _fields(cs["lines"])} for key, cs in chaos.ini["CommandSet"].items()}
+    out = collections.defaultdict(set)
+    for o in chaos.ini["Object"].values():
+        if o["name"].lower().startswith(("cine_", "minigame")):
+            continue
+        sets = [(v.split()[0], "") for k, v in _fields(o["lines"]) if k.startswith("CommandSet") and v.split()]
+        sets += [(w[4], w[2].upper()) for name, f in contains(chaos, o["name"]) if name.lower() == "riderchangecontain"
+                 for k, v in f.items() if re.fullmatch(r"Rider\d+", k, re.I) for w in [v.split()] if len(w) >= 5]
+        for command_set, rider in sets:
+            for button in held.get(command_set.lower(), ()):
+                out[button].add((o["name"], rider))
+    return {k: sorted(v) for k, v in out.items()}
+
+
+def _slot(s, slot):
+    """The set's weapon in that slot, also one it fires only on order (AutoChooseSources NONE), or None."""
+    return s.weapons.get(slot) or (s.ordered or {}).get(slot)
+
+
+def _reachable_upgrades(chaos, obj):
+    """The UPGRADE_FLAGS the object can get: PLAYER_UPGRADE from a WeaponSetUpgrade module (the engine's only setter,
+    WeaponSetUpgrade.cpp), the Salvage crate levels with KindOf WEAPON_SALVAGER (SalvageCrateCollide.cpp). The
+    Enforcer's PLAYER_UPGRADE set without the module is never used."""
+    out = {"PLAYER_UPGRADE"} if modules(chaos, obj, "WeaponSetUpgrade") else set()
+    if "WEAPON_SALVAGER" in (_first(chaos.ini["Object"], obj, "KindOf") or "").upper().split():
+        out |= {"CRATEUPGRADE_ONE", "CRATEUPGRADE_TWO"}
+    return out
+
+
+def slot_weapons(chaos, obj, slot, rider=""):
+    """(weapon when built, weapon fully upgraded) in the object's slot (PRIMARY / SECONDARY / TERTIARY), or (None,
+    None). Start: the slot of the set it is built with (now_set; with a rider weapon-set flag, that rider's plain
+    set), else of the first such set that has it (a button that needs an upgrade first). Full: among the sets with
+    the start's other conditions and only upgrades the unit can get (_reachable_upgrades), the one with the most
+    UPGRADE_FLAGS, Salvage crate level two over level one, the first on a tie. Veterancy sets never count."""
+    sets = [s for s in weapon_sets(chaos, obj) if not s.conditions & VETERANCY]
+    if rider:
+        sets = [s for s in sets if s.conditions - UPGRADE_FLAGS == {rider.upper()}]
+        now = next((s for s in sets if s.conditions == {rider.upper()}), None)
+    else:
+        now = now_set(chaos, obj)
+    start = now if now in sets and _slot(now, slot) else next((s for s in sets if _slot(s, slot)), None)
+    if not start:
+        return None, None
+    rest, can = start.conditions - UPGRADE_FLAGS, _reachable_upgrades(chaos, obj)
+    same = [s for s in sets if s.conditions - UPGRADE_FLAGS == rest and _slot(s, slot)
+            and (s == start or s.conditions & UPGRADE_FLAGS <= can)]
+    full = max(same, key=lambda s: (len(s.conditions & UPGRADE_FLAGS), "CRATEUPGRADE_TWO" in s.conditions))
+    return _slot(start, slot), _slot(full, slot)
+
+
+ARROW = " \xbb "     # the user's pick "\xbb with spaces"; Latin-1 0xBB, as Generals.str holds no real arrow
+ANTI_FIELDS = ("AntiGround", "AntiAirborneVehicle", "AntiAirborneInfantry", "AntiSmallMissile", "AntiProjectile",
+               "AntiBallisticMissile", "AntiMine", "AntiParachute")
+ANYWHERE = 100000    # an AttackRange this long means anywhere (carrier launch, Tech Airport call-ins, radio jammer)
+WeaponLine = collections.namedtuple("WeaponLine", "kind label range shot per_second")
+
+
+def arrow(a, b):
+    """A field when built and fully upgraded: "a \xbb b", a alone when they agree or b is missing, None without a."""
+    if a is None:
+        return None
+    return str(a) if b is None or b == a else f"{a}{ARROW}{b}"
+
+
+def _can_aim(chaos, weapon):
+    """Whether the weapon can aim at anything: some Anti... field reads Yes (engine defaults: AntiGround Yes, the
+    others No). Chaos's hold-fire dummies set them all to No."""
+    def yes(field):
+        w = (_weapon(chaos, weapon, field) or "").split()[:1]
+        return (w[0].lower() if w else "yes" if field == "AntiGround" else "no") == "yes"
+    return any(yes(f) for f in ANTI_FIELDS)
+
+
+def _lands(chaos, weapon):
+    """Whether the weapon's shell creates objects or fires a weapon when it lands (CreateObjectDie,
+    FireWeaponWhenDeadBehavior: Chaos's siege soldier flare and mine shells), unlike a dummy shell."""
+    shell = (_weapon(chaos, weapon, "ProjectileObject") or "").split()[:1]
+    return bool(shell) and any(modules(chaos, shell[0], m) for m in ("CreateObjectDie", "FireWeaponWhenDeadBehavior"))
+
+
+def weapon_info(chaos, weapon, aims):
+    """The weapon's WeaponLine, or None when it gets no line. An attack (hits ground or air, damage above
+    PLACEHOLDER_DAMAGE and below KILL_DAMAGE): kind "attack", its target label, Range, Dmg per shot and per second (as
+    _dmg_text). Else Range only (the user's pick for odd weapons) when the button aims (`aims`), the weapon can aim at
+    something (_can_aim), does something (damage above PLACEHOLDER_DAMAGE, objects created by the shot or its shell)
+    and is no suicide. Range is rounded; left out when missing or 0. A weapon that reaches ANYWHERE gets no line: a
+    call-in whose shot only stands in for what it calls (the carrier's launch, the Tech Airport's paratroopers and
+    air strike, Dmg 10 on the stand-in)."""
+    rng = _number(_weapon(chaos, weapon, "AttackRange"))
+    if rng is not None and rng >= ANYWHERE:
+        return None
+    rng = int(rng + 0.5) if rng is not None and int(rng + 0.5) >= 1 else None
+    dmg = _primary_damage(chaos, weapon)
+    air, ground = hits(chaos, weapon)
+    if (air or ground) and PLACEHOLDER_DAMAGE < dmg < KILL_DAMAGE:
+        shot, _sp, per_second = _dmg_text(chaos, weapon, dmg).partition(" [")
+        return WeaponLine("attack", "Ground + Air" if air and ground else "Air" if air else "Ground", rng, shot,
+                          per_second[:-3] or None)
+    does = dmg > PLACEHOLDER_DAMAGE or _creates_objects(chaos, weapon) or _lands(chaos, weapon)
+    if aims and rng is not None and dmg < KILL_DAMAGE and does and _can_aim(chaos, weapon):
+        return WeaponLine("range", None, rng, None, None)
+    return None
+
+
+def weapon_lines(chaos, d, users):
+    """The tooltip line of a weapon switch / fire button (CommandButton fields `d`) carried by `users`, (object name,
+    rider weapon-set flag or "") pairs as button_users gives them:
+    "Ground: Range 350 \xb7 Dmg 35 \xbb 53 [30 \xbb 45/s]" or "Range 175" (2026-12-03 weapon-button design). Each unit
+    with a weapon in the button's slot gives its line when built \xbb fully upgraded (slot_weapons); an upgrade that
+    changes the kind or target gives the start alone. Fields are kept only where every unit agrees; [] when a unit's
+    weapon gets no line, when no unit has the slot, or when nothing agrees. Over TIP_LINE_MAX, Dmg goes on its own
+    line, as in the build tooltips."""
+    slot = (d.get("WeaponSlot") or "PRIMARY").split()[0].upper()
+    aims = d.get("Command") == "SWITCH_WEAPON" or any(o.upper().startswith("NEED_TARGET")
+                                                      for o in (d.get("Options") or "").split())
+    each = []
+    for obj, rider in users:
+        start, full = slot_weapons(chaos, obj, slot, rider)
+        if not start:
+            continue
+        a = weapon_info(chaos, start, aims)
+        if a is None:
+            return []
+        b = weapon_info(chaos, full, aims)
+        if b is None or (b.kind, b.label) != (a.kind, a.label):
+            b = a
+        each.append((a.kind, a.label) + tuple(arrow(x, y) for x, y in zip(a[2:], b[2:])))
+    if not each:
+        return []
+    kind, label, rng, shot, per_second = (f[0] if all(x == f[0] for x in f) else None for f in zip(*each))
+    if kind is None:
+        return []
+    row = ([f"Range {rng}"] if rng else []) + ([f"Dmg {shot}" + (f" [{per_second}/s]" if per_second else "")]
+                                              if shot else [])
+    if not row:
+        return []
+    head = f"{label}: " if label else ""
+    line = head + DOT.join(row)
+    if len(line) > TIP_LINE_MAX and shot and len(row) > 1:
+        return [(head + DOT.join(row[:-1])).rstrip(), row[-1]]
+    return [line]
+
+
+TIP_PREFIX = "CCN_TIP:"        # our Generals.str labels: one tooltip text per build, power, upgrade and weapon button
 
 
 def tip_text(text, lines):
@@ -1348,11 +1509,12 @@ def edit_entries(text, new):
 
 def tooltip_texts(chaos, entries, marked):
     """{button: (our label, text)} for the buttons among entries that have lines to show (button_lines: a build
-    button's numbers, a power's Cooldown, an upgrade's Research) and whose DescriptLabel has a text in `marked`
-    ({label lower-case: text}): that text plus the button's own lines. A button with no DescriptLabel at all (Chaos's
-    Summon the Balrog) gets its lines alone. Other buttons keep Chaos's label, so no tooltip ever shows the engine's
-    MISSING text."""
+    button's numbers, a power's Cooldown, an upgrade's Research, a weapon button's weapon) and whose DescriptLabel has
+    a text in `marked` ({label lower-case: text}): that text plus the button's own lines. A button with no
+    DescriptLabel at all (Chaos's Summon the Balrog) or an empty text (Chaos's "Nada" on some weapon buttons) gets its
+    lines alone. Other buttons keep Chaos's label, so no tooltip ever shows the engine's MISSING text."""
     CB = chaos.ini["CommandButton"]
+    users = button_users(chaos)
     out = {}
     for e in entries:
         b = CB.get(e.button.lower())
@@ -1360,10 +1522,10 @@ def tooltip_texts(chaos, entries, marked):
         label = d.get("DescriptLabel")
         if label is not None and label.lower() not in marked:
             continue
-        lines = button_lines(chaos, d)
+        lines = button_lines(chaos, d, users.get(e.button.lower(), ()))
         if lines:
-            out[e.button] = (TIP_PREFIX + e.button,
-                             tip_text(marked[label.lower()], lines) if label is not None else "\\n".join(lines))
+            text = marked[label.lower()] if label is not None else ""
+            out[e.button] = (TIP_PREFIX + e.button, tip_text(text, lines) if text.strip() else "\\n".join(lines))
     return out
 
 

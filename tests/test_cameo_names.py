@@ -1459,6 +1459,16 @@ class TooltipTextTests(unittest.TestCase):
                          {"Cmd_Silent": ("CCN_TIP:Cmd_Silent",
                                          "HP 1100 \xb7 Speed 20 \xb7 Build 20s\\nGround: Range 175")})
 
+    def test_weapon_button_texts(self):
+        # 2026-12-03 weapon-button design; the three buttons are in WEAPON_BUTTONS_INI (SetA, carried by Mrls)
+        chaos = _fake_units(WEAPON_BUTTONS_INI)
+        entries = [cn.Entry(b, "N", "", "Pic", {}, "") for b in ("Cmd_Emp", "Cmd_EmpNada", "Cmd_EmpBare")]
+        line = "Ground: Range 350 \xb7 Dmg 35 \xbb 53 [35 \xbb 53/s]"
+        self.assertEqual(cn.tooltip_texts(chaos, entries, {"controlbar:tipemp": "Rockets.", "nada": ""}), {
+            "Cmd_Emp": ("CCN_TIP:Cmd_Emp", "Rockets.\\n" + line),
+            "Cmd_EmpNada": ("CCN_TIP:Cmd_EmpNada", line),           # empty Chaos text: no blank first line
+            "Cmd_EmpBare": ("CCN_TIP:Cmd_EmpBare", line)})
+
     def test_str_entries(self):
         text = 'A:One\n"First \\n line"\nEND\n\nB:Two\n"Second"\nEND'
         self.assertEqual(cn.str_entries(text), {"a:one": "First \\n line", "b:two": "Second"})
@@ -1492,6 +1502,217 @@ class TooltipTextTests(unittest.TestCase):
                          "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Speed 20 \xb7 Build 20s\\n Ground: Range 175"),
             "Cmd_TankB": ("CCN_TIP:Cmd_TankB",
                           "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Speed 20 \xb7 Build 7.5s\\n Ground: Range 175")})
+
+
+def _sets(*sets):
+    """WeaponSet blocks: each (conditions, "SLOT Weapon", ...)."""
+    return "".join(f"  WeaponSet\n    Conditions = {c}\n" + "".join(f"    Weapon = {w}\n" for w in ws if w) + "  End\n"
+                   for c, *ws in sets)
+
+
+# the module that gives a unit its PLAYER_UPGRADE weapon set (the engine's WeaponSetUpgrade)
+WEAPON_UPGRADE = "  Behavior = WeaponSetUpgrade ModuleTag_WU\n    TriggeredBy = Upgrade_X\n  End\n"
+
+
+WEAPON_BUTTONS_INI = """
+CommandButton Cmd_Emp
+  Command = SWITCH_WEAPON
+  WeaponSlot = PRIMARY
+  DescriptLabel = CONTROLBAR:TipEmp
+End
+CommandButton Cmd_EmpNada
+  Command = SWITCH_WEAPON
+  WeaponSlot = PRIMARY
+  DescriptLabel = Nada
+End
+CommandButton Cmd_EmpBare
+  Command = SWITCH_WEAPON
+  WeaponSlot = PRIMARY
+End
+CommandButton Cmd_Snipe
+  Command = SWITCH_WEAPON
+  WeaponSlot = PRIMARY
+End
+CommandSet SetA
+  1 = Cmd_Emp
+  2 = Cmd_EmpNada
+  3 = Cmd_EmpBare
+End
+CommandSet SetSnipe
+  1 = Cmd_Snipe
+End
+CommandSet SetCycle
+End
+Object Mrls
+  CommandSet = SetA
+""" + _sets(("None", "PRIMARY EmpRocket"), ("PLAYER_UPGRADE", "PRIMARY EmpRocketUp"),
+            ("HERO PLAYER_UPGRADE", "PRIMARY EmpRocketHero")) + WEAPON_UPGRADE + """End
+Object CINE_Mrls
+  CommandSet = SetA
+""" + _sets(("None", "PRIMARY EmpRocket")) + """End
+Object Mrls2
+  Behavior = CommandSetUpgrade ModuleTag_X
+    CommandSet = SetA
+  End
+End
+Object Scud
+  KindOf = VEHICLE SALVAGER WEAPON_SALVAGER
+""" + _sets(("None", "PRIMARY Warhead"), ("CRATEUPGRADE_ONE", "PRIMARY WarheadPlus1"),
+            ("CRATEUPGRADE_TWO", "PRIMARY WarheadPlus2")) + """End
+Object Buggy
+  KindOf = VEHICLE SALVAGER WEAPON_SALVAGER
+""" + _sets(("None", "PRIMARY R1"), ("CRATEUPGRADE_TWO", "PRIMARY R2"),
+            ("PLAYER_UPGRADE CRATEUPGRADE_ONE", "PRIMARY R3")) + WEAPON_UPGRADE + """End
+Object Enforcer
+""" + _sets(("None", "PRIMARY Plasma"), ("PLAYER_UPGRADE", "PRIMARY FuelAir")) + """End
+Object ScudNoCrates
+  KindOf = VEHICLE SALVAGER
+""" + _sets(("None", "PRIMARY Warhead"), ("CRATEUPGRADE_TWO", "PRIMARY WarheadPlus2")) + """End
+Object Jarmen
+  CommandSet = SetSnipe
+""" + _sets(("None", "PRIMARY EmpRocket"), ("PLAYER_UPGRADE", "PRIMARY EmpRocketUp")) + WEAPON_UPGRADE + """End
+Object Cycle
+  CommandSet = SetCycle
+""" + _sets(("None", ""), ("WEAPON_RIDER1", "PRIMARY Minigun"), ("WEAPON_RIDER2", "PRIMARY EmpRocket"),
+            ("WEAPON_RIDER2 PLAYER_UPGRADE", "PRIMARY EmpRocket")) + WEAPON_UPGRADE + """
+  Behavior = RiderChangeContain ModuleTag_Riders
+    Rider1 = Soldier RIDER1 WEAPON_RIDER1 STATUS_RIDER1 SetCycle SET_NORMAL
+    Rider2 = Jarmen RIDER2 WEAPON_RIDER2 STATUS_RIDER2 SetSnipe SET_NORMAL
+    InitialPayload = Soldier 1
+  End
+End
+Object Ranger
+""" + _sets(("None", "PRIMARY Rifle"), ("PLAYER_UPGRADE", "PRIMARY Rifle", "SECONDARY FlashBang")) + """End
+Object Mortar
+  WeaponSet
+    Conditions = None
+    Weapon = SECONDARY MineGun
+    AutoChooseSources = SECONDARY NONE
+  End
+End
+Object MineShell
+  Behavior = CreateObjectDie ModuleTag_Mines
+    CreationList = OCL_Mines
+  End
+End
+Object FlashShell
+  Behavior = DestroyDie ModuleTag_Die
+  End
+End
+Object DummyShell
+  Behavior = DestroyDie ModuleTag_Die
+  End
+End
+""" + "".join(f"Weapon {w}\n" + "".join(f"  {f}\n" for f in fs.split("; ")) + "End\n" for w, fs in (
+    ("EmpRocket", "AttackRange = 350.0 ;far; PrimaryDamage = 35.0; DelayBetweenShots = 1000"),   # a comment kept
+    ("EmpRocketUp", "AttackRange = 350.0; PrimaryDamage = 53.0; DelayBetweenShots = 1000"),
+    ("Minigun", "AttackRange = 225.0; PrimaryDamage = 10.0; DelayBetweenShots = 1000"),
+    ("MinigunUp", "AttackRange = 300.0; PrimaryDamage = 13.0; DelayBetweenShots = 1000"),
+    ("Tw1", "AttackRange = 500.0; PrimaryDamage = 150.0; DelayBetweenShots = 1000; AntiAirborneVehicle = Yes"),
+    ("Tw2", "AttackRange = 500.0; PrimaryDamage = 150.0; DelayBetweenShots = 2000; AntiAirborneVehicle = Yes"),
+    ("Plasma", "AttackRange = 500.0; PrimaryDamage = 200.0; DelayBetweenShots = 1000"),
+    ("FuelAir", "AttackRange = 500.0; PrimaryDamage = 150.0; DelayBetweenShots = 3000"),
+    ("Flame", "AttackRange = 175.0; PrimaryDamage = 12.0; DelayBetweenShots = 1000"),
+    ("FlameAir", "AttackRange = 175.0; PrimaryDamage = 12.0; DelayBetweenShots = 1000; AntiGround = No; "
+                 "AntiAirborneVehicle = Yes"),
+    ("FlashBang", "AttackRange = 175.0; PrimaryDamage = 35.0; DamageType = SURRENDER; ProjectileObject = FlashShell"),
+    ("HoldDummy", "AttackRange = 250.0; PrimaryDamage = 200.0; DamageType = ARMOR_PIERCING; AntiGround = No; "
+                  "AntiAirborneVehicle = No; AntiAirborneInfantry = No; AntiSmallMissile = No"),
+    ("SupportDummy", "AttackRange = 210.0; PrimaryDamage = 0.001; DamageType = STATUS; AntiAirborneVehicle = Yes; "
+                     "DelayBetweenShots = 10000; ProjectileObject = DummyShell"),
+    ("MineGun", "AttackRange = 360.0; PrimaryDamage = 0.0; ProjectileObject = MineShell"),
+    ("Suicide", "AttackRange = 1.0; PrimaryDamage = 999999.0"),
+    ("Launch", "AttackRange = 1000000.0; PrimaryDamage = 0.0; DamageType = DEPLOY; FireOCL = OCL_Planes"),
+    ("Blade", "AttackRange = 0.0; PrimaryDamage = 400.0; DelayBetweenShots = 2000"),
+    ("Big1", "AttackRange = 1225.0; PrimaryDamage = 1500.0; DelayBetweenShots = 1000; AntiAirborneVehicle = Yes"),
+    ("Big2", "AttackRange = 1300.0; PrimaryDamage = 2200.0; DelayBetweenShots = 1000; AntiAirborneVehicle = Yes"),
+    ("CallIn", "AttackRange = 999999.0; PrimaryDamage = 10.0; ProjectileDetonationOCL = OCL_Paras"),  # Tech Airport
+)) + "".join(f"Object Gun_{n}\n" + _sets(("None", f"PRIMARY {a}"), *([("PLAYER_UPGRADE", f"PRIMARY {b}")] if b else []))
+             + (WEAPON_UPGRADE if b else "") + "End\n" for n, a, b in (
+    ("Emp", "EmpRocket", "EmpRocketUp"), ("Minigun", "Minigun", "MinigunUp"), ("Tw1", "Tw1", ""), ("Tw2", "Tw2", ""),
+    ("Plasma", "Plasma", "FuelAir"), ("Flame", "Flame", "FlameAir"), ("FlashBang", "FlashBang", ""),
+    ("HoldDummy", "HoldDummy", ""), ("SupportDummy", "SupportDummy", ""), ("MineGun", "MineGun", ""),
+    ("Suicide", "Suicide", ""), ("Launch", "Launch", ""), ("Blade", "Blade", ""), ("Big", "Big1", "Big2"),
+    ("CallIn", "CallIn", "")))
+
+
+class WeaponButtonTests(unittest.TestCase):
+    """2026-12-03 weapon-button design: the weapon a switch / fire button picks, per unit that carries it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(WEAPON_BUTTONS_INI)
+
+    def test_button_users(self):
+        # cutscene units left out; a CommandSet named in an upgrade module counts too
+        self.assertEqual(cn.button_users(self.chaos)["cmd_emp"], [("Mrls", ""), ("Mrls2", "")])
+
+    def test_rider_users(self):
+        # final review 2026-12-03: a vehicle that gets the button through a rider (Jarmen Kell on a combat bike)
+        # is a user too, with that rider's weapon set
+        users = cn.button_users(self.chaos)["cmd_snipe"]
+        self.assertEqual(users, [("Cycle", "WEAPON_RIDER2"), ("Jarmen", "")])
+        self.assertEqual(cn.slot_weapons(self.chaos, "Cycle", "PRIMARY", "WEAPON_RIDER2"), ("EmpRocket", "EmpRocket"))
+        self.assertEqual(cn.slot_weapons(self.chaos, "Cycle", "PRIMARY"), ("Minigun", "Minigun"))   # rider 1 built
+        self.assertEqual(cn.slot_weapons(self.chaos, "Cycle", "PRIMARY", "WEAPON_RIDER3"), (None, None))
+        # Jarmen 35 \xbb 53, on the bike 35 alone: only Range agrees
+        self.assertEqual(self.line(users), ["Ground: Range 350"])
+
+    def test_slot_weapons_reachable(self):
+        # final review 2026-12-03: an upgrade set counts only when the unit can get it; PLAYER_UPGRADE needs a
+        # WeaponSetUpgrade module (WeaponSetUpgrade.cpp), Salvage crates KindOf WEAPON_SALVAGER (SalvageCrateCollide)
+        self.assertEqual(cn.slot_weapons(self.chaos, "Enforcer", "PRIMARY"), ("Plasma", "Plasma"))
+        self.assertEqual(cn.slot_weapons(self.chaos, "ScudNoCrates", "PRIMARY"), ("Warhead", "Warhead"))
+
+    def test_slot_weapons(self):
+        self.assertEqual(cn.slot_weapons(self.chaos, "Mrls", "PRIMARY"), ("EmpRocket", "EmpRocketUp"))   # HERO never
+        self.assertEqual(cn.slot_weapons(self.chaos, "Scud", "PRIMARY"), ("Warhead", "WarheadPlus2"))  # crate 2 > 1
+        self.assertEqual(cn.slot_weapons(self.chaos, "Buggy", "PRIMARY"), ("R1", "R3"))          # most upgrade flags
+        self.assertEqual(cn.slot_weapons(self.chaos, "Ranger", "SECONDARY"), ("FlashBang", "FlashBang"))  # needs upgrade
+        self.assertEqual(cn.slot_weapons(self.chaos, "Mortar", "SECONDARY"), ("MineGun", "MineGun"))  # fired on order
+        self.assertEqual(cn.slot_weapons(self.chaos, "Mrls", "TERTIARY"), (None, None))
+        self.assertEqual(cn.slot_weapons(self.chaos, "NoSuchUnit", "PRIMARY"), (None, None))
+
+    def line(self, users, command="SWITCH_WEAPON", options="", slot="PRIMARY"):
+        d = {"Command": command, "WeaponSlot": slot, "Options": options}
+        return cn.weapon_lines(self.chaos, d, [(u, "") if isinstance(u, str) else u for u in users])
+
+    def test_arrow(self):
+        self.assertEqual([cn.arrow(35, 53), cn.arrow(350, 350), cn.arrow(None, 5), cn.arrow(5, None),
+                          cn.arrow(None, None)], ["35 \xbb 53", "350", None, "5", None])
+
+    def test_weapon_lines_attack(self):
+        self.assertEqual(self.line(["Gun_Emp"]), ["Ground: Range 350 \xb7 Dmg 35 \xbb 53 [35 \xbb 53/s]"])
+        self.assertEqual(self.line(["Gun_Minigun"]), ["Ground: Range 225 \xbb 300 \xb7 Dmg 10 \xbb 13 [10 \xbb 13/s]"])
+        self.assertEqual(self.line(["Gun_Blade"]), ["Ground: Dmg 400 [200/s]"])        # Range rounds to 0: left out
+
+    def test_weapon_lines_upgrades(self):
+        # a lower number shows as it is; a change of target shows the start alone
+        self.assertEqual(self.line(["Gun_Plasma"]), ["Ground: Range 500 \xb7 Dmg 200 \xbb 150 [200 \xbb 50/s]"])
+        self.assertEqual(self.line(["Gun_Flame"]), ["Ground: Range 175 \xb7 Dmg 12 [12/s]"])
+
+    def test_weapon_lines_range_only(self):
+        self.assertEqual(self.line(["Gun_FlashBang"]), ["Range 175"])                     # SWITCH_WEAPON aims
+        self.assertEqual(self.line(["Gun_MineGun"], "FIRE_WEAPON", "NEED_TARGET_POS"), ["Range 360"])  # shell lands
+        self.assertEqual(self.line(["Gun_MineGun"], "FIRE_WEAPON", "OK_FOR_MULTI_SELECT"), [])     # does not aim
+        for w in ("HoldDummy", "SupportDummy", "Suicide", "Launch"):     # cannot aim / does nothing / suicide / anywhere
+            self.assertEqual(self.line(["Gun_" + w], "FIRE_WEAPON", "NEED_TARGET_ENEMY_OBJECT"), [], w)
+
+    def test_weapon_lines_anywhere(self):
+        # final review 2026-12-03: a call-in that reaches anywhere (Tech Airport paratroopers, Dmg 10 on the stand-in
+        # shot) gets no line, not "Ground: Dmg 10"
+        self.assertEqual(self.line(["Gun_CallIn"], "FIRE_WEAPON", "NEED_TARGET_POS"), [])
+
+    def test_weapon_lines_agree(self):
+        self.assertEqual(self.line(["Gun_Tw1", "Gun_Tw2"]), ["Ground + Air: Range 500 \xb7 Dmg 150"])  # /s differs
+        self.assertEqual(self.line(["Gun_Emp", "Gun_FlashBang"]), [])                    # kinds differ
+        self.assertEqual(self.line(["Gun_Emp", "Gun_HoldDummy"]), [])                    # one unit gets no line
+        self.assertEqual(self.line(["Gun_Emp", "Mrls"], slot="TERTIARY"), [])            # nobody has the slot
+        self.assertEqual(self.line([]), [])
+
+    def test_weapon_lines_long_line(self):
+        self.assertEqual(self.line(["Gun_Big"]), ["Ground + Air: Range 1225 \xbb 1300",
+                                                 "Dmg 1500 \xbb 2200 [1500 \xbb 2200/s]"])
 
 
 SCIENCE_INI = """
@@ -1728,6 +1949,41 @@ class ChaosUnitTests(unittest.TestCase):
         self.assertEqual(out["controlbar:spec_tooltipchinasciencenapalmstrike2and3"], "Cooldown 4:00")   # levels 2-3
         self.assertNotIn("controlbar:tooltipchinasciencecarpetbomb", out)                         # 3:00 / 4:00
         self.assertNotIn("controlbar:tooltipsciencegpsscrambler", out)       # 4:00 / 3:00 (final review)
+
+    def test_weapon_lines_on_chaos(self):
+        # 2026-12-03 weapon-button design, the spec's pins (scratch run before building)
+        users = cn.button_users(self.chaos)
+        CB = self.chaos.ini["CommandButton"]
+        line = lambda b: cn.weapon_lines(self.chaos, dict(fields(CB[b]["lines"])), users.get(b, []))
+        expect = {
+            "command_americamrlsemprockets": ["Ground: Range 350 \xb7 Dmg 35 \xbb 53 [30 \xbb 45/s]"],
+            "airf_command_americaswitchtomachinegun": ["Ground: Range 225 \xbb 300 \xb7 Dmg 10 \xbb 13 [150 \xbb 195/s]"],
+            "chem_command_glaanthraxbetawarhead": ["Ground: Range 450 \xb7 Dmg 125 \xbb 200 [22 \xbb 36/s]"],  # crate 2
+            # its upgrade swaps in the fuel-air missile: a lower number, shown as it is
+            "command_americaplasmatomahawkgroundattack": ["Ground + Air: Range 500 \xb7 Dmg 200 \xbb 150 [24 \xbb 9/s]"],
+            "command_americatomahawkgroundattack": ["Ground + Air: Range 500 \xb7 Dmg 150"],   # two generals agree
+            "command_americarangerswitchtoflagbanggrenades": ["Range 175"],
+            "command_chinasiegesoldierflareattack": ["Range 360"],                             # its shell lands
+            "command_battledozerbuildingweapon": ["Ground: Dmg 400 [200/s]"],
+            # no WeaponSlot line: PRIMARY, the engine's default (ControlBar.cpp, m_weaponSlot = PRIMARY_WEAPON)
+            "command_katyushagroundattack": ["Ground: Range 500 \xb7 Dmg 40 \xbb 60 [29 \xbb 44/s]"],
+            # final review: the Enforcer's PLAYER_UPGRADE set has no WeaponSetUpgrade module, never used: no arrow
+            "command_plasmatankfirepulse": ["Ground: Range 220 \xb7 Dmg 120 [92/s]"],
+        }
+        for b in ("command_mbtheshells",              # MBT 300, Command Tank 500, E100 2020: nothing agrees
+                  "command_setecmtanktoholdfiremode",  # hold-fire dummy
+                  "command_cameleoncamoflauge",        # does not aim
+                  "command_bombtruckdetonatenow",      # suicide
+                  "command_chinatankecmdisablevehicle",  # Range 200 / 300 by general
+                  "command_genericgroundattack", "command_aircraftcarrierfire",
+                  # final review: call-ins that reach anywhere (Dmg 10 on the stand-in shot)
+                  "command_techairportparatroopersuperweapon", "command_techairportairstrikesuperweapon",
+                  # final review: riders count; Jarmen 300 \xbb 400, on a combat bike 300 alone (nothing agrees)
+                  "command_glainfantryjarmenkellsnipevehicleattack",
+                  # the Exo Ranger's five riders switch to five different guns
+                  "command_americaexosuitswitchtochaingun"):
+            expect[b] = []
+        self.assertEqual({b: line(b) for b in expect}, expect)
 
     def test_can_hit_on_chaos(self):
         expect = {"AmericaTankAvenger": ("now", "off"), "AmericaInfantryRanger": ("off", "now"),
@@ -2165,10 +2421,13 @@ class CameoBuildTests(unittest.TestCase):
 
     def test_buttons_file_only_images_and_tooltips_changed(self):
         a, b = self.chaos.splitlines(keepends=True), self.ours.splitlines(keepends=True)
-        # the one line we add (2026-12-02): a DescriptLabel for the build button Chaos left without one
-        added = [i for i, y in enumerate(b) if y.strip() == b"DescriptLabel = CCN_TIP:Command_SummonBalrog"]
-        self.assertEqual(len(added), 1)
-        del b[added[0]]
+        # the lines we add: a DescriptLabel for the buttons Chaos left without one that get a tooltip, Summon the Balrog
+        # (2026-12-02) and the Battle Dozer's building-weapon switch (2026-12-03)
+        ours = {b"DescriptLabel = CCN_TIP:Command_SummonBalrog", b"DescriptLabel = CCN_TIP:Command_BattleDozerBuildingWeapon"}
+        added = [i for i, y in enumerate(b) if y.strip() in ours]
+        self.assertEqual(len(added), 2)
+        for i in reversed(added):
+            del b[i]
         self.assertEqual(len(a), len(b))
         for x, y in ((x, y) for x, y in zip(a, b) if x != y):
             for field, prefix in ((rb"ButtonImage", b"CCN_"), (rb"DescriptLabel", b"CCN_TIP:")):
@@ -2208,6 +2467,9 @@ class CameoBuildTests(unittest.TestCase):
                              # names three powers; the engine takes the first, SuperweaponGPSScrambler (final review)
                              ("Command_GPSScrambler", "Cooldown 4:00"),
                              ("Command_GPSScramblerFromShortcut", "Cooldown 4:00"),
+                             # 2026-12-03 weapon-button design
+                             ("Command_AmericaMRLSEmpRockets", "Ground: Range 350 \xb7 Dmg 35 \xbb 53 [30 \xbb 45/s]"),
+                             ("Command_AmericaRangerSwitchToFlagBangGrenades", "Range 175"),
                              ("Command_UpgradeAmericaBunkerBusters", "Research 40s"),
                              ("Command_UpgradeCobaltBomb", "Research 120s")):
             self.assertEqual(tip(button, 1), [last], button)
@@ -2228,7 +2490,8 @@ class CameoBuildTests(unittest.TestCase):
         tipped = [b for b, label in self.descript.items() if label and label.startswith(cn.TIP_PREFIX)]
         for button in tipped:
             tip = self.tips[self.descript[button].lower()]
-            if not chaos_label[button]:              # Chaos gave it no text (Summon the Balrog): its lines alone
+            if not chaos_label[button] or not texts[chaos_label[button].lower()].strip():
+                # Chaos gave it no text (Summon the Balrog) or an empty one (Nada, weapon buttons): its lines alone
                 self.assertIn(tip.count("\\n") + 1, (1, 2, 3, 4), button)
                 continue
             text = texts[chaos_label[button].lower()]
@@ -2243,7 +2506,7 @@ class CameoBuildTests(unittest.TestCase):
     def test_no_tip_line_too_long(self):
         # the lines we add (numbers, Cooldown, Research) fit one tooltip line at the user's 2560x1600 (2026-12-02)
         ours = re.compile(r"^(HP \d|Speed \d|Power [+-]\d|Build \d|Ground:|Ground \+ Air:|Air:|Inside:|Dmg \d"
-                          r"|Cooldown \d|Research \d)")      # our lines only, not Chaos's "Build concrete wall..."
+                          r"|Cooldown \d|Research \d|Range \d)")     # ours only, not Chaos's "Build concrete wall..."
         checked = 0
         for label, text in self.tips.items():
             for line in text.split("\\n")[-5:]:
@@ -2283,8 +2546,10 @@ class CameoBuildTests(unittest.TestCase):
         # pinned from the first build (Chaos v49, 2026-11-29): every build button but one, whose DescriptLabel has
         # no text in Chaos (the planning prototype gave 744 too); 2026-12-02 recheck: + 407 power buttons with a
         # cooldown (+ the 2 GPS Scrambler buttons, final review), + 143 upgrade buttons with a research time, + Summon
-        # the Balrog (no text in Chaos, numbers only)
-        self.assertEqual(len(ours), 744 + 409 + 143 + 1)
+        # the Balrog (no text in Chaos, numbers only); 2026-12-03: + 135 weapon switch / fire buttons (the design's
+        # scratch run said 133: it missed 7 buttons with no WeaponSlot line, which the engine reads as PRIMARY; the
+        # final review took 5 off: 2 Tech Airport call-ins, Jarmen's vehicle snipe and 2 Exo Suit switches)
+        self.assertEqual(len(ours), 744 + 409 + 143 + 1 + 135)
 
     def test_load_order(self):
         # the game keeps the first copy in lower-case name order: ours over Tooltip Marks' and Chaos's Generals.str

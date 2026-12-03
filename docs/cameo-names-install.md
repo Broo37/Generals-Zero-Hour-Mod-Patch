@@ -107,10 +107,10 @@ Air: Range 350 · Dmg 12 [30/s]
   shows HP 2500, the normal Airfield HP 1500).
 - How: the archive carries `Data\Generals.str`: Chaos's text with Tooltip Marks' marks (and its Rebel RPD quote fix),
   byte for byte but for the 55 promotion-screen texts that get a `Cooldown` line (below), plus one new
-  `CCN_TIP:<button>` text per build, power and upgrade button (1297 on Chaos v49: 745 build, 409 power, 143
-  upgrade), and its `CommandButton.ini` points each such button's `DescriptLabel` at that text (Summon the Balrog,
-  which Chaos left without one, gets one added: the only added line). A button with nothing to show keeps Chaos's
-  own text, so no tooltip shows the engine's `MISSING` text.
+  `CCN_TIP:<button>` text per build, power, upgrade and weapon button (1432 on Chaos v49: 745 build, 409 power, 143
+  upgrade, 135 weapon), and its `CommandButton.ini` points each such button's `DescriptLabel` at that text (Summon
+  the Balrog and the Battle Dozer's building weapon, which Chaos left without one, get one added: the only two added
+  lines). A button with nothing to show keeps Chaos's own text, so no tooltip shows the engine's `MISSING` text.
 - With Chaos Tooltip Marks also on, Cameo Names' copy of `Generals.str` wins (`!!chaoscameonames...` sorts before
   `!!chaostooltipmarks.gib`); its marks are included, so nothing is lost. Generals.str text is not part of the
   online game check.
@@ -144,8 +144,40 @@ Cooldown 3:00                     Research 40s
   switches (taunt menus) have no time and get nothing. A bought upgrade shows Chaos's "already bought" text instead.
 - Summon the Balrog has no tooltip text in Chaos; it now gets its numbers alone
   (`HP 5000 · Speed 50 · Build 100s`, `Ground: Range 45 · Dmg 4500 [1364/s]`).
-- Next round: the 212 weapon switch / fire buttons (HE Shells, Canister Rounds, Fire Wall...) with the Range and Dmg
-  of the weapon they pick.
+- The 212 weapon switch / fire buttons the recheck left: see the next section.
+
+## Weapon buttons in tooltips (2026-12-03)
+
+A unit's weapon buttons (HE / EMP rockets, Anthrax Beta / Gamma, Flash-Bang, flares...) showed only Chaos's text,
+so which weapon you switch to, how far it reaches and how hard it hits was not shown. Design:
+`docs/superpowers/specs/2026-12-03-tooltip-weapon-buttons-design.md`.
+
+```
+Switches to EMP Rockets.                         Use Flash-Bang grenades.
+Ground: Range 350 · Dmg 35 » 53 [30 » 45/s]      Range 175
+```
+
+- The same line as a build tooltip's target line: `Ground:` / `Air:` / `Ground + Air:`, Range, Dmg per shot
+  [per second], for the weapon in the button's slot.
+- Upgrades (user: "can you add changed like 35 -> 53 with mini arrow", then "» with spaces"): a number that changes
+  from the unit as built to the unit fully upgraded shows both, `35 » 53` (crate level two over level one;
+  veterancy never). It can go down too: the Plasma Tomahawk's upgrade swaps in the fuel-air missile,
+  `Dmg 200 » 150 [24 » 9/s]`. Only upgrades the unit can really get count: a bought one needs Chaos's weapon-upgrade
+  module, a salvage crate a unit that collects them (the Enforcer's unused upgrade set shows no arrow). 27 buttons
+  have an arrow.
+- Odd weapons (user: "Range only"): a weapon that aims but does not fire a plain attack (Flash-Bang, flares, mine
+  shells, snipes) shows `Range 175` alone (19 buttons).
+- One button is often used by several units, also vehicles that get it through their rider (Jarmen Kell on a combat
+  bike); it shows only what all of them agree on (Tomahawk: two generals agree on `Ground + Air: Range 500 · Dmg 150`
+  only). When they agree on nothing, or one unit's weapon gets no line, the button keeps Chaos's text alone: MBT HE
+  Shells (MBT 300 / Command Tank 500 / E100 2020), the ECM tanks' disable, Jarmen's vehicle snipe (300 » 400 on foot,
+  300 on a bike), the Exo Suit switches (five riders, five guns).
+- Left as they are: dummies (hold fire, camouflage), "Detonate now" suicides, drops, and call-ins that reach anywhere
+  (the carrier, the Tech Airport's paratroopers and air strike).
+- 135 of the 212 buttons get a line. Three without Chaos text get the line alone (the Battle Dozer's building weapon
+  `Ground: Dmg 400 [200/s]`: its Range rounds to 0 and is left out). Longest line 53 characters, so none wraps.
+- `»` is Latin-1 0xBB; Generals.str cannot hold a real arrow (the engine reads it byte by byte). Check 35 asks
+  whether it shows.
 
 ## What it can hit badge (2026-11-29)
 
@@ -271,10 +303,21 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 32 | Hidden damage: Tank General's Emperor Overlord `Dmg 90 [93/s]`, Stinger Site `Dmg 40 [32/s] ×3` (the `×` shows, not a box), Angry Mob `Dmg 10 [16/s] ×8 + 25 [14/s] ×12` on one line, Terrorist `Dmg 500`, Grinder Cannon `Dmg 264 [48/s]` | Note the button |
 | 33 | One line per target: Gattling Tank `Ground: Range 150 · Dmg 15 [38/s]` then `Air: Range 350 · Dmg 12 [30/s]` under `HP 300 · Speed 40 · Build 8s`; Missile Defender one line `Ground + Air: Range 175 · Dmg 40 [40/s]`; Stinger Site `Ground: Range 225 · Dmg 40 [32/s] ×3` and `Air: Range 400 · Dmg 30 [24/s] ×3`; Airfield one line `HP 1500 · Power -1 · Build 30s` (Power since check 34's build); ME262 (Salvage General) only `Air: Range 430 · Dmg 8 [120/s]`; Flak Trooper `Air: Range 400` with no `Dmg`; Humm-Vee its own `Ground: Range 150 · Dmg 15 [56/s]` then `Inside: Missile Defender ×2`; Battle Bus only `Inside: RPG Trooper ×4` under its top line (the × shows, not a box); no line cut off or wrapped | Note the button and the line |
 | 34 | Cooldown, research and power: Napalm Strike on the power strip ends with `Cooldown 3:00`; promotion screen A10 Strike (levels 1-3) ends with `Cooldown 4:00`, Carpet Bomb has no Cooldown; Bunker Busters `Research 40s`; Particle Cannon `HP 7000 · Power -10 · Build 60s`; Power Plant `Power +5`; Booby Trap `Cooldown 7.5s`; GPS Scrambler `Cooldown 4:00`; Summon the Balrog (Mordor) shows its numbers; no line wrapped | Note the button and the line |
+| 35 | Weapon buttons: Lockdown MRLS EMP Rockets ends with `Ground: Range 350 · Dmg 35 » 53 [30 » 45/s]` (the `»` shows, not a box); Ranger Flash-Bang ends with `Range 175`; Scourge Anthrax Beta `Ground: Range 450 · Dmg 125 » 200 [22 » 36/s]`; MBT HE Shells shows Chaos's text only; no line wrapped | Note the button and the line |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
 ## Results
+
+- 2026-12-03, weapon buttons: "go next round bro, weapon buttons"; upgrades "can you add changed like 35 -> 53 with
+  mini arrow like my exampel?" -> "» with spaces"; odd weapons "Range only". 135 of the 212 weapon switch / fire
+  buttons get their weapon's line (27 with an arrow, 19 Range only); 1432 tooltips with numbers or times. The final
+  review found 5 wrong lines, fixed before install: `Dmg 10` on the Tech Airport call-ins, downgrade arrows on the
+  Enforcer from an upgrade set it never gets, and vehicles that carry a button through their rider (Jarmen Kell's
+  bike, the Exo Suit) were not counted. Chaos's text and every earlier tooltip unchanged (diff against the installed
+  build: 0 changed, 135 added, one added `DescriptLabel`). 514 tests pass. Rebuilt all three looks, 71,592,076 bytes
+  each (sha256 Modern `A150079B...`, Classic `5EA65E93...`, Tactical `0BF46CE3...`); backups
+  `dist\backup\*.2026-12-03-before-weapons.gib`. Not installed yet; check 35 pending.
 
 - 2026-12-02, cooldown, research and power: "nice idea bro, go 1,2,3 bro, also please make recheck if there is button
   that overlook bro". Power in the top line everywhere (user's pick, even where Chaos already says "Power
