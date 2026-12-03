@@ -40,6 +40,9 @@ class Contra(cn.Chaos):
     """Read-only view of Contra on top of Zero Hour, with HD Cameos' picture definitions when `hd_gib` is given.
     kind() and picture() are Chaos's: pictures come from Contra's archives, then Zero Hour's, then Generals'."""
 
+    SELECT_ALL_AS_UNITS = True      # side strip "select all <unit>" buttons: the unit's icon, badge and numbers
+    INLINE_STRONG_WEAK_OK = True    # 9 Strong/Weak inside a sentence stay unmarked (marks go at line starts)
+
     def __init__(self, contra_dir, hd_gib, game_dir):
         self.contra_dir, self.hd_gib = contra_dir, hd_gib
         self._ini_archives = ini_archives(contra_dir, hd_gib, game_dir)

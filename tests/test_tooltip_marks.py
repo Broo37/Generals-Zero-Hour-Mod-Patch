@@ -55,6 +55,22 @@ class MarkTests(unittest.TestCase):
             tm.build_files(b'"nothing to mark"')
 
 
+    # Contra writes some Strong/Weak inside a sentence ("Armed with lasers. Strong vs. vehicles and infantry."): a
+    # reader that asks (Contra, inline_ok) leaves those unmarked; a line start the marks miss still stops the build
+    def test_inline_ok_allows_sentence_strong(self):
+        raw = b'X\n"Armed with lasers. Strong vs. vehicles."\nEND\nY\n"Tank. \\n Strong vs. B"\nEND\n'
+        with self.assertRaises(ValueError):
+            tm.build_files(raw)
+        files, counts = tm.build_files(raw, inline_ok=True)
+        self.assertEqual(files["Data\\Generals.str"],
+                         b'X\n"Armed with lasers. Strong vs. vehicles."\nEND\nY\n"Tank. \\n + STRONG vs. B"\nEND\n')
+        self.assertEqual(counts, {"Strong": 1, "Weak": 0})
+
+    def test_inline_ok_still_raises_on_line_start_variant(self):
+        with self.assertRaises(ValueError):
+            tm.build_files(b'"A \\n Strong versus X \\n Strong vs. B"', inline_ok=True)
+
+
 class SourceArchiveTests(unittest.TestCase):
     def _arcs(self, d, names_with_str, others=()):
         for n in names_with_str:

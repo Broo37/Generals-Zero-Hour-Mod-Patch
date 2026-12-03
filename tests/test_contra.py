@@ -101,6 +101,13 @@ class ContraInstalledTests(unittest.TestCase):
     def test_contra_text(self):
         self.assertIn("Countdown Timer: 5:45", self.contra.strings["controlbar:tooltipa10strike"])
 
+    def test_select_all_entries(self):
+        got = {e.button: e for e in cn.collect(self.contra)[0]}
+        aurora, powers = got["AirF_SelectAurorasFromShortcut"], got["AirF_SelectSpecialPowersFromShortcut"]
+        self.assertEqual(aurora.kind, "Aircraft")
+        self.assertIsNotNone(aurora.hit)
+        self.assertEqual((powers.name, powers.kind, powers.hit), ("Special Powers", "", None))
+
 
 if __name__ == "__main__":
     unittest.main()

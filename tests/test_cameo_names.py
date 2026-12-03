@@ -542,7 +542,78 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(self.skipped, [])
 
 
+SELECT_ALL_INI = """
+PlayerTemplate FactionY
+  SpecialPowerShortcutCommandSet = SelectSet
+End
+Object PowersHolder
+  KindOf = IMMOBILE
+End
+CommandSet SelectSet
+  1 = Cmd_SelectTanks
+  2 = Cmd_SelectPowers
+End
+CommandButton Cmd_SelectTanks
+  Command = SELECT_ALL_UNITS_OF_TYPE
+  Object = Tank
+  TextLabel = CONTROLBAR:Tank
+  ButtonImage = PicTank
+End
+CommandButton Cmd_SelectPowers
+  Command = SELECT_ALL_UNITS_OF_TYPE
+  Object = PowersHolder
+  TextLabel = CONTROLBAR:Powers
+  ButtonImage = PicPower
+End
+"""
+
+
+class SelectAllTests(unittest.TestCase):
+    """Contra's side strip "select all <unit>" buttons count as that unit's build button for readers that ask
+    (Contra: SELECT_ALL_AS_UNITS); the tilde Special Powers menu buttons select a hidden holder and stay name-only
+    (2026-12-03 Contra design, user's pick "Like build buttons")."""
+
+    def _reader(self, units):
+        chaos = cn.Chaos.__new__(cn.Chaos)
+        chaos.ini = cn.parse_ini([FAKE_INI + SELECT_ALL_INI])
+        chaos.strings = dict(FAKE_STRINGS, **{"controlbar:powers": "Special Powers &`"})
+        if units:
+            chaos.SELECT_ALL_AS_UNITS = True
+        return chaos
+
+    def _entries(self, chaos):
+        return {e.button: e for e in cn.collect(chaos)[0]}
+
+    def _lines(self, chaos, button):
+        return cn.button_lines(chaos, dict(cn._fields(chaos.ini["CommandButton"][button.lower()]["lines"])))
+
+    def test_select_all_unit_like_build_button(self):
+        chaos = self._reader(units=True)
+        got = self._entries(chaos)
+        self.assertEqual((got["Cmd_SelectTanks"].kind, got["Cmd_SelectTanks"].hit), ("Vehicle", ("off", "now")))
+        self.assertTrue(self._lines(chaos, "Cmd_BuildTank"))
+        self.assertEqual(self._lines(chaos, "Cmd_SelectTanks"), self._lines(chaos, "Cmd_BuildTank"))
+
+    def test_select_all_holder_name_only(self):
+        chaos = self._reader(units=True)
+        e = self._entries(chaos)["Cmd_SelectPowers"]
+        self.assertEqual((e.name, e.kind, e.hit), ("Special Powers", "", None))
+        self.assertEqual(self._lines(chaos, "Cmd_SelectPowers"), [])
+
+    def test_select_all_off_for_chaos(self):
+        chaos = self._reader(units=False)
+        e = self._entries(chaos)["Cmd_SelectTanks"]
+        self.assertEqual((e.kind, e.hit), ("", None))
+        self.assertEqual(self._lines(chaos, "Cmd_SelectTanks"), [])
+
+
 class CleanTests(unittest.TestCase):
+    def test_clean_drops_trailing_tilde_hotkey(self):
+        # Contra's Special Powers menu button is "Special Powers &`" (hotkey: the tilde key); Chaos's "M.L.E.M&."
+        # keeps its dot
+        self.assertEqual(cn._clean("Special Powers &`"), "Special Powers")
+        self.assertEqual(cn._clean("M.L.E.M&."), "M.L.E.M.")
+
     def test_line_break_code_becomes_a_space(self):
         # Chaos's CONTROLBAR:CrateDrop is "Crate \n Drop": the game breaks the line there, so the picture must not
         # show the two characters \n (seen on the built pictures, 2026-11-29)

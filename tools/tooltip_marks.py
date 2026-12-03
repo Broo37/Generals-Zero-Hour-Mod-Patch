@@ -46,16 +46,28 @@ def _ours(text, m):
             or (word == "WEAK vs" and text[m.start() - 2:m.start()] == "- "))
 
 
-def leftovers(text):
-    """A short snippet for every strong/weak vs (any case, also "versus") that is not one of our marks."""
-    return [text[max(0, m.start() - 20):m.end() + 20] for m in _ANY.finditer(text) if not _ours(text, m)]
+def _inline(text, start):
+    """True if the words at `start` sit inside a sentence: text other than spaces since the line's start (the
+    string's opening quote or a \\n escape)."""
+    before = text[:start]
+    escape, quote = before.rfind("\\n"), before.rfind('"')
+    cut = max(escape + 2 if escape >= 0 else 0, quote + 1)
+    return before[cut:].strip() != ""
 
 
-def build_files(raw):
+def leftovers(text, inline_ok=False):
+    """A short snippet for every strong/weak vs (any case, also "versus") that is not one of our marks; with
+    `inline_ok`, one inside a sentence is fine (Contra: "Armed with lasers. Strong vs. vehicles and infantry.")."""
+    return [text[max(0, m.start() - 20):m.end() + 20] for m in _ANY.finditer(text)
+            if not _ours(text, m) and not (inline_ok and _inline(text, m.start()))]
+
+
+def build_files(raw, inline_ok=False):
     """({STR_NAME: marked bytes}, Counter of marked lines). Raises ValueError if a line is left unmarked (new wording
-    in a Chaos update) or nothing was marked."""
+    in a Chaos update) or nothing was marked. `inline_ok` lets a Strong/Weak inside a sentence stay unmarked (Contra,
+    2026-12-03: marks go at line starts only)."""
     marked, counts = _sub(raw.decode("latin-1"))
-    left = leftovers(marked)
+    left = leftovers(marked, inline_ok)
     if left:
         raise ValueError("Strong/Weak vs text the marks do not cover (new wording?):\n  "
                          + "\n  ".join(repr(s) for s in left))

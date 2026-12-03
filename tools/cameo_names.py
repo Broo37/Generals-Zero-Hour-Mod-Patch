@@ -604,6 +604,7 @@ def _clean(raw):
     "Crate \\n Drop") made one space, outer spaces stripped. Chaos's slips are tidied, its spelling and jokes are not
     (user, 2026-11-29): a leftover test label before "|" ("Rider 2 Test | Anti-Infantry Gun"), a space before a
     colon or other mark ("Military Doctrine : War Wolf") and a stray end dot ("Scout Car.", not "B.L.T.") go."""
+    raw = re.sub(r"\s*&`\s*$", "", raw)     # Contra's Special Powers menu: "&`", the tilde key as its hotkey
     name = re.sub(r"\s*\\n\s*", " ", raw.replace("&", "")).rsplit("|", 1)[-1]
     name = re.sub(r"\s+([:,.!?])", r"\1", name).strip()
     if name.endswith(".") and "." not in name[:-1].rsplit(" ", 1)[-1]:
@@ -618,6 +619,34 @@ def _in_used_sets(chaos):
     used_sets |= {v.split()[0].lower() for p in chaos.ini["PlayerTemplate"].values() for k, v in _fields(p["lines"])
                   if k.startswith(("PurchaseScienceCommandSet", "SpecialPowerShortcutCommandSet"))}
     return {v.lower() for key, cs in chaos.ini["CommandSet"].items() if key in used_sets for _k, v in _fields(cs["lines"])}
+
+
+SELECT_ALL = "SELECT_ALL_UNITS_OF_TYPE"
+
+
+def built_objects(chaos):
+    """Lower-case objects that a build button of a used command set makes (cached on the reader)."""
+    built = getattr(chaos, "_ccn_built", None)
+    if built is None:
+        CB = chaos.ini["CommandButton"]
+        built = frozenset(d.get("Object", "").lower() for d in (dict(_fields(CB[k]["lines"]))
+                                                                 for k in _in_used_sets(chaos) if k in CB)
+                          if d.get("Command") in BUILD and d.get("Object"))
+        chaos._ccn_built = built
+    return built
+
+
+def unit_object(chaos, d):
+    """The unit a button stands for, "" for none: a build button's Object, and for a reader that asks
+    (SELECT_ALL_AS_UNITS: Contra, 2026-12-03) a select-all button's Object when a build button makes it, so Contra's
+    side strip "select all Aurora Bombers" gets the Aurora's icon, badge and numbers; the Special Powers menu
+    buttons select a hidden holder that no button builds and stay name-only."""
+    if d.get("Command") in BUILD:
+        return d.get("Object", "")
+    if (d.get("Command") == SELECT_ALL and getattr(chaos, "SELECT_ALL_AS_UNITS", False)
+            and d.get("Object", "").lower() in built_objects(chaos)):
+        return d["Object"]
+    return ""
 
 
 def collect(chaos):
@@ -635,7 +664,7 @@ def collect(chaos):
             continue
         raw = chaos.strings.get(_label(chaos, d).lower(), "")
         mi = MI.get(d.get("ButtonImage", "").lower())
-        obj = d.get("Object", "") if d.get("Command") in BUILD else ""
+        obj = unit_object(chaos, d)
         kind = chaos.kind(obj) if obj else _icon_kind(chaos, d, sw_powers)
         e = Entry(b["name"], _clean(raw), kind, mi["name"] if mi else "",
                   dict(_fields(mi["lines"])) if mi else {}, _first(OB, obj, "Side") or "",
@@ -1336,8 +1365,9 @@ def button_lines(chaos, d, users=()):
     command = d.get("Command")
     if command in WEAPON_COMMANDS:
         return weapon_lines(chaos, d, list(users))
-    if command in BUILD:
-        return numbers_lines(chaos, d["Object"]) if d.get("Object") else []
+    unit = unit_object(chaos, d)
+    if command in BUILD or unit:
+        return numbers_lines(chaos, unit) if unit else []
     if command in POWER_COMMANDS:
         line = cooldown_text(_number(_first(chaos.ini["SpecialPower"], _power(d), "ReloadTime")))
         return [line] if line else []
@@ -1767,7 +1797,8 @@ def build_files(chaos, style="modern"):
     # tooltip numbers (2026-11-29): Tooltip Marks' marked copy of Chaos's Generals.str, byte for byte but for the
     # promotion-screen texts that get a Cooldown line (2026-12-02), plus one text per build, power and upgrade button;
     # each of those buttons' DescriptLabel points at its own text
-    str_files, _counts = tooltip_marks.build_files(chaos.generals_str())
+    str_files, _counts = tooltip_marks.build_files(chaos.generals_str(),
+                                                   inline_ok=getattr(chaos, "INLINE_STRONG_WEAK_OK", False))
     marked = str_files[tooltip_marks.STR_NAME].decode("latin-1")
     iconize = None
     if style == "tactical":   # its own tooltip font draws icons on 11 Latin-1 characters (2026-12-03 tip font design)
