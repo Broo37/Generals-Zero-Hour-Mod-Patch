@@ -213,6 +213,9 @@ leaks into another button.
   how the stray backtick shows.
 - **Telling the two apart** (my call): a select-all button counts as a unit when its `Object` is also built by a build
   button in use. Otherwise it is name-only. The holder objects have no build button.
+  - Final review (2026-12-03): GLA's Alshain is a starting unit (`StartingUnit2`) with no build button, so it also
+    counts when a PlayerTemplate starts with it and it can be selected (KindOf `SELECTABLE`, not `NO_SELECT`). The
+    holders start too, but are `NO_SELECT`, so they stay name-only.
 
 ### Add-ons and build
 
@@ -264,12 +267,16 @@ leaks into another button.
 - **Contra quirk found while building.** 9 Strong/Weak sit inside a sentence ("Armed with lasers. Strong vs.
   vehicles and infantry."). They stay unmarked (marks go at line starts, as for Chaos), and `tooltip_marks` allows
   them for Contra only. A Strong/Weak at a line start that the marks miss still stops the build.
-- **Build** (all three looks, 64,612,770 bytes each: Modern 7C9C5449, Classic DBC6D939, Tactical EDB33489):
-  - 1,469 buttons -> 969 named pictures on 20 sheets, 289 with a badge;
+- **Contra quirk found in the final review.** The Super Power Plant says `Power supplied: 60` (small s), so the
+  countdown and power lines are matched in any case and keep Contra's spelling. A test on the installed Contra checks
+  that no tooltip states power or countdown twice.
+- **Build** (all three looks, 64,612,975 bytes each, SHA-256 prefix: Modern 0C9E4A9C, Classic 464F5355,
+  Tactical 788F700C):
+  - 1,469 buttons -> 969 named pictures on 20 sheets, 290 with a badge;
   - 961 pictures named in place, 128 shared pictures left as drawn;
-  - 963 tooltip texts;
+  - 964 tooltip texts;
   - 22 Contra lines corrected (14 Countdown Timer, 8 Power);
   - 92 AI-only or script buttons skipped (no name or picture).
-- **Tests.** 532 pass, 31 of them new in `tests/test_contra.py`, `tests/test_cameo_names.py` and
+- **Tests.** 536 pass, 35 of them new in `tests/test_contra.py`, `tests/test_cameo_names.py` and
   `tests/test_tooltip_marks.py`.
 - **Not yet:** the weapon-button lines (waiting for that round on main), installing, and the in-game checks.

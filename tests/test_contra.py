@@ -177,6 +177,14 @@ class OwnLinesTests(unittest.TestCase):
         self.assertEqual(self.tips({"Reactor": "Plant. \\n Power Supplied: 3"}),
                          {"Cmd_Reactor": "Plant. \\n Power Supplied: 5\\n HP 800 \xb7 Build 10s"})
 
+    def test_lowercase_power_supplied_corrected(self):     # Contra's Super Power Plant: "Power supplied: 60"
+        self.assertEqual(self.tips({"Reactor": "Plant. \\n Power supplied: 3"}),
+                         {"Cmd_Reactor": "Plant. \\n Power supplied: 5\\n HP 800 \xb7 Build 10s"})
+
+    def test_lowercase_countdown_corrected(self):
+        self.assertEqual(self.tips({"A10": "Strike. \\n Countdown timer: 5:45"}),
+                         {"Cmd_A10": "Strike. \\n Countdown timer: 5:00"})
+
     def test_power_word_and_sign_must_agree(self):
         self.assertEqual(self.tips({"Reactor": "Plant. \\n Power Required: 5"}),
                          {"Cmd_Reactor": "Plant. \\n Power Required: 5\\n HP 800 \xb7 Build 10s"})
@@ -226,13 +234,31 @@ class ContraInstalledTests(unittest.TestCase):
         self.assertEqual(aurora.kind, "Aircraft")
         self.assertIsNotNone(aurora.hit)
         self.assertEqual((powers.name, powers.kind, powers.hit), ("Special Powers", "", None))
+        self.assertEqual(got["GLA_SelectAlshainFromShortcut"].kind, "Infantry")      # a starting unit (final review)
+
+    @classmethod
+    def _tips(cls):
+        """({button: tip text}, entries, corrections) of the real Contra, computed once."""
+        if not hasattr(cls, "_tips_cache"):
+            cls.contra.corrections = collections.Counter()
+            entries = cn.collect(cls.contra)[0]
+            marked = tooltip_marks.build_files(cls.contra.generals_str(), inline_ok=True)[0][tooltip_marks.STR_NAME]
+            tips = {b: t for b, (_l, t) in
+                    cn.tooltip_texts(cls.contra, entries, cn.str_entries(marked.decode("latin-1"))).items()}
+            cls._tips_cache = tips, entries, collections.Counter(cls.contra.corrections)
+        return cls._tips_cache
+
+    def test_no_line_said_twice(self):
+        # the user's pick: Contra's own power / countdown line is corrected, never repeated by ours (any case:
+        # Contra writes "Power supplied: 60" on the Super Power Plant)
+        tips, _e, _c = self._tips()
+        twice = [b for b, t in tips.items()
+                 if (re.search(r"(?i)power (required|supplied):", t) and re.search(r"\bPower [+-]\d", t))
+                 or (re.search(r"(?i)countdown timer:", t) and "Cooldown " in t)]
+        self.assertEqual(twice, [])
 
     def test_real_corrections(self):
-        self.contra.corrections = collections.Counter()
-        entries = cn.collect(self.contra)[0]
-        marked = tooltip_marks.build_files(self.contra.generals_str(), inline_ok=True)[0][tooltip_marks.STR_NAME]
-        tips = {b: t for b, (_l, t) in
-                cn.tooltip_texts(self.contra, entries, cn.str_entries(marked.decode("latin-1"))).items()}
+        tips, entries, corrections = self._tips()
         a10 = tips["Command_A10ThunderboltMissileStrikeFromShortcut"]
         self.assertIn("Countdown Timer: 5:00", a10)
         self.assertNotIn("Cooldown", a10)
@@ -245,7 +271,7 @@ class ContraInstalledTests(unittest.TestCase):
         self.assertIn("HP ", after[1])
         self.assertNotIn("Power ", after[1])
         self.assertIn("HP ", tips["AirF_SelectAurorasFromShortcut"])
-        self.assertEqual(self.contra.corrections["Countdown Timer"], 14)     # 2026-12-03 probe
+        self.assertEqual(corrections["Countdown Timer"], 14)     # 2026-12-03 probe
 
     def test_build_classic(self):
         import build_contra_cameo_names as bcc

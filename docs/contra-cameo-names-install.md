@@ -23,9 +23,11 @@ Two things are Contra-only:
     gets the real number from Contra's settings, and no second Cooldown line or top-line Power is added.
   - 14 countdowns and 8 power lines were out of date. For example, A-10 Strike said 5:45 (real 5:00), Frenzy 4:30
     (real 4:00), the Boss General's Particle Cannon `Power Required: 8` (real 4) and Nuclear Storm 100 (real 30).
-  - A line the settings can't confirm stays as Contra wrote it.
-- **The side strip's "select all" buttons** (e.g. all Aurora Bombers) look and read like the unit's build button:
-  icon, badge and numbers. The tilde **Special Powers** menu buttons show only their name.
+  - A line the settings can't confirm stays as Contra wrote it. Contra's own spelling stays too (the Super Power
+    Plant says `Power supplied: 60`).
+- **The side strip's "select all" buttons** (e.g. all Aurora Bombers, or GLA's starting hero Alshain) look and read
+  like the unit's build button: icon, badge and numbers. The tilde **Special Powers** menu buttons show only their
+  name.
 
 Three looks, one add-on each. **Turn on only one** (they replace the same files):
 
@@ -58,9 +60,9 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
   old copy hides Contra's changes. The tests in `tests/test_contra.py` stop when Contra changes something they rely
   on.
 - **Output** of the 2026-12-03 build:
-  - 1,469 buttons -> 969 named pictures on 20 sheets, 289 with a badge;
+  - 1,469 buttons -> 969 named pictures on 20 sheets, 290 with a badge;
   - 961 Contra pictures named in place, 128 shared pictures left as drawn;
-  - 963 tooltips with numbers, times or corrected lines;
+  - 964 tooltips with numbers, times or corrected lines;
   - 22 Contra lines corrected;
   - 92 AI-only or script buttons skipped (no name or no picture).
 
@@ -86,9 +88,9 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 | 1 | Build bar: names and icons on sharp HD pictures (USA, China, GLA) | Check the add-on is on |
 | 2 | Select a unit: its big picture and upgrade pictures show names; a factory's queue and a transport's passengers too | Tell Claude |
 | 3 | Power strip A-10 Strike tooltip ends with `Countdown Timer: 5:00` (not 5:45) and has no `Cooldown` line | Our `Generals.str` isn't loaded |
-| 4 | Boss General's Particle Cannon build tooltip says `Power Required: 4`, and its top line has no `Power` | Note the button |
+| 4 | Boss General's Particle Cannon build tooltip says `Power Required: 4`, and its top line has no `Power`; the Superweapon General's Super Power Plant says `Power supplied: 60` once (no top-line `Power`) | Note the button |
 | 5 | A building whose text says nothing about power shows `Power` in its top line | Note the button |
-| 6 | Side strip "select all" button (e.g. Air Force General's Aurora Bombers): icon, badge and the Aurora's numbers in its tooltip | Note the button |
+| 6 | Side strip "select all" button (e.g. Air Force General's Aurora Bombers, or a GLA general's Alshain): icon, badge and the unit's numbers in its tooltip | Note the button |
 | 7 | The tilde Special Powers menu button shows "Special Powers" (no stray `` ` ``), no icon, no numbers | Tell Claude what it shows |
 | 8 | A unit's tooltip: top line plus `Ground:` / `Air:` lines; the badge matches ("Can not fire at aircraft" units: no filled air side) | Note the unit |
 | 9 | Promotion screen: a power shows `Cooldown m:ss` | Note the general and power |

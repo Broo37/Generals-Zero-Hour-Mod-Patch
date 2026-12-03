@@ -636,15 +636,33 @@ def built_objects(chaos):
     return built
 
 
+def selectable_starting_units(chaos):
+    """Lower-case objects a PlayerTemplate starts with (StartingUnitN) that the player can select: KindOf SELECTABLE
+    and not NO_SELECT (cached on the reader). Contra's Alshain is one; the hidden Special Powers holders start too,
+    but are NO_SELECT."""
+    got = getattr(chaos, "_ccn_starting", None)
+    if got is None:
+        OB = chaos.ini["Object"]
+        names = {v.split()[0].lower() for p in chaos.ini["PlayerTemplate"].values() for k, v in _fields(p["lines"])
+                 if re.match(r"StartingUnit\d*$", k) and v}
+        got = frozenset(o for o in names
+                        if "SELECTABLE" in (ko := set((_first(OB, o, "KindOf") or "").upper().split()))
+                        and "NO_SELECT" not in ko)
+        chaos._ccn_starting = got
+    return got
+
+
 def unit_object(chaos, d):
     """The unit a button stands for, "" for none: a build button's Object, and for a reader that asks
-    (SELECT_ALL_AS_UNITS: Contra, 2026-12-03) a select-all button's Object when a build button makes it, so Contra's
-    side strip "select all Aurora Bombers" gets the Aurora's icon, badge and numbers; the Special Powers menu
-    buttons select a hidden holder that no button builds and stay name-only."""
+    (SELECT_ALL_AS_UNITS: Contra, 2026-12-03) a select-all button's Object when a build button makes it or the player
+    starts with it and can select it, so Contra's side strip "select all Aurora Bombers" (or Alshain) gets the unit's
+    icon, badge and numbers; the Special Powers menu buttons select a hidden holder that no button builds and that
+    cannot be selected, and stay name-only."""
     if d.get("Command") in BUILD:
         return d.get("Object", "")
+    obj = d.get("Object", "").lower()
     if (d.get("Command") == SELECT_ALL and getattr(chaos, "SELECT_ALL_AS_UNITS", False)
-            and d.get("Object", "").lower() in built_objects(chaos)):
+            and (obj in built_objects(chaos) or obj in selectable_starting_units(chaos))):
         return d["Object"]
     return ""
 

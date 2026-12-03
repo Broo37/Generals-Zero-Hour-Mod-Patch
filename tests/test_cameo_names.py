@@ -545,13 +545,25 @@ class CollectTests(unittest.TestCase):
 SELECT_ALL_INI = """
 PlayerTemplate FactionY
   SpecialPowerShortcutCommandSet = SelectSet
+  StartingUnit0 = PowersHolder
+  StartingUnit2 = Hero
 End
 Object PowersHolder
-  KindOf = IMMOBILE
+  KindOf = VEHICLE AIRCRAFT NO_SELECT UNATTACKABLE
+End
+Object Hero
+  KindOf = INFANTRY SELECTABLE
 End
 CommandSet SelectSet
   1 = Cmd_SelectTanks
   2 = Cmd_SelectPowers
+  3 = Cmd_SelectHero
+End
+CommandButton Cmd_SelectHero
+  Command = SELECT_ALL_UNITS_OF_TYPE
+  Object = Hero
+  TextLabel = CONTROLBAR:Tank
+  ButtonImage = PicTank
 End
 CommandButton Cmd_SelectTanks
   Command = SELECT_ALL_UNITS_OF_TYPE
@@ -599,6 +611,13 @@ class SelectAllTests(unittest.TestCase):
         e = self._entries(chaos)["Cmd_SelectPowers"]
         self.assertEqual((e.name, e.kind, e.hit), ("Special Powers", "", None))
         self.assertEqual(self._lines(chaos, "Cmd_SelectPowers"), [])
+
+    def test_select_all_selectable_starting_unit(self):
+        # Contra's Alshain is a starting unit, not built by a button; the Special Powers holders start too, but
+        # cannot be selected (NO_SELECT), so their menu buttons stay name-only (2026-12-03 final review)
+        got = self._entries(self._reader(units=True))
+        self.assertEqual(got["Cmd_SelectHero"].kind, "Infantry")
+        self.assertEqual((got["Cmd_SelectPowers"].kind, got["Cmd_SelectPowers"].hit), ("", None))
 
     def test_select_all_off_for_chaos(self):
         chaos = self._reader(units=False)

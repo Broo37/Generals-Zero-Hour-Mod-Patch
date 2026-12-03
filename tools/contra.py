@@ -25,8 +25,9 @@ COMMAND_BUTTON_INI = "Data\\INI\\CommandButton.ini"
 
 # Contra's own number lines (user's pick 2026-12-03, "Correct Contra's line"): where its text already states a power's
 # countdown or a building's power, that line gets the real number and no second line is added
-COUNTDOWN = re.compile(r"Countdown Timer:\s*(\d+):(\d\d)")
-POWER_LINE = re.compile(r"Power (Required|Supplied):\s*(\d+)")
+# any case: Contra writes "Power supplied: 60" on the Super Power Plant; its own spelling is kept
+COUNTDOWN = re.compile(r"Countdown Timer:\s*(\d+):(\d\d)", re.I)
+POWER_LINE = re.compile(r"Power (Required|Supplied):\s*(\d+)", re.I)
 
 
 def countdown_text(ms):
@@ -56,8 +57,8 @@ def fix_power(text, power):
     found = list(POWER_LINE.finditer(text))
     if len(found) != 1 or power is None:
         return text, bool(found)
-    m, n = found[0], int(power)
-    if (m.group(1) == "Required" and n < 0) or (m.group(1) == "Supplied" and n > 0):
+    m, n, word = found[0], int(power), found[0].group(1).lower()
+    if (word == "required" and n < 0) or (word == "supplied" and n > 0):
         return _swap_number(text, m, 2, str(abs(n))), True
     return text, True
 
