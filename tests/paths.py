@@ -12,3 +12,7 @@ HAVE_CHAOS_INI = os.path.exists(CHAOS_INI_GIB)
 CTRL_BAR_PRO_GIB = os.path.join(GAME_DIR, "GLM", "Shockwave Chaos Mod", "Addons", "Ctrl Bar Pro", "1",
                                 "!!!!!ControlBarPro SHW.gib")
 HAVE_CTRL_BAR_PRO = os.path.exists(CTRL_BAR_PRO_GIB)
+CONTRA_DIR = os.path.join(GAME_DIR, "GLM", "Contra", "10.0.2 Beta 2 Patch 1")
+HD_CAMEOS_GIB = os.path.join(GAME_DIR, "GLM", "Contra", "Addons", "HD Cameos", "10.0.2 Beta 2 Patch 1",
+                             "!!ContraXBeta2_CameosHD.gib")
+HAVE_CONTRA = os.path.exists(os.path.join(CONTRA_DIR, "!ContraXBeta2_INI.gib")) and os.path.exists(HD_CAMEOS_GIB)
