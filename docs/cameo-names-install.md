@@ -179,6 +179,33 @@ Ground: Range 350 · Dmg 35 » 53 [30 » 45/s]      Range 175
 - `»` is Latin-1 0xBB; Generals.str cannot hold a real arrow (the engine reads it byte by byte). Check 35 asks
   whether it shows.
 
+## Tactical tooltip font (2026-12-03)
+
+The Tactical look only: its tooltips draw in **CCN Tip Mono** size 7, our own cut-down copy of Comic Shanns Mono
+Nerd Font Propo (MIT, `tools/fonts/`), with icons before our own words. User: "can we use maple mono font on
+tooltips?", "i need maple mono font for tooltip so we can use symbol bro", "let we use comicshans bro". Design:
+`docs/superpowers/specs/2026-12-03-tactical-tip-font-design.md`.
+
+- Generals.str holds one byte per character, so the font draws icons on 11 Latin-1 characters Chaos's text never
+  uses (the build stops if it ever does): `¤` → (upgrade arrow), `¦` ▲ STRONG, `¨` ▼ WEAK, `¬` heart HP, `¯` gauge
+  Speed, `´` clock Build, `¶` crosshair Range, `¸` bomb Dmg, `Þ` flask Research, `þ` hourglass Cooldown, `Ð` lightning
+  Power. Comic Shanns has no `·` or `©`: the font draws them with its bullet and copyright icon.
+- Only our lines change, icon + word (`♥ HP 500 · ◔ Speed 40 · ◷ Build 10s`, `Ground: ⌖ Range 350 · 💣 Dmg 35 → 53
+  [30 → 45/s]`, `⚗ Research 40s`, `⧗ Cooldown 3:00`, `⚡ Power -1`); Chaos's words stay ("Power Required: 1").
+  Widest of our lines 586 of the 672 px the game wraps at (the box's 682 less 10), so none wraps.
+- Today's tooltips are **Comic Sans MS 8**, not Arial: each text box names Arial 8 but also the `LabelSmall` header
+  template, whose font the game takes instead (Chaos's `HeaderTemplate.ini`). Size 7 was re-confirmed against it
+  (23 px lines vs Comic Sans's 29; 75 of Chaos's lines wrap vs 72 today).
+- The font switch is `!!!!!!ChaosTipFont.gib`: only `Window\ControlBarPopupDescription.wnd`, Chaos's Ctrl Bar Pro
+  copy with its three text boxes set to `"CCN Tip Mono"` size 14 and no header template. A box without a template
+  uses its own size as written (only templates scale with the screen), so 14 is size 7 already scaled for a screen
+  2229 px wide or more; on a smaller screen the text stays that size. Six `!` sort before Ctrl Bar Pro's
+  `!!!!!ControlBarPro SHW`, so it wins and nothing else changes order. With Tactical on, the box keeps Ctrl Bar Pro's
+  layout even if Ctrl Bar Pro is off.
+- The game asks Windows for the font by name: install `CCNTipMono.otf` for your user (Install, step 5). Without it
+  Windows draws a stand-in font and the icons show as `¤ ¦ ¨...`.
+- Modern and Classic are unchanged, byte for byte.
+
 ## What it can hit badge (2026-11-29)
 
 Every picture of something that can attack gets a small badge top left (the kind icon stays top right, the
@@ -239,7 +266,8 @@ The same weapon rule picks the tooltip's `Range` (the first weapon of the built 
 
 - `Art\Textures\CCN_Cameos_00.tga` ... `_21.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
   1,132 pictures, 351 of them with a can-hit badge, plus 552 pictures for the redraws). `!!ChaosCameoNamesClassic.gib` and
-  `!!ChaosCameoNamesTactical.gib` have the same files; only the sheets' pictures differ.
+  `!!ChaosCameoNamesTactical.gib` have the same files; only the sheets' pictures differ, and Tactical's
+  `Generals.str` carries its tooltip font's icons (see "Tactical tooltip font").
 - `Data\INI\MappedImages\TextureSize_512\CCN_CameoNames.ini`: one `CCN_...` picture entry per button picture.
 - `Data\INI\CommandButton.ini`: Chaos's file, the listed buttons pointed at the `CCN_...` pictures and the build
   buttons' tooltips at their `CCN_TIP:...` texts.
@@ -264,6 +292,23 @@ Chaos Private Tweaks or Ctrl Bar Pro.
    GenLauncherCfg.yaml item copied from "Chaos Cameo Names" (both `Name:` lines changed, outer `IsSelected: false`).
    Tactical: the same with `dist\!!ChaosCameoNamesTactical.gib`, `...\Addons\Chaos Cameo Names Tactical\1\` and
    `Name: Chaos Cameo Names Tactical`. To switch looks, turn one off and another on.
+5. Tactical's tooltip font (2026-12-03): also copy `dist\!!!!!!ChaosTipFont.gib` into
+   `...\Addons\Chaos Cameo Names Tactical\1\`, and install `dist\CCNTipMono.otf` for your user (no UAC): right-click
+   it, **Install**, or in PowerShell:
+
+   ```powershell
+   $dst = "$env:LOCALAPPDATA\Microsoft\Windows\Fonts\CCNTipMono.otf"
+   New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+   Copy-Item dist\CCNTipMono.otf $dst -Force
+   New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name 'CCN Tip Mono (OpenType)' `
+       -Value $dst -PropertyType String -Force | Out-Null
+   Add-Type -Namespace CCN -Name Gdi -MemberDefinition `
+       '[DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern int AddFontResourceW(string f);'
+   [void][CCN.Gdi]::AddFontResourceW($dst)
+   ```
+
+   The registry line keeps it after a restart; the last line makes it usable now. Replacing it later: close the
+   game first.
 
 ## In-game checklist
 
@@ -304,10 +349,22 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 33 | One line per target: Gattling Tank `Ground: Range 150 · Dmg 15 [38/s]` then `Air: Range 350 · Dmg 12 [30/s]` under `HP 300 · Speed 40 · Build 8s`; Missile Defender one line `Ground + Air: Range 175 · Dmg 40 [40/s]`; Stinger Site `Ground: Range 225 · Dmg 40 [32/s] ×3` and `Air: Range 400 · Dmg 30 [24/s] ×3`; Airfield one line `HP 1500 · Power -1 · Build 30s` (Power since check 34's build); ME262 (Salvage General) only `Air: Range 430 · Dmg 8 [120/s]`; Flak Trooper `Air: Range 400` with no `Dmg`; Humm-Vee its own `Ground: Range 150 · Dmg 15 [56/s]` then `Inside: Missile Defender ×2`; Battle Bus only `Inside: RPG Trooper ×4` under its top line (the × shows, not a box); no line cut off or wrapped | Note the button and the line |
 | 34 | Cooldown, research and power: Napalm Strike on the power strip ends with `Cooldown 3:00`; promotion screen A10 Strike (levels 1-3) ends with `Cooldown 4:00`, Carpet Bomb has no Cooldown; Bunker Busters `Research 40s`; Particle Cannon `HP 7000 · Power -10 · Build 60s`; Power Plant `Power +5`; Booby Trap `Cooldown 7.5s`; GPS Scrambler `Cooldown 4:00`; Summon the Balrog (Mordor) shows its numbers; no line wrapped | Note the button and the line |
 | 35 | Weapon buttons: Lockdown MRLS EMP Rockets ends with `Ground: Range 350 · Dmg 35 » 53 [30 » 45/s]` (the `»` shows, not a box); Ranger Flash-Bang ends with `Range 175`; Scourge Anthrax Beta `Ground: Range 450 · Dmg 125 » 200 [22 » 36/s]`; MBT HE Shells shows Chaos's text only; no line wrapped | Note the button and the line |
+| 36 | Tactical on: tooltips draw in Comic Shanns (CCN Tip Mono 7) with icons: Crusader `♥ HP 500 · ◔ Speed 40 · ◷ Build 10s` and `⌖ Range 150 · 💣 Dmg 60`, its STRONG / WEAK lines start with ▲ / ▼; EMP Rockets `35 → 53`; Napalm Strike `⧗ Cooldown 3:00`; Bunker Busters `⚗ Research 40s`; Airfield keeps `Power Required: 1` then `⚡ Power -1`; the `·` dots show; nothing is a box or a `¤ ¦ ¨` letter; no line of ours wraps | Still Comic Sans with `¤ ¦ ¨` letters: the box file did not win (GenLauncher did not link `!!!!!!ChaosTipFont`, or a header template still applies), tell Claude. Another plain font with `¤ ¦ ¨` letters: the font is not installed for your user |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
 ## Results
+
+- 2026-12-03, Tactical tooltip font: "can we use maple mono font on tooltips?" -> "i need maple mono font for
+  tooltip so we can use symbol bro" -> "let we use comicshans bro"; size 7, all four symbol sets, icon + word,
+  "tactical only for now". Maple Mono NF's icons draw as boxes in the game's text drawing and Generals.str holds no
+  character above 255, so CCN Tip Mono puts 11 icons on unused Latin-1 characters. Modern and Classic unchanged
+  (sha256 `A150079B...`, `5EA65E93...`); Tactical 71,600,044 bytes (`3EDD4800...`), plus `!!!!!!ChaosTipFont.gib`
+  12,835 bytes (`5CD4483F...`) and `CCNTipMono.otf` 127,632 bytes (its hash changes with every build: a timestamp).
+  Final review: the boxes' `LabelSmall` header template (Chaos: Comic Sans MS 8) would have won over our font, so the
+  box file now drops it and names size 14; the user re-picked size 7 against the real Comic Sans ("7"). 580 tests
+  pass. Installed 2026-12-04 ("Install now"): both archives into `Chaos Cameo Names Tactical\1\` (hashes checked),
+  the font for the user (a new process finds "CCN Tip Mono" by name); Tactical is the look on. Check 36 pending.
 
 - 2026-12-03, weapon buttons: "go next round bro, weapon buttons"; upgrades "can you add changed like 35 -> 53 with
   mini arrow like my exampel?" -> "» with spaces"; odd weapons "Range only". 135 of the 212 weapon switch / fire

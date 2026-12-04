@@ -1,14 +1,16 @@
-# Shockwave Chaos Mod Patch
+# Generals Zero Hour Mod Patch
 
-Fan-made add-ons for **[C&C: Shockwave Chaos](https://www.moddb.com/mods/cc-shockwave-chaos)**, the enhancement of
-**[C&C: Shockwave](https://www.moddb.com/mods/cc-shockwave)** for Command & Conquer Generals: Zero Hour. Each add-on
-is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own files are never changed.
+Fan-made add-ons for two Command & Conquer Generals: Zero Hour mods:
+**[C&C: Shockwave Chaos](https://www.moddb.com/mods/cc-shockwave-chaos)**, the enhancement of
+**[C&C: Shockwave](https://www.moddb.com/mods/cc-shockwave)**, and **[Contra](https://www.moddb.com/mods/contra)**
+(see [Contra add-ons](#contra-add-ons)). Each add-on is a small `.gib` archive that GenLauncher loads next to its mod;
+the mod's own files are never changed. (This repository was called "Shockwave Chaos Mod Patch" until Contra joined.)
 
 ![Button names in the three looks](previews/cameo-names-tactical-final.png)
 
 ![Unit panel, upgrade and build-queue pictures named in the three looks](previews/cameo-names-panel.png)
 
-> Not affiliated with EA, the Shockwave team or the Shockwave Chaos team. You need Zero Hour, Shockwave and
+> Not affiliated with EA, the Shockwave team, the Shockwave Chaos team or the Contra team. You need Zero Hour, Shockwave and
 > Shockwave Chaos installed; everything here is built and tested against the Chaos version GenLauncher installs as
 > `49`. This repository holds no game files: the build scripts read your installed Chaos and write the add-ons into
 > `dist\` (not included). The pictures in `previews\` are made from Chaos's button art.
@@ -17,7 +19,7 @@ is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own file
 
 | Add-on | What it does | Details |
 |---|---|---|
-| **Chaos Cameo Names** | The name on every button picture (build bar, unit orders, skills, upgrades, General's Powers, power shortcut strip) and on the selected unit's big picture, its upgrade pictures, build queues and transport passengers, plus an icon: house / soldier / tank / jet on build buttons, star = General's Power, lightning = superweapon, up arrow = paid upgrade. Three looks, one add-on each (turn on only one): **Modern** (Arial Narrow Bold), **Classic** (Tiny5 pixel capitals, old C&C style), **Tactical** (Rajdhani Bold, long names wrap). Every build tooltip also ends with that unit's own numbers: HP, Speed, Power, Build time, then one line per target it can hit (`Ground:`, `Air:` or `Ground + Air:`, each with Range and Damage per shot [per second]) and the soldiers a vehicle comes with (`Inside: Missile Defender ×2`), with Tooltip Marks' marks included. Power buttons and the General's Powers screen show how long a power takes to come back (`Cooldown 3:00`), upgrade buttons how long they take (`Research 40s`). Weapon switch / fire buttons show the weapon they pick (`Ground: Range 350 · Dmg 35 » 53 [30 » 45/s]`, `»` = when fully upgraded; flares and flash-bangs `Range 175` only). A small jet-over-tank badge top left shows what a unit can hit (filled = now, outlined = later, e.g. after an upgrade or with passengers; no badge = cannot attack). | [docs/cameo-names-install.md](docs/cameo-names-install.md) |
+| **Chaos Cameo Names** | The name on every button picture (build bar, unit orders, skills, upgrades, General's Powers, power shortcut strip) and on the selected unit's big picture, its upgrade pictures, build queues and transport passengers, plus an icon: house / soldier / tank / jet on build buttons, star = General's Power, lightning = superweapon, up arrow = paid upgrade. Three looks, one add-on each (turn on only one): **Modern** (Arial Narrow Bold), **Classic** (Tiny5 pixel capitals, old C&C style), **Tactical** (Rajdhani Bold, long names wrap). Every build tooltip also ends with that unit's own numbers: HP, Speed, Power, Build time, then one line per target it can hit (`Ground:`, `Air:` or `Ground + Air:`, each with Range and Damage per shot [per second]) and the soldiers a vehicle comes with (`Inside: Missile Defender ×2`), with Tooltip Marks' marks included. Power buttons and the General's Powers screen show how long a power takes to come back (`Cooldown 3:00`), upgrade buttons how long they take (`Research 40s`). Weapon switch / fire buttons show the weapon they pick (`Ground: Range 350 · Dmg 35 » 53 [30 » 45/s]`, `»` = when fully upgraded; flares and flash-bangs `Range 175` only). Tactical's tooltips draw in its own Comic Shanns font with icons before those words (heart HP, clock Build, crosshair Range, bomb Dmg, a real `→` arrow; installed for your user). A small jet-over-tank badge top left shows what a unit can hit (filled = now, outlined = later, e.g. after an upgrade or with passengers; no badge = cannot attack). | [docs/cameo-names-install.md](docs/cameo-names-install.md) |
 | **Chaos Tooltip Marks** | `+ STRONG vs.` / `- WEAK vs.` at the start of the Strong/Weak lines in button tooltips, so they stand out (the game draws tooltips in one color, so marks instead of colors). | [docs/tooltip-marks-install.md](docs/tooltip-marks-install.md) |
 | **Chaos Private Tweaks** | Generals Challenge missions only: money, a 20-minute truce, a superweapon rule, 30-second strike warnings with a red ring, weapon changes on Dr. Thrax and General Townes, and a defense checklist (what to build, where and by when) on Dr. Thrax's mission. | [docs/private-tweaks-install.md](docs/private-tweaks-install.md) |
 | **Chaos Avenger Reach** | Every Avenger (normal, Laser General's, Superweapon General's) shoots down missiles out to 180 instead of 100, and the circle under it is drawn to match. Every game mode, enemy AI Avengers included. | [docs/avenger-reach-install.md](docs/avenger-reach-install.md) |
@@ -29,7 +31,8 @@ is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own file
 
 ## Build
 
-Windows, Python 3.14, [Pillow](https://pypi.org/project/pillow/) (for Cameo Names). The scripts expect the default
+Windows, Python 3.14, [Pillow](https://pypi.org/project/pillow/) (for Cameo Names),
+[fontTools](https://pypi.org/project/fonttools/) (for the Tactical look's tooltip font). The scripts expect the default
 EA install folder (`C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\...`); `--chaos` and `--game`
 point them elsewhere.
 
@@ -55,11 +58,29 @@ GenLauncher. Each add-on's doc has the exact steps and an in-game checklist.
 In multiplayer, everyone in the game needs the same Cameo Names, Private Tweaks, Avenger Reach and Zoom Out add-ons
 (they change game files); Tooltip Marks changes only text.
 
+## Contra add-ons
+
+For **[Contra](https://www.moddb.com/mods/contra)** X 10.0.2 Beta 2 Patch 1, the same way: each add-on is a `.gib` that
+GenLauncher loads next to Contra, and Contra's own files are never changed.
+
+| Add-on | What it does | Details |
+|---|---|---|
+| **Contra Cameo Names** | Chaos Cameo Names on Contra, drawn on the pictures of Contra's **HD Cameos** add-on: names and icons on every button, the can-hit badge, names on the unit panel, queues and passengers, and the tooltip numbers (top line, `Ground:` / `Air:` lines, `Inside:`, Cooldown, Research, Strong/Weak marks). Where Contra's own text already says `Countdown Timer` or `Power Required`, that line gets the real number instead of a second line (14 countdowns and 8 power lines were out of date, e.g. A-10 Strike 5:45 -> 5:00). The side strip's "select all" buttons get the unit's icon, badge and numbers. Three looks: Modern, Classic, Tactical (turn on only one). Tactical's tooltips draw in its own Google Sans Code font with the same icons as Chaos's Tactical (heart HP, clock Build, crosshair Range, bomb Dmg, a real `→` arrow; installed for your user). | [docs/contra-cameo-names-install.md](docs/contra-cameo-names-install.md) |
+
+```powershell
+python -I build_contra_cameo_names.py             # Modern; add --style classic or --style tactical
+```
+
+Copy the built `.gib` into `<game>\GLM\Contra\Addons\<add-on name>\1\`; see the add-on's doc. In multiplayer, everyone
+in the game needs it.
+
 ## Credits
 
 - [C&C: Shockwave](https://www.moddb.com/mods/cc-shockwave) and
   [C&C: Shockwave Chaos](https://www.moddb.com/mods/cc-shockwave-chaos) and their authors: everything here builds on
   their work.
+- [Contra](https://www.moddb.com/mods/contra) and its team, including the HD Cameos add-on whose pictures Contra
+  Cameo Names draws on.
 - Fonts under the SIL Open Font License: Tiny5 ([tools/fonts/OFL.txt](tools/fonts/OFL.txt)) and Rajdhani Bold by
   Indian Type Foundry ([tools/fonts/OFL-Rajdhani.txt](tools/fonts/OFL-Rajdhani.txt)). The Modern look uses Arial
   Narrow Bold from Windows (not included).

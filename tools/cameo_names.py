@@ -22,7 +22,7 @@ import struct
 
 from PIL import Image, ImageDraw, ImageFont
 
-from tools import bigfile, tooltip_marks
+from tools import bigfile, tip_font, tooltip_marks
 
 CELL = (120, 96)          # twice the usual 60 x 48 button picture
 TEXT = 0.15               # name font size, share of the picture height ("smallest" in preview 3)
@@ -604,6 +604,7 @@ def _clean(raw):
     "Crate \\n Drop") made one space, outer spaces stripped. Chaos's slips are tidied, its spelling and jokes are not
     (user, 2026-11-29): a leftover test label before "|" ("Rider 2 Test | Anti-Infantry Gun"), a space before a
     colon or other mark ("Military Doctrine : War Wolf") and a stray end dot ("Scout Car.", not "B.L.T.") go."""
+    raw = re.sub(r"\s*&`\s*$", "", raw)     # Contra's Special Powers menu: "&`", the tilde key as its hotkey
     name = re.sub(r"\s*\\n\s*", " ", raw.replace("&", "")).rsplit("|", 1)[-1]
     name = re.sub(r"\s+([:,.!?])", r"\1", name).strip()
     if name.endswith(".") and "." not in name[:-1].rsplit(" ", 1)[-1]:
@@ -618,6 +619,52 @@ def _in_used_sets(chaos):
     used_sets |= {v.split()[0].lower() for p in chaos.ini["PlayerTemplate"].values() for k, v in _fields(p["lines"])
                   if k.startswith(("PurchaseScienceCommandSet", "SpecialPowerShortcutCommandSet"))}
     return {v.lower() for key, cs in chaos.ini["CommandSet"].items() if key in used_sets for _k, v in _fields(cs["lines"])}
+
+
+SELECT_ALL = "SELECT_ALL_UNITS_OF_TYPE"
+
+
+def built_objects(chaos):
+    """Lower-case objects that a build button of a used command set makes (cached on the reader)."""
+    built = getattr(chaos, "_ccn_built", None)
+    if built is None:
+        CB = chaos.ini["CommandButton"]
+        built = frozenset(d.get("Object", "").lower() for d in (dict(_fields(CB[k]["lines"]))
+                                                                 for k in _in_used_sets(chaos) if k in CB)
+                          if d.get("Command") in BUILD and d.get("Object"))
+        chaos._ccn_built = built
+    return built
+
+
+def selectable_starting_units(chaos):
+    """Lower-case objects a PlayerTemplate starts with (StartingUnitN) that the player can select: KindOf SELECTABLE
+    and not NO_SELECT (cached on the reader). Contra's Alshain is one; the hidden Special Powers holders start too,
+    but are NO_SELECT."""
+    got = getattr(chaos, "_ccn_starting", None)
+    if got is None:
+        OB = chaos.ini["Object"]
+        names = {v.split()[0].lower() for p in chaos.ini["PlayerTemplate"].values() for k, v in _fields(p["lines"])
+                 if re.match(r"StartingUnit\d*$", k) and v}
+        got = frozenset(o for o in names
+                        if "SELECTABLE" in (ko := set((_first(OB, o, "KindOf") or "").upper().split()))
+                        and "NO_SELECT" not in ko)
+        chaos._ccn_starting = got
+    return got
+
+
+def unit_object(chaos, d):
+    """The unit a button stands for, "" for none: a build button's Object, and for a reader that asks
+    (SELECT_ALL_AS_UNITS: Contra, 2026-12-03) a select-all button's Object when a build button makes it or the player
+    starts with it and can select it, so Contra's side strip "select all Aurora Bombers" (or Alshain) gets the unit's
+    icon, badge and numbers; the Special Powers menu buttons select a hidden holder that no button builds and that
+    cannot be selected, and stay name-only."""
+    if d.get("Command") in BUILD:
+        return d.get("Object", "")
+    obj = d.get("Object", "").lower()
+    if (d.get("Command") == SELECT_ALL and getattr(chaos, "SELECT_ALL_AS_UNITS", False)
+            and (obj in built_objects(chaos) or obj in selectable_starting_units(chaos))):
+        return d["Object"]
+    return ""
 
 
 def collect(chaos):
@@ -635,7 +682,7 @@ def collect(chaos):
             continue
         raw = chaos.strings.get(_label(chaos, d).lower(), "")
         mi = MI.get(d.get("ButtonImage", "").lower())
-        obj = d.get("Object", "") if d.get("Command") in BUILD else ""
+        obj = unit_object(chaos, d)
         kind = chaos.kind(obj) if obj else _icon_kind(chaos, d, sw_powers)
         e = Entry(b["name"], _clean(raw), kind, mi["name"] if mi else "",
                   dict(_fields(mi["lines"])) if mi else {}, _first(OB, obj, "Side") or "",
@@ -1217,16 +1264,17 @@ def numbers(chaos, obj):
 TIP_LINE_MAX = 58   # characters that fit one tooltip line at the user's 2560x1600 (2026-12-01 tooltip damage design)
 
 
-def numbers_lines(chaos, obj):
+def numbers_lines(chaos, obj, without=()):
     """The numbers as lines (2026-12-02 per-target design, user's pick B): the unit, "HP 300 . Speed 40 . Build 8s"
     (with "Power -2" before Build when it uses or makes power, 2026-12-02),
     then one line per target it can hit when built, ground first, "Ground: Range 150 . Dmg 15 [38/s]" / "Air: Range
     350 . Dmg 12 [30/s]" (DOT between fields); one "Ground + Air:" line when both would read the same. A line with
     nothing to show is left out, [] when nothing can be read. A target line longer than TIP_LINE_MAX (a squad of
     three kinds of gun) puts Dmg on a line of its own, so the game does not wrap it at a random spot. Last, the
-    soldiers it comes with, named without damage: "Inside: Missile Defender \xd72" (user, 2026-12-02)."""
+    soldiers it comes with, named without damage: "Inside: Missile Defender \xd72" (user, 2026-12-02). Top-line fields
+    named in `without` are left out (Contra: its own "Power Required: N" line already says Power, 2026-12-03)."""
     got = numbers(chaos, obj)
-    top = DOT.join(f"{k} {got[k]}" for k in TOP_LINE if k in got)
+    top = DOT.join(f"{k} {got[k]}" for k in TOP_LINE if k in got and k not in without)
     fields = {label: [f"{k} {got[f'{label} {k}']}" for k in ("Range", "Dmg") if f"{label} {k}" in got]
               for label, _t in TARGETS}
     if fields["Ground"] and fields["Ground"] == fields["Air"]:
@@ -1336,8 +1384,9 @@ def button_lines(chaos, d, users=()):
     command = d.get("Command")
     if command in WEAPON_COMMANDS:
         return weapon_lines(chaos, d, list(users))
-    if command in BUILD:
-        return numbers_lines(chaos, d["Object"]) if d.get("Object") else []
+    unit = unit_object(chaos, d)
+    if command in BUILD or unit:
+        return numbers_lines(chaos, unit) if unit else []
     if command in POWER_COMMANDS:
         line = cooldown_text(_number(_first(chaos.ini["SpecialPower"], _power(d), "ReloadTime")))
         return [line] if line else []
@@ -1588,14 +1637,18 @@ def edit_entries(text, new):
     return out
 
 
-def tooltip_texts(chaos, entries, marked):
+def tooltip_texts(chaos, entries, marked, iconize=None):
     """{button: (our label, text)} for the buttons among entries that have lines to show (button_lines: a build
     button's numbers, a power's Cooldown, an upgrade's Research, a weapon button's weapon) and whose DescriptLabel has
     a text in `marked` ({label lower-case: text}): that text plus the button's own lines. A button with no
     DescriptLabel at all (Chaos's Summon the Balrog) or an empty text (Chaos's "Nada" on some weapon buttons) gets its
-    lines alone. Other buttons keep Chaos's label, so no tooltip ever shows the engine's MISSING text."""
+    lines alone. Other buttons keep Chaos's label, so no tooltip ever shows the engine's MISSING text. A reader with
+    adjust_tip (Contra, 2026-12-03) may change the text and the lines first: a button whose text it changed gets its
+    own text even with no lines. `iconize` (the Tactical look's tip_font.iconize, 2026-12-03) then rewrites each of the
+    button's own lines, never the mod's text."""
     CB = chaos.ini["CommandButton"]
     users = button_users(chaos)
+    adjust = getattr(chaos, "adjust_tip", None)
     out = {}
     for e in entries:
         b = CB.get(e.button.lower())
@@ -1603,10 +1656,14 @@ def tooltip_texts(chaos, entries, marked):
         label = d.get("DescriptLabel")
         if label is not None and label.lower() not in marked:
             continue
+        text = marked[label.lower()] if label is not None else None
         lines = button_lines(chaos, d, users.get(e.button.lower(), ()))
-        if lines:
-            text = marked[label.lower()] if label is not None else ""
-            out[e.button] = (TIP_PREFIX + e.button, tip_text(text, lines) if text.strip() else "\\n".join(lines))
+        new, lines = adjust(d, text, lines) if adjust else (text, lines)
+        if iconize:
+            lines = [iconize(line) for line in lines]
+        if lines or new != text:
+            out[e.button] = (TIP_PREFIX + e.button,
+                             tip_text(new, lines) if new is not None and new.strip() else "\\n".join(lines))
     return out
 
 
@@ -1734,7 +1791,8 @@ def cell_key(x):
 
 def build_files(chaos, style="modern"):
     """({archive path: bytes}, entries, skipped, redraws, left) for the add-on in the given look ("modern", "classic"
-    or "tactical"). All looks give the same INI files; only the picture sheets differ. Button cells come first in a
+    or "tactical"). All looks give the same INI files and only the picture sheets differ, but for Tactical's
+    Generals.str, whose own lines and marks carry its tooltip font's icons (tip_font). Button cells come first in a
     fixed order (CCN_CameoNames.ini does not change when redraws are added); a redraw reuses a button's cell when
     picture, name and icon match, else gets a new cell after them."""
     painter = PAINTERS[style]
@@ -1757,24 +1815,33 @@ def build_files(chaos, style="modern"):
         e = first[k]
         sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind, e.hit), (x, y))
     files = {"Art\\Textures\\" + sheet_name(i): tga_bytes(img) for i, img in enumerate(sheets)}
-    files[IMAGES_INI] = mapped_images_ini([(names[k], *pos[k]) for k in button_keys]).encode("latin-1")
+    title = getattr(chaos, "TITLE", None)          # Contra's add-on names itself; Chaos's titles stay byte for byte
+    buttons_title = f"; {title}: button pictures with their name (generated, do not edit)" if title else BUTTONS_TITLE
+    redraw_title = (f"; {title}: {title.split()[0]} pictures redrawn with their name (generated, do not edit)"
+                    if title else REDRAW_TITLE)
+    files[IMAGES_INI] = mapped_images_ini([(names[k], *pos[k]) for k in button_keys], buttons_title).encode("latin-1")
     files[REDRAW_INI] = mapped_images_ini([(r.picture, *pos[cell_key(r)]) for r in redraws],
-                                          REDRAW_TITLE).encode("latin-1")
+                                          redraw_title).encode("latin-1")
     # tooltip numbers (2026-11-29): Tooltip Marks' marked copy of Chaos's Generals.str, byte for byte but for the
     # promotion-screen texts that get a Cooldown line (2026-12-02), plus one text per build, power and upgrade button;
     # each of those buttons' DescriptLabel points at its own text
-    str_files, _counts = tooltip_marks.build_files(chaos.generals_str())
+    str_files, _counts = tooltip_marks.build_files(chaos.generals_str(),
+                                                   inline_ok=getattr(chaos, "INLINE_STRONG_WEAK_OK", False))
     marked = str_files[tooltip_marks.STR_NAME].decode("latin-1")
+    iconize = None
+    if style == "tactical":   # its own tooltip font draws icons on 11 Latin-1 characters (2026-12-03 tip font design)
+        tip_font.check_unused(marked)
+        marked, iconize = tip_font.mark_icons(marked), tip_font.iconize
     texts = str_entries(marked)
-    tips = tooltip_texts(chaos, entries, texts)
+    tips = tooltip_texts(chaos, entries, texts, iconize)
     CB = chaos.ini["CommandButton"]
     plain = set()             # labels a shown button keeps: the game shows them as they are, so they are not edited
     for e in entries:
         d = dict(_fields(CB[e.button.lower()]["lines"]))
         if e.button not in tips and d.get("Command") != "PURCHASE_SCIENCE":
             plain.add((d.get("DescriptLabel") or "").lower())
-    science = {label: tip_text(texts[label], [line]) for label, line in science_cooldowns(chaos).items()
-               if label in texts and label not in plain}
+    science = {label: tip_text(texts[label], [iconize(line) if iconize else line])
+               for label, line in science_cooldowns(chaos).items() if label in texts and label not in plain}
     files[tooltip_marks.STR_NAME] = append_tips(edit_entries(marked, science), dict(tips.values())).encode("latin-1")
     buttons = patch_buttons(chaos.command_button_ini(),
                             {e.button: names[cell_key(e)] for e in entries})
