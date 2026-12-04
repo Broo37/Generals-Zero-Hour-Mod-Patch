@@ -22,7 +22,7 @@ import struct
 
 from PIL import Image, ImageDraw, ImageFont
 
-from tools import bigfile, tooltip_marks
+from tools import bigfile, tip_font, tooltip_marks
 
 CELL = (120, 96)          # twice the usual 60 x 48 button picture
 TEXT = 0.15               # name font size, share of the picture height ("smallest" in preview 3)
@@ -1588,12 +1588,13 @@ def edit_entries(text, new):
     return out
 
 
-def tooltip_texts(chaos, entries, marked):
+def tooltip_texts(chaos, entries, marked, iconize=None):
     """{button: (our label, text)} for the buttons among entries that have lines to show (button_lines: a build
     button's numbers, a power's Cooldown, an upgrade's Research, a weapon button's weapon) and whose DescriptLabel has
     a text in `marked` ({label lower-case: text}): that text plus the button's own lines. A button with no
     DescriptLabel at all (Chaos's Summon the Balrog) or an empty text (Chaos's "Nada" on some weapon buttons) gets its
-    lines alone. Other buttons keep Chaos's label, so no tooltip ever shows the engine's MISSING text."""
+    lines alone. Other buttons keep Chaos's label, so no tooltip ever shows the engine's MISSING text. `iconize`
+    (the Tactical look's tip_font.iconize, 2026-12-03) rewrites each of the button's own lines, never Chaos's text."""
     CB = chaos.ini["CommandButton"]
     users = button_users(chaos)
     out = {}
@@ -1604,6 +1605,8 @@ def tooltip_texts(chaos, entries, marked):
         if label is not None and label.lower() not in marked:
             continue
         lines = button_lines(chaos, d, users.get(e.button.lower(), ()))
+        if iconize:
+            lines = [iconize(line) for line in lines]
         if lines:
             text = marked[label.lower()] if label is not None else ""
             out[e.button] = (TIP_PREFIX + e.button, tip_text(text, lines) if text.strip() else "\\n".join(lines))
@@ -1734,7 +1737,8 @@ def cell_key(x):
 
 def build_files(chaos, style="modern"):
     """({archive path: bytes}, entries, skipped, redraws, left) for the add-on in the given look ("modern", "classic"
-    or "tactical"). All looks give the same INI files; only the picture sheets differ. Button cells come first in a
+    or "tactical"). All looks give the same INI files and only the picture sheets differ, but for Tactical's
+    Generals.str, whose own lines and marks carry its tooltip font's icons (tip_font). Button cells come first in a
     fixed order (CCN_CameoNames.ini does not change when redraws are added); a redraw reuses a button's cell when
     picture, name and icon match, else gets a new cell after them."""
     painter = PAINTERS[style]
@@ -1765,16 +1769,20 @@ def build_files(chaos, style="modern"):
     # each of those buttons' DescriptLabel points at its own text
     str_files, _counts = tooltip_marks.build_files(chaos.generals_str())
     marked = str_files[tooltip_marks.STR_NAME].decode("latin-1")
+    iconize = None
+    if style == "tactical":   # its own tooltip font draws icons on 11 Latin-1 characters (2026-12-03 tip font design)
+        tip_font.check_unused(marked)
+        marked, iconize = tip_font.mark_icons(marked), tip_font.iconize
     texts = str_entries(marked)
-    tips = tooltip_texts(chaos, entries, texts)
+    tips = tooltip_texts(chaos, entries, texts, iconize)
     CB = chaos.ini["CommandButton"]
     plain = set()             # labels a shown button keeps: the game shows them as they are, so they are not edited
     for e in entries:
         d = dict(_fields(CB[e.button.lower()]["lines"]))
         if e.button not in tips and d.get("Command") != "PURCHASE_SCIENCE":
             plain.add((d.get("DescriptLabel") or "").lower())
-    science = {label: tip_text(texts[label], [line]) for label, line in science_cooldowns(chaos).items()
-               if label in texts and label not in plain}
+    science = {label: tip_text(texts[label], [iconize(line) if iconize else line])
+               for label, line in science_cooldowns(chaos).items() if label in texts and label not in plain}
     files[tooltip_marks.STR_NAME] = append_tips(edit_entries(marked, science), dict(tips.values())).encode("latin-1")
     buttons = patch_buttons(chaos.command_button_ini(),
                             {e.button: names[cell_key(e)] for e in entries})

@@ -6,12 +6,14 @@ import re
 import tempfile
 import unittest
 
+from fontTools.ttLib import TTFont
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 from tests.ini_blocks import blocks, fields
-from tests.paths import CHAOS_GIB, GAME_DIR, HAVE_CHAOS
+from tests.paths import CHAOS_GIB, CTRL_BAR_PRO_GIB, GAME_DIR, HAVE_CHAOS, HAVE_CTRL_BAR_PRO
 from tools import bigfile
 from tools import cameo_names as cn
+from tools import tip_font
 
 CHAOS_DIR = os.path.dirname(CHAOS_GIB)
 
@@ -1551,6 +1553,22 @@ class TooltipTextTests(unittest.TestCase):
             "Cmd_TankB": ("CCN_TIP:Cmd_TankB",
                           "Tank.\\n - WEAK vs. Y\\n HP 1100 \xb7 Speed 20 \xb7 Build 7.5s\\n Ground: Range 175")})
 
+    def test_iconize_only_our_lines(self):
+        # 2026-12-03 tactical tip font: the icons go on the button's own lines, never into Chaos's text
+        chaos = _fake_units(FAKE_TIP_BUTTONS)
+        marked = {"controlbar:tiptank": "Research ramjet-assisted shells.\\n - WEAK vs. Y"}
+        self.assertEqual(cn.tooltip_texts(chaos, [cn.Entry("Cmd_Tank", "N", "Vehicle", "Pic", {}, "")], marked,
+                                          iconize=tip_font.iconize),
+                         {"Cmd_Tank": ("CCN_TIP:Cmd_Tank", "Research ramjet-assisted shells.\\n - WEAK vs. Y"
+                                       "\\n \xac HP 1100 \xb7 \xaf Speed 20 \xb7 \xb4 Build 20s\\n Ground: \xb6 Range 175")})
+        chaos = _fake_units(TIME_BUTTONS)
+        entries = [cn.Entry(b, "N", "", "Pic", {}, "") for b in ("Cmd_Napalm", "Cmd_Busters")]
+        self.assertEqual(cn.tooltip_texts(chaos, entries, {"controlbar:tippower": "Burns.",
+                                                           "controlbar:tipupgrade": "Research it."},
+                                          iconize=tip_font.iconize),
+                         {"Cmd_Napalm": ("CCN_TIP:Cmd_Napalm", "Burns.\\n\xfe Cooldown 3:00"),
+                          "Cmd_Busters": ("CCN_TIP:Cmd_Busters", "Research it.\\n\xde Research 40s")})
+
 
 def _sets(*sets):
     """WeaponSet blocks: each (conditions, "SLOT Weapon", ...)."""
@@ -2400,7 +2418,15 @@ class TgaTests(unittest.TestCase):
         self.assertEqual(Image.open(io.BytesIO(data)).convert("RGB").tobytes(), img.tobytes())
 
 
-@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+def _no_icons(text):
+    """Test-only: a Tactical Generals.str text with its icons taken out (tip_font.iconize and mark_icons backwards)."""
+    words = "".join(ch for key, (ch, _cp) in tip_font.ICONS.items() if key not in ("arrow", "strong", "weak"))
+    text = re.sub("[" + words + "] ", "", text)
+    return (text.replace(" \xa4 ", " \xbb ").replace("\xa6 STRONG vs.", "+ STRONG vs.")
+            .replace("\xa8 WEAK vs.", "- WEAK vs."))
+
+
+@unittest.skipUnless(HAVE_CHAOS and HAVE_CTRL_BAR_PRO, "Chaos archive or its Ctrl Bar Pro add-on not installed")
 class CameoBuildTests(unittest.TestCase):
     BUTTONS = "Data\\INI\\CommandButton.ini"
     IMAGES = "Data\\INI\\MappedImages\\TextureSize_512\\CCN_CameoNames.ini"
@@ -2416,8 +2442,11 @@ class CameoBuildTests(unittest.TestCase):
         cls.entries, cls.skipped, cls.redraws, cls.left = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.out)
         cls.classic_out = os.path.join(cls.tmp.name, "!!ChaosCameoNamesClassic.gib")
         cls.classic_entries, *_ = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.classic_out, style="classic")
+        cls.before_tactical = sorted(os.listdir(cls.tmp.name))
         cls.tactical_out = os.path.join(cls.tmp.name, "!!ChaosCameoNamesTactical.gib")
         cls.tactical_entries, *_ = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.tactical_out, style="tactical")
+        cls.tactical_str = bigfile.read_file(cls.tactical_out, cls.STR).decode("latin-1")
+        cls.tactical_tips = cn.str_entries(cls.tactical_str)
         cls.names = sorted(e[0] for e in bigfile.read_entries(cls.out))
         cls.ours = bigfile.read_file(cls.out, cls.BUTTONS)
         cls.chaos = bigfile.read_file(os.path.join(CHAOS_DIR, "!Shw_ini.gib"), cls.BUTTONS)
@@ -2605,6 +2634,8 @@ class CameoBuildTests(unittest.TestCase):
             name = os.path.basename(out).lower()
             self.assertLess(name, "!!chaostooltipmarks.gib")
             self.assertLess(name, "!shw_ini.gib")
+        # the Tactical tooltip box wins over Ctrl Bar Pro's copy (GenLauncher links .gib files as .big)
+        self.assertLess(tip_font.ARCHIVE.lower().replace(".gib", ".big"), "!!!!!controlbarpro shw.big")
 
     def test_every_image_inside_its_sheet(self):
         used = {v for v in self.button_image.values() if v and v.startswith("CCN_")}
@@ -2780,10 +2811,61 @@ class CameoBuildTests(unittest.TestCase):
                                 (x, y))
 
     def test_tactical_same_ini_files(self):
-        for name in (self.BUTTONS, self.IMAGES, self.REDRAW, self.STR):
+        # 2026-12-03 tactical tip font: the same INI files; its Generals.str is Modern's with icons on our lines
+        for name in (self.BUTTONS, self.IMAGES, self.REDRAW):
             self.assertEqual(bigfile.read_file(self.tactical_out, name), bigfile.read_file(self.out, name), name)
         self.assertEqual(sorted(e[0] for e in bigfile.read_entries(self.tactical_out)), self.names)
         self.assertEqual(self.tactical_entries, self.entries)
+        self.assertNotEqual(self.tactical_str.encode("latin-1"), self.str_bytes)
+        self.assertEqual(_no_icons(self.tactical_str).encode("latin-1"), self.str_bytes)
+
+    def test_tactical_pins(self):
+        def tip(button):
+            return self.tactical_tips[(cn.TIP_PREFIX + button).lower()]
+        self.assertEqual(tip("Command_AmericaMRLSEmpRockets").split("\\n")[-1],
+                         "Ground: \xb6 Range 350 \xb7 \xb8 Dmg 35 \xa4 53 [30 \xa4 45/s]")
+        self.assertIn("\xa6 STRONG vs.", tip("Command_ConstructAmericaTankCrusader"))
+        self.assertIn("\xa8 WEAK vs.", tip("Command_ConstructAmericaTankCrusader"))
+        self.assertIn("\xac HP 500 \xb7 \xaf Speed 40 \xb7 \xb4 Build 10s", tip("Command_ConstructAmericaTankCrusader"))
+        self.assertTrue(tip("Command_UpgradeAmericaBunkerBusters").endswith("\xde Research 40s"))
+        self.assertTrue(tip("Command_ShortcutNapalmStrike").endswith("\xfe Cooldown 3:00"))
+        self.assertIn("Power Required: 1", tip("Command_ConstructAmericaAirfield"))
+        self.assertTrue(tip("Command_ConstructAmericaAirfield").endswith(
+            "\xac HP 1500 \xb7 \xd0 Power -1 \xb7 \xb4 Build 30s"))
+
+    def test_tactical_font_draws_every_character(self):
+        # 0x80-0x9F (Chaos's Windows ellipsis and quotes) draw with zero width in every font (GDI control codes)
+        cmap = TTFont(os.path.join(self.tmp.name, tip_font.FONT_FILE)).getBestCmap()
+        used = {c for c in self.tactical_str if ord(c) >= 0x20 and not 0x80 <= ord(c) <= 0x9F}
+        self.assertEqual(sorted(c for c in used if ord(c) not in cmap), [])
+
+    def test_tactical_lines_fit_box(self):
+        # every line we add still fits one line of Ctrl Bar Pro's tooltip box in CCN Tip Mono 7 at 2560 wide
+        font = TTFont(os.path.join(self.tmp.name, tip_font.FONT_FILE))
+        ours = re.compile(r"^(HP \d|Speed \d|Power [+-]\d|Build \d|Ground:|Ground \+ Air:|Air:|Inside:|Dmg \d"
+                          r"|Cooldown \d|Research \d|Range \d)")
+        checked = 0
+        for label, text in self.tactical_tips.items():
+            for line in text.split("\\n")[-5:]:
+                if ours.match(_no_icons(line).strip()) and (label.startswith("ccn_tip:") or "Cooldown" in line):
+                    checked += 1
+                    self.assertLessEqual(tip_font.text_px(font, line), tip_font.BOX_PX, (label, line))
+        self.assertGreater(checked, 1300)
+
+    def test_tip_font_archive(self):
+        arc = os.path.join(self.tmp.name, tip_font.ARCHIVE)
+        self.assertEqual([e[0] for e in bigfile.read_entries(arc)], [tip_font.WND_NAME])
+        theirs = bigfile.read_file(CTRL_BAR_PRO_GIB, tip_font.WND_NAME).decode("latin-1")
+        built = bigfile.read_file(arc, tip_font.WND_NAME).decode("latin-1")
+        self.assertEqual(built, tip_font.popup_wnd(theirs))
+        self.assertEqual(self.before_tactical, ["!!ChaosCameoNames.gib", "!!ChaosCameoNamesClassic.gib"])
+        # the font each text box really gets: at END the engine takes a header template's font over FONT
+        # (GameWindowManagerScript.cpp), and Chaos's LabelSmall is Comic Sans MS 8
+        boxes = [w for w in built.split("WINDOWTYPE = ")[1:] if w.startswith("STATICTEXT")]
+        self.assertEqual(len(boxes), 3)
+        for box in boxes:
+            self.assertEqual(re.findall(r'HEADERTEMPLATE = "([^"]*)";', box), ["[NONE]"])
+            self.assertEqual(re.findall(r"FONT = ([^;]*);", box), ['NAME: "CCN Tip Mono", SIZE: 14, BOLD: 0'])
 
     def test_tactical_sheets_differ(self):
         sheet = "Art\\Textures\\" + cn.sheet_name(0)
