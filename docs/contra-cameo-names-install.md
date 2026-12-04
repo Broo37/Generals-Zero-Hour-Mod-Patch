@@ -62,7 +62,10 @@ bro also there is info abaout dmg etc but the contra write it with arial so it l
   `Ground: ⌖ Range 170 · 💣 Dmg 90 [35/s]`; `⧗ Cooldown`, `⚗ Research`); Contra's words stay ("Power Required: 4",
   "Countdown Timer: 5:00"). Widest of our lines 667 of the 672 px the game wraps at (the box's 682 less 10): the Boss
   General's Angry Mob `Ground: 💣 Dmg 10 [150/s] ×4 + 105 [53/s] ×3 + 20 [150/s] ×3`. Google Sans Code is wider than
-  Comic Shanns (Chaos's widest is 586).
+  Comic Shanns (Chaos's widest is 586), and wider than GenArial: two of Contra's own Strong sentences that carry our ▲
+  now wrap onto a second line where they fit today: the MiG's `▲ STRONG vs. buildings, lightly armored vehicles and
+  infantry` (588 px today, 693 now; 5 tooltips) and Spider Web's `▲ STRONG vs. all types of targets at short and
+  medium ranges.` (601, 682). Contra's longer sentences wrap a little more often too.
 - Today's tooltips are **GenArial 8**: each text box names Arial 8 but also the `LabelSmall` header template, which
   Contra's `HeaderTemplate.ini` sets to GenArial 8 (Contra's own Arial copy), and the template wins.
 - The font switch is Contra's Control Bar Pro tooltip box (`Window\ControlBarPopupDescription.wnd`) with its three
@@ -145,7 +148,7 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 | 11 | The Classic look: pixel capitals on a dark band, nothing cut | Note the button |
 | 12 | Works with Contra's Control Bar Pro on | Tell Claude |
 | 13 | The game runs as smoothly as before (20 sheets) | Tell Claude: sheets can be made smaller |
-| 14 | Tactical on: tooltips draw in Google Sans Code (CCN Tip Code 7) with icons: Laser General's Crusader `♥ HP 440 · ◔ Speed 30 · ◷ Build 8s` and `Ground: ⌖ Range 170 · 💣 Dmg 90 [35/s]`, its STRONG / WEAK lines start with ▲ / ▼; a weapon button with an upgrade shows `→`; a power `⧗ Cooldown`, an upgrade `⚗ Research`; A-10 Strike still says `Countdown Timer: 5:00`; the `·` dots show; nothing is a box or a `¤ ¦ ¨` letter; no line of ours wraps, not even the Boss General's Angry Mob `Ground: 💣 Dmg 10 ...` line (the widest, 667 of 672 px) | Still GenArial with `¤ ¦ ¨` letters: the box did not win, tell Claude. Another plain font with `¤ ¦ ¨` letters: the font is not installed for your user |
+| 14 | Tactical on: tooltips draw in Google Sans Code (CCN Tip Code 7) with icons: Laser General's Crusader `♥ HP 440 · ◔ Speed 30 · ◷ Build 8s` and `Ground: ⌖ Range 170 · 💣 Dmg 90 [35/s]`, its STRONG / WEAK lines start with ▲ / ▼; a weapon button with an upgrade shows `→`; a power `⧗ Cooldown`, an upgrade `⚗ Research`; A-10 Strike still says `Countdown Timer: 5:00`; the `·` dots show; nothing is a box or a `¤ ¦ ¨` letter; no line of ours wraps, not even the Boss General's Angry Mob `Ground: 💣 Dmg 10 ...` line (the widest, 667 of 672 px). Expected to wrap: the MiG's and Spider Web's long `▲ STRONG vs. ...` sentences (Contra's words, see "Tactical tooltip font") | `¤ ¦ ¨` letters in a plain font: look for "CCN Tip Code" in Windows Settings > Personalization > Fonts. Not there: the font is not installed for your user (Install, step 5). There: the box did not win, tell Claude. (Both cases look like Arial, so the font list tells them apart.) |
 
 ## Results
 

@@ -87,7 +87,9 @@ wraps.
 - **Font.** `CCNTipCode.ttf` 18,940 bytes (ASCII, Latin-1 and the 11 icon glyphs), name records 1, 3, 4, 6 and 16
   renamed, subfamily `Regular`, weight 400, OFL records 0 and 13 kept.
 - **Widest line.** 667 of the 672 px the game wraps at: the Boss General's Angry Mob `Ground:` line (1,466 of our
-  lines checked). Chaos's widest in Comic Shanns is 586; in-game check 14 names this one.
+  lines checked). Chaos's widest in Comic Shanns is 586; in-game check 14 names this one. Final review: two of
+  Contra's own Strong sentences that carry our ▲ now wrap where they fit in GenArial today (MiG 588 -> 693 px, 5
+  tooltips; Spider Web 601 -> 682); accepted (Contra's words, the user's size), named in check 14 as expected.
 - **Hashes.** Contra Modern `4B9CD991` and Classic `670D632A` (64,619,698 bytes) as before; Tactical 64,639,055
   bytes `14C8C54D`. Chaos Modern `A150079B`, Classic `5EA65E93`, Tactical `3EDD4800`, `!!!!!!ChaosTipFont.gib`
   `5CD4483F`: byte-identical to main. Chaos's CCN Tip Mono equals main's build table for table (timestamp aside).
