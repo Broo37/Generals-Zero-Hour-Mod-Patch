@@ -73,3 +73,23 @@ font (messages, timers, menus); Contra's own text; a Unicode string file.
 A new in-game check in `docs/contra-cameo-names-install.md`, like Chaos's 36: with Contra Tactical on, tooltips draw
 in Google Sans Code with the icons and `→`, the `·` shows, nothing is a box or a `¤ ¦ ¨` letter, and no line of ours
 wraps.
+
+## As built (2026-12-04, branch `worktree-contra-cameo-names`)
+
+- **Code.** `tools/tip_font.py` gained `CODE_FAMILY` / `CODE_POSTSCRIPT` / `CODE_SOURCE` / `CODE_FILE`, a `family`
+  parameter on `popup_wnd` and `family` / `postscript` / `extra` / `origin` on `build_font` (Chaos's values are the
+  defaults, so Chaos's call is unchanged). `build_contra_cameo_names.py` gained `ctrl_bar_pro_path` and reads the box
+  first for Tactical, so a missing Control Bar Pro stops the build before it writes anything.
+- **Builder's calls.** `build_font` also drops the `BASE` table: Google Sans Code NF's is cut short (fontTools cannot
+  read it), GDI never reads it and Comic Shanns has none. The cut-down TrueType font stores no glyph names, so the
+  test compares outlines and widths instead of names. No stand-in characters were needed (`extra` is empty): Google
+  Sans Code has `·`, `×` and every other Latin-1 character.
+- **Font.** `CCNTipCode.ttf` 18,940 bytes (ASCII, Latin-1 and the 11 icon glyphs), name records 1, 3, 4, 6 and 16
+  renamed, subfamily `Regular`, weight 400, OFL records 0 and 13 kept.
+- **Widest line.** 667 of the 672 px the game wraps at: the Boss General's Angry Mob `Ground:` line (1,466 of our
+  lines checked). Chaos's widest in Comic Shanns is 586; in-game check 14 names this one.
+- **Hashes.** Contra Modern `4B9CD991` and Classic `670D632A` (64,619,698 bytes) as before; Tactical 64,639,055
+  bytes `14C8C54D`. Chaos Modern `A150079B`, Classic `5EA65E93`, Tactical `3EDD4800`, `!!!!!!ChaosTipFont.gib`
+  `5CD4483F`: byte-identical to main. Chaos's CCN Tip Mono equals main's build table for table (timestamp aside).
+- **Tests.** 686 pass (677 before; 9 new in `tests/test_tip_font.py` and `tests/test_contra.py`).
+- **Not yet:** installing (Tactical archive + the font for the user) and in-game check 14.

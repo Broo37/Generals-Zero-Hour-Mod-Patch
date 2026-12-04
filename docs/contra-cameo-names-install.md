@@ -35,7 +35,7 @@ Three looks, one add-on each. **Turn on only one** (they replace the same files)
 |---|---|---|
 | Contra Cameo Names | `!!ContraCameoNames.gib` | Arial Narrow Bold names on a dark strip |
 | Contra Cameo Names Classic | `!!ContraCameoNamesClassic.gib` | Tiny5 pixel capitals (old C&C cameo style) on a dark band |
-| Contra Cameo Names Tactical | `!!ContraCameoNamesTactical.gib` | Rajdhani Bold names; long names go on two lines |
+| Contra Cameo Names Tactical | `!!ContraCameoNamesTactical.gib` | Rajdhani Bold names; long names go on two lines; tooltips in its own Google Sans Code font with icons |
 
 It changes no gameplay. Contra's files are never changed: the add-on brings its own pictures, a copy of Contra's
 `CommandButton.ini` with only `ButtonImage` and `DescriptLabel` lines changed, and Contra's `Generals.str` with the marks,
@@ -45,6 +45,36 @@ corrected lines and one tooltip text per button that gets lines.
 
 Design: `docs/superpowers/specs/2026-12-03-contra-cameo-names-design.md`. Code: `tools/contra.py` (Contra reader and
 the line corrections), `tools/cameo_names.py`, `build_contra_cameo_names.py`. Tests: `tests/test_contra.py`.
+
+## Tactical tooltip font (2026-12-04)
+
+The Tactical look only: its tooltips draw in **CCN Tip Code** size 7, our own cut-down copy of Google Sans Code Nerd
+Font Propo (SIL OFL, `tools/fonts/`), with the same icons as Chaos's Tactical tooltips. User: "use font google sans
+nerd font for symbol and tooltip font bro", "because you already made same mod for chaos i growly comfort with symbol
+bro also there is info abaout dmg etc but the contra write it with arial so it looks bland". Design:
+`docs/superpowers/specs/2026-12-04-contra-tip-font-design.md`.
+
+- Generals.str holds one byte per character, so the font draws icons on 11 Latin-1 characters Contra's text never
+  uses (it is plain ASCII; the build stops if that changes): `¤` → (upgrade arrow), `¦` ▲ STRONG, `¨` ▼ WEAK, `¬`
+  heart HP, `¯` gauge Speed, `´` clock Build, `¶` crosshair Range, `¸` bomb Dmg, `Þ` flask Research, `þ` hourglass
+  Cooldown, `Ð` lightning Power.
+- Only our lines change, icon + word (the Laser General's Crusader: `♥ HP 440 · ◔ Speed 30 · ◷ Build 8s` and
+  `Ground: ⌖ Range 170 · 💣 Dmg 90 [35/s]`; `⧗ Cooldown`, `⚗ Research`); Contra's words stay ("Power Required: 4",
+  "Countdown Timer: 5:00"). Widest of our lines 667 of the 672 px the game wraps at (the box's 682 less 10): the Boss
+  General's Angry Mob `Ground: 💣 Dmg 10 [150/s] ×4 + 105 [53/s] ×3 + 20 [150/s] ×3`. Google Sans Code is wider than
+  Comic Shanns (Chaos's widest is 586).
+- Today's tooltips are **GenArial 8**: each text box names Arial 8 but also the `LabelSmall` header template, which
+  Contra's `HeaderTemplate.ini` sets to GenArial 8 (Contra's own Arial copy), and the template wins.
+- The font switch is Contra's Control Bar Pro tooltip box (`Window\ControlBarPopupDescription.wnd`) with its three
+  text boxes set to `"CCN Tip Code"` size 14 and no header template, stored **inside** `!!ContraCameoNamesTactical.gib`:
+  `!!ContraC...` sorts before Control Bar Pro's `!!ContraXBeta2_ControlBarPro`, so ours is the copy the game keeps.
+  Size 14 is 7 already scaled for a screen 2229 px wide or more (a box's own size is not scaled). With Tactical on,
+  the box keeps Control Bar Pro's layout even if Control Bar Pro is off. The build stops if Control Bar Pro's archive
+  is missing.
+- The game asks Windows for the font by name: install `CCNTipCode.ttf` for your user (Install, step 5). Without it
+  Windows draws a stand-in font and the icons show as `¤ ¦ ¨...`.
+- Modern and Classic are unchanged, byte for byte. Chaos keeps its own CCN Tip Mono; both fonts can be installed at
+  once.
 
 ## Rebuild (for example after a Contra update)
 
@@ -79,8 +109,24 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
    - both `Name:` lines become the add-on's name;
    - `DependenceName: Contra`;
    - outer `IsSelected: false`.
-4. **Turn them on** in GenLauncher: select **Contra**, turn on one look (Classic is yours) and keep **HD Cameos** on.
+4. **Turn them on** in GenLauncher: select **Contra**, turn on one look (you play Tactical) and keep **HD Cameos** on.
    Contra's **Control Bar Pro** can stay on: it changes the bar, not the button pictures.
+5. **Tactical's tooltip font** (2026-12-04): install `dist\CCNTipCode.ttf` for your user (no UAC): right-click it,
+   **Install**, or in PowerShell:
+
+   ```powershell
+   $dst = "$env:LOCALAPPDATA\Microsoft\Windows\Fonts\CCNTipCode.ttf"
+   New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
+   Copy-Item dist\CCNTipCode.ttf $dst -Force
+   New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts' -Name 'CCN Tip Code (TrueType)' `
+       -Value $dst -PropertyType String -Force | Out-Null
+   Add-Type -Namespace CCN -Name Gdi -MemberDefinition `
+       '[DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern int AddFontResourceW(string f);'
+   [void][CCN.Gdi]::AddFontResourceW($dst)
+   ```
+
+   The registry line keeps it after a restart; the last line makes it usable now. Replacing it later: close the game
+   first. The tooltip box is already inside the Tactical archive: nothing else to copy.
 
 ## In-game checklist
 
@@ -99,6 +145,7 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 | 11 | The Classic look: pixel capitals on a dark band, nothing cut | Note the button |
 | 12 | Works with Contra's Control Bar Pro on | Tell Claude |
 | 13 | The game runs as smoothly as before (20 sheets) | Tell Claude: sheets can be made smaller |
+| 14 | Tactical on: tooltips draw in Google Sans Code (CCN Tip Code 7) with icons: Laser General's Crusader `♥ HP 440 · ◔ Speed 30 · ◷ Build 8s` and `Ground: ⌖ Range 170 · 💣 Dmg 90 [35/s]`, its STRONG / WEAK lines start with ▲ / ▼; a weapon button with an upgrade shows `→`; a power `⧗ Cooldown`, an upgrade `⚗ Research`; A-10 Strike still says `Countdown Timer: 5:00`; the `·` dots show; nothing is a box or a `¤ ¦ ¨` letter; no line of ours wraps, not even the Boss General's Angry Mob `Ground: 💣 Dmg 10 ...` line (the widest, 667 of 672 px) | Still GenArial with `¤ ¦ ¨` letters: the box did not win, tell Claude. Another plain font with `¤ ¦ ¨` letters: the font is not installed for your user |
 
 ## Results
 
@@ -107,3 +154,8 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 - 2026-12-04: caught up with main (weapon-button lines, Chaos's Tactical tooltip font code); 677 tests pass and
   Chaos's looks are byte-identical to main's. This build is not installed yet: Tactical's text now carries the
   tooltip icons' characters, which need Contra's own tooltip font (next round) to draw as icons.
+- 2026-12-04, Tactical tooltip font: "use font google sans nerd font for symbol and tooltip font bro", "approved bro".
+  CCN Tip Code from Google Sans Code NF Propo, the Chaos icons, the box inside the Tactical archive. Modern and
+  Classic unchanged (`4B9CD991`, `670D632A`); Tactical 64,639,055 bytes (`14C8C54D`); `CCNTipCode.ttf` 18,940 bytes
+  (its hash changes with every build: a timestamp). Chaos's looks still byte-identical to main. 686 tests pass. Not
+  installed yet; check 14 pending.

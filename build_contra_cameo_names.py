@@ -9,6 +9,9 @@ usage: python -I build_contra_cameo_names.py [--style modern|classic|tactical] [
 Each look carries Contra's Data\\Generals.str with the Strong/Weak marks, one text per build, power, upgrade and
 select-all button with that button's own lines, and Contra's own "Countdown Timer" / "Power Required" lines set to the
 real numbers (docs/superpowers/specs/2026-12-03-contra-cameo-names-design.md).
+Tactical's tooltips draw in its own font with icons before our words (2026-12-04,
+docs/superpowers/specs/2026-12-04-contra-tip-font-design.md): its archive also holds Contra's Control Bar Pro tooltip
+box naming "CCN Tip Code", and the build writes CCNTipCode.ttf next to it (install it for the user).
 Contra's and the game's archives are only read, never written. Rebuild after a Contra update.
 """
 import argparse
@@ -18,7 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from tools import bigfile  # noqa: E402
+from tools import bigfile, tip_font  # noqa: E402
 from tools.cameo_names import build_files, cell_key, str_entries  # noqa: E402
 from tools.contra import Contra  # noqa: E402
 
@@ -33,13 +36,36 @@ OUTS = {"modern": os.path.join(HERE, "dist", "!!ContraCameoNames.gib"),
         "tactical": os.path.join(HERE, "dist", "!!ContraCameoNamesTactical.gib")}
 
 
-def build(contra_dir, hd_gib, game_dir, out_path, style="modern"):
-    """Write the add-on archive in the given look; returns (entries, skipped, redraws, left, corrections). Raises
-    before writing if anything is missing."""
+def ctrl_bar_pro_path(contra_dir):
+    """Contra's Control Bar Pro add-on archive for the Contra version folder contra_dir (on for the user: the tooltip
+    box the game shows, which Tactical's copy replaces)."""
+    folder = os.path.normpath(contra_dir)
+    return os.path.join(os.path.dirname(folder), "Addons", "Control Bar Pro", os.path.basename(folder),
+                        "!!ContraXBeta2_ControlBarPro.gib")
+
+
+def build(contra_dir, hd_gib, game_dir, out_path, style="modern", ctrl_bar_pro=None):
+    """Write the add-on archive in the given look; returns (entries, skipped, redraws, left, corrections). Tactical's
+    archive also holds the tooltip box (from Control Bar Pro's copy: ctrl_bar_pro, default the one next to
+    contra_dir) naming its font, and its font file (tip_font.CODE_FILE) goes in the same folder. "!!ContraC..." sorts
+    before "!!ContraXBeta2_ControlBarPro", so our box is the copy the game keeps. Raises before writing if anything is
+    missing (FileNotFoundError without Control Bar Pro's archive)."""
+    box = None
+    if style == "tactical":   # read first: a missing Control Bar Pro stops the build before the long part
+        box = bigfile.read_file(ctrl_bar_pro or ctrl_bar_pro_path(contra_dir), tip_font.WND_NAME).decode("latin-1")
     contra = Contra(contra_dir, hd_gib, game_dir)
     files, entries, skipped, redraws, left = build_files(contra, style)
-    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    font = None
+    if box is not None:
+        files[tip_font.WND_NAME] = tip_font.popup_wnd(box, tip_font.CODE_FAMILY).encode("latin-1")
+        font = tip_font.build_font(tip_font.CODE_SOURCE, tip_font.CODE_FAMILY, tip_font.CODE_POSTSCRIPT, {},
+                                   "Google Sans Code Nerd Font Propo")
+    folder = os.path.dirname(os.path.abspath(out_path))
+    os.makedirs(folder, exist_ok=True)
     bigfile.write_big(out_path, files)
+    if font is not None:
+        with open(os.path.join(folder, tip_font.CODE_FILE), "wb") as f:
+            f.write(font)
     return entries, skipped, redraws, left, contra.corrections
 
 
@@ -68,6 +94,9 @@ def main():
     for e in skipped:
         print(f"  skipped (no name or picture in Contra): {e.button}")
     print(f"Wrote {args.out}")
+    if args.style == "tactical":
+        print(f"Wrote {os.path.join(os.path.dirname(os.path.abspath(args.out)), tip_font.CODE_FILE)} "
+              "(install for your user)")
     return 0
 
 

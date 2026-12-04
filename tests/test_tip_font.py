@@ -79,7 +79,7 @@ class ImportTests(unittest.TestCase):
     def test_modern_needs_no_fonttools(self):   # README: fontTools only for the Tactical look's tooltip font
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         code = ("import sys; sys.modules['fontTools'] = None; sys.path.insert(0, sys.argv[1]); "
-                "import build_cameo_names, build_unit_lookup")
+                "import build_cameo_names, build_unit_lookup, build_contra_cameo_names")
         r = subprocess.run([sys.executable, "-I", "-c", code, root], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
 

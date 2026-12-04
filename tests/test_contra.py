@@ -9,6 +9,7 @@ from tests.paths import CONTRA_DIR, GAME_DIR, HAVE_CONTRA, HD_CAMEOS_GIB
 from tools import bigfile
 from tools import cameo_names as cn
 from tools import contra
+from tools import tip_font
 from tools import tooltip_marks
 
 STR = 'CONTROLBAR:X\n"Text"\nEND\n'
@@ -207,6 +208,15 @@ class OutputNameTests(unittest.TestCase):
             self.assertLess(name, "!!contraxbeta2_patch1.gib")
             self.assertLess(name, "!!contraxbeta2_cameoshd.gib")
 
+    def test_control_bar_pro_path(self):
+        # 2026-12-04 contra tip font: the tooltip box comes from Contra's Control Bar Pro next to --contra, and the
+        # Tactical archive holding our copy sorts before it, so ours is the copy the game keeps
+        import build_contra_cameo_names as bcc
+        want = r"X:\ZH\GLM\Contra\Addons\Control Bar Pro\10.0.2 Beta 2 Patch 1\!!ContraXBeta2_ControlBarPro.gib"
+        self.assertEqual(bcc.ctrl_bar_pro_path(r"X:\ZH\GLM\Contra\10.0.2 Beta 2 Patch 1"), want)
+        self.assertEqual(bcc.ctrl_bar_pro_path("X:\\ZH\\GLM\\Contra\\10.0.2 Beta 2 Patch 1\\"), want)
+        self.assertLess(os.path.basename(bcc.OUTS["tactical"]).lower(), "!!contraxbeta2_controlbarpro.gib")
+
 
 @unittest.skipUnless(HAVE_CONTRA, "Contra X Beta 2 Patch 1 + HD Cameos not installed")
 class ContraInstalledTests(unittest.TestCase):
@@ -281,6 +291,8 @@ class ContraInstalledTests(unittest.TestCase):
             names = {n for n, _o, _s in bigfile.read_entries(out)}
             images = bigfile.read_file(out, cn.IMAGES_INI).decode("latin-1")
             buttons = bigfile.read_file(out, "Data\\INI\\CommandButton.ini").decode("latin-1")
+            self.assertEqual(os.listdir(tmp), ["classic.gib"])          # no tooltip font: Tactical's alone
+        self.assertNotIn(tip_font.WND_NAME, names)
         self.assertTrue({"Data\\INI\\CommandButton.ini", "Data\\Generals.str", cn.IMAGES_INI, cn.REDRAW_INI} <= names)
         self.assertGreaterEqual(sum(1 for n in names if n.startswith("Art\\Textures\\")), 15)
         self.assertIn("Contra Cameo Names", images.splitlines()[0])
@@ -288,6 +300,56 @@ class ContraInstalledTests(unittest.TestCase):
         used = {m.lower() for m in re.findall(r"^\s*ButtonImage\s*=\s*(CCN_\S+)", buttons, re.M)}
         self.assertTrue(used)
         self.assertEqual(used - defined, set())
+
+    def test_tactical_needs_control_bar_pro(self):
+        # without Contra's Control Bar Pro the build stops before it writes anything (no stock box shipped)
+        import build_contra_cameo_names as bcc
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "tactical.gib")
+            with self.assertRaises(FileNotFoundError):
+                bcc.build(CONTRA_DIR, HD_CAMEOS_GIB, GAME_DIR, out, "tactical",
+                          ctrl_bar_pro=os.path.join(tmp, "missing.gib"))
+            self.assertEqual(os.listdir(tmp), [])
+
+    def test_build_tactical(self):
+        # 2026-12-04 contra tip font: Contra's Control Bar Pro tooltip box naming CCN Tip Code, inside the archive,
+        # and the font next to it
+        import build_contra_cameo_names as bcc
+        from fontTools.ttLib import TTFont
+        cbp = bcc.ctrl_bar_pro_path(CONTRA_DIR)
+        if not os.path.exists(cbp):
+            self.skipTest("Contra's Control Bar Pro add-on not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "tactical.gib")
+            bcc.build(CONTRA_DIR, HD_CAMEOS_GIB, GAME_DIR, out, "tactical")
+            self.assertEqual(sorted(os.listdir(tmp)), [tip_font.CODE_FILE, "tactical.gib"])
+            box = bigfile.read_file(out, tip_font.WND_NAME).decode("latin-1")
+            text = bigfile.read_file(out, "Data\\Generals.str").decode("latin-1")
+            font = TTFont(os.path.join(tmp, tip_font.CODE_FILE))
+            font.ensureDecompiled()
+        self.assertEqual(box, tip_font.popup_wnd(bigfile.read_file(cbp, tip_font.WND_NAME).decode("latin-1"),
+                                                 tip_font.CODE_FAMILY))
+        boxes = [w for w in box.split("WINDOWTYPE = ")[1:] if w.startswith("STATICTEXT")]
+        self.assertEqual(len(boxes), 3)
+        for b in boxes:
+            self.assertEqual(re.findall(r'HEADERTEMPLATE = "([^"]*)";', b), ["[NONE]"])
+            self.assertEqual(re.findall(r"FONT = ([^;]*);", b), ['NAME: "CCN Tip Code", SIZE: 14, BOLD: 0'])
+        cmap = font.getBestCmap()
+        self.assertEqual(sorted({c for c in text if ord(c) >= 0x20 and ord(c) not in cmap}), [])
+        self.assertIn("\xac HP ", text)
+        self.assertNotIn("+ STRONG vs.", text)
+        self.assertNotIn("- WEAK vs.", text)
+        # our own lines (a field icon, the upgrade arrow, or a soldiers line) fit the box: the game wraps at 672 px
+        words = "".join(ch for key, (ch, _cp) in tip_font.ICONS.items() if key not in ("strong", "weak"))
+        checked = 0
+        for label, tip in cn.str_entries(text).items():
+            if not label.startswith("ccn_tip:"):
+                continue
+            for line in tip.split("\\n"):
+                if any(ch in line for ch in words) or line.strip().startswith("Inside:"):
+                    checked += 1
+                    self.assertLessEqual(tip_font.text_px(font, line), tip_font.BOX_PX - 10, (label, line))
+        self.assertGreater(checked, 900)
 
 
 if __name__ == "__main__":
