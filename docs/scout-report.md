@@ -4,7 +4,7 @@ One Obsidian note and one picture per mission, read from the mission map and Cha
 
 - udr's **China Chaos Tank** campaign, China06-12 (played as the Tank General);
 - the 9 **Generals Challenge** maps of Shockwave Chaos v49 (read out of `!Shw_Challenge.gib`). The player can pick any
-  general there, so these notes are analysis only: no "your best units" and no "shoots farther" lines.
+  general there, so the answers come once per playable general (15), each in its own box that opens on a click.
 
 Nothing is installed and no game file changes. Design: `docs/superpowers/specs/2026-12-04-scout-report-design.md`.
 
@@ -23,7 +23,9 @@ Each note has:
   farther than its defenses; Challenge: its longest reach;
 - Hidden Traps by grid cell;
 - Enemy Moves: reinforcement spots (teams, units added up, difficulty), routes ("ends near you") and patrol loops;
-- Your Answers (China only): Chaos's "Your best" against the enemy's most common kinds (as on the Unit Lookup page);
+- Your Answers: Chaos's "Your best" against the enemy's most common kinds (as on the Unit Lookup page) and your
+  longest ground reach; Challenge: one folded box per general (Obsidian `> [!tip]-` callout), each also saying which
+  of its ground units shoot farther than the base's longest-reach defense;
 - Worth Taking: supplies and tech buildings nobody at war owns;
 - a short in-game checklist.
 
@@ -66,8 +68,8 @@ Code: `tools/scout_mission.py` (reads a map: placed objects, the AI build lists,
 - Numbers are Chaos's own. A mission's `map.ini` can change an enemy kind; the note says when it does, but the numbers
   stay Chaos's. The Generals Challenge notes read Chaos's maps, not the Private Tweaks copies; the hand-written lines
   say what the add-on changes (money, the 20-minute truce, strike timing).
-- "Your best" and "shoots farther" (China) use everything the Tank General builds; a mission may not let you build
-  all of it.
+- "Your best" and "shoots farther" use everything the general builds (China: the Tank General; Challenge: each box's
+  general); a mission may not let you build all of it.
 - Hand-written notes were read from the scripts, not checked in a real match. China07-12 were read by six reader
   agents with exact evidence lines; Claude spot-checked the key claims (win and lose checks, timers, the credit
   comparison against the game source).
@@ -78,3 +80,7 @@ Code: `tools/scout_mission.py` (reads a map: placed objects, the AI build lists,
 - 2026-12-04 (day): pictures moved to one `Scout Maps` folder; AI build lists read (China08, 09, 10 and 12 had enemy
   buildings only there); all 9 Generals Challenge maps added; hand-written notes for China07-12 and the 9 Challenge
   maps; 41 scout tests. Not yet checked in game.
+- 2026-12-04 (later): Your Answers for every playable general on the Challenge maps, folded per general. The map.ini
+  line fixed: China12's said the Strategy Center changes snow and water settings (the map's nameless Weather and
+  WaterTransparency blocks ran into it), now `RemoveModule SpyTag_1`; module changes are listed, each field once, in
+  a fixed order (two builds are byte-identical). 44 scout tests, full suite 638 OK. Not yet checked in game.

@@ -68,7 +68,15 @@ general bro."
   20-minute truce, strike rule), since the add-on rewrites much of it. A "lose" area kind (red fill) for China11's
   escape zones.
 
+## Third round: answers on the Challenge maps (2026-12-04)
+
+The user: "yes bro commit and add your best units", after saying earlier "for now just analysis regardless my
+general". Claude's call: answers for every playable general (Chaos v49 has 15), each in an Obsidian callout that is
+closed until clicked (`> [!tip]- <general>`), in Chaos's own order with the Unit Lookup page's labels. Each box: the
+Your best table against the enemy's most common armed kinds, the longest ground reach, and which units shoot farther
+than the base's longest-reach defense. The groups keep their general-free "Longest reach" line (15 generals per group
+would bury them). China notes unchanged.
+
 ## Left open
 
 - In-game check of each note (its checklist).
-- Generals Challenge "Your Answers" per general, if the user later wants one general's picks.

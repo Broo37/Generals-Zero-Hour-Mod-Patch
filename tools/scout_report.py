@@ -342,6 +342,17 @@ def counters(chaos, catalog, general_template, templates, n=3):
     return out
 
 
+GeneralAnswers = collections.namedtuple("GeneralAnswers", "label units counters")   # one general: see every_general
+
+
+def every_general(chaos, catalog, templates):
+    """[GeneralAnswers] of each playable general in Chaos's own order, for maps where the player picks any general:
+    its picker label (as on the Unit Lookup page), its ground units by reach (player_units) and its best against each
+    template (counters)."""
+    return [GeneralAnswers(g.label, player_units(chaos, catalog, g.template),
+                           counters(chaos, catalog, g.template, templates)) for g in ul.generals(chaos)]
+
+
 # ---------------------------------------------------------------- the enemy's script
 
 def difficulty_text(flags):
@@ -419,19 +430,32 @@ def useful_spots(mission, catalog):
     return out
 
 
+_NAMELESS_BLOCK = re.compile(r"(?m)^(?!end\b)([A-Za-z]\w*)[ \t\r]*$", re.IGNORECASE)   # "Weather" in column 0
+_MODULE_CHANGE = re.compile(r"^\s*((?:Add|Remove|Replace)Module\s+\S+)")
+
+
 def map_ini_changes(text, templates):
-    """{template: [field names]} of the given templates that a mission's map.ini redefines with anything but
-    Buildable."""
+    """{template: [what changes]} of the given templates (in their order) that a mission's map.ini redefines with
+    anything but Buildable: field names and module changes ("RemoveModule SpyTag_1"), each once, in file order. A
+    block with no name in column 0 (the map's Weather, WaterTransparency) ends the object before it: the shared INI
+    reader runs an object to the next "Kind Name" header."""
     if not text:
         return {}
-    blocks = cn.parse_ini([text])["Object"]
+    blocks = cn.parse_ini([_NAMELESS_BLOCK.sub(r"\1 _", text)])["Object"]
     out = {}
     for tpl in templates:
         b = blocks.get(tpl.lower())
-        if b:
-            fields = [k for k, _v in cn._fields(b["lines"]) if k.lower() != "buildable"]
-            if fields:
-                out[tpl] = fields
+        if not b:
+            continue
+        found = []
+        for line in b["lines"]:
+            line = cn._strip(line)
+            m = _MODULE_CHANGE.match(line)
+            what = " ".join(m.group(1).split()) if m else line.split("=", 1)[0].strip() if "=" in line else ""
+            if what and what.lower() != "buildable" and what not in found:
+                found.append(what)
+        if found:
+            out[tpl] = found
     return out
 
 
@@ -441,12 +465,20 @@ COUNTER_ROWS = 8            # the Your Answers table: the enemy's most common ar
 SPAWN_ROWS = 40             # reinforcement rows shown before "and N more"
 
 
-def build_scout(catalog, mission, map_ini="", notes=None, answers=True):
+ANSWERS = ("own", "every")
+
+
+def build_scout(catalog, mission, map_ini="", notes=None, answers="own"):
     """Everything the note and picture show for one mission, as a dict: catalog, start (x, y, guessed), groups,
     loose, traps, spawns, routes, spots, removed, ini_changes, units (the player's ground units by reach), counters
     (the player's best against the enemy's most common armed kinds), top_kinds (those kinds, most first), lines (the
-    hand-written notes), areas ([(label, kind, points)] of the notes' trigger areas the map has) and answers.
-    answers=False (Generals Challenge, where the player picks any general) leaves units and counters empty."""
+    hand-written notes), areas ([(label, kind, points)] of the notes' trigger areas the map has), answers and
+    by_general. answers="own": units and counters are for the mission's own general (China Chaos Tank); "every"
+    (Generals Challenge, where the player picks any general): units and counters stay empty and by_general holds
+    every playable general's (every_general). ValueError for anything else."""
+    if answers not in ANSWERS:
+        raise ValueError(f"answers must be one of {ANSWERS}, not {answers!r}")
+    own = answers == "own"
     notes = notes or {"lines": [], "areas": []}
     polys = mapfile.polygons(mission.buf) if notes["areas"] else {}
     areas = [(a.label, a.kind, polys[a.polygon]) for a in notes["areas"] if a.polygon in polys]
@@ -470,9 +502,10 @@ def build_scout(catalog, mission, map_ini="", notes=None, answers=True):
             "traps": traps(mission, catalog), "spawns": spawn_points(mission, (sx, sy)),
             "routes": route_infos(mission, (sx, sy)), "spots": useful_spots(mission, catalog),
             "removed": removed_on_difficulty(mission, catalog),
-            "ini_changes": map_ini_changes(map_ini, {t.template for t in enemy}),
-            "units": player_units(chaos, catalog, general) if answers else [],
-            "counters": counters(chaos, catalog, general, top_kinds) if answers else {}, "top_kinds": top_kinds,
+            "ini_changes": map_ini_changes(map_ini, list(dict.fromkeys(t.template for t in enemy))),
+            "units": player_units(chaos, catalog, general) if own else [],
+            "counters": counters(chaos, catalog, general, top_kinds) if own else {}, "top_kinds": top_kinds,
+            "by_general": [] if own else every_general(chaos, catalog, top_kinds),
             "lines": list(notes["lines"]), "areas": areas, "answers": answers,
             "later": [t for t in getattr(mission, "later", []) if t.side in mission.enemies]}
 
@@ -504,13 +537,27 @@ def _range(r):
     return str(int(r + 0.5))
 
 
+def _answers_table(top_kinds, counts, cat):
+    """The Your Answers table: per enemy kind its range and the best against it (counts: counters' dict)."""
+    out = ["| Enemy | Its range (ground / air) | Your best vs it (damage per second) |", "|---|---|---|"]
+    for tpl in top_kinds:
+        i = cat.get(tpl)
+        best = ", ".join(f"{n} {v}/s" for n, v in counts.get(tpl, []))
+        out.append(f"| {_md(i.name)} | {range_text(i) or '—'} | {_md(best) or '—'} |")
+    return out
+
+
+def _reach_text(units, n=4):
+    return ", ".join(f"{name} ({_range(r)})" for name, r in units[:n])
+
+
 def note_markdown(title, mission, scout, picture, made, campaign="udr's China Chaos Tank campaign", opponent=""):
     """The Obsidian note (the vault's style: emoji headings, bold info lines, --- between sections, no YAML)."""
     cat = scout["catalog"]
     enemy = mission.enemy_things()
     start = scout["start"]
     units = scout["units"]
-    answers = scout.get("answers", True)
+    own = scout.get("answers", "own") == "own"
     lines = [f"# 🔭 {title} - Scout Report", "",
              f"**Mission:** {mission.name} ({campaign})"]
     if opponent:
@@ -573,7 +620,7 @@ def note_markdown(title, mission, scout, picture, made, campaign="udr's China Ch
             top = max(g_def, key=lambda i: i.ground)
             far = outrangers(units, top.ground)
             lines.append("")
-            if not answers:
+            if not own:
                 lines.append(f"**Longest reach:** {top.name}, {_range(top.ground)} (stay outside it, or shoot from "
                              "farther)")
             elif far:
@@ -627,19 +674,28 @@ def note_markdown(title, mission, scout, picture, made, campaign="udr's China Ch
 
     # answers
     if scout["counters"]:
-        lines += ["---", "", "## 🛠️ Your Answers", "",
-                  "| Enemy | Its range (ground / air) | Your best vs it (damage per second) |", "|---|---|---|"]
-        for tpl in scout["top_kinds"]:
-            i = cat.get(tpl)
-            best = ", ".join(f"{n} {v}/s" for n, v in scout["counters"].get(tpl, []))
-            lines.append(f"| {_md(i.name)} | {range_text(i) or '—'} | {_md(best) or '—'} |")
-        far = units[:4]
+        lines += ["---", "", "## 🛠️ Your Answers", ""] + _answers_table(scout["top_kinds"], scout["counters"], cat)
         lines += ["", "*Your best* is the Unit Lookup page's list: most damage per second against its armor; aircraft "
                   "are left out against something that shoots aircraft. It uses everything the Tank General builds, "
                   "and the mission may not let you build all of it."]
-        if far:
-            lines.append("**Your longest ground reach:** " + ", ".join(f"{n} ({_range(r)})" for n, r in far) + ".")
+        if units:
+            lines.append(f"**Your longest ground reach:** {_reach_text(units)}.")
         lines.append("")
+    if scout.get("by_general"):
+        lines += ["---", "", "## 🛠️ Your Answers (pick your general)", "",
+                  "Click your general to open its box. *Your best* is the Unit Lookup page's list: most damage per "
+                  "second against its armor; aircraft are left out against something that shoots aircraft. Each box "
+                  "counts everything that general builds.", ""]
+        for ga in scout["by_general"]:
+            box = [f"[!tip]- {ga.label}"] + _answers_table(scout["top_kinds"], ga.counters, cat) + [""]
+            if ga.units:
+                box.append(f"**Longest ground reach:** {_reach_text(ga.units)}.")
+            if reach:
+                base = f"the base's longest-reach defense ({reach.name}, {_range(reach.ground)})"
+                far = outrangers(ga.units, reach.ground)
+                box.append(f"**Shoots farther than {base}:** {_reach_text(far)}." if far
+                           else f"**Nothing of this general's outranges {base}.**")
+            lines += [f"> {b}" if b else ">" for b in box] + [""]
 
     # spots, map.ini
     if scout["spots"]:

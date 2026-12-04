@@ -269,6 +269,21 @@ class Script(unittest.TestCase):
                          {"GLATankScorpion": ["MaxHealth"]})
         self.assertEqual(sr.map_ini_changes("", {"X"}), {})
 
+    def test_map_ini_changes_stop_at_a_nameless_block_list_module_changes_and_keep_the_given_order(self):
+        # China12's map.ini: the Strategy Center only loses a module, then come the map's water and snow blocks,
+        # which have no name; the same field twice is named once
+        text = ("Object AmericaStrategyCenter\n  RemoveModule SpyTag_1 ; spy vision\nEnd\n\n"
+                "WaterTransparency\n  TransparentWaterDepth = 3\nEnd\n"
+                "Weather\n  SnowEnabled = Yes\nEnd\n"
+                "Object AmericaParticleCannonUplink\n  ShroudRevealToAllRange = 300\n"
+                "  ReplaceModule ModuleTag_31\n    Behavior = X ModuleTag_31_Override\n  End\n"
+                "  CommandSet = A\n  CommandSet = B\nEnd\n")
+        got = sr.map_ini_changes(text, ["AmericaParticleCannonUplink", "AmericaStrategyCenter"])
+        self.assertEqual(list(got.items()),
+                         [("AmericaParticleCannonUplink",
+                           ["ShroudRevealToAllRange", "ReplaceModule ModuleTag_31", "Behavior", "CommandSet"]),
+                          ("AmericaStrategyCenter", ["RemoveModule SpyTag_1"])])
+
 
 class Note(unittest.TestCase):
     def test_note_has_the_vault_style_and_the_sections(self):
@@ -298,7 +313,7 @@ class Note(unittest.TestCase):
         groups, loose = sr.enemy_groups(m, cat, (100, 100))
         scout = {"catalog": cat, "start": (100, 100, False), "groups": groups, "loose": loose, "traps": [],
                  "spawns": [], "routes": [], "spots": [], "removed": [], "ini_changes": {}, "units": [],
-                 "counters": {}, "top_kinds": [], "answers": False}
+                 "counters": {}, "top_kinds": [], "answers": "every", "by_general": []}
         text = sr.note_markdown("GC Test", m, scout, "GC Test scout map.png", "December 4, 2026",
                                 campaign="Shockwave Chaos v49 Generals Challenge",
                                 opponent="Dr. Test (Toxin General)")
@@ -307,6 +322,39 @@ class Note(unittest.TestCase):
         self.assertIn("**Longest reach:** Stinger Site, 225 (stay outside it, or shoot from farther)", text)
         for gone in ("Nothing of yours", "Shoots farther", "## 🛠️ Your Answers"):
             self.assertNotIn(gone, text)
+
+    def test_every_general_gets_a_folded_box_of_answers(self):
+        # Generals Challenge: the player picks any general, so each one gets its own box, closed until clicked
+        cat = FakeCatalog({"site": info("Stinger Site", "defense", 225, 400, hp=1000)})
+        m = FakeMission([thing("site", 500, 900), thing("site", 520, 900), thing("site", 540, 900)])
+        groups, loose = sr.enemy_groups(m, cat, (100, 100))
+        tank = sr.GeneralAnswers("China Matryoshka-Tank (Tank)", [("Sharpshooter", 400.0), ("Object 279", 290.0)],
+                                 {"site": [("Emperor Overlord", 93), ("Dragon Tank", 75)]})
+        usa = sr.GeneralAnswers("USA Humvee (USA)", [("Humvee", 150.0)], {"site": []})
+        scout = {"catalog": cat, "start": (100, 100, False), "groups": groups, "loose": loose, "traps": [],
+                 "spawns": [], "routes": [], "spots": [], "removed": [], "ini_changes": {}, "units": [],
+                 "counters": {}, "top_kinds": ["site"], "answers": "every", "by_general": [tank, usa]}
+        text = sr.note_markdown("GC Test", m, scout, "p.png", "December 4, 2026")
+        self.assertIn("## 🛠️ Your Answers (pick your general)", text)
+        self.assertIn("**Longest reach:** Stinger Site, 225", text)          # groups stay general-free
+        box = text[text.index("> [!tip]- China Matryoshka-Tank (Tank)"):]
+        box = box[:box.index("\n\n")]                                         # one box ends at the first blank line
+        for part in ("> | Enemy | Its range (ground / air) | Your best vs it (damage per second) |",
+                     "> | Stinger Site | 225 / 400 | Emperor Overlord 93/s, Dragon Tank 75/s |",
+                     "> **Longest ground reach:** Sharpshooter (400), Object 279 (290).",
+                     "> **Shoots farther than the base's longest-reach defense (Stinger Site, 225):** "
+                     "Sharpshooter (400), Object 279 (290)"):
+            self.assertIn(part, box)
+        self.assertNotIn("Humvee", box)
+        self.assertIn("> [!tip]- USA Humvee (USA)", text)
+        self.assertIn("> | Stinger Site | 225 / 400 | — |", text)
+        self.assertIn("> **Nothing of this general's outranges the base's longest-reach defense (Stinger Site, "
+                      "225).**", text)
+        self.assertLess(text.index("China Matryoshka-Tank"), text.index("USA Humvee"))   # the given order
+
+    def test_answers_must_be_own_or_every(self):
+        with self.assertRaises(ValueError):
+            sr.build_scout(None, None, answers=False)
 
 
 @functools.lru_cache(maxsize=None)
@@ -397,18 +445,25 @@ class RealChallenge(unittest.TestCase):
         self.assertIn("TurretsA1", m.enemies)
         self.assertIn("TurretsD2", m.enemies)
 
-    def test_thrax_starts_you_at_player_1_start_and_gives_no_answers(self):
+    def test_thrax_starts_you_at_player_1_start_and_answers_for_every_general(self):
         cat, _m = _real() if HAVE_REAL else (None, None)
         job = _challenge("GC_ChemGeneral")
-        self.assertEqual((job.title, job.opponent), ("GC Thrax", "Dr. Thrax (Toxin General)"))
+        self.assertEqual((job.title, job.opponent, job.answers), ("GC Thrax", "Dr. Thrax (Toxin General)", "every"))
         self.assertTrue(job.ini)                      # map.ini comes out of the archive too
         if cat is None:
             return
-        scout = sr.build_scout(cat, job.mission, job.ini, answers=False)
+        from tools import unit_lookup as ul
+        scout = sr.build_scout(cat, job.mission, job.ini, answers=job.answers)
         self.assertEqual(sr.cell(scout["start"][0], scout["start"][1], job.mission.size), "B8")
         self.assertFalse(scout["start"][2])
-        self.assertEqual((scout["units"], scout["counters"], scout["answers"]), ([], {}, False))
+        self.assertEqual((scout["units"], scout["counters"]), ([], {}))
         self.assertTrue(scout["groups"])
+        self.assertEqual([a.label for a in scout["by_general"]], [g.label for g in ul.generals(cat.chaos)])
+        self.assertEqual(len(scout["by_general"]), 15)
+        tank = next(a for a in scout["by_general"] if a.label == "China Matryoshka-Tank (Tank)")
+        self.assertEqual(tank.units[0], ("Sharpshooter", 400.0))
+        self.assertEqual(set(tank.counters), set(scout["top_kinds"]))
+        self.assertTrue(all(tank.counters[t] for t in scout["top_kinds"]))
 
     def test_every_hand_note_area_is_on_its_map(self):
         # a renamed trigger area would silently drop off the picture; China maps are checked when installed

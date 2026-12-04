@@ -51,7 +51,8 @@ CHALLENGE = (("GC_ChemGeneral", "GC Thrax", "Dr. Thrax (Toxin General)"),
              ("GC_AirGeneral", "GC Granger", "General Granger (Air Force General)"),
              ("GC_ChinaBoss", "GC Leang", "General Leang (the final boss)"))
 
-# title: note and picture name; notes_key: scout_notes key; answers: show the player's units (China only)
+# title: note and picture name; notes_key: scout_notes key; answers: "own" (the mission's general, China) or "every"
+# (each playable general in its own folded box, Generals Challenge)
 Job = collections.namedtuple("Job", "title mission ini preview notes_key campaign opponent answers")
 
 
@@ -89,7 +90,7 @@ def china_job(maps_dir, name):
         mission = Mission(name, f.read())
     ini_path = _find(folder, "map.ini")
     ini = open(ini_path, encoding="latin-1").read() if ini_path else ""
-    return Job(short(name), mission, ini, _find(folder, name + ".tga"), short(name), CHINA_CAMPAIGN, "", True)
+    return Job(short(name), mission, ini, _find(folder, name + ".tga"), short(name), CHINA_CAMPAIGN, "", "own")
 
 
 def challenge_job(gib, folder):
@@ -101,7 +102,7 @@ def challenge_job(gib, folder):
         ini = bigfile.read_file(gib, f"maps\\{folder}\\map.ini").decode("latin-1")
     except KeyError:
         ini = ""
-    return Job(title, Mission(folder, raw), ini, None, folder, CHALLENGE_CAMPAIGN, who, False)
+    return Job(title, Mission(folder, raw), ini, None, folder, CHALLENGE_CAMPAIGN, who, "every")
 
 
 def made_date(today=None):
