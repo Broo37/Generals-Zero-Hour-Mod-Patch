@@ -364,7 +364,9 @@ Chaos Private Tweaks or Ctrl Bar Pro.
   Final review: the boxes' `LabelSmall` header template (Chaos: Comic Sans MS 8) would have won over our font, so the
   box file now drops it and names size 14; the user re-picked size 7 against the real Comic Sans ("7"). 580 tests
   pass. Installed 2026-12-04 ("Install now"): both archives into `Chaos Cameo Names Tactical\1\` (hashes checked),
-  the font for the user (a new process finds "CCN Tip Mono" by name); Tactical is the look on. Check 36 pending.
+  the font for the user (a new process finds "CCN Tip Mono" by name); Tactical is the look on. Check 36 passed
+  2026-12-05 ("tooltip with symbol is a success"): GenLauncher links the second archive from the add-on folder and
+  the game finds the per-user font.
 
 - 2026-12-03, weapon buttons: "go next round bro, weapon buttons"; upgrades "can you add changed like 35 -> 53 with
   mini arrow like my exampel?" -> "» with spaces"; odd weapons "Range only". 135 of the 212 weapon switch / fire
