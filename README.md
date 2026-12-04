@@ -1,8 +1,10 @@
-# Shockwave Chaos Mod Patch
+# Generals Zero Hour Mod Patch
 
-Fan-made add-ons for **[C&C: Shockwave Chaos](https://www.moddb.com/mods/cc-shockwave-chaos)**, the enhancement of
-**[C&C: Shockwave](https://www.moddb.com/mods/cc-shockwave)** for Command & Conquer Generals: Zero Hour. Each add-on
-is a small `.gib` archive that GenLauncher loads next to Chaos; Chaos's own files are never changed.
+Fan-made add-ons for two Command & Conquer Generals: Zero Hour mods:
+**[C&C: Shockwave Chaos](https://www.moddb.com/mods/cc-shockwave-chaos)**, the enhancement of
+**[C&C: Shockwave](https://www.moddb.com/mods/cc-shockwave)**, and **[Contra](https://www.moddb.com/mods/contra)**
+(see [Contra add-ons](#contra-add-ons)). Each add-on is a small `.gib` archive that GenLauncher loads next to its mod;
+the mod's own files are never changed. (This repository was called "Shockwave Chaos Mod Patch" until Contra joined.)
 
 ![Button names in the three looks](previews/cameo-names-tactical-final.png)
 
