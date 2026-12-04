@@ -1,12 +1,14 @@
-"""Cameo Names Tactical's tooltip font (docs/superpowers/specs/2026-12-03-tactical-tip-font-design.md).
+"""Cameo Names Tactical's tooltip fonts (docs/superpowers/specs/2026-12-03-tactical-tip-font-design.md; Contra's:
+docs/superpowers/specs/2026-12-04-contra-tip-font-design.md).
 
 Generals.str is read one byte per character (GameText.cpp translateCopy), so a tooltip can only name the 256 Latin-1
-characters. "CCN Tip Mono" is a cut-down, renamed copy of Comic Shanns Mono Nerd Font Propo (MIT, fonts/) in which
-11 Latin-1 characters Chaos's text never uses draw icons: the Tactical look writes them before our own words
-(iconize, mark_icons) and names the font in its copy of the tooltip box (popup_wnd). The engine asks Windows for the
-font by name and draws one character at a time (render2dsentence.cpp), so the font is installed for the user.
-fontTools is imported only where the font is built, so the Modern and Classic looks and the Unit Lookup page (which
-import tools.cameo_names) build without it.
+characters. Each font is a cut-down, renamed copy of a Nerd Font in which 11 Latin-1 characters the mod's text never
+uses draw icons: the Tactical look writes them before our own words (iconize, mark_icons) and names the font in its
+copy of the tooltip box (popup_wnd). Chaos's is "CCN Tip Mono", from Comic Shanns Mono Nerd Font Propo (MIT, fonts/);
+Contra's is "CCN Tip Code", from Google Sans Code Nerd Font Propo (SIL OFL, fonts/), the same icons on the same
+characters. The engine asks Windows for the font by name and draws one character at a time (render2dsentence.cpp), so
+the font is installed for the user. fontTools is imported only where a font is built, so the Modern and Classic looks
+and the Unit Lookup page (which import tools.cameo_names) build without it.
 """
 import io
 import os
@@ -20,6 +22,12 @@ SIZE = 7          # the user's pick (2026-12-03), re-confirmed against today's C
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "ComicShannsMonoNerdFontPropo-Regular.otf")
 ARCHIVE = "!!!!!!ChaosTipFont.gib"   # six "!" sort before Ctrl Bar Pro's "!!!!!ControlBarPro SHW": its copy loses
 FONT_FILE = "CCNTipMono.otf"
+# Contra's Tactical look (2026-12-04): the user's "google sans nerd font"; TrueType, has every Latin-1 character
+CODE_FAMILY = "CCN Tip Code"
+CODE_POSTSCRIPT = "CCNTipCode-Regular"
+CODE_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts",
+                           "GoogleSansCodeNerdFontPropo-Regular.ttf")
+CODE_FILE = "CCNTipCode.ttf"
 WND_NAME = "Window\\ControlBarPopupDescription.wnd"
 SCREEN_W = 2560              # the user's screen (Options.ini Resolution = 2560 1600)
 BOX_PX = 512 * SCREEN_W // 1920      # Ctrl Bar Pro's tooltip box, 512 wide at 1920x1080: 682 px
@@ -77,29 +85,32 @@ def check_unused(text):
         raise ValueError("icon characters already in Chaos's text: " + " ".join(found))
 
 
-def popup_wnd(text):
+def popup_wnd(text, family=FAMILY):
     """The tooltip box (ControlBarPopupDescription.wnd text) with its three text boxes (name, cost, description)
-    drawing our font: each names Arial 8 and the LabelSmall header template, and at END the engine takes the
-    template's font over FONT (GameWindowManagerScript.cpp; Chaos's LabelSmall is Comic Sans MS 8), so each box
-    gets FONT = our font at POINT and HEADERTEMPLATE = "[NONE]". Every other byte unchanged. ValueError unless
-    exactly three boxes have that pair and no other line names Arial 8 or LabelSmall."""
+    drawing our font `family`: each names Arial 8 and the LabelSmall header template, and at END the engine takes the
+    template's font over FONT (GameWindowManagerScript.cpp; Chaos's LabelSmall is Comic Sans MS 8, Contra's
+    GenArial 8), so each box gets FONT = our font at POINT and HEADERTEMPLATE = "[NONE]". Every other byte unchanged.
+    ValueError unless exactly three boxes have that pair and no other line names Arial 8 or LabelSmall."""
     counts = (len(_BOX.findall(text)), text.count(_ARIAL), text.count(_LABEL))
     if counts != (3, 3, 3):
         raise ValueError("expected 3 text boxes with Arial 8 + LabelSmall in the tooltip box, found "
                          "%d (Arial 8 lines %d, LabelSmall lines %d)" % counts)
-    ours = f'FONT = NAME: "{FAMILY}", SIZE: {POINT}, BOLD: 0;'
+    ours = f'FONT = NAME: "{family}", SIZE: {POINT}, BOLD: 0;'
     return _BOX.sub(lambda m: ours + m.group(1) + 'HEADERTEMPLATE = "[NONE]";', text)
 
 
-def build_font(src=SOURCE):
-    """The .otf bytes of CCN Tip Mono: src cut down to ASCII, its Latin-1 and the glyphs ICONS and EXTRA draw, each
-    of those characters mapped to its glyph, every family / full / unique / PostScript name renamed (the MIT
-    copyright and license records kept)."""
+def build_font(src=SOURCE, family=FAMILY, postscript=POSTSCRIPT, extra=EXTRA,
+               origin="Comic Shanns Mono Nerd Font Propo"):
+    """The font file bytes of `family` (default CCN Tip Mono, .otf; Contra's CCN Tip Code from CODE_SOURCE, .ttf):
+    src cut down to ASCII, its Latin-1 and the glyphs ICONS and `extra` ({Latin-1 character: code point} for
+    characters the source lacks) draw, each of those characters mapped to its glyph, every family / full / unique /
+    PostScript / typographic family name renamed (`origin` named in the unique name; the copyright and license records
+    kept)."""
     from fontTools import subset
     from fontTools.ttLib import TTFont
     font = TTFont(src)
     best = font.getBestCmap()
-    drawn = {ord(ch): cp for ch, cp in list(ICONS.values()) + list(EXTRA.items())}
+    drawn = {ord(ch): cp for ch, cp in list(ICONS.values()) + list(extra.items())}
     missing = [hex(cp) for cp in drawn.values() if cp not in best]
     if missing:
         raise ValueError(f"source font lacks {missing}")
@@ -110,7 +121,9 @@ def build_font(src=SOURCE):
     opts.name_legacy = True
     opts.layout_features = []
     opts.notdef_outline = True
-    opts.drop_tables = list(opts.drop_tables) + ["PfEd"]
+    # PfEd: FontForge's notes; BASE: Google Sans Code NF's is cut short (fontTools cannot read it) and GDI never
+    # reads baselines from it (Comic Shanns has none)
+    opts.drop_tables = list(opts.drop_tables) + ["PfEd", "BASE"]
     sub = subset.Subsetter(opts)
     sub.populate(unicodes=keep + sorted(set(drawn.values())))
     sub.subset(font)
@@ -119,15 +132,15 @@ def build_font(src=SOURCE):
         if table.isUnicode():
             for c, cp in drawn.items():
                 table.cmap[c] = glyph[cp]
-    names = {1: FAMILY, 3: f"{FAMILY}: Cameo Names tooltips, from Comic Shanns Mono Nerd Font Propo", 4: FAMILY,
-             6: POSTSCRIPT, 16: FAMILY}
+    names = {1: family, 3: f"{family}: Cameo Names tooltips, from {origin}", 4: family, 6: postscript, 16: family}
     for rec in font["name"].names:
         if rec.nameID in names:
             rec.string = names[rec.nameID]
-    cff = font["CFF "].cff
-    cff.fontNames = [POSTSCRIPT]
-    top = cff.topDictIndex[0]
-    top.FullName = top.FamilyName = FAMILY
+    if "CFF " in font:        # PostScript outlines (Comic Shanns) carry their names again; TrueType has none
+        cff = font["CFF "].cff
+        cff.fontNames = [postscript]
+        top = cff.topDictIndex[0]
+        top.FullName = top.FamilyName = family
     out = io.BytesIO()
     font.save(out)
     return out.getvalue()

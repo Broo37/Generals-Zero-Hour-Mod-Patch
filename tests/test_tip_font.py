@@ -59,6 +59,10 @@ class PopupTests(unittest.TestCase):
         ours = '    FONT = NAME: "CCN Tip Mono", SIZE: 14, BOLD: 0;\r\n    HEADERTEMPLATE = "[NONE]";\r\n'
         self.assertEqual(tf.popup_wnd(self.WND), self.WND.replace(self.BOX, ours))
 
+    def test_family(self):                # Contra's Tactical look names its own font (2026-12-04 contra tip font)
+        ours = '    FONT = NAME: "CCN Tip Code", SIZE: 14, BOLD: 0;\r\n    HEADERTEMPLATE = "[NONE]";\r\n'
+        self.assertEqual(tf.popup_wnd(self.WND, family=tf.CODE_FAMILY), self.WND.replace(self.BOX, ours))
+
     def test_point(self):                 # GlobalLanguage::adjustFontSize(7) at 2560 wide: 2x cap
         self.assertEqual((tf.POINT, tf.EM_PX), (14, 19))
 
@@ -118,6 +122,57 @@ class FontTests(unittest.TestCase):
     def test_text_px(self):               # GDI widths at size 7 measured in the spike: 'a' 10-11 px, heart 18
         self.assertIn(tf.text_px(self.font, "a"), (10, 11))
         self.assertIn(tf.text_px(self.font, "\xac"), (17, 18, 19))
+
+
+class CodeFontTests(unittest.TestCase):
+    """Contra's Tactical tooltip font (2026-12-04 contra tip font design): Google Sans Code NF Propo, TrueType."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = tf.build_font(tf.CODE_SOURCE, tf.CODE_FAMILY, tf.CODE_POSTSCRIPT, {},
+                                 "Google Sans Code Nerd Font Propo")
+        cls.font = TTFont(io.BytesIO(cls.data))
+        cls.src = TTFont(tf.CODE_SOURCE)
+
+    def test_code_names(self):            # Windows must find it by name at normal weight, or it draws a stand-in
+        n = self.font["name"]
+        for i in (1, 4, 16):
+            self.assertEqual({str(r) for r in n.names if r.nameID == i}, {"CCN Tip Code"}, i)
+        self.assertEqual({str(r) for r in n.names if r.nameID == 6}, {"CCNTipCode-Regular"})
+        self.assertEqual({str(r) for r in n.names if r.nameID == 2}, {"Regular"})
+        self.assertFalse([str(r) for r in n.names if r.nameID in (1, 3, 4, 6, 16) and "GoogleSans" in str(r)])
+        self.assertIn("Google Sans Code Project Authors", str(n.getName(0, 3, 1, 0x409)))   # OFL notice kept
+        self.assertIn("SIL Open Font License", str(n.getName(13, 3, 1, 0x409)))
+        self.assertEqual(self.font["OS/2"].usWeightClass, 400)
+        self.assertNotIn("CFF ", self.font)
+        self.assertIn("glyf", self.font)
+
+    @staticmethod
+    def _shape(font, glyph):
+        """Outline and advance width: the cut-down TrueType font stores no glyph names (post format 3), so fontTools
+        names its glyphs after a character on loading and names cannot be compared with the source's."""
+        coords, ends, _flags = font["glyf"][glyph].getCoordinates(font["glyf"])
+        return list(coords), list(ends), font["hmtx"][glyph][0]
+
+    def test_code_slots(self):            # each icon character draws its icon; · and × keep the font's own
+        got, src = self.font.getBestCmap(), self.src.getBestCmap()
+        for ch, cp in tf.ICONS.values():
+            self.assertEqual(self._shape(self.font, got[ord(ch)]), self._shape(self.src, src[cp]), hex(ord(ch)))
+        for c in list(range(0x20, 0x7F)) + [0xB7, 0xD7]:
+            self.assertEqual(self._shape(self.font, got[c]), self._shape(self.src, src[c]), hex(c))
+        self.assertNotEqual(self._shape(self.font, got[0xA4]), self._shape(self.src, src[0xA4]))   # not the ¤ sign
+
+    def test_code_small(self):
+        self.assertLess(len(self.data), 200_000)
+
+    def test_code_text_px(self):          # 'a' 0.60 em, the heart 0.923 em, at 19 px
+        self.assertEqual(tf.text_px(self.font, "a"), 11)
+        self.assertEqual(tf.text_px(self.font, "\xac"), 18)
+
+    def test_code_distinct_from_chaos(self):    # both fonts installed for the user at once
+        self.assertNotEqual(tf.CODE_FAMILY, tf.FAMILY)
+        self.assertNotEqual(tf.CODE_POSTSCRIPT, tf.POSTSCRIPT)
+        self.assertNotEqual(tf.CODE_FILE, tf.FONT_FILE)
 
 
 if __name__ == "__main__":
