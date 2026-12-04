@@ -59,10 +59,11 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 - **Contra patches:** a new Contra version needs a rebuild, because the add-on carries copies of Contra files and an
   old copy hides Contra's changes. The tests in `tests/test_contra.py` stop when Contra changes something they rely
   on.
-- **Output** of the 2026-12-03 build:
+- **Output** of the 2026-12-04 build (after catching up with main: weapon switch / fire buttons now get their
+  weapon's line too):
   - 1,469 buttons -> 969 named pictures on 20 sheets, 290 with a badge;
   - 961 Contra pictures named in place, 128 shared pictures left as drawn;
-  - 964 tooltips with numbers, times or corrected lines;
+  - 1,009 tooltips with numbers, times or corrected lines (964 before the weapon buttons);
   - 22 Contra lines corrected;
   - 92 AI-only or script buttons skipped (no name or no picture).
 
@@ -101,4 +102,8 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 
 ## Results
 
-- 2026-12-03: built; not installed yet. In-game checks pending.
+- 2026-12-03: built and installed (all three looks, off in GenLauncher). The user turned Tactical on: "i choose
+  cameo tactical and its really good".
+- 2026-12-04: caught up with main (weapon-button lines, Chaos's Tactical tooltip font code); 677 tests pass and
+  Chaos's looks are byte-identical to main's. This build is not installed yet: Tactical's text now carries the
+  tooltip icons' characters, which need Contra's own tooltip font (next round) to draw as icons.

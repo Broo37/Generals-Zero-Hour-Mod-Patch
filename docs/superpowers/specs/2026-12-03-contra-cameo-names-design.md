@@ -279,4 +279,11 @@ leaks into another button.
   - 92 AI-only or script buttons skipped (no name or picture).
 - **Tests.** 536 pass, 35 of them new in `tests/test_contra.py`, `tests/test_cameo_names.py` and
   `tests/test_tooltip_marks.py`.
-- **Not yet:** the weapon-button lines (waiting for that round on main), installing, and the in-game checks.
+- **Caught up with main (2026-12-04, rebased onto `a0eebf5`).** Main had the weapon-button round and Chaos's Tactical
+  tooltip font. `button_lines` keeps both: weapon lines first, then build and select-all buttons through
+  `unit_object`. `tooltip_texts` runs `adjust_tip` before the icons go on our lines. Chaos's three looks and
+  `!!!!!!ChaosTipFont.gib` are byte-identical to main's (A150079B / 5EA65E93 / 3EDD4800 / 5CD4483F). Contra: 1,009
+  tooltip texts (45 weapon buttons more); Modern and Classic 64,619,698 bytes (4B9CD991, 670D632A), Tactical
+  64,626,236 (F3599104): its text carries the tooltip icons' characters, drawn by
+  `docs/superpowers/specs/2026-12-04-contra-tip-font-design.md`. 677 tests pass.
+- **Not yet:** reinstalling this build (with the tooltip font round) and the in-game checks.
