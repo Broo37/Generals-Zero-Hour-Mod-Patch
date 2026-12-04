@@ -324,12 +324,13 @@ def execution_order(scripts):
     return out
 
 
-BuildEntry = collections.namedtuple("BuildEntry", "side name template x y")
+BuildEntry = collections.namedtuple("BuildEntry", "side name template x y built", defaults=(True,))
 Placed = collections.namedtuple("Placed", "template name team x y")
 
 
 def build_lists(buf):
-    """Every side's AI build list entry: (side, script name the building gets, template, x, y)."""
+    """Every side's AI build list entry: (side, script name the building gets, template, x, y, built), where built
+    says the game puts it up at the start ("initially built"); the rest the AI builds later."""
     m = MapFile(buf)
     out = []
     for cname, ver, ds, _de in m.chunks(m.body, len(buf)):
@@ -341,11 +342,12 @@ def build_lists(buf):
             for _ in range(r.i32()):
                 name, template = r.astr(), r.astr()
                 x, y = struct.unpack_from("<ff", buf, r.p)
+                built = bool(buf[r.p + 16])
                 r.p += 16 + 1 + 4  # position, angle, initially built, rebuilds
                 if ver >= 3:
                     r.astr()
                     r.p += 4 + 3
-                out.append(BuildEntry(side, name, template, x, y))
+                out.append(BuildEntry(side, name, template, x, y, built))
     return out
 
 
