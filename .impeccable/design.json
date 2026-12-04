@@ -360,8 +360,8 @@
         "section": "colors"
       },
       {
-        "name": "The Flag, Not Colour Rule",
-        "body": "Sides are marked by their flag, never by colouring text or surfaces: the US and China flag emoji, a drawn green flag for the GLA (no emoji has one; the phone's own general list shows a green square). Asked for by the user 2026-12-04.",
+        "name": "The Badge, Not Colour Rule",
+        "body": "Generals and sides are marked by the game's own lobby badges (Chaos's SideIconImage, 24x22: blue USA, orange China, green GLA, with the general's symbol), never by colouring text or surfaces: a general's badge before its name (picker, result rows, kill band, Fielded by), the side's badge in a card's side pill. No flag emoji (letters on Windows); the phone's own general list is grouped under USA, China and GLA. Asked for by the user 2026-12-04 (flags first, then the game's logos).",
         "section": "colors"
       },
       {

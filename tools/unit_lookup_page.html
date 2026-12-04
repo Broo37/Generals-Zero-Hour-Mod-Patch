@@ -24,11 +24,10 @@
   :focus-visible { outline: 2px solid var(--kill); outline-offset: 2px; }
   .num { font-family: var(--num); font-weight: 700; }
   .i { width: 16px; height: 16px; flex: none; }
-  .e, .flag { font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; font-weight: 400;
-              font-style: normal; line-height: 1; }
-  .e { margin-right: .3em; font-size: 1.1em; }
-  .flag { display: inline-flex; align-items: center; flex: none; font-size: 1.15em; }
-  .flag .i { width: 1.3em; height: 1em; }
+  .e { font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; font-weight: 400;
+       font-style: normal; line-height: 1; margin-right: .3em; font-size: 1.1em; }
+  /* generals and sides carry the game's own lobby badges (flag emoji show as letters on Windows), sized by the text */
+  .badge { height: 1.25em; width: auto; flex: none; border-radius: 2px; }
   [hidden] { display: none !important; }
 
   header { position: sticky; top: 0; z-index: 1; background: var(--ground); padding: 10px 12px 10px; }
@@ -69,7 +68,7 @@
   .row-alias { color: var(--khaki); }
   .row-by { color: var(--khaki); font-size: 14px; text-align: right; max-width: 9.5em; }
   .who { white-space: nowrap; }
-  .who .flag { margin-right: 4px; vertical-align: -1px; }
+  .who .badge { margin-right: 5px; vertical-align: -.28em; }
 
   .back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px 0 2px;
           background: none; border: 0; color: var(--khaki); cursor: pointer; }
@@ -206,9 +205,6 @@
   <svg class="i" data-i="Building" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
     stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 14.5V7L8 2.5 13.5 7v7.5M1.5 14.5h13
     M6.5 14.5v-4h3v4"/></svg>
-  <svg class="i" data-i="gla" viewBox="0 0 20 15" aria-hidden="true"><path d="M1.5 2.5C4.5.8 7.2.8 10 2.2s5.5 1.4 8.5-.3
-    v10c-3 1.7-5.7 1.7-8.5.3S4.5 10.8 1.5 12.5z" fill="#3f9a3a" stroke="#27672a" stroke-width="1"
-    stroke-linejoin="round"/></svg>
   <svg class="i" data-i="from" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
     stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 14.5h13M2.5 14.5V8l4 2.5V8l4 2.5
     V3.5h3v11"/></svg>
@@ -220,11 +216,10 @@
   var D = JSON.parse(document.getElementById("data").textContent);
   var KEY = "unitLookup.general", LIMIT = 50;
   var TOP = { HP: "HP", Speed: "Speed", Power: "Power", Build: "Build time" };
-  // a small picture before each label so it is found without reading; flags for the sides (GLA's is drawn: no emoji
-  // has a green flag, so the phone's own general list, which shows text only, uses the green square)
+  // a small picture before each label so it is found without reading (generals and sides get badges: see badge())
   var EMOJI = { "HP": "❤️", "HP each": "❤️", "Speed": "💨", "Power": "⚡", "Build time": "⏱️", "Range": "📏",
                 "Damage": "💥", "Per second": "⏩" };
-  var FLAGS = { USA: "🇺🇸", China: "🇨🇳" }, LIST_FLAGS = { USA: "🇺🇸", China: "🇨🇳", GLA: "🟩" };
+  var SIDES = ["USA", "China", "GLA"];
   var me = document.getElementById("me"), find = document.getElementById("find"), clear = document.getElementById("clear");
   var meNow = document.getElementById("me-now");
   var listEl = document.getElementById("list"), cardEl = document.getElementById("card");
@@ -270,15 +265,13 @@
     node.insertBefore(e, node.firstChild);
     return node;
   }
-  function flag(faction) {
-    var f = el("span", "flag", FLAGS[faction] || null);
-    f.setAttribute("aria-hidden", "true");
-    if (!FLAGS[faction]) { f.appendChild(icon("gla")); }
-    return f;
+  function badge(parent, i) {                   // the game's own lobby badge, a general's or a side's (none if Chaos has
+    if (i !== null && i !== undefined) { parent.appendChild(picture(i, "badge")); }   // none); not flag emoji, which
+    return parent;                              // Windows shows as the letters "US", "CN"
   }
-  function whoTag(g) {                          // a general: flag and short name, kept on one line
+  function whoTag(g) {                          // a general: badge and short name, kept on one line
     var w = el("span", "who");
-    w.appendChild(flag(D.generals[g].faction));
+    badge(w, D.generals[g].badge);
     w.appendChild(document.createTextNode(D.generals[g].short));
     return w;
   }
@@ -306,15 +299,21 @@
   function card() { var u = params().u; return u && Object.prototype.hasOwnProperty.call(byId, u) ? byId[u] : -1; }
   function open(i) { fromList = true; location.hash = hashFor(me.value, D.cards[i].id); }
 
-  D.generals.forEach(function (g) {
-    var o = el("option", null, (LIST_FLAGS[g.faction] ? LIST_FLAGS[g.faction] + " " : "") + g.label);
-    o.value = g.side;
-    me.appendChild(o);
+  SIDES.forEach(function (side) {               // the phone's own list shows text only: grouped under the side's name
+    var group = el("optgroup");
+    group.label = side;
+    D.generals.forEach(function (g) {
+      if (g.faction !== side) { return; }
+      var o = el("option", null, g.label);
+      o.value = g.side;
+      group.appendChild(o);
+    });
+    if (group.children.length) { me.appendChild(group); }
   });
-  function showMe() {                           // the picked general over the picker, with its drawn flag
+  function showMe() {                           // the picked general over the picker, with its badge
     var g = general();
     meNow.textContent = "";
-    if (g >= 0) { meNow.appendChild(flag(D.generals[g].faction)); }
+    if (g >= 0) { badge(meNow, D.generals[g].badge); }
     meNow.appendChild(el("span", null, g >= 0 ? D.generals[g].label : "Pick your general"));
   }
   // your last pick (saved data) first; the address (a home-screen icon made after picking) when saved data is blocked
@@ -398,7 +397,7 @@
     band.appendChild(withE(el("h2", null, "Kill it with"), "⚔️"));
     if (g >= 0) {
       var as = el("span", "band-by", "as");
-      as.appendChild(flag(D.generals[g].faction));
+      badge(as, D.generals[g].badge);
       as.appendChild(document.createTextNode(D.generals[g].short));
       band.appendChild(as);
     }
@@ -514,11 +513,11 @@
     var unit = el("div", "unit"), id = el("div", "id"), who = el("div");
     id.appendChild(picture(c.pic, "id-pic"));
     who.appendChild(el("h1", "name", c.name));
-    // pills: filled ones for what it is (its side with the flag, its kind), an outlined factory one per building
+    // pills: filled ones for what it is (its side with the side's badge, its kind), an outlined factory one per building
     var tags = el("div", "tags");
     unique(c.by.map(function (b) { return D.generals[b[0]].faction; })).forEach(function (side) {
       var p = el("span", "pill is");
-      p.appendChild(flag(side));
+      badge(p, (D.sides || {})[side]);
       p.appendChild(el("span", null, side));
       tags.appendChild(p);
     });

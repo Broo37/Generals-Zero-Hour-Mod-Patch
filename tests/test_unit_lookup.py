@@ -357,6 +357,11 @@ class PageTests(unittest.TestCase):
         self.assertEqual(font[:4], b"wOFF")
         self.assertLess(len(font), 60_000)          # not the 400 KB TTF with its Devanagari
 
+    def test_no_flag_emoji(self):              # Windows shows flag emoji as "US", "CN": sides carry the game's badges
+        html = ul.page_html({"generals": [], "lists": [], "cards": []})
+        self.assertIsNone(re.search("[\U0001F1E6-\U0001F1FF]", html))   # no flag emoji (regional indicator letters)
+        self.assertNotIn("\U0001F7E9", html)                             # nor the green square that stood in for GLA
+
 
 class BuildDataTests(unittest.TestCase):
     """The page's data from the walk fixture."""
@@ -421,6 +426,28 @@ class BuildDataTests(unittest.TestCase):
             head, b64 = uri.split(",", 1)
             self.assertEqual(head, "data:image/webp;base64")
             self.assertEqual(Image.open(io.BytesIO(base64.b64decode(b64))).size, (120, 96))
+
+    def test_general_badges(self):     # each general's lobby badge (its SideIconImage); a side's is its base general's
+        ini = (WALK_INI.replace("PlayerTemplate FactionChinaTankGeneral\n",
+                                "PlayerTemplate FactionChinaTankGeneral\n  SideIconImage = BadgeTank\n")
+               .replace("PlayerTemplate FactionGLA\n", "PlayerTemplate FactionGLA\n  SideIconImage = BadgeGLA\n")
+               + "MappedImage BadgeTank\n  Texture = BadgeTank.tga\nEnd\n"
+               + "MappedImage BadgeGLA\n  Texture = BadgeGLA.tga\nEnd\n")
+        data = ul.build_data(_fake(ini, WALK_STRINGS), tooltips={})
+        tank, gla = (g["badge"] for g in data["generals"])
+        self.assertNotEqual(tank, gla)
+        self.assertEqual(data["sides"], {"GLA": gla})            # the fixture has no base China general
+        for i in (tank, gla):
+            head, b64 = data["pics"][i].split(",", 1)
+            self.assertEqual(head, "data:image/webp;base64")
+            self.assertIn(b"VP8L", base64.b64decode(b64)[:40])    # lossless: a 24x22 badge blurs as lossy WebP
+
+    def test_general_without_badge(self):     # no SideIconImage, or no such picture: no badge, and the page shows none
+        self.assertEqual([g["badge"] for g in self.data["generals"]], [None, None])
+        self.assertEqual(self.data["sides"], {})
+        chaos = _fake(WALK_INI.replace("PlayerTemplate FactionGLA\n",
+                                       "PlayerTemplate FactionGLA\n  SideIconImage = NoSuchPicture\n"), WALK_STRINGS)
+        self.assertEqual([g["badge"] for g in ul.build_data(chaos, tooltips={})["generals"]], [None, None])
 
     def test_card_numbers_and_side_family(self):
         self.assertEqual(self.card("TankA")["stats"], {"top": [], "guns": [], "inside": ""})   # the fixture has none
@@ -488,6 +515,12 @@ class ChaosPageTests(unittest.TestCase):
     def test_every_card_has_its_picture(self):
         self.assertTrue(all(0 <= c["pic"] < len(self.data["pics"]) for c in self.data["cards"]))
         self.assertLess(len(self.data["pics"]), len(self.data["cards"]))     # shared pictures go in once
+
+    def test_every_general_has_its_badge(self):     # Chaos's lobby badges: each general its own, one per side
+        badges = [g["badge"] for g in self.data["generals"]]
+        self.assertNotIn(None, badges)
+        self.assertEqual(len(set(badges)), len(badges))           # the Laser General's is not the Air Force's
+        self.assertEqual(set(self.data["sides"]), {"USA", "China", "GLA"})
 
     def test_page_is_offline_and_small(self):
         self.assertNotRegex(self.html, r"(?i)(https?:)?//[a-z0-9.-]+\.[a-z]{2,}/")   # no external address

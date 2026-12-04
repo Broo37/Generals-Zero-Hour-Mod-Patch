@@ -27,4 +27,4 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 
 ## Open
 
-- Sides: no faction colors on text or surfaces; since 2026-12-04 (user's ask) each side is marked by its flag, the GLA's drawn green. Emoji before every label, also the user's ask; pill icons stay drawn SVG.
+- Sides: no faction colors on text or surfaces; since 2026-12-04 (user's ask: flags first, then the game's logos) each general carries its own lobby badge from Chaos and a card's side pill the side's badge. Emoji before every label, also the user's ask; pill icons stay drawn SVG.

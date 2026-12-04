@@ -194,7 +194,7 @@ A muted field-green stock with pale ink and khaki labels, punctured by one hot s
 ### Named Rules
 **The One Meaning Rule.** Each hue says one thing: orange is killing it (and where your finger is), land green is Ground, sky is Air, muted red is shrugs off, khaki is a label, ink is a value. A new element that needs colour takes one of these meanings or stays ink and khaki.
 
-**The Flag, Not Colour Rule.** Sides are marked by their flag, never by colouring text or surfaces: 🇺🇸 for the USA, 🇨🇳 for China, and for the GLA a drawn green flag (#3f9a3a, rimmed #27672a), since no emoji has one; the phone's own general list can only show text, so it uses 🟩 there. Flags stand before the side word or general name (the picker, side pills, result rows, the kill band's "as", Fielded by). The user asked for flags (2026-12-04); before that, sides carried no mark at all. Orange and the target hues still never mark a side.
+**The Badge, Not Colour Rule.** Generals and sides are marked by the game's own lobby badges, never by colouring text or surfaces. Each general's badge (Chaos's SideIconImage: a 24x22 tile, blue for the USA, orange for China, green for the GLA, with that general's symbol: a laser, a jet, a tank, a biohazard...) stands before its name in the picker, the result rows, the kill band's "as" and Fielded by; a card's side pill carries the side's badge (its base general's: the eagle, the star medal, the GLA emblem). The badges are the game's pictures, embedded losslessly, 1.25em tall with 2px corners; their colours stay inside the picture, and orange and the target hues still never mark a side. No flag emoji (Windows shows them as the letters "US", "CN"); the phone's own general list shows text only, so it is grouped under USA, China and GLA. The user asked for flags, then for the game's own logos (2026-12-04); before that, sides carried no mark.
 
 **The Emoji Label Rule.** Every label gets one emoji before it so it is found without reading: ⚔️ Kill it with, ✈️ Hit and run, 🏰 Your defenses, ❤️ HP, 💨 Speed, ⚡ Power, ⏱️ Build time, 📏 Range, 💥 Damage, ⏩ Per second, 👥 Inside, 🎯 Weak spot, 🛡️ Shrugs off, 💬 Chaos says, 🎖️ Fielded by, 🏷️ Build button, 🔒 Needs. The emoji is hidden from screen readers (the word says it) and set 1.1x the label size. Values, names and numbers never carry emoji. Emoji are the user's request (2026-12-04); the icons inside pills stay the drawn set.
 
@@ -204,7 +204,7 @@ A muted field-green stock with pale ink and khaki labels, punctured by one hot s
 
 **Display Font:** Rajdhani Bold (with Arial Narrow, sans-serif), embedded as an 11 KB Latin-subset WOFF (OFL)
 **Body Font:** the system sans (system-ui, -apple-system, Segoe UI, Roboto, sans-serif)
-**Emoji Font:** the phone's own colour emoji (Noto Color Emoji on Android, with Apple Color Emoji and Segoe UI Emoji as fallbacks), weight 400, for the label emoji and the flags only (see The Emoji Label Rule)
+**Emoji Font:** the phone's own colour emoji (Noto Color Emoji on Android, with Apple Color Emoji and Segoe UI Emoji as fallbacks), weight 400, for the label emoji only (see The Emoji Label Rule)
 
 **Character:** A squared, condensed technical face like stencilled spec plates for names and numbers, against the phone's own sans for everything that reads as words. The contrast of faces, not size alone, is what pulls the numbers out of the text.
 
@@ -249,11 +249,11 @@ The page's primary action, a form line on the card.
 - **Focus:** 2px orange outline, offset 0.
 
 ### General picker
-- **Style:** card panel, 44px tall, 4px corners; a khaki "Me" label, then the picked general's flag and name in ink, a khaki chevron at the right. The native select stays on top (its own text transparent) and the flag and name are drawn under it, so the GLA's drawn flag can show; the open list is the phone's own, with 🇺🇸 🇨🇳 🟩 before each name.
+- **Style:** card panel, 44px tall, 4px corners; a khaki "Me" label, then the picked general's badge and name in ink, a khaki chevron at the right. The native select stays on top (its own text transparent) and the flag and name are drawn under it, so the badge can show; the open list is the phone's own, text only, grouped under USA, China and GLA.
 - **Focus:** 2px orange outline drawn inside (offset -2px).
 
 ### Result row
-- **Style:** a full-width button on the ground, 60x48 picture, the name in ink at 17px (alias or cost in khaki only when needed to tell twins apart), up to two generals who field it in khaki at 14px on the right, each with its flag, then `+N`, a 1px rule below.
+- **Style:** a full-width button on the ground, 60x48 picture, the name in ink at 17px (alias or cost in khaki only when needed to tell twins apart), up to two generals who field it in khaki at 14px on the right, each with its badge, then `+N`, a 1px rule below.
 - **State:** card fill when pressed (and on hover with a mouse). No transition.
 
 ### Unit card
@@ -262,7 +262,7 @@ The page's primary action, a form line on the card.
 
 ### Identity pills
 What it is and where it comes from, under the name.
-- **Side pill:** filled with rule green, ink text at 14px semibold, the side's flag before the side (`USA`); one per side that builds it.
+- **Side pill:** filled with rule green, ink text at 14px semibold, the side's badge before the side (`USA`); one per side that builds it.
 - **Kind pill:** the same fill, a khaki 14px kind icon (soldier, tank, jet, building) before the kind (`Infantry`). "Other" kinds have none.
 - **From pills:** one per building it is built at (`Command Truck`, `Barracks`), transparent with a 45% khaki outline, ink text, a khaki factory icon. Up to three show; past three, two and a khaki Rajdhani `+N`.
 - **Shape:** 26px tall, fully round ends; they wrap in the identity column.
@@ -271,7 +271,7 @@ What it is and where it comes from, under the name.
 ### Kill it with block (signature)
 The answer to the card, the one loud object on the page.
 - **Frame:** 2px orange border, 4px corners, kill-tint fill, inset 12px inside the card.
-- **Band:** solid orange strip, "Kill it with" at 18px bold in band ink, "as", your general's flag and short name at 14px semibold on the right.
+- **Band:** solid orange strip, "Kill it with" at 18px bold in band ink, "as", your general's badge and short name at 14px semibold on the right.
 - **Rows:** 52px buttons, 50x40 picture, name at 16px, the damage figure at 26px Rajdhani with a khaki unit, khaki cost under it, a khaki chevron; rust rules between rows. Pressed tint is orange at 16% (10% on hover). Tapping a row opens that unit's own card.
 - **Groups:** Hit and run and Your defenses subheads in orange body text at 15px over a rust rule.
 - **No general picked:** a note and an outlined Pick your general button (2px orange border, ink text, 44px) that opens the picker.
@@ -285,7 +285,7 @@ The answer to the card, the one loud object on the page.
 ### Chips
 - **Weak spot:** orange text and 50% orange outline, damage type then the percentage in Rajdhani.
 - **Shrugs off:** muted-red text and 45% outline, same layout.
-- **General (Fielded by):** the general's flag and short name in ink, rule-green outline.
+- **General (Fielded by):** the general's badge and short name in ink, rule-green outline.
 - **State:** none; chips are read-only. "Normal armor" in khaki replaces both lines when neither applies.
 
 ## Do's and Don'ts

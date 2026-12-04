@@ -55,6 +55,15 @@ def generals(chaos):
     return out
 
 
+def badge_image(chaos, general):
+    """The general's own badge from the game's lobby (its PlayerTemplate's SideIconImage: a 24x22 picture, blue for
+    the USA, orange for China, green for the GLA, with the general's symbol), as a MappedImage name; None when Chaos
+    gives none or has no such picture."""
+    fields = dict(cn._fields(chaos.ini["PlayerTemplate"][general.template.lower()]["lines"]))
+    image = ((fields.get("SideIconImage") or "").split() or [""])[0].lower()
+    return image if image and image in chaos.ini["MappedImage"] else None
+
+
 def _command_sets(chaos, obj):
     """Every CommandSet an object can show: any field whose key starts with CommandSet, in its lines or its modules
     (CommandSetUpgrade), its own or else its parent's."""
@@ -375,15 +384,20 @@ def card_stats(chaos, obj, target):
     return out
 
 
-def picture_uri(image):
-    """A button picture as the page's data address (WebP, quality 80: about 3 KB for a 120x96 picture)."""
+def picture_uri(image, lossless=False):
+    """A button picture as the page's data address (WebP, quality 80: about 3 KB for a 120x96 picture; lossless for
+    the small general badges, which lossy WebP blurs)."""
     buf = io.BytesIO()
-    image.save(buf, "WEBP", quality=80)
+    if lossless:
+        image.save(buf, "WEBP", lossless=True)
+    else:
+        image.save(buf, "WEBP", quality=80)
     return "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
 def build_data(chaos, tooltips=None):
-    """The page's data, ready for JSON: "generals" (side, label, short, faction), "lists" (shared pick lists, each
+    """The page's data, ready for JSON: "generals" (side, label, short, faction, badge = the index of its lobby
+    badge in "pics" or None), "sides" ({"USA"/"China"/"GLA": the side's badge, its base general's}), "lists" (shared pick lists, each
     pick [name, value, cost, the index of its own card]), "pics" (button pictures as data addresses, each once),
     "cards" (one per object some general builds: id, name (the unit's own, as the game shows it on the unit), alias
     (its build button's name when that differs, else ""), kind, by = [[general index, building names]], cost, needs,
@@ -418,15 +432,22 @@ def build_data(chaos, tooltips=None):
     index = {obj: i for i, obj in enumerate(first)}               # card order is `first`'s order
     pics, pic_ids, pic_of = [], {}, {}                             # pictures once each; by MappedImage name
 
-    def pic(d):
-        image = (d.get("ButtonImage") or "").split()[0].lower()
+    def pic_named(image, lossless=False):
         if image not in pic_of:
-            uri = picture_uri(chaos.picture(dict(cn._fields(chaos.ini["MappedImage"][image]["lines"]))))
+            uri = picture_uri(chaos.picture(dict(cn._fields(chaos.ini["MappedImage"][image]["lines"]))), lossless)
             if uri not in pic_ids:
                 pic_ids[uri] = len(pics)
                 pics.append(uri)
             pic_of[image] = pic_ids[uri]
         return pic_of[image]
+
+    def pic(d):
+        return pic_named((d.get("ButtonImage") or "").split()[0].lower())
+
+    badges = []
+    for g in gens:
+        image = badge_image(chaos, g)
+        badges.append(pic_named(image, lossless=True) if image else None)
 
     def list_id(picks):
         key = tuple((p.name, p.value, p.cost, index[p.obj]) for p in picks)
@@ -465,8 +486,10 @@ def build_data(chaos, tooltips=None):
                       "best": rankings[key]})
     reached = set(first) | {o for g in gens for o in starts(chaos, g)}
     hidden = {b["name"] for o in reached for b, d in _build_buttons(chaos, o) if not _shown(chaos, d)}
-    return {"generals": [{"side": g.side, "label": g.label, "short": g.short, "faction": faction(g.side)}
-                         for g in gens],
+    return {"generals": [{"side": g.side, "label": g.label, "short": g.short, "faction": faction(g.side),
+                          "badge": badges[i]} for i, g in enumerate(gens)],
+            "sides": {faction(g.side): badges[i] for i, g in enumerate(gens)
+                      if g.side in _BASE_SIDES and badges[i] is not None},
             "lists": lists, "pics": pics, "cards": cards,
             "counts": {"generals": len(gens), "cards": len(cards), "hidden": len(hidden)}}
 
