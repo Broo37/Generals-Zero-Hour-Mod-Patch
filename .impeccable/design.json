@@ -1,0 +1,407 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-03T00:00:00Z",
+  "title": "Design System: Unit Lookup",
+  "extensions": {
+    "colorMeta": {
+      "kill": {
+        "role": "primary",
+        "displayName": "Signal Orange",
+        "canonical": "oklch(72.4% 0.187 48.9)",
+        "tonalRamp": [
+          "#240000",
+          "#4b0400",
+          "#741d00",
+          "#a03600",
+          "#cf4f00",
+          "#ee7a31",
+          "#ffa770",
+          "#ffd9ac"
+        ]
+      },
+      "kill-ink": {
+        "role": "primary",
+        "displayName": "Band Ink",
+        "canonical": "oklch(19.0% 0.027 74.3)",
+        "tonalRamp": [
+          "#0e0a06",
+          "#29231b",
+          "#463e34",
+          "#665c4f",
+          "#877b6c",
+          "#a79d8f",
+          "#ccc2b6",
+          "#f5ede3"
+        ]
+      },
+      "kill-tint": {
+        "role": "primary",
+        "displayName": "Kill Panel Olive",
+        "canonical": "oklch(32.3% 0.041 114.3)",
+        "tonalRamp": [
+          "#0b0c04",
+          "#242518",
+          "#3f422f",
+          "#5d6049",
+          "#7c8065",
+          "#9ea188",
+          "#c3c7b1",
+          "#eef1de"
+        ]
+      },
+      "kill-rule": {
+        "role": "primary",
+        "displayName": "Kill Rule Rust",
+        "canonical": "oklch(43.7% 0.071 69.2)",
+        "tonalRamp": [
+          "#140800",
+          "#31200b",
+          "#523b20",
+          "#745736",
+          "#99764e",
+          "#b89874",
+          "#dbbfa0",
+          "#ffead1"
+        ]
+      },
+      "land": {
+        "role": "secondary",
+        "displayName": "Land Green",
+        "canonical": "oklch(80.4% 0.136 126.6)",
+        "tonalRamp": [
+          "#050f00",
+          "#192a00",
+          "#324800",
+          "#4c690d",
+          "#688b24",
+          "#8bac56",
+          "#b3d188",
+          "#e0f9bf"
+        ]
+      },
+      "sky": {
+        "role": "secondary",
+        "displayName": "Sky Blue",
+        "canonical": "oklch(74.7% 0.092 249.1)",
+        "tonalRamp": [
+          "#000c1c",
+          "#0b253d",
+          "#214262",
+          "#386188",
+          "#5181b1",
+          "#77a3cf",
+          "#a2c8ef",
+          "#d3f2ff"
+        ]
+      },
+      "shrug": {
+        "role": "tertiary",
+        "displayName": "Muted Red",
+        "canonical": "oklch(72.7% 0.128 29.9)",
+        "tonalRamp": [
+          "#1f0000",
+          "#42110b",
+          "#682920",
+          "#914237",
+          "#bd5d4f",
+          "#dc8274",
+          "#fcada0",
+          "#ffdcd1"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Field Ground",
+        "canonical": "oklch(21.9% 0.015 136.8)",
+        "tonalRamp": [
+          "#0a0c09",
+          "#222521",
+          "#3d413b",
+          "#5a5f58",
+          "#797f77",
+          "#9ba098",
+          "#c1c6bf",
+          "#ecf0ea"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card Stock",
+        "canonical": "oklch(29.4% 0.033 132.9)",
+        "tonalRamp": [
+          "#090d06",
+          "#20261c",
+          "#3b4336",
+          "#576151",
+          "#76826e",
+          "#98a390",
+          "#bec8b8",
+          "#e9f2e4"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Rule Green",
+        "canonical": "oklch(37.7% 0.039 131.3)",
+        "tonalRamp": [
+          "#080d05",
+          "#20261a",
+          "#3a4333",
+          "#57624e",
+          "#75826a",
+          "#97a38d",
+          "#bdc8b5",
+          "#e9f2e2"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Pale Ink",
+        "canonical": "oklch(90.9% 0.018 120.7)",
+        "tonalRamp": [
+          "#0b0c08",
+          "#23251f",
+          "#3f4139",
+          "#5c5f55",
+          "#7b7f73",
+          "#9da095",
+          "#c3c5bc",
+          "#edf0e8"
+        ]
+      },
+      "khaki": {
+        "role": "neutral",
+        "displayName": "Khaki",
+        "canonical": "oklch(74.8% 0.055 93.0)",
+        "tonalRamp": [
+          "#0f0b01",
+          "#292411",
+          "#473f27",
+          "#675d3f",
+          "#887d58",
+          "#a99e7c",
+          "#cdc4a7",
+          "#f6eed7"
+        ]
+      },
+      "picture-well": {
+        "role": "neutral",
+        "displayName": "Picture Well",
+        "canonical": "oklch(0% 0 0)",
+        "tonalRamp": [
+          "#000000",
+          "#1b1b1b",
+          "#303030",
+          "#474747",
+          "#5e5e5e",
+          "#777777",
+          "#919191",
+          "#ababab"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The unit's name on its card; 26px under 360px wide."
+      },
+      "number": {
+        "displayName": "Number",
+        "purpose": "Spec values and kill-row damage figures; the card's cost at 24px in the same face."
+      },
+      "number-sm": {
+        "displayName": "Number Small",
+        "purpose": "Percentages inside armor chips."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "The Kill it with band heading, on orange."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and row names (17px in results); the search field at 18px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Khaki section labels in sentence case; spec-cell labels at 12px regular."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "press-tint",
+        "value": "none (instant background change)",
+        "purpose": "Rows answer a press or hover with a background tint only: card stock for result rows, orange at 16% (10% on hover) for kill rows. No transitions, no entry motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "narrow",
+        "value": "max-width: 359px"
+      },
+      {
+        "name": "column",
+        "value": "640px"
+      }
+    ],
+    "focus": {
+      "value": "outline: 2px solid #ff7a1a; outline-offset: 2px",
+      "purpose": "Every focusable element; the picker draws it inside (-2px), the search field at 0."
+    },
+    "selection": {
+      "value": "background: rgba(255, 122, 26, .38); color: #fff"
+    },
+    "fonts": [
+      {
+        "family": "Rajdhani",
+        "weight": 700,
+        "license": "OFL",
+        "source": "tools/fonts/Rajdhani-Bold-latin.woff, Latin-1 subset, embedded as base64 WOFF at build time"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "The page's primary action: card fill, 2px orange underline, khaki magnifier and placeholder.",
+      "html": "<label class=\"ds-find\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><circle cx=\"7\" cy=\"7\" r=\"4.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"/><path d=\"M10.5 10.5L14 14\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"/></svg><input type=\"search\" placeholder=\"Unit or building name\" aria-label=\"Find a unit or building\"></label>",
+      "css": ".ds-find { position: relative; display: flex; align-items: center; max-width: 366px; font-family: system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; } .ds-find svg { position: absolute; left: 12px; color: var(--khaki, #b9ad86); } .ds-find input { width: 100%; height: 46px; padding: 0 46px 0 38px; font: inherit; font-size: 18px; color: var(--ink, #dfe3d6); background: var(--card, #26301f); border: 0; border-bottom: 2px solid var(--kill, #ff7a1a); border-radius: 4px 4px 0 0; caret-color: var(--kill, #ff7a1a); } .ds-find input::placeholder { color: var(--khaki, #b9ad86); opacity: 1; } .ds-find input:focus-visible { outline: 2px solid var(--kill, #ff7a1a); outline-offset: 0; }"
+    },
+    {
+      "name": "General Picker",
+      "kind": "input",
+      "refersTo": "general-picker",
+      "description": "The remembered general: khaki Me label, native select in ink, khaki chevron, on a card panel.",
+      "html": "<label class=\"ds-me\"><span>Me</span><select><option>China Matryoshka-Tank (Tank)</option></select><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 6l4 4 4-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></label>",
+      "css": ".ds-me { position: relative; display: flex; align-items: center; height: 44px; max-width: 366px; padding-left: 12px; background: var(--card, #26301f); border-radius: 4px; color: var(--khaki, #b9ad86); font: 15px/1.4 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; } .ds-me select { flex: 1; min-width: 0; height: 100%; padding: 0 36px 0 8px; appearance: none; -webkit-appearance: none; background: transparent; border: 0; border-radius: 4px; color: var(--ink, #dfe3d6); font: inherit; } .ds-me select:focus-visible { outline: 2px solid var(--kill, #ff7a1a); outline-offset: -2px; } .ds-me svg { position: absolute; right: 12px; pointer-events: none; }"
+    },
+    {
+      "name": "Result Row",
+      "kind": "custom",
+      "refersTo": "result-row",
+      "description": "A search hit: button picture, name, who fields it; tints to card stock when pressed.",
+      "html": "<button class=\"ds-row\" type=\"button\"><span class=\"ds-pic\" style=\"width:60px;height:48px\"></span><span class=\"ds-row-name\">Crusader</span><span class=\"ds-row-by\">USA, Laser</span></button>",
+      "css": ".ds-pic { display: block; background: #000; border-radius: 2px; } .ds-row { display: grid; grid-template-columns: 60px 1fr auto; align-items: center; gap: 12px; width: 100%; max-width: 366px; min-height: 62px; padding: 6px 4px; background: var(--ground, #171c15); border: 0; border-bottom: 1px solid var(--line, #3a4630); color: var(--ink, #dfe3d6); font: 16px/1.4 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; text-align: left; cursor: pointer; } .ds-row-name { font-size: 17px; } .ds-row-by { color: var(--khaki, #b9ad86); font-size: 14px; } .ds-row:hover, .ds-row:active { background: var(--card, #26301f); } .ds-row:focus-visible { outline: 2px solid var(--kill, #ff7a1a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Kill It With Block",
+      "kind": "card",
+      "refersTo": "kill-block",
+      "description": "The signature: orange-framed panel, solid orange band, ranked kill rows with big Rajdhani damage figures.",
+      "html": "<section class=\"ds-kill\"><div class=\"ds-band\"><h2>Kill it with</h2><span>as Tank</span></div><button class=\"ds-krow\" type=\"button\"><span class=\"ds-pic\" style=\"width:50px;height:40px\"></span><span>Kirov Copy</span><span class=\"ds-kv\"><span class=\"ds-n\">100</span><span class=\"ds-per\">/s</span><span class=\"ds-kc\">$3500</span></span><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M6 3l5 5-5 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><button class=\"ds-krow\" type=\"button\"><span class=\"ds-pic\" style=\"width:50px;height:40px\"></span><span>Emperor Overlord</span><span class=\"ds-kv\"><span class=\"ds-n\">93</span><span class=\"ds-per\">/s</span><span class=\"ds-kc\">$2800</span></span><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M6 3l5 5-5 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><h3 class=\"ds-ksub\">Hit and run</h3><button class=\"ds-krow\" type=\"button\"><span class=\"ds-pic\" style=\"width:50px;height:40px\"></span><span>Razor Bomber</span><span class=\"ds-kv\"><span class=\"ds-n\">170</span><span class=\"ds-per\"> a trip</span><span class=\"ds-kc\">$1600</span></span><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M6 3l5 5-5 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button></section>",
+      "css": ".ds-pic { display: block; background: #000; border-radius: 2px; } .ds-kill { max-width: 342px; border: 2px solid var(--kill, #ff7a1a); border-radius: 4px; background: var(--kill-tint, #33361d); overflow: hidden; color: var(--ink, #dfe3d6); font: 16px/1.4 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; } .ds-band { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 10px 6px; background: var(--kill, #ff7a1a); color: var(--kill-ink, #1b1206); } .ds-band h2 { margin: 0; font-size: 18px; line-height: 1.2; } .ds-band span { font-size: 14px; font-weight: 600; } .ds-krow { display: grid; grid-template-columns: 50px 1fr auto 16px; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 5px 8px 5px 10px; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; } .ds-krow + .ds-krow { border-top: 1px solid var(--kill-rule, #6b4a22); } .ds-krow svg { color: var(--khaki, #b9ad86); } .ds-kv { text-align: right; line-height: 1; } .ds-n { font: 700 26px/1 Rajdhani, \"Arial Narrow\", sans-serif; } .ds-per { color: var(--khaki, #b9ad86); font-size: 13px; } .ds-kc { display: block; margin-top: 3px; color: var(--khaki, #b9ad86); font-size: 13px; } .ds-ksub { margin: 0; padding: 10px 10px 2px; color: var(--kill, #ff7a1a); font-size: 15px; border-top: 1px solid var(--kill-rule, #6b4a22); } .ds-krow:hover { background: rgba(255, 122, 26, .10); } .ds-krow:active { background: rgba(255, 122, 26, .16); } .ds-krow:focus-visible { outline: 2px solid var(--kill, #ff7a1a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Spec Grid",
+      "kind": "custom",
+      "refersTo": "spec-cell",
+      "description": "Three ruled cells per row: khaki label over a big Rajdhani value, its unit small and khaki.",
+      "html": "<div class=\"ds-cells\"><div class=\"ds-cell\"><small>HP</small><span class=\"ds-n\">500</span></div><div class=\"ds-cell\"><small>Speed</small><span class=\"ds-n\">40</span></div><div class=\"ds-cell\"><small>Build time</small><span class=\"ds-n\">10</span><span class=\"ds-per\"> s</span></div></div>",
+      "css": ".ds-cells { display: grid; grid-template-columns: repeat(3, 1fr); max-width: 366px; background: var(--card, #26301f); color: var(--ink, #dfe3d6); font: 16px/1.4 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; border-top: 1px solid var(--line, #3a4630); } .ds-cell { padding: 8px 12px 9px; border-bottom: 1px solid var(--line, #3a4630); } .ds-cell + .ds-cell { border-left: 1px solid var(--line, #3a4630); } .ds-cell small { display: block; color: var(--khaki, #b9ad86); font-size: 12px; line-height: 1.3; } .ds-n { font: 700 26px/1.05 Rajdhani, \"Arial Narrow\", sans-serif; } .ds-per { color: var(--khaki, #b9ad86); font-size: 13px; }"
+    },
+    {
+      "name": "Identity Pills",
+      "kind": "chip",
+      "refersTo": "pill-kind",
+      "description": "Under the name: a rule-green filled kind pill with a kind icon (USA infantry), then an outlined factory pill per building it is built at.",
+      "html": "<div class=\"ds-tags\"><span class=\"ds-pill ds-is\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"8\" cy=\"4.5\" r=\"2.5\"/><path d=\"M3 14.5c0-3 2.2-5 5-5s5 2 5 5\"/></svg><span>USA infantry</span></span><span class=\"ds-pill ds-from\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1.5 14.5h13M2.5 14.5V8l4 2.5V8l4 2.5V3.5h3v11\"/></svg><span>Command Truck</span></span><span class=\"ds-pill ds-from\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 16 16\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M1.5 14.5h13M2.5 14.5V8l4 2.5V8l4 2.5V3.5h3v11\"/></svg><span>Barracks</span></span></div>",
+      "css": ".ds-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 220px; padding: 12px; background: var(--card, #26301f); color: var(--ink, #dfe3d6); font: 14px/1.2 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; } .ds-pill { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 2px 10px 2px 7px; border: 1px solid; border-radius: 13px; } .ds-pill svg { color: var(--khaki, #b9ad86); flex: none; } .ds-is { background: var(--line, #3a4630); border-color: var(--line, #3a4630); font-weight: 600; } .ds-from { border-color: rgba(185, 173, 134, .45); }"
+    },
+    {
+      "name": "Target Tags",
+      "kind": "chip",
+      "refersTo": "tag-ground",
+      "description": "What a weapon hits: outlined Ground (land green) and Air (sky) tags with a khaki plus between.",
+      "html": "<p class=\"ds-to\"><span class=\"ds-ground\">Ground</span><span class=\"ds-and\"> + </span><span class=\"ds-air\">Air</span></p>",
+      "css": ".ds-to { margin: 0; padding: 9px 12px; background: var(--card, #26301f); font: 700 14px/1 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; } .ds-ground, .ds-air { display: inline-block; padding: 3px 7px 4px; border: 1px solid; border-radius: 3px; } .ds-ground { color: var(--land, #a8cf6a); border-color: rgba(168, 207, 106, .5); } .ds-air { color: var(--sky, #7fb2e5); border-color: rgba(127, 178, 229, .5); } .ds-and { color: var(--khaki, #b9ad86); font-weight: 400; }"
+    },
+    {
+      "name": "Armor Chips",
+      "kind": "chip",
+      "refersTo": "chip-weak",
+      "description": "Weak spot in orange, Shrugs off in muted red, each with a Rajdhani percentage; outlined, never filled.",
+      "html": "<div class=\"ds-armor\"><div class=\"ds-line\"><p class=\"ds-lab\">Weak spot</p><div class=\"ds-chips\"><span class=\"ds-chip ds-weak\">Jet missile <b>125%</b></span></div></div><div class=\"ds-line\"><p class=\"ds-lab\">Shrugs off</p><div class=\"ds-chips\"><span class=\"ds-chip ds-shrug\">Sniper <b>0%</b></span><span class=\"ds-chip ds-shrug\">Microwave <b>0%</b></span></div></div></div>",
+      "css": ".ds-armor { display: grid; gap: 8px; max-width: 366px; padding: 10px 12px; background: var(--card, #26301f); color: var(--ink, #dfe3d6); font: 16px/1.4 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; } .ds-line { display: grid; grid-template-columns: 82px 1fr; align-items: baseline; gap: 8px; } .ds-lab { margin: 0; color: var(--khaki, #b9ad86); font-size: 13px; font-weight: 600; } .ds-chips { display: flex; flex-wrap: wrap; gap: 6px; } .ds-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 2px 8px; border: 1px solid; border-radius: 3px; font-size: 15px; line-height: 1.35; } .ds-chip b { font: 700 16px Rajdhani, \"Arial Narrow\", sans-serif; } .ds-weak { color: var(--kill, #ff7a1a); border-color: rgba(255, 122, 26, .5); } .ds-shrug { color: var(--shrug, #ec8676); border-color: rgba(236, 134, 118, .45); }"
+    },
+    {
+      "name": "Pick Your General Button",
+      "kind": "button",
+      "refersTo": "button-pick",
+      "description": "The page's only framed button: outlined in orange inside the kill block when no general is picked.",
+      "html": "<button class=\"ds-pick\" type=\"button\">Pick your general</button>",
+      "css": ".ds-pick { min-height: 44px; padding: 0 14px; background: var(--kill-tint, #33361d); border: 2px solid var(--kill, #ff7a1a); border-radius: 4px; color: var(--ink, #dfe3d6); font: 600 16px/1.4 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; cursor: pointer; } .ds-pick:hover { color: var(--kill, #ff7a1a); } .ds-pick:focus-visible { outline: 2px solid var(--kill, #ff7a1a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Back Link",
+      "kind": "nav",
+      "refersTo": "back-link",
+      "description": "The card's only navigation: khaki chevron and word, 44px tall, orange on hover.",
+      "html": "<button class=\"ds-back\" type=\"button\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M10 3L5 8l5 5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg><span>Back</span></button>",
+      "css": ".ds-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px 0 2px; background: var(--ground, #171c15); border: 0; color: var(--khaki, #b9ad86); font: 16px/1.4 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; cursor: pointer; } .ds-back:hover { color: var(--kill, #ff7a1a); } .ds-back:focus-visible { outline: 2px solid var(--kill, #ff7a1a); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Spotter's Recognition Card",
+    "overview": "The page is a Cold War vehicle recognition card from a field-manual spotter guide, held in one hand mid-match. Each card leads with the game's own build-button picture and the unit's name, then a single orange-framed block that answers what of yours kills it, then the specs in a ruled grid. Everything sits on field-green card stock: flat panels, thin rules, small corners, no shadows, no glow, no motion beyond a pressed row tinting.\n\nDensity is high but sorted by colour and face, not by size alone. Every number is set in a condensed bold display face so it separates from the words around it at a glance; every colour carries exactly one meaning, so a player can find \"kill\", \"ground\", \"air\" and \"shrugs off\" without reading. The mode is Operate: one dark theme, one column, thumb-sized targets, no decoration that does not answer a question.\n\nThe game's button pictures are content, not ornament. They are cut from the installed game archives at build time, embedded in the one offline file, and never committed.",
+    "keyCharacteristics": [
+      "Field-green ground with a lighter card panel and darker-than-card rules; one dark theme only.",
+      "One signal colour (orange) reserved for killing it, plus the interaction signal (focus ring, caret, search underline, control hover).",
+      "Rajdhani Bold for names and every number; the system sans for words.",
+      "Flat: depth by tone steps and 1px rules, never shadows.",
+      "Pictures on a black well at a fixed 5:4 ratio (60x48, 50x40, 150x120).",
+      "A pressed row answers with a tint; nothing animates on entry."
+    ],
+    "rules": [
+      {
+        "name": "The One Meaning Rule",
+        "body": "Each hue says one thing: orange is killing it (and where your finger is), land green is Ground, sky is Air, muted red is shrugs off, khaki is a label, ink is a value. A new element that needs colour takes one of these meanings or stays ink and khaki.",
+        "section": "colors"
+      },
+      {
+        "name": "The Flag, Not Colour Rule",
+        "body": "Sides are marked by their flag, never by colouring text or surfaces: the US and China flag emoji, a drawn green flag for the GLA (no emoji has one; the phone's own general list shows a green square). Asked for by the user 2026-12-04.",
+        "section": "colors"
+      },
+      {
+        "name": "The Half-Strength Outline Rule",
+        "body": "Tags and chips are outlined, never filled: text in the full hue, a 1px border in the same hue at 45-50% opacity, transparent fill. The one filled shape is the kind pill, and its fill is a neutral tone step (rule green), not a colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Every Number Rule",
+        "body": "Every number on the page (cost, HP, range, damage, per second, percentages) is set in Rajdhani Bold. Words never are, except the unit's name.",
+        "section": "typography"
+      },
+      {
+        "name": "The Big Number, Small Unit Rule",
+        "body": "A value and its unit are split: the figure large in Rajdhani, the unit small in khaki body text after it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Card Stock Rule",
+        "body": "Surfaces are printed card, not floating glass. Separate things with a tone step or a 1px rule; never lift them.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep orange for killing it and for the interaction signal (focus ring, caret, search underline, control hover) only.",
+      "**Do** set every number in Rajdhani Bold and split its unit off small in khaki.",
+      "**Do** separate surfaces with the ground, card, kill-tint tone steps and 1px rules.",
+      "**Do** outline tags and chips in their hue at 45-50% opacity with a transparent fill.",
+      "**Do** show the game's own button picture first, on a black well, at 5:4, with an empty alt because the name beside it says what it is.",
+      "**Do** keep touch targets at 44px or more and kill rows at 52px.",
+      "**Do** answer a press with a background tint and nothing else."
+    ],
+    "donts": [
+      "**Don't** use shadows, glows, blurs or gradients on any surface.",
+      "**Don't** colour-code sides or generals; the pictures carry faction colour.",
+      "**Don't** add a second meaning to land green, sky or muted red, or use orange for decoration.",
+      "**Don't** set words other than the unit's name in Rajdhani, or numbers in the system sans.",
+      "**Don't** fill tags or chips with solid colour; the solid orange band is the only filled colour block.",
+      "**Don't** animate entry or add transitions; the page is read in a glance and put down.",
+      "**Don't** commit or link the game's pictures; they are cut from the installed archives at build time and embedded in the one offline file."
+    ]
+  }
+}
