@@ -4,7 +4,9 @@ general's units beat it. See docs/superpowers/specs/2026-12-03-unit-lookup-page-
 
 Python works everything out (this module, on top of tools.cameo_names); the page only searches and shows.
 """
+import base64
 import collections
+import io
 import json
 import os
 import re
@@ -27,6 +29,15 @@ def short_name(side):
         return _BASE_SIDES[side]
     rest = re.sub(r"General$", "", re.sub(r"^(America|China|GLA)", "", side))
     return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", rest)
+
+
+def faction(side):
+    """The side family of a general's Side, "USA", "China" or "GLA" (the card's "USA vehicle" line); ValueError for
+    any other Side."""
+    for prefix, name in _BASE_SIDES.items():
+        if side.startswith(prefix):
+            return name
+    raise ValueError(f"side {side} is not USA, China or GLA")
 
 
 def generals(chaos):
@@ -122,10 +133,10 @@ def _prerequisites(lines):
     return out
 
 
-def needs_text(chaos, obj):
-    """What the object needs before it can be built, as shown: each Object line one requirement whose names are
-    alternatives ("Palace or Command Truck"), each Science line the science's name; requirements joined with " + ";
-    a name Chaos does not give is left out; None when nothing is left."""
+def needs(chaos, obj):
+    """What the object needs before it can be built, as shown: one list per requirement (all are needed), each
+    holding its alternatives (any one will do): an Object line's names ["Palace", "Command Truck"], a Science line's
+    science name; a name Chaos does not give is left out; [] when nothing is left. The card shows a pill each."""
     reqs = []
     for key, names in cn._own_or_parent(chaos, obj, _prerequisites) or []:
         if key == "Object":
@@ -136,8 +147,8 @@ def needs_text(chaos, obj):
         else:
             continue
         if shown:
-            reqs.append(" or ".join(shown))
-    return " + ".join(reqs) or None
+            reqs.append(shown)
+    return reqs
 
 
 # ---------------------------------------------------------------- armor and the ranking
@@ -277,6 +288,12 @@ def crushable(chaos, obj, top_crusher):
 _SAYS = re.compile(r"(?i)^(strong|weak)\s+vs\b")
 PAGE_TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "unit_lookup_page.html")
 DATA_MARKER = "/*DATA*/"
+FONT_MARKER = "/*FONT*/"
+# Rajdhani Bold (OFL, no reserved name) cut to Latin-1 + dashes, quotes, ellipsis and minus, as WOFF, so the page
+# carries 11 KB instead of 400 KB: python -m fontTools.subset tools/fonts/Rajdhani-Bold.ttf --flavor=woff
+#   --unicodes="U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-201D,U+2026,U+2212" --layout-features="kern,liga"
+#   --no-hinting --desubroutinize --output-file=tools/fonts/Rajdhani-Bold-latin.woff
+FONT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "Rajdhani-Bold-latin.woff")
 BEST, TRIPS, DEFENSES = 5, 3, 3          # rows shown: Your best, Hit and run, Your defenses
 
 
@@ -297,13 +314,82 @@ def chaos_says(text):
     return [s for s in (part.strip() for part in text.split("\\n")) if _SAYS.match(s)]
 
 
+_TOP = re.compile(r"(HP|Speed|Power|Build) (\S+)")
+_GUN = re.compile(r"(Ground \+ Air|Ground|Air): (.*)")
+_NUM = r"\d+(?:\.\d+)?"
+_PART = re.compile(rf"({_NUM})(?: \[({_NUM})/s\])?(?: \xd7(\d+))?")
+
+
+def _parts(line, text):
+    """[[damage, per second, count]] of a Dmg value ("40 [32/s] \xd73 + 25"), "" for what it lacks."""
+    out = []
+    for part in text.split(" + "):
+        m = _PART.fullmatch(part)
+        if not m:
+            raise ValueError(f"numbers line {line!r}: damage {part!r} has another shape")
+        out.append([m.group(1), m.group(2) or "", m.group(3) or ""])
+    return out
+
+
+def stats(lines):
+    """The tooltip's numbers lines (cn.numbers_lines) split into the card's boxes, every value as the tooltip shows
+    it: {"top": [[field, value]] of the HP . Speed . Power . Build line, "guns": [[target, range, [[damage, per
+    second, count]]]] one per target line ("Ground", "Air", "Ground + Air"; a Dmg pushed onto a line of its own joins
+    the target line above), "inside": the soldiers it comes with or ""}. ValueError for a line of any other shape
+    (Cameo Names changed its lines: fix this rather than show a guess)."""
+    top, guns, inside = [], [], ""
+    for line in lines:
+        gun = _GUN.fullmatch(line)
+        if line.startswith("Inside: "):
+            inside = line[len("Inside: "):]
+        elif gun:
+            reach, dmg = "", []
+            for field in gun.group(2).split(cn.DOT):
+                if re.fullmatch(rf"Range {_NUM}", field):
+                    reach = field[len("Range "):]
+                elif field.startswith("Dmg "):
+                    dmg = _parts(line, field[len("Dmg "):])
+                else:
+                    raise ValueError(f"numbers line {line!r}: {field!r} is not Range or Dmg")
+            guns.append([gun.group(1), reach, dmg])
+        elif line.startswith("Dmg ") and guns and not guns[-1][2]:
+            guns[-1][2] = _parts(line, line[len("Dmg "):])
+        else:
+            for field in line.split(cn.DOT):
+                m = _TOP.fullmatch(field)
+                if not m:
+                    raise ValueError(f"numbers line {line!r}: {field!r} is not HP, Speed, Power or Build")
+                top.append([m.group(1), m.group(2)])
+    return {"top": top, "guns": guns, "inside": inside}
+
+
+def card_stats(chaos, obj, target):
+    """The card's boxes, stats() of the object's tooltip lines; for an object fought through another (`target`, a
+    mob holder's member: shot_at), HP and Speed are the member's, HP named "HP each" (the holder's own HP 99999 is
+    never hit). The guns stay the whole mob's."""
+    out = stats(cn.numbers_lines(chaos, obj))
+    if target != obj:
+        member = dict(stats(cn.numbers_lines(chaos, target))["top"])
+        out["top"] = [["HP each" if k == "HP" else k, member.get(k, v)] if k in ("HP", "Speed") else [k, v]
+                      for k, v in out["top"]]
+    return out
+
+
+def picture_uri(image):
+    """A button picture as the page's data address (WebP, quality 80: about 3 KB for a 120x96 picture)."""
+    buf = io.BytesIO()
+    image.save(buf, "WEBP", quality=80)
+    return "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 def build_data(chaos, tooltips=None):
-    """The page's data, ready for JSON: "generals" (side, label, short), "lists" (shared pick lists, each pick [name,
-    value, cost]), "cards" (one per object some general builds: id, name (the unit's own, as the game shows it on
-    the unit), alias (its build button's name when that differs, else ""), kind, by = [[general index, building
-    names]], cost, needs, lines = the tooltip's numbers lines, extra / shrugs = armor lines, says = Chaos's lines,
-    best = per general [Your best, Hit and run, Your defenses] list indexes) and "counts". `tooltips`: {label
-    lower-case: text} of Chaos's original Generals.str (read from Chaos when None)."""
+    """The page's data, ready for JSON: "generals" (side, label, short, faction), "lists" (shared pick lists, each
+    pick [name, value, cost, the index of its own card]), "pics" (button pictures as data addresses, each once),
+    "cards" (one per object some general builds: id, name (the unit's own, as the game shows it on the unit), alias
+    (its build button's name when that differs, else ""), kind, by = [[general index, building names]], cost, needs,
+    pic = its button picture's index, stats = the tooltip's numbers lines split into boxes, extra / shrugs = armor
+    lines, says = Chaos's lines, best = per general [Your best, Hit and run, Your defenses] list indexes) and
+    "counts". `tooltips`: {label lower-case: text} of Chaos's original Generals.str (read from Chaos when None)."""
     if tooltips is None:
         tooltips = cn.str_entries(chaos.generals_str().decode("latin-1"))
     OB, CB = chaos.ini["Object"], chaos.ini["CommandButton"]
@@ -329,9 +415,21 @@ def build_data(chaos, tooltips=None):
     pools = [([attackers[o] for o in m if chaos.kind(o) != "Building"],
               [attackers[o] for o in m if chaos.kind(o) == "Building"]) for m in made]
     lists, list_ids, rankings = [], {}, {}
+    index = {obj: i for i, obj in enumerate(first)}               # card order is `first`'s order
+    pics, pic_ids, pic_of = [], {}, {}                             # pictures once each; by MappedImage name
+
+    def pic(d):
+        image = (d.get("ButtonImage") or "").split()[0].lower()
+        if image not in pic_of:
+            uri = picture_uri(chaos.picture(dict(cn._fields(chaos.ini["MappedImage"][image]["lines"]))))
+            if uri not in pic_ids:
+                pic_ids[uri] = len(pics)
+                pics.append(uri)
+            pic_of[image] = pic_ids[uri]
+        return pic_of[image]
 
     def list_id(picks):
-        key = tuple((p.name, p.value, p.cost) for p in picks)
+        key = tuple((p.name, p.value, p.cost, index[p.obj]) for p in picks)
         if key not in list_ids:
             list_ids[key] = len(lists)
             lists.append([list(k) for k in key])
@@ -357,25 +455,31 @@ def build_data(chaos, tooltips=None):
                     name = cn._object_name(chaos, b.builder)
                     if name and name not in at:
                         at.append(name)
-                by.append([i, " or ".join(at)])
+                by.append([i, at])                    # each building apart: the card shows one pill each
         alias = buttons[obj] if buttons[obj].lower() != names[obj].lower() else ""
         cards.append({"id": obj, "name": names[obj], "alias": alias, "kind": chaos.kind(obj), "by": by,
-                      "cost": attackers[obj].cost,
-                      "needs": needs_text(chaos, obj), "lines": cn.numbers_lines(chaos, obj),
+                      "cost": attackers[obj].cost, "needs": needs(chaos, obj), "pic": pic(fields[obj]),
+                      "stats": card_stats(chaos, obj, target),
                       "extra": [list(r) for r in extra], "shrugs": [list(r) for r in shrugs],
                       "says": chaos_says(tooltips.get((fields[obj].get("DescriptLabel") or "").lower(), "")),
                       "best": rankings[key]})
     reached = set(first) | {o for g in gens for o in starts(chaos, g)}
     hidden = {b["name"] for o in reached for b, d in _build_buttons(chaos, o) if not _shown(chaos, d)}
-    return {"generals": [{"side": g.side, "label": g.label, "short": g.short} for g in gens], "lists": lists,
-            "cards": cards, "counts": {"generals": len(gens), "cards": len(cards), "hidden": len(hidden)}}
+    return {"generals": [{"side": g.side, "label": g.label, "short": g.short, "faction": faction(g.side)}
+                         for g in gens],
+            "lists": lists, "pics": pics, "cards": cards,
+            "counts": {"generals": len(gens), "cards": len(cards), "hidden": len(hidden)}}
 
 
 def page_html(data):
-    """The whole page: the template with the data as JSON inside its data block; every "</" is written "<\\/" so
-    no text can end the block early."""
+    """The whole page: the template with the number font inside its @font-face and the data as JSON inside its data
+    block; every "</" is written "<\\/" so no text can end the block early."""
     with open(PAGE_TEMPLATE, encoding="utf-8") as f:
         template = f.read()
-    if template.count(DATA_MARKER) != 1:
-        raise ValueError(f"{PAGE_TEMPLATE}: expected one {DATA_MARKER} marker")
-    return template.replace(DATA_MARKER, json.dumps(data, ensure_ascii=True, separators=(",", ":")).replace("</", "<\\/"))
+    for marker in (DATA_MARKER, FONT_MARKER):
+        if template.count(marker) != 1:
+            raise ValueError(f"{PAGE_TEMPLATE}: expected one {marker} marker")
+    with open(FONT_FILE, "rb") as f:
+        font = base64.b64encode(f.read()).decode("ascii")
+    return (template.replace(FONT_MARKER, font)
+            .replace(DATA_MARKER, json.dumps(data, ensure_ascii=True, separators=(",", ":")).replace("</", "<\\/")))

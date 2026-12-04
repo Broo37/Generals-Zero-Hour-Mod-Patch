@@ -1,9 +1,14 @@
 """Unit Lookup page (docs/superpowers/specs/2026-12-03-unit-lookup-page-design.md)."""
+import base64
 import functools
+import io
 import json
 import os
 import re
 import unittest
+import zlib
+
+from PIL import Image
 
 from tests.paths import CHAOS_GIB, GAME_DIR, HAVE_CHAOS
 from tests.test_cameo_names import DAMAGE_INI, FLAME_INI, _fake_units
@@ -22,6 +27,8 @@ def _real_chaos():
 def _fake(ini, strings):
     chaos = cn.Chaos.__new__(cn.Chaos)          # real Chaos methods on a tiny INI instead of the archives
     chaos.ini, chaos.strings = cn.parse_ini([ini]), strings
+    # no picture sheets here: each texture name paints its own plain color
+    chaos.picture = lambda md: Image.new("RGB", (120, 96), tuple(zlib.crc32(md["Texture"].encode()).to_bytes(4)[:3]))
     return chaos
 
 
@@ -90,6 +97,13 @@ class GeneralsTests(unittest.TestCase):
                            ("ChinaSpecialWeaponsGeneral", "Special Weapons"), ("GLAToxinGeneral", "Toxin")):
             self.assertEqual(ul.short_name(side), want, side)
 
+    def test_faction(self):                    # the side family a card's "USA vehicle" line names
+        for side, want in (("America", "USA"), ("AmericaSuperWeaponGeneral", "USA"), ("China", "China"),
+                           ("ChinaTankGeneral", "China"), ("GLA", "GLA"), ("GLAToxinGeneral", "GLA")):
+            self.assertEqual(ul.faction(side), want, side)
+        with self.assertRaisesRegex(ValueError, "Civilian"):
+            ul.faction("Civilian")
+
     def test_walk(self):
         tank, gla = ul.generals(self.chaos)
         self.assertEqual(sorted(ul.buildable(self.chaos, tank)),
@@ -99,9 +113,9 @@ class GeneralsTests(unittest.TestCase):
                          [ul.Build("SharedTruck", "Build_SharedTruck", "GLABarracks")])
         self.assertEqual([b.builder for b in ul.buildable(self.chaos, tank)["Drone"]], ["TankA"])   # upgrade's set
 
-    def test_needs(self):
-        self.assertEqual(ul.needs_text(self.chaos, "TankA"), "Tank Factory or Other Factory + Science X")
-        self.assertIsNone(ul.needs_text(self.chaos, "SharedTruck"))
+    def test_needs(self):                              # each requirement apart, its alternatives apart: one pill each
+        self.assertEqual(ul.needs(self.chaos, "TankA"), [["Tank Factory", "Other Factory"], ["Science X"]])
+        self.assertEqual(ul.needs(self.chaos, "SharedTruck"), [])
 
     def test_missing_start_raises(self):
         chaos = _fake(_template("FactionBroken", "GLA", "GUI:GLAGen", "Placeholder").replace(
@@ -133,7 +147,7 @@ class ChaosGeneralsTests(unittest.TestCase):
         builders = {side: [b.builder for b in made["Salv_GLAInfantryAngryMan"]]
                     for side, made in by.items() if "Salv_GLAInfantryAngryMan" in made}
         self.assertEqual(builders, {"GLASalvageGeneral": ["Salv_GLABarracks"]})
-        self.assertIn("Palace", ul.needs_text(self.chaos, "Salv_GLAInfantryAngryMan"))
+        self.assertEqual(ul.needs(self.chaos, "Salv_GLAInfantryAngryMan"), [["Palace", "Command Truck"]])   # either
 
 
 def _armored(name, armor, kind="INFANTRY", extra=""):
@@ -288,6 +302,38 @@ class ChaosSaysTests(unittest.TestCase):
                          ["strong vs Infantry", "WEAK VS. Aircraft"])
 
 
+class StatsTests(unittest.TestCase):
+    """The tooltip's numbers lines (cn.numbers_lines) split into the card's boxes, the values as the tooltip shows
+    them."""
+
+    def test_unit(self):
+        self.assertEqual(ul.stats(["HP 500 \xb7 Speed 40 \xb7 Build 10s", "Ground: Range 150 \xb7 Dmg 60 [30/s]"]),
+                         {"top": [["HP", "500"], ["Speed", "40"], ["Build", "10s"]],
+                          "guns": [["Ground", "150", [["60", "30", ""]]]], "inside": ""})
+
+    def test_building_squad_and_crew(self):
+        got = ul.stats(["HP 1200 \xb7 Power -1 \xb7 Build 20s", "Ground + Air: Range 225 \xb7 Dmg 40 [32/s] \xd73",
+                        "Air: Range 400", "Inside: Missile Defender \xd72"])
+        self.assertEqual(got["top"], [["HP", "1200"], ["Power", "-1"], ["Build", "20s"]])
+        self.assertEqual(got["guns"], [["Ground + Air", "225", [["40", "32", "3"]]], ["Air", "400", []]])
+        self.assertEqual(got["inside"], "Missile Defender \xd72")
+
+    def test_mixed_crew_and_long_line(self):   # the Angry Mob's two guns, no range; a Dmg pushed onto its own line
+        self.assertEqual(ul.stats(["Ground: Dmg 10 [16/s] \xd78 + 25 [14/s] \xd712"])["guns"],
+                         [["Ground", "", [["10", "16", "8"], ["25", "14", "12"]]]])
+        self.assertEqual(ul.stats(["Ground: Range 200", "Dmg 25 [20/s] \xd74 + 30 \xd72"])["guns"],
+                         [["Ground", "200", [["25", "20", "4"], ["30", "", "2"]]]])
+
+    def test_nothing_to_show(self):
+        self.assertEqual(ul.stats([]), {"top": [], "guns": [], "inside": ""})
+
+    def test_other_shape_raises(self):         # Cameo Names changed its lines: the page must not guess
+        for lines in (["Armor 50"], ["HP 500 \xb7 Mass 3"], ["Ground: Range 150 \xb7 Splash 20"], ["Dmg 20"],
+                      ["Ground: Range 150 \xb7 Dmg lots"]):
+            with self.assertRaises(ValueError, msg=lines):
+                ul.stats(lines)
+
+
 class PageTests(unittest.TestCase):
     """The page writer: one file, the data inside as JSON that no text can break out of."""
 
@@ -301,6 +347,15 @@ class PageTests(unittest.TestCase):
         html = ul.page_html({"generals": [], "lists": [], "cards": []})
         self.assertNotIn("/*DATA*/", html)
         self.assertNotIn("innerHTML", html)        # every text goes in through textContent
+
+    def test_font_inside_the_page(self):       # Rajdhani for names and numbers, offline: the Latin subset as WOFF
+        html = ul.page_html({"generals": [], "lists": [], "cards": []})
+        self.assertNotIn("/*FONT*/", html)
+        found = re.findall(r"url\(data:font/woff;base64,([A-Za-z0-9+/=]+)\)", html)
+        self.assertEqual(len(found), 1)
+        font = base64.b64decode(found[0])
+        self.assertEqual(font[:4], b"wOFF")
+        self.assertLess(len(font), 60_000)          # not the 400 KB TTF with its Devanagari
 
 
 class BuildDataTests(unittest.TestCase):
@@ -326,8 +381,8 @@ class BuildDataTests(unittest.TestCase):
     def test_builders_and_needs(self):
         shared = self.card("SharedTruck")
         self.assertEqual([self.data["generals"][g]["short"] for g, _at in shared["by"]], ["Tank", "GLA"])
-        self.assertEqual(self.card("TankA")["needs"], "Tank Factory or Other Factory + Science X")
-        self.assertEqual(self.card("TankA")["by"], [[0, "Tank Factory"]])
+        self.assertEqual(self.card("TankA")["needs"], [["Tank Factory", "Other Factory"], ["Science X"]])
+        self.assertEqual(self.card("TankA")["by"], [[0, ["Tank Factory"]]])    # each building apart: one pill each
 
     def test_picks_use_the_build_button_name(self):    # a pick is found on your build bar, so its button's name
         chaos = _fake(WALK_INI.replace("  CommandSet = TankFactorySet\n", "  CommandSet = TankFactorySet\n"
@@ -341,8 +396,36 @@ class BuildDataTests(unittest.TestCase):
         ini = (WALK_INI.replace("Object TankA\n  KindOf = VEHICLE\n", "Object TankA\n  KindOf = VEHICLE\n" + gun)
                .replace("Object SharedTruck\n  KindOf = VEHICLE\n", "Object SharedTruck\n  KindOf = VEHICLE\n" + gun))
         data = ul.build_data(_fake(ini + FLAME_INI, {**WALK_STRINGS, "controlbar:sharedtruck": "TankA"}), tooltips={})
-        self.assertIn(["TankA", 40, 0], [p for lst in data["lists"] for p in lst])
-        self.assertTrue(all(len(lst) == len({tuple(p) for p in lst}) for lst in data["lists"]), data["lists"])
+        self.assertIn(["TankA", 40, 0], [p[:3] for lst in data["lists"] for p in lst])
+        self.assertTrue(all(len(lst) == len({tuple(p[:3]) for p in lst}) for lst in data["lists"]), data["lists"])
+
+    def test_pick_rows_open_their_card(self):  # a kill row opens that unit's own card (its picture comes from there)
+        gun = "  WeaponSet\n    Conditions = None\n    Weapon = PRIMARY Flamer\n  End\n"
+        ini = WALK_INI.replace("Object TankA\n  KindOf = VEHICLE\n", "Object TankA\n  KindOf = VEHICLE\n" + gun)
+        data = ul.build_data(_fake(ini + FLAME_INI, WALK_STRINGS), tooltips={})
+        rows = [p for lst in data["lists"] for p in lst]
+        self.assertTrue(rows)
+        self.assertEqual({(p[0], data["cards"][p[3]]["id"]) for p in rows},
+                         {("TankA", "TankA"), ("StubObj", "StubObj")})     # the stub is built as TankA, guns too
+
+    def test_pictures_once_each_as_webp(self):  # the build button's picture; cards showing the same one share it
+        ini = (WALK_INI.replace("  Object = TankA\n  TextLabel = CONTROLBAR:TankA\n  ButtonImage = Pic\n",
+                                "  Object = TankA\n  TextLabel = CONTROLBAR:TankA\n  ButtonImage = PicA\n")
+               + "MappedImage PicA\n  Texture = PicA.tga\nEnd\n")
+        data = ul.build_data(_fake(ini, WALK_STRINGS), tooltips={})
+        self.assertEqual(len(data["pics"]), 2)
+        pic = {c["id"]: c["pic"] for c in data["cards"]}
+        self.assertNotEqual(pic["TankA"], pic["SharedTruck"])
+        self.assertEqual(len({pic[o] for o in pic if o != "TankA"}), 1)
+        for uri in data["pics"]:
+            head, b64 = uri.split(",", 1)
+            self.assertEqual(head, "data:image/webp;base64")
+            self.assertEqual(Image.open(io.BytesIO(base64.b64decode(b64))).size, (120, 96))
+
+    def test_card_numbers_and_side_family(self):
+        self.assertEqual(self.card("TankA")["stats"], {"top": [], "guns": [], "inside": ""})   # the fixture has none
+        self.assertNotIn("lines", self.card("TankA"))
+        self.assertEqual([(g["short"], g["faction"]) for g in self.data["generals"]], [("Tank", "China"), ("GLA", "GLA")])
 
     def test_one_ranking_entry_per_general(self):
         for c in self.data["cards"]:
@@ -374,7 +457,16 @@ class ChaosPageTests(unittest.TestCase):
         self.assertEqual(c["alias"], "Angry Man")                  # its build button's name
         self.assertEqual([self.data["generals"][g]["side"] for g, _at in c["by"]], ["GLASalvageGeneral"])
         self.assertEqual(c["cost"], 2500)
-        self.assertEqual(c["lines"], cn.numbers_lines(self.chaos, "Salv_GLAInfantryAngryMan"))
+        self.assertEqual(c["stats"], ul.stats(cn.numbers_lines(self.chaos, "Salv_GLAInfantryAngryMan")))
+        self.assertEqual(c["stats"]["top"][0][0], "HP")
+
+    def test_executioner_needs_two_buildings(self):      # "Strategy Center + Particle Cannon": a pill each
+        c = next(c for c in self.data["cards"] if c["id"] == "Mech_Executioner")
+        self.assertEqual(c["needs"], [["Strategy Center"], ["Particle Cannon"]])
+
+    def test_ranger_built_at_two_places(self):          # one pill each on the card, not "Command Truck or Barracks"
+        c = next(c for c in self.data["cards"] if c["id"] == "AmericaInfantryRanger")
+        self.assertIn(["Command Truck", "Barracks"], [at for _g, at in c["by"]])
 
     def test_angry_mob_ranked_by_its_members(self):   # the nexus itself is immortal; players shoot the mob
         for obj in ("GLAInfantryAngryMobNexus", "Chem_GLAInfantryAngryMobNexus", "Demo_GLAInfantryAngryMobNexus"):
@@ -382,15 +474,25 @@ class ChaosPageTests(unittest.TestCase):
             self.assertTrue(all(self.data["lists"][main] for main, _trip, _defense in c["best"]), obj)   # all generals
             self.assertNotIn(["AP", 0], c["shrugs"], obj)          # not the holder's 0% everything
 
+    def test_angry_mob_numbers_are_its_members(self):  # not the holder's HP 99999, now the card's biggest number
+        for obj in ("GLAInfantryAngryMobNexus", "Chem_GLAInfantryAngryMobNexus", "Demo_GLAInfantryAngryMobNexus"):
+            c = next(c for c in self.data["cards"] if c["id"] == obj)
+            self.assertEqual(c["stats"]["top"], [["HP each", "50"], ["Speed", "20"], ["Build", "15s"]], obj)
+            self.assertEqual(c["stats"]["guns"], ul.stats(cn.numbers_lines(self.chaos, obj))["guns"], obj)  # the mob
+
     def test_shrugs_off_names_common_types(self):    # was "Melee 0% · Microwave 0% · Mine 0%" on most cards
         c = next(c for c in self.data["cards"] if c["id"] == "AmericaVehicleCommandTruck")
         self.assertIn(["Sniper", 0], c["shrugs"])
         self.assertLess(sum(1 for c in self.data["cards"] if c["shrugs"][:1] == [["Melee", 0]]), 100)
 
+    def test_every_card_has_its_picture(self):
+        self.assertTrue(all(0 <= c["pic"] < len(self.data["pics"]) for c in self.data["cards"]))
+        self.assertLess(len(self.data["pics"]), len(self.data["cards"]))     # shared pictures go in once
+
     def test_page_is_offline_and_small(self):
         self.assertNotRegex(self.html, r"(?i)(https?:)?//[a-z0-9.-]+\.[a-z]{2,}/")   # no external address
         self.assertNotRegex(self.html, r"(?i)<(link|img|iframe)\b")
-        self.assertLess(len(self.html.encode("utf-8")), 1_000_000)
+        self.assertLess(len(self.html.encode("utf-8")), 2_500_000)     # pictures included (about 1.7 MB, user OK)
 
 
 if __name__ == "__main__":

@@ -4,72 +4,238 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#171c15">
 <title>Unit Lookup</title>
 <style>
-  :root { color-scheme: dark; --bg: #0f1216; --panel: #181d23; --line: #2a313a; --text: #ece8e1; --dim: #9aa3ad;
-          --accent: #e8a33d; }
+  @font-face { font-family: "Rajdhani"; font-weight: 700; font-display: swap;
+               src: url(data:font/woff;base64,/*FONT*/) format("woff"); }
+  :root { color-scheme: dark;
+          --ground: #171c15; --card: #26301f; --line: #3a4630; --ink: #dfe3d6; --khaki: #b9ad86;
+          --kill: #ff7a1a; --kill-ink: #1b1206; --kill-tint: #33361d; --kill-rule: #6b4a22;
+          --land: #a8cf6a; --sky: #7fb2e5; --shrug: #ec8676;
+          --num: "Rajdhani", "Arial Narrow", sans-serif; }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--text); overflow-wrap: anywhere;
-         font: 18px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { position: sticky; top: 0; z-index: 1; background: var(--bg); border-bottom: 1px solid var(--line);
-           padding: 10px 16px; }
-  .bar { max-width: 640px; margin: 0 auto; }
-  label.me { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 15px; }
-  label.me span { flex: none; }
-  select, input { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line);
-                  border-radius: 8px; min-height: 44px; padding: 8px 10px; width: 100%; min-width: 0; }
-  input { margin-top: 8px; }
-  select:focus, input:focus, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-  main { max-width: 640px; margin: 0 auto; padding: 4px 16px 48px; }
-  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%;
-         min-height: 48px; padding: 10px 2px; background: none; border: 0; border-bottom: 1px solid var(--line);
-         color: inherit; font: inherit; text-align: left; cursor: pointer; }
-  .row-by { color: var(--dim); font-size: 15px; text-align: right; max-width: 45%; }
-  .row-alias { color: var(--dim); }
-  .hint { color: var(--dim); }
-  .back { min-height: 44px; padding: 8px 0; background: none; border: 0; color: var(--accent); font: inherit;
-          cursor: pointer; }
-  h2 { font-size: 24px; line-height: 1.25; margin: 4px 0 6px; }
-  h3 { font-size: 19px; margin: 22px 0 2px; color: var(--accent); }
-  h4 { font-size: 16px; margin: 14px 0 2px; color: var(--accent); }
-  p { margin: 2px 0; }
-  .by { color: var(--text); }
-  .meta { color: var(--dim); }
-  .nums { margin-top: 10px; padding: 10px 12px; background: var(--panel); border-radius: 8px;
-          font-variant-numeric: tabular-nums; }
-  .sub { color: var(--dim); font-size: 14px; margin-bottom: 4px; }
-  .pick { padding: 6px 0; border-bottom: 1px solid var(--line); }
-  .small { margin-top: 22px; font-size: 15px; color: var(--dim); }
-  .small b { color: var(--text); font-weight: 600; }
+  html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--line) var(--ground); }
+  body { margin: 0; background: var(--ground); color: var(--ink); overflow-wrap: anywhere; caret-color: var(--kill);
+         font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         -webkit-tap-highlight-color: transparent; }
+  ::selection { background: rgba(255, 122, 26, .38); color: #fff; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--kill); outline-offset: 2px; }
+  .num { font-family: var(--num); font-weight: 700; }
+  .i { width: 16px; height: 16px; flex: none; }
+  .e, .flag { font-family: "Noto Color Emoji", "Apple Color Emoji", "Segoe UI Emoji", sans-serif; font-weight: 400;
+              font-style: normal; line-height: 1; }
+  .e { margin-right: .3em; font-size: 1.1em; }
+  .flag { display: inline-flex; align-items: center; flex: none; font-size: 1.15em; }
+  .flag .i { width: 1.3em; height: 1em; }
+  [hidden] { display: none !important; }
+
+  header { position: sticky; top: 0; z-index: 1; background: var(--ground); padding: 10px 12px 10px; }
+  .bar { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .me { position: relative; display: flex; align-items: center; height: 44px; padding-left: 12px;
+        background: var(--card); border-radius: 4px; color: var(--khaki); font-size: 15px; }
+  .me-lab { flex: none; }
+  .me-pick { flex: 1; min-width: 0; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
+  .me-pick > * { grid-area: 1 / 1; }
+  .me select { width: 100%; min-width: 0; height: 100%; padding: 0 36px 0 8px; appearance: none; -webkit-appearance: none;
+               background: transparent; border: 0; border-radius: 4px; color: transparent; font: inherit; cursor: pointer; }
+  .me-now { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 0 36px 0 8px; color: var(--ink);
+            white-space: nowrap; overflow: hidden; pointer-events: none; }
+  .me-now span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .me select:focus-visible { outline-offset: -2px; }
+  .me option { background: var(--card); color: var(--ink); }
+  .me > .i { position: absolute; right: 12px; pointer-events: none; }
+  .find { position: relative; display: flex; align-items: center; }
+  .find > .i { position: absolute; left: 12px; color: var(--khaki); pointer-events: none; }
+  .find input { width: 100%; min-width: 0; height: 46px; padding: 0 46px 0 38px; font: inherit; font-size: 18px;
+                color: var(--ink); background: var(--card); border: 0; border-bottom: 2px solid var(--kill);
+                border-radius: 4px 4px 0 0; }
+  .find input::placeholder { color: var(--khaki); opacity: 1; }
+  .find input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+  .clear { position: absolute; right: 1px; top: 1px; display: flex; align-items: center; justify-content: center;
+           width: 44px; height: 44px; padding: 0; background: none; border: 0; border-radius: 4px; color: var(--khaki);
+           cursor: pointer; }
+  .clear .i { width: 18px; height: 18px; }
+  .find input:focus-visible { outline-offset: 0; }
+
+  main { max-width: 640px; margin: 0 auto; padding: 2px 12px 48px; }
+  .hint { margin: 14px 2px 0; color: var(--khaki); }
+  .row { display: grid; grid-template-columns: 60px 1fr auto; align-items: center; gap: 12px; width: 100%;
+         min-height: 62px; padding: 6px 4px; background: none; border: 0; border-bottom: 1px solid var(--line);
+         text-align: left; cursor: pointer; }
+  .row-pic { width: 60px; height: 48px; border-radius: 2px; background: #000; object-fit: cover; }
+  .row-name { font-size: 17px; }
+  .row-alias { color: var(--khaki); }
+  .row-by { color: var(--khaki); font-size: 14px; text-align: right; max-width: 9.5em; }
+  .who { white-space: nowrap; }
+  .who .flag { margin-right: 4px; vertical-align: -1px; }
+
+  .back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px 0 2px;
+          background: none; border: 0; color: var(--khaki); cursor: pointer; }
+  .unit { background: var(--card); border-radius: 4px; overflow: hidden; }
+  .id { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 12px; }
+  .id-pic { width: 150px; height: 120px; border-radius: 2px; background: #000; object-fit: cover; }
+  .name { margin: 0; font: 700 30px/1.05 var(--num); text-wrap: balance; }
+  .tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 26px; padding: 2px 10px 2px 7px;
+          border: 1px solid; border-radius: 13px; font-size: 14px; line-height: 1.2; }
+  .pill span { min-width: 0; }
+  .pill .i { width: 14px; height: 14px; color: var(--khaki); }
+  .is { background: var(--line); border-color: var(--line); font-weight: 600; }
+  .from, .need { border-color: rgba(185, 173, 134, .45); }
+  .need { padding: 2px 10px; }
+  .joint { color: var(--khaki); font-size: 13px; }
+  .pill-more { color: var(--khaki); }
+  .pill-more .num { font-size: 16px; }
+  .cost { display: block; margin-top: 8px; font-size: 24px; line-height: 1; }
+  .more { display: grid; gap: 6px; margin: -2px 12px 12px; }
+  .more-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .more-line .lab { margin-right: 2px; }
+
+  .kill { margin: 0 12px 12px; border: 2px solid var(--kill); border-radius: 4px; background: var(--kill-tint);
+          overflow: hidden; }
+  .band { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 10px 6px;
+          background: var(--kill); color: var(--kill-ink); }
+  .band h2 { margin: 0; font-size: 18px; line-height: 1.2; }
+  .band-by { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 600; }
+  .kill-note { margin: 0; padding: 10px; }
+  .kill-pick { margin: 0 10px 12px; min-height: 44px; padding: 0 14px; background: none; border: 2px solid var(--kill);
+               border-radius: 4px; color: var(--ink); font-weight: 600; cursor: pointer; }
+  .kill-sub { margin: 0; padding: 10px 10px 2px; color: var(--kill); font-size: 15px; border-top: 1px solid var(--kill-rule); }
+  .krow { display: grid; grid-template-columns: 50px 1fr auto 16px; align-items: center; gap: 10px; width: 100%;
+          min-height: 52px; padding: 5px 8px 5px 10px; background: none; border: 0; text-align: left; cursor: pointer; }
+  .krow + .krow { border-top: 1px solid var(--kill-rule); }
+  .krow-pic { width: 50px; height: 40px; border-radius: 2px; background: #000; object-fit: cover; }
+  .krow-name { font-size: 16px; line-height: 1.25; }
+  .krow-v { text-align: right; line-height: 1; }
+  .krow-num { display: block; white-space: nowrap; }
+  .krow-num .num { font-size: 26px; }
+  .krow .i { color: var(--khaki); }
+  .per { color: var(--khaki); font-size: 13px; }
+  .krow-cost { display: block; margin-top: 3px; color: var(--khaki); font-size: 13px; }
+
+  .spec { border-top: 1px solid var(--line); }
+  .cells { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .cell { padding: 8px 12px 9px; border-bottom: 1px solid var(--line); }
+  .cell + .cell { border-left: 1px solid var(--line); }
+  .cell:nth-child(3n + 1) { border-left: 0; }
+  .cell small { display: block; color: var(--khaki); font-size: 12px; line-height: 1.3; }
+  .cell .num { font-size: 26px; line-height: 1.05; }
+  .cell .none { color: var(--khaki); }
+  .stack { display: block; white-space: nowrap; }
+  .gun-to { margin: 0; padding: 9px 12px 0; font-size: 14px; font-weight: 700; line-height: 1; }
+  .ground, .air { display: inline-block; padding: 3px 7px 4px; border: 1px solid; border-radius: 3px; }
+  .ground { color: var(--land); border-color: rgba(168, 207, 106, .5); }
+  .air { color: var(--sky); border-color: rgba(127, 178, 229, .5); }
+  .gun-to .and { color: var(--khaki); font-weight: 400; }
+  .inside { margin: 0; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+
+  .lab { margin: 0; color: var(--khaki); font-size: 13px; font-weight: 600; }
+  .armor, .says, .fielded { padding: 10px 12px; }
+  .armor { display: grid; gap: 8px; }
+  .says, .fielded { border-top: 1px solid var(--line); }
+  .line { display: grid; grid-template-columns: 104px 1fr; align-items: baseline; gap: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 2px 8px; border: 1px solid; border-radius: 3px;
+          font-size: 15px; line-height: 1.35; }
+  .chip .num { font-size: 16px; }
+  .weak { color: var(--kill); border-color: rgba(255, 122, 26, .5); }
+  .shrug { color: var(--shrug); border-color: rgba(236, 134, 118, .45); }
+  .gen { align-items: center; color: var(--ink); border-color: var(--line); }
+  .plain { margin: 0; color: var(--khaki); }
+  .says p { margin: 3px 0 0; font-size: 15px; }
+  .fielded .chips { margin-top: 6px; }
+
+  @media (hover: hover) {
+    .clear:hover { color: var(--kill); }
+    .row:hover { background: var(--card); }
+    .krow:hover { background: rgba(255, 122, 26, .10); }
+    .back:hover, .kill-pick:hover { color: var(--kill); }
+  }
+  .row:active { background: var(--card); }
+  .krow:active { background: rgba(255, 122, 26, .16); }
+  @media (max-width: 359px) {
+    .id { grid-template-columns: 120px 1fr; }
+    .id-pic { width: 120px; height: 96px; }
+    .name { font-size: 26px; }
+    .cell { padding: 8px 8px 9px; }
+  }
 </style>
 </head>
 <body>
 <header>
   <div class="bar">
-    <label class="me"><span>Me</span> <select id="me"><option value="">Pick your general</option></select></label>
-    <input id="find" type="search" placeholder="Unit or building name" autocomplete="off" autocapitalize="off"
-           spellcheck="false" aria-label="Find a unit">
+    <label class="me"><span class="me-lab">Me</span>
+      <span class="me-pick">
+        <select id="me"><option value="">Pick your general</option></select>
+        <span id="me-now" class="me-now" aria-hidden="true"></span>
+      </span>
+      <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </label>
+    <div class="find">
+      <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor"
+        stroke-width="2"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="find" type="search" placeholder="Unit or building name" autocomplete="off" autocapitalize="off"
+             spellcheck="false" aria-label="Find a unit or building">
+      <button id="clear" class="clear" type="button" aria-label="Clear the search" hidden>
+        <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
   </div>
 </header>
 <main>
   <section id="list" aria-live="polite"></section>
   <article id="card" hidden></article>
 </main>
+<div id="icons" hidden>
+  <svg class="i" data-i="back" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none"
+    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <svg class="i" data-i="next" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none"
+    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <svg class="i" data-i="Infantry" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="4.5" r="2.5"/>
+    <path d="M3 14.5c0-3 2.2-5 5-5s5 2 5 5"/></svg>
+  <svg class="i" data-i="Vehicle" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="9.5" width="13" height="4.5"
+    rx="2.25"/><path d="M4.5 9.5V6.5h6v3M10.5 8h4"/></svg>
+  <svg class="i" data-i="Aircraft" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5v13M2 9.5l6-3 6 3M5 14.5l3-1.5 3 1.5"/></svg>
+  <svg class="i" data-i="Building" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 14.5V7L8 2.5 13.5 7v7.5M1.5 14.5h13
+    M6.5 14.5v-4h3v4"/></svg>
+  <svg class="i" data-i="gla" viewBox="0 0 20 15" aria-hidden="true"><path d="M1.5 2.5C4.5.8 7.2.8 10 2.2s5.5 1.4 8.5-.3
+    v10c-3 1.7-5.7 1.7-8.5.3S4.5 10.8 1.5 12.5z" fill="#3f9a3a" stroke="#27672a" stroke-width="1"
+    stroke-linejoin="round"/></svg>
+  <svg class="i" data-i="from" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 14.5h13M2.5 14.5V8l4 2.5V8l4 2.5
+    V3.5h3v11"/></svg>
+</div>
 <script type="application/json" id="data">/*DATA*/</script>
 <script>
 (function () {
   "use strict";
   var D = JSON.parse(document.getElementById("data").textContent);
-  var KEY = "unitLookup.general", DOT = " · ";
-  var me = document.getElementById("me"), find = document.getElementById("find");
+  var KEY = "unitLookup.general", LIMIT = 50;
+  var TOP = { HP: "HP", Speed: "Speed", Power: "Power", Build: "Build time" };
+  // a small picture before each label so it is found without reading; flags for the sides (GLA's is drawn: no emoji
+  // has a green flag, so the phone's own general list, which shows text only, uses the green square)
+  var EMOJI = { "HP": "❤️", "HP each": "❤️", "Speed": "💨", "Power": "⚡", "Build time": "⏱️", "Range": "📏",
+                "Damage": "💥", "Per second": "⏩" };
+  var FLAGS = { USA: "🇺🇸", China: "🇨🇳" }, LIST_FLAGS = { USA: "🇺🇸", China: "🇨🇳", GLA: "🟩" };
+  var me = document.getElementById("me"), find = document.getElementById("find"), clear = document.getElementById("clear");
+  var meNow = document.getElementById("me-now");
   var listEl = document.getElementById("list"), cardEl = document.getElementById("card");
+  var icons = document.getElementById("icons");
   var byId = {}, bySide = {}, fromList = false;
   D.cards.forEach(function (c, i) { byId[c.id] = i; });
   D.generals.forEach(function (g, i) { bySide[g.side] = i; });
-  var shorts = D.cards.map(function (c) {
-    return c.by.map(function (b) { return D.generals[b[0]].short; }).join(", ");
+  var shortsOf = D.cards.map(function (c) {
+    return c.by.map(function (b) { return D.generals[b[0]].short; });
   });
+  var shorts = shortsOf.map(function (s) { return s.join(", "); });
   var rowKey = D.cards.map(function (c, i) { return c.name.toLowerCase() + "|" + shorts[i]; });
   var keyCount = Object.create(null);           // rows alike in name and generals get the button name and cost
   rowKey.forEach(function (k) { keyCount[k] = (keyCount[k] || 0) + 1; });
@@ -83,6 +249,42 @@
     if (cls) { e.className = cls; }
     if (text !== undefined && text !== null) { e.textContent = text; }
     return e;
+  }
+  function icon(name) {
+    var s = icons.querySelector("[data-i='" + name + "']").cloneNode(true);
+    s.removeAttribute("data-i");
+    return s;
+  }
+  function picture(i, cls) {                    // the game's own build-button picture; the name beside it says what
+    var img = el("img", cls);
+    img.alt = "";
+    img.decoding = "async";
+    if (D.pics && D.pics[i]) { img.src = D.pics[i]; }
+    return img;
+  }
+  function num(text, cls) { return el("span", "num" + (cls ? " " + cls : ""), text); }
+  function withE(node, emoji) {                 // the emoji goes first, hidden from screen readers (the words say it)
+    if (!emoji) { return node; }
+    var e = el("span", "e", emoji);
+    e.setAttribute("aria-hidden", "true");
+    node.insertBefore(e, node.firstChild);
+    return node;
+  }
+  function flag(faction) {
+    var f = el("span", "flag", FLAGS[faction] || null);
+    f.setAttribute("aria-hidden", "true");
+    if (!FLAGS[faction]) { f.appendChild(icon("gla")); }
+    return f;
+  }
+  function whoTag(g) {                          // a general: flag and short name, kept on one line
+    var w = el("span", "who");
+    w.appendChild(flag(D.generals[g].faction));
+    w.appendChild(document.createTextNode(D.generals[g].short));
+    return w;
+  }
+  function gensOf(c) { return unique(c.by.map(function (b) { return String(b[0]); })).map(Number); }
+  function unique(items) {
+    return items.filter(function (x, k) { return x && items.indexOf(x) === k; });
   }
   function readSaved() { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
   function writeSaved(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* blocked: pick again next time */ } }
@@ -102,8 +304,19 @@
   }
   function general() { return Object.prototype.hasOwnProperty.call(bySide, me.value) ? bySide[me.value] : -1; }
   function card() { var u = params().u; return u && Object.prototype.hasOwnProperty.call(byId, u) ? byId[u] : -1; }
+  function open(i) { fromList = true; location.hash = hashFor(me.value, D.cards[i].id); }
 
-  D.generals.forEach(function (g) { var o = el("option", null, g.label); o.value = g.side; me.appendChild(o); });
+  D.generals.forEach(function (g) {
+    var o = el("option", null, (LIST_FLAGS[g.faction] ? LIST_FLAGS[g.faction] + " " : "") + g.label);
+    o.value = g.side;
+    me.appendChild(o);
+  });
+  function showMe() {                           // the picked general over the picker, with its drawn flag
+    var g = general();
+    meNow.textContent = "";
+    if (g >= 0) { meNow.appendChild(flag(D.generals[g].faction)); }
+    meNow.appendChild(el("span", null, g >= 0 ? D.generals[g].label : "Pick your general"));
+  }
   // your last pick (saved data) first; the address (a home-screen icon made after picking) when saved data is blocked
   // or empty, so an old icon does not undo a newer pick; then the address is put in step with the picker
   var saved = readSaved(), linked = params().g;
@@ -111,10 +324,26 @@
   if (Object.prototype.hasOwnProperty.call(bySide, start)) { me.value = start; writeSaved(start); }
   if ((linked || "") !== me.value) { history.replaceState(null, "", hashFor(me.value, params().u)); }
 
+  function byLine(c) {                          // up to two generals who build it, then "+N"
+    var line = el("span", "row-by"), gens = gensOf(c), shown = gens.length > 2 ? gens.slice(0, 2) : gens;
+    shown.forEach(function (g, k) {
+      if (k) { line.appendChild(document.createTextNode(", ")); }
+      line.appendChild(whoTag(g));
+    });
+    if (gens.length > shown.length) { line.appendChild(document.createTextNode(" +" + (gens.length - shown.length))); }
+    return line;
+  }
+
   function renderList() {
     var words = find.value.toLowerCase().split(/\s+/).filter(Boolean);
     listEl.textContent = "";
-    if (!words.length) { listEl.appendChild(el("p", "hint", "Type part of a unit or building name.")); return; }
+    if (!words.length) {
+      listEl.appendChild(el("p", "hint", "Type part of a unit or building name."));
+      if (general() < 0) {
+        listEl.appendChild(el("p", "hint", "Pick your general above, so each card shows which of your units kill it."));
+      }
+      return;
+    }
     var found = [];
     hay.forEach(function (h, i) {
       if (words.every(function (w) { return h.all.indexOf(w) >= 0; })) {
@@ -123,88 +352,245 @@
       }
     });
     found.sort(function (a, b) { return a[0] - b[0] || (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[2] - b[2]); });
-    if (!found.length) { listEl.appendChild(el("p", "hint", "No unit matches.")); return; }
-    found.slice(0, 50).forEach(function (f) {
-      var c = D.cards[f[2]], row = el("button", "row");
+    if (!found.length) {
+      listEl.appendChild(el("p", "hint", "Nothing matches “" + find.value.trim() + "”. Try fewer letters."));
+      return;
+    }
+    found.slice(0, LIMIT).forEach(function (f) {
+      var i = f[2], c = D.cards[i], row = el("button", "row");
       row.type = "button";
-      var name = el("span", "row-name", c.name), twin = keyCount[rowKey[f[2]]] > 1;
+      row.appendChild(picture(c.pic, "row-pic"));
+      var name = el("span", "row-name", c.name), twin = keyCount[rowKey[i]] > 1;
       if (c.alias && (twin || (f[0] >= 500 && f[0] < 999))) {
         name.appendChild(el("span", "row-alias", " (" + c.alias + ")"));
       }
       if (twin && c.cost) { name.appendChild(el("span", "row-alias", " $" + c.cost)); }
       row.appendChild(name);
-      row.appendChild(el("span", "row-by", shorts[f[2]]));
-      row.addEventListener("click", function () { fromList = true; location.hash = hashFor(me.value, c.id); });
+      row.appendChild(byLine(c));
+      row.addEventListener("click", function () { open(i); });
       listEl.appendChild(row);
+    });
+    if (found.length > LIMIT) {
+      listEl.appendChild(el("p", "hint", "First " + LIMIT + " of " + found.length + " shown. Type more letters."));
+    }
+  }
+
+  function killRows(parent, rows, per) {
+    rows.forEach(function (p) {
+      var row = el("button", "krow"), target = D.cards[p[3]];
+      row.type = "button";
+      row.appendChild(picture(target ? target.pic : -1, "krow-pic"));
+      row.appendChild(el("span", "krow-name", p[0]));
+      var v = el("span", "krow-v"), big = el("span", "krow-num");
+      big.appendChild(num(String(p[1])));
+      big.appendChild(el("span", "per", per));
+      v.appendChild(big);
+      if (p[2]) { v.appendChild(el("span", "krow-cost", "$" + p[2])); }
+      row.appendChild(v);
+      row.appendChild(icon("next"));
+      if (target) { row.addEventListener("click", function () { open(p[3]); }); }
+      parent.appendChild(row);
     });
   }
 
-  function pickRows(parent, rows, unit) {
-    rows.forEach(function (p) {
-      parent.appendChild(el("p", "pick", p[0] + DOT + p[1] + unit + (p[2] ? DOT + "$" + p[2] : "")));
+  function killBlock(c, g) {
+    var kill = el("section", "kill"), band = el("div", "band");
+    band.appendChild(withE(el("h2", null, "Kill it with"), "⚔️"));
+    if (g >= 0) {
+      var as = el("span", "band-by", "as");
+      as.appendChild(flag(D.generals[g].faction));
+      as.appendChild(document.createTextNode(D.generals[g].short));
+      band.appendChild(as);
+    }
+    kill.appendChild(band);
+    if (g < 0) {
+      kill.appendChild(el("p", "kill-note", "Pick your general to see which of your units kill it."));
+      var pick = el("button", "kill-pick", "Pick your general");
+      pick.type = "button";
+      pick.addEventListener("click", function () {
+        me.focus();
+        try { me.showPicker(); } catch (e) { /* older browsers: the focused picker opens on tap */ }
+      });
+      kill.appendChild(pick);
+      return kill;
+    }
+    var ids = c.best[g], main = D.lists[ids[0]], trip = D.lists[ids[1]], defense = D.lists[ids[2]];
+    var units = main.length || trip.length;
+    if (!units) {
+      kill.appendChild(el("p", "kill-note", defense.length ? "No unit of yours can hit it. Your defenses can:"
+                                                          : "Nothing of yours can hit it."));
+    }
+    killRows(kill, main, "/s");
+    if (trip.length) { kill.appendChild(withE(el("h3", "kill-sub", "Hit and run"), "✈️")); killRows(kill, trip, " a trip"); }
+    if (defense.length) {
+      if (units) { kill.appendChild(withE(el("h3", "kill-sub", "Your defenses"), "🏰")); }
+      killRows(kill, defense, "/s");
+    }
+    return kill;
+  }
+
+  function cell(label, value) {               // "10s" shows 10 big and s small
+    var box = el("div", "cell"), m = /^([+-]?[\d.]+)(\D*)$/.exec(value);
+    box.appendChild(withE(el("small", null, label), EMOJI[label]));
+    if (m) {
+      box.appendChild(num(m[1]));
+      if (m[2]) { box.appendChild(el("span", "per", " " + m[2])); }
+    } else {
+      box.appendChild(num(value || "–", value ? "" : "none"));
+    }
+    return box;
+  }
+
+  function gunBlock(spec, gun) {
+    var to = el("p", "gun-to");
+    gun[0].split(" + ").forEach(function (w, k) {
+      if (k) { to.appendChild(el("span", "and", " + ")); }
+      to.appendChild(el("span", w === "Air" ? "air" : "ground", w));
     });
+    spec.appendChild(to);
+    var cells = el("div", "cells");
+    cells.appendChild(cell("Range", gun[1]));
+    var dmg = el("div", "cell"), ps = el("div", "cell");
+    dmg.appendChild(withE(el("small", null, "Damage"), EMOJI.Damage));
+    ps.appendChild(withE(el("small", null, "Per second"), EMOJI["Per second"]));
+    if (!gun[2].length) {
+      dmg.appendChild(num("–", "none"));
+      ps.appendChild(num("–", "none"));
+    }
+    gun[2].forEach(function (part) {
+      var d = el("span", "stack"), q = el("span", "stack");
+      d.appendChild(num(part[0]));
+      if (part[2]) { d.appendChild(el("span", "per", " ×" + part[2])); }
+      q.appendChild(num(part[1] || "–", part[1] ? "" : "none"));
+      dmg.appendChild(d);
+      ps.appendChild(q);
+    });
+    cells.appendChild(dmg);
+    cells.appendChild(ps);
+    spec.appendChild(cells);
   }
-  function armorText(rows) {
-    return rows.map(function (r) { return r[0] + " " + r[1] + "%"; }).join(DOT);
+
+  function specBlock(s) {
+    var spec = el("section", "spec");
+    if (s.top.length) {
+      var top = el("div", "cells");
+      s.top.forEach(function (f) { top.appendChild(cell(TOP[f[0]] || f[0], f[1])); });
+      spec.appendChild(top);
+    }
+    s.guns.forEach(function (gun) { gunBlock(spec, gun); });
+    if (s.inside) {
+      var inside = el("p", "inside");
+      inside.appendChild(withE(el("span", "lab", "Inside "), "👥"));
+      inside.appendChild(document.createTextNode(s.inside));
+      spec.appendChild(inside);
+    }
+    return spec;
   }
-  function smallLine(parent, head, text) {
-    var p = el("p");
-    p.appendChild(el("b", null, head + " "));
-    p.appendChild(document.createTextNode(text));
-    parent.appendChild(p);
+
+  function chipLine(parent, emoji, label, rows, cls) {
+    var line = el("div", "line"), chips = el("div", "chips");
+    line.appendChild(withE(el("p", "lab", label), emoji));
+    rows.forEach(function (r) {
+      var chip = el("span", "chip " + cls, r[0]);
+      chip.appendChild(num(r[1] + "%"));
+      chips.appendChild(chip);
+    });
+    line.appendChild(chips);
+    parent.appendChild(line);
   }
 
   function renderCard(i) {
     var c = D.cards[i], g = general();
     cardEl.textContent = "";
-    var back = el("button", "back", "‹ Back");
+    var back = el("button", "back");
     back.type = "button";
+    back.appendChild(icon("back"));
+    back.appendChild(el("span", null, "Back"));
     back.addEventListener("click", function () {
       if (fromList) { history.back(); } else { history.replaceState(null, "", hashFor(me.value)); render(); }
     });
     cardEl.appendChild(back);
-    cardEl.appendChild(el("h2", null, c.name));
-    if (c.alias) { cardEl.appendChild(el("p", "meta", "Build button: " + c.alias)); }
-    c.by.forEach(function (b) { cardEl.appendChild(el("p", "by", D.generals[b[0]].short + (b[1] ? DOT + b[1] : ""))); });
-    var meta = [];
-    if (c.cost) { meta.push("$" + c.cost); }
-    if (c.needs) { meta.push("needs " + c.needs); }
-    if (meta.length) { cardEl.appendChild(el("p", "meta", meta.join(DOT))); }
-    if (c.lines.length) {
-      var nums = el("div", "nums");
-      c.lines.forEach(function (line) { nums.appendChild(el("p", null, line)); });
-      cardEl.appendChild(nums);
+
+    var unit = el("div", "unit"), id = el("div", "id"), who = el("div");
+    id.appendChild(picture(c.pic, "id-pic"));
+    who.appendChild(el("h1", "name", c.name));
+    // pills: filled ones for what it is (its side with the flag, its kind), an outlined factory one per building
+    var tags = el("div", "tags");
+    unique(c.by.map(function (b) { return D.generals[b[0]].faction; })).forEach(function (side) {
+      var p = el("span", "pill is");
+      p.appendChild(flag(side));
+      p.appendChild(el("span", null, side));
+      tags.appendChild(p);
+    });
+    if (c.kind !== "Other") {
+      var is = el("span", "pill is");
+      is.appendChild(icon(c.kind));
+      is.appendChild(el("span", null, c.kind));
+      tags.appendChild(is);
+    }
+    var at = unique([].concat.apply([], c.by.map(function (b) { return b[1]; })));
+    var shown = at.length > 3 ? at.slice(0, 2) : at;   // "+1" would take the room of the one it hides
+    shown.forEach(function (b) {
+      var from = el("span", "pill from");
+      from.appendChild(icon("from"));
+      from.appendChild(el("span", null, b));
+      tags.appendChild(from);
+    });
+    if (at.length > shown.length) { tags.appendChild(el("span", "pill-more")).appendChild(num("+" + (at.length - shown.length))); }
+    if (tags.childNodes.length) { who.appendChild(tags); }
+    if (c.cost) { who.appendChild(num("$" + c.cost, "cost")); }
+    id.appendChild(who);
+    unit.appendChild(id);
+    if (c.alias || c.needs.length) {              // pills: the build button's own name; what it needs first
+      var more = el("div", "more");
+      if (c.alias) {
+        var named = el("div", "more-line");
+        named.appendChild(withE(el("span", "lab", "Build button"), "🏷️"));
+        named.appendChild(el("span", "pill need", c.alias));
+        more.appendChild(named);
+      }
+      if (c.needs.length) {
+        var needs = el("div", "more-line");
+        needs.appendChild(withE(el("span", "lab", "Needs"), "🔒"));
+        c.needs.forEach(function (req, k) {         // all requirements (+), any one of each one's names (or)
+          if (k) { needs.appendChild(el("span", "joint", "+")); }
+          req.forEach(function (name, j) {
+            if (j) { needs.appendChild(el("span", "joint", "or")); }
+            needs.appendChild(el("span", "pill need", name));
+          });
+        });
+        more.appendChild(needs);
+      }
+      unit.appendChild(more);
     }
 
-    var best = el("section");
-    if (g < 0) {
-      best.appendChild(el("h3", null, "Your best"));
-      best.appendChild(el("p", "hint", "Pick your general at the top."));
-    } else {
-      var ids = c.best[g], main = D.lists[ids[0]], trip = D.lists[ids[1]], defense = D.lists[ids[2]];
-      best.appendChild(el("h3", null, "Your best (" + D.generals[g].short + ")"));
-      best.appendChild(el("p", "sub", "Fastest damage, as built"));
-      if (!main.length && !trip.length) { best.appendChild(el("p", "hint", "Nothing of yours can hit it.")); }
-      pickRows(best, main, "/s");
-      if (trip.length) { best.appendChild(el("h4", null, "Hit and run")); pickRows(best, trip, " a trip"); }
-      if (defense.length) { best.appendChild(el("h4", null, "Your defenses")); pickRows(best, defense, "/s"); }
-    }
-    cardEl.appendChild(best);
+    unit.appendChild(killBlock(c, g));
+    if (c.stats.top.length || c.stats.guns.length || c.stats.inside) { unit.appendChild(specBlock(c.stats)); }
 
-    var small = el("section", "small");
-    if (c.extra.length) { smallLine(small, "Takes extra:", armorText(c.extra)); }
-    if (c.shrugs.length) { smallLine(small, "Shrugs off:", armorText(c.shrugs)); }
-    if (!c.extra.length && !c.shrugs.length) { small.appendChild(el("p", null, "Normal armor")); }
+    var armor = el("section", "armor");
+    if (c.extra.length) { chipLine(armor, "🎯", "Weak spot", c.extra, "weak"); }
+    if (c.shrugs.length) { chipLine(armor, "🛡️", "Shrugs off", c.shrugs, "shrug"); }
+    if (!c.extra.length && !c.shrugs.length) { armor.appendChild(el("p", "plain", "Normal armor")); }
+    unit.appendChild(armor);
+
     if (c.says.length) {
-      small.appendChild(el("p", null, ""));
-      smallLine(small, "Chaos says:", "");
-      c.says.forEach(function (line) { small.appendChild(el("p", null, line)); });
+      var says = el("section", "says");
+      says.appendChild(withE(el("h3", "lab", "Chaos says"), "💬"));
+      c.says.forEach(function (line) { says.appendChild(el("p", null, line)); });
+      unit.appendChild(says);
     }
-    cardEl.appendChild(small);
+    var fielded = el("section", "fielded"), chips = el("div", "chips");
+    fielded.appendChild(withE(el("h3", "lab", "Fielded by"), "🎖️"));
+    gensOf(c).forEach(function (g) { chips.appendChild(el("span", "chip gen")).appendChild(whoTag(g)); });
+    fielded.appendChild(chips);
+    unit.appendChild(fielded);
+    cardEl.appendChild(unit);
   }
 
   function render() {
     var i = card();
+    showMe();
+    clear.hidden = !find.value;
     cardEl.hidden = i < 0;
     listEl.hidden = i >= 0;
     if (i >= 0) { renderCard(i); window.scrollTo(0, 0); } else { renderList(); }
@@ -218,6 +604,11 @@
   find.addEventListener("input", function () {
     if (card() >= 0) { fromList = false; history.replaceState(null, "", hashFor(me.value)); }
     render();
+  });
+  clear.addEventListener("click", function () {   // empties the search like deleting every letter, ready to type
+    find.value = "";
+    find.dispatchEvent(new Event("input"));
+    find.focus();
   });
   window.addEventListener("hashchange", function () {
     // Once open, the picker decides (Back must not undo a pick made on a card) and the address is put in step
