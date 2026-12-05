@@ -1238,6 +1238,45 @@ def _chaos_names():
     return dict(out)
 
 
+def _power_drops(chaos, buttons):
+    """The objects the special powers of these command buttons drop in (Lend Lease Artillery: V4 Launchers): button
+    -> SpecialPower -> the OCL / UpgradeOCL of each OCLSpecialPower module using it -> that list's ObjectNames and
+    Payload."""
+    from tools import cameo_names as cn
+    powers = set()
+    for b in buttons:
+        cb = chaos.ini["CommandButton"].get(b.lower())
+        if cb:
+            powers |= {v.split()[0].lower() for k, v in cn._fields(cb["lines"]) if k == "SpecialPower" and v.split()}
+    ocls = set()
+    for ob in chaos.ini["Object"].values():
+        module = None
+        for line in ob["lines"]:
+            s = line.split(";")[0].strip()
+            if re.match(r"(?i)(Behavior|Body|Draw|ClientUpdate)\s*=", s):
+                module = {"power": None, "ocls": set()} if re.search(r"(?i)=\s*OCLSpecialPower\b", s) else None
+                continue
+            if module is None:
+                continue
+            m = re.match(r"(?i)SpecialPowerTemplate\s*=\s*(\S+)", s)
+            if m:
+                module["power"] = m.group(1).lower()
+            m = re.match(r"(?i)(UpgradeOCL|OCL)\s*=\s*(.+)", s)
+            if m:
+                module["ocls"].add(m.group(2).split()[-1].lower())
+            if module["power"] in powers:
+                ocls |= module["ocls"]
+    out = set()
+    for name in ocls:
+        body = chaos.ini["ObjectCreationList"].get(name)
+        for line in (body or {}).get("lines", []):
+            s = line.split(";")[0].strip()
+            m = re.match(r"(?i)(ObjectNames|Payload)\s*=\s*(.+)", s)
+            if m:
+                out |= {w for w in m.group(2).split() if not w.isdigit()}
+    return out
+
+
 def _side_names(mission):
     """The display names of everything on the player's side or the enemy's in this mission: what the player's general
     builds, what each enemy side's faction builds (when it is a playable one), every object placed on the map, every
@@ -1264,6 +1303,7 @@ def _side_names(mission):
             templates |= {p.str_value for p in a.params if p.str_value}
     buttons |= templates
     OB, CB = chaos.ini["Object"], chaos.ini["CommandButton"]
+    templates |= _power_drops(chaos, buttons)
     names = set()
     for t in templates:
         if t.lower() in OB:
@@ -1368,10 +1408,14 @@ class RealArtillery(unittest.TestCase):
                 for part in _beat_sources(step).split(";"):
                     if re.match(r"\s*(teams?|waypoints?) ", part):
                         plain = plain.replace(part.strip(), "")
-                for letter, row in re.findall(r"(?<![\w-])([A-Z])(\d+)(?![\w-])", plain):
+                units = _names_in(plain, known_names)
+                cells = plain
+                for name in sorted(units, key=len, reverse=True):    # "V4 Launcher" holds no cell
+                    cells = cells.replace(name, "")
+                for letter, row in re.findall(r"(?<![\w-])([A-Z])(\d+)(?![\w-])", cells):
                     self.assertIn(letter, "ABCDEFGH"[:sr.GRID], (n, step))
                     self.assertTrue(1 <= int(row) <= sr.GRID, (n, step))
-                self.assertEqual([x for x in _names_in(plain, known_names) if x not in sides], [], (n, step))
+                self.assertEqual([x for x in units if x not in sides], [], (n, step))
 
     def test_every_hand_note_area_and_target_is_on_its_map(self):
         import build_scout_report as bsr
