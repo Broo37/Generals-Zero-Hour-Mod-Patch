@@ -2,19 +2,57 @@
 sides' crests and the PNG export. Fixtures paint their own pictures; no Chaos or EA picture is stored here."""
 import io
 import os
+import random
 import tempfile
 import unittest
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from tools import bigfile
 from tools import cameo_names as cn
+from tools import game_logos as gl
 
 
 def _tga(img):
     buf = io.BytesIO()
     img.save(buf, "TGA")
     return buf.getvalue()
+
+
+def _symbol_badge(full_row=None):
+    """A 24x22 lobby badge as the game draws them: a blue fade (inner rows 1-20), a bevel (light top and left, dark
+    right and bottom) and a near-black square symbol; `full_row` blacks out one whole inner row as well."""
+    img = Image.new("RGB", (24, 22))
+    for y in range(1, 21):
+        f = (y - 1) / 19
+        img.paste((0, round(120 - 60 * f), round(185 - 85 * f)), (1, y, 23, y + 1))
+    img.paste((250, 250, 250), (0, 0, 24, 1))
+    img.paste((250, 250, 250), (0, 0, 1, 22))
+    img.paste((75, 75, 75), (23, 1, 24, 22))
+    img.paste((75, 75, 75), (1, 21, 24, 22))
+    img.paste((10, 10, 10), (8, 7, 16, 15))
+    if full_row is not None:
+        img.paste((10, 10, 10), (1, full_row, 23, full_row + 1))
+    return img
+
+
+def _noisy_badge():
+    """A badge that is not a tile with a symbol: every pixel a random bright colour."""
+    r = random.Random(1)
+    img = Image.new("RGB", (24, 22))
+    img.putdata([tuple(r.randint(90, 255) for _ in range(3)) for _ in range(24 * 22)])
+    return img
+
+
+def _crest():
+    """A crest as the game has them: transparent around, here a red disc on a 100x99 (not square) picture."""
+    img = Image.new("RGBA", (100, 99), (0, 0, 0, 0))
+    ImageDraw.Draw(img).ellipse((10, 10, 89, 89), fill=(220, 20, 20, 255))
+    return img
+
+
+def _median(colours):
+    return tuple(sorted(c[n] for c in colours)[len(colours) // 2] for n in range(3))
 
 
 class PictureTests(unittest.TestCase):
@@ -57,6 +95,53 @@ class PictureTests(unittest.TestCase):
         img = self.chaos().picture(md, alpha=True)
         self.assertEqual(img.size, (2, 2))
         self.assertEqual({img.getpixel((x, y))[3] for x in range(2) for y in range(2)}, {0})
+
+
+class ImageTests(unittest.TestCase):
+    """The HD badge from a 24x22 one: a symbol badge redrawn, a crest badge on a redrawn tile, anything else crisp."""
+
+    def test_symbol_badge_recognised(self):
+        self.assertTrue(gl.is_symbol_badge(_symbol_badge()))
+        self.assertFalse(gl.is_symbol_badge(_noisy_badge()))
+
+    def test_redraw_size_symbol_and_tile(self):
+        src = _symbol_badge()
+        out = gl.redraw_symbol_badge(src)
+        self.assertEqual((out.size, out.mode), ((192, 176), "RGBA"))
+        self.assertLess(max(out.getpixel((92, 84))[:3]), 60)                       # the symbol
+        tile = out.getpixel((32, 144))[:3]
+        self.assertLess(sum(abs(a - b) for a, b in zip(tile, src.getpixel((4, 18)))), 30)   # row 18's fade colour
+        self.assertGreaterEqual(min(out.getpixel((3, 3))[:3]), 200)                # the light bevel
+
+    def test_redraw_edge_is_soft(self):
+        out = gl.redraw_symbol_badge(_symbol_badge())
+        tile_top = max(out.getpixel((40, 84))[:3])
+        between = [x for x in range(40, 93) if 10 < max(out.getpixel((x, 84))[:3]) < tile_top - 5]
+        self.assertTrue(between, "no in-between pixel on the symbol's edge")
+
+    def test_row_without_tile_colour_uses_neighbours(self):
+        rows = gl.tile_rows(_symbol_badge(full_row=10))
+        want = tuple((a + b) / 2 for a, b in zip(rows[8], rows[10]))
+        self.assertLess(sum(abs(a - b) for a, b in zip(rows[9], want)), 30)
+        self.assertGreater(max(rows[9]), 60)                                        # not the black row
+
+    def test_noisy_badge_stays_crisp(self):
+        src = _noisy_badge()
+        self.assertEqual(gl.hd_from(src).convert("RGB").tobytes(), src.resize((192, 176), Image.NEAREST).tobytes())
+
+    def test_crest_on_tile(self):
+        src = _noisy_badge()
+        out = gl.hd_from(src, crest=_crest())
+        self.assertEqual(out.size, (192, 176))
+        r, g, _b, _a = out.getpixel((96, 88))
+        self.assertGreater(r, 150)
+        self.assertLess(g, 80)
+        self.assertEqual(out.getpixel((96, 3))[:3], _median([src.getpixel((x, 0)) for x in range(24)]))   # top bevel
+        red = [(x, y) for y in range(176) for x in range(192)
+               if out.getpixel((x, y))[0] > 150 and out.getpixel((x, y))[1] < 80]
+        width = max(x for x, _ in red) - min(x for x, _ in red)
+        height = max(y for _, y in red) - min(y for _, y in red)
+        self.assertLessEqual(abs(width - height), 3)                                # not stretched
 
 
 if __name__ == "__main__":

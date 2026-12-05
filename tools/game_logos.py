@@ -1,0 +1,126 @@
+"""The game's logos in HD, for any tool: each general's lobby badge at 8x and the sides' 388 px crests.
+
+The game has the generals' badges (Chaos's SideIconImage) only at 24x22. Most are a coloured tile (a vertical colour
+fade with a 1-pixel bevel) carrying a near-black symbol: those are redrawn, the tile rebuilt the way the game draws it
+and the symbol cut again with clean curves. The base generals' badges are the side's crest shrunk onto the tile: those
+get the redrawn tile with the side's real 388 px crest. Anything else is blown up with its square pixels kept, so a
+badge this code does not recognise is never mangled. The pictures are Chaos's and EA's art: made from the user's
+install, never committed (docs/game-logos.md)."""
+from PIL import Image, ImageDraw, ImageFilter
+
+DARK = 40           # brightest channel below this: the symbol's ink
+TILE = 90           # brightest channel at least this: a tile colour candidate
+NEAR = 60           # sum of channel differences from its row's tile colour below this: tile
+SYMBOL_SHARE = 0.75  # this share of the inner pixels ink or tile: a symbol badge (the game's: 83-96%; crests: 41-59%)
+
+
+def _bright(c):
+    return max(c[:3])
+
+
+def _median(colours):
+    return tuple(sorted(c[n] for c in colours)[len(colours) // 2] for n in range(3))
+
+
+def _row_tile(px, w, y):
+    found = [px[x, y][:3] for x in range(1, w - 1) if _bright(px[x, y]) >= TILE]
+    return _median(found) if found else None
+
+
+def is_symbol_badge(img):
+    """True when at least 75% of the badge's inner pixels (inside its 1-pixel bevel) are near-black ink or near their
+    row's tile colour: a tile with a symbol, which the redraw handles."""
+    img = img.convert("RGB")
+    px, (w, h) = img.load(), img.size
+    ok = total = 0
+    for y in range(1, h - 1):
+        tile = _row_tile(px, w, y)
+        for x in range(1, w - 1):
+            c = px[x, y]
+            total += 1
+            if _bright(c) < DARK or (tile and sum(abs(a - b) for a, b in zip(c, tile)) < NEAR):
+                ok += 1
+    return total > 0 and ok / total >= SYMBOL_SHARE
+
+
+def tile_rows(img):
+    """Each inner row's tile colour (the median of its tile-coloured pixels); a row with none (the symbol spans it)
+    takes the straight line between its nearest known rows, or the nearest one at either end."""
+    img = img.convert("RGB")
+    px, (w, h) = img.load(), img.size
+    rows = [_row_tile(px, w, y) for y in range(1, h - 1)]
+    known = [i for i, c in enumerate(rows) if c]
+    if not known:
+        return [_median([px[x, y] for y in range(h) for x in range(w)])] * len(rows)
+    out = []
+    for i, c in enumerate(rows):
+        if c:
+            out.append(c)
+            continue
+        a = max((j for j in known if j < i), default=None)
+        b = min((j for j in known if j > i), default=None)
+        if a is None or b is None:
+            out.append(rows[a if b is None else b])
+            continue
+        f = (i - a) / (b - a)
+        out.append(tuple(round(rows[a][n] + (rows[b][n] - rows[a][n]) * f) for n in range(3)))
+    return out
+
+
+def _tile(img, k):
+    """The badge's tile redrawn at k times: the row colours blown up smoothly, the bevel's four edges as crisp bands
+    one source pixel wide in their own colours."""
+    img = img.convert("RGB")
+    px, (w, h) = img.load(), img.size
+    strip = Image.new("RGB", (1, h - 2))
+    strip.putdata(tile_rows(img))
+    out = Image.new("RGB", (w * k, h * k))
+    out.paste(strip.resize((w * k, (h - 2) * k), Image.BICUBIC), (0, k))
+    d, W, H = ImageDraw.Draw(out), w * k, h * k
+    d.rectangle((0, 0, W - 1, k - 1), fill=_median([px[x, 0] for x in range(w)]))
+    d.rectangle((0, 0, k - 1, H - 1), fill=_median([px[0, y] for y in range(h)]))
+    d.rectangle((W - k, k, W - 1, H - 1), fill=_median([px[w - 1, y] for y in range(1, h)]))
+    d.rectangle((k, H - k, W - 1, H - 1), fill=_median([px[x, h - 1] for x in range(1, w)]))
+    return out
+
+
+def redraw_symbol_badge(img, k=8):
+    """A tile-with-symbol badge at k times (RGBA, opaque): the tile redrawn, the symbol's brightness map blown up
+    smoothly and cut again at one level with a narrow soft edge, filled with the symbol's own colour."""
+    img = img.convert("RGB")
+    px, (w, h) = img.load(), img.size
+    tile = _tile(img, k)
+    v = Image.new("L", (w, h))
+    v.putdata([_bright(px[x, y]) if 0 < x < w - 1 and 0 < y < h - 1 else 255 for y in range(h) for x in range(w)])
+    big = v.resize((w * k, h * k), Image.BICUBIC).filter(ImageFilter.GaussianBlur(k / 5))
+    mid, band = (DARK + TILE) / 2, 10
+    mask = big.point(lambda q: 255 if q <= mid - band else 0 if q >= mid + band
+                     else round(255 * (mid + band - q) / (2 * band)))
+    inks = [px[x, y] for y in range(1, h - 1) for x in range(1, w - 1) if _bright(px[x, y]) < DARK]
+    ink = Image.new("RGB", tile.size, _median(inks) if inks else (0, 0, 0))
+    return Image.composite(ink, tile, mask).convert("RGBA")
+
+
+def tile_with_crest(img, crest, k=8):
+    """The badge's tile redrawn at k times with `crest` (RGBA) inside the bevel, as large as fits, not stretched,
+    centred: how the game's base generals' badges look, with the crest's real resolution."""
+    out = _tile(img, k).convert("RGBA")
+    s = min((out.width - 2 * k) / crest.width, (out.height - 2 * k) / crest.height)
+    c = crest.convert("RGBA").resize((max(1, round(crest.width * s)), max(1, round(crest.height * s))), Image.LANCZOS)
+    out.alpha_composite(c, ((out.width - c.width) // 2, (out.height - c.height) // 2))
+    return out
+
+
+def crisp(img, k=8):
+    """The badge blown up k times with its square pixels kept (RGBA)."""
+    return img.convert("RGBA").resize((img.width * k, img.height * k), Image.NEAREST)
+
+
+def hd_from(img, crest=None, k=8):
+    """The HD badge from a 24x22 one: redrawn when it is a symbol badge, else on a redrawn tile when a crest is
+    given, else crisp."""
+    if is_symbol_badge(img):
+        return redraw_symbol_badge(img, k)
+    if crest is not None:
+        return tile_with_crest(img, crest, k)
+    return crisp(img, k)
