@@ -13,6 +13,7 @@ from tools import cameo_names as cn
 DARK = 40           # brightest channel below this: the symbol's ink
 TILE = 90           # brightest channel at least this: a tile colour candidate
 NEAR = 60           # sum of channel differences from its row's tile colour below this: tile
+CHROMA = 0.12       # a tile pixel's colour (brightness aside) within this of the tile's own, as r, g, b shares
 SYMBOL_SHARE = 0.75  # this share of the inner pixels ink or tile: a symbol badge (the game's: 83-96%; crests: 41-59%)
 
 BASE_SIDES = {"America": "USA", "China": "China", "GLA": "GLA"}    # base Side -> its side family
@@ -28,9 +29,24 @@ def _median(colours):
     return tuple(sorted(c[n] for c in colours)[len(colours) // 2] for n in range(3))
 
 
-def _row_tile(px, w, y):
-    found = [px[x, y][:3] for x in range(1, w - 1) if _bright(px[x, y]) >= TILE]
+def _chroma(c):
+    s = c[0] + c[1] + c[2] + 1
+    return c[0] / s, c[1] / s, c[2] / s
+
+
+def _row_tile(px, w, y, tint=None):
+    found = [px[x, y][:3] for x in range(1, w - 1) if _bright(px[x, y]) >= TILE
+             and (tint is None or sum(abs(a - b) for a, b in zip(_chroma(px[x, y]), tint)) < CHROMA)]
     return _median(found) if found else None
+
+
+def _tint(px, w, h):
+    """The tile's own colour, brightness aside: the median r, g, b shares of the bright pixels just inside the
+    bevel, which a crest or symbol rarely covers."""
+    ring = ([px[x, y] for y in (1, h - 2) for x in range(1, w - 1)]
+            + [px[x, y] for x in (1, w - 2) for y in range(2, h - 2)])
+    shares = [_chroma(c) for c in ring if _bright(c) >= TILE]
+    return tuple(sorted(s[n] for s in shares)[len(shares) // 2] for n in range(3)) if shares else None
 
 
 def is_symbol_badge(img):
@@ -50,11 +66,13 @@ def is_symbol_badge(img):
 
 
 def tile_rows(img):
-    """Each inner row's tile colour (the median of its tile-coloured pixels); a row with none (the symbol spans it)
-    takes the straight line between its nearest known rows, or the nearest one at either end."""
+    """Each inner row's tile colour: the median of its bright pixels in the tile's own colour (so a crest's white,
+    red or grey is not tile); a row with none (the symbol or crest spans it) takes the straight line between its
+    nearest known rows, or the nearest one at either end."""
     img = img.convert("RGB")
     px, (w, h) = img.load(), img.size
-    rows = [_row_tile(px, w, y) for y in range(1, h - 1)]
+    tint = _tint(px, w, h)
+    rows = [_row_tile(px, w, y, tint) for y in range(1, h - 1)]
     known = [i for i, c in enumerate(rows) if c]
     if not known:
         return [_median([px[x, y] for y in range(h) for x in range(w)])] * len(rows)

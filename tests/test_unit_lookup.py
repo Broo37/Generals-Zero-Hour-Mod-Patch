@@ -27,8 +27,10 @@ def _real_chaos():
 def _fake(ini, strings):
     chaos = cn.Chaos.__new__(cn.Chaos)          # real Chaos methods on a tiny INI instead of the archives
     chaos.ini, chaos.strings = cn.parse_ini([ini]), strings
-    # no picture sheets here: each texture name paints its own plain color
-    chaos.picture = lambda md: Image.new("RGB", (120, 96), tuple(zlib.crc32(md["Texture"].encode()).to_bytes(4)[:3]))
+    # no picture sheets here: each texture name paints its own plain color; a Badge* texture is a 24x22 lobby badge
+    chaos.picture = lambda md, alpha=False: Image.new(
+        "RGBA" if alpha else "RGB", (24, 22) if md["Texture"].lower().startswith("badge") else (120, 96),
+        tuple(zlib.crc32(md["Texture"].encode()).to_bytes(4)[:3]))
     return chaos
 
 
@@ -436,11 +438,21 @@ class BuildDataTests(unittest.TestCase):
         data = ul.build_data(_fake(ini, WALK_STRINGS), tooltips={})
         tank, gla = (g["badge"] for g in data["generals"])
         self.assertNotEqual(tank, gla)
-        self.assertEqual(data["sides"], {"GLA": gla})            # the fixture has no base China general
+        self.assertEqual(data["sides"], {"GLA": gla})     # no crests here: the base general's badge; no base China
         for i in (tank, gla):
             head, b64 = data["pics"][i].split(",", 1)
             self.assertEqual(head, "data:image/webp;base64")
-            self.assertIn(b"VP8L", base64.b64decode(b64)[:40])    # lossless: a 24x22 badge blurs as lossy WebP
+            self.assertEqual(Image.open(io.BytesIO(base64.b64decode(b64))).size, (96, 88))   # HD, shown 1.25em tall
+
+    def test_side_crest(self):     # a side's pill carries the side's crest when the game has it
+        ini = (WALK_INI.replace("PlayerTemplate FactionGLA\n", "PlayerTemplate FactionGLA\n  SideIconImage = BadgeGLA\n")
+               + "MappedImage BadgeGLA\n  Texture = BadgeGLA.tga\nEnd\n"
+               + "MappedImage SUFactionLogoLg_GLA\n  Texture = CrestGLA.tga\nEnd\n")
+        data = ul.build_data(_fake(ini, WALK_STRINGS), tooltips={})
+        crest = data["sides"]["GLA"]
+        self.assertNotEqual(crest, data["generals"][1]["badge"])
+        img = Image.open(io.BytesIO(base64.b64decode(data["pics"][crest].split(",", 1)[1])))
+        self.assertEqual(img.height, 96)
 
     def test_general_without_badge(self):     # no SideIconImage, or no such picture: no badge, and the page shows none
         self.assertEqual([g["badge"] for g in self.data["generals"]], [None, None])
@@ -521,6 +533,14 @@ class ChaosPageTests(unittest.TestCase):
         self.assertNotIn(None, badges)
         self.assertEqual(len(set(badges)), len(badges))           # the Laser General's is not the Air Force's
         self.assertEqual(set(self.data["sides"]), {"USA", "China", "GLA"})
+
+        def size(i):
+            return Image.open(io.BytesIO(base64.b64decode(self.data["pics"][i].split(",", 1)[1]))).size
+        self.assertEqual({size(i) for i in badges}, {(96, 88)})                # HD badges
+        for side, i in self.data["sides"].items():                             # the sides' crests
+            self.assertNotIn(i, badges, side)
+            self.assertEqual(size(i)[1], 96, side)
+            self.assertGreaterEqual(size(i)[0], 60, side)
 
     def test_page_is_offline_and_small(self):
         self.assertNotRegex(self.html, r"(?i)(https?:)?//[a-z0-9.-]+\.[a-z]{2,}/")   # no external address

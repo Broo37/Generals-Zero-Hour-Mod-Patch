@@ -128,6 +128,14 @@ class ImageTests(unittest.TestCase):
         self.assertLess(sum(abs(a - b) for a, b in zip(rows[9], want)), 30)
         self.assertGreater(max(rows[9]), 60)                                        # not the black row
 
+    def test_crest_colours_are_not_tile(self):     # a crest badge's tile is the blue fade, not the crest's white/red
+        src = _symbol_badge()
+        fade =[src.getpixel((1, y)) for y in range(1, 21)]
+        src.paste((240, 240, 240), (1, 8, 23, 13))         # white wings across the whole tile, rows 8-12
+        src.paste((220, 20, 20), (6, 4, 18, 17))           # a red crest over the middle, rows 4-16
+        for i, colour in enumerate(gl.tile_rows(src)):
+            self.assertLess(sum(abs(a - b) for a, b in zip(colour, fade[i])), 40, f"inner row {i + 1}: {colour}")
+
     def test_noisy_badge_stays_crisp(self):
         src = _noisy_badge()
         self.assertEqual(gl.hd_from(src).convert("RGB").tobytes(), src.resize((192, 176), Image.NEAREST).tobytes())

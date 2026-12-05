@@ -11,6 +11,8 @@ import json
 import os
 import re
 
+from PIL import Image
+
 from tools import cameo_names as cn
 from tools import game_logos as gl
 
@@ -376,9 +378,14 @@ def card_stats(chaos, obj, target):
     return out
 
 
+# HD badges and crests as lossy WebP (quality 80): 31 KB for the 15 badges and 3 crests against 98 KB lossless, and
+# no visible difference at 2x zoom (checked 2026-12-05); the old 24x22 badges needed lossless, these do not
+BADGE_LOSSLESS = False
+
+
 def picture_uri(image, lossless=False):
-    """A button picture as the page's data address (WebP, quality 80: about 3 KB for a 120x96 picture; lossless for
-    the small general badges, which lossy WebP blurs)."""
+    """A picture as the page's data address (WebP, quality 80: about 3 KB for a 120x96 button picture; lossless when
+    asked; transparency kept)."""
     buf = io.BytesIO()
     if lossless:
         image.save(buf, "WEBP", lossless=True)
@@ -389,7 +396,8 @@ def picture_uri(image, lossless=False):
 
 def build_data(chaos, tooltips=None):
     """The page's data, ready for JSON: "generals" (side, label, short, faction, badge = the index of its lobby
-    badge in "pics" or None), "sides" ({"USA"/"China"/"GLA": the side's badge, its base general's}), "lists" (shared pick lists, each
+    badge in HD, 96x88, in "pics", or None), "sides" ({"USA"/"China"/"GLA": the side's crest, 96 px tall, else its base
+    general's badge}), "lists" (shared pick lists, each
     pick [name, value, cost, the index of its own card]), "pics" (button pictures as data addresses, each once),
     "cards" (one per object some general builds: id, name (the unit's own, as the game shows it on the unit), alias
     (its build button's name when that differs, else ""), kind, by = [[general index, building names]], cost, needs,
@@ -424,22 +432,36 @@ def build_data(chaos, tooltips=None):
     index = {obj: i for i, obj in enumerate(first)}               # card order is `first`'s order
     pics, pic_ids, pic_of = [], {}, {}                             # pictures once each; by MappedImage name
 
-    def pic_named(image, lossless=False):
-        if image not in pic_of:
-            uri = picture_uri(chaos.picture(dict(cn._fields(chaos.ini["MappedImage"][image]["lines"]))), lossless)
-            if uri not in pic_ids:
-                pic_ids[uri] = len(pics)
-                pics.append(uri)
-            pic_of[image] = pic_ids[uri]
-        return pic_of[image]
+    def pic_of_uri(uri):
+        if uri not in pic_ids:
+            pic_ids[uri] = len(pics)
+            pics.append(uri)
+        return pic_ids[uri]
 
     def pic(d):
-        return pic_named((d.get("ButtonImage") or "").split()[0].lower())
+        image = (d.get("ButtonImage") or "").split()[0].lower()
+        if image not in pic_of:
+            md = dict(cn._fields(chaos.ini["MappedImage"][image]["lines"]))
+            pic_of[image] = pic_of_uri(picture_uri(chaos.picture(md)))
+        return pic_of[image]
 
+    # the generals' badges in HD (game_logos: redrawn at 8x), shrunk to 4x: sharp at 1.25em on a 3x phone screen
     badges = []
     for g in gens:
-        image = gl.badge_image(chaos, g)
-        badges.append(pic_named(image, lossless=True) if image else None)
+        hd = gl.hd_badge(chaos, g)
+        badges.append(None if hd is None else pic_of_uri(picture_uri(
+            hd.resize((hd.width // 2, hd.height // 2), Image.LANCZOS), BADGE_LOSSLESS)))
+    sides = {}                                     # a side's pill: its crest, else its base general's badge
+    for family in dict.fromkeys(faction(g.side) for g in gens):
+        crest = gl.side_logo(chaos, family)
+        if crest is not None:
+            sides[family] = pic_of_uri(picture_uri(
+                crest.resize((max(1, round(crest.width * 96 / crest.height)), 96), Image.LANCZOS), BADGE_LOSSLESS))
+            continue
+        base = next((b for g, b in zip(gens, badges)
+                     if g.side in _BASE_SIDES and faction(g.side) == family and b is not None), None)
+        if base is not None:
+            sides[family] = base
 
     def list_id(picks):
         key = tuple((p.name, p.value, p.cost, index[p.obj]) for p in picks)
@@ -480,8 +502,7 @@ def build_data(chaos, tooltips=None):
     hidden = {b["name"] for o in reached for b, d in _build_buttons(chaos, o) if not _shown(chaos, d)}
     return {"generals": [{"side": g.side, "label": g.label, "short": g.short, "faction": faction(g.side),
                           "badge": badges[i]} for i, g in enumerate(gens)],
-            "sides": {faction(g.side): badges[i] for i, g in enumerate(gens)
-                      if g.side in _BASE_SIDES and badges[i] is not None},
+            "sides": sides,
             "lists": lists, "pics": pics, "cards": cards,
             "counts": {"generals": len(gens), "cards": len(cards), "hidden": len(hidden)}}
 
