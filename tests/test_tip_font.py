@@ -12,6 +12,13 @@ from tools import tip_font as tf
 
 
 class IconizeTests(unittest.TestCase):
+    def test_capacity_fields(self):                      # 2026-12-06 stealth + seats design: people, fort, lock
+        self.assertEqual(tf.iconize("HP 400 \xb7 Speed 70 \xb7 Build 15s \xb7 Seats 10"),
+                         "\xac HP 400 \xb7 \xaf Speed 70 \xb7 \xb4 Build 15s \xb7 \xa2 Seats 10")
+        self.assertEqual(tf.iconize("Garrison 10 \xb7 Max 1"), "\xa5 Garrison 10 \xb7 \xa7 Max 1")
+        self.assertEqual(tf.iconize("Seats 10 shared"), "\xa2 Seats 10 shared")
+        self.assertEqual(tf.iconize("Max speed is low."), "Max speed is low.")      # no number: unchanged
+
     def test_numbers_line(self):
         self.assertEqual(tf.iconize("HP 500 \xb7 Speed 40 \xb7 Power -2 \xb7 Build 10s"),
                          "\xac HP 500 \xb7 \xaf Speed 40 \xb7 \xd0 Power -2 \xb7 \xb4 Build 10s")
