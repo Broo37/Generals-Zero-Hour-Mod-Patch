@@ -782,9 +782,35 @@ class WhyItsHard(unittest.TestCase):
         lines = sh.revenge_lines(m, sh.Names(None), spot, words)
         self.assertEqual(len(lines), 2)
         self.assertIn("(Easy + Normal only, once each time another script switches it on; script B1)", lines[0])
-        self.assertIn("when the count “RANDOM” is exactly 2 / 3, the game fires GLA's SuperweaponRebelAmbush at "
-                      "D8, H1, the nearest about 300 from your Command Center (Normal only, once each time another "
+        # one roll picks one spot: each number keeps its own spot
+        self.assertIn("when the count “RANDOM” is exactly N, the game, by N: 2 → fires GLA's SuperweaponRebelAmbush "
+                      "at D8; 3 → fires GLA's SuperweaponRebelAmbush at H1 (only one each time, as N is one number at "
+                      "a time; the nearest about 300 from your Command Center; Normal only, once each time another "
                       "script switches it on; scripts B2, B3).", lines[1])
+
+    def test_a_team_callback_starts_a_script(self):
+        # China 03: the placed team GLAStrong_PlayerAttacker dies -> its callback PlayerAttackers_OnDie (an active
+        # subroutine nothing calls) switches on "GLAStrong_Basic IQ", which sends the Stronghold to hunt
+        from tools import scout_hard as sh
+        teams = [Team("GLAStrong_PlayerAttacker", "GLA", [("GLATankScorpion", 3)],
+                      callbacks=(("teamOnDestroyedScript", "PlayerAttackers_OnDie"),)),
+                 Team("never made", "GLA", [("GLATankScorpion", 1)],
+                      callbacks=(("teamOnDestroyedScript", "orphan"),)),
+                 Team("made on Hard", "GLA", [("GLATankScorpion", 1)],
+                      callbacks=(("teamOnCreateScript", "hard hello"),))]
+        m = ArtMission(things=[thing("GLATankScorpion", 500, 500, team="GLAStrong_PlayerAttacker")], teams=teams,
+                       scripts=[
+            script("PlayerAttackers_OnDie", do=[("ENABLE_SCRIPT", "GLAStrong_Basic IQ")], sub=1),
+            script("GLAStrong_Basic IQ", ifs=[[("TEAM_ATTACKED_BY_PLAYER", "GLAStrong_BridgeAtkers 1", "Me")]],
+                   do=[("PLAYER_HUNT", "GLA")], active=0),
+            script("orphan", sub=1),
+            script("spawn", do=[("CREATE_REINFORCEMENT_TEAM", "made on Hard", "w")], diff=(0, 0, 1)),
+            script("hard hello", sub=1)])
+        self.assertEqual([sh.reach(s, m) for s in m.scripts],
+                         [(True, True, True), (True, True, True), (False, False, False), (False, False, True),
+                          (False, False, True)])
+        self.assertIn("sends every unit of GLA to hunt you (every difficulty, once each time another script switches "
+                      "it on; script GLAStrong_Basic IQ)", sh.revenge_lines(m, sh.Names(None), (0, 0))[0])
 
     def test_money_taken_reads_as_a_loss(self):
         from tools import scout_hard as sh
@@ -868,6 +894,28 @@ class ArtilleryCollection(unittest.TestCase):
             with self.assertRaises(FileNotFoundError):
                 bsr.build(maps, [], out, CHAOS_DIR, GAME_DIR, challenges=[], artillery=None)
             self.assertFalse(os.path.exists(out))
+
+    def test_challenge_maps_are_checked_against_the_archive_index_before_writing(self):
+        import build_scout_report as bsr
+        from tools import bigfile
+        have, lost = bsr.CHALLENGE[0][0], bsr.CHALLENGE[1][0]
+        with tempfile.TemporaryDirectory() as chaos, tempfile.TemporaryDirectory() as tmp:
+            archive = os.path.join(chaos, bsr.CHALLENGE_ARCHIVE)
+            self.assertEqual(bsr.missing_challenges(chaos, [have]), [archive])               # no archive at all
+            bigfile.write_big(archive, {bsr.challenge_path(have): b"map"})
+            self.assertEqual(bsr.missing_challenges(chaos, [have]), [])
+            self.assertEqual(bsr.missing_challenges(chaos, [have, lost, "GC_Nobody"]),
+                             ["GC_Nobody: not a Generals Challenge map", f"{archive}: {bsr.challenge_path(lost)}"])
+            out = os.path.join(tmp, "out")
+            with self.assertRaises(FileNotFoundError) as e:
+                bsr.build(tmp, [], out, chaos, GAME_DIR, challenges=[have, lost], artillery=[])
+            self.assertIn(bsr.challenge_path(lost), str(e.exception))
+            self.assertFalse(os.path.exists(out))
+
+    @unittest.skipUnless(HAVE_CHALLENGE, "needs Chaos v49 with its Generals Challenge maps")
+    def test_chaos_holds_every_challenge_map(self):
+        import build_scout_report as bsr
+        self.assertEqual(bsr.missing_challenges(CHAOS_DIR, [f for f, _t, _w in bsr.CHALLENGE]), [])
 
     @unittest.skipUnless(HAVE_REAL, "needs Chaos v49 and udr's China06 Chaos Tank map")
     def test_the_tank_collection_builds_without_the_artillery_pack(self):

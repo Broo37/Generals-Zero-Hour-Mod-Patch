@@ -217,17 +217,33 @@ def _owner(a, mission):
     return v
 
 
+TEAM_MAKERS = ("CREATE_REINFORCEMENT_TEAM", "BUILD_TEAM", "RECRUIT_TEAM", "CREATE_NAMED_ON_TEAM_AT_WAYPOINT",
+               "CREATE_UNNAMED_ON_TEAM_AT_WAYPOINT", "TEAM_MERGE_INTO_TEAM")   # actions that put units on a team
+
+
 def _switches(mission):
-    """{"enable": {name: [scripts that switch it on]}, "call": {name: [scripts that call it]}}, cached."""
+    """Who starts which script, cached: "enable" {name: [scripts that switch it on]}, "call" {name: [scripts that call
+    it]}, "seq" {name: [scripts that run it as a sequential script]}, "make" {team: [scripts that put units on it]}."""
     named = getattr(mission, "_switched", None)
     if named is None:
-        named = {"enable": collections.defaultdict(list), "call": collections.defaultdict(list)}
+        names = {t.name for t in mission.scripts}
+        teams = set(getattr(mission, "teams", {}) or {})
+        named = {k: collections.defaultdict(list) for k in ("enable", "call", "seq", "make")}
         for t in mission.scripts:
             for a in t.actions + t.else_actions:
-                if a.params and a.name == "ENABLE_SCRIPT":
-                    named["enable"][a.params[0].str_value].append(t)
-                elif a.params and a.name == "CALL_SUBROUTINE":
-                    named["call"][a.params[0].str_value].append(t)
+                p = [x.str_value for x in a.params]
+                if p and a.name == "ENABLE_SCRIPT":
+                    named["enable"][p[0]].append(t)
+                elif p and a.name == "CALL_SUBROUTINE":
+                    named["call"][p[0]].append(t)
+                elif "EXECUTE_SEQUENTIAL_SCRIPT" in a.name:
+                    for v in p:
+                        if v in names:
+                            named["seq"][v].append(t)
+                elif a.name in TEAM_MAKERS:
+                    for v in p[1:] if a.name == "TEAM_MERGE_INTO_TEAM" else p:
+                        if v in teams:
+                            named["make"][v].append(t)
         try:
             mission._switched = named
         except AttributeError:
@@ -236,37 +252,64 @@ def _switches(mission):
 
 
 def reach(s, mission):
-    """(Easy, Normal, Hard): the difficulties a script can run on. Its own difficulties, and: a subroutine runs only
-    where a script that calls it runs; a script that starts switched off only where a script that switches it on runs
-    (the same for a switched-off group). Worked out for the whole map at once and cached. AI build checks do not go by
-    this (the game ignores their switch, see team_lines)."""
+    """(Easy, Normal, Hard): the difficulties a script can run on: its own difficulties, where something starts it.
+    What starts a script: being switched on at the start (or by a script that runs; the same for a switched-off
+    group); for a subroutine, a script that calls it; a script that runs it as a sequential script; a team callback
+    (teamOnCreateScript, teamOnDestroyedScript, ...: wherever that team can exist: placed on the map = every
+    difficulty, else where a script that creates, builds, recruits or merges into it runs, or where its AI production
+    check runs); being a team's AI production check (the game checks it whatever its switch). Worked out for the
+    whole map at once and cached."""
     table = getattr(mission, "_reach", None)
     if table is None:
         named = _switches(mission)
-        table = {id(t): (False, False, False) for t in mission.scripts}
-        by_name = collections.defaultdict(list)
+        teams = list((getattr(mission, "teams", {}) or {}).values())
+        placed = {t.team for t in getattr(mission, "things", ())}
+        by_name = {}
         for t in mission.scripts:
-            by_name[t.name].append(t)
+            by_name.setdefault(t.name, t)
+        callbacks = collections.defaultdict(list)
+        production = set()
+        for tm in teams:
+            for _key, name in getattr(tm, "callbacks", ()) or ():
+                callbacks[name].append(tm)
+            if tm.production:
+                production.add(tm.production)
+        table = {id(t): (False, False, False) for t in mission.scripts}
+        none, every = (False, False, False), (True, True, True)
 
-        def union(scripts):
-            got = [table[id(x)] for x in scripts]
-            return tuple(any(g[i] for g in got) for i in range(3))
+        def own(t):
+            return tuple(bool(x) for x in t.difficulties)
+
+        def union(*parts):
+            return tuple(any(p[i] for p in parts) for i in range(3)) if parts else none
+
+        def runs(scripts):
+            return union(*[table[id(x)] for x in scripts])
+
+        def team_reach(tm):
+            if tm.name in placed:
+                return every
+            parts = [runs(named["make"].get(tm.name, ()))]
+            prod = by_name.get(tm.production) if tm.production else None
+            if prod is not None:
+                parts.append(own(prod))
+            return union(*parts)
 
         changed = True
         while changed:
             changed = False
             for t in mission.scripts:
-                own = tuple(bool(x) for x in t.difficulties)
                 if t.subroutine:
-                    start = union(named["call"].get(t.name, ()))
-                elif t.active:
-                    start = (True, True, True)
+                    switch = runs(named["call"].get(t.name, ()))
                 else:
-                    start = union(named["enable"].get(t.name, ()))
-                if t.group and not getattr(t, "group_active", 1):
-                    group = union(named["enable"].get(t.group, ()))
-                    start = tuple(a and b for a, b in zip(start, group))
-                new = tuple(a and b for a, b in zip(own, start))
+                    switch = every if t.active else runs(named["enable"].get(t.name, ()))
+                    if t.group and not getattr(t, "group_active", 1):
+                        group = runs(named["enable"].get(t.group, ()))
+                        switch = tuple(a and b for a, b in zip(switch, group))
+                start = union(switch, runs(named["seq"].get(t.name, ())),
+                              *[team_reach(tm) for tm in callbacks.get(t.name, ())],
+                              every if t.name in production else none)
+                new = tuple(a and b for a, b in zip(own(t), start))
                 if new != table[id(t)]:
                     table[id(t)], changed = new, True
         try:
@@ -532,7 +575,7 @@ def home(mission):
     return (sx, sy), "your start"
 
 
-def _strike_groups(powers, from_text):
+def _strike_groups(powers, from_text, distances=True):
     """[((caster, power), (cell, distance or None))] -> [(powers text, where text)]: powers at one spot together
     ("GLA's Ambush ×3, Anthrax Bomb"), and spots that get the same powers together (the nearest distance given)."""
     by_spot = collections.OrderedDict()
@@ -551,7 +594,7 @@ def _strike_groups(powers, from_text):
         cells = collections.Counter(c for c, _d in spots)
         cell_text = ", ".join(c if n == 1 else f"{c} (×{n})" for c, n in cells.items())
         dists = [d for _c, d in spots if d is not None]
-        if not dists:
+        if not dists or not distances:
             out.append((what, cell_text))
         elif len(spots) == 1:
             out.append((what, f"{cell_text}, about {dists[0]} from {from_text}"))
@@ -566,16 +609,15 @@ def _caster(a, s, mission):
     return _owner(a, mission) or s.side
 
 
-def _merge_numbers(texts):
-    """Texts that differ only in their numbers -> one text with the numbers listed ("exactly 2 / 3 / 4")."""
+def _by_number(texts):
+    """Texts that differ only in their numbers -> (the text with "N" where they differ, [the numbers of each text],
+    whether every differing number is an "is exactly" value, so only one text can be true at a time)."""
     parts = [re.split(NUMBER, t) for t in texts]
-    out = []
-    for i, bit in enumerate(parts[0]):
-        if i % 2:
-            out.append(" / ".join(dict.fromkeys(p[i] for p in parts)))
-        else:
-            out.append(bit)
-    return "".join(out)
+    differ = [i for i in range(1, len(parts[0]), 2) if len({q[i] for q in parts}) > 1]
+    shape = "".join("N" if i in differ else bit for i, bit in enumerate(parts[0]))
+    values = ["/".join(q[i] for i in differ) for q in parts]
+    exclusive = bool(differ) and all(parts[0][i - 1].endswith("is exactly ") for i in differ)
+    return shape, values, exclusive
 
 
 def revenge_lines(mission, names, start, from_text="your start"):
@@ -620,17 +662,32 @@ def revenge_lines(mission, names, start, from_text="your start"):
         g["when"].append(when)
         g["powers"] += powers
         g["scripts"].append(s.name)
+        g["per"].append(powers)
     out = []
     for (is_trigger, _shape, _pw, hunts, flags, rep), g in groups.items():
         did = [f"fires {what} at {where}" for what, where in _strike_groups(g["powers"], from_text)]
         if hunts:
             did.append(f"sends every unit of {', '.join(hunts)} to hunt you")
         lead = "💥 **Revenge:**" if is_trigger else "💥 **Strikes and hunts:**"
-        when = _merge_numbers(g["when"]) if len(g["when"]) > 1 else g["when"][0]
-        scripts = ", ".join(dict.fromkeys(g["scripts"]))
+        scripts = f"script{'s' if len(g['scripts']) > 1 else ''} " + ", ".join(dict.fromkeys(g["scripts"]))
+        if len(set(g["when"])) == 1:        # the same check: they all fire together
+            out.append((0 if is_trigger else 1, f"{lead} when {g['when'][0]}, the game {' and '.join(did)} "
+                                                f"({when_text(flags)}, {rep}; {scripts})."))
+            continue
+        # checks that differ in a number: each number with its own spots
+        shape, values, exclusive = _by_number(g["when"])
+        pairs = []
+        for value, powers in zip(values, g["per"]):
+            each = [f"fires {what} at {where}" for what, where in _strike_groups(powers, from_text, False)]
+            if hunts:
+                each.append(f"sends every unit of {', '.join(hunts)} to hunt you")
+            pairs.append(f"{value} → {' and '.join(each)}")
+        dists = [d for _w, (_c, d) in g["powers"] if d is not None]
+        notes = ((["only one each time, as N is one number at a time"] if exclusive else [])
+                 + ([f"the nearest about {min(dists)} from {from_text}"] if dists else []))
         out.append((0 if is_trigger else 1,
-                    f"{lead} when {when}, the game {' and '.join(did)} ({when_text(flags)}, {rep}; "
-                    f"script{'s' if len(g['scripts']) > 1 else ''} {scripts})."))
+                    f"{lead} when {shape}, the game, by N: {'; '.join(pairs)} ("
+                    + "".join(n + "; " for n in notes) + f"{when_text(flags)}, {rep}; {scripts})."))
     out.sort(key=lambda kv: kv[0])
     lines = [t for _k, t in out[:REVENGE_ROWS]]
     if len(out) > REVENGE_ROWS:
