@@ -6,7 +6,7 @@ and the symbol cut again with clean curves. The base generals' badges are the si
 get the redrawn tile with the side's real 388 px crest. Anything else is blown up with its square pixels kept, so a
 badge this code does not recognise is never mangled. The pictures are Chaos's and EA's art: made from the user's
 install, never committed (docs/game-logos.md)."""
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 from tools import cameo_names as cn
 
@@ -68,7 +68,8 @@ def is_symbol_badge(img):
 def tile_rows(img):
     """Each inner row's tile colour: the median of its bright pixels in the tile's own colour (so a crest's white,
     red or grey is not tile); a row with none (the symbol or crest spans it) takes the straight line between its
-    nearest known rows, or the nearest one at either end."""
+    nearest known rows, or the nearest one at either end. Then each row takes the median of the five rows around it,
+    so a row seen only through a symbol's dim gaps (the Salvage General's mortar) does not stripe the fade."""
     img = img.convert("RGB")
     px, (w, h) = img.load(), img.size
     tint = _tint(px, w, h)
@@ -88,16 +89,16 @@ def tile_rows(img):
             continue
         f = (i - a) / (b - a)
         out.append(tuple(round(rows[a][n] + (rows[b][n] - rows[a][n]) * f) for n in range(3)))
-    return out
+    return [_median(out[max(0, i - 2):i + 3]) for i in range(len(out))]
 
 
-def _tile(img, k):
-    """The badge's tile redrawn at k times: the row colours blown up smoothly, the bevel's four edges as crisp bands
-    one source pixel wide in their own colours."""
+def _tile(img, k, rows=None):
+    """The badge's tile redrawn at k times: the row colours (tile_rows) blown up smoothly, the bevel's four edges as
+    crisp bands one source pixel wide in their own colours."""
     img = img.convert("RGB")
     px, (w, h) = img.load(), img.size
     strip = Image.new("RGB", (1, h - 2))
-    strip.putdata(tile_rows(img))
+    strip.putdata(rows or tile_rows(img))
     out = Image.new("RGB", (w * k, h * k))
     out.paste(strip.resize((w * k, (h - 2) * k), Image.BICUBIC), (0, k))
     d, W, H = ImageDraw.Draw(out), w * k, h * k
@@ -110,17 +111,25 @@ def _tile(img, k):
 
 def redraw_symbol_badge(img, k=8):
     """A tile-with-symbol badge at k times (RGBA, opaque): the tile redrawn, the symbol's brightness map blown up
-    smoothly and cut again at one level with a narrow soft edge, filled with the symbol's own colour."""
+    smoothly and cut again with a narrow soft edge, filled with the symbol's own colour. The cut is halfway between
+    the symbol's darkness and its row's tile brightness, where the game's own anti-aliased edges sit, so thin rings
+    lighter than black (the Stealth General's) stay whole."""
     img = img.convert("RGB")
     px, (w, h) = img.load(), img.size
-    tile = _tile(img, k)
+    rows = tile_rows(img)
+    tile = _tile(img, k, rows)
     v = Image.new("L", (w, h))
     v.putdata([_bright(px[x, y]) if 0 < x < w - 1 and 0 < y < h - 1 else 255 for y in range(h) for x in range(w)])
     big = v.resize((w * k, h * k), Image.BICUBIC).filter(ImageFilter.GaussianBlur(k / 5))
-    mid, band = (DARK + TILE) / 2, 10
-    mask = big.point(lambda q: 255 if q <= mid - band else 0 if q >= mid + band
-                     else round(255 * (mid + band - q) / (2 * band)))
     inks = [px[x, y] for y in range(1, h - 1) for x in range(1, w - 1) if _bright(px[x, y]) < DARK]
+    ink_level = sorted(_bright(c) for c in inks)[len(inks) // 2] if inks else 0
+    levels = [round((ink_level + _bright(c)) / 2) for c in rows]
+    cut = Image.new("L", (1, h))
+    cut.putdata([levels[0]] + levels + [levels[-1]])
+    diff = ImageChops.subtract(big, cut.resize((w * k, h * k), Image.BICUBIC), 1.0, 128)   # 128: on the cut
+    band = 10
+    mask = diff.point(lambda q: 255 if q <= 128 - band else 0 if q >= 128 + band
+                      else round(255 * (128 + band - q) / (2 * band)))
     ink = Image.new("RGB", tile.size, _median(inks) if inks else (0, 0, 0))
     return Image.composite(ink, tile, mask).convert("RGBA")
 

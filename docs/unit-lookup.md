@@ -41,7 +41,8 @@ Access is put in front of it, and the page is made of the Chaos team's work, so 
 ## Using it
 
 - **Me** (top): your general, picked once, shown with its own badge from the game's lobby (blue
-  for the USA, orange for China, green for the GLA, with the general's symbol). The phone's own list of generals
+  for the USA, orange for China, green for the GLA, with the general's symbol), redrawn sharp from the game's
+  tiny original (see `docs/game-logos.md`). The phone's own list of generals
   shows text only, so it is grouped under USA, China and GLA. The page remembers it in two places: Chrome's saved data for the page
   (your last pick wins) and the page address (`#g=...`), which is why the home-screen icon opens with it when saved
   data is blocked. Once the page is open, the picker decides; changing it updates the address.
@@ -58,7 +59,7 @@ From top to bottom (the look is described in `DESIGN.md`). Each label has a smal
 
 | Part | What it is |
 |---|---|
-| Picture and name | The unit's build-button picture and the name the game shows on the unit itself, so what you see on an enemy. Under it, as pills: its side with the side's badge (`USA`) and its kind with a soldier, tank, jet or building icon (`Infantry`), both filled, and each building it comes from (outlined, factory icon: `Command Truck` and `Barracks` for a Ranger), then its cost. Below, more pills: `Build button` when the build bar names it differently (Chaos's "Angry Man" button builds the "Disgruntled Civilian"); `Needs`, what it needs first (`or` between alternatives, `+` between requirements: `Strategy Center + Particle Cannon` for the Executioner). |
+| Picture and name | The unit's build-button picture and the name the game shows on the unit itself, so what you see on an enemy. Under it, as pills: its side with the side's crest (`USA`) and its kind with a soldier, tank, jet or building icon (`Infantry`), both filled, and each building it comes from (outlined, factory icon: `Command Truck` and `Barracks` for a Ranger), then its cost. Below, more pills: `Build button` when the build bar names it differently (Chaos's "Angry Man" button builds the "Disgruntled Civilian"); `Needs`, what it needs first (`or` between alternatives, `+` between requirements: `Strategy Center + Particle Cannon` for the Executioner). |
 | **Kill it with** (orange) | Your general's 5 units that hurt it fastest: damage per second against its armor, as built, each named as its build button says (what you look for on your build bar). The soldiers a vehicle comes with count, each with its own weapon. Ties: cheaper first. **Tap a row to open that unit's own card**; Back returns. |
 | Hit and run | Up to 3 units that hit once and go: jets that fly home to reload and suicide units, ranked by damage per trip against its armor. |
 | Your defenses | Your 3 best buildings against it, by damage per second. "No unit of yours can hit it. Your defenses can:" or "Nothing of yours can hit it." when that is so (for example no anti-air against a jet). |
@@ -116,3 +117,8 @@ back through the address, so open the page from the home-screen icon or bookmark
   lobby badges instead: each general's before its name, the side's on the side pill; the phone's list of generals is
   grouped by side. `dist\unit-lookup.html` 1,873,599 bytes. Checked at 320 wide: no sideways scrolling on any of
   the 735 cards, every card shows its side badge, no page errors. 578 tests pass.
+- 2026-12-05, HD logos: the generals' badges redrawn sharp at 96x88 (the game has them only at 24x22) and the
+  sides' 388 px crests on the side pills, made by `tools/game_logos.py` (also `build_game_logos.py`, see
+  `docs/game-logos.md`). `dist\unit-lookup.html` 1,897,431 bytes. Checked at 320 wide on a 3x screen: badges and
+  crests sharp, no sideways scrolling on any of the 735 cards, every card's badges load, no page errors. 709 tests
+  pass.

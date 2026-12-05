@@ -361,7 +361,7 @@
       },
       {
         "name": "The Badge, Not Colour Rule",
-        "body": "Generals and sides are marked by the game's own lobby badges (Chaos's SideIconImage, 24x22: blue USA, orange China, green GLA, with the general's symbol), never by colouring text or surfaces: a general's badge before its name (picker, result rows, kill band, Fielded by), the side's badge in a card's side pill. No flag emoji (letters on Windows); the phone's own general list is grouped under USA, China and GLA. Asked for by the user 2026-12-04 (flags first, then the game's logos).",
+        "body": "Generals and sides are marked by the game's own lobby badges (Chaos's SideIconImage, 24x22: blue USA, orange China, green GLA, with the general's symbol), never by colouring text or surfaces: a general's badge before its name (picker, result rows, kill band, Fielded by), the side's crest (the game's 388 px faction logo) in a card's side pill. The 24x22 badges are redrawn sharp by tools/game_logos.py (2026-12-05) and embedded at 96x88. No flag emoji (letters on Windows); the phone's own general list is grouped under USA, China and GLA. Asked for by the user 2026-12-04 (flags first, then the game's logos).",
         "section": "colors"
       },
       {

@@ -137,6 +137,19 @@ class ImageTests(unittest.TestCase):
         for i, colour in enumerate(gl.tile_rows(src)):
             self.assertLess(sum(abs(a - b) for a, b in zip(colour, fade[i])), 40, f"inner row {i + 1}: {colour}")
 
+    def test_dim_row_does_not_stripe_the_tile(self):     # Salvage's mortar rows: dim tile between the bricks
+        src = _symbol_badge()
+        fade = [src.getpixel((1, y)) for y in range(1, 21)]
+        dim = tuple(round(c * 0.65) for c in fade[8])
+        src.paste(dim, (3, 9, 20, 10))
+        self.assertLess(sum(abs(a - b) for a, b in zip(gl.tile_rows(src)[8], fade[8])), 25)
+
+    def test_thin_line_darker_than_tile_is_drawn(self):     # Stealth's rings: thin, dark green, not black
+        src = _symbol_badge()
+        src.paste((30, 70, 50), (1, 3, 23, 4))              # a 1-pixel line at brightness 70 on a 176 tile
+        out = gl.redraw_symbol_badge(src)
+        self.assertLess(max(out.getpixel((96, 28))[:3]), 60)
+
     def test_noisy_badge_stays_crisp(self):
         src = _noisy_badge()
         self.assertEqual(gl.hd_from(src).convert("RGB").tobytes(), src.resize((192, 176), Image.NEAREST).tobytes())
