@@ -714,9 +714,9 @@ class WhyItsHard(unittest.TestCase):
         spot, words = sh.home(m)
         self.assertEqual((spot, words), ((100, 100), "your Command Center"))
         self.assertEqual(sh.revenge_lines(m, sh.Names(None), spot, words),
-                         ["💥 **Revenge:** when you attack “BigNuke”, the game fires AnthraxBomb at A7, about 85 from "
-                          "your Command Center and sends every unit of GLA to hunt you (every difficulty, once; script "
-                          "big red button)."])
+                         ["💥 **Revenge:** when you attack “BigNuke”, the game fires GLA's AnthraxBomb at A7, "
+                          "about 85 from your Command Center and sends every unit of GLA to hunt you (every "
+                          "difficulty, once; script big red button)."])
 
     def test_one_power_at_many_spots_is_one_phrase_with_the_nearest_distance(self):
         from tools import scout_hard as sh
@@ -726,8 +726,65 @@ class WhyItsHard(unittest.TestCase):
                            ("NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT", "ss", "Command_ScudStorm", w)
                            for w in ("s1", "s2", "s3")])])
         spot, words = sh.home(m)
-        self.assertIn("the game fires ScudStorm at H1 (×2), A5, the nearest about 300 from your Command Center (",
+        self.assertIn("the game fires GLA's ScudStorm at H1 (×2), A5, the nearest about 300 from your Command Center (",
                       sh.revenge_lines(m, sh.Names(None), spot, words)[0])
+
+    def test_a_one_shot_strike_a_reset_chain_switches_back_on_repeats(self):
+        # China 07: "Use Scud Storm" (one-shot) switches on "Pause for Scud Reset", whose timer script switches
+        # "Use Scud Storm" back on
+        from tools import scout_hard as sh
+        m = ArtMission(things=[thing("Spec_ChinaCommandCenter", 100, 100, side="Me")], scripts=[
+            script("Use Scud Storm", side="GLA",
+                   ifs=[[("SKIRMISH_SPECIAL_POWER_READY", "GLA", "SuperweaponScudStorm")]],
+                   do=[("SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST", "GLA", "SuperweaponScudStorm"),
+                       ("ENABLE_SCRIPT", "Pause for Scud Reset")]),
+            script("Pause for Scud Reset", side="GLA", do=[("SET_TIMER", "Scud Reset", 300)], active=0),
+            script("Scud Reset", side="GLA", ifs=[[("TIMER_EXPIRED", "Scud Reset")]],
+                   do=[("ENABLE_SCRIPT", "Use Scud Storm")])])
+        spot, words = sh.home(m)
+        line = sh.revenge_lines(m, sh.Names(None), spot, words)[0]
+        self.assertIn("(every difficulty, once, then again each time another script switches it back on; script "
+                      "Use Scud Storm)", line)
+        lone = ArtMission(scripts=[script("one go", side="GLA", do=[("PLAYER_GIVE_MONEY", "GLA", 100)])])
+        self.assertIn("once; script one go", sh.money_lines(lone)[0])
+
+    def test_casts_count_by_their_caster_not_the_side_the_script_is_filed_under(self):
+        # China 09 files BG1's Scud Storm under side Player; construction buttons are not strikes
+        from tools import scout_hard as sh
+        m = ArtMission(things=[thing("Spec_ChinaCommandCenter", 100, 100, side="Me"),
+                               thing("GLACommandCenter", 800, 800, name="gcc")],
+                       waypoints=[("w", 100, 185)], scripts=[
+            script("fire", side="Me", do=[("SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST", "GLA", "SuperweaponScudStorm")]),
+            script("mine", side="Me", do=[("SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST", "Me", "SuperweaponNuke")]),
+            script("build", side="GLA", do=[("NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT", "gcc",
+                                             "Command_ConstructGLABarracks", "w")])])
+        spot, words = sh.home(m)
+        lines = sh.revenge_lines(m, sh.Names(None), spot, words)
+        self.assertEqual(len(lines), 1)
+        self.assertIn("the game fires GLA's SuperweaponScudStorm at your costliest spot", lines[0])
+        self.assertTrue(lines[0].endswith("script fire)."))
+
+    def test_a_switched_off_script_runs_only_where_its_enabler_runs_and_spot_twins_make_one_line(self):
+        # China 10: the Easy enabler switches on only B1, the Normal one B1-B3
+        from tools import scout_hard as sh
+        fire = [("NAMED_FIRE_SPECIAL_POWER_AT_WAYPOINT", "gcc", "SuperweaponRebelAmbush", w) for w in ("a", "b", "c")]
+        m = ArtMission(things=[thing("Spec_ChinaCommandCenter", 100, 100, side="Me"),
+                               thing("GLACommandCenter", 800, 800, name="gcc")],
+                       waypoints=[("a", 100, 400), ("b", 400, 100), ("c", 900, 900)], scripts=[
+            script("EASY-A", side="GLA", do=[("ENABLE_SCRIPT", "B1")], diff=(1, 0, 0)),
+            script("NORM-A", side="GLA", do=[("ENABLE_SCRIPT", n) for n in ("B1", "B2", "B3")], diff=(0, 1, 0)),
+            script("B1", side="GLA", ifs=[[("COUNTER", "RANDOM", 2, 1)]], do=[fire[0]], active=0, diff=(1, 1, 0)),
+            script("B2", side="GLA", ifs=[[("COUNTER", "RANDOM", 2, 2)]], do=[fire[1]], active=0, diff=(1, 1, 0)),
+            script("B3", side="GLA", ifs=[[("COUNTER", "RANDOM", 2, 3)]], do=[fire[2]], active=0, diff=(1, 1, 0))])
+        self.assertEqual([sh.reach(s, m) for s in m.scripts[2:]],
+                         [(True, True, False), (False, True, False), (False, True, False)])
+        spot, words = sh.home(m)
+        lines = sh.revenge_lines(m, sh.Names(None), spot, words)
+        self.assertEqual(len(lines), 2)
+        self.assertIn("(Easy + Normal only, once each time another script switches it on; script B1)", lines[0])
+        self.assertIn("when the count “RANDOM” is exactly 2 / 3, the game fires GLA's SuperweaponRebelAmbush at "
+                      "D8, H1, the nearest about 300 from your Command Center (Normal only, once each time another "
+                      "script switches it on; scripts B2, B3).", lines[1])
 
     def test_money_taken_reads_as_a_loss(self):
         from tools import scout_hard as sh
@@ -792,6 +849,36 @@ class ArtilleryCollection(unittest.TestCase):
         self.assertEqual(bsr.pick([]), (list(bsr.DEFAULT_MISSIONS), None, None))
         self.assertEqual(bsr.pick(["China 12 Artillery", "China08 Chaos Tank", "GC_ChemGeneral"]),
                          (["China08 Chaos Tank"], ["GC_ChemGeneral"], [12]))
+
+    def test_a_maps_folder_without_the_artillery_pack(self):
+        import build_scout_report as bsr
+        with tempfile.TemporaryDirectory() as maps, tempfile.TemporaryDirectory() as tmp:
+            china, gc, art, note = bsr.plan(maps, [], None)          # the plain build: skip it, say so
+            self.assertEqual((china, gc, art), (list(bsr.DEFAULT_MISSIONS), None, []))
+            self.assertIn("China Chaos Artillery skipped", note)
+            self.assertEqual(bsr.plan(maps, [], ["artillery"]), ([], [], None, ""))      # asked for: no skipping
+            self.assertEqual(bsr.plan(maps, ["China 03 Artillery"], None), ([], [], [3], ""))
+            # a main map without its version map: the version is reported missing
+            main, soft = bsr.artillery_maps(1)[:2]
+            os.makedirs(os.path.join(maps, main))
+            open(os.path.join(maps, main, main + ".map"), "wb").close()
+            self.assertEqual(bsr.missing_maps(maps, artillery=[1]), [os.path.join(maps, soft, soft + ".map")])
+            # asked for anyway: it fails before anything is written
+            out = os.path.join(tmp, "out")
+            with self.assertRaises(FileNotFoundError):
+                bsr.build(maps, [], out, CHAOS_DIR, GAME_DIR, challenges=[], artillery=None)
+            self.assertFalse(os.path.exists(out))
+
+    @unittest.skipUnless(HAVE_REAL, "needs Chaos v49 and udr's China06 Chaos Tank map")
+    def test_the_tank_collection_builds_without_the_artillery_pack(self):
+        import shutil
+        import build_scout_report as bsr
+        with tempfile.TemporaryDirectory() as maps, tempfile.TemporaryDirectory() as out:
+            shutil.copytree(os.path.dirname(CHINA06), os.path.join(maps, "China06 Chaos Tank"))
+            china, gc, art, note = bsr.plan(maps, ["China06 Chaos Tank"], None)
+            entries = bsr.build(maps, china, out, CHAOS_DIR, GAME_DIR, challenges=gc, artillery=art)
+            self.assertEqual([e["note"] for e in entries], ["China06 - Scout Report"])
+            self.assertFalse(os.path.exists(os.path.join(out, bsr.ARTILLERY_SET[0])))
 
     def test_twelve_missions_nine_with_a_version_and_hand_notes_for_each(self):
         import build_scout_report as bsr

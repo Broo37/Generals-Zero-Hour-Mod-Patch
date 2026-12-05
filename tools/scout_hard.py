@@ -32,6 +32,7 @@ NAMES_SHOWN = 6             # names listed before "and N more"
 TEAM_GROUPS = 8             # AI production lines before "and N more"
 REVENGE_ROWS = 6
 DIFF_NAMES = 12             # script names listed per Versions line
+NUMBER = r"(\d+(?:[,.]\d+)*)"   # a number in a check's text ("2", "$7,250")
 
 
 # ---------------------------------------------------------------- names a player reads
@@ -216,37 +217,82 @@ def _owner(a, mission):
     return v
 
 
-def ever_runs(s, mission):
-    """Whether a script can run at all: a subroutine some script calls (CALL_SUBROUTINE), or a script switched on at
-    the start or by some script (ENABLE_SCRIPT), in a group that is on or switched on. A switched-off script nothing
-    switches on never runs (this is not so for AI build checks, see team_lines)."""
+def _switches(mission):
+    """{"enable": {name: [scripts that switch it on]}, "call": {name: [scripts that call it]}}, cached."""
     named = getattr(mission, "_switched", None)
     if named is None:
-        named = {"enable": set(), "call": set()}
+        named = {"enable": collections.defaultdict(list), "call": collections.defaultdict(list)}
         for t in mission.scripts:
             for a in t.actions + t.else_actions:
                 if a.params and a.name == "ENABLE_SCRIPT":
-                    named["enable"].add(a.params[0].str_value)
+                    named["enable"][a.params[0].str_value].append(t)
                 elif a.params and a.name == "CALL_SUBROUTINE":
-                    named["call"].add(a.params[0].str_value)
+                    named["call"][a.params[0].str_value].append(t)
         try:
             mission._switched = named
         except AttributeError:
             pass
-    if s.group and not getattr(s, "group_active", 1) and s.group not in named["enable"]:
-        return False
-    if s.subroutine:
-        return s.name in named["call"]
-    return bool(s.active) or s.name in named["enable"]
+    return named
 
 
-def _repeat_text(s):
-    """How often a script's actions run, in plain words."""
+def reach(s, mission):
+    """(Easy, Normal, Hard): the difficulties a script can run on. Its own difficulties, and: a subroutine runs only
+    where a script that calls it runs; a script that starts switched off only where a script that switches it on runs
+    (the same for a switched-off group). Worked out for the whole map at once and cached. AI build checks do not go by
+    this (the game ignores their switch, see team_lines)."""
+    table = getattr(mission, "_reach", None)
+    if table is None:
+        named = _switches(mission)
+        table = {id(t): (False, False, False) for t in mission.scripts}
+        by_name = collections.defaultdict(list)
+        for t in mission.scripts:
+            by_name[t.name].append(t)
+
+        def union(scripts):
+            got = [table[id(x)] for x in scripts]
+            return tuple(any(g[i] for g in got) for i in range(3))
+
+        changed = True
+        while changed:
+            changed = False
+            for t in mission.scripts:
+                own = tuple(bool(x) for x in t.difficulties)
+                if t.subroutine:
+                    start = union(named["call"].get(t.name, ()))
+                elif t.active:
+                    start = (True, True, True)
+                else:
+                    start = union(named["enable"].get(t.name, ()))
+                if t.group and not getattr(t, "group_active", 1):
+                    group = union(named["enable"].get(t.group, ()))
+                    start = tuple(a and b for a, b in zip(start, group))
+                new = tuple(a and b for a, b in zip(own, start))
+                if new != table[id(t)]:
+                    table[id(t)], changed = new, True
+        try:
+            mission._reach = table
+        except AttributeError:
+            pass
+    return table.get(id(s), (False, False, False))
+
+
+def ever_runs(s, mission):
+    """Whether a script can run at all, on some difficulty (see reach)."""
+    return any(reach(s, mission))
+
+
+def _repeat_text(s, mission=None):
+    """How often a script's actions run, in plain words. The game switches a one-shot script off after it runs; a
+    script that can run and switches it on again makes it run again."""
     always = all(c.name == "CONDITION_TRUE" for ors in s.conditions for c in ors)
     if s.subroutine:
         return "each time another script calls it"
     if s.oneshot:
-        return "once" + ("" if s.active else ", when another script switches it on")
+        rearmed = mission is not None and any(ever_runs(t, mission)
+                                              for t in _switches(mission)["enable"].get(s.name, ()))
+        if s.active:
+            return "once, then again each time another script switches it back on" if rearmed else "once"
+        return "once each time another script switches it on"
     if always:
         return f"again every {s.delay} seconds" if s.delay else "over and over, non-stop"
     return "each time its check is true (it can repeat)"
@@ -259,7 +305,7 @@ def money(mission):
         for a in s.actions + s.else_actions:
             if a.name in MONEY_ACTIONS and len(a.params) >= 2:
                 out.append((s, a.params[0].str_value, "gets" if a.name == "PLAYER_GIVE_MONEY" else "is set to",
-                            number(a.params[1]), s.difficulties, _repeat_text(s)))
+                            number(a.params[1]), reach(s, mission), _repeat_text(s, mission)))
     return out
 
 
@@ -307,7 +353,7 @@ def science_lines(mission, names):
     by = collections.OrderedDict()
     for (side, sci), scripts in granted(mission).items():
         s = scripts[0]
-        by.setdefault((s.name, tuple(s.difficulties)), collections.OrderedDict()).setdefault(sci, []).append(side)
+        by.setdefault((s.name, reach(s, mission)), collections.OrderedDict()).setdefault(sci, []).append(side)
     out = []
     for (script, flags), scis in by.items():
         sides = list(dict.fromkeys(side for ss in scis.values() for side in ss))
@@ -336,7 +382,7 @@ def upgrade_lines(mission, names):
                 elif a.name == "AI_PLAYER_BUILD_UPGRADE" and v.lower().startswith("upgrade_"):
                     what = names.upgrade(v)
             if what:
-                key = (s.name, tuple(s.difficulties))
+                key = (s.name, reach(s, mission))
                 by.setdefault(key, {"sides": [], "what": []})
                 by[key]["sides"].append(side)
                 by[key]["what"].append(what)
@@ -407,7 +453,7 @@ def veteran_lines(mission, ini_text, names):
                 f"{names.science(science)} ({science}, map.ini). ")
         if who:
             sides = ", ".join(dict.fromkeys(side for side, _s in who))
-            flags = who[0][1][0].difficulties
+            flags = reach(who[0][1][0], mission)
             text += (f"{sides} get{'s' if len(who) == 1 else ''} it ({when_text(flags)}; "
                      f"{scripts_text([s.name for _side, ss in who for s in ss])[1:-1]}), so every one of those they "
                      f"build is born {lv}; units already on the map at the start most likely are not.")
@@ -487,14 +533,19 @@ def home(mission):
 
 
 def _strike_groups(powers, from_text):
-    """[(power, (cell, distance or None))] -> [(powers text, where text)]: powers at one spot together, and spots
-    that get the same powers together (the nearest distance given)."""
+    """[((caster, power), (cell, distance or None))] -> [(powers text, where text)]: powers at one spot together
+    ("GLA's Ambush ×3, Anthrax Bomb"), and spots that get the same powers together (the nearest distance given)."""
     by_spot = collections.OrderedDict()
     for what, spot in powers:
         by_spot.setdefault(spot, []).append(what)
     by_what = collections.OrderedDict()
     for spot, whats in by_spot.items():
-        by_what.setdefault(", ".join(dict.fromkeys(whats)), []).append(spot)
+        by_caster = collections.OrderedDict()
+        for caster, power in whats:
+            by_caster.setdefault(caster, collections.Counter())[power] += 1
+        text = " and ".join(f"{caster}'s " + ", ".join(pw if n == 1 else f"{pw} ×{n}" for pw, n in c.items())
+                            for caster, c in by_caster.items())
+        by_what.setdefault(text, []).append(spot)
     out = []
     for what, spots in by_what.items():
         cells = collections.Counter(c for c, _d in spots)
@@ -509,11 +560,31 @@ def _strike_groups(powers, from_text):
     return out
 
 
-def revenge_lines(mission, names, start, from_text="your start"):
-    """Scripts that answer an attack on (or the loss of) an enemy object, or anything else, with powers fired at a
-    spot, at your costliest spot, or every unit of a side hunting you."""
-    enemy_named = {t.name for t in mission.enemy_things() if t.name}
+def _caster(a, s, mission):
+    """Who casts a power: the action's own player, named object's side or team's owner; the script's side only when
+    the action names none the map knows."""
+    return _owner(a, mission) or s.side
+
+
+def _merge_numbers(texts):
+    """Texts that differ only in their numbers -> one text with the numbers listed ("exactly 2 / 3 / 4")."""
+    parts = [re.split(NUMBER, t) for t in texts]
     out = []
+    for i, bit in enumerate(parts[0]):
+        if i % 2:
+            out.append(" / ".join(dict.fromkeys(p[i] for p in parts)))
+        else:
+            out.append(bit)
+    return "".join(out)
+
+
+def revenge_lines(mission, names, start, from_text="your start"):
+    """Scripts that answer an attack on (or the loss of) an enemy object, or anything else, with enemy powers fired
+    at a spot, at your costliest spot, or every unit of an enemy side hunting you. A cast counts by who casts it
+    (the action's own player, object or team), whatever side the script is filed under; construction buttons are
+    not strikes. Scripts that differ only in the spot (and the numbers in their checks) make one line."""
+    enemy_named = {t.name for t in mission.enemy_things() if t.name}
+    groups = collections.OrderedDict()
     for s in mission.scripts:
         if not ever_runs(s, mission):
             continue
@@ -524,27 +595,42 @@ def revenge_lines(mission, names, start, from_text="your start"):
             p = [x.str_value for x in a.params]
             if a.name in POWER_AT_SPOT and len(p) >= 3:
                 _w, pw, wp = POWER_AT_SPOT[a.name]
+                if p[pw].lower().startswith("command_construct"):
+                    continue
+                caster = _caster(a, s, mission)
+                if caster not in mission.enemies:
+                    continue
                 what = names.button(p[pw]) if p[pw].lower().startswith("command_") else names.power(p[pw])
                 at = mission.waypoint(p[wp])
                 if at:
-                    powers.append((what, (sr.cell(at[0], at[1], mission.size), round(sr.distance(start, at)))))
+                    spot = (sr.cell(at[0], at[1], mission.size), round(sr.distance(start, at)))
                 else:
-                    powers.append((what, (f"waypoint “{p[wp]}”", None)))
-            elif a.name in POWER_AT_YOU and len(p) >= 2:
-                powers.append((names.power(p[1]), ("your costliest spot", None)))
+                    spot = (f"waypoint “{p[wp]}”", None)
+                powers.append(((caster, what), spot))
+            elif a.name in POWER_AT_YOU and len(p) >= 2 and _caster(a, s, mission) in mission.enemies:
+                powers.append(((_caster(a, s, mission), names.power(p[1])), ("your costliest spot", None)))
             elif a.name == "PLAYER_HUNT" and p and p[0] in mission.enemies:
                 hunts.append(p[0])
-        if not (powers or hunts) or not (trigger or s.side in mission.enemies or hunts):
+        if not (powers or hunts):
             continue
-        if not trigger and not hunts and s.side not in mission.enemies:
-            continue
-        did = [f"fires {what} at {where}" for what, where in _strike_groups(powers, from_text)]
-        if hunts:
-            did.append(f"sends every unit of {', '.join(dict.fromkeys(hunts))} to hunt you")
         when = conditions_text(s, mission, names)
-        lead = "💥 **Revenge:**" if trigger else "💥 **Strikes and hunts:**"
-        out.append((0 if trigger else 1, f"{lead} when {when}, the game {' and '.join(did)} "
-                                         f"({when_text(s.difficulties)}, {_repeat_text(s)}; script {s.name})."))
+        key = (bool(trigger), re.sub(NUMBER, "#", when), tuple(sorted({w for w, _sp in powers})),
+               tuple(dict.fromkeys(hunts)), reach(s, mission), _repeat_text(s, mission))
+        g = groups.setdefault(key, {"when": [], "powers": [], "scripts": [], "per": []})
+        g["when"].append(when)
+        g["powers"] += powers
+        g["scripts"].append(s.name)
+    out = []
+    for (is_trigger, _shape, _pw, hunts, flags, rep), g in groups.items():
+        did = [f"fires {what} at {where}" for what, where in _strike_groups(g["powers"], from_text)]
+        if hunts:
+            did.append(f"sends every unit of {', '.join(hunts)} to hunt you")
+        lead = "💥 **Revenge:**" if is_trigger else "💥 **Strikes and hunts:**"
+        when = _merge_numbers(g["when"]) if len(g["when"]) > 1 else g["when"][0]
+        scripts = ", ".join(dict.fromkeys(g["scripts"]))
+        out.append((0 if is_trigger else 1,
+                    f"{lead} when {when}, the game {' and '.join(did)} ({when_text(flags)}, {rep}; "
+                    f"script{'s' if len(g['scripts']) > 1 else ''} {scripts})."))
     out.sort(key=lambda kv: kv[0])
     lines = [t for _k, t in out[:REVENGE_ROWS]]
     if len(out) > REVENGE_ROWS:
