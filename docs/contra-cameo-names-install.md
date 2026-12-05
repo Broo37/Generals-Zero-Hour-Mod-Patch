@@ -160,5 +160,7 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 - 2026-12-04, Tactical tooltip font: "use font google sans nerd font for symbol and tooltip font bro", "approved bro".
   CCN Tip Code from Google Sans Code NF Propo, the Chaos icons, the box inside the Tactical archive. Modern and
   Classic unchanged (`4B9CD991`, `670D632A`); Tactical 64,639,055 bytes (`14C8C54D`); `CCNTipCode.ttf` 18,940 bytes
-  (its hash changes with every build: a timestamp). Chaos's looks still byte-identical to main. 686 tests pass. Not
-  installed yet; check 14 pending.
+  (its hash changes with every build: a timestamp). Chaos's looks still byte-identical to main. 686 tests pass.
+  Installed 2026-12-04 ("install bro"): all three looks into their `1\` folders (hashes checked) and the font for the
+  user (a new process finds "CCN Tip Code" by name); Tactical is the look on. Check 14 passed 2026-12-05 ("contra
+  look great too bri"): the box inside the Tactical archive wins and the game finds the per-user font.
