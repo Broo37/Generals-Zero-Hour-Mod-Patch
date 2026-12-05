@@ -585,8 +585,10 @@ def _reach_text(units, n=4):
     return ", ".join(f"{name} ({_range(r)})" for name, r in units[:n])
 
 
-def note_markdown(title, mission, scout, picture, made, campaign="udr's China Chaos Tank campaign", opponent=""):
-    """The Obsidian note (the vault's style: emoji headings, bold info lines, --- between sections, no YAML)."""
+def note_markdown(title, mission, scout, picture, made, campaign="udr's China Chaos Tank campaign", opponent="",
+                  download=""):
+    """The Obsidian note (the vault's style: emoji headings, bold info lines, --- between sections, no YAML);
+    download: a Download line (markdown link to the map's page) under the Mission line."""
     cat = scout["catalog"]
     enemy = mission.enemy_things()
     start = scout["start"]
@@ -594,6 +596,8 @@ def note_markdown(title, mission, scout, picture, made, campaign="udr's China Ch
     own = scout.get("answers", "own") == "own"
     lines = [f"# 🔭 {title} - Scout Report", "",
              f"**Mission:** {mission.name} ({campaign})"]
+    if download:
+        lines.append(f"**Download:** {download}")
     if opponent:
         lines.append(f"**Opponent:** {opponent}")
     lines += [f"**Enemy sides:** {', '.join(mission.enemies)} (the map's own names)",

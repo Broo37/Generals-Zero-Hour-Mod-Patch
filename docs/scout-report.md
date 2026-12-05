@@ -96,6 +96,10 @@ udr's China Chaos Artillery campaign (China 01-12, played as Chaos's Artillery G
 Mode", "Easy"; China 01 also has our own "Soft" copy), the main map is the one without those words. China 10-12 have
 one map each. The list is `ARTILLERY` in `build_scout_report.py`.
 
+Each note has a **Download** line under its Mission line, a link to udr's page on ModDB (C&C: ShockWave mod
+addons; one upload holds China 10, 11 and 12), and the index has a ModDB column. The addresses are `ARTILLERY_PAGES`
+in `build_scout_report.py`, copied from the addons list on 2026-12-06.
+
 These notes have two extra parts, after How This Mission Plays (code: `tools/scout_hard.py`):
 
 - **🔥 Why It's Hard** (automatic, from the scripts and the map.ini): money given to or set for the enemy (amount,
@@ -136,3 +140,5 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
   user's ask. 48 scout tests, full suite 646 OK.
 - 2026-12-05: China Chaos Artillery (China 01-12) added, with Why It's Hard and Versions; the start leaves out film
   units. 67 scout tests, full suite 739 OK. Not yet checked in game.
+- 2026-12-05/06: two Codex review rounds fixed (see the spec); copied into the vault. 2026-12-06: each Artillery note
+  links udr's ModDB page (Download line), the index has a ModDB column, on the user's ask. 78 scout tests.

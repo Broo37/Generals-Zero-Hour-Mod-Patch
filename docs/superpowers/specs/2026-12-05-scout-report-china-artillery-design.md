@@ -170,3 +170,6 @@ Use these; check them against the dump, but do not spend a reader on China 01 fr
   are the caster's name, the repeat wording, China 10's grouping and the lines the caster fix added (China 09, 12).
   Elsewhere China 06's "Cash Advance" gift is gone (its two scripts only switch each other on, so neither can
   start) and China 10's player money is per difficulty. 75 scout tests, full suite 747 OK.
+- 2026-12-06: notes copied into the vault by claude-personal (13 notes, 12 pictures, link in the Game contents
+  page). On the user's ask each note gets a Download line linking udr's ModDB page and the index a ModDB column
+  (pages read from the ShockWave addons list in a browser; China 10-12 share one upload). 78 scout tests.

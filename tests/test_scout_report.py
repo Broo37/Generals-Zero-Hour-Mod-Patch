@@ -967,6 +967,42 @@ class ArtilleryCollection(unittest.TestCase):
         self.assertNotIn("Why It's Hard", plain)
         self.assertNotIn("Versions", plain)
 
+    def test_the_download_line_follows_the_mission_line(self):
+        cat = FakeCatalog({"site": info("Stinger Site", "defense", 225, 400, hp=1000)})
+        m = FakeMission([thing("site", 500, 500), thing("x", 100, 100, side="Me")])
+        groups, loose = sr.enemy_groups(m, cat, (100, 100))
+        scout = {"catalog": cat, "start": (100, 100, False), "groups": groups, "loose": loose, "traps": [],
+                 "spawns": [], "routes": [], "spots": [], "removed": [], "ini_changes": {}, "units": [],
+                 "counters": {}, "top_kinds": []}
+        text = sr.note_markdown("China 07 Artillery", m, scout, "p.png", "December 6, 2026",
+                                download="[Page](https://example.org/p) on ModDB")
+        mission_line = next(line for line in text.splitlines() if line.startswith("**Mission:**"))
+        self.assertIn(mission_line + "\n**Download:** [Page](https://example.org/p) on ModDB\n", text)
+        self.assertNotIn("**Download:**", sr.note_markdown("T", m, scout, "p.png", "December 6, 2026"))
+
+    def test_every_artillery_mission_has_its_moddb_page(self):
+        import build_scout_report as bsr
+        self.assertEqual(sorted(bsr.ARTILLERY_PAGES), [a[0] for a in bsr.ARTILLERY])
+        for n in bsr.ARTILLERY_PAGES:
+            url = bsr.artillery_page(n)
+            self.assertRegex(url, r"^https://www\.moddb\.com/mods/cc-shockwave/addons/china-[0-9a-z-]+$", n)
+            self.assertIn(f"]({url}) on ModDB", bsr.artillery_download(n))
+        self.assertEqual({bsr.artillery_page(n) for n in (10, 11, 12)},
+                         {"https://www.moddb.com/mods/cc-shockwave/addons/china-101112-chaos-artillery-general"})
+        self.assertIn("one download for China 10, 11 and 12", bsr.artillery_download(11))
+        self.assertNotIn("one download", bsr.artillery_download(9))
+
+    def test_the_index_has_a_moddb_column_only_when_the_notes_have_pages(self):
+        import build_scout_report as bsr
+        e = {"note": "China 07 Artillery - Scout Report", "enemy": 9, "defenses": 2, "traps": 0, "supers": "",
+             "who": "", "moddb": "https://www.moddb.com/mods/cc-shockwave/addons/china-07-chaos-artillery-general"}
+        text = bsr.index_markdown("China Chaos Artillery - Scout Reports", "udr's", [e], "December 6, 2026")
+        self.assertIn("| Mission | Enemy objects | Defenses | Hidden traps | Superweapon | ModDB |", text)
+        self.assertIn("| [[China 07 Artillery - Scout Report]] | 9 | 2 | 0 | — | "
+                      "[page](https://www.moddb.com/mods/cc-shockwave/addons/china-07-chaos-artillery-general) |", text)
+        tank = bsr.index_markdown("China Chaos Tank - Scout Reports", "udr's", [dict(e, moddb="")], "December 6, 2026")
+        self.assertNotIn("ModDB", tank)
+
     def test_the_start_leaves_out_film_units(self):
         m = FakeMission([thing("CINE_Parade", 100 + i, 100, side="Me") for i in range(20)]
                         + [thing("Spec_ChinaBarracks", 800, 800, side="Me"),
@@ -1000,6 +1036,8 @@ class RealArtillery(unittest.TestCase):
         import build_scout_report as bsr
         from tools import scout_hard as sh
         job = bsr.artillery_job(MAPS_DIR, 1)
+        self.assertIn("(https://www.moddb.com/mods/cc-shockwave/addons/china-01-chaos-artility-general-fully-unlocked)",
+                      job.download)
         lines = sh.why_hard(job.mission, job.ini, _art_catalog())
         text = "\n".join(lines)
         self.assertIn("GLA_1 gets $75,000 (every difficulty, once; script add power ups)", text)

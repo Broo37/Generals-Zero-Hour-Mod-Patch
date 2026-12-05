@@ -67,6 +67,22 @@ ARTILLERY = (
     (11, "China 11 Chaos Artillery General", "the main map", ()),
     (12, "China 12 Chaos Artillery General", "the main map", ()),
 )
+# udr's ModDB page of each Artillery mission (title, address), among the C&C: ShockWave mod's addons; one upload holds
+# China 10, 11 and 12. Copied from the addons list 2026-12-06.
+MODDB_ADDONS = "https://www.moddb.com/mods/cc-shockwave/addons/"
+_MODDB_101112 = ("China 10+11+12 Chaos Artillery General", "china-101112-chaos-artillery-general")
+ARTILLERY_PAGES = {
+    1: ("China 01 Chaos Artility General - Fully Unlocked", "china-01-chaos-artility-general-fully-unlocked"),
+    2: ("China 02 Chaos Artillery General Fully Unlocked", "china-02-chaos-artillery-general-fully-unlocked"),
+    3: ("China 03 Chaos Artillery General Fully Unlocked", "china-03-chaos-artillery-general-fully-unlocked"),
+    4: ("China 04 Chaos Artillery General", "china-04-chaos-artillery-general"),
+    5: ("China 05 Chaos Artillery General Fully Unlocked", "china-05-chaos-artillery-general"),
+    6: ("China 06 Chaos Artillery General", "china-06-chaos-artillery-general"),
+    7: ("China 07 Chaos Artillery General Fully Unlocked", "china-07-chaos-artillery-general"),
+    8: ("China 08 Chaos Artillery General - Fully Unlocked", "china-08-chaos-artillery-general"),
+    9: ("China 09 Chaos Artillery General - Fully Unlocked", "china-09-chaos-artillery-general-fully-unlocked"),
+    10: _MODDB_101112, 11: _MODDB_101112, 12: _MODDB_101112,
+}
 SETS = ("tank", "challenge", "artillery")
 CHALLENGE_CAMPAIGN = "Shockwave Chaos v49 Generals Challenge"
 CHALLENGE_ARCHIVE = "!Shw_Challenge.gib"
@@ -84,9 +100,10 @@ CHALLENGE = (("GC_ChemGeneral", "GC Thrax", "Dr. Thrax (Toxin General)"),
 # title: note and picture name; notes_key: scout_notes key; answers: "own" (the mission's general, China) or "every"
 # (each playable general in its own folded box, Generals Challenge); general: the "own" general's name in the note;
 # hard: whether the note gets Why It's Hard; main_label and versions ([(label, Mission, map.ini text)]): the Versions
-# part
+# part; download: the note's Download line (markdown), moddb: the address for the index's ModDB column
 Job = collections.namedtuple("Job", "title mission ini preview notes_key campaign opponent answers general hard "
-                                    "main_label versions", defaults=("Tank General", False, "", ()))
+                                    "main_label versions download moddb",
+                             defaults=("Tank General", False, "", (), "", ""))
 
 
 def short(mission_name):
@@ -141,6 +158,17 @@ def load_map(maps_dir, name):
     return mission, ini, _find(folder, name + ".tga")
 
 
+def artillery_page(n):
+    """The address of udr's ModDB page of Artillery mission n."""
+    return MODDB_ADDONS + ARTILLERY_PAGES[n][1]
+
+
+def artillery_download(n):
+    """The Download line of Artillery mission n's note: a link to udr's ModDB page."""
+    return (f"[{ARTILLERY_PAGES[n][0]}]({artillery_page(n)}) on ModDB, udr's upload"
+            + (" (one download for China 10, 11 and 12)" if ARTILLERY_PAGES[n] is _MODDB_101112 else ""))
+
+
 def artillery_maps(n):
     """The map folder names of Artillery mission n: its main map, then its version maps."""
     _n, main, _label, versions = next(a for a in ARTILLERY if a[0] == n)
@@ -191,7 +219,7 @@ def artillery_job(maps_dir, n):
         loaded.append((vlabel, vm, vini))
     title = artillery_title(n)
     return Job(title, mission, ini, preview, title, ARTILLERY_CAMPAIGN, "", "own", "Artillery General", True, label,
-               tuple(loaded))
+               tuple(loaded), artillery_download(n), artillery_page(n))
 
 
 def challenge_job(gib, folder):
@@ -231,16 +259,19 @@ def index_markdown(index, about, entries, made):
     """The index note of one collection: the At a Glance table when the notes have one, then one row per note (its
     link, the opponent when known, enemy count, defenses, traps, superweapons)."""
     who = any(e.get("who") for e in entries)
+    moddb = any(e.get("moddb") for e in entries)
     lines = [f"# 🔭 {index}", "", f"**Campaign:** {about}", f"**Last Updated:** {made}", "",
              "One scout report per mission: the enemy base at the start, its groups closest first, hidden traps, "
              "and what the mission script sends. Read from the map files, not checked in a real match yet. "
              f"The pictures are in the {PICTURES} folder.", "",
              "---", "", *glance_rows(entries), "## 🗺️ Missions", "",
-             "| Mission | " + ("Opponent | " if who else "") + "Enemy objects | Defenses | Hidden traps | Superweapon |",
-             "|---|" + ("---|" if who else "") + "---|---|---|---|"]
+             "| Mission | " + ("Opponent | " if who else "") + "Enemy objects | Defenses | Hidden traps | Superweapon |"
+             + (" ModDB |" if moddb else ""),
+             "|---|" + ("---|" if who else "") + "---|---|---|---|" + ("---|" if moddb else "")]
     for e in entries:
         lines.append(f"| [[{e['note']}]] | " + (f"{e.get('who', '')} | " if who else "")
-                     + f"{e['enemy']} | {e['defenses']} | {e['traps']} | {e['supers'] or '—'} |")
+                     + f"{e['enemy']} | {e['defenses']} | {e['traps']} | {e['supers'] or '—'} |"
+                     + ((f" [page]({e['moddb']}) |" if e.get("moddb") else " — |") if moddb else ""))
     lines += ["", "---", "", "## 🔁 Rebuild", "",
               "From the project folder: `python -I build_scout_report.py`, then copy `dist\\scout` into "
               "`Game\\Generals`.", ""]
@@ -263,14 +294,14 @@ def build_job(catalog, job, out_dir, folder, made):
                        preview=job.preview, title=f"{job.title} — the enemy at the start (north up, like the minimap)")
     with open(os.path.join(out_dir, folder, note_name(job.title) + ".md"), "w", encoding="utf-8", newline="\n") as f:
         f.write(sr.note_markdown(job.title, mission, scout, picture_name(job.title), made, campaign=job.campaign,
-                                 opponent=job.opponent))
+                                 opponent=job.opponent, download=job.download))
     enemy = mission.enemy_things()
     cats = [catalog.get(t.template).category for t in enemy]
     supers = sorted({catalog.get(t.template).name for t in enemy
                      if catalog.get(t.template).category == "superweapon"})
     return {"note": note_name(job.title), "title": job.title, "who": job.opponent, "enemy": len(enemy),
             "defenses": cats.count("defense"), "traps": cats.count("trap"), "supers": ", ".join(supers),
-            "groups": len(scout["groups"]), "glance": notes["glance"]}
+            "groups": len(scout["groups"]), "glance": notes["glance"], "moddb": job.moddb}
 
 
 def build(maps_dir, missions, out_dir, chaos_dir, game_dir, today=None, challenges=None, artillery=()):
