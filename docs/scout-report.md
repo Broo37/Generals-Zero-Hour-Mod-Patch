@@ -100,7 +100,8 @@ Each note has a **Download** line under its Mission line, a link to udr's page o
 addons; one upload holds China 10, 11 and 12), and the index has a ModDB column. The addresses are `ARTILLERY_PAGES`
 in `build_scout_report.py`, copied from the addons list on 2026-12-06.
 
-These notes have two extra parts, after How This Mission Plays (code: `tools/scout_hard.py`):
+These notes have three extra parts, after How This Mission Plays (code: `tools/scout_hard.py` for the automatic
+ones):
 
 - **🔥 Why It's Hard** (automatic, from the scripts and the map.ini): money given to or set for the enemy (amount,
   once or repeating, which difficulty), sciences, upgrades bought, kinds born Heroic (udr's map.ini
@@ -109,6 +110,14 @@ These notes have two extra parts, after How This Mission Plays (code: `tools/sco
   sends everyone to hunt, with the distance to your Command Center), and your own money per difficulty. Only scripts
   that can run count: a script that starts switched off and that nothing turns on, or a part that nothing calls, is
   left out.
+- **🏆 How to Beat It** (hand-written, `tools/scout_notes.py`, key `beat`; between Why It's Hard and Versions): a
+  numbered plan of 5-9 steps for the main map, never the Easy / Soft one, in the order the player meets them:
+  opening, where and when the attacks come, what not to build or do, money, which groups to break first, each
+  superweapon or strike, and the finish. It uses only what the Artillery General can build on that map after its
+  locks. Each step ends with its sources (scripts, groups, cells, `roster`, `catalog`); times come from script
+  timers, numbers from Chaos v49. The real-map test checks that every cited script exists in the main map, every
+  cell is on the grid and every unit name is one the catalog knows for the player's side or the enemy's. The Tank
+  and Challenge notes have no such part.
 - **📦 Versions**: for each second map, 1-3 hand lines (in `tools/scout_notes.py`, key `versions`) and an automatic
   list of what the map file changes against the main map: scripts added, gone or changed (switch, difficulty,
   checks, actions), money, enemy teams, enemy objects at the start, map.ini blocks and tech locks.
@@ -142,3 +151,8 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
   units. 67 scout tests, full suite 739 OK. Not yet checked in game.
 - 2026-12-05/06: two Codex review rounds fixed (see the spec); copied into the vault. 2026-12-06: each Artillery note
   links udr's ModDB page (Download line), the index has a ModDB column, on the user's ask. 78 scout tests.
+- 2026-12-06: How to Beat It for each Artillery main map, on the user's ask (twelve reader agents with evidence,
+  every step checked by Claude against the dumps). Hand lines fixed on the way: China 04's and China 06's general
+  powers are not all hidden; China 05's Carpet Bomb most likely never reaches you; China 12's choke-zone strike
+  most likely comes once, and any one unit (not three) wakes the fake base's Jarmen Kell. 82 scout tests. Not
+  checked in a real match yet.

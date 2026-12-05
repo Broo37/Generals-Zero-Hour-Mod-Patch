@@ -173,3 +173,10 @@ Use these; check them against the dump, but do not spend a reader on China 01 fr
 - 2026-12-06: notes copied into the vault by claude-personal (13 notes, 12 pictures, link in the Game contents
   page). On the user's ask each note gets a Download line linking udr's ModDB page and the index a ModDB column
   (pages read from the ShockWave addons list in a browser; China 10-12 share one upload). 78 scout tests.
+- 2026-12-06 (later): on the user's ask ("guide to beat the map that not soften mode") each note gets "🏆 How to
+  Beat It" between Why It's Hard and Versions: 5-9 steps for the main map (`beat` in `tools/scout_notes.py`),
+  drafted by twelve reader agents from the dumps, the Artillery roster and Chaos lookups, each step checked by
+  Claude; every step names its sources, and a real-map test checks the cited scripts, cells and unit names.
+  Hand lines corrected: China 04 and 06 (not every general power is hidden), China 05 (the Carpet Bomb is given
+  to the plain China Air Field, so most likely never yours), China 12 (the choke-zone strike most likely comes
+  once; one unit, not three, wakes the fake base's Jarmen Kell). 82 scout tests.
