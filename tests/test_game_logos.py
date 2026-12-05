@@ -8,6 +8,7 @@ import unittest
 
 from PIL import Image, ImageDraw
 
+import build_game_logos
 from tests.paths import HAVE_CHAOS
 from tests.test_unit_lookup import _real_chaos
 from tools import bigfile
@@ -180,7 +181,7 @@ TOXIN = ul.General("FactionGLAToxinGeneral", "GLAToxinGeneral", "Toxin (Toxin)",
 def _logo_chaos(ini=LOGO_INI):
     """Real Chaos readers on a tiny INI; each texture name paints a fixture picture, Gone.tga is a missing sheet."""
     chaos = cn.Chaos.__new__(cn.Chaos)
-    chaos.ini = cn.parse_ini([ini])
+    chaos.ini, chaos.strings = cn.parse_ini([ini]), {}
     pictures = {"sym.tga": _symbol_badge, "crest.tga": _crest, "noise.tga": _noisy_badge}
 
     def picture(md, alpha=False):
@@ -254,6 +255,34 @@ class ChaosRealLogoTests(unittest.TestCase):
             self.assertEqual(crest.mode, "RGBA", family)
             self.assertGreaterEqual(crest.height, 380, family)
             self.assertEqual(crest.getpixel((0, 0))[3], 0, family)                 # transparent around
+
+
+class ExportTests(unittest.TestCase):
+    """build_game_logos.py: the HD set as PNG files."""
+
+    INI = LOGO_INI.replace("  SideIconImage", "  PlayableSide = Yes\n  SideIconImage")
+
+    def test_write_logos_fake(self):
+        with tempfile.TemporaryDirectory() as out:
+            names = build_game_logos.write_logos(_logo_chaos(self.INI), out)
+            self.assertEqual(names, ["badge-GLA.png", "badge-GLAToxinGeneral.png", "crest-GLA.png"])
+            for name in names:
+                with Image.open(os.path.join(out, name)) as img:
+                    self.assertEqual(img.format, "PNG")
+                    if name.startswith("badge-"):
+                        self.assertEqual(img.size, (192, 176))
+
+    def test_missing_badge_is_skipped(self):
+        ini = self.INI.replace("MappedImage BadgeToxin\n  Texture = Sym.tga", "MappedImage BadgeToxin\n  Texture = Gone.tga")
+        with tempfile.TemporaryDirectory() as out:
+            self.assertEqual(build_game_logos.write_logos(_logo_chaos(ini), out), ["badge-GLA.png", "crest-GLA.png"])
+
+    @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+    def test_write_logos_real(self):
+        with tempfile.TemporaryDirectory() as out:
+            names = build_game_logos.write_logos(_real_chaos(), out)
+            self.assertEqual(len(names), 18)
+            self.assertEqual(sum(n.startswith("crest-") for n in names), 3)
 
 
 if __name__ == "__main__":
