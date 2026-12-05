@@ -1,4 +1,5 @@
 import collections
+import hashlib
 import io
 import itertools
 import os
@@ -356,6 +357,54 @@ class AttackBadgeTests(unittest.TestCase):
                                        painter(img, "Tank", "Vehicle", ("off", "now"))).getbbox()
             self.assertTrue(bb and bb[2] <= 21 and bb[3] <= 37, (style, bb))
 
+    # stealth tiles beside the can-hit tiles (2026-12-06 stealth + seats design, user's pick "C: 2x2 block")
+    FINGERPRINTS = {   # sha256(attack_badge(gray CELL, hit).tobytes())[:16], recorded 2026-12-06 before this round
+        ("now", "now"): "8f9f1ebcaadc3db8", ("now", "later"): "cf068025bec13087", ("now", "off"): "d35a577a1099ab19",
+        ("later", "now"): "6fb28f759207c684", ("later", "later"): "96120a870415544d",
+        ("later", "off"): "61ca34d57c585aa9", ("off", "now"): "1887740ae38c12c9", ("off", "later"): "76784c007fcb4247"}
+
+    def test_can_hit_badge_unchanged(self):
+        for hit, digest in self.FINGERPRINTS.items():
+            for stealth in ((), (None,)):
+                out = cn.attack_badge(self.base(), hit, *stealth)
+                self.assertEqual(hashlib.sha256(out.tobytes()).hexdigest()[:16], digest, (hit, stealth))
+
+    def stile(self, img, col, row):     # 15 x 15 tile at x = 3 + 16 * col, y = 3 + 16 * row
+        return [img.getpixel((x, y)) for x in range(3 + 16 * col, 18 + 16 * col)
+                for y in range(3 + 16 * row, 18 + 16 * row)]
+
+    def test_stealth_beside_can_hit(self):
+        out = cn.attack_badge(self.base(), ("off", "now"), ("now", "now"))
+        eye, ghost = self.stile(out, 1, 0), self.stile(out, 1, 1)
+        self.assertGreater(sum(1 for r, g, b, _a in eye if g > r + 60 and g > b + 60), 100)      # green tile
+        self.assertGreater(sum(1 for r, g, b, _a in ghost if b > g + 60 and r > g + 20), 100)    # violet tile
+        for t in (eye, ghost):
+            self.assertGreater(sum(1 for p in t if max(p[:3]) < 40), 10)                       # dark icon
+        bb = ImageChops.difference(out.convert("RGB"), self.base().convert("RGB")).getbbox()
+        self.assertTrue(bb[0] >= 1 and bb[1] >= 1 and bb[2] <= 37 and bb[3] <= 37, bb)
+
+    def test_stealth_later_outlined_off_not_drawn(self):
+        out = cn.attack_badge(self.base(), ("now", "now"), ("off", "later"))
+        eye, ghost = self.stile(out, 1, 0), self.stile(out, 1, 1)
+        self.assertEqual(sum(1 for r, g, b, _a in eye if g > r + 60), 0)                         # off: no eye
+        self.assertGreater(sum(1 for r, g, b, _a in ghost if b > g + 60), 20)                    # outline + icon
+        self.assertEqual(sum(1 for p in ghost if max(p[:3]) < 40), 0)                           # not filled
+
+    def test_stealth_without_hit_narrow_block(self):
+        out = cn.attack_badge(self.base(), None, ("now", "later"))
+        self.assertGreater(sum(1 for r, g, b, _a in self.stile(out, 0, 0) if g > r + 60), 100)  # eye in column 1
+        bb = ImageChops.difference(out.convert("RGB"), self.base().convert("RGB")).getbbox()
+        self.assertTrue(bb[2] <= 21 and bb[3] <= 37, bb)
+
+    def test_painters_draw_stealth(self):
+        img = Image.new("RGB", (60, 48), (128, 128, 128))
+        for style, painter in cn.PAINTERS.items():
+            bb = ImageChops.difference(painter(img, "Tank", "Vehicle", ("off", "now")),
+                                       painter(img, "Tank", "Vehicle", ("off", "now"), ("now", "off"))).getbbox()
+            # right of the can-hit tiles (they end at x = 17); x 18-20 is the narrow box's rounded right edge,
+            # which the wider block covers
+            self.assertTrue(bb and bb[0] >= 18 and bb[2] <= 37 and bb[3] <= 37, (style, bb))
+
 
 class ParseIniTests(unittest.TestCase):
     def test_end_in_capitals_closes_block(self):
@@ -374,6 +423,9 @@ Object Tank
   WeaponSet
     Conditions = None
     Weapon = PRIMARY TGun
+  End
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 200
   End
 End
 
@@ -507,6 +559,12 @@ class CollectTests(unittest.TestCase):
         entries, cls.skipped = cn.collect(chaos)
         cls.by_button = {e.button: (e.name, e.kind, e.picture) for e in entries}
         cls.hits = {e.button: e.hit for e in entries}
+        cls.entries = {e.button: e for e in entries}
+
+    def test_entry_carries_stealth(self):                  # 2026-12-06 stealth + seats design
+        self.assertEqual(self.entries["Cmd_BuildTank"].stealth, ("now", "off"))      # the tank sees stealth
+        self.assertIsNone(self.entries["Cmd_Stop"].stealth)                          # not a build button
+        self.assertEqual(cn.cell_key(self.entries["Cmd_BuildTank"])[4], ("now", "off"))
 
     def test_build_button_carries_what_it_can_hit(self):
         self.assertEqual(self.hits["Cmd_BuildTank"], ("off", "now"))
@@ -2325,6 +2383,9 @@ Object Tank
     Conditions = None
     Weapon = PRIMARY RGun
   End
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 200
+  End
   ButtonImage = PicTank
   UpgradeCameo1 = Up_Armor
   UpgradeCameo2 = Up_Missing
@@ -2355,6 +2416,9 @@ Object Twin1
   WeaponSet
     Conditions = None
     Weapon = PRIMARY RGun
+  End
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 200
   End
 End
 Object Twin2
@@ -2553,6 +2617,13 @@ class RedrawCollectTests(unittest.TestCase):
 
     def test_upgrade_pictures_have_no_badge(self):
         self.assertIsNone(self.by_pic["PicArmor"].hit)
+
+    def test_redraw_stealth_needs_agreement(self):        # 2026-12-06 stealth + seats design
+        self.assertEqual(self.by_pic["PicTank_L"].stealth, ("now", "off"))           # one user, a detector
+        self.assertEqual(self.by_pic["PicTank"].stealth, ("now", "off"))
+        self.assertEqual(self.by_pic["PicTwin_L"][1:3], ("Twin", "Infantry"))        # name and icon stay
+        self.assertIsNone(self.by_pic["PicTwin_L"].stealth)                          # Twin1 sees, Twin2 not
+        self.assertIsNone(self.by_pic["PicArmor"].stealth)                           # upgrade picture
 
     def test_shared_with_different_names_left(self):
         self.assertIn("PicHummer_L", self.left)
@@ -2876,7 +2947,7 @@ class CameoBuildTests(unittest.TestCase):
         # flying SCUD Launcher: same name, vehicle vs aircraft icon) -> one new picture per (name, kind)
         by_pic = {}
         for e in self.entries:
-            by_pic.setdefault(e.picture.lower(), {}).setdefault((e.name, e.kind, e.hit), set()).add(
+            by_pic.setdefault(e.picture.lower(), {}).setdefault((e.name, e.kind, e.hit, e.stealth), set()).add(
                 self.button_image[e.button])
         shared = {p: v for p, v in by_pic.items() if len(v) > 1}
         self.assertTrue(shared)
@@ -2925,10 +2996,10 @@ class CameoBuildTests(unittest.TestCase):
 
     def test_redraw_reuses_button_cells(self):
         # the same picture + name + icon as a button: the very same cell, no second painting
-        cells = {(e.picture.lower(), e.name, e.kind, e.hit): self.button_image[e.button] for e in self.entries}
+        cells = {cn.cell_key(e): self.button_image[e.button] for e in self.entries}
         reused = 0
         for r in self.redraws:
-            ccn = cells.get((r.picture.lower(), r.name, r.kind, r.hit))
+            ccn = cells.get(cn.cell_key(r))
             if ccn:
                 a, b = dict(fields(self.redraw[r.picture])), dict(fields(self.images[ccn]))
                 self.assertEqual((a["Texture"], a["Coords"]), (b["Texture"], b["Coords"]), r.picture)
@@ -2962,12 +3033,16 @@ class CameoBuildTests(unittest.TestCase):
         # their (badged) button cell: Listening Outpost, Exosuit, Ranger (shared with the unarmed engineer), MiG,
         # Tank Hunter, Spectre Gunship, Assault Airship, Combat Cycle, Hip, Technical, Rocket Buggy, War Truck. Final
         # review fix (upgrade-only contains add no passengers): 552; Spectre Gunship now agrees and reuses its button
-        # cell, the Wraith and Overlord unit pictures now disagree with another user of the same picture
-        cells = {(e.picture.lower(), e.name, e.kind, e.hit) for e in self.entries}
-        new = {(r.picture.lower(), r.name, r.kind, r.hit) for r in self.redraws} - cells
+        # cell, the Wraith and Overlord unit pictures now disagree with another user of the same picture.
+        # 2026-12-06 stealth badge: 561. The stealth levels join the cell key the same way; 9 redraw pictures whose
+        # users disagree on them (e.g. Skycrane, Strategy Center, China Dozer, Troop Crawler, Black Lotus, Rebel,
+        # Jarmen Kell portrait, Tunnel Network, Spectre Gunship) keep name and icon without it and no longer match
+        # their button cell
+        cells = {cn.cell_key(e) for e in self.entries}
+        new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 552))
+                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 561))
 
     def test_badge_pixels(self):
         ranger = self._cut("Command_ConstructAmericaInfantryRanger")
@@ -2975,12 +3050,15 @@ class CameoBuildTests(unittest.TestCase):
         ground = [ranger.getpixel((x, y)) for x in range(3, 18) for y in range(19, 34)]
         self.assertGreater(sum(1 for r, g, b in ground if r > b + 100 and r > 150), 100)   # lit amber tile
         self.assertFalse([p for p in air if p[2] > 150 and p[2] > p[0] + 60])             # no lit sky tile
-        dozer = self._cut("Command_ConstructAmericaDozer")                                  # no badge at all
-        md = next(e.md for e in self.entries if e.button == "Command_ConstructAmericaDozer")
+        dozer = self._cut("Command_ConstructAmericaDozer")         # no can-hit, sees stealth: eye in column 1
+        eye = [dozer.getpixel((x, y)) for x in range(3, 18) for y in range(3, 18)]
+        self.assertGreater(sum(1 for r, g, b in eye if g > r + 60 and g > b + 60), 100)
+        reactor = self._cut("Command_ConstructAmericaPowerPlant")                           # no badge at all
+        md = next(e.md for e in self.entries if e.button == "Command_ConstructAmericaPowerPlant")
         plain = cn.Chaos(CHAOS_DIR, GAME_DIR).picture(md).convert("RGBA").resize(cn.CELL, Image.LANCZOS).convert("RGB")
         for x in range(0, 22):
             for y in range(0, 38):
-                self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(dozer.getpixel((x, y)), plain.getpixel((x, y)))),
+                self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(reactor.getpixel((x, y)), plain.getpixel((x, y)))),
                                 (x, y))
 
     def test_badge_never_on_the_name(self):
