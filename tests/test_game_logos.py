@@ -105,25 +105,6 @@ class PictureTests(unittest.TestCase):
 class ImageTests(unittest.TestCase):
     """The HD badge from a 24x22 one: a symbol badge redrawn, a crest badge on a redrawn tile, anything else crisp."""
 
-    def test_symbol_badge_recognised(self):
-        self.assertTrue(gl.is_symbol_badge(_symbol_badge()))
-        self.assertFalse(gl.is_symbol_badge(_noisy_badge()))
-
-    def test_redraw_size_symbol_and_tile(self):
-        src = _symbol_badge()
-        out = gl.redraw_symbol_badge(src)
-        self.assertEqual((out.size, out.mode), ((192, 176), "RGBA"))
-        self.assertLess(max(out.getpixel((92, 84))[:3]), 60)                       # the symbol
-        tile = out.getpixel((32, 144))[:3]
-        self.assertLess(sum(abs(a - b) for a, b in zip(tile, src.getpixel((4, 18)))), 30)   # row 18's fade colour
-        self.assertGreaterEqual(min(out.getpixel((3, 3))[:3]), 200)                # the light bevel
-
-    def test_redraw_edge_is_soft(self):
-        out = gl.redraw_symbol_badge(_symbol_badge())
-        tile_top = max(out.getpixel((40, 84))[:3])
-        between = [x for x in range(40, 93) if 10 < max(out.getpixel((x, 84))[:3]) < tile_top - 5]
-        self.assertTrue(between, "no in-between pixel on the symbol's edge")
-
     def test_row_without_tile_colour_uses_neighbours(self):
         rows = gl.tile_rows(_symbol_badge(full_row=10))
         want = tuple((a + b) / 2 for a, b in zip(rows[8], rows[10]))
@@ -145,19 +126,9 @@ class ImageTests(unittest.TestCase):
         src.paste(dim, (3, 9, 20, 10))
         self.assertLess(sum(abs(a - b) for a, b in zip(gl.tile_rows(src)[8], fade[8])), 25)
 
-    def test_thin_line_darker_than_tile_is_drawn(self):     # Stealth's rings: thin, dark green, not black
-        src = _symbol_badge()
-        src.paste((30, 70, 50), (1, 3, 23, 4))              # a 1-pixel line at brightness 70 on a 176 tile
-        out = gl.redraw_symbol_badge(src)
-        self.assertLess(max(out.getpixel((96, 28))[:3]), 60)
-
-    def test_noisy_badge_stays_crisp(self):
-        src = _noisy_badge()
-        self.assertEqual(gl.hd_from(src).convert("RGB").tobytes(), src.resize((192, 176), Image.NEAREST).tobytes())
-
     def test_crest_on_tile(self):
         src = _noisy_badge()
-        out = gl.hd_from(src, crest=_crest())
+        out = gl.tile_with_crest(src, _crest())
         self.assertEqual(out.size, (192, 176))
         r, g, _b, _a = out.getpixel((96, 88))
         self.assertGreater(r, 150)
@@ -172,13 +143,13 @@ class ImageTests(unittest.TestCase):
 
 LOGO_INI = """PlayerTemplate FactionGLA
   Side = GLA
-  SideIconImage = BadgeGLA
+  SideIconImage = GameInfoGLA
 End
 PlayerTemplate FactionGLAToxinGeneral
   Side = GLAToxinGeneral
   SideIconImage = BadgeToxin
 End
-MappedImage BadgeGLA
+MappedImage GameInfoGLA
   Texture = Sym.tga
 End
 MappedImage BadgeToxin
@@ -227,6 +198,35 @@ class ChaosLogoTests(unittest.TestCase):
         none = LOGO_INI.replace("  SideIconImage = BadgeToxin\n", "")
         self.assertIsNone(gl.hd_badge(_logo_chaos(none), TOXIN))
 
+    def test_unknown_image_on_known_specialist_keeps_its_pixels(self):
+        expected = _symbol_badge().convert("RGBA").resize((96, 88), Image.NEAREST)
+        self.assertEqual(gl.hd_badge(_logo_chaos(), TOXIN, k=4).tobytes(), expected.tobytes())
+
+    def test_named_symbol_keeps_tile_colours_and_bevel(self):
+        chaos = _logo_chaos(LOGO_INI.replace("BadgeToxin", "GameInfoToxins"))
+        src = _symbol_badge()
+        out = gl.hd_badge(chaos, TOXIN)
+        self.assertEqual((out.mode, out.size), ("RGBA", (192, 176)))
+        for y in (3, 9, 17):
+            colour = out.getpixel((10, 8 * y + 4))[:3]
+            self.assertLess(sum(abs(a - b) for a, b in zip(colour, src.getpixel((1, y)))), 8)
+        self.assertEqual(out.getpixel((3, 3))[:3], src.getpixel((0, 0)))
+
+    def test_stealth_rings_stay_closed_at_phone_size(self):
+        from math import cos, radians, sin
+
+        chaos = _logo_chaos(LOGO_INI.replace("BadgeToxin", "GameInfoStealth"))
+        badge = gl.hd_badge(chaos, TOXIN).resize((96, 88), Image.LANCZOS)
+        for r in (14.5, 24, 33.25):
+            for degrees in range(0, 360, 5):
+                angle = radians(degrees)
+                xy = (round(47.5 + r * cos(angle)), round(43.5 + r * sin(angle)))
+                self.assertLess(max(badge.getpixel(xy)[:3]), 75, (r, degrees))
+
+    def test_unknown_image_on_base_side_keeps_its_pixels(self):
+        chaos = _logo_chaos(LOGO_INI.replace("GameInfoGLA", "NewCrest"))
+        self.assertEqual(gl.hd_badge(chaos, GLA).tobytes(), gl.crisp(_symbol_badge()).tobytes())
+
     def test_base_badge_gets_crest(self):      # a base general's badge is the side's crest on the tile
         chaos = _logo_chaos(LOGO_INI.replace("Texture = Sym.tga", "Texture = Noise.tga"))
         r, g, _b, _a = gl.hd_badge(chaos, GLA).getpixel((96, 88))
@@ -260,8 +260,20 @@ class ChaosRealLogoTests(unittest.TestCase):
             self.assertEqual(gl.hd_badge(self.chaos, g).size, (192, 176), g.side)
 
     def test_symbol_badges_and_crest_badges(self):
-        plain = [g.side for g in self.gens if not gl.is_symbol_badge(self.source(g))]
-        self.assertEqual(sorted(plain), ["America", "China", "GLA"])
+        symbols = set()
+        for general in self.gens:
+            with self.subTest(side=general.side):
+                src = self.source(general)
+                out = gl.hd_badge(self.chaos, general)
+                if general.side in gl.BASE_SIDES:
+                    crest = gl.side_logo(self.chaos, gl.BASE_SIDES[general.side])
+                    self.assertEqual(out.tobytes(), gl.tile_with_crest(src, crest).tobytes())
+                else:
+                    name = gl.badge_image(self.chaos, general)
+                    self.assertIn(name, gl.SYMBOLS)
+                    symbols.add(gl.SYMBOLS[name])
+                    self.assertNotEqual(out.tobytes(), gl.crisp(src).tobytes())
+        self.assertEqual(len(symbols), 12)
 
     def test_three_crests(self):
         for family in ("USA", "China", "GLA"):

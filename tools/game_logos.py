@@ -2,21 +2,21 @@
 
 The game has the generals' badges (Chaos's SideIconImage) only at 24x22. Most are a coloured tile (a vertical colour
 fade with a 1-pixel bevel) carrying a near-black symbol: those are redrawn, the tile rebuilt the way the game draws it
-and the symbol cut again with clean curves. The base generals' badges are the side's crest shrunk onto the tile: those
+and the named symbol drawn from original geometry. The base generals' badges are the side's crest shrunk onto the tile: those
 get the redrawn tile with the side's real 388 px crest. Anything else is blown up with its square pixels kept, so a
 badge this code does not recognise is never mangled. The pictures are Chaos's and EA's art: made from the user's
 install, never committed (docs/game-logos.md)."""
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 from tools import cameo_names as cn
+from tools.badge_symbols import SYMBOLS, symbol_mask
 
 DARK = 40           # brightest channel below this: the symbol's ink
 TILE = 90           # brightest channel at least this: a tile colour candidate
-NEAR = 60           # sum of channel differences from its row's tile colour below this: tile
 CHROMA = 0.12       # a tile pixel's colour (brightness aside) within this of the tile's own, as r, g, b shares
-SYMBOL_SHARE = 0.75  # this share of the inner pixels ink or tile: a symbol badge (the game's: 83-96%; crests: 41-59%)
 
 BASE_SIDES = {"America": "USA", "China": "China", "GLA": "GLA"}    # base Side -> its side family
+BASE_IMAGES = {"USA": "gameinfoamrca", "China": "gameinfochina", "GLA": "gameinfogla"}
 # each side's crest at 388 px, in Zero Hour's EnglishZH.big (Data\English\Art\Textures)
 CRESTS = {"USA": "SAFactionLogoLg_US", "China": "SNFactionLogoLg_China", "GLA": "SUFactionLogoLg_GLA"}
 
@@ -47,22 +47,6 @@ def _tint(px, w, h):
             + [px[x, y] for x in (1, w - 2) for y in range(2, h - 2)])
     shares = [_chroma(c) for c in ring if _bright(c) >= TILE]
     return tuple(sorted(s[n] for s in shares)[len(shares) // 2] for n in range(3)) if shares else None
-
-
-def is_symbol_badge(img):
-    """True when at least 75% of the badge's inner pixels (inside its 1-pixel bevel) are near-black ink or near their
-    row's tile colour: a tile with a symbol, which the redraw handles."""
-    img = img.convert("RGB")
-    px, (w, h) = img.load(), img.size
-    ok = total = 0
-    for y in range(1, h - 1):
-        tile = _row_tile(px, w, y)
-        for x in range(1, w - 1):
-            c = px[x, y]
-            total += 1
-            if _bright(c) < DARK or (tile and sum(abs(a - b) for a, b in zip(c, tile)) < NEAR):
-                ok += 1
-    return total > 0 and ok / total >= SYMBOL_SHARE
 
 
 def tile_rows(img):
@@ -109,29 +93,14 @@ def _tile(img, k, rows=None):
     return out
 
 
-def redraw_symbol_badge(img, k=8):
-    """A tile-with-symbol badge at k times (RGBA, opaque): the tile redrawn, the symbol's brightness map blown up
-    smoothly and cut again with a narrow soft edge, filled with the symbol's own colour. The cut is halfway between
-    the symbol's darkness and its row's tile brightness, where the game's own anti-aliased edges sit, so thin rings
-    lighter than black (the Stealth General's) stay whole."""
-    img = img.convert("RGB")
-    px, (w, h) = img.load(), img.size
-    rows = tile_rows(img)
-    tile = _tile(img, k, rows)
-    v = Image.new("L", (w, h))
-    v.putdata([_bright(px[x, y]) if 0 < x < w - 1 and 0 < y < h - 1 else 255 for y in range(h) for x in range(w)])
-    big = v.resize((w * k, h * k), Image.BICUBIC).filter(ImageFilter.GaussianBlur(k / 5))
-    inks = [px[x, y] for y in range(1, h - 1) for x in range(1, w - 1) if _bright(px[x, y]) < DARK]
-    ink_level = sorted(_bright(c) for c in inks)[len(inks) // 2] if inks else 0
-    levels = [round((ink_level + _bright(c)) / 2) for c in rows]
-    cut = Image.new("L", (1, h))
-    cut.putdata([levels[0]] + levels + [levels[-1]])
-    diff = ImageChops.subtract(big, cut.resize((w * k, h * k), Image.BICUBIC), 1.0, 128)   # 128: on the cut
-    band = 10
-    mask = diff.point(lambda q: 255 if q <= 128 - band else 0 if q >= 128 + band
-                      else round(255 * (128 + band - q) / (2 * band)))
-    ink = Image.new("RGB", tile.size, _median(inks) if inks else (0, 0, 0))
-    return Image.composite(ink, tile, mask).convert("RGBA")
+def redraw_symbol_badge(img, symbol, k):
+    """Composite the named pictogram in the source ink colour over the sampled tile."""
+    src = img.convert("RGB")
+    interior = src.crop((1, 1, src.width - 1, src.height - 1))
+    inks = [c for c in interior.get_flattened_data() if _bright(c) < DARK]
+    tile = _tile(src, k)
+    tile.paste(_median(inks) if inks else (0, 0, 0), (0, 0, *tile.size), symbol_mask(symbol, tile.size))
+    return tile.convert("RGBA")
 
 
 def tile_with_crest(img, crest, k=8):
@@ -147,16 +116,6 @@ def tile_with_crest(img, crest, k=8):
 def crisp(img, k=8):
     """The badge blown up k times with its square pixels kept (RGBA)."""
     return img.convert("RGBA").resize((img.width * k, img.height * k), Image.NEAREST)
-
-
-def hd_from(img, crest=None, k=8):
-    """The HD badge from a 24x22 one: redrawn when it is a symbol badge, else on a redrawn tile when a crest is
-    given, else crisp."""
-    if is_symbol_badge(img):
-        return redraw_symbol_badge(img, k)
-    if crest is not None:
-        return tile_with_crest(img, crest, k)
-    return crisp(img, k)
 
 
 def _picture(chaos, name, alpha=False):
@@ -186,10 +145,17 @@ def side_logo(chaos, family):
 
 
 def hd_badge(chaos, general, k=8):
-    """The general's badge at k times (192x176 at 8), RGBA; None when it has none. A base general's crest badge gets
-    its side's real crest (hd_from)."""
-    src = _picture(chaos, badge_image(chaos, general))
+    """Return the named badge at k times its source dimensions, or None for missing art."""
+    name = badge_image(chaos, general)
+    src = _picture(chaos, name)
     if src is None:
         return None
-    crest = side_logo(chaos, BASE_SIDES[general.side]) if general.side in BASE_SIDES else None
-    return hd_from(src, crest, k)
+    if src.size == (24, 22):
+        if name in SYMBOLS:
+            return redraw_symbol_badge(src, SYMBOLS[name], k)
+        family = BASE_SIDES.get(general.side)
+        if family and name == BASE_IMAGES[family]:
+            crest = side_logo(chaos, family)
+            if crest is not None:
+                return tile_with_crest(src, crest, k)
+    return crisp(src, k)

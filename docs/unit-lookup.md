@@ -122,3 +122,6 @@ back through the address, so open the page from the home-screen icon or bookmark
   `docs/game-logos.md`). `dist\unit-lookup.html` 1,897,431 bytes. Checked at 320 wide on a 3x screen: badges and
   crests sharp, no sideways scrolling on any of the 735 cards, every card's badges load, no page errors. 709 tests
   pass.
+- 2026-12-06, logos remade: the 12 symbol badges came out blobby, so Codex (GPT-6.2-Astra) redrew each symbol as
+  a clean drawing (`tools/badge_symbols.py`) on the rebuilt tile; the base badges and crests are unchanged.
+  `dist\unit-lookup.html` 1,899,011 bytes. 709 tests pass.

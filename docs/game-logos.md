@@ -3,8 +3,9 @@
 Each general's lobby badge and each side's crest as sharp pictures, for your notes and for other tools (the Unit
 Lookup page uses them; Scout Report may later). Made from your installed Shockwave Chaos v49 and Zero Hour.
 
-Design: `docs/superpowers/specs/2026-12-05-game-logos-hd-design.md`. Code: `tools/game_logos.py`,
-`build_game_logos.py`; tests: `tests/test_game_logos.py`.
+Design: `docs/superpowers/specs/2026-12-05-game-logos-hd-design.md` (its badge method was replaced on 2026-12-06,
+see below). Code: `tools/game_logos.py`, `tools/badge_symbols.py`, `build_game_logos.py`; tests:
+`tests/test_game_logos.py`.
 
 ## Build
 
@@ -27,14 +28,18 @@ The pictures are Chaos's and EA's art, so they are never committed (`dist\` is g
 
 - **Crests.** Zero Hour has each side's crest at 388 px (`SAFactionLogoLg_US`, `SNFactionLogoLg_China` and
   `SUFactionLogoLg_GLA` in EnglishZH.big). They are used as they are.
-- **Badges.** The game has the generals' badges (Chaos's `SideIconImage`) only at 24x22, so they are made bigger. A
-  badge that is a coloured tile with a near-black symbol (12 of the 15) is redrawn: the tile's colour fade and bevel
-  are rebuilt, and the symbol is cut again with clean curves. Very fine detail gets simplified: the biohazard's ring,
-  the laser's sun.
+- **Badges.** The game has the generals' badges (Chaos's `SideIconImage`) only at 24x22, too small to blow up
+  cleanly. So each of the 12 badges that is a coloured tile with a black symbol gets its symbol drawn fresh: a jet,
+  an AK rifle, a tank, a radiation sign, a biohazard sign, a laser triangle with a sun, a target, and so on. The
+  shapes are our own drawings, kept in `tools/badge_symbols.py`, and picked by the badge's picture name. The tile
+  behind it (its colour fade and bevel) and the symbol's colour are read from your installed badge at build time,
+  so the colours stay the game's. (Remade 2026-12-06 with Codex; the first version re-cut the tiny symbol and came
+  out blobby.)
 - **The three base generals' badges** (USA, China, GLA) are the side's crest shrunk onto the tile. They get the
-  redrawn tile with the real 388 px crest on it.
-- **Any badge the code does not recognise** (say, a new one after a Chaos update) is blown up with its square pixels
-  kept, so it is never mangled.
+  rebuilt tile with the real 388 px crest on it.
+- **Any badge the code does not recognise** (a new picture name after a Chaos update, or a crest that is missing)
+  is blown up with its square pixels kept, so it is never mangled. A badge Chaos redraws under the same picture
+  name would still get our old symbol: check the logos after a Chaos update.
 
 ## Side effect on Cameo Names
 
