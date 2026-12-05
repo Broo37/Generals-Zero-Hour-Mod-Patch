@@ -1012,8 +1012,9 @@ NOTES.update({
             'come sooner if you build a Nuclear Missile Launcher or hit the Convention Center, and they hunt you '
             '(scripts Script 959, !Boom 1 condition build, !Boom 2 condition build, !Go hunt!).',
             '🏗️ **Your own buildings call the waves:** 3 minutes after the intro, building a Barracks starts '
-            'Terrorist and Rebel waves from the Convention Center; a Supply Center adds one more, and having less'
-            ' than $999 adds two more. A wave comes back 1 to 3 minutes after the last one died, until the '
+            'Terrorist and Rebel waves from the Convention Center; a Supply Center adds one more, and holding more'
+            ' than $999 (with both buildings) adds two more. A wave comes back 1 to 3 minutes after the last one '
+            'died, until the '
             'Convention Center falls (scripts Terror_Con Center Startup, Terror_Build Conditions_Terrorist(1), '
             'Terror_Build Conditions_Terrorist(2), Terror_Build Conditions_Terrorist(3), Terror_Build '
             'Conditions_Ter(2)/Rebel(5), Terror_Terrorist(1)_OnDestroyed).',
