@@ -105,7 +105,7 @@ def scripts_text(names):
 
 
 def money_text(n):
-    return f"${n:,.0f}"
+    return f"−${-n:,.0f}" if n < 0 else f"${n:,.0f}"
 
 
 def number(p):
@@ -264,7 +264,7 @@ def money(mission):
 
 
 def _plural(verb, n):
-    return verb if n == 1 else {"gets": "get", "is set to": "are set to"}.get(verb, verb)
+    return verb if n == 1 else {"gets": "get", "loses": "lose", "is set to": "are set to"}.get(verb, verb)
 
 
 def money_lines(mission):
@@ -275,6 +275,8 @@ def money_lines(mission):
     if enemy:
         by = collections.OrderedDict()
         for s, side, verb, amount, flags, rep in enemy:
+            if verb == "gets" and amount < 0:
+                verb, amount = "loses", -amount
             by.setdefault((s.name, verb, amount, tuple(flags), rep), []).append(side)
         parts = [f"{', '.join(sides)} {_plural(verb, len(sides))} {money_text(amount)} ({when_text(flags)}, {rep}; "
                  f"script {name})"
@@ -282,7 +284,8 @@ def money_lines(mission):
         out.append("💰 **Enemy money:** " + "; ".join(parts[:NAMES_SHOWN])
                    + (f"; and {len(parts) - NAMES_SHOWN} more" if len(parts) > NAMES_SHOWN else "") + ".")
     if yours:
-        parts = [f"{money_text(amount)} {'given' if verb == 'gets' else 'set'} on {when_text(flags)} "
+        parts = [f"{money_text(abs(amount)) + ' taken' if verb == 'gets' and amount < 0 else money_text(amount)}"
+                 f"{(' given' if amount >= 0 else '') if verb == 'gets' else ' set'} on {when_text(flags)} "
                  f"(script {s.name})" for s, _side, verb, amount, flags, _rep in yours]
         out.append("💵 **Your money:** " + "; ".join(parts) + ".")
     return out
@@ -483,6 +486,29 @@ def home(mission):
     return (sx, sy), "your start"
 
 
+def _strike_groups(powers, from_text):
+    """[(power, (cell, distance or None))] -> [(powers text, where text)]: powers at one spot together, and spots
+    that get the same powers together (the nearest distance given)."""
+    by_spot = collections.OrderedDict()
+    for what, spot in powers:
+        by_spot.setdefault(spot, []).append(what)
+    by_what = collections.OrderedDict()
+    for spot, whats in by_spot.items():
+        by_what.setdefault(", ".join(dict.fromkeys(whats)), []).append(spot)
+    out = []
+    for what, spots in by_what.items():
+        cells = collections.Counter(c for c, _d in spots)
+        cell_text = ", ".join(c if n == 1 else f"{c} (×{n})" for c, n in cells.items())
+        dists = [d for _c, d in spots if d is not None]
+        if not dists:
+            out.append((what, cell_text))
+        elif len(spots) == 1:
+            out.append((what, f"{cell_text}, about {dists[0]} from {from_text}"))
+        else:
+            out.append((what, f"{cell_text}, the nearest about {min(dists)} from {from_text}"))
+    return out
+
+
 def revenge_lines(mission, names, start, from_text="your start"):
     """Scripts that answer an attack on (or the loss of) an enemy object, or anything else, with powers fired at a
     spot, at your costliest spot, or every unit of a side hunting you."""
@@ -501,23 +527,18 @@ def revenge_lines(mission, names, start, from_text="your start"):
                 what = names.button(p[pw]) if p[pw].lower().startswith("command_") else names.power(p[pw])
                 at = mission.waypoint(p[wp])
                 if at:
-                    d = sr.distance(start, at)
-                    where = f"{sr.cell(at[0], at[1], mission.size)}, about {d:.0f} from {from_text}"
+                    powers.append((what, (sr.cell(at[0], at[1], mission.size), round(sr.distance(start, at)))))
                 else:
-                    where = f"waypoint “{p[wp]}”"
-                powers.append((what, where))
+                    powers.append((what, (f"waypoint “{p[wp]}”", None)))
             elif a.name in POWER_AT_YOU and len(p) >= 2:
-                powers.append((names.power(p[1]), "your costliest spot"))
+                powers.append((names.power(p[1]), ("your costliest spot", None)))
             elif a.name == "PLAYER_HUNT" and p and p[0] in mission.enemies:
                 hunts.append(p[0])
         if not (powers or hunts) or not (trigger or s.side in mission.enemies or hunts):
             continue
         if not trigger and not hunts and s.side not in mission.enemies:
             continue
-        by_spot = collections.OrderedDict()
-        for what, where in powers:
-            by_spot.setdefault(where, []).append(what)
-        did = [f"fires {', '.join(dict.fromkeys(w))} at {where}" for where, w in by_spot.items()]
+        did = [f"fires {what} at {where}" for what, where in _strike_groups(powers, from_text)]
         if hunts:
             did.append(f"sends every unit of {', '.join(dict.fromkeys(hunts))} to hunt you")
         when = conditions_text(s, mission, names)

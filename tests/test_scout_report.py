@@ -686,8 +686,8 @@ class WhyItsHard(unittest.TestCase):
         lines = sh.team_lines(m, sh.Names(None))
         self.assertEqual(lines[0], "🏭 **GLA builds** !tank team (GLAVehicleScudLauncher); !inf team (GLAInfantryRebel "
                                    "×3), at most 1 alive each when: you built Spec_ChinaNuclearMissileLauncher, "
-                                   "checked every 45 s (script !player built). ⚠️ **What you build sets it off.** Once built "
-                                   "they hunt you (script !hunt).")
+                                   "checked every 45 s (script !player built). ⚠️ **What you build sets it off.** "
+                                   "Once built they hunt you (script !hunt).")
         self.assertIn("never builds** ghost (GLAInfantryRebel): its build check “!player built” is not in the map",
                       lines[1])
         self.assertIn("when: the timer “w1” runs out; never on Easy (script wave)", lines[2])
@@ -717,6 +717,22 @@ class WhyItsHard(unittest.TestCase):
                          ["💥 **Revenge:** when you attack “BigNuke”, the game fires AnthraxBomb at A7, about 85 from "
                           "your Command Center and sends every unit of GLA to hunt you (every difficulty, once; script "
                           "big red button)."])
+
+    def test_one_power_at_many_spots_is_one_phrase_with_the_nearest_distance(self):
+        from tools import scout_hard as sh
+        m = ArtMission(things=[thing("Spec_ChinaCommandCenter", 100, 100, side="Me")],
+                       waypoints=[("s1", 900, 900), ("s2", 950, 950), ("s3", 100, 400)],
+                       scripts=[script("scud", side="GLA", ifs=[[("TIMER_EXPIRED", "w4")]], do=[
+                           ("NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT", "ss", "Command_ScudStorm", w)
+                           for w in ("s1", "s2", "s3")])])
+        spot, words = sh.home(m)
+        self.assertIn("the game fires ScudStorm at H1 (×2), A5, the nearest about 300 from your Command Center (",
+                      sh.revenge_lines(m, sh.Names(None), spot, words)[0])
+
+    def test_money_taken_reads_as_a_loss(self):
+        from tools import scout_hard as sh
+        m = ArtMission(scripts=[script("tax", do=[("PLAYER_GIVE_MONEY", "GLA", -500)])])
+        self.assertEqual(sh.money_lines(m), ["💰 **Enemy money:** GLA loses $500 (every difficulty, once; script tax)."])
 
     def test_nothing_found_leaves_the_section_out(self):
         from tools import scout_hard as sh

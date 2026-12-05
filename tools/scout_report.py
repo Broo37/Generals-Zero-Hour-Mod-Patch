@@ -623,8 +623,8 @@ def note_markdown(title, mission, scout, picture, made, campaign="udr's China Ch
         lines += [f"- {line}" for line in scout["hard"]] + [""]
     if scout.get("versions"):
         lines += ["---", "", "## 📦 Versions", "",
-                  "udr made this mission in a second version too. The picture and every other part of this note show "
-                  "the main map; here is what the other map changes.", ""]
+                  "This mission has a second map too. The picture and every other part of this note show the main "
+                  "map; here is what the other map changes.", ""]
         for label, map_name, hand, auto in scout["versions"]:
             lines += [f"### {label}", "", f"**Map:** {map_name}", ""]
             lines += [f"- {line}" for line in hand]

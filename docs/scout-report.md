@@ -43,12 +43,14 @@ Each note has:
 cd D:\PROJECTFILE\Project_AI\cnc-generals
 python -I -m unittest discover -s tests -t . -p test_scout_report.py
 python -I build_scout_report.py        # all; or name some: "China08 Chaos Tank" GC_ChemGeneral
+python -I build_scout_report.py --set artillery   # one collection only: tank, challenge or artillery (repeatable)
 ```
 
 Output in `dist\scout` (never committed: Chaos's names and udr's maps), the same layout as the vault's
-`Game\Generals\` folder, so copy the three folders there:
+`Game\Generals\` folder, so copy the four folders there:
 
 - `China Chaos Tank\ChinaNN - Scout Report.md` and the index `China Chaos Tank - Scout Reports.md`;
+- `China Chaos Artillery\China NN Artillery - Scout Report.md` and the index `China Chaos Artillery - Scout Reports.md`;
 - `Generals Challenge\GC <Name> - Scout Report.md` and the index `Generals Challenge - Scout Reports.md`;
 - `Scout Maps\<title> scout map.png`: every picture in one folder (Obsidian finds `![[name.png]]` anywhere).
 
@@ -64,7 +66,8 @@ Code: `tools/scout_mission.py` (reads a map: placed objects, the AI build lists,
 - Enemy objects: placed objects plus the AI build lists' "initially built" entries (the Generals Challenge bases, and
   parts of China08-12, exist only there). Entries the AI builds later are listed, not drawn.
 - Your start: the `Player_1_Start` waypoint when the map has one (Generals Challenge), else the biggest bunch of your
-  placed units.
+  placed units, leaving out the intro film's units (`CINE_...` kinds; China 01's parade had pulled the start to A7,
+  now B4 at the base, for the Tank and the Artillery China 01).
 - Defenses: buildings with a gun and a base-defense tag (`FS_BASE_DEFENSE` or `TECH_BASE_DEFENSE`, so the Missile
   Artillery Platform counts); a building's weapon shorter than 20 (a bunker's self-destruct) is not a gun.
 - Generals Challenge maps have no preview picture: the background is drawn from the height map and the water.
@@ -81,6 +84,37 @@ Code: `tools/scout_mission.py` (reads a map: placed objects, the AI build lists,
 - Hand-written notes were read from the scripts, not checked in a real match. China07-12 were read by six reader
   agents with exact evidence lines; Claude spot-checked the key claims (win and lose checks, timers, the credit
   comparison against the game source).
+
+## China Chaos Artillery (the third collection)
+
+udr's China Chaos Artillery campaign (China 01-12, played as Chaos's Artillery General,
+`FactionChinaSpecialWeaponsGeneral`, which Chaos v49 calls "China Scumbag Artillery"). The maps live in folders like
+`China 05 Chaos Artillery General`; where udr made a second map ("Fully Unlocked EASY", "Easy & Unlocked", "Easy
+Mode", "Easy"; China 01 also has our own "Soft" copy), the main map is the one without those words. China 10-12 have
+one map each. The list is `ARTILLERY` in `build_scout_report.py`.
+
+These notes have two extra parts, after How This Mission Plays (code: `tools/scout_hard.py`):
+
+- **🔥 Why It's Hard** (automatic, from the scripts and the map.ini): money given to or set for the enemy (amount,
+  once or repeating, which difficulty), sciences, upgrades bought, kinds born Heroic (udr's map.ini
+  `VeterancyGainCreate StartingLevel = HEROIC` behind a science the enemy is given), the AI teams and what sets them
+  off (marked when it is something *you* build), revenge scripts (attacking a building fires powers at your base or
+  sends everyone to hunt, with the distance to your Command Center), and your own money per difficulty. Only scripts
+  that can run count: a script that starts switched off and that nothing turns on, or a part that nothing calls, is
+  left out.
+- **📦 Versions**: for each second map, 1-3 hand lines (in `tools/scout_notes.py`, key `versions`) and an automatic
+  list of what the map file changes against the main map: scripts added, gone or changed (switch, difficulty,
+  checks, actions), money, enemy teams, enemy objects at the start, map.ini blocks and tech locks.
+
+How some things are read (checked against the game's code, TheSuperHackers GeneralsGameCode):
+
+- An AI team is built when its build check script is true. The game finds that script by its exact name, trailing
+  spaces included (udr's names have them, e.g. `!stinger 2 condition build `), checks its difficulty but not its on /
+  off switch; a missing check, or one that runs on no difficulty, means the team is never built.
+- "Player has credits" compares *the player's money* to the number: comparison "less than N" is true when the player
+  has *more* than N. The note says it the right way round.
+- udr's map.ini puts `AddModule` and `Behavior` lines at the start of the line, so the map.ini is cut into blocks only
+  at top-level kinds (`Object`, `Weapon`, ...), not at every unindented line.
 
 ## Results
 
