@@ -171,12 +171,14 @@ def centroid(things):
 
 def start_point(mission):
     """(x, y, guessed): the Player_1_Start waypoint when the map has one (where Generals Challenge and skirmish start
-    you); else the middle of the biggest bunch of the player's placed objects; without any, the first waypoint whose
+    you); else the middle of the biggest bunch of the player's placed objects, film units (CINE_...) left out; without
+    any, the first waypoint whose
     name has "start" in it, else the middle of the map (guessed = True for those two)."""
     for w in mission.waypoints.values():
         if w.name.lower() == "player_1_start":
             return w.x, w.y, False
-    mine = mission.player_things()
+    mine = [t for t in mission.player_things() if not t.template.upper().startswith("CINE")] \
+        or mission.player_things()                   # an intro parade (CINE_ film units) is not the base
     if mine:
         biggest = max(clusters(mine, START_LINK), key=len)
         x, y = centroid(biggest)

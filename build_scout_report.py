@@ -56,7 +56,8 @@ ARTILLERY = (
      (("Fully Unlocked - Easy", "China 03 Chaos Artillery General - Fully Unlocked - Easy"),)),
     (4, "China 04 Chaos Artillery General - Hard & Locked", "Hard & Locked",
      (("Easy & Unlocked", "China 04 Chaos Artillery General - Easy & Unlocked"),)),
-    (5, "China 05 Chaos Artillery General", "the main map", (("Easy Mode", "China 05 Chaos Artillery General - Easy Mode"),)),
+    (5, "China 05 Chaos Artillery General", "the main map",
+     (("Easy Mode", "China 05 Chaos Artillery General - Easy Mode"),)),
     (6, "China 06 Chaos Artillery General - Hard & Locked", "Hard & Locked",
      (("Easy & Unlocked", "China 06 Chaos Artillery General - Easy & Unlocked"),)),
     (7, "China 07 Chaos Artillery General", "the main map", (("Easy", "China 07 Chaos Artillery General - Easy"),)),
@@ -82,7 +83,8 @@ CHALLENGE = (("GC_ChemGeneral", "GC Thrax", "Dr. Thrax (Toxin General)"),
 
 # title: note and picture name; notes_key: scout_notes key; answers: "own" (the mission's general, China) or "every"
 # (each playable general in its own folded box, Generals Challenge); general: the "own" general's name in the note;
-# hard: whether the note gets Why It's Hard; main_label and versions ([(label, Mission, map.ini text)]): the Versions part
+# hard: whether the note gets Why It's Hard; main_label and versions ([(label, Mission, map.ini text)]): the Versions
+# part
 Job = collections.namedtuple("Job", "title mission ini preview notes_key campaign opponent answers general hard "
                                     "main_label versions", defaults=("Tank General", False, "", ()))
 

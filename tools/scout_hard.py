@@ -21,11 +21,12 @@ POWER_AT_SPOT = {"NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT": (0, 1, 2),     #
 POWER_AT_YOU = ("SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST",)                  # (player, power): your costliest spot
 REVENGE_CONDITIONS = ("NAMED_ATTACKED_BY_PLAYER", "NAMED_DESTROYED", "NAMED_DYING", "NAMED_TOTALLY_DEAD",
                       "UNIT_HEALTH")
-TECH_LOCKS = ("TECHTREE_MODIFY_BUILDABILITY_OBJECT", "PLAYER_SCIENCE_AVAILABILITY", "COMMANDBAR_REMOVE_BUTTON_OBJECTTYPE",
-              "PLAYER_SCIENCE_PURCHASE_POINTS", "PLAYER_GRANT_SCIENCE")
-UPGRADE_ACTIONS = ("NAMED_USE_COMMANDBUTTON_ABILITY", "TEAM_PARTIAL_USE_COMMANDBUTTON", "TEAM_USE_COMMANDBUTTON_ABILITY",
-                   "AI_PLAYER_BUILD_UPGRADE")
+TECH_LOCKS = ("TECHTREE_MODIFY_BUILDABILITY_OBJECT", "PLAYER_SCIENCE_AVAILABILITY",
+              "COMMANDBAR_REMOVE_BUTTON_OBJECTTYPE", "PLAYER_SCIENCE_PURCHASE_POINTS")
+UPGRADE_ACTIONS = ("NAMED_USE_COMMANDBUTTON_ABILITY", "TEAM_PARTIAL_USE_COMMANDBUTTON",
+                   "TEAM_USE_COMMANDBUTTON_ABILITY", "AI_PLAYER_BUILD_UPGRADE")
 CMP = {0: "fewer than", 1: "at most", 2: "exactly", 3: "at least", 4: "more than", 5: "not"}
+FLIP = {0: 4, 1: 3, 2: 2, 3: 1, 4: 0, 5: 5}     # "a < b" read from b's side: "b > a"
 LEVELS = {"VETERAN": "Veteran", "ELITE": "Elite", "HEROIC": "Heroic"}
 NAMES_SHOWN = 6             # names listed before "and N more"
 TEAM_GROUPS = 8             # AI production lines before "and N more"
@@ -169,7 +170,9 @@ def condition_text(c, mission, names):
              "TEAM_INSIDE_AREA_ENTIRELY") and len(p) >= 2:
         return f"team “{p[0]}” is in the area “{p[1]}”"
     if n == "PLAYER_HAS_CREDITS" and len(p) >= 3:
-        return f"{has(p[2])} {CMP.get(v[1], '?')} {money_text(v[0])}"
+        # the game compares "amount <op> the player's money" (ScriptConditions::evaluatePlayerHasCredits), so
+        # "7250, less than" means the player holds more than $7,250
+        return f"{has(p[2])} {CMP.get(FLIP.get(v[1]), '?')} {money_text(v[0])}"
     if n in ("PLAYER_ALL_DESTROYED", "PLAYER_ALL_BUILDFACILITIES_DESTROYED") and p:
         return f"{who(p[0])} lost {'everything' if n == 'PLAYER_ALL_DESTROYED' else 'every building that builds'}"
     args = ", ".join(f"“{s}”" for s in p if s)
@@ -429,12 +432,14 @@ def team_lines(mission, names):
         alive = {t.max_alive for t in teams}
         extra = f", at most {next(iter(alive))} alive each" if len(alive) == 1 and next(iter(alive)) > 0 else ""
         if s is None:
-            lines.append((1, f"🏭 **{owner} never builds** {team_text}: its build check “{prod.strip()}” is not in the map "
+            lines.append((1, f"🏭 **{owner} never builds** {team_text}: its build check “{prod.strip()}” is not in "
+                             "the map "
                              "(the game counts a missing check as never)."))
             continue
         flags = tuple(s.difficulties)
         if flags == (0, 0, 0):
-            lines.append((1, f"🏭 **{owner} never builds** {team_text}: its build check “{prod.strip()}” runs on no "
+            lines.append((1, f"🏭 **{owner} never builds** {team_text}: its build check “{prod.strip()}” runs on "
+                             "no "
                              f"difficulty (script {prod.strip()})."))
             continue
         cond = conditions_text(s, mission, names)
@@ -607,7 +612,7 @@ def _locks(mission):
     """{(side, script): [lock action]} of the tech-lock actions per script."""
     out = collections.OrderedDict()
     for s in mission.scripts:
-        got = [x for x in _actions(s.actions) if x[0] in TECH_LOCKS[:4]]
+        got = [x for x in _actions(s.actions) if x[0] in TECH_LOCKS]
         if got:
             out[(s.side, s.name)] = (s, got)
     return out

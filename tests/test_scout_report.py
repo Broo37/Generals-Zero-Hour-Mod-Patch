@@ -560,7 +560,8 @@ class Index(unittest.TestCase):
 
     def test_every_china_mission_has_a_glance(self):
         from tools import scout_notes
-        self.assertEqual(sorted(scout_notes.GLANCE), [f"China{n:02d}" for n in range(1, 13)])
+        self.assertEqual(sorted(scout_notes.GLANCE), sorted([f"China{n:02d}" for n in range(1, 13)]
+                                                            + [f"China {n:02d} Artillery" for n in range(1, 13)]))
         for key, g in scout_notes.GLANCE.items():
             self.assertTrue(g.win, key)
             self.assertTrue(1 <= len(g.tips) <= 3, key)
@@ -575,6 +576,303 @@ class Index(unittest.TestCase):
         self.assertEqual(bsr.picture_name("GC Thrax"), "GC Thrax scout map.png")
         self.assertEqual(bsr.note_name("China06"), "China06 - Scout Report")
         self.assertEqual(bsr.PICTURES, "Scout Maps")
+
+
+# ---------------------------------------------------------------- China Chaos Artillery: Why It's Hard, Versions
+
+def _p(v):
+    from tools.mapfile import Param
+    if isinstance(v, str):
+        return Param(21, 0, -1, 0.0, v)
+    if isinstance(v, float):
+        return Param(1, 0, -1, v, "")
+    return Param(0, v, -1, 0.0, "")
+
+
+def act(name, *params):
+    from tools.mapfile import Action
+    return Action(name, [_p(v) for v in params])
+
+
+def script(name, side="GLA", ifs=((("CONDITION_TRUE",),),), do=(), active=1, oneshot=1, sub=0, diff=(1, 1, 1),
+           delay=0):
+    """A synthetic script: ifs is a list of OR-branches, each a list of (condition name, *params)."""
+    from tools.mapfile import Script
+    s = Script(name, -1, active, side=side, subroutine=sub, oneshot=oneshot, delay=delay, difficulties=tuple(diff))
+    s.conditions = [[act(*c) for c in branch] for branch in ifs]
+    s.actions = [act(*a) for a in do]
+    return s
+
+
+class ArtMission(FakeMission):
+    """FakeMission with teams, scripts and named waypoints, as scout_hard reads them; the player is "Me", an
+    Artillery General."""
+
+    def __init__(self, things=(), scripts=(), teams=(), waypoints=(), size=(1000.0, 1000.0)):
+        super().__init__(list(things), size=size, scripts=scripts,
+                         waypoints={i: Waypoint(i, n, x, y, ()) for i, (n, x, y) in enumerate(waypoints)})
+        self.player = Side("Me", "FactionChinaSpecialWeaponsGeneral", True, [], ["GLA"])
+        self.teams = {t.name: t for t in teams}
+
+    def waypoint(self, name):
+        return next(((w.x, w.y) for w in self.waypoints.values() if w.name == name), None)
+
+
+class WhyItsHard(unittest.TestCase):
+    def test_enemy_money_says_once_or_non_stop_and_skips_scripts_that_never_run(self):
+        from tools import scout_hard as sh
+        m = ArtMission(scripts=[
+            script("gift", do=[("PLAYER_GIVE_MONEY", "GLA", 75000)]),
+            script("drip", do=[("PLAYER_GIVE_MONEY", "GLA", 500)], oneshot=0, delay=30),
+            script("dead", do=[("PLAYER_GIVE_MONEY", "GLA", 9999)], active=0),       # nothing switches it on
+            script("hard cash", side="(neutral)", do=[("PLAYER_SET_MONEY", "Me", 7500)], diff=(0, 0, 1))])
+        lines = sh.money_lines(m)
+        self.assertEqual(lines[0], "💰 **Enemy money:** GLA gets $75,000 (every difficulty, once; script gift); GLA "
+                                   "gets $500 (every difficulty, again every 30 seconds; script drip).")
+        self.assertEqual(lines[1], "💵 **Your money:** $7,500 set on Hard only (script hard cash).")
+
+    def test_a_switched_off_script_runs_when_another_switches_it_on_or_calls_it(self):
+        from tools import scout_hard as sh
+        on = script("starter", do=[("ENABLE_SCRIPT", "later"), ("CALL_SUBROUTINE", "called")])
+        later, called = script("later", active=0), script("called", active=0, sub=1)
+        never, lonely_sub = script("never", active=0), script("lonely", sub=1)
+        m = ArtMission(scripts=[on, later, called, never, lonely_sub])
+        self.assertEqual([sh.ever_runs(s, m) for s in (on, later, called, never, lonely_sub)],
+                         [True, True, True, False, False])
+
+    def test_sciences_and_upgrades_get_readable_names_without_chaos(self):
+        from tools import scout_hard as sh
+        m = ArtMission(things=[thing("GLABlackMarket", 1, 1, name="bm")], scripts=[script("power ups", do=[
+            ("PLAYER_GRANT_SCIENCE", "GLA", "SCIENCE_Rank10"), ("PLAYER_GRANT_SCIENCE", "GLA", "SCIENCE_MarauderTank"),
+            ("PLAYER_GRANT_SCIENCE", "Me", "SCIENCE_Rank3"),                               # the player's: not listed
+            ("NAMED_USE_COMMANDBUTTON_ABILITY", "bm", "Command_UpgradeGLAAPBullets"),
+            ("NAMED_USE_COMMANDBUTTON_ABILITY", "bm", "Command_GLAUpgradeKVSKRifle")])])
+        names = sh.Names(None)
+        self.assertEqual(sh.science_lines(m, names),
+                         ["🎓 **Sciences for GLA:** Rank 10, Marauder Tank (every difficulty; script power ups)."])
+        self.assertEqual(sh.upgrade_lines(m, names), ["🔧 **Upgrades bought for GLA:** UpgradeGLAAPBullets, "
+                                                      "GLAUpgradeKVSKRifle (every difficulty; script power ups)."])
+
+    def test_born_veteran_reads_udrs_column_0_modules_and_skips_comments(self):
+        from tools import scout_hard as sh
+        text = ("Object GLAVehicleScudLauncher\n\nAddModule ModuleTag_23cc\n"
+                "Behavior = VeterancyGainCreate ModuleTag_23cc\n"
+                "   StartingLevel = HEROIC\n    ScienceRequired = SCIENCE_TechnicalTraining\n  End\nEnd\n\n"
+                ";AddModule ModuleTag_x\n;Behavior = VeterancyGainCreate ModuleTag_x\n;  StartingLevel = ELITE\n;End\n"
+                "Object GLATankMarauder\nAddModule M\nBehavior = VeterancyGainCreate M\nStartingLevel = HEROIC\n"
+                "ScienceRequired = SCIENCE_TechnicalTraining ; udr\nEnd\nEnd\n"
+                "WaterTransparency\n  TransparentWaterDepth = 3\nEnd\n")
+        self.assertEqual(dict(sh.born_veteran(text)),
+                         {("HEROIC", "SCIENCE_TechnicalTraining"): ["GLAVehicleScudLauncher", "GLATankMarauder"]})
+        m = ArtMission(scripts=[script("power ups", do=[("PLAYER_GRANT_SCIENCE", "GLA", "SCIENCE_TechnicalTraining")])])
+        line = sh.veteran_lines(m, text, sh.Names(None))[0]
+        self.assertIn("2 kinds (GLAVehicleScudLauncher, GLATankMarauder) are born Heroic when their owner has "
+                      "Technical Training (SCIENCE_TechnicalTraining, map.ini). GLA gets it (every difficulty; script "
+                      "power ups)", line)
+        self.assertIn("No script gives it", sh.veteran_lines(ArtMission(), text, sh.Names(None))[0])
+
+    def test_ai_teams_by_build_check_flag_what_the_player_builds_and_missing_or_off_checks(self):
+        from tools import scout_hard as sh
+        m = ArtMission(teams=[
+            Team("!tank team", "GLA", [("GLAVehicleScudLauncher", 1)], "!player built ", 20, 1, "!hunt"),
+            Team("!inf team", "GLA", [("GLAInfantryRebel", 3)], "!player built ", 20, 1, "!hunt"),
+            Team("ghost", "GLA", [("GLAInfantryRebel", 1)], "!player built", 5, 1),     # no end space: no such check
+            Team("easy off", "GLA", [("GLAInfantryRebel", 1)], "wave", 5, 1),
+            Team("mine", "Me", [("Spec_ChinaTankDragon", 1)], "!player built ", 5, 1)],    # the player's own team
+            scripts=[script("!player built ", ifs=[[("BUILT_BY_PLAYER", "Spec_ChinaNuclearMissileLauncher", "Me")]],
+                            do=[("NO_OP",)], active=0, sub=1, delay=45),           # the switch does not matter here
+                     script("wave", ifs=[[("TIMER_EXPIRED", "w1")]], diff=(0, 1, 1)),
+                     script("!hunt", do=[("TEAM_HUNT", "<This Team>")], sub=1)])
+        lines = sh.team_lines(m, sh.Names(None))
+        self.assertEqual(lines[0], "🏭 **GLA builds** !tank team (GLAVehicleScudLauncher); !inf team (GLAInfantryRebel "
+                                   "×3), at most 1 alive each when: you built Spec_ChinaNuclearMissileLauncher, "
+                                   "checked every 45 s (script !player built). ⚠️ **What you build sets it off.** Once built "
+                                   "they hunt you (script !hunt).")
+        self.assertIn("never builds** ghost (GLAInfantryRebel): its build check “!player built” is not in the map",
+                      lines[1])
+        self.assertIn("when: the timer “w1” runs out; never on Easy (script wave)", lines[2])
+        self.assertEqual(len(lines), 3)
+
+    def test_plain_china_names_are_flagged_and_credits_read_the_games_way_round(self):
+        from tools import scout_hard as sh
+        m = ArtMission()
+        cond = act("PLAYER_HAS_OBJECT_COMPARISON", "Me", 1, 0, "ChinaTankBattleMaster")
+        self.assertEqual(sh.condition_text(cond, m, sh.Names(None)), "you have at most 0 ChinaTankBattleMaster, the "
+                                                                      "plain China kind, most likely never yours")
+        # the game checks "7250 < the player's money"
+        self.assertEqual(sh.condition_text(act("PLAYER_HAS_CREDITS", 7250, 0, "Me"), m, sh.Names(None)),
+                         "you have more than $7,250")
+
+    def test_revenge_names_the_spot_cell_and_distance_from_the_command_center(self):
+        from tools import scout_hard as sh
+        m = ArtMission(things=[thing("NuclearBunker", 800, 800, name="BigNuke"),
+                               thing("Spec_ChinaCommandCenter", 100, 100, side="Me")],
+                       waypoints=[("near you", 100, 185)],
+                       scripts=[script("big red button", ifs=[[("NAMED_ATTACKED_BY_PLAYER", "BigNuke", "Me")]], do=[
+                           ("NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT", "cc", "Command_AnthraxBomb", "near you"),
+                           ("PLAYER_HUNT", "GLA")])])
+        spot, words = sh.home(m)
+        self.assertEqual((spot, words), ((100, 100), "your Command Center"))
+        self.assertEqual(sh.revenge_lines(m, sh.Names(None), spot, words),
+                         ["💥 **Revenge:** when you attack “BigNuke”, the game fires AnthraxBomb at A7, about 85 from "
+                          "your Command Center and sends every unit of GLA to hunt you (every difficulty, once; script "
+                          "big red button)."])
+
+    def test_nothing_found_leaves_the_section_out(self):
+        from tools import scout_hard as sh
+        m = ArtMission(things=[thing("Spec_ChinaCommandCenter", 100, 100, side="Me")],
+                       scripts=[script("your cash", side="(neutral)", do=[("PLAYER_SET_MONEY", "Me", 5000)])])
+        self.assertEqual(sh.why_hard(m, "", None), [])
+
+
+class Versions(unittest.TestCase):
+    def test_version_diff_lists_scripts_money_teams_enemy_counts_map_ini_and_tech_locks(self):
+        from tools import scout_hard as sh
+        main = ArtMission(
+            things=[thing("GLAMegaMarauder", 1, 1), thing("GLAMegaMarauder", 2, 2)],
+            teams=[Team("!tank team", "GLA", [("GLAVehicleScudLauncher", 1), ("GLATankMarauder", 2)], "c", 20, 1)],
+            scripts=[script("gifts", do=[("PLAYER_GIVE_MONEY", "GLA", 50000)]),
+                     script("big red button"), script("old only"),
+                     script("TechSetup", side="(neutral)", active=0,
+                            do=[("TECHTREE_MODIFY_BUILDABILITY_OBJECT", "Spec_ChinaHowitzer", 2)]),
+                     script("easy cash", diff=(1, 0, 0), do=[("PLAYER_SET_MONEY", "Me", 15000)])])
+        other = ArtMission(
+            things=[thing("GLAMegaMarauder", 1, 1)],
+            teams=[Team("!tank team", "GLA", [("GLATankMarauder", 2)], "c", 20, 1)],
+            scripts=[script("gifts"), script("big red button", active=0), script("new only"),
+                     script("TechSetup", side="(neutral)", active=1,
+                            do=[("TECHTREE_MODIFY_BUILDABILITY_OBJECT", "Spec_ChinaHowitzer", 2)]),
+                     script("easy cash", diff=(1, 1, 0), do=[("PLAYER_SET_MONEY", "Me", 95000)])])
+        ini_main = "Object GLATankMarauder\nAddModule M\nBehavior = VeterancyGainCreate M\nEnd\nEnd\n"
+        got = sh.version_diff(main, ini_main, other, "", None, "Hard", "this version")
+        self.assertEqual(got[0], "➕ **Scripts only in this version:** new only.")
+        self.assertEqual(got[1], "➖ **Scripts only in Hard:** old only.")
+        self.assertIn("gifts (actions: 1 gone)", got[2])
+        self.assertIn("big red button (switched off at the start)", got[2])
+        self.assertIn("TechSetup (switched on at the start)", got[2])
+        self.assertIn("easy cash (runs on Easy + Normal (was Easy), actions: 1 gone, 1 new)", got[2])
+        self.assertEqual(got[3], "💰 **Money:** GLA gets nothing instead of $50,000 (script gifts); Me is set to "
+                                 "$95,000 instead of $15,000 (script easy cash).")
+        self.assertEqual(got[4], "🏭 **Enemy teams changed:** !tank team: GLAVehicleScudLauncher −1.")
+        self.assertEqual(got[5], "🧱 **Enemy at the start:** GLAMegaMarauder −1 (against Hard).")
+        self.assertEqual(got[6], "📄 **map.ini:** this version has none (1 unit changes of Hard gone).")
+        self.assertEqual(got[7], "🔒 **Tech locks:** TechSetup (1 locks): on at the start here, off in Hard.")
+
+    def test_the_same_map_reads_the_same(self):
+        from tools import scout_hard as sh
+        m = ArtMission(scripts=[script("a")])
+        self.assertEqual(sh.version_diff(m, "", m, "", None), [])
+
+
+class ArtilleryCollection(unittest.TestCase):
+    def test_titles_numbers_and_the_command_line(self):
+        import build_scout_report as bsr
+        self.assertEqual(bsr.artillery_title(5), "China 05 Artillery")
+        self.assertEqual(bsr.note_name(bsr.artillery_title(5)), "China 05 Artillery - Scout Report")
+        self.assertEqual(bsr.picture_name(bsr.artillery_title(5)), "China 05 Artillery scout map.png")
+        self.assertEqual([bsr.artillery_number(n) for n in ("China 05 Artillery", "China 01 Chaos Artility General - "
+                          "Fully Unlocked", "China05 Chaos Tank", "GC_ChemGeneral")], [5, 1, None, None])
+        self.assertEqual(bsr.pick([], ["artillery"]), ([], [], None))
+        self.assertEqual(bsr.pick([]), (list(bsr.DEFAULT_MISSIONS), None, None))
+        self.assertEqual(bsr.pick(["China 12 Artillery", "China08 Chaos Tank", "GC_ChemGeneral"]),
+                         (["China08 Chaos Tank"], ["GC_ChemGeneral"], [12]))
+
+    def test_twelve_missions_nine_with_a_version_and_hand_notes_for_each(self):
+        import build_scout_report as bsr
+        from tools import scout_notes
+        self.assertEqual([a[0] for a in bsr.ARTILLERY], list(range(1, 13)))
+        self.assertEqual(sum(1 for a in bsr.ARTILLERY if a[3]), 9)
+        for n, _main, _label, versions in bsr.ARTILLERY:
+            notes = scout_notes.for_mission(bsr.artillery_title(n))
+            self.assertTrue(6 <= len(notes["lines"]) <= 10, n)
+            self.assertIsNotNone(notes["glance"], n)
+            self.assertEqual(set(notes["versions"]), {label for label, _f in versions}, n)
+            for line in notes["lines"] + [x for v in notes["versions"].values() for x in v]:
+                self.assertRegex(line, r"\)\.?$", n)                     # every line names its source
+                self.assertNotRegex(line.lower(), r"(flag|boolean|subroutine)s?", n)
+
+    def test_the_note_has_why_its_hard_versions_and_its_own_general(self):
+        cat = FakeCatalog({"site": info("Stinger Site", "defense", 225, 400, hp=1000)})
+        m = FakeMission([thing("site", 500, 500), thing("x", 100, 100, side="Me")])
+        groups, loose = sr.enemy_groups(m, cat, (100, 100))
+        scout = {"catalog": cat, "start": (100, 100, False), "groups": groups, "loose": loose, "traps": [],
+                 "spawns": [], "routes": [], "spots": [], "removed": [], "ini_changes": {}, "units": [],
+                 "counters": {}, "top_kinds": []}
+        plain = sr.note_markdown("T", m, scout, "p.png", "December 5, 2026")
+        scout.update(general="Artillery General", hard=["💰 **Enemy money:** GLA gets $1 (script s)."],
+                     counters={"site": [("Howitzer", 10.0)]}, top_kinds=["site"],
+                     versions=[("Easy", "China 07 ... - Easy", ["🎁 Hand line (script a)."], ["➕ Auto line."]),
+                               ("Same", "X", [], [])])
+        text = sr.note_markdown("China 07 Artillery", m, scout, "p.png", "December 5, 2026")
+        self.assertIn("## 🔥 Why It's Hard\n\n*Read automatically", text)
+        self.assertIn("- 💰 **Enemy money:** GLA gets $1 (script s).", text)
+        self.assertIn("## 📦 Versions", text)
+        self.assertIn("### Easy\n\n**Map:** China 07 ... - Easy\n\n- 🎁 Hand line (script a).\n\n**What the map file "
+                      "changes** (automatic, against the main map):\n\n- ➕ Auto line.", text)
+        self.assertIn("### Same\n\n**Map:** X\n\n- The two maps read the same.", text)
+        self.assertIn("everything the Artillery General builds", text)
+        self.assertLess(text.index("## 🔥 Why It's Hard"), text.index("## 📦 Versions"))
+        self.assertLess(text.index("## 📦 Versions"), text.index("## 📋 Enemy at the Start"))
+        self.assertNotIn("Why It's Hard", plain)
+        self.assertNotIn("Versions", plain)
+
+    def test_the_start_leaves_out_film_units(self):
+        m = FakeMission([thing("CINE_Parade", 100 + i, 100, side="Me") for i in range(20)]
+                        + [thing("Spec_ChinaBarracks", 800, 800, side="Me"),
+                           thing("Spec_ChinaPowerPlant", 820, 800, side="Me")])
+        self.assertEqual(sr.start_point(m)[:2], (810.0, 800.0))
+
+
+HAVE_ARTILLERY = os.path.exists(os.path.join(CHAOS_DIR, "!Shw_ini.gib")) and os.path.exists(
+    os.path.join(MAPS_DIR, "China 01 Chaos Artility General - Fully Unlocked"))
+
+
+@functools.lru_cache(maxsize=None)
+def _art_catalog():
+    from tools import cameo_names as cn
+    return sr.Catalog(cn.Chaos(CHAOS_DIR, GAME_DIR))
+
+
+@unittest.skipUnless(HAVE_ARTILLERY, "needs Chaos v49 and udr's China Chaos Artillery maps")
+class RealArtillery(unittest.TestCase):
+    def test_all_22_maps_load_as_the_artillery_general(self):
+        import build_scout_report as bsr
+        folders = [f for _n, main, _l, versions in bsr.ARTILLERY for f in [main] + [v for _l2, v in versions]]
+        self.assertEqual(len(folders), 21)                         # 12 main maps and 9 versions
+        for f in folders:
+            m, _ini, preview = bsr.load_map(MAPS_DIR, f)
+            self.assertEqual(m.player.faction, "FactionChinaSpecialWeaponsGeneral", f)
+            self.assertTrue(m.enemies, f)
+            self.assertTrue(preview, f)
+
+    def test_china_01_why_its_hard_and_the_soft_version(self):
+        import build_scout_report as bsr
+        from tools import scout_hard as sh
+        job = bsr.artillery_job(MAPS_DIR, 1)
+        lines = sh.why_hard(job.mission, job.ini, _art_catalog())
+        text = "\n".join(lines)
+        self.assertIn("GLA_1 gets $75,000 (every difficulty, once; script add power ups)", text)
+        self.assertIn("Rank 10", text)
+        self.assertIn("are born Heroic when their owner has", text)
+        self.assertIn("about 85 from your Command Center", text)
+        self.assertIn("(script !player built shit trigger). ⚠️ **What you build sets it off.**", text)
+        (label, soft, soft_ini), = job.versions
+        self.assertEqual(label, "Soft (our copy)")
+        diff = sh.version_diff(job.mission, job.ini, soft, soft_ini, _art_catalog())
+        self.assertIn("big red button (switched off at the start); build up (switched off at the start); !player "
+                      "built shit trigger (runs on no difficulty (was Easy + Normal + Hard))", diff[0])
+        self.assertIn("!tank team: SCUD Launcher −1", diff[1])
+
+    def test_every_hand_note_area_and_target_is_on_its_map(self):
+        import build_scout_report as bsr
+        from tools import mapfile, scout_notes
+        for n, main, _l, _v in bsr.ARTILLERY:
+            m, _ini, _p = bsr.load_map(MAPS_DIR, main)
+            notes = scout_notes.for_mission(bsr.artillery_title(n))
+            polys = mapfile.polygons(m.buf)
+            names = {t.name for t in m.things if t.name}
+            self.assertEqual([a.polygon for a in notes["areas"] if a.polygon not in polys], [], n)
+            self.assertEqual([t.name for t in notes["targets"] if t.name not in names], [], n)
 
 
 if __name__ == "__main__":
