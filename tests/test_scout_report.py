@@ -4,6 +4,7 @@ are installed."""
 import collections
 import functools
 import os
+import re
 import tempfile
 import unittest
 
@@ -437,7 +438,7 @@ class RealChina06(unittest.TestCase):
         self.assertIn("## 🧭 How This Mission Plays", text)
         self.assertLess(text.index("## 🧭 How This Mission Plays"), text.index("## 📋 Enemy at the Start"))
         self.assertEqual(scout_notes.for_mission("China99"), {"lines": [], "areas": [], "targets": [], "glance": None,
-                                                            "versions": {}})
+                                                            "versions": {}, "beat": []})
 
     def test_start_and_picture(self):
         from tools import scout_picture
@@ -967,6 +968,54 @@ class ArtilleryCollection(unittest.TestCase):
         self.assertNotIn("Why It's Hard", plain)
         self.assertNotIn("Versions", plain)
 
+    def test_every_artillery_mission_has_a_beat_plan_and_the_other_notes_none(self):
+        import build_scout_report as bsr
+        from tools import scout_notes
+        for n, _main, _label, _versions in bsr.ARTILLERY:
+            steps = scout_notes.for_mission(bsr.artillery_title(n))["beat"]
+            self.assertTrue(5 <= len(steps) <= 9, n)
+            for step in steps:
+                self.assertRegex(step, r"\)\.?$", (n, step))                # every step names its sources
+                self.assertTrue(_beat_sources(step), (n, step))
+                self.assertNotRegex(step.lower(), r"(flag|boolean|subroutine)s?", (n, step))
+                self.assertNotIn("|", step, n)
+                self.assertNotIn(" ... ", step, n)                       # no "X ... Y" ranges
+                self.assertLessEqual(step.count("**"), 6, (n, step))     # three bold words at most
+        for name in list(bsr.DEFAULT_MISSIONS) + [f for f, _t, _w in bsr.CHALLENGE]:
+            self.assertEqual(scout_notes.for_mission(bsr.short(name) if "Chaos Tank" in name else name)["beat"], [],
+                             name)
+
+    def test_the_beat_part_sits_between_why_its_hard_and_versions(self):
+        cat = FakeCatalog({"site": info("Stinger Site", "defense", 225, 400, hp=1000)})
+        m = FakeMission([thing("site", 500, 500), thing("x", 100, 100, side="Me")])
+        groups, loose = sr.enemy_groups(m, cat, (100, 100))
+        scout = {"catalog": cat, "start": (100, 100, False), "groups": groups, "loose": loose, "traps": [],
+                 "spawns": [], "routes": [], "spots": [], "removed": [], "ini_changes": {}, "units": [],
+                 "counters": {}, "top_kinds": [], "hard": ["💰 **Enemy money:** GLA gets $1 (script s)."],
+                 "versions": [("Easy", "X - Easy", ["🎁 Hand line (script a)."], [])]}
+        without = sr.note_markdown("China 07 Artillery", m, scout, "p.png", "December 6, 2026")
+        self.assertNotIn("How to Beat It", without)
+        scout.update(beat=["Build a **Barracks** first (script a).", "Then win (script w; group 1 at B2)."],
+                     beat_label="Hard & Locked")
+        text = sr.note_markdown("China 07 Artillery", m, scout, "p.png", "December 6, 2026")
+        self.assertIn("## 🏆 How to Beat It\n\n*A plan for the main map (Hard & Locked), worked out from the map file "
+                      "and Chaos v49's numbers by Claude; not tested in a real match yet.*\n\n1. Build a **Barracks** "
+                      "first (script a).\n2. Then win (script w; group 1 at B2).\n\n---", text)
+        self.assertLess(text.index("## 🔥 Why It's Hard"), text.index("## 🏆 How to Beat It"))
+        self.assertLess(text.index("## 🏆 How to Beat It"), text.index("## 📦 Versions"))
+        self.assertEqual(text.replace(text[text.index("---\n\n## 🏆"):text.index("---\n\n## 📦")], ""), without)
+
+    def test_the_beat_label_is_the_main_maps_label_or_its_name(self):
+        import build_scout_report as bsr
+        m = FakeMission([])
+        m.name = "China 05 Chaos Artillery General"
+        self.assertEqual(bsr.beat_label(bsr.Job("T", m, "", None, "T", "", "", "own", main_label="Hard & Locked")),
+                         "Hard & Locked")
+        self.assertEqual(bsr.beat_label(bsr.Job("T", m, "", None, "T", "", "", "own", main_label="the main map")),
+                         "China 05 Chaos Artillery General")
+        self.assertEqual(bsr.beat_label(bsr.Job("T", m, "", None, "T", "", "", "own",
+                                                main_label="Fully Unlocked (udr's)")), "Fully Unlocked, udr's")
+
     def test_the_download_line_follows_the_mission_line(self):
         cat = FakeCatalog({"site": info("Stinger Site", "defense", 225, 400, hp=1000)})
         m = FakeMission([thing("site", 500, 500), thing("x", 100, 100, side="Me")])
@@ -1020,6 +1069,102 @@ def _art_catalog():
     return sr.Catalog(cn.Chaos(CHAOS_DIR, GAME_DIR))
 
 
+def _beat_sources(step):
+    """The text inside a beat step's last parentheses (its sources), or "" when it does not end with one."""
+    s = step.rstrip().removesuffix(".")
+    if not s.endswith(")"):
+        return ""
+    depth = 0
+    for i in range(len(s) - 1, -1, -1):
+        depth += {")": 1, "(": -1}.get(s[i], 0)
+        if depth == 0:
+            return s[i + 1:-1]
+    return ""
+
+
+def _cited_scripts(sources, known):
+    """([script name], [text that is no known script name]) of the sources' "script X" / "scripts X, Y and Z" parts
+    (split at ";"); names are matched against the map's own (known), longest first, so a name may hold commas."""
+    names, misses = [], []
+    for part in sources.split(";"):
+        rest = part.strip()
+        if not re.match(r"scripts? ", rest):
+            continue
+        rest = rest.split(" ", 1)[1]
+        while rest:
+            hits = [k for k in known if rest.startswith(k) and re.match(r"(, and |, | and |$)", rest[len(k):])]
+            if not hits:
+                misses.append(rest)
+                break
+            hit = max(hits, key=len)
+            names.append(hit)
+            rest = re.sub(r"^(, and |, | and )", "", rest[len(hit):])
+    return names, misses
+
+
+@functools.lru_cache(maxsize=None)
+def _chaos_names():
+    """{display name: {Object template}} of every object Chaos names (4 letters or more)."""
+    from tools import cameo_names as cn
+    chaos = _art_catalog().chaos
+    out = collections.defaultdict(set)
+    for b in chaos.ini["Object"].values():
+        name = cn._object_name(chaos, b["name"])
+        if name and len(name.strip()) >= 4:
+            out[name.strip()].add(b["name"])
+    return dict(out)
+
+
+def _side_names(mission):
+    """The display names of everything on the player's side or the enemy's in this mission: what the player's general
+    builds, what each enemy side's faction builds (when it is a playable one), every object placed on the map, every
+    team unit and every object a script names, and the names of the command buttons a script uses (a power the enemy
+    fires, "Anthrax Bomb") and of the player's general powers."""
+    from tools import cameo_names as cn
+    from tools import unit_lookup as ul
+    cat = _art_catalog()
+    chaos = cat.chaos
+    factions = {mission.player.faction} | {s.faction for s in mission.sides if s.name in mission.enemies}
+    templates, buttons = set(), set()
+    for g in ul.generals(chaos):
+        if g.template in factions:
+            templates |= set(ul.buildable(chaos, g))
+            fields = dict(cn._fields(chaos.ini["PlayerTemplate"][g.template.lower()]["lines"]))
+            for key in ("PurchaseScienceCommandSetRank1", "PurchaseScienceCommandSetRank3",
+                        "PurchaseScienceCommandSetRank8", "SpecialPowerShortcutCommandSet"):
+                cs = chaos.ini["CommandSet"].get((fields.get(key) or "").split()[0].lower()) if fields.get(key) else None
+                buttons |= {b.split()[0] for _slot, b in cn._fields(cs["lines"]) if b.split()} if cs else set()
+    templates |= {t.template for t in mission.things}
+    templates |= {u for team in mission.teams.values() for u, _n in team.units}
+    for s in mission.scripts:
+        for a in [c for ors in s.conditions for c in ors] + list(s.actions) + list(s.else_actions):
+            templates |= {p.str_value for p in a.params if p.str_value}
+    buttons |= templates
+    OB, CB = chaos.ini["Object"], chaos.ini["CommandButton"]
+    names = set()
+    for t in templates:
+        if t.lower() in OB:
+            names |= {cat.get(t).name.strip(), (cn._object_name(chaos, t) or "").strip()}
+    for b in buttons:
+        if b.lower() in CB:
+            names.add(cn._clean(chaos.strings.get(cn._label(chaos, dict(cn._fields(CB[b.lower()]["lines"]))).lower(),
+                                                  "")).strip())
+    return names - {""}
+
+
+def _names_in(text, names):
+    """The names (longest first, whole words, plurals too: "Rocket Buggies", each place of the text used once) that
+    appear in the text."""
+    found, taken = [], []
+    for name in sorted(names, key=len, reverse=True):
+        forms = re.escape(name) + r"(?:s|es)?" + (f"|{re.escape(name[:-1])}ies" if name.endswith("y") else "")
+        for m in re.finditer(r"(?<![\w-])(?:" + forms + r")(?![\w-])", text):
+            if not any(a < m.end() and m.start() < b for a, b in taken):
+                taken.append((m.start(), m.end()))
+                found.append(name)
+    return found
+
+
 @unittest.skipUnless(HAVE_ARTILLERY, "needs Chaos v49 and udr's China Chaos Artillery maps")
 class RealArtillery(unittest.TestCase):
     def test_all_22_maps_load_as_the_artillery_general(self):
@@ -1051,6 +1196,28 @@ class RealArtillery(unittest.TestCase):
         self.assertIn("big red button (switched off at the start); build up (switched off at the start); !player "
                       "built shit trigger (runs on no difficulty (was Easy + Normal + Hard))", diff[0])
         self.assertIn("!tank team: SCUD Launcher −1", diff[1])
+
+    def test_every_beat_step_cites_real_scripts_cells_and_names(self):
+        import build_scout_report as bsr
+        from tools import scout_notes
+        known_names = _chaos_names()
+        for n, main, _l, _v in bsr.ARTILLERY:
+            m, _ini, _p = bsr.load_map(MAPS_DIR, main)
+            scripts = {s.name.strip() for s in m.scripts}
+            sides = _side_names(m)
+            for step in scout_notes.for_mission(bsr.artillery_title(n))["beat"]:
+                cited, misses = _cited_scripts(_beat_sources(step), scripts)
+                self.assertEqual(misses, [], (n, step))
+                plain = step                     # the map's own names (scripts, teams, waypoints) are no unit names
+                for name in sorted(cited, key=len, reverse=True):
+                    plain = plain.replace(name, "")
+                for part in _beat_sources(step).split(";"):
+                    if re.match(r"\s*(teams?|waypoints?) ", part):
+                        plain = plain.replace(part.strip(), "")
+                for letter, row in re.findall(r"(?<![\w-])([A-Z])(\d+)(?![\w-])", plain):
+                    self.assertIn(letter, "ABCDEFGH"[:sr.GRID], (n, step))
+                    self.assertTrue(1 <= int(row) <= sr.GRID, (n, step))
+                self.assertEqual([x for x in _names_in(plain, known_names) if x not in sides], [], (n, step))
 
     def test_every_hand_note_area_and_target_is_on_its_map(self):
         import build_scout_report as bsr

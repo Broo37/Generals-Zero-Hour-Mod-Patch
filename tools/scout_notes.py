@@ -990,6 +990,61 @@ NOTES.update({
             'Everything else (the money, ranks, upgrades, Heroic units and the fortress) is as udr made it '
             '(scripts big red button, build up, !player built shit trigger).',
         ]},
+        "beat": [
+            '**Opening.** You start with a ready base: a Command Center at A4, a Supply Center at B5, a War Factory, '
+            'a Barracks, 8 Coal Power Plants, 2 Sentinel Cannons, 3 Dragon Tanks and 34 MG Red Guards. About a '
+            'second after the intro the game sets your money to $20,000 on Easy or $15,000 on Normal; on Hard no '
+            'script sets it. Nothing is locked here. First get a Supply Helicopter working the Supply Dock at B6, '
+            'then put a **Hellstorm Cannon** (range 500, it needs only the Coal Power Plant and War Factory you '
+            'have) on the east side near C5. There is no time limit: you lose only when everything you own is gone '
+            '(scripts EasySetup, MediumSetup, TechSetup and LoseCondition; places; roster; Worth Taking).',
+            '**Car bombs at your door.** The first time your units move inside B4-C5, two Scrap Cars drive at your '
+            'two Bunkers at B5 and C5, and a Bunker blows up with everyone inside the moment the GLA hits it. So '
+            '**never put troops in those two Bunkers**, and shoot the Scrap Cars early with the Dragon Tanks and '
+            'Sentinel Cannons. As soon as one Scrap Car is dead, a second group comes from D6 and hunts you: on Hard '
+            '2 Scrap Cars, 2 ALLAHU ACKBAR, 4 Rebels and 2 Technicals; on Normal 2 Rebels and 2 Technicals; on Easy '
+            'nothing. Keep the Dragon Tanks near C5 for it (scripts BunkerAttackStart, BlowUpBunker1, BlowUpBunker2, '
+            'BaseAttack1_RealAttack, EasySetup and MediumSetup; team NewBaseAttack1; places).',
+            '**The one big rule: what starts the waves.** The GLA builds no attack waves until you have built a '
+            '**Temple Of Gaia**, or a Weapon Research Plant and an **Internet Cafe**. The game checks this every 45 '
+            'seconds, on every difficulty. Then the GLA starts building its base and three teams that hunt you, one '
+            'of each alive at a time and built again when it dies: a tank team with the SCUD Launcher (range 550, '
+            'farther than your Hellstorm Cannon), an infantry team and an air team of 4 Balloooooon. They are born '
+            'Heroic and the GLA has $75,000 to pay for them. A Weapon Research Plant alone is safe, and you need it '
+            'for the Gun Battery, Burrito, Wurfrahmen 40 and Hammer Cannon. Never build the Internet Cafe or the '
+            'Temple Of Gaia on this map (scripts build up, !player built shit trigger, !fuck em ! and add power ups; '
+            'teams !tank team, !inf team and !air team; map.ini; roster).',
+            '**Money.** Work the Supply Dock at B6 first; it is right next to your Supply Center. Later take the Oil '
+            'Derrick at B2 (careful: the 2 Heavy Mortars of group 4 at C2 reach 490), the Oil Derrick at F5 and the '
+            'Oil Refinery at H8. Nothing locks Cash Hack: at rank 3 you can steal from the GLA, which starts with '
+            '$75,000. The GLA has **Cash Bounty 3**: it gets money for everything of yours it kills, so do not throw '
+            'away units or cheap defenses (scripts add power ups and TechSetup; group 4 at C2; Worth Taking; roster).',
+            '**Free tanks, then the near groups.** When your units enter the bridge zone C6-D7, **5 Ravage** tanks '
+            'of your own appear at C7; the same step sends a small GLA team from D6 (Hard 2 Rebels and 2 Technicals, '
+            'Normal 1 Technical, Easy none). Two Anvils appear at A8 and B8 after the intro and become yours when '
+            'your units find them, and a hidden group most likely joins you the same way. With them and your Dragon '
+            'Tanks, clear group 1 at C6, group 6 at C7 and groups 2 and 5 at D6; the Dragon Tank is your best answer '
+            'to Rebels and Technicals (scripts ExtraTanksStart, BridgeTeam_Start, ExtraTanks2Found and '
+            'ExtraTanks3Found; groups 1, 2, 5 and 6; places; Your Answers).',
+            '**Build up before you push.** At home: Hellstorm Cannons (range 500) and **Gun Batteries** (air only, '
+            '420; they need the Weapon Research Plant) against the 7 Assault Airships. For the attack: Wurfrahmen 40 '
+            "or Burrito (range 500) shoot farther than the GLA's longest gun, the Heavy Mortar (490). At rank 3 buy "
+            'the Hammer Cannon science: the **Hammer Cannon** reaches 750, farther than every GLA defense here '
+            '(roster; catalog; Enemy at the Start; Your Answers).',
+            '**The way to the bunker.** Go north-east by C2 and then E2. That way meets the weakest groups first: '
+            'group 3 (angry mobs and a hidden Jarmen Kell) and group 4 (2 Heavy Mortars), both at C2; shell group 4 '
+            'from 500. **12 hidden Demo Traps** lie at C2, C3, D2, D3 and D4, so let your long guns lead. Then break '
+            'group 8 at E2 (Heavy Mortar, 3 Mega Marauders, an Assault Airship) from range. Stay away from E3 and '
+            'F3: groups 7 and 9 are the strongest on the map (groups 3, 4, 7, 8 and 9; Hidden Traps).',
+            '**The big red button and the win.** You win only by destroying the **Nuclear Bunker at F2**; the '
+            'map.ini makes it impossible to capture. The first time anything of yours hits it, the GLA Command '
+            'Center at E3 fires Rebel Ambush, Anthrax Bomb, Skydivers and Sneak Attack at A4, next to your Command '
+            'Center, and every GLA unit hunts you. Before the first shot: Gun Batteries and Hellstorm Cannons ready '
+            'at home and your Dragon Tanks next to the Command Center. Killing the GLA Command Center at E3 first '
+            'most likely stops the four strikes, but the hunt still comes. Shoot the bunker from as far as you can '
+            '(Hammer Cannon) and do not stop until it falls (scripts big red button and WinCondition; waypoint !fuck '
+            'you vrig; map.ini; group 7 at E3; group 10 at F2).',
+        ],
     },
     "China 02 Artillery": {
         "lines": [
@@ -1052,6 +1107,69 @@ NOTES.update({
             ' $10,000. The enemy still gets the same $100,000, rank 10, sciences, upgrades and Heroic units, and '
             "all waves are the same (script Set User's Initial Cash ).",
         ]},
+        "beat": [
+            '**Opening.** You start at A5 with $10,000 (every difficulty), 2 Construction Dozers, 6 MG Red Guards, 4 '
+            'Grenadier Tank Hunters and 1 Ravage, but **no Command Center**, so keep both Dozers safe. Nothing is '
+            'locked. Build a Coal Power Plant, then a Supply Center next to the Supply Dock at A4, then a War '
+            'Factory. Your first building also starts the train: 6 MG Red Guards, 2 Pyros and 2 Grenadier Tank '
+            'Hunters come to the station (A2-B3) 100 to 150 seconds later and walk to B4, most likely again and '
+            "again (scripts Set User's Initial Cash, Enable_Trans Train_Timer, Trans Train_Timer and Trans "
+            "Train_Player Units Spawn; team Player's Reinforcement Horde; places; roster).",
+            "**Hold B4 and C5.** The Terror Cell's attack roads end at B4, B3, C5 and A3, next to your base. Its "
+            'small groups (Technicals, Rebels, ALLAHU ACKBAR, Quad Cannons and more) have a build check that is '
+            'always true, so most likely they start early, one of each alive at a time, and come again after they '
+            'die. Put **2 Hellstorm Cannons** (range 500) and a Sentinel Cannon (range 225) at B4 and C5. With the '
+            'Coal Power Plant, Supply Center and War Factory that is $8,800 of your $10,000 (script GLAMain_Build '
+            'Conditions_All Teams; teams GLAMain_Atk_Frontdoor and GLAMain_Atk_Sidedoor; roster).',
+            '**Never build a Barracks** while the Convention Center (G4) stands. From 3 minutes after the intro, a '
+            'Barracks starts waves of 4 ALLAHU ACKBAR and 4 Rebels from the Convention Center, each back 1 to 3 '
+            'minutes after it dies; with a Supply Center one more wave starts, and with more than $999 two more. You '
+            'do not need a Barracks: the Hellstorm Cannon, War Factory and Weapon Research Plant do not ask for it, '
+            'and the train brings infantry (scripts ON_Terror_Con Center Delay, Terror_Con Center Startup, '
+            'Terror_Build Conditions_Terrorist(1), Terror_Build Conditions_Terrorist(2) and Terror_Build '
+            'Conditions_Terrorist(3); roster).',
+            '**Car bombs, and no more tanks.** Your War Factory and your one Ravage already call 4 Scrap Cars from '
+            'the left garage (F4), 90 to 180 seconds after the 3-minute mark, and again after each group dies; the '
+            'Sentinel Cannon and your MG Red Guards stop them. **Do not build more Ravage or Dragon Tanks:** a '
+            'second one adds a car group and wakes the Toxin trucks (step 6), a third and fourth add car groups from '
+            'the right garage (G4). Build artillery instead (scripts Terror_Build Conditions_Car Bomb(1), '
+            'Terror_Build Conditions_SUV Bomb(1), Terror_Build Conditions_Car Bomb(2), Terror_Build Conditions_SUV '
+            'Bomb(2) and Toxin_Begin Building if...; catalog).',
+            '**The big attack at 330 seconds** (counted from the mission start, the intro too): most likely the big '
+            'hunting group comes, 4 Scorpions, 4 Marauder Tanks, 4 Quad Cannons, 2 Rocket Buggies, a SCUD Launcher, '
+            'RPG Troopers and Rebels, all born Heroic. At 420 seconds 4 Balloooooon come with RPG Troopers inside. '
+            'Each group is made again when it is all dead. Building a Temple Of Gaia or shooting the Convention '
+            'Center calls both at once. Your Hellstorm Cannons (500) outrange everything in it except the **SCUD '
+            'Launcher** (550): kill it first (scripts Script 959, !Boom 1 condition  build, !Boom 2 condition build, '
+            '!Go hunt! and Get money for all; teams !team boom 1 and !team boom 2; map.ini; catalog).',
+            '**Toxin trucks and the Command Center.** The Toxin base at D1 (group 3) wakes when your units go into '
+            'B1-F3, when you have more than 1 Ravage or more than 1 Dragon Tank, or 600 seconds after you build a '
+            'Command Center. Then Toxin Tractors and Toxin Rebels hunt you while the Toxin Arms Dealer (D1) lives. '
+            'You need a Command Center for your general powers, so build it when B4 and C5 hold, then kill that Arms '
+            'Dealer from range. **Hidden traps** wait at D2, E1, C1 and D1 (scripts Toxin_Begin Building if..., '
+            'Timers_GLA Build Timers, Toxin_Build Toxin Tractor (1) and Toxin_Build Toxin Tractor (2); group 3 at '
+            'D1; Hidden Traps).',
+            '**Money.** No more money comes from the script. Use the Supply Dock at A4 first (the dock at A2 has 3 '
+            'hidden traps in its cell). The Supply Piles at C5 and C6 are close, and driving into C5-D6 gives you '
+            "the ferry at D6. With a Command Center, buy **Cash Hack** and use it on the Terror Cell's Supply Stash "
+            'at G5: the Terror Cell got $100,000. The enemy has Cash Bounty 3, so every unit you lose pays it '
+            "(scripts Set User's Initial Cash, Get money for all, Ferry1.0_Player Enters Area and Ferry1.1a_Give "
+            'Ferry to Player; Worth Taking; Hidden Traps; roster).',
+            '**Break the Terror Cell.** Build a Weapon Research Plant, buy the Hammer Cannon (range 750) and add '
+            'Burritos or Immolator Cannons (500): they outrange the Heavy Mortars (490), Stinger Sites (225) and '
+            'Mega Marauders (190). Work from near to far: group 1 at E4, group 4 at F3, group 6 at G5 (an Arms '
+            'Dealer and the Supply Stash), then group 9 at H4 (3 Arms Dealers and the Airpad). **Keep one Barracks** '
+            '(group 8 at G3) for the end: when every Terror Cell building that builds is gone, every unit of all '
+            'three GLA sides hunts you (script GLAMain_Send All to Hunt; groups 1, 4, 6, 8 and 9; catalog; roster).',
+            '**The finish.** You win when the Convention Center (G4), the left garage (F4), the right garage (G4), '
+            'every Terror Cell Arms Dealer and every Mega Marauder are destroyed; the Toxin Arms Dealer does not '
+            'count. Kill the garages first from range: each sends 4 Scrap Cars when hit and again at half and a '
+            'quarter health. Hit the Convention Center **last**, from far: its first damage brings Rebels and ALLAHU '
+            'ACKBAR on each side, again at half and a quarter, and when it falls its 4 guard groups hunt you. There '
+            'is no time limit (scripts Win_Condition (Destroyed), Terror_Garage Left_Attacked, Terror_Garage '
+            'Right_Attacked, Terror_Con Center_Attacked, Terror_Con Center_@ 50%, Terror_Con Center_@ 25% and '
+            'ON_Loss Condition; places).',
+        ],
     },
     "China 03 Artillery": {
         "lines": [
@@ -1121,6 +1239,60 @@ NOTES.update({
             'are small (4 tunnel defenders, 1 balloon, 1 Dragonfly, 1 flying tank) (scripts !oh its on!, !reberls'
             ' ambusssssh, !anthraaax go, !Build team for Nuke FU).',
         ]},
+        "beat": [
+            '**Hold at D3 first.** When the intro ends you get a Construction Dozer at D2, a Bunker at D3, 6 '
+            'Grenadier Tank Hunters and your start force: 2 Ravage, 2 Dragon Tanks, a Support Crawler, 10 MG Red '
+            'Guards and Black Lotus. At that same moment every Stronghold unit hunts you: the Scorpions and Rebels '
+            'of group 7 at B6, group 8 at C7 and group 10 at D7, from the south-west and south. Keep the **whole '
+            'army together** by the Bunker and let them come; Dragon Tanks for the Rebels, Ravage and Grenadier Tank '
+            'Hunters for the Scorpions. Nothing is locked here (scripts Start Scene, Replace Cinematic Units and '
+            'Setup_Upgrades; groups 7, 8 and 10; places; catalog).',
+            '**First build and money.** Build a Coal Power Plant, a Supply Center next to the supply dock at D2, '
+            'then a War Factory. On Easy and Normal that dock holds **$45,000**; on Hard the script does not fill '
+            'it. Drive any unit into A2-B2 for a free second Dozer at B2. Send Black Lotus west to capture the Oil '
+            'Refinery at A2 and the Oil Derrick at A1 ($1,500 when you take it, then $200 every 12 seconds). The '
+            'Reinforcement Pad at E1 gives you a free vehicle now and then once you own it. The GLA starts with '
+            '$200,000, so Cash Hack is worth it (scripts *** Money Money ***, If dozer B is selected and Give GLA '
+            '100K; places; catalog; roster).',
+            '**Never build a Temple Of Gaia or an Internet Cafe.** While you own a Temple Of Gaia, the GLA fires '
+            'Rebel Ambush and Anthrax Bomb at your most costly spot and sends big teams with SCUD Launchers, Jarmen '
+            'Kell and Assault Airships. An Internet Cafe together with a Weapon Research Plant starts other hunting '
+            'teams. You need the Weapon Research Plant for your artillery, so **skip the Internet Cafe**. If you '
+            'build one by mistake, sell it: the checks stop as soon as you own none (scripts !oh its on!, !reberls '
+            'ambusssssh, !anthraaax go, !Build team for Nuke FU, !Build team for propa and !hunt them down!; roster).',
+            '**Break the Stronghold early.** It is the closest enemy base: group 10 at D7, with its Barracks at D6 '
+            'and its Arms Dealer at D7. Both must die for the win, and once the sandbar opens (step 6) they keep '
+            'sending Scorpions and Rebels. Kill them **before the dam falls**, with Burritos or Wurfrahmen 40 (range '
+            '500) from outside the back-door alarm area (C7-D7). Then take the Supply Dock at B6 and the Oil Derrick '
+            'at A8 (scripts GLAStrong_Build AI Teams if..., GLA_Protect the back door and Build Condition -- '
+            'Immediate; group 10 at D7; places; roster).',
+            '**You choose when the big fight starts.** Right after the intro the GLA main base sends Dam Demo Teams '
+            '(3 Scorpions each) to F4 to shoot the Dam at E3. Most likely nothing else from the main base comes '
+            'while the dam stands, unless your units enter the Dojo area at F2-G2: that starts the GLA waves at '
+            'once, so **stay out of F2-G2**. Every Dam Demo Team you kill buys more quiet time; Hellstorm Cannons '
+            '(500) by the dam at E3 most likely reach F4. Build your defense now (scripts Build Dam Demo Team (User '
+            'has Dozer), GLA_Attack the Dam!, If Player Crossed Land Bridge and Build Condition -- Immediate; team '
+            'Dam Demo Team; group 1 at E3; catalog).',
+            '**When the dam drops below a quarter of its health**, a film plays; then the Stronghold hunts you again '
+            'and the Bridge Guard (5 Rebels, 5 Scorpions) comes from C7. **240 seconds** after the dam dies the '
+            'sandbar opens: the 20 Rebels of group 2 (G4) walk by G3, F2 and E2 into your base at D3, and from then '
+            'on the GLA builds attack teams without end (Rebels, Scorpions, ALLAHU ACKBAR), all born Heroic. Hold '
+            'the east side (E2-E3) with Hellstorm Cannons and Sentinel Cannons, Dragon Tanks behind them; these '
+            'waves have no aircraft (scripts Dam1.1_Detect_Dam At 25%, Upper Water Clears Sandbar, Set to '
+            'Hunt_Bridge Rebels and Build Condition -- Immediate; group 2 at G4; map.ini).',
+            '**Go in by the back door, on the ground.** Do not use aircraft: the GLA has 35 Flak Emplacements and 8 '
+            'Stinger Sites. Go in from the south-west, past the dead Stronghold, to the back gate at F7-F8, with a '
+            '**Listening Outpost**: Demo Traps lie at E8, D8, E7, D7 and E6. Burritos, Wurfrahmen 40 and Immolator '
+            'Cannons (500) outrange the Stinger Sites and the Mega Marauders of group 13 at F8; only the Hammer '
+            'Cannon (750) outranges the SCUD Positions (500) of group 12 at G6 and group 4 at H3 (groups 4, 12 and '
+            '13; Hidden Traps; catalog; roster).',
+            '**The finish.** You win 13 seconds after every GLA factory and the Stinger Site at F7 '
+            '(GLAMain_StingerSite3) are dead; shooting that site sets nothing off. The factories stand in groups 12 '
+            "to 19 (F8 to H8, the **Command Center** in group 12 at G6) plus the Stronghold's Barracks and Arms "
+            'Dealer; most likely the 10 Command Buses count too, so kill them as well. When the last factory falls '
+            'every GLA unit left hunts you. There is no time limit (scripts Condition_Win, Run To Win, GLA_Hunt_All '
+            'GLA Buildings Dead and Condition_Lose_A; groups 12, 13, 14, 15, 16, 17, 18 and 19; places).',
+        ],
     },
     "China 04 Artillery": {
         "lines": [
@@ -1164,8 +1336,10 @@ NOTES.update({
             'after 160-220 seconds (scripts TriggerEvesdrop, OutpostCaptured, CarBomb01Attack, CarBomb02Attack, '
             'ToxinTractorAttack; map.ini BaseRegenerateUpdate).',
             '🔒 **Locked tech (this Hard & Locked map):** you cannot build a Dozer, Howitzer, Nuke Cannon, '
-            'Silkworm, Walking Stuka, Bullfrog, Command Tank or Black Lotus. All the usual general powers '
-            '(artillery barrage, napalm, carpet bomb, EMP and others) are hidden. The capture button is removed '
+            'Silkworm, Walking Stuka, Bullfrog, Command Tank or Black Lotus. Most general powers are hidden '
+            '(Phoenix, Flame Troopers, Hammer Cannon, Artillery Barrage, Napalm Strike, EMP Pulse, Concussion '
+            'Bombs); Red Army Veteran Training, Artillery Training, Grinder Mines, Shadow Warfare, Cash Hack and '
+            'Emergency Aid stay. The capture button is removed '
             'from Red Guards and from the Barracks. You start with $5,000 and no War Factory, so the captured '
             'outpost is your only factory (scripts TechSetup, GiveStartingUnitsRedGuard).',
             '🦸 **Help you get:** every stinger site you destroy (01, 02, 02A, 03) drops 3 Red Guards and 2 Tank '
@@ -1190,6 +1364,55 @@ NOTES.update({
             'Demo Traps, Mortar Sites, Angry Mobs, Radar Vans, Hand of Nurgle, Mega Marauder or airship, and 1 '
             'Command Truck instead of 4 (places diff).',
         ]},
+        "beat": [
+            '**Know your start.** When the film ends you get $5,000 and 5 MG Red Guards at B7, then 5 Grenadier Tank '
+            'Hunters; Black Lotus appears at B7 during the film. On this map you can never build a **Construction '
+            'Dozer**, so you can never build a new building, and you have no War Factory yet. Your Barracks can '
+            'train MG Red Guard, Grenadier Tank Hunter, Pyro, l33t Hacker, Siege Soldier, Officer, Sharpshooter, '
+            'Flame Trooper and Pangolin right away. This lock script runs on every difficulty (scripts '
+            'GiveStartingUnitsRedGuard, GiveStartingUnitsTankHunter and TechSetup; roster).',
+            '**Hold your base.** No timed attack comes at the start. Put Siege Soldiers into your four Bunkers (the '
+            'map.ini lets them go inside) where they shoot to 400. Clear group 2 at D5 (2 Machine Gun Nests, range '
+            '250) with Siege Soldiers and Sharpshooters from outside their reach. Because you own MG Red Guards, '
+            'once the GLA can build it keeps sending **one Toxin Tractor with 5 Rebels** to hunt you (scripts '
+            'China_Has_Infantry and MissionBegin; team ToxinTractor&Rebels_Anti-Infantry; map.ini; group 2 at D5; '
+            'roster).',
+            '**Take the War Factory at A5 with Black Lotus.** She is the only unit that can capture here: the '
+            'capture button is gone from MG Red Guards and the Barracks. Kill the Rocket Buggy of group 3 with '
+            'Grenadier Tank Hunters first, then capture it. You get $5,000, 6 MG Red Guards and 4 Grenadier Tank '
+            'Hunters, and the War Factory heals itself. But now the GLA builds: Rebels fill the town buildings at '
+            'C3, B4 and D4, a **Scrap Car** comes at the War Factory after 20 to 40 seconds and another after 50 to '
+            '80, then a Toxin Tractor with Rebels. Keep Grenadier Tank Hunters by the War Factory (scripts '
+            'TechSetup, OutpostCaptured, CarBomb01Attack, CarBomb02Attack and ToxinTractorAttack; group 3; map.ini).',
+            '**Build the right tanks.** At the War Factory build **Burrito** (range 500, your longest reach here), '
+            'Main Battle Tank, Grinder Cannon (400), Support Crawler (it shoots aircraft) and Listening Outpost; on '
+            'this map Burrito, Main Battle Tank and ECM Tank need no Weapon Research Plant. Hammer Cannon and '
+            'Wurfrahmen 40 are locked. Do NOT build a **Dragon Tank, Advanced Gattling Tank or Ravage**: any of them '
+            'lets the GLA send rush teams of Rebels, Technicals and Rocket Buggies that hunt you (scripts TechSetup '
+            'and China_Is_Building_Condition; roster; catalog).',
+            '**Stop the car bombs.** When the Scrap Car that waits at C3 dies, a new one appears at C4 after 60 to '
+            '120 seconds and then every 25 to 50 seconds, and it goes for your buildings. This stops only when the '
+            '**hangar at C4** (group 5) dies, so kill it with Burritos from 500 (scripts EnableCarBombs, '
+            'SpawnCarBomb and DisableCarBombFactroy; group 5; catalog).',
+            '**Money.** You get only the two gifts of $5,000; a Supply Center needs a Dozer. Train l33t Hackers at '
+            'the Barracks and let them hack for steady money. Black Lotus can capture the Hospital at B4 and steal '
+            'from GLA buildings. Do NOT capture the **Oil Derrick at A4**: that makes the GLA Command Center drop an '
+            'Anthrax Bomb at F7. Most general powers are hidden here, but Cash Hack stays. The GLA has Cash Bounty, '
+            'so do not feed it units (scripts OutpostCaptured, !oil capped go boom, in de bennninnging and '
+            'TechSetup; waypoint !hit here toxic; places; roster).',
+            '**Leave the other Stinger Sites alone.** Only Stinger Site 04 matters. Each other one you kill gives '
+            'you 3 MG MG Red Guards and 2 Grenadier Tank Hunters but also sends a wave down from C2 to C7, right '
+            'next to your base (Site 03 brings Marauder Tanks, Quad Cannons and Toxin Tractors). Never kill the '
+            '**GLA Command Center** at D1: that sends 20 Rebels and 10 RPG Troopers to hunt you (scripts !stinger 1 '
+            'condition build, !stinger 2 condition build, !stinger 3 condition build, !CC build condition, !To Hunt '
+            'and StingerSite01Destroyed; catalog).',
+            '**The finish: Stinger Site 04 at H2** (group 13: a Mortar Pit with range 420, a Tunnel Network and '
+            'Toxin Grenadiers). Come from the south (H3) and keep out of F1-G2: any unit there makes the tunnel '
+            'troops come out into the buildings at G1-H2. Burritos (500) outrange the Mortar Pit. The Hand of Nurgle '
+            'of group 14 at G1 shoots to 550, so stay away from G1. When Stinger Site 04 dies the ending film starts '
+            'and you win; you lose only if everything you own is gone (scripts AnnounceWin, ToxinGarrisonExitTunnel, '
+            'GarrisonToxinStructures and NormalLose; group 13 at H2; group 14 at G1; catalog).',
+        ],
     },
     "China 05 Artillery": {
         "lines": [
@@ -1238,12 +1461,14 @@ NOTES.update({
             'minutes, with a caboose full of terrorists; 105 seconds after it appears its riders hunt you. Seven '
             'car bombs (CB_A to CB_G) drive at you when your units enter their areas (scripts Start Train, '
             'The_Train, Attack_Playa, Car_Bomb_A to Car_Bomb_G; map.ini TrainEngine).',
-            '✈️ **Your Carpet Bomb, and two raids that most likely never come:** your Airfield (H8) gets a Carpet'
-            ' Bomb that is ready at once. The Rocket Buggy raid counts "ChinaGattlingCannon" and the Scud patrols'
+            '✈️ **A Carpet Bomb you most likely never get, and two raids that most likely never come:** the '
+            'script readies a Carpet Bomb on your Air Field (H8), but it and the map.ini add the power and its '
+            'button only to the plain China Air Field, not to your Artillery one, so most likely you never see '
+            'it. The Rocket Buggy raid counts "ChinaGattlingCannon" and the Scud patrols'
             ' count "ChinaTankOverlord", but your things are "Spec_..." (you start with '
             'Spec_ChinaGattlingCannon), so most likely neither ever starts. The script that would lock your tech '
             'is switched off, so you can build the Nuclear Missile Launcher (scripts Start_Scene_2, '
-            'When_Carpet_Bombs_Attack, Start_Scuds, Setup_CommandBar).',
+            'When_Carpet_Bombs_Attack, Start_Scuds, Setup_CommandBar; map.ini).',
         ],
         "areas": [Area('Enemy_Base', 'Terrorists every 30s', 'alarm'),
                   Area('Area_CB_A', 'Car bomb CB_A', 'alarm')],
@@ -1262,6 +1487,64 @@ NOTES.update({
             'from 28 to 17 and Missile Stations from 11 to 6. The "!p" teams get bigger (4 Bomb Trucks, 2 '
             'Dragonflies, 2 Scud Launchers, 4 Mob Nexus, 3 Balloons) (places diff).',
         ]},
+        "beat": [
+            '**Opening.** You start at F7 with a Command Center, a Supply Center, an Air Field, 4 Coal Power Plants, '
+            '3 Sentinel Cannons, 2 Bunkers, 2 Dozers, 2 Dragon Tanks, 2 Support Crawlers and 10 Grenadier Tank '
+            'Hunters, but no Barracks and no War Factory. Your money is $15,000 on Easy and $7,500 on Hard (no '
+            'script sets it on Normal). Nothing you build is locked. Build a **War Factory** first. The script fills '
+            'the **Supply Dock at G6**, next to your base, with $45,000, so that is your first money (scripts '
+            'Setup_World, EASY Give Money and HARD Take Money; places; roster).',
+            '**Clear your doorstep.** The closest enemy is group 1 at E8: a Stinger Site, a Scrap Car and a GLA '
+            'Barracks. Kill it early with the Dragon Tanks (your best answer to the Stinger Site). Rebels move into '
+            'the houses at C7, D7, D8 and E7 in the first seconds. A Scrap Car at D8 drives at you as soon as your '
+            'units enter D7-E8, so **shoot it from range** before you walk there (scripts Car_Bomb_D, '
+            'Setup_Garrisons_1to5 and Garrison1to5; group 1 at E8; places; Your Answers).',
+            '**The waves, and what holds them.** All attack teams hunt you, forever. About 120 seconds after the '
+            'intro 2 Marauder Tanks come, then 2 Quad Cannons, 2 more Marauder Tanks and 3 ALLAHU ACKBAR, one group '
+            'every 130 to 160 seconds. At 160 seconds a Technical with 5 RPG Troopers comes, and at 240 seconds '
+            'another; each is built again 2 to 5 minutes after it dies. A train comes 30 seconds after the intro and '
+            'then every 30 minutes, and 105 seconds after it appears its riders hunt you. The camps are north '
+            '(G1-G2) and west (B6, C4-D4), so put **Hellstorm Cannons** (range 500, they need a Coal Power Plant and '
+            'the War Factory) on the north and west sides behind your Sentinel Cannons (scripts Setup_MOBs, '
+            'Build_At_NE, Build_At_WE, Build_At_SO, Build_At_GLA, Start Timers, Attack One Is Dead, Attack Two Is '
+            'Dead, The_Train and Attack_Playa; teams NE_MobNexus, WE_MobNexus, SO_MobNexus, GLA_MobNexus, Regular '
+            'Attack Team 1 and Regular Attack Team 2; roster).',
+            '**What NOT to build.** Never build a **Barracks**: a Barracks and your War Factory make the GLA send 5 '
+            'Rebels with an RPG Trooper and 2 Technicals with 2 Toxin Tractors, again and again. You may build a '
+            'Weapon Research Plant, but then never an **Internet Cafe**: the two together bring ALLAHU ACKBAR, Flak '
+            'Troopers, Scorpions, Quad Cannons, a Rocket Buggy and 2 Balloooooon. Never build a Temple Of Gaia: it '
+            'brings angry mobs, Jarmen Kell, Marauder Tanks, a SCUD Launcher, Bomb Trucks and an Assault Airship '
+            '(which must then die before you can win), and the GLA fires Rebel Ambush at your most costly spot each '
+            'time it is ready. Every GLA side has Cash Bounty 3, so every unit you lose pays them (scripts !p1 '
+            'condition build, !p2 condition build, !p3 condition build, !fire ambus, and !initial upgrades for gla; '
+            'roster).',
+            '**Money after the Dock.** Next take the Supply Pile at E7, close to home. More supply waits at G2-H4 '
+            '(Supply Dock H3) and oil at A8-B8 (Oil Refinery A8, 2 Oil Derricks B8; a derrick gives $1,500 when you '
+            'take it, then $200 every 12 seconds). But group 4 at H3 (4 Mega Marauders, hidden Flak Emplacements) '
+            'guards the north-east supply and group 10 at B8 (3 Mega Marauders) guards the oil, so take them only '
+            'after those groups are dead (scripts hint at supply dock and hint at tech buildings; group 4 at H3; '
+            'group 10 at B8; Worth Taking; catalog).',
+            "**Break the camps, closest first.** Each camp's Arms Dealer and Barracks are its factories and part of "
+            'the win. Go west first (Arms Dealer WEAD at D4, Barracks WEBA at C4; on the way group 2 at E5 and group '
+            '6 at D5), then south-west (Arms Dealer SOAD and Barracks SOBA at B6, group 16), then north-east (Arms '
+            "Dealer NEAD at G1, Barracks NEBA at G2). Killing a camp's buildings most likely ends that camp's waves. "
+            'Heavy Mortars reach 490, so use **Burrito or Immolator Cannon** (500) or the Hammer Cannon (750). Demo '
+            'traps stay on every difficulty, so let your artillery lead (scripts Win_Condition_D, Win_Condition_E, '
+            'Win_Condition_F, Win_Condition_G, Win_Condition_H and Win_Condition_I; groups 2, 6 and 16; places; '
+            'roster).',
+            '**The main base.** While any of your units is inside the main base (A1-D4), the GLA sends 2 ALLAHU '
+            'ACKBAR at you **every 30 seconds**, so go in only with a full army. Kill the Barracks MBBM2 at A3 '
+            'early. The 12 Assault Airships sit in groups 19, 22, 23, 25, 26, 27 and 28; bring Listening Outposts '
+            '(your best answer to them) after your artillery has killed the Stinger Sites and Flak Emplacements '
+            '(scripts MBBM2_Build and Setup_Terrorists; groups 19, 22, 23, 25, 26, 27 and 28; Your Answers).',
+            '**The finish.** You win 13 seconds after all 11 camp and base buildings are gone (destroyed or yours): '
+            'the Black Market MBBM1 (B1), Command Center MBCC (A1), Supply Stash MBSS (A1), Palace MBPA (B2), '
+            'Barracks MBBM2 (A3) and the six camp buildings, and the main GLA also has **no Mega Marauder, no '
+            'Assault Airship and no Command Bus** left (Command Buses in groups 18, 26 and 27). Nothing fires at you '
+            'when these buildings die, and there is no time limit (scripts Win_Condition, Win_Condition_J, '
+            'Win_Condition_K, Win_Condition_L, Win_Condition_M, Win_Condition_O, Run To Win and Lose_Condition; '
+            'groups 18, 26 and 27; places).',
+        ],
     },
     "China 06 Artillery": {
         "lines": [
@@ -1296,8 +1579,8 @@ NOTES.update({
             'a sniper and the Lotus is a foot soldier, so keep her away from him (scripts team jarmen 1, team '
             'jarmen 2).',
             '🔒 **No artillery in the Artillery General mission:** Howitzer, Silkworm, Firestorm, Inferno, Nuke '
-            'Cannon and Walking Stuka cannot be built, and the general powers (artillery barrage, napalm, EMP and'
-            ' more) are hidden. You get Battlemaster-type tanks, ECM, Grinder, Troop Crawler, infantry and free '
+            'Cannon and Walking Stuka cannot be built, and most general powers (artillery barrage, napalm, EMP and'
+            ' more) are hidden; Cash Hack 1 and Emergency Aid 1 stay. You get Battlemaster-type tanks, ECM, Grinder, Troop Crawler, infantry and free '
             'Chain Guns, Black Napalm, Redguard capture and System Hack (scripts ON_Set Buildables, Remove '
             'Generals Powers, Remove/Grant Upgrades).',
             '🏭 **More tanks, more enemy tanks:** on Normal and Hard the GLA may build. The build checks of its '
@@ -1327,6 +1610,57 @@ NOTES.update({
             'longer makes GLA units born Heroic. The GLA also starts with fewer units (no placed rebels, toxin '
             'trucks, quad cannons or mobs) (script GLA begin; map.ini; places).',
         ]},
+        "beat": [
+            '**Know what you have.** You start at C8 with a War Factory, a Barracks, a Coal Power Plant, 2 Sentinel '
+            'Cannons, 4 MG Red Guards, 4 l33t Hackers and Black Lotus, but **no Dozer**; your Command Center stands '
+            'past the map edge. On Hard the script takes $7,500 at the start. During the intro you get Chain Guns, '
+            'Black Napalm, System Hack and capture for your MG Red Guards for free. **No artillery here**, on every '
+            'difficulty: Kobra Howitzer, Silkworm Launcher, Immolator Cannon, Burrito, Hammer Cannon, Wurfrahmen 40, '
+            'Hack Van and a second Black Lotus are locked. Your longest guns are Siege Soldier, Grinder Cannon and '
+            'Sharpshooter (400), and they need no other building here (scripts ON_Set Buildables, Remove/Grant '
+            'Upgrades, Remove Generals Powers and Initial Cash_Hard ($2500); places; roster).',
+            "**Get money going.** Set the 4 l33t Hackers to hack inside your base. Use your MG Red Guards' free "
+            'capture to take the **Oil Derrick at D8**, right next to your start; the Hospital at C6 is close too. '
+            'The GLA Supply Stashes at H2 and G3 can be captured later. Money crates vanish 149 seconds after they '
+            'appear, so do not count on them. Cash Hack 1 is still allowed (scripts Remove/Grant Upgrades, '
+            'Audio_Funds Low_Reveal/Ping Supplies and Remove Generals Powers; places; roster).',
+            '**Hold the train waves.** 30 to 120 seconds after the intro a train comes, and again 30 to 120 seconds '
+            'after each one leaves. At the Side City station (H5) two Heroic GLA infantry teams get off and hunt you '
+            'from E5-F5; every few trains they take the **back road** and come from D7-E8, right beside your base. '
+            'Hold the east and south-east with your Sentinel Cannons, Dragon Tanks (best against Rebels) and Pyros, '
+            'and kill ALLAHU ACKBAR before they reach your buildings (scripts ON_Civ_Train_Initial Startup, '
+            'Civ_Random Hold_for Train Spawn, Civ_Train Exits Map, Civ_Train_@ SideCity Station and '
+            'GLA_SideCity_Team Counter; places).',
+            '**Do not build too many tanks.** On Normal and Hard, keep **4 or fewer** Ravage, Dragon Tanks, Advanced '
+            'Gattling Tanks, Support Crawlers, Grinder Cannons, Main Battle Tanks and ECM Tanks together. With more '
+            'than 4 the GLA builds a Heroic Technical and Quad Cannon that hunt you, again each time they die; with '
+            "more than 5, more. Infantry is not counted. The GLA's only factory is the **Arms Dealer** (group 2 at "
+            'G8) and it cannot be rebuilt, so killing it most likely stops these for good; Demo Traps hide at G7 and '
+            'G8 (scripts GLA_Create Player Unit Object List, GLA_Build if Player has > 4 Tanks, GLA_Build if Player '
+            'has > 5 Tanks and ON_Set Buildables; group 2 at G8; places).',
+            '**Set off the stadium on your terms.** The stadium area covers A3-F5, the middle of the map. The first '
+            'time any unit of yours enters it, six Heroic angry mobs come out of the stadium (A3-B4) and hunt you, '
+            'and each stand keeps sending its mob while it stands. Set it off on purpose with **one cheap MG Red '
+            'Guard** when your defense is ready, never with Black Lotus, and destroy the stands from range with '
+            'Siege Soldiers, Grinder Cannons or Sharpshooters (scripts Soccer_Player enters area, Soccer_Spawn_Angry '
+            'Mobs and Angry Mob 1_Startup; group 9 at B3; group 5 at A4; places).',
+            '**Thin out the patrols.** Four Heroic tank patrols start after the intro (Scorpions, Marauder Tanks, a '
+            'Quad Cannon), and the **N/S Road and Outer Ring** loops come south to C5 and D5. Kill them there one at '
+            "a time; no script brings them back. Then break group 1 at C5 and group 6 at C3; group 6's Mortar Pit "
+            'reaches 420, farther than your 400 guns, so rush it with tanks (scripts ON_Spawn Initial Patrols and '
+            'Outer Ring Patrol_OnDestroyed; group 1 at C5; group 6 at C3; catalog).',
+            '**Clear the bridge with your army.** The alarm zone covers A1-E3 and the win spot is inside it. On '
+            'Normal and Hard, while any unit of yours is in it, every patrol still alive, the radar van group and '
+            'the units waiting at C1 hunt you. Break group 12 at C2, group 17 at C1 and group 16 at D1. Kill **every '
+            'Company Radar Van** there: each one sees hidden units, and Black Lotus stays hidden only when none is '
+            "near. Group 13's Heavy Mortar at F2 reaches 490 (scripts GLA_Bridge Alarm_Player Near Bridge, "
+            'ON_Spawn_Radar Van Patrol and ON_Spawn_Initial Garrison Teams; groups 12, 13, 16 and 17; catalog).',
+            '**Walk Black Lotus to D1 to win.** When the area is clear, walk her onto the west end of the train '
+            'bridge at **D1**: the ending plays and you win; the GLA base does not have to die. When she enters '
+            'C1-E2 a Jarmen Kell team (group 12 at C2, hidden, range 300) guards that area, so kill him first with '
+            'tanks. If Black Lotus dies you lose at once, and she **cannot be rebuilt** (scripts End_TriggerEvent, '
+            'Win Condition, Lose Condition and ON_Set Buildables; group 12 at C2; places).',
+        ],
     },
     "China 07 Artillery": {
         "lines": [
@@ -1396,6 +1730,61 @@ NOTES.update({
             'Nuclear Missile Launchers most likely still calls those waves, and Workers are still rebuilt '
             '(scripts !Phase 3 Build, !Phase 4 Build, Need workers !).',
         ]},
+        "beat": [
+            '**Opening.** After the short film you get your army near B8 and 2 Construction Dozers, but the scripts '
+            'give you **no money and no buildings**. Most likely you keep 2 Main Battle Tanks, 4 Ravage, 4 Dragon '
+            'Tanks, 3 Advanced Gattling Tanks, 2 Immolator Cannons, 6 MG Red Guards and 5 Pangolins. A GLA raid '
+            'group already hunts you, so finish them around C6-D7 first. Then build in your corner (A6-C8): Coal '
+            'Power Plant, Supply Center, War Factory. Nothing is locked, and there is no time limit (scripts '
+            'INTROReturnToPlayerControl, Player_Dozers Move and ON_Lose Condition; team Outpost Raiders; places; '
+            'roster).',
+            '**The outpost (D5-H8) attacks first.** It wakes 60 seconds after you get control, or sooner if your '
+            'units enter it. Then its defenders hunt you and it keeps building Rebels, Scorpions and Rocket Buggies. '
+            'Meet them at your base, then push east and **kill the outpost**: the Barracks in group 5 at G7 and the '
+            'Arms Dealer in group 3 at F7. Your Immolator Cannons (range 500) outrange its Tunnel Networks and '
+            'Rocket Buggies (scripts User Enters Outpost Area, Build Condition-->Outpost Breached and To Hunt; teams '
+            'Outpost Defenders, Outpost Rebel Atk, Outpost Scorpion Atk and Outpost Rocket Buggy Atk; groups 3 and '
+            '5; catalog).',
+            '**Money.** Take what the outpost guarded: the Supply Piles at G7, G8 and H6 and the Oil Refinery at H8. '
+            'Buy Capture Building at the Barracks ($1,000 on this map) so your MG Red Guards can capture. The Oil '
+            'Derricks at A5 and G5, the Supply Dock at B5 and the Tech Repair Bay at C5 sit inside the City area '
+            '(rows 4 to 6): going there **wakes the City** at once (step 6). The main GLA and the City have Cash '
+            'Bounty 3, so every unit you lose pays them (scripts User Enters City Area, Give GLA Main Base +250000K '
+            'and Give GLA City Base +50K; map.ini; places).',
+            '**Keep less than $7,250 in the bank.** The SCUD Storm at E1 appears 3 minutes after the outpost wakes '
+            'and then loads (300 seconds). It fires at **your most costly spot** each time it is loaded, most likely '
+            'only while you have more than $7,250. So spend money as it comes in, and do not pick up all the crates '
+            'at E3 and F3 at once (together $7,500). The Mega Man Cannons at D1 and E1 most likely fire the same way '
+            'while you have more than $6,969 (scripts User Enters Outpost Area, Enable Scud Storm, Use Scud Storm, '
+            'Reset Scud Storm and !Fire Karl !; places; catalog).',
+            '**What NOT to build.** Never build a **Temple Of Gaia**: each one you own brings a bigger GLA wave, '
+            'starts a Mega Man Cannon loading and lets the GLA fire Rebel Ambush, then Anthrax Bomb, then the '
+            'Sandworm at your most costly spot. Also never own an **Internet Cafe** and a Weapon Research Plant '
+            'together: that calls the first wave. You need the Weapon Research Plant for the Gun Battery, Hammer '
+            'Cannon and Burrito, so skip the Internet Cafe. These checks start when the main base wakes, at 20 '
+            'minutes at the latest (scripts !Phase 1 Build, !Phase 2 Build, !Phase 3 Build, !Phase 4 Build, Enable '
+            'Karl 1, Enable Karl 2, !Fire Ambush, !Fire Anthrax and !Fire Sand worm; roster).',
+            '**The City attacks second.** It wakes 10 minutes after the outpost, or at once when your units enter '
+            'rows 4 to 6. Then it builds Rebels, ALLAHU ACKBAR, Scorpions, Quad Cannons, Technicals, Toxin Tractors '
+            'and a Bomb Truck, all **born Heroic**, paid from its $70,000, and they hunt you from the north. Hold a '
+            'line north of your base with Hellstorm Cannons (range 500) and Sentinel Cannons in front to stop ALLAHU '
+            'ACKBAR and Bomb Trucks (scripts User Enters City Area, Build Condition-->City Breached and Give GLA '
+            'City Base +50K; map.ini; roster).',
+            '**The main base wakes at 20 minutes** after the mission starts, or at once when your units enter rows 1 '
+            'to 4. Then it builds 12 attack groups with its $250,000, and they never stop until its factories die. '
+            'Its SCUD Launcher (550) outranges your Hellstorm Cannon (500); the **Hammer Cannon** (750) outranges '
+            'it. Try to break the City buildings (group 10 at C3) before 20 minutes, killing Jarmen Kell (D4, range '
+            '300) first with Sharpshooters (400) or Hammer Cannon fire, because he kills vehicle crews (scripts User '
+            'Enters Main Area, Build Condition-->Main Breached, Jarmen Kell 1.0_Uses Vehicle Snipe and Jarmen Kell '
+            '1.2_Kell Vehicle Snipes; group 10 at C3; catalog; roster).',
+            '**The finish.** You win when every factory building of all three GLA sides and the **SCUD Storm at E1** '
+            'are dead, and the main GLA has no Mega Marauder, Command Bus, Assault Airship, Mega Man Cannon or '
+            'Worker left. Kill the Command Center in group 25 at D1 early, because the GLA rebuilds Workers while it '
+            "has fewer than 3. When the main GLA's last factory falls the whole map is shown. Hunt the Assault "
+            'Airships with Advanced Gattling Tanks and Gun Batteries, and the Mega Marauders (190) from far with '
+            'Immolator Cannons and Hammer Cannons. Nothing fires back when the SCUD Storm dies (scripts '
+            'Win_Condition, Need workers ! and Main Base_All Destroyed-->Reveal Map; group 25 at D1; catalog).',
+        ],
     },
     "China 08 Artillery": {
         "lines": [
@@ -1475,6 +1864,59 @@ NOTES.update({
             'p5" groups most likely still come; the War Factory, Airfield and Propaganda/Internet Center groups '
             'are unchanged (scripts !phase 4 condition, !phase NUKE).',
         ]},
+        "beat": [
+            '**Right after the film** you get $10,000 on Hard ($18,000 on Normal, $30,000 on Easy), a Command '
+            'Center, a Barracks, a Coal Power Plant, 2 Dozers, 2 Immolator Cannons, a Main Battle Tank, 2 Dragon '
+            'Tanks and 2 Advanced Gattling Tanks. First build a **Supply Center** by the Supply Dock at C8, then two '
+            'Sentinel Cannons at B7. About 34 seconds after the film 2 Listening Outposts drive in at B8; they see '
+            'hidden things, so send one to B7-C7 first: demo traps hide at C7, B6 and D8 (scripts Set Money - E, Set '
+            'Money - N, Set Money - H and Bring in Listening Posts; places; roster).',
+            '**Capture early.** Your MG Red Guards can capture. Take the Missile Artillery Platform at E8 (ground '
+            'and air, range 400) on the east road the attacks use, the Oil Derrick at D7, the empty American War '
+            'Factory and Power Plant at E8 and the American Barracks at F8; the game switches them on once they are '
+            'yours. The platform at B5 is close to groups 1 and 4 at A5, so take it after step 6 (scripts Give '
+            'Infantry Capture, Enable War Factory, Enable Power Plant and Enable Barracks; groups 1 and 4; places; '
+            'catalog).',
+            '**Sell your Barracks, then build the War Factory.** The GLA sends a big hunting group (10 Rebels, '
+            'Technicals, Toxin Tractors, all born Heroic) while you own a Barracks AND a War Factory, and it counts '
+            'only your own Barracks, not the captured American one. So when your MG Red Guards are out, **sell the '
+            'Barracks**, then build the War Factory and **Hellstorm Cannons** (range 500) at B7 (scripts !phase 1 '
+            'condition, !hunt and !GLA PWERUPS; teams ! p1 Infantry and ! p1 Tank; map.ini; roster).',
+            '**Timed attacks.** On Normal and Hard the first wave starts 3 minutes after the film, a smaller one at '
+            '5 minutes on every level, and bigger waves at 12 and 20 minutes (Normal and Hard). They come by three '
+            'roads (west by B4 and B6, middle by D5 and D7, east by H5 and E8), and all three end at **B7-B8**, so '
+            'keep your cannons and tanks there. They bring Scorpions, Quad Cannons, Rocket Buggies, Technicals, RPG '
+            'Troopers and Rebels, all born Heroic (script Set Timers; scripts Attack Wave 1 Condition, Attack Wave 1 '
+            'Condition - EASY, Attack Wave 2 Condition, Attack Wave 3 Condition and !GLA PWERUPS; waypoints Attack '
+            'Path 1, Attack Path 2 and Attack Path 3).',
+            '**Never build these:** an **Air Field** (it brings Flak Troopers and Quad Cannons), an Internet Cafe '
+            'while you have a Weapon Research Plant (Recoilless Riflemen, RPG Troopers, Scorpions, Chameleons), and '
+            '8 l33t Hackers or 4 Hack Vans (ALLAHU ACKBAR, Rebels, Jarmen Kell, Marauder Tanks and more). All these '
+            'groups hunt you. A Weapon Research Plant alone is safe, so build it for Hammer Cannons and Burritos '
+            '(scripts !phase 2 condition, !phase 3 condition, !phase 4 condition and !hunt; roster).',
+            '**Money.** The big Supply Pile at B6 is close to groups 1 and 4 at A5, whose Heavy Mortars reach 490. '
+            'Your Immolator Cannons reach 500, so kill those mortars from the longest range first, then mine B6. '
+            'More money: the Supply Dock at C8, the Supply Pile and Oil Derrick at D7, the Supply Dock at F6 and the '
+            'oil and supply at H6. At rank 3 take **Cash Hack**: the GLA starts with $100,000. Every unit you lose '
+            'pays the GLA (scripts Set Money - H and !GLA PWERUPS; groups 1 and 4; Worth Taking; roster).',
+            '**Clear the way north.** Buy the **Hammer Cannon** science when you can: it reaches 750, farther than '
+            'any GLA defense here (Heavy Mortar 490). In the town let a Listening Outpost go first, because demo '
+            'traps hide at C6, D6, E6, F4 and F5. RPG Troopers sit in the town buildings at C6, E5 and F5 and come '
+            'out to hunt you. Then break group 5 at C4 and group 2 at D5 (scripts Create Garrison Teams, Garrison '
+            'Building 1 then Hunt, Garrison Building 2 then Hunt and Garrison Building 3 then Hunt; groups 2 and 5; '
+            'catalog).',
+            '**Never build a Temple Of Gaia.** The GLA fires nothing on a timer here. But the moment you own a '
+            'Temple Of Gaia while the GLA Command Center (!cc at E2) stands, the GLA drops a Skydiving Team, Anthrax '
+            'Bombs and an Ambush on your base (B7-C8), fires the **Sandworm** at your most costly spot, and sends '
+            'every unit to hunt you; the Temple also starts a huge group with SCUD Launchers, an E-100 and a Maus '
+            '(scripts !FU vrig! and !phase NUKE; waypoints !FU1, !FU2, !FU3 and !FU4; places).',
+            '**The win.** Destroy every GLA building that can make units, both Black Markets, both War Factories and '
+            'all 13 Mega Marauders (groups 15 to 24, from C2-C3 to G2; the Command Center is group 23 at F2); the 2 '
+            'Command Buses (groups 22 and 24) most likely count too. Come in from the **west side** (groups 12, 16, '
+            '18 and 20 have no Heavy Mortar) and shell the base with Hammer Cannons from 750; Mega Marauders reach '
+            'only 190. Nothing fires when you enter the base or kill !cc (script Win Condition; groups 12, 16, 18, '
+            '20, 22, 23 and 24; catalog).',
+        ],
     },
     "China 09 Artillery": {
         "lines": [
@@ -1552,6 +1994,64 @@ NOTES.update({
             'lose their Missile Stations (BG1 had 10), Scud Positions, Mortar Sites, Power Plants, Airships, '
             "Command Trucks and BG1's Airpad. You get 3 Hacker Vans. The 32 demo traps stay (places).",
         ]},
+        "beat": [
+            '**After the film** you most likely have no Command Center, no War Factory, no Air Field and no Dozer. '
+            'You still have a Barracks, a Supply Center, 4 Hammer Cannons (range 750), Sentinel Cannons, 4 Listening '
+            'Posts, tanks and many MG Red Guards. You get $12,000 on Easy and Normal; on Hard the script does not '
+            'set your money. First buy a **Supply Helicopter** for the Supply Docks at D5 and E5. Your Barracks can '
+            'build Siege Soldier (range 400), Sharpshooter, Pangolin and Officer without their other buildings, so '
+            'add **Siege Soldiers** (scripts Scene End, Give player money and Set Skillset & limit Science level; '
+            'places; roster).',
+            '**Attacks start right after the film.** Your army already passes the checks, so all four GLA bases send '
+            'anti-infantry, anti-tank and anti-defense teams from the start: from BG1 by B4 to C4, from BG2 by G4 to '
+            'F3, from BG3 by D7 to D6 and from BG4 by G6 to F6, then they hunt. Hold those four ways with Sentinel '
+            'Cannons (225, more than Rebels and RPG Troopers) and keep the Hammer Cannons behind them. Anti-defense '
+            'teams go for your **Coal Power Plants** first, so guard them (scripts BG1 Build Units On, C BG01 '
+            'Anti-Infantry A, C BG01 Anti-Armor A, C BG01 Anti-Defense A and Artillery Priority Create; waypoints '
+            'BG01 Attack Waypath, BG02 Attack Waypath, BG03 Attack Waypath and BG04 Attack Waypath; catalog).',
+            '**The 12:00 countdown.** The bases get stronger at set times while it runs. At 0:00 helicopters bring 4 '
+            'Ravage, 5 Grenadier Tank Hunters and your only **Construction Dozer** to E5 (Easy and Normal add a few '
+            'tanks, Hard adds nothing). At 0:00 the bases go up a level: Scorpions with Marauder Tanks, and two '
+            'stealthed Bomb Trucks that drive at your Coal Power Plants. Keep your Listening Posts (they see hidden '
+            'units) next to the power plants (scripts Reinforcement Timer Start, Reinforcement Inbound Timer Start, '
+            'Send In the Reinforcements (H), Send In the Reinforcements (E N) and TS BG01 Anti-Power A; map.ini; '
+            'catalog).',
+            "**Never build a Temple Of Gaia.** It makes BG1's Worker build a SCUD Storm at A1 and BG2's Worker a "
+            'Mega Man Cannon at H1, and after 0:00 BG4 fires Anthrax Bomb and Rebel Ambush at you. A Weapon Research '
+            'Plant starts the same two builds while you hold more than $35,000 or $40,000, so **keep your money '
+            'under $35,000**. Never add an Internet Cafe to a Weapon Research Plant: above $30,000 that brings big '
+            'hunting teams and more strikes (scripts !Build Scud for BG1, !Build karl for BG2, !Fire Anthrax BG4, '
+            '!Fire rebels BG4, !Give Science to Nuke and !Build Nuke team; roster).',
+            '**After 0:00 the GLA gets stronger.** BG1, BG2 and BG4 get Technical Training, so most units they build '
+            'from then on are born Heroic, and Cash Bounty 3, which the map.ini sets to the full cost of each unit '
+            'of yours they kill: lose as few units as you can. Keep the Dozer safe; most likely no new one comes. '
+            'With it build a War Factory, then **Hellstorm Cannons** (500) at C4, F4, D6 and F6. The script sets you '
+            'to rank 1, so keep your four Hammer Cannons alive (scripts !get tech!, Reinforce Dozer and Set Skillset '
+            '& limit Science level; map.ini; roster).',
+            '**Money.** Your Supply Helicopter gathers at D5 and E5. The script tries to buy Capture Building for '
+            'you at the start; if it did not, buy it at the Barracks. Then let MG Red Guards take the **Missile '
+            "Artillery Platforms** at C4 and E7 (ground and air, 400), on BG1's and BG3's ways in, and enemy Oil "
+            "Derricks such as BG3's at B7 and C8. Spend what you gather, because of step 4 (scripts Give upgrade to "
+            'Nuke Cannon and BG3 Supply Pile Sizes; places; catalog).',
+            '**Break BG3 (bottom left) first.** It reaches its last level soonest after 0:00 and has no Mega '
+            'Marauder. Kill the Tunnel Networks (175) of group 5 at C6, group 4 at D7 and group 15 at D8 with Hammer '
+            'Cannons from out of their reach, then group 17 at C8 and group 18 at B7. Send one cheap MG Red Guard '
+            'first: Demo Traps lie at C7, D7 and D8. Then BG4 (bottom right): group 6 at G7 (Heavy Mortar, 490) and '
+            'group 13 at G8. Late teams go for power, and the **Nuclear Reactor** at E5 counts as power (scripts BG3 '
+            'Attack Level 5 Set and Power B Priority Create; groups 4, 5, 6, 13, 15, 17 and 18; catalog).',
+            '**Strikes.** Nothing fires at you unless step 4 wakes it. If it does, the SCUD Storm (every 7 minutes) '
+            'and the Mega Man Cannon (every 8 minutes) fire at your most costly spot each time they are ready while '
+            "you hold more than $20,000, and BG4's Anthrax Bomb and Rebel Ambush aim there too. To be safe, kill the "
+            'two **Workers** early: the one in group 27 at A1 builds the SCUD Storm, the one in group 20 at H1 the '
+            'Mega Man Cannon (scripts !Fire ScudStorm! bg1, !Fire Karl! bg 2, !Fire Anthrax BG4 and !Fire rebels '
+            'BG4; groups 20 and 27; map.ini).',
+            '**The win.** Destroy every Arms Dealer, Barracks, Command Center, Supply Stash and Airpad of all four '
+            'bases; other buildings do not count. BG1: groups 22, 25, 26 and 27 (A1-B1); BG2: groups 14, 16 and 20 '
+            '(G1-H2); BG3: groups 17 and 18; BG4: groups 13 and 23 (G8-H8). Nothing extra fires when they die. '
+            '**Never let the Nuclear Reactor** (E5) or a Storage Bunker (E5, F5) die: you lose at once (scripts Win '
+            'Start, Factory List Create and Lose Final; groups 13, 14, 16, 17, 18, 20, 22, 23, 25, 26 and 27; '
+            'places).',
+        ],
     },
     "China 10 Artillery": {
         "lines": [
@@ -1617,6 +2117,58 @@ NOTES.update({
                     Target('STATUE-00', 'Statue E5', 'win'),
                     Target('STATUE-01', 'Statue C6', 'win'),
                     Target('STATUE-02', 'Statue E7', 'win')],
+        "beat": [
+            '**The opinion meter is your clock.** It starts at 40 and falls by itself; at 0 you lose (about 13 '
+            'minutes from 40). Each statue you destroy gives +15 on Hard (+22 Normal, +40 Easy), so you cannot sit '
+            'in your base. Your money is $10,000 on Hard ($15,000 Normal, $30,000 Easy). First build a **Sentinel '
+            'Cannon** (it needs only your Coal Power Plant) by your Command Center, then a Supply Center between the '
+            'Supply Docks at B7 and B8, then a War Factory (scripts Set Degradation Rate>40, Set Degradation '
+            'Rate>30, Lose Condition-IO<=0-01, STATUE-01 Destroyed, HARD-Set Player Money, NORM-Set Player Money and '
+            'EASY-Set Player Money; Worth Taking; roster).',
+            "**Your base is attacked from the start.** Your starting buildings already pass the GLA's check, so up "
+            'to 4 Scorpions come from E1-F2 as soon as the GLA has them. The GLA Command Center at H1 also fires '
+            '**Rebel Ambush** into your base: on Hard 3 at once, first after 60 to 120 seconds, then every 240 to '
+            '340 seconds; on Normal one, first after 240 to 300 seconds; on Easy only once. Keep your 2 Dragon Tanks '
+            '(best against Rebels) and 3 Advanced Gattling Tanks at B7. The ambushes stop when the H1 Command Center '
+            "is no longer the GLA's (scripts Respond-Initial-Cond-01-C, HARD-Set RebelAmbush, HARD-LaunchAmbush-A, "
+            'NORM-LaunchAmbush-A, EASY-LaunchAmbush-A and RebelAmbush-Capture; group 21 at H1; Your Answers).',
+            '**Go into the alarm zones only with your whole group.** Your units in the north (B1-H3), the west '
+            '(A2-C6) or the east (F5-H8) bring Scorpions, Quad Cannons and, in the north, angry mobs. The C6 statue '
+            'is in the west zone and the F6 and G5 statues in the east zone, so never send one tank alone. On Hard '
+            'do not build **4 or more MiGs**: then the GLA keeps building Combat Cycles too (scripts '
+            'Respond-Initial-Cond-01-A, Respond-Initial-Cond-02-A, Respond-Initial-Cond-01-B, '
+            'Respond-Initial-Cond-03-D and HARD-Bolster-AntiAircraft; places).',
+            '**Money.** The Supply Docks at B7 and B8 and the Supply Piles at B8 are inside your base; mine them '
+            'first. The Supply Piles at B4, the Supply Dock at F5, the Oil Derricks at E3 and H7 and the Oil '
+            'Refinery at E3 are in alarm zones, so take them only with an escort. Five $1,000 crates disappear 149 '
+            'seconds after the start, so grab any you see early. The GLA gets no money for its kills here (script '
+            'Set Attributes; Worth Taking; places).',
+            '**First target: the C6 statue**, the closest. Camouflaged Stinger Sites guard it (group 1 at C7, groups '
+            '2 and 4 at C6) and you cannot see them without a detector; on Hard hidden Demo Traps wait at B7, C6, C7 '
+            'and C8. Take one of your 2 **Listening Outposts** with your tanks. Stinger Sites reach 225, so Burritos '
+            'or a Hellstorm Cannon (500) can shell them from outside. Then kill the statue with your Main Battle '
+            'Tanks and Ravage (scripts Camouflage Stinger Sites, NORM-Remove Demo Traps and EASY-Remove Demo Traps; '
+            'group 1 at C7; groups 2 and 4 at C6; catalog).',
+            '**Every statue makes the GLA stronger**, so build your defense before the next one. On Hard, after your '
+            '2nd statue come Quad Cannons, a SCUD Launcher (550) and Scorpions; after the 4th a march group drives '
+            'from D2 by B4 to B7 and the tunnel group comes out of the **B5 Tunnel Network** (group 3) at your base; '
+            'after the 5th a squad of 15 vehicles comes. On Normal this all comes one statue later (no tunnel '
+            'attack). On Hard kill the B5 tunnel before your 4th statue and keep two Hellstorm Cannons at B6-C7 '
+            '(scripts Controlled >= 2 Regions, Controlled >= 4 Regions, Controlled >= 5 Regions, Launch '
+            'TEAM-Assault-01, Launch Tunnel Attack-01 and NORM-Remove Tunnel Network; group 3 at B5; catalog).',
+            '**Then E7, E5 and F6.** On Hard extra town guards patrol C4 to H5, among them 5 SCUD Launchers (550, '
+            'farther than your Hellstorm Cannon); catch them with fast Ravage. Groups 5 to 8 (D5 to E6) hold Rebels, '
+            'Rocket Buggies and Quad Cannons. In the east a GLA side with China tanks waits at H6, on Hard with 2 '
+            'Inferno Cannons (500), so meet it near F6 with your **whole army** (scripts HARD-Spawn Town Defenders, '
+            'HARD-Spawn TEAM-DemolitionSquad and Guard TEAM-DemolitionSquad; groups 5, 6, 7 and 8; catalog).',
+            '**Finish: kill the E1 statue before your last town statue.** When the five town statues (C6, E7, E5, '
+            'F6, G5) are down, a 5-minute timer starts and then all three GLA sides hunt you. But if the E1 statue '
+            'is already down, your last town statue is the sixth one and you **win at once**. E1 stands by the GLA '
+            'base in the north alarm zone, so hit it from range with your army in front: Hammer Cannon (750), '
+            'Burrito or Wurfrahmen 40 (500). Leave one town statue (for example G5) for last. The GLA base does not '
+            'have to die (scripts Destroyed 5 Statues, All Statues Destroyed, Last Ditch Effort, STATUE-05 Destroyed '
+            'and Victory Condition; places; roster).',
+        ],
     },
     "China 11 Artillery": {
         "lines": [
@@ -1671,6 +2223,55 @@ NOTES.update({
                   Area('Path 2, 4 & 5 Escape Area', 'Exit: waves 2, 4, 5', 'lose'),
                   Area('Path 3 Escape Area', 'Exit: wave 3', 'lose')],
         "targets": [],
+        "beat": [
+            '**Build a War Factory first.** You start at A4 with $10,000 on Hard ($18,000 on Normal, $25,000 on '
+            'Easy), a Command Center, a Supply Center, a Barracks, an Air Field and two Coal Power Plants, but no '
+            'War Factory. Your army: 2 Main Battle Tanks, 2 Ravage, 4 Advanced Gattling Tanks, 3 Hammer Cannons, 3 '
+            'Blacksharks, 2 Support Crawlers and 5 Grenadier Tank Hunters. Nothing is locked. After the War Factory, '
+            'put two **Hellstorm Cannons** (range 500) at C4, between the road and the C2-D3 exit. All times here '
+            'count from the end of the intro: you have **1:50** before the first group comes (scripts Beginning '
+            'Money & Start Radar (h), Beginning Money & Start Radar (n), Beginning Money & Start Radar (e), Timer '
+            'Starts and Limit Tech; places; roster).',
+            '**Capture early.** The game tries to give your infantry the capture upgrade at the start; if the '
+            'Barracks still offers it, buy it. Take the Oil Derrick at B3 first ($1,500 at once, then $200 every 12 '
+            'seconds). Then take the **Missile Artillery Platforms** at B4 and D3 (they hit ground and air, range '
+            '400), right on the wave 1 road. Later take the platforms at E5, C7 and B7 and the Oil Derrick at D5. '
+            'Each platform you own shows a big part of the map around it (scripts Upgrade infantry to have capture, '
+            'Artillery Reveal 1 and Artillery Reveal 6; places; Worth Taking; catalog).',
+            '**Wave 1 at 1:50 drives right past your base.** A siren sounds at 1:30. Eleven groups come from the '
+            'west edge at A6, one every 5 to 30 seconds until 5:20, by A5, B5, B4, C4 and C3 to the exit at C2-D3. '
+            'If even one GLA unit gets into C2-D3, **you lose** 11 seconds later. Put your tanks across the road at '
+            'B4-C4, keep the Hammer Cannons (range 750) behind them and kill the SCUD Launchers (range 550) first. '
+            'On Hard three groups are fast Combat Cycles; keep the Advanced Gattling Tanks near C4 for them (scripts '
+            'Timer Starts, Wave 1 Warning Begins, Wave 1 Start and Losing Condition 1; places; catalog).',
+            '**Wave 2 at 7:10 comes from the south (C8)** and goes north by C7, C6, D6, D5, E5 and E4 to the F3-F5 '
+            'exit. Waves 4 and 5 also reach F3-F5 through E5, so make **E5 your second defense**: the platform there '
+            'and two Hellstorm Cannons. Five groups come, one every 25 seconds. A lone SCUD Launcher already waits '
+            'at C8; hit it early with the Hammer Cannons (scripts Timer 2 Starts, Wave 2 Start and Losing Condition '
+            '3; places; catalog).',
+            '**Wave 3 at 10:10 comes from A8** and goes east by B7, C7, D7, E7 and F7 to the F6-F7 exit. It opens '
+            'with 4 Quad Cannons, which shoot aircraft, so keep your Blacksharks away. Hold it at **B7-C7** with the '
+            'platforms there and a Hellstorm Cannon; C7 is also on the roads of waves 2, 5 and 6. Do not shoot the '
+            'oil tanks at E7-F7: if one dies they all blow up and fire fills E6-F7 (scripts Timer 3 Starts, Wave 3 '
+            'Start, Losing Condition 4, Blow up the Oil Factory and Fire Destruction; places).',
+            '**At 15:00 the four SCUD Storms fire.** They stand at H7-H8 (groups 1 to 4) and all fire at once, at D6 '
+            '(twice), D7 and E7; 30 seconds later the game removes them. Nothing guards them, but the easy way is to '
+            'keep your units and buildings **out of D6-E7** at 15:00. Wave 4 starts at the same moment from E8 and '
+            'drives by D7, D6, E5 and E4 to F3-F5; your E5 defense holds it (scripts Scud Attack, Scud Attack C and '
+            'Timer 4 Starts; groups 1, 2, 3 and 4; places).',
+            '**Wave 5 at 18:40 comes from A8 again**, by B7, C7, D6, D5 and E5 to F3-F5, so both your B7-C7 and E5 '
+            'defenses get a turn. Five groups come, 30 to 35 seconds apart. The last one (Normal and Hard) is the '
+            'biggest: Bomb Trucks, ALLAHU ACKBAR, RPG Troopers, Scorpions, Quad Cannons and SCUD Launchers. **Repair '
+            'and add** Hellstorm Cannons before it (scripts Timer 5 Starts and Wave 5 Start; team Wave 5 Team 5; '
+            'places).',
+            '**Wave 6 at 23:40 is the finish.** Five pairs of groups come, 30 to 35 seconds apart: one from A6 by '
+            'B6, B5, B4 and C4, the other from C8 by C7, D6, D5 and D4. Both go to the **C2-D3 exit** next to your '
+            'base, so before 23:40 bring your army back to C4-D4 and the D3 platform. You win when 18 wave 6 units '
+            'are dead on Hard (15 on Normal, 8 on Easy); 10 seconds later the ending starts. Keep holding in those '
+            '10 seconds: a GLA unit that reaches an exit still loses the mission (scripts Timer 6 Starts, Wave 6 '
+            'Start, Wave 6 Team Member Destroyed, Wave 6 Complete (h), Wave 6 Complete (n), Wave 6 Complete (e), '
+            'Winning Condition 1 and Losing Condition 1; places).',
+        ],
     },
     "China 12 Artillery": {
         "lines": [
@@ -1694,8 +2295,9 @@ NOTES.update({
             'INTRO_ParticleCannon_FIRE).',
             '✈️ **Choke zones (Normal and Hard):** when one of your vehicles enters ChokeZone_01 (C1-C2), _02 '
             '(C5-C6), _03 (D5), _04 (F7), _06 (C2-C3) or _07 (E7-E8), the US Command Center drops leaflets plus a'
-            ' Spectre gunship, A-10 strike or MOAB on that spot. Ready about 2-3 min after the start, then each '
-            'power again 4 min after use. It stops for good once US_CommandCenter (A3) is dead (scripts '
+            ' Spectre gunship, A-10 strike or MOAB on that spot. Ready about 2-3 min after the start; most likely '
+            'it comes only once, because every strike needs the leaflets and the script that allows them again '
+            'runs only once. It stops for good once US_CommandCenter (A3) is dead (scripts '
             'Check_For_Player_ChokeZONE*, Attack_ChokeZone*_NOW, ENEMYUSA_Start_*).',
             '🚀 **Scud Storm and MOAB revenge:** the GLA may not build at the start, but its build list has a Scud'
             ' Storm (B8). It is allowed to build when your units reach ChokeZone_07 or ChokeZone_02 (20 s later; '
@@ -1728,8 +2330,8 @@ NOTES.update({
             'US_Base_Breached_True, US_Base_Breached_False, US_BaseGuards_Script, '
             'Strat_Goto_HoldTheLine_TimerExpired, GLA_Base_Breached_True, GLA_Base_Breached_False, '
             'GLABase_GuardTeam_Script).',
-            '💣 **Fake base and traps (F6-H8):** on Normal and Hard, when 3 of your units get into '
-            'FakeBase_JarmenKell_Area, Jarmen Kell is shown and 10 s later he hunts your vehicles and snipes the '
+            '💣 **Fake base and traps (F6-H8):** on Normal and Hard, when any of your units (ground or air) gets '
+            'into FakeBase_JarmenKell_Area, Jarmen Kell is shown and 10 s later he hunts your vehicles and snipes the '
             'drivers. Fake_CommandCenter (H8) and the Repair Bay (E3) are booby-trapped, and the fake buildings '
             'are needed for the win. Easy removes Jarmen Kell, the demo traps and the train (scripts '
             'INTRO_JarmenKell_TimerExpired, FakeBase_JarmenKell_Script, BoobyTrap_CommandCenter, '
@@ -1742,6 +2344,70 @@ NOTES.update({
                     Target('US_ParticleCannon', 'Particle Cannon', 'win'),
                     Target('GLA_CommandCenter', 'GLA Command Center', 'win'),
                     Target('Fake_CommandCenter', 'Fake CC, booby-trapped', 'win')],
+        "beat": [
+            '**Opening.** On Normal and Hard the game deletes your Easy bonus army at the start, including your '
+            '**Weapon Research Plant**, the Air Field, the MiGs and the Supply Helicopters. You keep the Command '
+            'Center, Barracks, War Factory, Supply Center, 2 Coal Power Plants, 3 Construction Dozers, 2 Hammer '
+            'Cannons, 2 Main Battle Tanks, 2 ECM Tanks, 3 Blacksharks and some infantry. Money: Easy $30,000, Normal '
+            '$15,000; on Hard the script only gives **$3,600**. First a Supply Helicopter for the Supply Dock at G2, '
+            'then a Hellstorm Cannon (range 500), then a new Weapon Research Plant (scripts Remove_Easy_Bonus_Units, '
+            'Easy_Cash, Med_Cash and EXPO_GivePlayerRadar C; places; roster).',
+            '**First attacks.** The USA starts building 2 minutes after you get control and the GLA at 3 minutes; '
+            'both have $50,000,000, and only their on/off timers slow them. US teams (Comanche, Ranger, Humvee, '
+            'Crusader, Paladin) come from the west by C2 to F2, G1 and G2; the GLA sends Rocket Buggies, then RPG '
+            'Troopers, Rebels, ALLAHU ACKBAR and **Hijackers** from the south to G3. Put Hellstorm Cannons on the '
+            'west road at F2 and the south road at G3, Advanced Gattling Tanks and later Gun Batteries against the '
+            'Comanches, and keep your tanks behind the guns (scripts USA_StartBuilding_TimerExpired, '
+            'GLA_StartBuildingVehilce01_TimerExpired, GLA_StartBuildingInfantry_TimerExpired, INIT_USA_Funds and '
+            'INIT_GLA_Funds; catalog; roster).',
+            '**What not to do.** Only your Ravage, Dragon Tanks, Advanced Gattling Tanks, Main Battle Tanks, Dozers, '
+            'Grinder Cannons, Hammer Cannons, Supply Helicopters and Support Crawlers set off the alarms. On Normal '
+            'and Hard one of them in a **choke zone** (C1-C2, C2-C3, C5-C6, D5, F7, E7-E8) makes the US Command '
+            'Center drop a strike on that spot, most likely only once. Two of them in the US base (A1-C4) or the GLA '
+            'base (A5-E8) make that whole side attack. Any ground unit of yours at E7-E8 or C5-C6 lets the GLA build '
+            'its Scud Storm. Do not capture the Tech Repair Bay at E3: it is booby-trapped (scripts '
+            'PLAYER_Define_Trap_Units, Check_For_Player_ChokeZONE01, Attack_ChokeZone01_Spectre_NOW, '
+            'ENEMYUSA_Start_Leaflets_Timer2Expired, US_Base_Breached_True, GLA_Base_Breached_True, '
+            'PLAYER_HasCrossedBridge_EnableSCUD and BoobyTrap_RepairBay; places).',
+            '**Money.** Safe income is the Supply Docks at G2 and F2; leave the D5 dock until the US Command Center '
+            'is dead (D5 is a choke zone). Send infantry to take the Oil Derricks at H1 and H2 and the **Missile '
+            'Artillery Platforms** at E2, D2, D3, E4 and E5 (range 400, ground and air); E2 and E4 sit on the attack '
+            'roads. Five $2,500 crates lie on the map. Cash Hack works well here: the enemies have $50,000,000 '
+            '(scripts Remove_Easy_Bonus_Units, INIT_USA_Funds and INIT_GLA_Funds; places; catalog).',
+            '**Break the close groups.** Groups 1 and 2 at E1 and group 3 at D1 are nearest your base, with Rocket '
+            'Buggies and, in group 3, a SCUD Launcher (550). Shell them with your 2 **Hammer Cannons** (750) from F1 '
+            'or F2, out of their reach; they are outside every choke zone (group 1 at E1; group 2 at E1; group 3 at '
+            'D1; catalog).',
+            '**The Particle Cannon (A1).** It wakes 2 minutes after you get control on Hard (5 on Normal, 15 on '
+            'Easy), loads 3 more minutes, then fires at **your most costly spot**: about 5 minutes in on Hard, 8 on '
+            'Normal, 18 on Easy, and again each time it is ready (4 minutes). Spread out your costly things. Only '
+            'destroying it (group 18) stops it, and killing it (or all 3 US Air Fields) lets the GLA build its Scud '
+            'Storm at B8 (scripts INTRO_ParticleCannons_TimerExpired_HARD, INTRO_ParticleCannons_TimerExpired_MED, '
+            'INTRO_ParticleCannons_TimerExpired_EASY, INTRO_ParticleCannon_FIRE, USABase_ParticleCannons_LOST and '
+            'USABase_AirFields_LOST; group 18 at A2; catalog).',
+            '**The US base first.** Kill the **US Command Center** at A3 (group 20) first: the choke-zone strikes '
+            'stop for good when it dies. Then the Particle Cannon. Burritos and Wurfrahmen 40 (500) outrange the '
+            "Missile Artillery Platforms at A4 and B4 (400); the US base's SCUD Launchers (550) need the Hammer "
+            'Cannons (750). Keep fewer than 2 alarm vehicles inside A1-C4. On Normal and Hard the guard towers at '
+            'C1, C2 and C3 hold hidden squads (a Jarmen Kell at C2), so break them from range (scripts '
+            'Check_For_No_USCommandCenter, US_Spawn_Scuds and SPAWN_USBase_GuardTeams02; group 20 at A3; group 26 at '
+            'A4; group 16 at B4; catalog).',
+            '**Scud Storm and the GLA base.** Once the GLA may build it, the Scud Storm goes up at B8 and fires at '
+            'your most costly spot each time it is ready; kill it as soon as it rises. If the US base dies while the '
+            'GLA still stands, that comes 30 seconds later (Normal and Hard), so have Burritos or Immolator Cannons '
+            'near the GLA base first. The GLA base (B6-C8) has Stinger Sites, Tunnel Networks whose guards come out '
+            'of any tunnel, and on Normal and Hard **23 Demo Traps**, so siege from range (scripts '
+            'Check_If_GLA_BaseStillAlive, ENEMYGLA_ScudStorm_ENABLE_TimerExpired, ENEMYGLA_ScudStorm_FIRE, '
+            'GLA_TunnelGuarders_Spawn and Remove_DemoTraps_EASY; group 17 at C6; places).',
+            '**The finish.** You win when both bases are gone. GLA: every Arms Dealer, Barracks, Black Market, '
+            'Command Center, Palace and Supply Stash, the fake base too (groups 5 and 10 at G7, groups 15 and 19 at '
+            'H8; shoot the Fake_CommandCenter, it is booby-trapped). Any one unit of yours, ground or air, in F6-H8 '
+            'wakes **Jarmen Kell** (group 10 at G7), who snipes drivers (Normal and Hard), so go in with infantry. '
+            'USA: every Air Field, Command Center, Supply Drop Zone, Power Plant, the Particle Cannon, the Strategy '
+            'Center, the Supply Center and the named Barracks and War Factories (scripts FLAG_GLA_Base_Destroyed, '
+            'FLAG_US_Base_Destroyed, BoobyTrap_CommandCenter, FakeBase_JarmenKell_Script and LoseCondition; groups '
+            '5, 10, 15 and 19; places).',
+        ],
     },
 })
 
@@ -1832,8 +2498,10 @@ GLANCE.update({
 
 def for_mission(short_name):
     """{"lines": [...], "areas": [Area], "targets": [Target], "glance": Glance or None, "versions": {version label:
-    [line]}} of a mission, empty when there are no notes."""
+    [line]}, "beat": [step]} of a mission, empty when there are no notes; beat: the How to Beat It steps of the main
+    map, in the order the player meets them (Artillery missions only)."""
     got = NOTES.get(short_name, {})
     return {"lines": list(got.get("lines", [])), "areas": list(got.get("areas", [])),
             "targets": list(got.get("targets", [])), "glance": GLANCE.get(short_name),
-            "versions": {k: list(v) for k, v in got.get("versions", {}).items()}}
+            "versions": {k: list(v) for k, v in got.get("versions", {}).items()},
+            "beat": list(got.get("beat", []))}

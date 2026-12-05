@@ -278,6 +278,15 @@ def index_markdown(index, about, entries, made):
     return "\n".join(lines)
 
 
+def beat_label(job):
+    """How the How to Beat It part names the main map: its label ("Hard & Locked"; a bracketed tail becomes a comma
+    part, "Fully Unlocked, udr's", so the brackets do not nest), or its map name when the label is just "the main
+    map"."""
+    if job.main_label in ("", "the main map"):
+        return job.mission.name
+    return re.sub(r" \((.*)\)$", r", \1", job.main_label)
+
+
 def build_job(catalog, job, out_dir, folder, made):
     """Write one job's note into out_dir/folder and its picture into out_dir/PICTURES; returns its index entry."""
     mission = job.mission
@@ -286,6 +295,8 @@ def build_job(catalog, job, out_dir, folder, made):
     scout["general"] = job.general
     if job.hard:
         scout["hard"] = scout_hard.why_hard(mission, job.ini, catalog)
+    scout["beat"] = notes["beat"]
+    scout["beat_label"] = beat_label(job)
     scout["versions"] = [(label, vm.name, notes["versions"].get(label, []),
                           scout_hard.version_diff(mission, job.ini, vm, vini, catalog, job.main_label or "the main map",
                                                   "this version"))
