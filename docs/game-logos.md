@@ -35,3 +35,12 @@ The pictures are Chaos's and EA's art, so they are never committed (`dist\` is g
   redrawn tile with the real 388 px crest on it.
 - **Any badge the code does not recognise** (say, a new one after a Chaos update) is blown up with its square pixels
   kept, so it is never mangled.
+
+## Side effect on Cameo Names
+
+The shared picture reader (`Chaos.picture` in `tools/cameo_names.py`) now also looks in Zero Hour's
+`Data\English\Art\Textures`, so `EnglishZH.big` wins over the original Generals' `Textures.big` for the shell sheets
+it shares with them, as in the game. Only one picture the tools use changes: the Air Control Center's Air
+Superiority upgrade button (`OfficersClub`; Air Force, Super Weapon and Laser generals), which came out all black before and is the game's gold eagle medal now. It changes in game on the
+next Cameo Names rebuild (check 37 in `docs/cameo-names-install.md`). A test pins it and the three crests to
+`EnglishZH.big`; Generals' copies hold other pictures at the same places (its USA slot holds the GLA emblem).

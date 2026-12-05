@@ -3,13 +3,14 @@ sides' crests and the PNG export. Fixtures paint their own pictures; no Chaos or
 import io
 import os
 import random
+import re
 import tempfile
 import unittest
 
 from PIL import Image, ImageDraw
 
 import build_game_logos
-from tests.paths import HAVE_CHAOS
+from tests.paths import GAME_DIR, HAVE_CHAOS
 from tests.test_unit_lookup import _real_chaos
 from tools import bigfile
 from tools import cameo_names as cn
@@ -268,6 +269,31 @@ class ChaosRealLogoTests(unittest.TestCase):
             self.assertEqual(crest.mode, "RGBA", family)
             self.assertGreaterEqual(crest.height, 380, family)
             self.assertEqual(crest.getpixel((0, 0))[3], 0, family)                 # transparent around
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class PictureSourceTests(unittest.TestCase):
+    """Zero Hour's EnglishZH.big wins over the original Generals' Textures.big for the shell sheets, as in the game:
+    the crests and the Air Superiority button (OfficersClub) come from it. Generals' copies of these sheets hold other
+    pictures at the same places (its USA slot holds the GLA emblem; OfficersClub was all black, the picture Cameo
+    Names painted before 2026-12-05)."""
+
+    def test_english_sheets_win(self):
+        chaos = _real_chaos()
+        english = os.path.join(GAME_DIR, "EnglishZH.big")
+        entries = {e[0].lower(): e[0] for e in bigfile.read_entries(english)}
+        for image in ("OfficersClub", "SAFactionLogoLg_US", "SNFactionLogoLg_China", "SUFactionLogoLg_GLA"):
+            md = dict(cn._fields(chaos.ini["MappedImage"][image.lower()]["lines"]))
+            stem = os.path.splitext(md["Texture"].lower())[0]
+            data = bigfile.read_file(english, entries["data\\english\\art\\textures\\" + stem + ".tga"])
+            sheet = Image.open(io.BytesIO(data)).convert("RGBA")
+            c = {k: int(v) for k, v in re.findall(r"(\w+):\s*(-?\d+)", md["Coords"])}
+            sx, sy = sheet.width / int(md["TextureWidth"]), sheet.height / int(md["TextureHeight"])
+            want = sheet.crop((round(c["Left"] * sx), round(c["Top"] * sy), round(c["Right"] * sx),
+                               round(c["Bottom"] * sy)))
+            self.assertEqual(chaos.picture(md, alpha=True).tobytes(), want.tobytes(), image)
+        office = chaos.picture(dict(cn._fields(chaos.ini["MappedImage"]["officersclub"]["lines"])))
+        self.assertGreater(max(high for _low, high in office.getextrema()), 100)   # not the all-black crop
 
 
 class ExportTests(unittest.TestCase):
