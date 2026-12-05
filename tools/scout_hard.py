@@ -637,12 +637,9 @@ def team_lines(mission, names):
                              f"difficulty (script {prod.strip()})."))
             continue
         cond = conditions_text(s, mission, names)
-        hunt = ""
-        on_create = {t.on_create for t in teams if t.on_create}
-        for oc in on_create:
-            ocs = by_script.get(oc)
-            if ocs and any("HUNT" in a.name for a in ocs.actions):
-                hunt = f" Once built they hunt you (script {oc})."
+        hunters = sorted({t.on_create for t in teams if t.on_create and by_script.get(t.on_create)
+                          and any("HUNT" in a.name for a in by_script[t.on_create].actions)})
+        hunt = f" Once built they hunt you {scripts_text(hunters)}." if hunters else ""
         mine = built_by_you(s, mission)
         every = f", checked every {s.delay} s" if s.delay else ""
         never = sr.difficulty_text(tuple(1 - f for f in flags))

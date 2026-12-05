@@ -181,3 +181,9 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
   scripted upgrades are paid: China 06 Hard most likely starts with $0, China 09 Hard $9,000, China 12 Hard $12,100
   (test), China 11's cost nothing in the end (money set after the intro), China 08's capture order does nothing.
   86 scout tests.
+- 2026-12-06 (China10 Tank): on the user's ask ("do the same for chaos tank general map 10") China10's Tank note
+  gets How to Beat It ("a plan for this map" when a mission has one map) and every Tank note a Download line to
+  udr's one ModDB upload of the whole Tank campaign, the Tank index a ModDB column. China10's old line "the Rebel
+  Ambush most likely never happens" was wrong: the GLA Command Center STRUCTURE-AIOpponent-CC stands at H1.
+  The hunt sentence of the AI team lines names every hunting create script in sorted order (it picked one by set
+  order, so two builds could differ). 89 scout tests.

@@ -202,3 +202,7 @@ Use these; check them against the dump, but do not spend a reader on China 01 fr
   $9,000), China 11 (paid from start money that the intro replaces), China 12 (Hard $10,000 + $3,600 - radar $500 -
   capture $1,000 = $12,100, real-map test). China 04's System Hack (55 s) most likely never finishes before the intro
   deletes its Internet Cafe (~35 s); its note never promised it. 86 scout tests.
+- 2026-12-06 (China10 Tank): How to Beat It for China10 Chaos Tank and the Tank campaign's ModDB page on every
+  Tank note (claude-ds stopped at its usage limit before tests and commit; Claude finished them). The Rebel
+  Ambush line fixed (the firing Command Center is on the map at H1). Team hunt sentence made stable. 89 scout
+  tests.

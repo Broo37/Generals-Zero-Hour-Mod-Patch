@@ -4,6 +4,8 @@ uses, and (for udr's China campaigns, played as the Tank General or the Artiller
 shoot farther. The 9 Shockwave Chaos Generals Challenge maps get the same analysis with the answers once per playable
 general, since the player can pick any general there. udr's China Chaos Artillery notes also get "Why It's Hard"
 (what the map gives the enemy, what makes it build and strike) and, for missions with a second map, "Versions".
+Every Artillery note and China10 Tank also get a hand-written "How to Beat It"; every Tank and Artillery note links
+udr's ModDB page.
 
 usage: python -I build_scout_report.py [--maps <Maps folder>] [--out <folder>] [--chaos <Chaos v49 folder>]
                                        [--game <ZH folder>] [--set tank|challenge|artillery ...] [mission ...]
@@ -83,6 +85,9 @@ ARTILLERY_PAGES = {
     9: ("China 09 Chaos Artillery General - Fully Unlocked", "china-09-chaos-artillery-general-fully-unlocked"),
     10: _MODDB_101112, 11: _MODDB_101112, 12: _MODDB_101112,
 }
+# udr's whole China Chaos Tank campaign is one ModDB addon (uploaded by Udr, added Mar 24th, 2024): (title, address)
+TANK_PAGE = ("Shockwave Chaos Tank commander China Original+ZH campaigns Ver1",
+             "shockwave-chaos-tank-commander-china-originalzh-campaigns-ver1")
 SETS = ("tank", "challenge", "artillery")
 CHALLENGE_CAMPAIGN = "Shockwave Chaos v49 Generals Challenge"
 CHALLENGE_ARCHIVE = "!Shw_Challenge.gib"
@@ -169,6 +174,17 @@ def artillery_download(n):
             + (" (one download for China 10, 11 and 12)" if ARTILLERY_PAGES[n] is _MODDB_101112 else ""))
 
 
+def tank_page():
+    """The address of udr's ModDB page of the China Chaos Tank campaign (all 12 missions)."""
+    return MODDB_ADDONS + TANK_PAGE[1]
+
+
+def tank_download():
+    """The Download line of every China Chaos Tank note: a link to udr's one ModDB page for the whole campaign."""
+    return (f"[{TANK_PAGE[0]}]({tank_page()}) on ModDB, udr's upload "
+            "(one download for the whole China Chaos Tank campaign)")
+
+
 def artillery_maps(n):
     """The map folder names of Artillery mission n: its main map, then its version maps."""
     _n, main, _label, versions = next(a for a in ARTILLERY if a[0] == n)
@@ -205,7 +221,8 @@ def missing_challenges(chaos_dir, challenges):
 def china_job(maps_dir, name):
     """The Job of one of udr's missions in the user's Maps folder ("China06 Chaos Tank")."""
     mission, ini, preview = load_map(maps_dir, name)
-    return Job(short(name), mission, ini, preview, short(name), CHINA_CAMPAIGN, "", "own")
+    return Job(short(name), mission, ini, preview, short(name), CHINA_CAMPAIGN, "", "own",
+               download=tank_download(), moddb=tank_page())
 
 
 def artillery_job(maps_dir, n):
@@ -287,6 +304,12 @@ def beat_label(job):
     return re.sub(r" \((.*)\)$", r", \1", job.main_label)
 
 
+def beat_map(job):
+    """Which map the How to Beat It part is for: "the main map" of a mission with version maps (it has a main
+    label), "this map" of a mission with one map (a Tank mission)."""
+    return "the main map" if job.main_label else "this map"
+
+
 def build_job(catalog, job, out_dir, folder, made):
     """Write one job's note into out_dir/folder and its picture into out_dir/PICTURES; returns its index entry."""
     mission = job.mission
@@ -297,6 +320,7 @@ def build_job(catalog, job, out_dir, folder, made):
         scout["hard"] = scout_hard.why_hard(mission, job.ini, catalog)
     scout["beat"] = notes["beat"]
     scout["beat_label"] = beat_label(job)
+    scout["beat_map"] = beat_map(job)
     scout["versions"] = [(label, vm.name, notes["versions"].get(label, []),
                           scout_hard.version_diff(mission, job.ini, vm, vini, catalog, job.main_label or "the main map",
                                                   "this version"))

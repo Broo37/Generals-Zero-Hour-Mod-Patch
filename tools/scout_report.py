@@ -638,8 +638,9 @@ def note_markdown(title, mission, scout, picture, made, campaign="udr's China Ch
         lines += [f"- {line}" for line in scout["hard"]] + [""]
     if scout.get("beat"):
         lines += ["---", "", "## 🏆 How to Beat It", "",
-                  f"*A plan for the main map ({scout.get('beat_label') or mission.name}), worked out from the map file "
-                  "and Chaos v49's numbers by Claude; not tested in a real match yet.*", ""]
+                  f"*A plan for {scout.get('beat_map') or 'the main map'} ({scout.get('beat_label') or mission.name}), "
+                  "worked out from the map file and Chaos v49's numbers by Claude; not tested in a real match yet.*",
+                  ""]
         lines += [f"{i}. {step}" for i, step in enumerate(scout["beat"], 1)] + [""]
     if scout.get("versions"):
         lines += ["---", "", "## 📦 Versions", "",

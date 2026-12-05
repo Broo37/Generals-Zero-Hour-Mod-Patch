@@ -782,6 +782,17 @@ class WhyItsHard(unittest.TestCase):
         self.assertIn("when: the timer “w1” runs out; never on Easy (script wave)", lines[2])
         self.assertEqual(len(lines), 3)
 
+    def test_every_hunting_create_script_is_named_in_a_fixed_order(self):
+        from tools import scout_hard as sh
+        m = ArtMission(teams=[Team("a", "GLA", [("GLAInfantryRebel", 1)], "wave", 5, 1, "z hunt"),
+                              Team("b", "GLA", [("GLAInfantryRebel", 1)], "wave", 5, 1, "a hunt"),
+                              Team("c", "GLA", [("GLAInfantryRebel", 1)], "wave", 5, 1, "m hunt")],
+                       scripts=[script("wave", ifs=[[("TIMER_EXPIRED", "w1")]]),
+                                *[script(n, do=[("TEAM_HUNT", "<This Team>")], sub=1)
+                                  for n in ("z hunt", "a hunt", "m hunt")]])
+        self.assertIn("Once built they hunt you (scripts a hunt, m hunt, z hunt).",
+                      sh.team_lines(m, sh.Names(None))[0])
+
     def test_plain_china_names_are_flagged_and_credits_read_the_games_way_round(self):
         from tools import scout_hard as sh
         m = ArtMission()
@@ -1059,8 +1070,8 @@ class ArtilleryCollection(unittest.TestCase):
     def test_every_artillery_mission_has_a_beat_plan_and_the_other_notes_none(self):
         import build_scout_report as bsr
         from tools import scout_notes
-        for n, _main, _label, _versions in bsr.ARTILLERY:
-            steps = scout_notes.for_mission(bsr.artillery_title(n))["beat"]
+        for n, _key in [(a[0], bsr.artillery_title(a[0])) for a in bsr.ARTILLERY] + [("China10", "China10")]:
+            steps = scout_notes.for_mission(_key)["beat"]
             self.assertTrue(5 <= len(steps) <= 9, n)
             for step in steps:
                 self.assertRegex(step, r"\)\.?$", (n, step))                # every step names its sources
@@ -1069,7 +1080,7 @@ class ArtilleryCollection(unittest.TestCase):
                 self.assertNotIn("|", step, n)
                 self.assertNotIn(" ... ", step, n)                       # no "X ... Y" ranges
                 self.assertLessEqual(step.count("**"), 6, (n, step))     # three bold words at most
-        for name in list(bsr.DEFAULT_MISSIONS) + [f for f, _t, _w in bsr.CHALLENGE]:
+        for name in [m for m in bsr.DEFAULT_MISSIONS if bsr.short(m) != "China10"] + [f for f, _t, _w in bsr.CHALLENGE]:
             self.assertEqual(scout_notes.for_mission(bsr.short(name) if "Chaos Tank" in name else name)["beat"], [],
                              name)
 
@@ -1103,6 +1114,30 @@ class ArtilleryCollection(unittest.TestCase):
                          "China 05 Chaos Artillery General")
         self.assertEqual(bsr.beat_label(bsr.Job("T", m, "", None, "T", "", "", "own",
                                                 main_label="Fully Unlocked (udr's)")), "Fully Unlocked, udr's")
+
+    def test_a_one_map_mission_gets_a_plan_for_this_map(self):
+        import build_scout_report as bsr
+        m = FakeMission([])
+        m.name = "China10 Chaos Tank"
+        tank = bsr.Job("China10", m, "", None, "China10", "", "", "own")
+        self.assertEqual((bsr.beat_map(tank), bsr.beat_label(tank)), ("this map", "China10 Chaos Tank"))
+        self.assertEqual(bsr.beat_map(tank._replace(main_label="Hard & Locked")), "the main map")
+        cat = FakeCatalog({"site": info("Stinger Site", "defense", 225, 400, hp=1000)})
+        mission = FakeMission([thing("site", 500, 500), thing("x", 100, 100, side="Me")])
+        groups, loose = sr.enemy_groups(mission, cat, (100, 100))
+        scout = {"catalog": cat, "start": (100, 100, False), "groups": groups, "loose": loose, "traps": [],
+                 "spawns": [], "routes": [], "spots": [], "removed": [], "ini_changes": {}, "units": [],
+                 "counters": {}, "top_kinds": [], "beat": ["Win (script w)."], "beat_map": "this map",
+                 "beat_label": "China10 Chaos Tank"}
+        text = sr.note_markdown("China10", mission, scout, "p.png", "December 6, 2026")
+        self.assertIn("*A plan for this map (China10 Chaos Tank), worked out from the map file", text)
+
+    def test_every_tank_note_links_the_one_campaign_page(self):
+        import build_scout_report as bsr
+        url = "https://www.moddb.com/mods/cc-shockwave/addons/shockwave-chaos-tank-commander-china-originalzh-campaigns-ver1"
+        self.assertEqual(bsr.tank_page(), url)
+        self.assertIn(f"]({url}) on ModDB, udr's upload (one download for the whole China Chaos Tank campaign)",
+                      bsr.tank_download())
 
     def test_the_download_line_follows_the_mission_line(self):
         cat = FakeCatalog({"site": info("Stinger Site", "defense", 225, 400, hp=1000)})
@@ -1271,6 +1306,8 @@ class RealArtillery(unittest.TestCase):
         job = bsr.artillery_job(MAPS_DIR, 1)
         self.assertIn("(https://www.moddb.com/mods/cc-shockwave/addons/china-01-chaos-artility-general-fully-unlocked)",
                       job.download)
+        tank = bsr.china_job(MAPS_DIR, "China10 Chaos Tank")
+        self.assertEqual((tank.download, tank.moddb), (bsr.tank_download(), bsr.tank_page()))
         lines = sh.why_hard(job.mission, job.ini, _art_catalog())
         text = "\n".join(lines)
         self.assertIn("GLA_1 gets $75,000 (every difficulty, once; script add power ups)", text)
@@ -1315,11 +1352,14 @@ class RealArtillery(unittest.TestCase):
         import build_scout_report as bsr
         from tools import scout_notes
         known_names = _chaos_names()
-        for n, main, _l, _v in bsr.ARTILLERY:
+        plans = [(n, main, bsr.artillery_title(n)) for n, main, _l, _v in bsr.ARTILLERY]
+        plans.append(("China10 Tank", "China10 Chaos Tank", "China10"))
+        for n, main, key in plans:
             m, _ini, _p = bsr.load_map(MAPS_DIR, main)
             scripts = {s.name.strip() for s in m.scripts}
             sides = _side_names(m)
-            for step in scout_notes.for_mission(bsr.artillery_title(n))["beat"]:
+            self.assertTrue(scout_notes.for_mission(key)["beat"], n)
+            for step in scout_notes.for_mission(key)["beat"]:
                 cited, misses = _cited_scripts(_beat_sources(step), scripts)
                 self.assertEqual(misses, [], (n, step))
                 plain = step                     # the map's own names (scripts, teams, waypoints) are no unit names
