@@ -8,9 +8,12 @@ import unittest
 
 from PIL import Image, ImageDraw
 
+from tests.paths import HAVE_CHAOS
+from tests.test_unit_lookup import _real_chaos
 from tools import bigfile
 from tools import cameo_names as cn
 from tools import game_logos as gl
+from tools import unit_lookup as ul
 
 
 def _tga(img):
@@ -142,6 +145,107 @@ class ImageTests(unittest.TestCase):
         width = max(x for x, _ in red) - min(x for x, _ in red)
         height = max(y for _, y in red) - min(y for _, y in red)
         self.assertLessEqual(abs(width - height), 3)                                # not stretched
+
+
+LOGO_INI = """PlayerTemplate FactionGLA
+  Side = GLA
+  SideIconImage = BadgeGLA
+End
+PlayerTemplate FactionGLAToxinGeneral
+  Side = GLAToxinGeneral
+  SideIconImage = BadgeToxin
+End
+MappedImage BadgeGLA
+  Texture = Sym.tga
+End
+MappedImage BadgeToxin
+  Texture = Sym.tga
+End
+MappedImage SUFactionLogoLg_GLA
+  Texture = Crest.tga
+End
+"""
+GLA = ul.General("FactionGLA", "GLA", "GLA (GLA)", "GLA")
+TOXIN = ul.General("FactionGLAToxinGeneral", "GLAToxinGeneral", "Toxin (Toxin)", "Toxin")
+
+
+def _logo_chaos(ini=LOGO_INI):
+    """Real Chaos readers on a tiny INI; each texture name paints a fixture picture, Gone.tga is a missing sheet."""
+    chaos = cn.Chaos.__new__(cn.Chaos)
+    chaos.ini = cn.parse_ini([ini])
+    pictures = {"sym.tga": _symbol_badge, "crest.tga": _crest, "noise.tga": _noisy_badge}
+
+    def picture(md, alpha=False):
+        key = md["Texture"].lower()
+        if key not in pictures:
+            raise KeyError(f"picture sheet {md['Texture']} not found")
+        img = pictures[key]()
+        return img.convert("RGBA" if alpha else "RGB")
+    chaos.picture = picture
+    return chaos
+
+
+class ChaosLogoTests(unittest.TestCase):
+    """Each general's HD badge and each side's crest, read from Chaos."""
+
+    def test_side_logo(self):
+        crest = gl.side_logo(_logo_chaos(), "GLA")
+        self.assertEqual((crest.mode, crest.size), ("RGBA", (100, 99)))
+        self.assertIsNone(gl.side_logo(_logo_chaos(), "USA"))                       # no such picture
+        gone = LOGO_INI.replace("Texture = Crest.tga", "Texture = Gone.tga")
+        self.assertIsNone(gl.side_logo(_logo_chaos(gone), "GLA"))                   # its sheet is missing
+
+    def test_hd_badge(self):
+        chaos = _logo_chaos()
+        self.assertEqual(gl.hd_badge(chaos, GLA).size, (192, 176))
+        self.assertEqual(gl.hd_badge(chaos, TOXIN).size, (192, 176))
+        gone = LOGO_INI.replace("MappedImage BadgeToxin\n  Texture = Sym.tga", "MappedImage BadgeToxin\n  Texture = Gone.tga")
+        self.assertIsNone(gl.hd_badge(_logo_chaos(gone), TOXIN))
+        none = LOGO_INI.replace("  SideIconImage = BadgeToxin\n", "")
+        self.assertIsNone(gl.hd_badge(_logo_chaos(none), TOXIN))
+
+    def test_base_badge_gets_crest(self):      # a base general's badge is the side's crest on the tile
+        chaos = _logo_chaos(LOGO_INI.replace("Texture = Sym.tga", "Texture = Noise.tga"))
+        r, g, _b, _a = gl.hd_badge(chaos, GLA).getpixel((96, 88))
+        self.assertGreater(r, 150)
+        self.assertLess(g, 80)
+        self.assertEqual(gl.hd_badge(chaos, TOXIN).convert("RGB").tobytes(),       # not a base side: crisp
+                         _noisy_badge().resize((192, 176), Image.NEAREST).tobytes())
+
+    def test_base_badge_without_crest_stays_crisp(self):
+        ini = LOGO_INI.replace("Texture = Sym.tga", "Texture = Noise.tga").replace("SUFactionLogoLg_GLA", "Other")
+        self.assertEqual(gl.hd_badge(_logo_chaos(ini), GLA).convert("RGB").tobytes(),
+                         _noisy_badge().resize((192, 176), Image.NEAREST).tobytes())
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class ChaosRealLogoTests(unittest.TestCase):
+    """On the real Chaos v49: 12 symbol badges redrawn, the 3 base generals' badges on their side's crest."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _real_chaos()
+        cls.gens = ul.generals(cls.chaos)
+
+    def source(self, g):
+        md = dict(cn._fields(self.chaos.ini["MappedImage"][gl.badge_image(self.chaos, g)]["lines"]))
+        return self.chaos.picture(md)
+
+    def test_every_general_has_an_hd_badge(self):
+        self.assertEqual(len(self.gens), 15)
+        for g in self.gens:
+            self.assertEqual(gl.hd_badge(self.chaos, g).size, (192, 176), g.side)
+
+    def test_symbol_badges_and_crest_badges(self):
+        plain = [g.side for g in self.gens if not gl.is_symbol_badge(self.source(g))]
+        self.assertEqual(sorted(plain), ["America", "China", "GLA"])
+
+    def test_three_crests(self):
+        for family in ("USA", "China", "GLA"):
+            crest = gl.side_logo(self.chaos, family)
+            self.assertEqual(crest.mode, "RGBA", family)
+            self.assertGreaterEqual(crest.height, 380, family)
+            self.assertEqual(crest.getpixel((0, 0))[3], 0, family)                 # transparent around
 
 
 if __name__ == "__main__":

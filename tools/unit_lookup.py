@@ -12,13 +12,14 @@ import os
 import re
 
 from tools import cameo_names as cn
+from tools import game_logos as gl
 
 # ---------------------------------------------------------------- generals and who builds what
 
 General = collections.namedtuple("General", "template side label short")   # PlayerTemplate name, Side, picker text
 Build = collections.namedtuple("Build", "obj button builder")             # made object, its button, whose set has it
 
-_BASE_SIDES = {"America": "USA", "China": "China", "GLA": "GLA"}
+_BASE_SIDES = gl.BASE_SIDES
 
 
 def short_name(side):
@@ -53,15 +54,6 @@ def generals(chaos):
         name = re.sub(r" General$", "", cn._clean(chaos.strings.get((d.get("DisplayName") or "").lower(), "")))
         out.append(General(p["name"], side, f"{name} ({short_name(side)})", short_name(side)))
     return out
-
-
-def badge_image(chaos, general):
-    """The general's own badge from the game's lobby (its PlayerTemplate's SideIconImage: a 24x22 picture, blue for
-    the USA, orange for China, green for the GLA, with the general's symbol), as a MappedImage name; None when Chaos
-    gives none or has no such picture."""
-    fields = dict(cn._fields(chaos.ini["PlayerTemplate"][general.template.lower()]["lines"]))
-    image = ((fields.get("SideIconImage") or "").split() or [""])[0].lower()
-    return image if image and image in chaos.ini["MappedImage"] else None
 
 
 def _command_sets(chaos, obj):
@@ -446,7 +438,7 @@ def build_data(chaos, tooltips=None):
 
     badges = []
     for g in gens:
-        image = badge_image(chaos, g)
+        image = gl.badge_image(chaos, g)
         badges.append(pic_named(image, lossless=True) if image else None)
 
     def list_id(picks):

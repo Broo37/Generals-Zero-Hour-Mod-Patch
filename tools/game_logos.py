@@ -8,10 +8,16 @@ badge this code does not recognise is never mangled. The pictures are Chaos's an
 install, never committed (docs/game-logos.md)."""
 from PIL import Image, ImageDraw, ImageFilter
 
+from tools import cameo_names as cn
+
 DARK = 40           # brightest channel below this: the symbol's ink
 TILE = 90           # brightest channel at least this: a tile colour candidate
 NEAR = 60           # sum of channel differences from its row's tile colour below this: tile
 SYMBOL_SHARE = 0.75  # this share of the inner pixels ink or tile: a symbol badge (the game's: 83-96%; crests: 41-59%)
+
+BASE_SIDES = {"America": "USA", "China": "China", "GLA": "GLA"}    # base Side -> its side family
+# each side's crest at 388 px, in Zero Hour's EnglishZH.big (Data\English\Art\Textures)
+CRESTS = {"USA": "SAFactionLogoLg_US", "China": "SNFactionLogoLg_China", "GLA": "SUFactionLogoLg_GLA"}
 
 
 def _bright(c):
@@ -124,3 +130,39 @@ def hd_from(img, crest=None, k=8):
     if crest is not None:
         return tile_with_crest(img, crest, k)
     return crisp(img, k)
+
+
+def _picture(chaos, name, alpha=False):
+    """A MappedImage by name, or None when Chaos has no such picture or its sheet is missing."""
+    images = chaos.ini.get("MappedImage", {})
+    if not name or name.lower() not in images:
+        return None
+    try:
+        return chaos.picture(dict(cn._fields(images[name.lower()]["lines"])), alpha=alpha)
+    except KeyError:
+        return None
+
+
+def badge_image(chaos, general):
+    """The general's own badge from the game's lobby (its PlayerTemplate's SideIconImage: a 24x22 picture, blue for
+    the USA, orange for China, green for the GLA, with the general's symbol), as a MappedImage name; None when Chaos
+    gives none or has no such picture."""
+    fields = dict(cn._fields(chaos.ini["PlayerTemplate"][general.template.lower()]["lines"]))
+    image = ((fields.get("SideIconImage") or "").split() or [""])[0].lower()
+    return image if image and image in chaos.ini["MappedImage"] else None
+
+
+def side_logo(chaos, family):
+    """The side's crest ("USA", "China" or "GLA") at the game's 388 px, RGBA with its transparency; None when the
+    picture is missing."""
+    return _picture(chaos, CRESTS.get(family), alpha=True)
+
+
+def hd_badge(chaos, general, k=8):
+    """The general's badge at k times (192x176 at 8), RGBA; None when it has none. A base general's crest badge gets
+    its side's real crest (hd_from)."""
+    src = _picture(chaos, badge_image(chaos, general))
+    if src is None:
+        return None
+    crest = side_logo(chaos, BASE_SIDES[general.side]) if general.side in BASE_SIDES else None
+    return hd_from(src, crest, k)
