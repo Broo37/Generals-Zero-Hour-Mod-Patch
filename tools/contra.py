@@ -94,6 +94,7 @@ class Contra(cn.Chaos):
                 key = name.lower()
                 if key.startswith(INI_DIR) and key.endswith(".ini") and key not in files:
                     files[key] = (arc, name)
+        self.ini_files = files
         self.ini = cn.parse_ini(bigfile.read_file(a, n).decode("latin-1")
                                 for a, n in (files[k] for k in ini_load_order(files)))
         self.strings = cn.str_entries(self.generals_str().decode("latin-1"))
@@ -124,7 +125,7 @@ class Contra(cn.Chaos):
                 return text, lines
             if new != text:
                 self.corrections["Power"] += 1
-            return new, cn.numbers_lines(self, unit, without=("Power",))
+            return new, cn.numbers_lines(self, unit, without=("Power",), capacity=True)
         return text, lines
 
     def command_button_ini(self):

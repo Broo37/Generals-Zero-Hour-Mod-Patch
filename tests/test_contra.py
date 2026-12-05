@@ -244,6 +244,12 @@ class ContraInstalledTests(unittest.TestCase):
                           ("AirF_AmericaVehicleChinook", None)):
             self.assertEqual(cn.stealth_levels(self.contra, obj), want, obj)
 
+    def test_capacity_on_contra(self):                   # 2026-12-06 stealth + seats design
+        for obj, want in (("AirF_AmericaVehicleChinook", {"Seats": "8"}), ("AirF_AmericaVehicleAPC", {"Seats": "4"}),
+                          ("AirF_AmericaInfantryColonelBurton", {"Max": "1"}), ("AirF_AmericaFireBase", {})):
+            self.assertEqual(cn.capacity(self.contra, obj), want, obj)
+        self.assertRegex(self.contra.game_data("MaxTunnelCapacity"), r"^\d+$")
+
     def test_select_all_entries(self):
         got = {e.button: e for e in cn.collect(self.contra)[0]}
         aurora, powers = got["AirF_SelectAurorasFromShortcut"], got["AirF_SelectSpecialPowersFromShortcut"]

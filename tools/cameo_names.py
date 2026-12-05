@@ -558,6 +558,7 @@ class Chaos:
             for e in bigfile.read_entries(arc):
                 if e[0].lower().endswith(".ini"):
                     files[e[0].lower()] = (arc, e[0])
+        self.ini_files = files
         self.ini = parse_ini(bigfile.read_file(a, n).decode("latin-1") for a, n in (files[k] for k in sorted(files)))
         strs = bigfile.read_file(self.chaos_ini, "Data\\Generals.str").decode("latin-1")
         self.strings = str_entries(strs)
@@ -566,6 +567,20 @@ class Chaos:
 
     def command_button_ini(self):
         return bigfile.read_file(self.chaos_ini, "Data\\INI\\CommandButton.ini")
+
+    GAME_DATA = ("data\\ini\\gamedata.ini", "data\\ini\\default\\gamedata.ini")   # the game reads both; first wins
+
+    def game_data(self, field):
+        """A GameData field's value as the game reads it (Data\\INI\\GameData.ini, else the Default one; comments cut
+        off like zoom_out._code), None when neither file sets it (2026-12-06: MaxTunnelCapacity)."""
+        for key in self.GAME_DATA:
+            if key not in self.ini_files:
+                continue
+            for line in bigfile.read_file(*self.ini_files[key]).decode("latin-1").splitlines():
+                code = re.split(r";|//", line, maxsplit=1)[0]
+                if "=" in code and code.split("=", 1)[0].strip().lower() == field.lower():
+                    return " ".join(code.split("=", 1)[1].split()) or None
+        return None
 
     def generals_str(self):
         """Raw Data\\Generals.str of the Chaos archive the game reads it from (Tooltip Marks' source)."""
@@ -1315,8 +1330,67 @@ def numbers(chaos, obj):
 
 TIP_LINE_MAX = 58   # characters that fit one tooltip line at the user's 2560x1600 (2026-12-01 tooltip damage design)
 
+# docs/superpowers/specs/2026-12-06-cameo-names-stealth-seats-design.md: how many fit inside, and how many you may have
+CAPACITY_KEYS = ("Seats", "Garrison", "Max")
+_SEATS = {"transportcontain": ("Seats", "Slots"), "helixcontain": ("Seats", "Slots"),
+          "internethackcontain": ("Seats", "Slots"), "garrisoncontain": ("Garrison", "ContainMax")}
+_NO_SEATS = {"overlordcontain", "riderchangecontain", "healcontain"}   # an add-on / turret slot, the rider, healing
+_PASSENGERS = {"INFANTRY", "VEHICLE", "MONEY_HACKER"}   # who may enter for Seats to count; hackers: Internet Center
 
-def numbers_lines(chaos, obj, without=()):
+
+def _count(text):
+    """A whole number above 0 as text, else None."""
+    w = (text or "").split()
+    return str(int(w[0])) if w and w[0].isdigit() and int(w[0]) > 0 else None
+
+
+def _unit_capacity(chaos, o):
+    out = {}
+    for name, f in contains(chaos, o):
+        kind = name.lower()
+        if kind in _NO_SEATS:
+            continue
+        if kind == "tunnelcontain":                    # every tunnel of a player shares one capacity
+            n = _count(chaos.game_data("MaxTunnelCapacity"))
+            if not n:
+                raise ValueError(f"{o}: TunnelContain, but GameData.ini sets no MaxTunnelCapacity")
+            label, n = "Seats", f"{n} shared"
+        elif kind in _SEATS:
+            label, field = _SEATS[kind]
+            allow = set(f.get("AllowInsideKindOf", "").upper().split())
+            n = _count(f.get(field))
+            if not n or (allow and not allow & _PASSENGERS):   # a turret / add-on slot (can_hit's rule)
+                continue
+        else:
+            raise ValueError(f"{o}: contain kind {name} has no Seats rule (2026-12-06 design): decide one")
+        if "Seats" not in out and "Garrison" not in out:                   # the first one that counts
+            out[label] = n
+    n = _count(_first(chaos.ini["Object"], o, "MaxSimultaneousOfType"))   # DeterminedBySuperweaponRestriction: none
+    if n:
+        out["Max"] = n
+    return {k: out[k] for k in CAPACITY_KEYS if k in out}
+
+
+def capacity(chaos, obj):
+    """{"Seats", "Garrison", "Max": text} in that order (CAPACITY_KEYS), e.g. {"Seats": "10"}, {"Seats": "10 shared"}
+    (a Tunnel Network), {"Garrison": "5", "Max": "1"}: Seats from a transport / helicopter / Internet Center contain,
+    Garrison from a garrison, only where infantry or vehicles may enter; Max from MaxSimultaneousOfType. {} for a
+    missing object. A contain kind with no rule raises ValueError, so a new kind gets a decision. A build stub keeps the
+    fields every variation gives the same value (like numbers)."""
+    OB = chaos.ini["Object"]
+    if (obj or "").lower() not in OB:
+        return {}
+    variations = (_first(OB, obj, "BuildVariations") or "").split()
+    if not variations:
+        return _unit_capacity(chaos, obj)
+    each = [_unit_capacity(chaos, v) for v in variations]
+    return {k: each[0][k] for k in CAPACITY_KEYS if k in each[0] and all(e.get(k) == each[0][k] for e in each)}
+
+
+_capacity = capacity   # numbers_lines' keyword argument has the same name
+
+
+def numbers_lines(chaos, obj, without=(), capacity=False):
     """The numbers as lines (2026-12-02 per-target design, user's pick B): the unit, "HP 300 . Speed 40 . Build 8s"
     (with "Power -2" before Build when it uses or makes power, 2026-12-02),
     then one line per target it can hit when built, ground first, "Ground: Range 150 . Dmg 15 [38/s]" / "Air: Range
@@ -1324,7 +1398,9 @@ def numbers_lines(chaos, obj, without=()):
     nothing to show is left out, [] when nothing can be read. A target line longer than TIP_LINE_MAX (a squad of
     three kinds of gun) puts Dmg on a line of its own, so the game does not wrap it at a random spot. Last, the
     soldiers it comes with, named without damage: "Inside: Missile Defender \xd72" (user, 2026-12-02). Top-line fields
-    named in `without` are left out (Contra: its own "Power Required: N" line already says Power, 2026-12-03)."""
+    named in `without` are left out (Contra: its own "Power Required: N" line already says Power, 2026-12-03).
+    With `capacity`, Seats / Garrison / Max (capacity()) end the top line, or go on a line of their own right after it
+    when the line would pass TIP_LINE_MAX (2026-12-06); off by default, because Unit Lookup reads these lines."""
     got = numbers(chaos, obj)
     top = DOT.join(f"{k} {got[k]}" for k in TOP_LINE if k in got and k not in without)
     fields = {label: [f"{k} {got[f'{label} {k}']}" for k in ("Range", "Dmg") if f"{label} {k}" in got]
@@ -1334,6 +1410,11 @@ def numbers_lines(chaos, obj, without=()):
     else:
         rows = [(label, fields[label]) for label, _t in TARGETS if fields[label]]
     lines = [top] if top else []
+    cap = DOT.join(f"{k} {v}" for k, v in _capacity(chaos, obj).items()) if capacity else ""
+    if cap and top and len(top + DOT + cap) <= TIP_LINE_MAX:
+        lines[0] = top + DOT + cap
+    elif cap:
+        lines.insert(1 if top else 0, cap)
     for label, row in rows:
         line = f"{label}: " + DOT.join(row)
         if len(line) > TIP_LINE_MAX and row[-1].startswith("Dmg "):
@@ -1488,7 +1569,7 @@ def button_lines(chaos, d, users=()):
         return weapon_lines(chaos, d, list(users))
     unit = unit_object(chaos, d)
     if command in BUILD or unit:
-        return numbers_lines(chaos, unit) if unit else []
+        return numbers_lines(chaos, unit, capacity=True) if unit else []
     if command in POWER_COMMANDS:
         line = cooldown_text(_number(_first(chaos.ini["SpecialPower"], _power(d), "ReloadTime")))
         return [line] if line else []

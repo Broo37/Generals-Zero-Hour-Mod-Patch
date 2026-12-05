@@ -2203,6 +2203,173 @@ class StealthChaosTests(unittest.TestCase):
             self.assertEqual(cn.stealth_levels(self.chaos, obj), want, obj)
 
 
+CAPACITY_INI = """
+Locomotor BigLoco
+  Speed = 120
+End
+Locomotor VanLoco
+  Speed = 70
+End
+Object Hauler
+  KindOf = VEHICLE SELECTABLE
+  Behavior = TransportContain ModuleTag_Contain
+    Slots = 8
+  End
+End
+Object Chopper
+  KindOf = AIRCRAFT SELECTABLE
+  Behavior = HelixContain ModuleTag_Contain
+    Slots = 5
+  End
+End
+Object TurretJet
+  KindOf = AIRCRAFT SELECTABLE
+  Behavior = HelixContain ModuleTag_Contain
+    Slots = 1
+    AllowInsideKindOf = PORTABLE_STRUCTURE
+  End
+End
+Object Cafe
+  KindOf = STRUCTURE
+  Behavior = InternetHackContain ModuleTag_Contain
+    Slots = 8
+    AllowInsideKindOf = MONEY_HACKER
+  End
+End
+Object Fort
+  KindOf = STRUCTURE
+  MaxSimultaneousOfType = 1
+  Behavior = GarrisonContain ModuleTag_Contain
+    ContainMax = 10
+  End
+End
+Object Hole
+  KindOf = STRUCTURE
+  Behavior = TunnelContain ModuleTag_Contain
+    TimeForFullHeal = 5000
+  End
+End
+Object Hospital
+  KindOf = STRUCTURE
+  Behavior = HealContain ModuleTag_Contain
+    Slots = 10
+  End
+End
+Object Hero
+  KindOf = INFANTRY SELECTABLE
+  MaxSimultaneousOfType = 1
+End
+Object Nuke
+  KindOf = STRUCTURE
+  MaxSimultaneousOfType = DeterminedBySuperweaponRestriction
+End
+Object Odd2
+  KindOf = STRUCTURE
+  Behavior = CaveContain ModuleTag_Contain
+    CaveIndex = 1
+  End
+End
+Object Big
+  KindOf = STRUCTURE
+  BuildTime = 22.5
+  EnergyProduction = -10
+  MaxSimultaneousOfType = 1
+  Locomotor = SET_NORMAL BigLoco
+  Body = ActiveBody ModuleTag_Body
+    MaxHealth = 12345.0
+  End
+  Behavior = GarrisonContain ModuleTag_Contain
+    ContainMax = 10
+  End
+End
+Object Van
+  KindOf = VEHICLE SELECTABLE
+  BuildTime = 15
+  Locomotor = SET_NORMAL VanLoco
+  Body = ActiveBody ModuleTag_Body
+    MaxHealth = 400.0
+  End
+  Behavior = TransportContain ModuleTag_Contain
+    Slots = 10
+  End
+End
+"""
+
+
+class CapacityTests(unittest.TestCase):
+    """Seats / Garrison / Max for the tooltip top line (2026-12-06 stealth + seats design)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(CAPACITY_INI)
+        cls.chaos.game_data = lambda field: {"MaxTunnelCapacity": "10"}.get(field)
+
+    def test_capacity(self):
+        cap = lambda o: cn.capacity(self.chaos, o)
+        self.assertEqual(cap("Hauler"), {"Seats": "8"})
+        self.assertEqual(cap("Chopper"), {"Seats": "5"})
+        self.assertEqual(cap("TurretJet"), {})                  # a turret slot, no passengers
+        self.assertEqual(cap("Cafe"), {"Seats": "8"})                   # hackers (MONEY_HACKER) are passengers
+        self.assertEqual(cap("Fort"), {"Garrison": "10", "Max": "1"})
+        self.assertEqual(cap("Hole"), {"Seats": "10 shared"})
+        self.assertEqual(cap("Hospital"), {})                   # healing, not carrying
+        self.assertEqual(cap("Hero"), {"Max": "1"})
+        self.assertEqual(cap("Nuke"), {})                       # depends on the superweapon setting
+        for obj in ("Bike", "Spotter", "ShieldDozer", "Tank"):  # rider, Overlord-style slots, nothing
+            self.assertEqual(cap(obj), {}, obj)
+
+    def test_unknown_contain_kind_stops(self):
+        with self.assertRaisesRegex(ValueError, "CaveContain"):
+            cn.capacity(self.chaos, "Odd2")
+
+    def test_default_lines_have_no_capacity(self):          # Unit Lookup reads these and refuses unknown words
+        self.assertEqual(cn.numbers_lines(self.chaos, "Van"), ["HP 400 \xb7 Speed 70 \xb7 Build 15s"])
+
+    def test_capacity_on_the_top_line(self):
+        self.assertEqual(cn.numbers_lines(self.chaos, "Van", capacity=True),
+                         ["HP 400 \xb7 Speed 70 \xb7 Build 15s \xb7 Seats 10"])
+
+    def test_capacity_moves_to_its_own_line(self):
+        self.assertEqual(cn.numbers_lines(self.chaos, "Big", capacity=True),
+                         ["HP 12345 \xb7 Speed 120 \xb7 Power -10 \xb7 Build 22.5s", "Garrison 10 \xb7 Max 1"])
+
+    def test_capacity_alone(self):                           # nothing else to show: capacity is the first line
+        self.assertEqual(cn.numbers_lines(self.chaos, "Hero", capacity=True), ["Max 1"])
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class CapacityChaosTests(unittest.TestCase):
+    """Seats / Garrison / Max on the real Chaos v49 objects (2026-12-06 survey, spec "Expected results")."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+
+    def test_chaos_capacity(self):
+        cap = lambda o: cn.capacity(self.chaos, o)
+        for obj, want in (("ChinaVehicleHelix", {"Seats": "5"}), ("Tank_ChinaVehicleHelix", {"Seats": "10"}),
+                          ("Armor_AmericaVehicleStarLifter", {"Seats": "12"}), ("ChinaBunker", {"Garrison": "5"}),
+                          ("AmericaFireBase", {"Garrison": "4"}),
+                          ("ChinaInternetCenter", {"Seats": "8", "Max": "1"}),     # MaxSimultaneousOfType = 1
+                          ("GLAVehicleBattleBus", {"Seats": "10"}), ("Demo_GLAVehicleBattleBus", {"Seats": "6"}),
+                          ("AmericaInfantryColonelBurton", {"Max": "1"}), ("GLATankE100", {"Max": "3"}),
+                          ("MAUS", {"Max": "3"}), ("AmericaFieldGun", {"Max": "5"}),
+                          ("AmericaParticleCannonUplink", {}), ("GLAVehicleCombatBike", {}), ("ChinaTankOverlord", {}),
+                          ("AmericaBarracks", {}), ("AmericaVehicleComanche", {}), ("Lazr_AmericaJetRaptor", {})):
+            self.assertEqual(cap(obj), want, obj)
+        n = self.chaos.game_data("MaxTunnelCapacity")
+        self.assertRegex(n, r"^\d+$")
+        self.assertEqual(cap("GLATunnelNetwork"), {"Seats": f"{n} shared"})
+
+    def test_tooltip_lines(self):
+        CB = self.chaos.ini["CommandButton"]
+        d = lambda b: dict(cn._fields(CB[b.lower()]["lines"]))
+        self.assertEqual(cn.button_lines(self.chaos, d("Command_ConstructGLAVehicleBattleBus"))[0],
+                         "HP 400 \xb7 Speed 70 \xb7 Build 15s \xb7 Seats 10")
+        self.assertTrue(cn.button_lines(self.chaos, d("Command_ConstructAmericaInfantryColonelBurton"))[0]
+                        .endswith(" \xb7 Max 1"))
+
+
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
 class ChaosUnitTests(unittest.TestCase):
     """Numbers and badges on the real Chaos v49 objects."""
@@ -2847,9 +3014,10 @@ class CameoBuildTests(unittest.TestCase):
                              ("Command_UpgradeCobaltBomb", "Research 120s")):
             self.assertEqual(tip(button, 1), [last], button)
         # Chaos gave Summon the Balrog no text: its numbers alone (MaxHealth 5000, BalrogLocomotor 50, BuildTime 100;
-        # sword 4500, range 45, 2 s reload + 1.3 s swing = 99 frames, so 1364/s)
+        # sword 4500, range 45, 2 s reload + 1.3 s swing = 99 frames, so 1364/s); MordorBalrog's MaxSimultaneousOfType = 1
+        # (2026-12-06 seats design)
         self.assertEqual(self.tips["ccn_tip:command_summonbalrog"],
-                         "HP 5000 \xb7 Speed 50 \xb7 Build 100s\\nGround: Range 45 \xb7 Dmg 4500 [1364/s]")
+                         "HP 5000 \xb7 Speed 50 \xb7 Build 100s \xb7 Max 1\\nGround: Range 45 \xb7 Dmg 4500 [1364/s]")
 
     def test_marks_kept_entries_only_appended(self):
         from tools import tooltip_marks as tm
