@@ -1305,10 +1305,11 @@ NOTES.update({
             'The other stinger sites are not needed to win (scripts ENDING 2_ScreenSetup, '
             'ENDING_Chemicalfactory_explosion C, ChemPlantDestroyed C, Chem Plant Explode Rotate C, AnnounceWin, '
             'MissionBegin).',
-            '⚠️ **Two ways to lose:** when everything you own is destroyed, or, once the mission begins, when none'
-            ' of your units is left on the map (the first check of Mission_Fail_No_Units). Its second check counts'
-            ' the plain China names (`ChinaBarracks`, `ChinaCommandCenter`), not your `Spec_` buildings, so that '
-            'part never fires (scripts NormalLose, Mission_Fail_No_Units, MissionBegin).',
+            '⚠️ **Lose check:** you lose only when nothing of yours is left. NormalLose waits for everything you '
+            'own to be destroyed. Mission_Fail_No_Units (on once the mission begins) fires when nothing of yours, '
+            'units or buildings, is left on the map, so your buildings keep it quiet too; its other check counts '
+            'the plain China names (`ChinaBarracks`, `ChinaCommandCenter`), not your `Spec_` buildings, and never '
+            'fires (scripts NormalLose, Mission_Fail_No_Units, MissionBegin).',
             '💰 **Enemy gifts at the start:** the GLA gets $75,000 and right away buys Camo Netting, Scorpion '
             'Rocket, KVSK Rifle, AP Bullets, AP Rockets, Camouflage, Extra Salvage, Junk Repair, Worker Shoes, '
             'Anthrax Beta, Arm the Mob, Fortified Structure and Toxin Shells. It also gets the sciences Technical'
@@ -1413,10 +1414,9 @@ NOTES.update({
             'Toxin Grenadiers). Come from the south (H3) and keep out of F1-G2: any unit there makes the tunnel '
             'troops come out into the buildings at G1-H2. Burritos (500) outrange the Mortar Pit. The Hand of Nurgle '
             'of group 14 at G1 shoots to 550, so stay away from G1. When Stinger Site 04 dies the ending film starts '
-            'and you win. You lose if everything you own is gone, and also if none of your units is left on the map, '
-            'so always keep a few units back at your base (scripts AnnounceWin, ToxinGarrisonExitTunnel, '
-            'GarrisonToxinStructures, NormalLose, Mission_Fail_No_Units and MissionBegin; group 13 at H2; group 14 '
-            'at G1; catalog).',
+            'and you win. You lose only when nothing of yours, units or buildings, is left on the map (scripts '
+            'AnnounceWin, ToxinGarrisonExitTunnel, GarrisonToxinStructures, NormalLose, Mission_Fail_No_Units and '
+            'MissionBegin; group 13 at H2; group 14 at G1; catalog).',
         ],
     },
     "China 05 Artillery": {
@@ -1586,19 +1586,22 @@ NOTES.update({
             '🔒 **No artillery in the Artillery General mission:** Howitzer, Silkworm, Firestorm, Inferno, Nuke '
             'Cannon and Walking Stuka cannot be built, and most general powers (artillery barrage, napalm, EMP and'
             ' more) are hidden; Cash Hack 1 and Emergency Aid 1 stay. You get Battlemaster-type tanks, ECM, '
-            'Grinder, Troop Crawler, infantry and free Redguard capture and System Hack. The script also presses '
-            'Chain Guns and Black Napalm on your War Factory, but its command set has no such buttons, so those '
-            'two do nothing (scripts ON_Set Buildables, Remove Generals Powers, Remove/Grant Upgrades).',
+            'Grinder, Troop Crawler and infantry. At the start the script buys Redguard capture ($1,000) and '
+            'System Hack ($1,500) for you with your own money (see the money line). It also presses Chain Guns '
+            'and Black Napalm on your War Factory, but its command set has no such buttons, so those two do '
+            'nothing (scripts ON_Set Buildables, Remove Generals Powers, Remove/Grant Upgrades).',
             '🏭 **More tanks, more enemy tanks:** on Normal and Hard the GLA may build. The build checks of its '
             'attack teams (1 Technical and 1 Quad Cannon, then 2 and 2, built again when they die) count your '
             'Battlemasters, Dragons, Gattlings, Troop Crawlers, Grinders, MBTs and ECM tanks: more than 4, then '
             'more than 5 (scripts GLA_Set_Able to Build Units, GLA_Build if Player has > 4 Tanks, GLA_Build if '
             'Player has > 5 Tanks).',
             '💵 **Your money:** Easy keeps the starting money; Normal takes $5,000 away and Hard takes $7,500 away'
-            " (udr's names say you end with $5,000 and $2,500). The GLA's own starting money is taken away on "
-            'Normal and Hard, but the $50,000 gift comes on top. Two GLA supply stashes (H2, G3) can be captured '
-            'for cash (scripts Initial Cash_Normal ($5000), Initial Cash_Hard ($2500), Initial '
-            'Cash(Norm&Hard)_GLA ($0), Audio_Supply North Captured 1).',
+            " (udr's names say you end with $5,000 and $2,500). Right after that the script buys capture and "
+            'System Hack ($2,500 together) with what is left, so with the default $10,000 start money you most '
+            'likely have $7,500 on Easy, $2,500 on Normal and $0 on Hard. The GLA\'s own starting money is taken '
+            'away on Normal and Hard, but the $50,000 gift comes on top. Two GLA supply stashes (H2, G3) can be '
+            'captured for cash (scripts Initial Cash_Normal ($5000), Initial Cash_Hard ($2500), Remove/Grant '
+            'Upgrades, Initial Cash(Norm&Hard)_GLA ($0), Audio_Supply North Captured 1).',
         ],
         "areas": [Area('Black Lotus Goes Here', 'Lotus goes here', 'win'),
                   Area('Player Near Bridge', 'Alarm: all GLA hunt', 'alarm'),
@@ -1619,14 +1622,18 @@ NOTES.update({
         "beat": [
             '**Know what you have.** You start at C8 with a War Factory, a Barracks, a Coal Power Plant, 2 Sentinel '
             'Cannons, 4 MG Red Guards, 4 l33t Hackers and Black Lotus, but **no Dozer**; your Command Center stands '
-            'past the map edge. On Hard the script takes $7,500 at the start. During the intro you get System Hack '
-            'and capture for your MG Red Guards for free; its Chain Guns and Black Napalm do nothing, as your War '
-            'Factory has no such buttons. **No artillery here**, on every '
+            'past the map edge. At the start the script takes $5,000 (Normal) or $7,500 (Hard) and then buys '
+            'capture for your MG Red Guards ($1,000) and System Hack ($1,500) with what is left, so you most likely '
+            'start with $7,500 on Easy, $2,500 on Normal and $0 on Hard. System Hack researches in the off-map '
+            'Internet Cafe, which the intro deletes after about 63 seconds; it needs 55, so it most likely '
+            'finishes. Chain Guns and Black Napalm do nothing, as your War Factory has no such buttons. **No '
+            'artillery here**, on every '
             'difficulty: Kobra Howitzer, Silkworm Launcher, Immolator Cannon, Burrito, Hammer Cannon, Wurfrahmen 40, '
             'Hack Van and a second Black Lotus are locked. Your longest guns are Siege Soldier, Grinder Cannon and '
             'Sharpshooter (400), and they need no other building here (scripts ON_Set Buildables, Remove/Grant '
-            'Upgrades, Remove Generals Powers and Initial Cash_Hard ($2500); places; roster).',
-            "**Get money going.** Set the 4 l33t Hackers to hack inside your base. Use your MG Red Guards' free "
+            'Upgrades, Remove Generals Powers, Initial Cash_Normal ($5000), Initial Cash_Hard ($2500) and '
+            'INTRO_End_Letterbox (Enable User); places; roster).',
+            "**Get money going.** Set the 4 l33t Hackers to hack inside your base. Use your MG Red Guards' "
             'capture to take the **Oil Derrick at D8**, right next to your start; the Hospital at C6 is close too. '
             'The GLA Supply Stashes at H2 and G3 can be captured later. Money crates vanish 149 seconds after they '
             'appear, so do not count on them. Cash Hack 1 is still allowed (scripts Remove/Grant Upgrades, '
@@ -1845,9 +1852,10 @@ NOTES.update({
             'Defenders patrol the base at C2-D3 and E2-G3 (scripts Create Garrison Teams, Garrison Building 1 '
             'then Hunt, Garrison Building 2 then Hunt, Garrison Building 3 then Hunt, Spawn GLA Start Teams, '
             'Guard Team 1 to Guard Team 4).',
-            '🎁 **Help for you:** about 34 seconds after the film, 2 Listening Outposts arrive at B8. Your Command'
-            ' Center gives infantry the capture skill: the empty American Barracks (F8), Power Plant and War '
-            'Factory (E8) work for you once captured. Jarmen Kell appears at H7 and snipes the drivers of 2 Quad '
+            '🎁 **Help for you:** about 34 seconds after the film, 2 Listening Outposts arrive at B8. The script '
+            '"Give Infantry Capture" orders the capture upgrade with an AI action, which does nothing for a human '
+            'player, so buy Capture Building at your Barracks ($1,000) yourself; then the empty American Barracks '
+            '(F8), Power Plant and War Factory (E8) work for you once captured. Jarmen Kell appears at H7 and snipes the drivers of 2 Quad '
             'Cannons there, most likely leaving them empty for you to grab. On Easy only, the GLA stops building '
             'new base buildings once any unit of yours is in A2-H4 (scripts Briefing 1 Audio, Briefing 2 Audio, '
             'Briefing 3 Audio, Bring in Listening Posts, Give Infantry Capture, Enable War Factory, Enable Power '
@@ -1878,7 +1886,9 @@ NOTES.update({
             'Sentinel Cannons at B7. About 34 seconds after the film 2 Listening Outposts drive in at B8; they see '
             'hidden things, so send one to B7-C7 first: demo traps hide at C7, B6 and D8 (scripts Set Money - E, Set '
             'Money - N, Set Money - H and Bring in Listening Posts; places; roster).',
-            '**Capture early.** Your MG Red Guards can capture. Take the Missile Artillery Platform at E8 (ground '
+            '**Capture early.** First buy Capture Building at your Barracks ($1,000, 30 seconds): the script\'s '
+            'own order for it is an AI action that does nothing for you. Then take the Missile Artillery Platform '
+            'at E8 (ground '
             'and air, range 400) on the east road the attacks use, the Oil Derrick at D7, the empty American War '
             'Factory and Power Plant at E8 and the American Barracks at F8; the game switches them on once they are '
             'yours. The platform at B5 is close to groups 1 and 4 at A5, so take it after step 6 (scripts Give '
@@ -1962,9 +1972,12 @@ NOTES.update({
             '💰 **Money:** each GLA base starts with $30,000 and a supply pile of 100,000 (BG4 has two of 50,000),'
             ' on every difficulty. Each time BG1, BG2 or BG4 builds a Palace or a Black Market it gets another '
             '$30,000 and buys upgrades (Anthrax Beta, Fortified Structures, Toxin Shells, AP Bullets, AP Rockets,'
-            ' Camouflage, Junk Repair...). You get $12,000 on Easy and Normal. On Hard the script does not set '
-            'your money (scripts BG1-BG4 Start Cash, Supply Pile Size(s), !Get upgrades bg1/bg2/bg4 palace, !Get '
-            'upgrades bg1/bg2/bg4 BM, Give player money).',
+            ' Camouflage, Junk Repair...). At the very start, during the film, the script buys Capture Building '
+            '($1,000) for you with your start money; its Chain Guns order is refused because Chaos\'s buildings '
+            'already gave you Chain Guns, and Neutron Shells do not exist. You get $12,000 on Easy and Normal '
+            'after the film; on Hard the script does not set your money, so with the default $10,000 you most '
+            'likely have $9,000 (scripts BG1-BG4 Start Cash, Supply Pile Size(s), !Get upgrades bg1/bg2/bg4 '
+            'palace, !Get upgrades bg1/bg2/bg4 BM, Give upgrade to Nuke Cannon, Give player money).',
             '🫥 **Hidden dangers:** at the start BG1, BG2 and BG4 put Camo Netting (free in map.ini) on their '
             "buildings, so defences are hidden. GLA bomb trucks are always stealthed (map.ini). BG1's 32 demo "
             'traps stay on the map, because the script that deletes them is switched off (C2, C3, C7, D7, D8, E8,'
@@ -2007,9 +2020,11 @@ NOTES.update({
             '**After the film** you most likely have no Command Center, no War Factory, no Air Field and no Dozer. '
             'You still have a Barracks, a Supply Center, 4 Hammer Cannons (range 750), Sentinel Cannons, 4 Listening '
             'Posts, tanks and many MG Red Guards. You get $12,000 on Easy and Normal; on Hard the script does not '
-            'set your money. First buy a **Supply Helicopter** for the Supply Docks at D5 and E5. Your Barracks can '
+            'set your money, and it has bought Capture Building ($1,000) during the film, so you most likely have '
+            '$9,000. First buy a **Supply Helicopter** for the Supply Docks at D5 and E5. Your Barracks can '
             'build Siege Soldier (range 400), Sharpshooter, Pangolin and Officer without their other buildings, so '
-            'add **Siege Soldiers** (scripts Scene End, Give player money and Set Skillset & limit Science level; '
+            'add **Siege Soldiers** (scripts Scene End, Give player money, Give upgrade to Nuke Cannon and Set '
+            'Skillset & limit Science level; '
             'places; roster).',
             '**Attacks start right after the film.** Your army already passes the checks, so all four GLA bases send '
             'anti-infantry, anti-tank and anti-defense teams from the start: from BG1 by B4 to C4, from BG2 by G4 to '
@@ -2038,8 +2053,9 @@ NOTES.update({
             'With it build a War Factory, then **Hellstorm Cannons** (500) at C4, F4, D6 and F6. The script sets you '
             'to rank 1, so keep your four Hammer Cannons alive (scripts !get tech!, Reinforce Dozer and Set Skillset '
             '& limit Science level; map.ini; roster).',
-            '**Money.** Your Supply Helicopter gathers at D5 and E5. The script tries to buy Capture Building for '
-            'you at the start; if it did not, buy it at the Barracks. Then let MG Red Guards take the **Missile '
+            '**Money.** Your Supply Helicopter gathers at D5 and E5. The script buys Capture Building ($1,000 of '
+            'your money) for you at the start; if your start money was under $1,000 it could not, so then buy it '
+            'at the Barracks. Then let MG Red Guards take the **Missile '
             "Artillery Platforms** at C4 and E7 (ground and air, 400), on BG1's and BG3's ways in, and enemy Oil "
             "Derricks such as BG3's at B7 and C8. Spend what you gather, because of step 4 (scripts Give upgrade to "
             'Nuke Cannon and BG3 Supply Pile Sizes; places; catalog).',
@@ -2214,8 +2230,10 @@ NOTES.update({
             ' 72 units (about 58 on Normal, 44 on Easy). You also get the least money on Hard (scripts Wave 1b '
             'Start (h), Wave 1e Start(h), Wave 1j Start(h), Wave 2c Start(h), Wave 3a Start(h), Wave 4b Start(h),'
             ' Wave 5a Start(h), Wave 6 Start ... Wave 6d Start).',
-            '💰 **Money and gifts:** you get $25,000 on Easy, $18,000 on Normal and $10,000 on Hard. The script '
-            'buys Helix armor at your Air Field and capture for your infantry at the Barracks. It also presses '
+            '💰 **Money and gifts:** you get $25,000 on Easy, $18,000 on Normal and $10,000 on Hard. At the very '
+            'start the script buys Helix armor ($1,500, at your Air Field) and capture for your infantry ($1,000, '
+            'at the Barracks) with your start money; your money is set again after the intro, so in the end they '
+            'cost you nothing. It also presses '
             'Neutron Shells and Chain Guns, but none of your things has those buttons (Chaos has no Neutron Shells '
             'upgrade at all), so those two do nothing. On Easy and Normal you also '
             'get Cluster Mines and the artillery spots are shown on the map. The GLA gets no money, no sciences '
@@ -2247,8 +2265,9 @@ NOTES.update({
             'count from the end of the intro: you have **1:50** before the first group comes (scripts Beginning '
             'Money & Start Radar (h), Beginning Money & Start Radar (n), Beginning Money & Start Radar (e), Timer '
             'Starts and Limit Tech; places; roster).',
-            '**Capture early.** The game tries to give your infantry the capture upgrade at the start; if the '
-            'Barracks still offers it, buy it. Take the Oil Derrick at B3 first ($1,500 at once, then $200 every 12 '
+            '**Capture early.** At the very start the script buys the capture upgrade ($1,000) with your start '
+            'money, which the intro then replaces; if the Barracks still offers it, buy it. Take the Oil Derrick '
+            'at B3 first ($1,500 at once, then $200 every 12 '
             'seconds). Then take the **Missile Artillery Platforms** at B4 and D3 (they hit ground and air, range '
             '400), right on the wave 1 road. Later take the platforms at E5, C7 and B7 and the Oil Derrick at D5. '
             'Each platform you own shows a big part of the map around it (scripts Upgrade infantry to have capture, '
@@ -2303,9 +2322,10 @@ NOTES.update({
             'USABase_*_LOST, CINE_ENDSetup).',
             '⚠️ **You lose only when you lose everything:** no building or unit left (script LoseCondition).',
             '💰 **Money:** after the intro the game SETS both enemies to $50,000,000, on every difficulty. You get'
-            ' $30,000 on Easy and $15,000 on Normal; on Hard the script does not set your money, it only adds '
-            '$3,600 to the start money at the start (most likely $10,000, Chaos\'s default, so $13,600). On '
-            'Normal and Hard your Easy bonus army (2 Overlords, 2 ECM tanks, 2 Nuke '
+            ' $30,000 on Easy and $15,000 on Normal after the intro; on Hard the script does not set your money: '
+            'at the start it adds $3,600 and then buys the Command Center radar ($500) and capture ($1,000) with '
+            'it (its Chain Guns order does nothing), so with the default $10,000 you most likely have $12,100 to '
+            'spend at the start. On Normal and Hard your Easy bonus army (2 Overlords, 2 ECM tanks, 2 Nuke '
             'Cannons, Helixes, Airfield with 4 MiGs, supply choppers, Propaganda Center, oil derrick) is deleted '
             '(scripts INIT_USA_Funds, INIT_GLA_Funds, Easy_Cash, Med_Cash, EXPO_GivePlayerRadar C, '
             'Remove_Easy_Bonus_Units).',
@@ -2372,7 +2392,8 @@ NOTES.update({
             '**Weapon Research Plant**, the Air Field, the MiGs and the Supply Helicopters. You keep the Command '
             'Center, Barracks, War Factory, Supply Center, 2 Coal Power Plants, 3 Construction Dozers, 2 Hammer '
             'Cannons, 2 Main Battle Tanks, 2 ECM Tanks, 3 Blacksharks and some infantry. Money: Easy $30,000, Normal '
-            '$15,000; on Hard the script only adds $3,600 to your start money, most likely **$13,600** in all. First '
+            '$15,000; on Hard the script adds $3,600 and buys radar ($500) and capture ($1,000) for you with it, so '
+            'you most likely have **$12,100** to spend. First '
             'a Supply Helicopter for the Supply Dock at G2, '
             'then a Hellstorm Cannon (range 500), then a new Weapon Research Plant (scripts Remove_Easy_Bonus_Units, '
             'Easy_Cash, Med_Cash and EXPO_GivePlayerRadar C; places; roster).',

@@ -726,6 +726,18 @@ class WhyItsHard(unittest.TestCase):
                            ("TEAM_USE_COMMANDBUTTON_ABILITY", "BOMBTRUCKS", "Command_UpgradeGLABombTruckHE")])])
         self.assertEqual(sh.upgrade_lines(m, names), ["🔧 **Upgrades bought for GLA:** UpgradeGLAAPBullets (every "
                                                       "difficulty; script buy)."])
+        # TEAM_PARTIAL_USE_COMMANDBUTTON is (percentage, team, button): China 03-08 hide their Stinger Sites with
+        # Camo Netting at 100%; unrelated placements with a blank team (no button) must not decide it
+        chaos.ini["Object"]["glastingersite"] = {"name": "GLAStingerSite", "parent": None,
+                                                 "lines": ["CommandSet = StingerSet"]}
+        chaos.ini["CommandSet"]["stingerset"] = {"name": "StingerSet", "parent": None,
+                                                 "lines": ["1 = Command_UpgradeGLACamoNetting"]}
+        camo = ArtMission(things=[thing("GLAStingerSite", 1, 1, team="teamGLA"),
+                                  thing("GLAArmsDealer", 5, 5, team=""), thing("GLABlackMarket", 6, 6, team="")],
+                          teams=[Team("teamGLA", "GLA", [])], scripts=[script("hide", do=[
+                              ("TEAM_PARTIAL_USE_COMMANDBUTTON", 100.0, "teamGLA", "Command_UpgradeGLACamoNetting")])])
+        self.assertEqual(sh.upgrade_lines(camo, names), ["🔧 **Upgrades bought for GLA:** UpgradeGLACamoNetting "
+                                                         "(every difficulty; script hide)."])
         ini = "Object GLAArmsDealer\n  CommandSet = UdrDealerSet\nEnd\nCommandSet UdrDealerSet\n  1 = Command_UpgradeGLABuggyAmmo\nEnd\n"
         self.assertEqual(sh.upgrade_lines(m, names, ini), ["🔧 **Upgrades bought for GLA:** UpgradeGLABuggyAmmo, "
                                                            "UpgradeGLAAPBullets (every difficulty; script buy)."])
@@ -1272,6 +1284,32 @@ class RealArtillery(unittest.TestCase):
         self.assertIn("big red button (switched off at the start); build up (switched off at the start); !player "
                       "built shit trigger (runs on no difficulty (was Easy + Normal + Hard))", diff[0])
         self.assertIn("!tank team: SCUD Launcher −1", diff[1])
+
+    def test_china_12_hard_money_is_the_gift_minus_the_upgrades_the_script_buys(self):
+        # EXPO_GivePlayerRadar C (first frame, every difficulty) gives $3,600 and orders three upgrades; the game
+        # charges each one that lands (ProductionUpdate::queueUpgrade), so Hard starts with 10,000 + 3,600 - costs
+        import build_scout_report as bsr
+        from tools import cameo_names as cn
+        from tools import scout_hard as sh
+        from tools import scout_notes
+        chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        m, ini, _p = bsr.load_map(MAPS_DIR, next(main for n, main, _l, _v in bsr.ARTILLERY if n == 12))
+        s = next(x for x in m.scripts if x.name == "EXPO_GivePlayerRadar C")
+        gift, landed = 0, {}
+        for a in s.actions:
+            if a.name == "PLAYER_GIVE_MONEY":
+                gift += a.params[1].int_value
+            elif a.name in sh.BUTTON_WHO:
+                button = a.params[sh.BUTTON_WHO[a.name] + 1].str_value
+                if sh.button_lands(a, button, m, ini, chaos):
+                    upgrade = dict(cn._fields(chaos.ini["CommandButton"][button.lower()]["lines"]))["Upgrade"]
+                    landed[button] = int(float(cn._first(chaos.ini["Upgrade"], upgrade, "BuildCost")))
+        self.assertEqual(gift, 3600)
+        self.assertEqual(landed, {"Command_UpgradeChinaRadar": 500, "Command_UpgradeChinaRedguardCaptureBuilding": 1000})
+        hard = 10000 + gift - sum(landed.values())
+        notes = scout_notes.for_mission(bsr.artillery_title(12))
+        self.assertIn(f"${hard:,}", notes["beat"][0])
+        self.assertIn(f"${hard:,}", " ".join(notes["lines"]))
 
     def test_every_beat_step_cites_real_scripts_cells_and_names(self):
         import build_scout_report as bsr

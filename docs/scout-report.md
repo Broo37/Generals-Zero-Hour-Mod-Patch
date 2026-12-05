@@ -133,7 +133,12 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
   at top-level kinds (`Object`, `Weapon`, ...), not at every unindented line.
 - A script "presses" an upgrade button (NAMED_ / TEAM_USE_COMMANDBUTTON_ABILITY) only on an object whose own command
   set has that button (ScriptActions::doNamedUseCommandButtonAbility). Upgrades bought for the enemy leave out a button
-  no reached object's command set (map.ini first, then Chaos, CommandSetUpgrade sets too) has.
+  no reached object's command set (map.ini first, then Chaos, CommandSetUpgrade sets too) has. TEAM_PARTIAL_USE_
+  COMMANDBUTTON is (percentage, team, button); the other two are (object or team, button).
+- A scripted upgrade is bought, not given: it goes through ProductionUpdate::queueUpgrade, which refuses a player
+  upgrade the player cannot pay for and otherwise takes its Chaos price, then researches for its build time (a
+  building deleted meanwhile loses it). AI_PLAYER_BUILD_UPGRADE does nothing for the human player (no AI). Only
+  PLAYER_GRANT_SCIENCE / PLAYER_GRANT_UPGRADE are free. The hand lines give the price and the money left.
 - A strike that needs a script mark (flag) it turns off itself, where every script that turns the mark back on runs
   once and nothing switches it on again, comes "at most once in all" (shared by every script needing that mark), not
   "can repeat" (China 12's choke zones).
@@ -171,3 +176,8 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
   gone; China 04's off-map line and second loss route; China 12's choke strikes at most once (automatic line too);
   China 10's rush at 12 buildings. Hard start money: most likely $10,000 (Chaos's default; China 12 adds $3,600).
   85 scout tests.
+- 2026-12-06 (second re-check): the enemy upgrade filter read TEAM_PARTIAL_USE_COMMANDBUTTON's percentage as the team
+  (China 03, 04, 05, 08 lost Camo Netting; fixed, with a test); China 04's Mission_Fail_No_Units counts buildings too;
+  scripted upgrades are paid: China 06 Hard most likely starts with $0, China 09 Hard $9,000, China 12 Hard $12,100
+  (test), China 11's cost nothing in the end (money set after the intro), China 08's capture order does nothing.
+  86 scout tests.

@@ -25,6 +25,10 @@ TECH_LOCKS = ("TECHTREE_MODIFY_BUILDABILITY_OBJECT", "PLAYER_SCIENCE_AVAILABILIT
               "COMMANDBAR_REMOVE_BUTTON_OBJECTTYPE", "PLAYER_SCIENCE_PURCHASE_POINTS")
 UPGRADE_ACTIONS = ("NAMED_USE_COMMANDBUTTON_ABILITY", "TEAM_PARTIAL_USE_COMMANDBUTTON",
                    "TEAM_USE_COMMANDBUTTON_ABILITY", "AI_PLAYER_BUILD_UPGRADE")
+# which parameter names the object or team a use-button action works on (ScriptActions.cpp: TEAM_PARTIAL_USE_
+# COMMANDBUTTON is (percentage, team, button), the others (object or team, button))
+BUTTON_WHO = {"NAMED_USE_COMMANDBUTTON_ABILITY": 0, "TEAM_USE_COMMANDBUTTON_ABILITY": 0,
+              "TEAM_PARTIAL_USE_COMMANDBUTTON": 1}
 CMP = {0: "fewer than", 1: "at most", 2: "exactly", 3: "at least", 4: "more than", 5: "not"}
 FLIP = {0: 4, 1: 3, 2: 2, 3: 1, 4: 0, 5: 5}     # "a < b" read from b's side: "b > a"
 LEVELS = {"VETERAN": "Veteran", "ELITE": "Elite", "HEROIC": "Heroic"}
@@ -480,9 +484,10 @@ def button_lands(a, button, mission, ini_text, chaos):
     game presses a button only when the object's own command set has it,
     ScriptActions::doNamedUseCommandButtonAbility); True when it lands or nothing can be said (no Chaos, no object
     known)."""
-    if not chaos or not a.name.startswith(("NAMED_", "TEAM_")) or not a.params:
+    at = BUTTON_WHO.get(a.name)
+    if not chaos or at is None or len(a.params) <= at or not a.params[at].str_value:
         return True
-    who = a.params[0].str_value
+    who = a.params[at].str_value
     if a.name.startswith("NAMED_"):
         templates = [t.template for t in mission.things + list(getattr(mission, "later", [])) if t.name == who]
     else:

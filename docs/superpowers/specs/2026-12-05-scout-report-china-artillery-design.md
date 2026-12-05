@@ -191,3 +191,14 @@ Use these; check them against the dump, but do not spend a reader on China 01 fr
   second loss route. China 12: `_repeat_text` says "at most once in all" when the needed flag comes back only from
   never re-armed one-shot scripts. China 10: Last Ditch Effort also fires at 12 or fewer GLA buildings. China 01:
   Hard money most likely $10,000 (GameData DefaultStartingCash, Multiplayer.ini default). 85 scout tests.
+- 2026-12-06 (Codex re-check of 6e60987, engine source read): `button_lands` read TEAM_PARTIAL_USE_COMMANDBUTTON's
+  first parameter (a percentage) as the team, so blank-team placements decided it and China 03/04/05/08 lost their
+  Camo Netting lines; now `BUTTON_WHO` gives each action's own layout (regression test). China 04: Mission_Fail_No_Units
+  is !evaluateSkirmishPlayerHasUnitsInArea, buildings included, so only "nothing of yours left" loses; the keep-units
+  advice is gone. Scripted upgrades go through ProductionUpdate::queueUpgrade (refused if unaffordable, else charged,
+  then researched; a deleted building loses it) and AI_PLAYER_BUILD_UPGRADE does nothing for a human: China 06 (Easy
+  $7,500 / Normal $2,500 / Hard $0 after capture + System Hack; System Hack most likely finishes, 55 s of a ~63 s
+  intro), China 08 (buy capture yourself), China 09 (capture $1,000; Chain Guns refused as already owned; Hard
+  $9,000), China 11 (paid from start money that the intro replaces), China 12 (Hard $10,000 + $3,600 - radar $500 -
+  capture $1,000 = $12,100, real-map test). China 04's System Hack (55 s) most likely never finishes before the intro
+  deletes its Internet Cafe (~35 s); its note never promised it. 86 scout tests.
