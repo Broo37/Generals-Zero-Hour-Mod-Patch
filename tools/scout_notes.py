@@ -976,7 +976,8 @@ NOTES.update({
             '12 demo traps, 10 Mega Marauders, 7 airships, 13 Angry Mobs and 4 Jarmen Kell are placed at the '
             'start, plus a Command Center, Palace, Barracks, 2 Arms Dealers, Black Market and 3 Airpads (places).',
             '💵 **Your money and tech:** you get $20,000 on Easy and $15,000 on Normal, about a second after the '
-            'intro; on Hard no script sets it. "Fully Unlocked": the script that would lock your tech never runs,'
+            'intro; on Hard no script sets it, so you keep the money the game starts you with, most likely '
+            '$10,000 (Chaos\'s default). "Fully Unlocked": the script that would lock your tech never runs,'
             ' so you can build everything, including the buildings that start the waves (scripts EasySetup, '
             'MediumSetup, TechSetup).',
         ],
@@ -994,7 +995,9 @@ NOTES.update({
             '**Opening.** You start with a ready base: a Command Center at A4, a Supply Center at B5, a War Factory, '
             'a Barracks, 8 Coal Power Plants, 2 Sentinel Cannons, 3 Dragon Tanks and 34 MG Red Guards. About a '
             'second after the intro the game sets your money to $20,000 on Easy or $15,000 on Normal; on Hard no '
-            'script sets it. Nothing is locked here. First get a Supply Helicopter working the Supply Dock at B6, '
+            'script sets it, so you keep the money the game starts you with, most likely $10,000 (the default '
+            'start money in Chaos v49). Nothing is locked here. First get a Supply Helicopter working the Supply '
+            'Dock at B6, '
             'then put a **Hellstorm Cannon** (range 500, it needs only the Coal Power Plant and War Factory you '
             'have) on the east side near C5. There is no time limit: you lose only when everything you own is gone '
             '(scripts EasySetup, MediumSetup, TechSetup and LoseCondition; places; roster; Worth Taking).',
@@ -1302,10 +1305,10 @@ NOTES.update({
             'The other stinger sites are not needed to win (scripts ENDING 2_ScreenSetup, '
             'ENDING_Chemicalfactory_explosion C, ChemPlantDestroyed C, Chem Plant Explode Rotate C, AnnounceWin, '
             'MissionBegin).',
-            '⚠️ **Lose check:** you lose only when everything you own is destroyed. The second lose check also '
-            'needs "everything destroyed" and counts the plain China names (`ChinaBarracks`, '
-            '`ChinaCommandCenter`), not your `Spec_` buildings, so that part never fires (scripts NormalLose, '
-            'Mission_Fail_No_Units).',
+            '⚠️ **Two ways to lose:** when everything you own is destroyed, or, once the mission begins, when none'
+            ' of your units is left on the map (the first check of Mission_Fail_No_Units). Its second check counts'
+            ' the plain China names (`ChinaBarracks`, `ChinaCommandCenter`), not your `Spec_` buildings, so that '
+            'part never fires (scripts NormalLose, Mission_Fail_No_Units, MissionBegin).',
             '💰 **Enemy gifts at the start:** the GLA gets $75,000 and right away buys Camo Netting, Scorpion '
             'Rocket, KVSK Rifle, AP Bullets, AP Rockets, Camouflage, Extra Salvage, Junk Repair, Worker Shoes, '
             'Anthrax Beta, Arm the Mob, Fortified Structure and Toxin Shells. It also gets the sciences Technical'
@@ -1401,7 +1404,7 @@ NOTES.update({
             'so do not feed it units (scripts OutpostCaptured, !oil capped go boom, in de bennninnging and '
             'TechSetup; waypoint !hit here toxic; places; roster).',
             '**Leave the other Stinger Sites alone.** Only Stinger Site 04 matters. Each other one you kill gives '
-            'you 3 MG MG Red Guards and 2 Grenadier Tank Hunters but also sends a wave down from C2 to C7, right '
+            'you 3 MG Red Guards and 2 Grenadier Tank Hunters but also sends a wave down from C2 to C7, right '
             'next to your base (Site 03 brings Marauder Tanks, Quad Cannons and Toxin Tractors). Never kill the '
             '**GLA Command Center** at D1: that sends 20 Rebels and 10 RPG Troopers to hunt you (scripts !stinger 1 '
             'condition build, !stinger 2 condition build, !stinger 3 condition build, !CC build condition, !To Hunt '
@@ -1410,8 +1413,10 @@ NOTES.update({
             'Toxin Grenadiers). Come from the south (H3) and keep out of F1-G2: any unit there makes the tunnel '
             'troops come out into the buildings at G1-H2. Burritos (500) outrange the Mortar Pit. The Hand of Nurgle '
             'of group 14 at G1 shoots to 550, so stay away from G1. When Stinger Site 04 dies the ending film starts '
-            'and you win; you lose only if everything you own is gone (scripts AnnounceWin, ToxinGarrisonExitTunnel, '
-            'GarrisonToxinStructures and NormalLose; group 13 at H2; group 14 at G1; catalog).',
+            'and you win. You lose if everything you own is gone, and also if none of your units is left on the map, '
+            'so always keep a few units back at your base (scripts AnnounceWin, ToxinGarrisonExitTunnel, '
+            'GarrisonToxinStructures, NormalLose, Mission_Fail_No_Units and MissionBegin; group 13 at H2; group 14 '
+            'at G1; catalog).',
         ],
     },
     "China 05 Artillery": {
@@ -1580,9 +1585,10 @@ NOTES.update({
             'jarmen 2).',
             '🔒 **No artillery in the Artillery General mission:** Howitzer, Silkworm, Firestorm, Inferno, Nuke '
             'Cannon and Walking Stuka cannot be built, and most general powers (artillery barrage, napalm, EMP and'
-            ' more) are hidden; Cash Hack 1 and Emergency Aid 1 stay. You get Battlemaster-type tanks, ECM, Grinder, Troop Crawler, infantry and free '
-            'Chain Guns, Black Napalm, Redguard capture and System Hack (scripts ON_Set Buildables, Remove '
-            'Generals Powers, Remove/Grant Upgrades).',
+            ' more) are hidden; Cash Hack 1 and Emergency Aid 1 stay. You get Battlemaster-type tanks, ECM, '
+            'Grinder, Troop Crawler, infantry and free Redguard capture and System Hack. The script also presses '
+            'Chain Guns and Black Napalm on your War Factory, but its command set has no such buttons, so those '
+            'two do nothing (scripts ON_Set Buildables, Remove Generals Powers, Remove/Grant Upgrades).',
             '🏭 **More tanks, more enemy tanks:** on Normal and Hard the GLA may build. The build checks of its '
             'attack teams (1 Technical and 1 Quad Cannon, then 2 and 2, built again when they die) count your '
             'Battlemasters, Dragons, Gattlings, Troop Crawlers, Grinders, MBTs and ECM tanks: more than 4, then '
@@ -1613,8 +1619,9 @@ NOTES.update({
         "beat": [
             '**Know what you have.** You start at C8 with a War Factory, a Barracks, a Coal Power Plant, 2 Sentinel '
             'Cannons, 4 MG Red Guards, 4 l33t Hackers and Black Lotus, but **no Dozer**; your Command Center stands '
-            'past the map edge. On Hard the script takes $7,500 at the start. During the intro you get Chain Guns, '
-            'Black Napalm, System Hack and capture for your MG Red Guards for free. **No artillery here**, on every '
+            'past the map edge. On Hard the script takes $7,500 at the start. During the intro you get System Hack '
+            'and capture for your MG Red Guards for free; its Chain Guns and Black Napalm do nothing, as your War '
+            'Factory has no such buttons. **No artillery here**, on every '
             'difficulty: Kobra Howitzer, Silkworm Launcher, Immolator Cannon, Burrito, Hammer Cannon, Wurfrahmen 40, '
             'Hack Van and a second Black Lotus are locked. Your longest guns are Siege Soldier, Grinder Cannon and '
             'Sharpshooter (400), and they need no other building here (scripts ON_Set Buildables, Remove/Grant '
@@ -1944,7 +1951,9 @@ NOTES.update({
             'quiet (Scud Storm reloads in 7 minutes, Karl Gerat in 8) (scripts !Build Scud for BG1, !Build karl '
             'for BG2, !Fire ScudStorm! bg1, !Fire Karl! bg 2).',
             '🧪 **Nuclear Missile, or Propaganda + Internet Center:** BG4 fires the Anthrax Bomb and Rebel Ambush '
-            'at you whenever they are ready. BG1, BG2 and BG4 get Scud Launcher and Marauder sciences and can '
+            'at your most costly spot whenever they are ready; the Propaganda + Internet Center way fires Rebel '
+            'Ambush only while you hold more than $20,000 and the Anthrax Bomb only above $30,000. BG1, BG2 and '
+            'BG4 get Scud Launcher and Marauder sciences and can '
             'build flying tanks, Dragonflies and flying Scuds. It also starts the big "!Nuke" hunt teams of BG1, '
             'BG2 and BG4 (the Propaganda + Internet Center way only while you hold more than $30,000) (15 '
             'infantry, 5 hijackers, 13-vehicle groups, 5 bomb trucks, balloons, Dragonflies and a flying Scud) '
@@ -2019,8 +2028,9 @@ NOTES.update({
             "**Never build a Temple Of Gaia.** It makes BG1's Worker build a SCUD Storm at A1 and BG2's Worker a "
             'Mega Man Cannon at H1, and after 0:00 BG4 fires Anthrax Bomb and Rebel Ambush at you. A Weapon Research '
             'Plant starts the same two builds while you hold more than $35,000 or $40,000, so **keep your money '
-            'under $35,000**. Never add an Internet Cafe to a Weapon Research Plant: above $30,000 that brings big '
-            'hunting teams and more strikes (scripts !Build Scud for BG1, !Build karl for BG2, !Fire Anthrax BG4, '
+            'under $35,000**. Never add an Internet Cafe to a Weapon Research Plant: with both, BG4 fires Rebel '
+            'Ambush at your most costly spot while you hold more than $20,000, and above $30,000 the Anthrax Bomb '
+            'and the big hunting teams come too (scripts !Build Scud for BG1, !Build karl for BG2, !Fire Anthrax BG4, '
             '!Fire rebels BG4, !Give Science to Nuke and !Build Nuke team; roster).',
             '**After 0:00 the GLA gets stronger.** BG1, BG2 and BG4 get Technical Training, so most units they build '
             'from then on are born Heroic, and Cash Bounty 3, which the map.ini sets to the full cost of each unit '
@@ -2162,8 +2172,9 @@ NOTES.update({
             'Inferno Cannons (500), so meet it near F6 with your **whole army** (scripts HARD-Spawn Town Defenders, '
             'HARD-Spawn TEAM-DemolitionSquad and Guard TEAM-DemolitionSquad; groups 5, 6, 7 and 8; catalog).',
             '**Finish: kill the E1 statue before your last town statue.** When the five town statues (C6, E7, E5, '
-            'F6, G5) are down, a 5-minute timer starts and then all three GLA sides hunt you. But if the E1 statue '
-            'is already down, your last town statue is the sixth one and you **win at once**. E1 stands by the GLA '
+            'F6, G5) are down, a 5-minute timer starts and then all three GLA sides hunt you; if the main GLA has 12 '
+            'or fewer buildings left, that hunt starts right away. But if the E1 statue is already down, your last '
+            'town statue is the sixth one and you **win at once**. E1 stands by the GLA '
             'base in the north alarm zone, so hit it from range with your army in front: Hammer Cannon (750), '
             'Burrito or Wurfrahmen 40 (500). Leave one town statue (for example G5) for last. The GLA base does not '
             'have to die (scripts Destroyed 5 Statues, All Statues Destroyed, Last Ditch Effort, STATUE-05 Destroyed '
@@ -2172,11 +2183,13 @@ NOTES.update({
     },
     "China 11 Artillery": {
         "lines": [
-            '🎯 **Goal:** stop six GLA convoys that drive across the map. You win when enough units of the last '
-            'wave (wave 6) are dead: 8 on Easy, 15 on Normal, 18 on Hard. Ten seconds later the ending starts, a '
-            'Chinese army drives in and you win. Wave 6 starts about 23:40 after the intro, so plan on at least '
-            '24 minutes (scripts Wave 6 Complete (e), Wave 6 Complete (n), Wave 6 Complete (h), Winning Condition'
-            ' 1).',
+            '🎯 **Goal:** stop six GLA convoys that drive across the map. You win when 8 (Easy), 15 (Normal) or '
+            '18 (Hard) units of the LAST pair of wave 6 groups are dead. Only that pair counts (Wave 6a Team 5 and'
+            ' Wave 6b Team 5, or their Easy / Normal copies), and those numbers are its whole size on each '
+            'difficulty (6 + 2, 11 + 4, 11 + 7), so every unit of it must die. Ten seconds later the ending '
+            'starts, a Chinese army drives in and you win. Wave 6 starts about 23:40 after the intro and the last '
+            'pair comes about 25:45 (scripts Wave 6 Complete (e), Wave 6 Complete (n), Wave 6 Complete (h), Wave 6 '
+            'Team Member Destroyed, Wave 6d Start, Winning Condition 1).',
             '⚠️ **Not one may escape:** if even ONE GLA unit reaches an exit, you lose 11 seconds later. The '
             'exits are C2-D3 (very close to your base in A4), F3-F5 and F6-F7. You also lose if all your things '
             'are destroyed (scripts Losing Condition 1, Losing Condition 3, Losing Condition 4, Losing Condition '
@@ -2201,8 +2214,10 @@ NOTES.update({
             ' 72 units (about 58 on Normal, 44 on Easy). You also get the least money on Hard (scripts Wave 1b '
             'Start (h), Wave 1e Start(h), Wave 1j Start(h), Wave 2c Start(h), Wave 3a Start(h), Wave 4b Start(h),'
             ' Wave 5a Start(h), Wave 6 Start ... Wave 6d Start).',
-            '💰 **Money and gifts:** you get $25,000 on Easy, $18,000 on Normal and $10,000 on Hard. You also get '
-            'Neutron Shells, Chain Guns, Helix armor and infantry that can capture. On Easy and Normal you also '
+            '💰 **Money and gifts:** you get $25,000 on Easy, $18,000 on Normal and $10,000 on Hard. The script '
+            'buys Helix armor at your Air Field and capture for your infantry at the Barracks. It also presses '
+            'Neutron Shells and Chain Guns, but none of your things has those buttons (Chaos has no Neutron Shells '
+            'upgrade at all), so those two do nothing. On Easy and Normal you also '
             'get Cluster Mines and the artillery spots are shown on the map. The GLA gets no money, no sciences '
             'and no upgrades in the scripts, and the tech lock is switched off, so you can build everything '
             '(scripts Beginning Money & Start Radar (e)/(n)/(h), Upgrade Nuke Launcher to Neutron Shells, Upgrade'
@@ -2266,11 +2281,15 @@ NOTES.update({
             'places).',
             '**Wave 6 at 23:40 is the finish.** Five pairs of groups come, 30 to 35 seconds apart: one from A6 by '
             'B6, B5, B4 and C4, the other from C8 by C7, D6, D5 and D4. Both go to the **C2-D3 exit** next to your '
-            'base, so before 23:40 bring your army back to C4-D4 and the D3 platform. You win when 18 wave 6 units '
-            'are dead on Hard (15 on Normal, 8 on Easy); 10 seconds later the ending starts. Keep holding in those '
-            '10 seconds: a GLA unit that reaches an exit still loses the mission (scripts Timer 6 Starts, Wave 6 '
-            'Start, Wave 6 Team Member Destroyed, Wave 6 Complete (h), Wave 6 Complete (n), Wave 6 Complete (e), '
-            'Winning Condition 1 and Losing Condition 1; places).',
+            'base, so before 23:40 bring your army back to C4-D4 and the D3 platform and hold both ways in. Only '
+            'kills from the **last pair**, about 25:45, count for the win, and you need all of it: 18 on Hard, 11 '
+            'plus 7 (Marauder Tanks, Quad Cannons, Scorpions, Bomb Trucks, Rocket Buggies, Combat Cycles); 15 on '
+            'Normal, 11 plus 2 Rocket Buggies and 2 Battle Buses; 8 on Easy, 4 Marauder Tanks, 2 Quad Cannons and '
+            '2 SCUD Launchers. The first four pairs do not count but must not escape either. 10 seconds after the '
+            'last kill the ending starts; keep holding, a GLA unit that reaches an exit still loses the mission '
+            '(scripts Timer 6 Starts, Wave 6 Start, Wave 6d Start, Wave 6d Start (n), Wave 6d Start (e), Wave 6 Team '
+            'Member Destroyed, Wave 6 Complete (h), Wave 6 Complete (n), Wave 6 Complete (e), Winning Condition 1 '
+            'and Losing Condition 1; teams Wave 6a Team 5 and Wave 6b Team 5; places).',
         ],
     },
     "China 12 Artillery": {
@@ -2284,8 +2303,9 @@ NOTES.update({
             'USABase_*_LOST, CINE_ENDSetup).',
             '⚠️ **You lose only when you lose everything:** no building or unit left (script LoseCondition).',
             '💰 **Money:** after the intro the game SETS both enemies to $50,000,000, on every difficulty. You get'
-            ' $30,000 on Easy and $15,000 on Normal; on Hard the script does not set your money (only a $3,600 '
-            'gift at the start). On Normal and Hard your Easy bonus army (2 Overlords, 2 ECM tanks, 2 Nuke '
+            ' $30,000 on Easy and $15,000 on Normal; on Hard the script does not set your money, it only adds '
+            '$3,600 to the start money at the start (most likely $10,000, Chaos\'s default, so $13,600). On '
+            'Normal and Hard your Easy bonus army (2 Overlords, 2 ECM tanks, 2 Nuke '
             'Cannons, Helixes, Airfield with 4 MiGs, supply choppers, Propaganda Center, oil derrick) is deleted '
             '(scripts INIT_USA_Funds, INIT_GLA_Funds, Easy_Cash, Med_Cash, EXPO_GivePlayerRadar C, '
             'Remove_Easy_Bonus_Units).',
@@ -2295,10 +2315,11 @@ NOTES.update({
             'INTRO_ParticleCannon_FIRE).',
             '✈️ **Choke zones (Normal and Hard):** when one of your vehicles enters ChokeZone_01 (C1-C2), _02 '
             '(C5-C6), _03 (D5), _04 (F7), _06 (C2-C3) or _07 (E7-E8), the US Command Center drops leaflets plus a'
-            ' Spectre gunship, A-10 strike or MOAB on that spot. Ready about 2-3 min after the start; most likely '
-            'it comes only once, because every strike needs the leaflets and the script that allows them again '
-            'runs only once. It stops for good once US_CommandCenter (A3) is dead (scripts '
-            'Check_For_Player_ChokeZONE*, Attack_ChokeZone*_NOW, ENEMYUSA_Start_*).',
+            ' Spectre gunship, A-10 strike or MOAB on that spot. Ready about 2-3 min after the start. It comes at '
+            'most once in the whole game, for all zones together: every strike needs the leaflets mark and turns '
+            'it off, and the only script that turns it back on runs once. None at all once US_CommandCenter (A3) '
+            'is dead (scripts Check_For_Player_ChokeZONE*, Attack_ChokeZone*_NOW, ENEMYUSA_Start_*, '
+            'ENEMYUSA_Start_Leaflets_Timer2Expired).',
             '🚀 **Scud Storm and MOAB revenge:** the GLA may not build at the start, but its build list has a Scud'
             ' Storm (B8). It is allowed to build when your units reach ChokeZone_07 or ChokeZone_02 (20 s later; '
             '10 min on Easy), when all US Airfields or the Particle Cannon die, or 30 s after the US base dies '
@@ -2309,10 +2330,12 @@ NOTES.update({
             'Check_If_GLA_BaseStillAlive, ENEMYGLA_ScudStorm_FIRE, Use MOAB).',
             '🎓 **Free tech for the enemy:** GLA gets Technical Training, Marauders, GPS Scrambler, Scuds, Sneak '
             'Attack, Hijacker, Rebel Ambush 1-2, Cash Bounty 1-3, Emergency Repair 1-3, Anthrax Bomb, Paladin and'
-            ' Pathfinder, plus AP Rockets, AP Bullets, Junk Repair, Buggy Ammo, Booby Traps and more. USA gets '
-            'Paladin, Stealth Fighter, Pathfinder, Paradrop 1-2, A-10 1-3, Emergency Repair 1-3, Fuel Air Bomb, '
-            'Leaflets, Spectre, plus MOAB, Composite Armor, Advanced Training, Laser Missiles, Supply Lines and '
-            'Control Rods on all 20 Power Plants. The Strategy Center starts Bombardment after 4 min (scripts '
+            ' Pathfinder, plus AP Rockets, AP Bullets, Junk Repair and Rebel capture. USA gets Paladin, Stealth '
+            'Fighter, Pathfinder, Paradrop 1-2, A-10 1-3, Emergency Repair 1-3, Fuel Air Bomb, Leaflets, Spectre, '
+            'plus MOAB, Composite Armor, Advanced Training, Laser Missiles, Countermeasures, Rocket Pods and '
+            'Control Rods on all 20 Power Plants. The script also presses Buggy Ammo, Booby Traps, Elite Guard, '
+            'TOW Missile and Supply Lines, but those buildings have no such buttons, so they do nothing. The '
+            'Strategy Center starts Bombardment after 4 min (scripts '
             'ENEMYGLA_GiveScience_*, ENEMYGLA_BuyBase_Upgrades, ENEMYUSA_GiveScience_*, '
             'ENEMYUSA_Base_UpgradeOther, ENEMYUSA_Base_UpgradePowerPlants_TimerExpired, '
             'Strat_Goto_Bombardment_TimerExpired).',
@@ -2349,11 +2372,13 @@ NOTES.update({
             '**Weapon Research Plant**, the Air Field, the MiGs and the Supply Helicopters. You keep the Command '
             'Center, Barracks, War Factory, Supply Center, 2 Coal Power Plants, 3 Construction Dozers, 2 Hammer '
             'Cannons, 2 Main Battle Tanks, 2 ECM Tanks, 3 Blacksharks and some infantry. Money: Easy $30,000, Normal '
-            '$15,000; on Hard the script only gives **$3,600**. First a Supply Helicopter for the Supply Dock at G2, '
+            '$15,000; on Hard the script only adds $3,600 to your start money, most likely **$13,600** in all. First '
+            'a Supply Helicopter for the Supply Dock at G2, '
             'then a Hellstorm Cannon (range 500), then a new Weapon Research Plant (scripts Remove_Easy_Bonus_Units, '
             'Easy_Cash, Med_Cash and EXPO_GivePlayerRadar C; places; roster).',
-            '**First attacks.** The USA starts building 2 minutes after you get control and the GLA at 3 minutes; '
-            'both have $50,000,000, and only their on/off timers slow them. US teams (Comanche, Ranger, Humvee, '
+            '**First attacks.** Timers start the basic production: the USA builds from 2 minutes after you get '
+            'control and the GLA from 3 minutes; both have $50,000,000, and only their on/off timers slow them. US '
+            'teams (Comanche, Ranger, Humvee, '
             'Crusader, Paladin) come from the west by C2 to F2, G1 and G2; the GLA sends Rocket Buggies, then RPG '
             'Troopers, Rebels, ALLAHU ACKBAR and **Hijackers** from the south to G3. Put Hellstorm Cannons on the '
             'west road at F2 and the south road at G3, Advanced Gattling Tanks and later Gun Batteries against the '
@@ -2363,7 +2388,8 @@ NOTES.update({
             '**What not to do.** Only your Ravage, Dragon Tanks, Advanced Gattling Tanks, Main Battle Tanks, Dozers, '
             'Grinder Cannons, Hammer Cannons, Supply Helicopters and Support Crawlers set off the alarms. On Normal '
             'and Hard one of them in a **choke zone** (C1-C2, C2-C3, C5-C6, D5, F7, E7-E8) makes the US Command '
-            'Center drop a strike on that spot, most likely only once. Two of them in the US base (A1-C4) or the GLA '
+            'Center drop a strike on that spot, at most once in the whole game for all zones together. Two of them '
+            'in the US base (A1-C4) or the GLA '
             'base (A5-E8) make that whole side attack. Any ground unit of yours at E7-E8 or C5-C6 lets the GLA build '
             'its Scud Storm. Do not capture the Tech Repair Bay at E3: it is booby-trapped (scripts '
             'PLAYER_Define_Trap_Units, Check_For_Player_ChokeZONE01, Attack_ChokeZone01_Spectre_NOW, '
@@ -2385,12 +2411,17 @@ NOTES.update({
             'Storm at B8 (scripts INTRO_ParticleCannons_TimerExpired_HARD, INTRO_ParticleCannons_TimerExpired_MED, '
             'INTRO_ParticleCannons_TimerExpired_EASY, INTRO_ParticleCannon_FIRE, USABase_ParticleCannons_LOST and '
             'USABase_AirFields_LOST; group 18 at A2; catalog).',
-            '**The US base first.** Kill the **US Command Center** at A3 (group 20) first: the choke-zone strikes '
-            'stop for good when it dies. Then the Particle Cannon. Burritos and Wurfrahmen 40 (500) outrange the '
+            '**The US base first, but get ready.** Before the last US production building dies, add Hellstorm '
+            'Cannons on the south road at G3: once the USA has no production building left, or 2 of your alarm '
+            'vehicles are in the GLA base, the GLA also builds stronger raids with Jarmen Kell, SCUD Launchers, 5 '
+            'Hijackers, Scorpions and Toxin Tractors. Kill the **US Command Center** at A3 (group 20) first: no '
+            'choke-zone strike comes after it dies. Then the Particle Cannon. Burritos and Wurfrahmen 40 (500) '
+            'outrange the '
             "Missile Artillery Platforms at A4 and B4 (400); the US base's SCUD Launchers (550) need the Hammer "
             'Cannons (750). Keep fewer than 2 alarm vehicles inside A1-C4. On Normal and Hard the guard towers at '
             'C1, C2 and C3 hold hidden squads (a Jarmen Kell at C2), so break them from range (scripts '
-            'Check_For_No_USCommandCenter, US_Spawn_Scuds and SPAWN_USBase_GuardTeams02; group 20 at A3; group 26 at '
+            'GLA_StartBuildingInfantry03, GLA_Base_Breached_True, Check_For_No_USCommandCenter, US_Spawn_Scuds and '
+            'SPAWN_USBase_GuardTeams02; teams GLA_InfantryTeam10 and GLA_VehicleTeam08; group 20 at A3; group 26 at '
             'A4; group 16 at B4; catalog).',
             '**Scud Storm and the GLA base.** Once the GLA may build it, the Scud Storm goes up at B8 and fires at '
             'your most costly spot each time it is ready; kill it as soon as it rises. If the US base dies while the '

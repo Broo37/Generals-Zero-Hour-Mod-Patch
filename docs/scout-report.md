@@ -131,6 +131,14 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
   has *more* than N. The note says it the right way round.
 - udr's map.ini puts `AddModule` and `Behavior` lines at the start of the line, so the map.ini is cut into blocks only
   at top-level kinds (`Object`, `Weapon`, ...), not at every unindented line.
+- A script "presses" an upgrade button (NAMED_ / TEAM_USE_COMMANDBUTTON_ABILITY) only on an object whose own command
+  set has that button (ScriptActions::doNamedUseCommandButtonAbility). Upgrades bought for the enemy leave out a button
+  no reached object's command set (map.ini first, then Chaos, CommandSetUpgrade sets too) has.
+- A strike that needs a script mark (flag) it turns off itself, where every script that turns the mark back on runs
+  once and nothing switches it on again, comes "at most once in all" (shared by every script needing that mark), not
+  "can repeat" (China 12's choke zones).
+- The "Off the map" line leaves out a building that a script that can run deletes by name (China 04 Artillery's intro
+  deletes its off-map Internet Cafe and Power Plant; the Tank China04, 06 and 09 lines lost such buildings too).
 
 ## Results
 
@@ -156,3 +164,10 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
   powers are not all hidden; China 05's Carpet Bomb most likely never reaches you; China 12's choke-zone strike
   most likely comes once, and any one unit (not three) wakes the fake base's Jarmen Kell. 82 scout tests. Not
   checked in a real match yet.
+- 2026-12-06 (later): Codex review of How to Beat It, seven findings fixed: China 11 counts only the last wave 6 pair
+  (8 / 15 / 18 = every unit of it); script upgrade gifts checked against command sets (China 06's and 11's Chain
+  Guns, Black Napalm and Neutron Shells do nothing, China 12's Buggy Ammo, Booby Traps, TOW and Supply Lines too);
+  China 09's $20,000 (Rebel Ambush) and $30,000 thresholds; China 12's stronger GLA raids once the US production is
+  gone; China 04's off-map line and second loss route; China 12's choke strikes at most once (automatic line too);
+  China 10's rush at 12 buildings. Hard start money: most likely $10,000 (Chaos's default; China 12 adds $3,600).
+  85 scout tests.

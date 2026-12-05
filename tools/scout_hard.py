@@ -338,7 +338,47 @@ def _repeat_text(s, mission=None):
         return "once each time another script switches it on"
     if always:
         return f"again every {s.delay} seconds" if s.delay else "over and over, non-stop"
+    limit = _flag_limit(s, mission)
+    if limit:
+        n, flag, setters = limit
+        times = "once" if n == 1 else f"{n} times"
+        back = (f"only {setters[0]}, which runs once, turns it back on" if n == 1
+                else f"only {listed(setters, DIFF_NAMES)}, each running once, turn it back on")
+        return (f"at most {times} in all, shared by every script that needs the script's mark “{flag}”: each one "
+                f"turns it off, and {back}")
     return "each time its check is true (it can repeat)"
+
+
+def _sets_flag(a, flag=None, on=True):
+    return (a.name == "SET_FLAG" and len(a.params) >= 2 and (flag is None or a.params[0].str_value == flag)
+            and bool(a.params[1].int_value) == on)
+
+
+def _flag_limit(s, mission):
+    """(at most how many times, flag, [setter script]) when every branch of the script's check needs a flag on that
+    the script itself turns off, and every script that can turn it back on is a one-shot one that nothing starts
+    again (not switched on by a script that can run, not a subroutine, a sequential script or a team callback); else
+    None. The game switches a one-shot script off after it runs, so the flag comes back on at most once per such
+    script, and every script needing it shares those times."""
+    if mission is None or not s.conditions:
+        return None
+    needed = None
+    for ors in s.conditions:
+        here = {c.params[0].str_value for c in ors
+                if c.name == "FLAG" and len(c.params) >= 2 and c.params[1].int_value}
+        needed = here if needed is None else needed & here
+    offs = {a.params[0].str_value for a in s.actions + s.else_actions if _sets_flag(a, on=False)}
+    named = _switches(mission)
+    callbacks = {name for tm in (getattr(mission, "teams", {}) or {}).values()
+                 for _k, name in getattr(tm, "callbacks", ()) or ()}
+    for flag in sorted((needed or set()) & offs):
+        setters = [t for t in mission.scripts if ever_runs(t, mission)
+                   and any(_sets_flag(a, flag) for a in t.actions + t.else_actions)]
+        if setters and all(t.oneshot and not t.subroutine and t.name not in callbacks and not named["seq"].get(t.name)
+                           and not any(ever_runs(e, mission) for e in named["enable"].get(t.name, ()))
+                           for t in setters):
+            return len(setters), flag, [t.name for t in setters]
+    return None
 
 
 def money(mission):
@@ -405,8 +445,64 @@ def science_lines(mission, names):
     return out
 
 
-def upgrade_lines(mission, names):
-    """Upgrades the enemy's scripts buy, per script."""
+SET_LINE = re.compile(r"(?i)^\s*CommandSet(?:Alt)?\s*=\s*(\S+)")
+BUTTON_LINE = re.compile(r"^\s*\d+\s*=\s*(\S+)")
+
+
+def _set_names(template, chaos, ini_objects, depth=0):
+    """Every command set an object can show: the CommandSet line and the CommandSetUpgrade sets (CommandSet,
+    CommandSetAlt) of its map.ini block, else of its Chaos block (and the block it is a reskin of)."""
+    if template.lower() in ini_objects and depth == 0:
+        found = [m.group(1) for m in map(SET_LINE.match, ini_objects[template.lower()][1]) if m]
+        if found:
+            return found
+    b = chaos.ini["Object"].get(template.lower()) if chaos else None
+    if not b:
+        return []
+    found = [m.group(1) for m in map(SET_LINE.match, b["lines"]) if m]
+    if b.get("parent") and depth < 5:
+        found += _set_names(b["parent"], chaos, ini_objects, depth + 1)
+    return found
+
+
+def _set_buttons(name, chaos, ini_sets):
+    """The buttons of a command set: the map.ini's block of that name, else Chaos's."""
+    if name.lower() in ini_sets:
+        lines = ini_sets[name.lower()][1]
+    else:
+        b = chaos.ini["CommandSet"].get(name.lower()) if chaos else None
+        lines = b["lines"] if b else []
+    return {m.group(1).lower() for m in map(BUTTON_LINE.match, lines) if m}
+
+
+def button_lands(a, button, mission, ini_text, chaos):
+    """False when a NAMED_ / TEAM_ use-button action reaches only objects whose command sets all lack the button (the
+    game presses a button only when the object's own command set has it,
+    ScriptActions::doNamedUseCommandButtonAbility); True when it lands or nothing can be said (no Chaos, no object
+    known)."""
+    if not chaos or not a.name.startswith(("NAMED_", "TEAM_")) or not a.params:
+        return True
+    who = a.params[0].str_value
+    if a.name.startswith("NAMED_"):
+        templates = [t.template for t in mission.things + list(getattr(mission, "later", [])) if t.name == who]
+    else:
+        team = mission.teams.get(who)
+        templates = [t.template for t in mission.things if t.team == who] + [u for u, _n in (team.units if team else [])]
+    ini_objects, ini_sets = ini_blocks(ini_text), ini_blocks(ini_text, ("commandset",))
+    known = False
+    for tpl in dict.fromkeys(templates):
+        sets = _set_names(tpl, chaos, ini_objects)
+        for name in sets:
+            buttons = _set_buttons(name, chaos, ini_sets)
+            known = known or bool(buttons)
+            if button.lower() in buttons:
+                return True
+    return not known
+
+
+def upgrade_lines(mission, names, ini_text=""):
+    """Upgrades the enemy's scripts buy, per script; a button no reached object's command set has is left out (the
+    game does not press it)."""
     by = collections.OrderedDict()
     for s in mission.scripts:
         if not ever_runs(s, mission):
@@ -420,7 +516,7 @@ def upgrade_lines(mission, names):
             what = None
             for p in a.params:
                 v = p.str_value
-                if re.match(r"(?i)^Command_\w*Upgrade", v):
+                if re.match(r"(?i)^Command_\w*Upgrade", v) and button_lands(a, v, mission, ini_text, names.chaos):
                     what = names.button(v)
                 elif a.name == "AI_PLAYER_BUILD_UPGRADE" and v.lower().startswith("upgrade_"):
                     what = names.upgrade(v)
@@ -441,16 +537,17 @@ TOP_LEVEL = re.compile(r"(?i)^(Object|ObjectReskin|ChildObject|CommandSet|Comman
                        r"MultiplayerSettings|GameData|Bridge|Road|Terrain|WaterSet)\b(?:\s+(\S+))?\s*$")
 
 
-def ini_blocks(text):
-    """{name lower-case: (name, [line])} of the map.ini's Object blocks (comments and blank lines dropped), split at
-    top-level kinds (TOP_LEVEL) in column 0; a later block of the same name wins, like the game."""
+def ini_blocks(text, kinds=("object", "objectreskin", "childobject")):
+    """{name lower-case: (name, [line])} of the map.ini's Object blocks (or the blocks of the other kinds asked for,
+    lower-case), comments and blank lines dropped, split at top-level kinds (TOP_LEVEL) in column 0; a later block of
+    the same name wins, like the game."""
     out, cur = {}, None
     for raw in (text or "").splitlines():
         code = cn._strip(raw)
         m = TOP_LEVEL.match(code) if code[:1].strip() else None
         if m:
             cur = None
-            if m.group(1).lower() in ("object", "objectreskin", "childobject") and m.group(2):
+            if m.group(1).lower() in kinds and m.group(2):
                 cur = (m.group(2), [])
                 out[m.group(2).lower()] = cur
             continue
@@ -703,7 +800,7 @@ def why_hard(mission, ini_text, catalog):
     money_part = money_lines(mission)
     enemy_money = [m for m in money_part if m.startswith("💰")]
     yours = [m for m in money_part if not m.startswith("💰")]
-    found = (enemy_money + science_lines(mission, names) + upgrade_lines(mission, names)
+    found = (enemy_money + science_lines(mission, names) + upgrade_lines(mission, names, ini_text)
              + veteran_lines(mission, ini_text, names) + team_lines(mission, names)
              + revenge_lines(mission, names, spot, from_text))
     return found + yours if found else []

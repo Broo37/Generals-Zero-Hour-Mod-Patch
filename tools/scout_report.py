@@ -436,14 +436,25 @@ _NAMELESS_BLOCK = re.compile(r"(?m)^(?!end\b)([A-Za-z]\w*)[ \t\r]*$", re.IGNOREC
 _MODULE_CHANGE = re.compile(r"^\s*((?:Add|Remove|Replace)Module\s+\S+)")
 
 
+def deleted_by_name(mission):
+    """Script names of the objects a script that can run deletes by name (NAMED_DELETE)."""
+    from tools import scout_hard          # imported here: scout_hard imports this module
+    return {a.params[0].str_value for s in mission.scripts if scout_hard.ever_runs(s, mission)
+            for a in s.actions + s.else_actions if a.name == "NAMED_DELETE" and a.params}
+
+
 def off_map(mission, catalog):
     """[(name, cell, count)] of the player's buildings placed past the playable edge (every China Chaos Tank map hides
     a plain Command Center there), in map order; cell is the nearest one on the map. Units are left out: an intro may
-    drive them in."""
+    drive them in; so is a building a script that can run deletes by name (China 04 Artillery's intro deletes its
+    off-map Internet Cafe and Power Plant)."""
     w, h = mission.size
     out = collections.Counter()
+    gone = deleted_by_name(mission) if getattr(mission, "scripts", None) else set()
     for t in mission.player_things():
         i = catalog.get(t.template)
+        if t.name and t.name in gone:
+            continue
         if i.category in ("building", "defense", "superweapon") and not (0 <= t.x <= w and 0 <= t.y <= h):
             out[(i.name, cell(t.x, t.y, mission.size))] += 1
     return [(name, c, n) for (name, c), n in out.items()]

@@ -283,6 +283,20 @@ class Script(unittest.TestCase):
                          thing("cc", -10, 10)])                               # the enemy's: not listed
         self.assertEqual(sr.off_map(m, cat), [("Command Center", "A4", 1), ("Command Center", "A1", 1)])
 
+    def test_off_map_leaves_out_a_building_a_script_that_can_run_deletes_by_name(self):
+        # China 04 Artillery: INTRO_done deletes the off-map Internet Cafe and Power Plant on every difficulty, so
+        # they do not keep you alive; a delete in a script that never runs does not count
+        cat = FakeCatalog({"ic": info("Internet Cafe", "building"), "pp": info("Coal Power Plant", "building"),
+                           "cc": info("Command Center", "building")})
+        things = [thing("ic", -100, 950, side="Me", name="ChinaInternetCenter"),
+                  thing("pp", -120, 950, side="Me", name="ChinaPwrPlnt"),
+                  thing("cc", -140, 950, side="Me", name="Kept")]
+        done = script("INTRO_done", side="(neutral)", do=[("NAMED_DELETE", "ChinaInternetCenter"),
+                                                          ("NAMED_DELETE", "ChinaPwrPlnt")])
+        never = script("never", side="(neutral)", active=0, do=[("NAMED_DELETE", "Kept")])
+        m = ArtMission(things, scripts=[done, never])
+        self.assertEqual(sr.off_map(m, cat), [("Command Center", "A1", 1)])
+
     def test_map_ini_changes_skip_buildable(self):
         text = "Object GLAStingerSite\n Buildable = No\nEnd\nObject GLATankScorpion\n MaxHealth = 9\nEnd\n"
         self.assertEqual(sr.map_ini_changes(text, {"GLAStingerSite", "GLATankScorpion", "Other"}),
@@ -653,6 +667,68 @@ class WhyItsHard(unittest.TestCase):
                          ["🎓 **Sciences for GLA:** Rank 10, Marauder Tank (every difficulty; script power ups)."])
         self.assertEqual(sh.upgrade_lines(m, names), ["🔧 **Upgrades bought for GLA:** UpgradeGLAAPBullets, "
                                                       "GLAUpgradeKVSKRifle (every difficulty; script power ups)."])
+
+    def test_a_strike_needing_a_mark_only_a_one_shot_script_turns_back_on_comes_at_most_once(self):
+        # China 12's choke zones: each strike needs OKAY_ToLaunch_Leaflets and turns it off; only the one-shot
+        # ENEMYUSA_Start_Leaflets_Timer2Expired turns it on, and nothing switches that one on again
+        from tools import scout_hard as sh
+        strike = script("Attack_ChokeZone01_Spectre_NOW", side="ENEMY_USA", oneshot=0,
+                        ifs=[[("FLAG", "OKAY_ToLaunch_Leaflets", 1), ("FLAG", "PLAYER_Has_Units_CHOKEZONE01", 1)]],
+                        do=[("SET_FLAG", "OKAY_ToLaunch_Leaflets", 0),
+                            ("NAMED_FIRE_SPECIAL_POWER_AT_WAYPOINT", "US_CC", "SuperweaponSpectreGunship", "spot"),
+                            ("ENABLE_SCRIPT", "ENEMYUSA_Start_Leaflets_TimerExpired")])
+        timer = script("ENEMYUSA_Start_Leaflets_TimerExpired", side="ENEMY_USA",
+                       ifs=[[("TIMER_EXPIRED", "t1")]], do=[("SET_MILLISECOND_TIMER", "t2", 45)])
+        arm = script("ENEMYUSA_Start_Leaflets_Timer2Expired", side="ENEMY_USA",
+                     ifs=[[("TIMER_EXPIRED", "t2")]], do=[("SET_FLAG", "OKAY_ToLaunch_Leaflets", 1)])
+        m = ArtMission(scripts=[strike, timer, arm])
+        self.assertEqual(sh._repeat_text(strike, m),
+                         "at most once in all, shared by every script that needs the script's mark "
+                         "“OKAY_ToLaunch_Leaflets”: each one turns it off, and only "
+                         "ENEMYUSA_Start_Leaflets_Timer2Expired, which runs once, turns it back on")
+        # a script that can run and switches the arming script on again: the strike can repeat
+        again = script("re-arm", side="ENEMY_USA", oneshot=0, ifs=[[("TIMER_EXPIRED", "t3")]],
+                       do=[("ENABLE_SCRIPT", "ENEMYUSA_Start_Leaflets_Timer2Expired")])
+        self.assertEqual(sh._repeat_text(strike, ArtMission(scripts=[strike, timer, arm, again])),
+                         "each time its check is true (it can repeat)")
+        # the arming script repeats by itself (not one-shot): it can repeat too
+        loop = script("ENEMYUSA_Start_Leaflets_Timer2Expired", side="ENEMY_USA", oneshot=0,
+                      ifs=[[("TIMER_EXPIRED", "t2")]], do=[("SET_FLAG", "OKAY_ToLaunch_Leaflets", 1)])
+        self.assertEqual(sh._repeat_text(strike, ArtMission(scripts=[strike, timer, loop])),
+                         "each time its check is true (it can repeat)")
+
+    def test_an_upgrade_button_the_objects_command_set_lacks_is_not_listed(self):
+        # China 12's shape: the script presses Buggy Ammo on an Arms Dealer whose command set has no such button
+        # (the game skips it); a map.ini CommandSet block and a team's unit kinds count too
+        from types import SimpleNamespace
+        from tools import scout_hard as sh
+        chaos = SimpleNamespace(strings={}, ini={
+            "Object": {"glaarmsdealer": {"name": "GLAArmsDealer", "parent": None,
+                                         "lines": ["CommandSet = GLAArmsDealerCommandSet"]},
+                       "glablackmarket": {"name": "GLABlackMarket", "parent": None,
+                                          "lines": ["CommandSet = GLABlackMarketCommandSet"]},
+                       "glavehiclebombtruck": {"name": "GLAVehicleBombTruck", "parent": None,
+                                               "lines": ["CommandSet = BombTruckSet"]}},
+            "CommandSet": {"glaarmsdealercommandset": {"name": "GLAArmsDealerCommandSet", "parent": None,
+                                                       "lines": ["1 = Command_ConstructGLATechnical"]},
+                           "glablackmarketcommandset": {"name": "GLABlackMarketCommandSet", "parent": None,
+                                                        "lines": ["1 = Command_UpgradeGLAAPBullets"]},
+                           "bombtruckset": {"name": "BombTruckSet", "parent": None, "lines": ["1 = Command_Stop"]}},
+            "CommandButton": {}})
+        catalog = FakeCatalog({})
+        catalog.chaos = chaos
+        names = sh.Names(catalog)
+        trucks = Team("BOMBTRUCKS", "GLA", [("GLAVehicleBombTruck", 2)])
+        m = ArtMission(things=[thing("GLAArmsDealer", 1, 1, name="ad"), thing("GLABlackMarket", 2, 2, name="bm")],
+                       teams=[trucks], scripts=[script("buy", do=[
+                           ("NAMED_USE_COMMANDBUTTON_ABILITY", "ad", "Command_UpgradeGLABuggyAmmo"),
+                           ("NAMED_USE_COMMANDBUTTON_ABILITY", "bm", "Command_UpgradeGLAAPBullets"),
+                           ("TEAM_USE_COMMANDBUTTON_ABILITY", "BOMBTRUCKS", "Command_UpgradeGLABombTruckHE")])])
+        self.assertEqual(sh.upgrade_lines(m, names), ["🔧 **Upgrades bought for GLA:** UpgradeGLAAPBullets (every "
+                                                      "difficulty; script buy)."])
+        ini = "Object GLAArmsDealer\n  CommandSet = UdrDealerSet\nEnd\nCommandSet UdrDealerSet\n  1 = Command_UpgradeGLABuggyAmmo\nEnd\n"
+        self.assertEqual(sh.upgrade_lines(m, names, ini), ["🔧 **Upgrades bought for GLA:** UpgradeGLABuggyAmmo, "
+                                                           "UpgradeGLAAPBullets (every difficulty; script buy)."])
 
     def test_born_veteran_reads_udrs_column_0_modules_and_skips_comments(self):
         from tools import scout_hard as sh

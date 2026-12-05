@@ -180,3 +180,14 @@ Use these; check them against the dump, but do not spend a reader on China 01 fr
   Hand lines corrected: China 04 and 06 (not every general power is hidden), China 05 (the Carpet Bomb is given
   to the plain China Air Field, so most likely never yours), China 12 (the choke-zone strike most likely comes
   once; one unit, not three, wakes the fake base's Jarmen Kell). 82 scout tests.
+- 2026-12-06 (Codex review of ec011a1 / 339beb7): seven findings fixed. China 11's win counts only the last wave 6
+  pair (teams with teamOnUnitDestroyedScript "Wave 6 Team Member Destroyed"; 8 / 15 / 18 is its whole size). Upgrade
+  gifts checked against the object's command set (`scout_hard.button_lands`, also used for the enemy's "Upgrades
+  bought"): China 06's / 11's Chain Guns, Black Napalm and Neutron Shells and China 12's Buggy Ammo, Booby Traps,
+  Elite Guard, TOW and Supply Lines do nothing. China 09: Rebel Ambush above $20,000, Anthrax and the Nuke teams
+  above $30,000. China 12: GLA_StartBuildingInfantry03 (US production gone or GLA base breached) unlocks stronger
+  raids; Hard money = start money + $3,600. China 04: off-map buildings deleted by a script that can run are left
+  out (`scout_report.deleted_by_name`; Tank China04/06/09 lines change the same way) and Mission_Fail_No_Units is a
+  second loss route. China 12: `_repeat_text` says "at most once in all" when the needed flag comes back only from
+  never re-armed one-shot scripts. China 10: Last Ditch Effort also fires at 12 or fewer GLA buildings. China 01:
+  Hard money most likely $10,000 (GameData DefaultStartingCash, Multiplayer.ini default). 85 scout tests.
