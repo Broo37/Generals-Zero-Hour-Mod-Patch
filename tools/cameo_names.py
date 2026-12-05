@@ -528,27 +528,31 @@ class Chaos:
         ko = (_first(self.ini["Object"], obj, "KindOf") or "").split()
         return next((label for word, label in KINDS if word in ko), "Other")
 
-    def picture(self, md):
-        """The button picture cut from its sheet (sheet size may differ from the INI's TextureWidth/Height)."""
+    def picture(self, md, alpha=False):
+        """The button picture cut from its sheet (sheet size may differ from the INI's TextureWidth/Height), RGB, or
+        RGBA with the sheet's transparency when `alpha`. Sheets are looked for in Art\\Textures, then in Zero Hour's
+        Data\\English\\Art\\Textures (where its 388 px faction crests are), archive by archive."""
         key = md["Texture"].lower()
         if key not in self._sheets:
             if self._arch is None:
                 self._arch = _archives(self._dirs)
             stem = os.path.splitext(key)[0]
+            names = [folder + stem + ext for folder in ("art\\textures\\", "data\\english\\art\\textures\\")
+                     for ext in (".tga", ".dds")]
             for p, ents in self._arch:
-                hit = next((ents[n] for n in ("art\\textures\\" + stem + ".tga", "art\\textures\\" + stem + ".dds")
-                            if n in ents), None)
+                hit = next((ents[n] for n in names if n in ents), None)
                 if hit:
-                    self._sheets[key] = Image.open(io.BytesIO(bigfile.read_file(p, hit))).convert("RGB")
+                    self._sheets[key] = Image.open(io.BytesIO(bigfile.read_file(p, hit))).convert("RGBA")
                     break
             else:
                 raise KeyError(f"picture sheet {md['Texture']} not found in Chaos or game archives")
         img = self._sheets[key]
-        if "Coords" not in md:          # no Coords: the game draws the whole texture
-            return img.copy()
-        c = {k: int(v) for k, v in re.findall(r"(\w+):\s*(-?\d+)", md["Coords"])}
-        sx, sy = img.width / int(md["TextureWidth"]), img.height / int(md["TextureHeight"])
-        return img.crop((round(c["Left"] * sx), round(c["Top"] * sy), round(c["Right"] * sx), round(c["Bottom"] * sy)))
+        if "Coords" in md:              # no Coords: the game draws the whole texture
+            c = {k: int(v) for k, v in re.findall(r"(\w+):\s*(-?\d+)", md["Coords"])}
+            sx, sy = img.width / int(md["TextureWidth"]), img.height / int(md["TextureHeight"])
+            img = img.crop((round(c["Left"] * sx), round(c["Top"] * sy), round(c["Right"] * sx),
+                            round(c["Bottom"] * sy)))
+        return img.copy() if alpha else img.convert("RGB")
 
 
 # hit: what a build button's object can hit, (air, ground) or None (can_hit, 2026-11-29); None on other buttons
