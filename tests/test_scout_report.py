@@ -436,7 +436,8 @@ class RealChina06(unittest.TestCase):
         text = sr.note_markdown("China06", m, scout, "p.png", "December 4, 2026")
         self.assertIn("## 🧭 How This Mission Plays", text)
         self.assertLess(text.index("## 🧭 How This Mission Plays"), text.index("## 📋 Enemy at the Start"))
-        self.assertEqual(scout_notes.for_mission("China99"), {"lines": [], "areas": [], "targets": [], "glance": None})
+        self.assertEqual(scout_notes.for_mission("China99"), {"lines": [], "areas": [], "targets": [], "glance": None,
+                                                            "versions": {}})
 
     def test_start_and_picture(self):
         from tools import scout_picture

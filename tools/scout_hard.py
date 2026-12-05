@@ -1,0 +1,711 @@
+"""Scout Report, part 5: why a mission is hard and what its second version changes, read from the mission script and
+its map.ini (udr's China Chaos Artillery campaign, docs/superpowers/specs/2026-12-05-scout-report-china-artillery-
+design.md). why_hard lists what the map gives the enemy (money, sciences, upgrades, units born veteran), the AI teams it
+builds and what makes it build them, and the revenge scripts; version_diff compares a version map with the main map.
+Every line names the scripts it comes from. Read only.
+
+Engine facts used (TheSuperHackers/GeneralsGameCode): an AI team's production condition script that is not flagged
+for the AI's difficulty, or is missing, counts as always false; its on/off switch is not checked; its delay makes it
+checked every N seconds (Team.cpp TeamPrototype::evaluateProductionCondition).
+"""
+import collections
+import re
+
+from tools import cameo_names as cn
+from tools import scout_report as sr
+
+MONEY_ACTIONS = ("PLAYER_GIVE_MONEY", "PLAYER_SET_MONEY")
+POWER_AT_SPOT = {"NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT": (0, 1, 2),     # (who, power, waypoint) param index
+                 "NAMED_FIRE_SPECIAL_POWER_AT_WAYPOINT": (0, 1, 2),
+                 "TEAM_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT": (0, 1, 2)}
+POWER_AT_YOU = ("SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST",)                  # (player, power): your costliest spot
+REVENGE_CONDITIONS = ("NAMED_ATTACKED_BY_PLAYER", "NAMED_DESTROYED", "NAMED_DYING", "NAMED_TOTALLY_DEAD",
+                      "UNIT_HEALTH")
+TECH_LOCKS = ("TECHTREE_MODIFY_BUILDABILITY_OBJECT", "PLAYER_SCIENCE_AVAILABILITY", "COMMANDBAR_REMOVE_BUTTON_OBJECTTYPE",
+              "PLAYER_SCIENCE_PURCHASE_POINTS", "PLAYER_GRANT_SCIENCE")
+UPGRADE_ACTIONS = ("NAMED_USE_COMMANDBUTTON_ABILITY", "TEAM_PARTIAL_USE_COMMANDBUTTON", "TEAM_USE_COMMANDBUTTON_ABILITY",
+                   "AI_PLAYER_BUILD_UPGRADE")
+CMP = {0: "fewer than", 1: "at most", 2: "exactly", 3: "at least", 4: "more than", 5: "not"}
+LEVELS = {"VETERAN": "Veteran", "ELITE": "Elite", "HEROIC": "Heroic"}
+NAMES_SHOWN = 6             # names listed before "and N more"
+TEAM_GROUPS = 8             # AI production lines before "and N more"
+REVENGE_ROWS = 6
+DIFF_NAMES = 12             # script names listed per Versions line
+
+
+# ---------------------------------------------------------------- names a player reads
+
+class Names:
+    """Readable names from Chaos (catalog.chaos), or the raw names when there is no Chaos (tests)."""
+
+    def __init__(self, catalog):
+        self.catalog = catalog
+        self.chaos = getattr(catalog, "chaos", None)
+
+    def obj(self, template):
+        return self.catalog.get(template).name if self.catalog else template
+
+    def _string(self, label):
+        return cn._clean(self.chaos.strings.get((label or "").lower(), "")) if self.chaos and label else ""
+
+    def science(self, science):
+        """"Rank 10" for SCIENCE_Rank10 (no display name in Chaos), else Chaos's name ("Cash Bounty 3"), else the
+        science without SCIENCE_ and split ("Marauder Tank")."""
+        m = re.match(r"(?i)^SCIENCE_Rank(\d+)$", science)
+        if m:
+            return f"Rank {m.group(1)}"
+        if self.chaos:
+            name = self._string(cn._first(self.chaos.ini["Science"], science, "DisplayName"))
+            if name:
+                return name
+        rest = re.sub(r"(?i)^SCIENCE_", "", science)
+        return re.sub(r"(?<=[a-z])(?=[A-Z0-9])", " ", rest)
+
+    def button(self, button):
+        """A command button's name ("AP Bullets"), else the button without Command_ ("UpgradeGLAAPBullets")."""
+        if self.chaos:
+            b = self.chaos.ini["CommandButton"].get(button.lower())
+            if b:
+                name = self._string(dict(cn._fields(b["lines"])).get("TextLabel"))
+                if name:
+                    return name
+        return re.sub(r"(?i)^Command_", "", button)
+
+    def upgrade(self, upgrade):
+        if self.chaos:
+            name = self._string(cn._first(self.chaos.ini["Upgrade"], upgrade, "DisplayName"))
+            if name:
+                return name
+        return re.sub(r"(?i)^Upgrade_", "", upgrade)
+
+    def power(self, power):
+        """A special power by the button that fires it ("Anthrax Bomb"), else its own name."""
+        if self.chaos:
+            for b in self.chaos.ini["CommandButton"].values():
+                d = dict(cn._fields(b["lines"]))
+                if (d.get("SpecialPower") or "").lower() == power.lower():
+                    name = self._string(d.get("TextLabel"))
+                    if name:
+                        return name
+        return power
+
+
+def listed(names, n=NAMES_SHOWN):
+    """"A, B, C and 4 more" of names in order, each once."""
+    names = list(dict.fromkeys(names))
+    if len(names) <= n:
+        return ", ".join(names)
+    return ", ".join(names[:n]) + f" and {len(names) - n} more"
+
+
+def scripts_text(names):
+    names = list(dict.fromkeys(names))
+    return f"(script{'s' if len(names) > 1 else ''} {listed(names, DIFF_NAMES)})"
+
+
+def money_text(n):
+    return f"${n:,.0f}"
+
+
+def number(p):
+    return p.int_value if p.int_value else p.real_value
+
+
+def when_text(flags):
+    d = sr.difficulty_text(flags)
+    return f"{d} only" if d else "every difficulty"
+
+
+# ---------------------------------------------------------------- one condition in plain words
+
+def condition_text(c, mission, names):
+    """One script condition in plain words ("you built a Nuclear Missile Launcher"); unknown ones by their name."""
+    p = [x.str_value for x in c.params]
+    v = [number(x) for x in c.params]
+    human = mission.player.name
+
+    def who(side):
+        return "you" if side == human else side
+
+    def has(side):
+        return "you have" if side == human else f"{side} has"
+
+    def obj(tpl):
+        name = names.obj(tpl)
+        if name != tpl:
+            name += f" ({tpl})"
+        if mission.player.faction != "FactionChina" and tpl.lower().startswith("china"):
+            name += ", the plain China kind, most likely never yours"
+        return name
+
+    n = c.name
+    if n == "CONDITION_TRUE":
+        return "always"
+    if n == "CONDITION_FALSE":
+        return "never"
+    if n == "BUILT_BY_PLAYER" and len(p) >= 2:
+        return f"{who(p[1])} built {obj(p[0])}"
+    if n == "PLAYER_HAS_OBJECT_COMPARISON" and len(p) >= 4:
+        return f"{has(p[0])} {CMP.get(v[1], '?')} {v[2]:g} {obj(p[3])}"
+    if n == "TIMER_EXPIRED" and p:
+        return f"the timer “{p[0]}” runs out"
+    if n == "COUNTER" and len(p) >= 3:
+        return f"the count “{p[0]}” is {CMP.get(v[1], '?')} {v[2]:g}"
+    if n == "FLAG" and len(p) >= 2:
+        return f"the script's mark “{p[0]}” is {'on' if v[1] else 'off'}"
+    if n == "NAMED_DESTROYED" and p:
+        return f"“{p[0]}” is destroyed"
+    if n == "NAMED_NOT_DESTROYED" and p:
+        return f"“{p[0]}” still stands"
+    if n == "NAMED_ATTACKED_BY_PLAYER" and p:
+        return f"{who(p[1]) if len(p) > 1 else 'you'} attack “{p[0]}”"
+    if n == "NAMED_OWNED_BY_PLAYER" and len(p) >= 2:
+        return f"you own “{p[0]}”" if p[1] == human else f"{p[1]} owns “{p[0]}”"
+    if n == "SKIRMISH_SPECIAL_POWER_READY" and len(p) >= 2:
+        return f"{p[0]}'s {names.power(p[1])} is ready"
+    if n == "TEAM_DESTROYED" and p:
+        return f"team “{p[0]}” is wiped out"
+    if n in ("TEAM_ENTERED_AREA_PARTIALLY", "TEAM_INSIDE_AREA_PARTIALLY", "TEAM_ENTERED_AREA_ENTIRELY",
+             "TEAM_INSIDE_AREA_ENTIRELY") and len(p) >= 2:
+        return f"team “{p[0]}” is in the area “{p[1]}”"
+    if n == "PLAYER_HAS_CREDITS" and len(p) >= 3:
+        return f"{has(p[2])} {CMP.get(v[1], '?')} {money_text(v[0])}"
+    if n in ("PLAYER_ALL_DESTROYED", "PLAYER_ALL_BUILDFACILITIES_DESTROYED") and p:
+        return f"{who(p[0])} lost {'everything' if n == 'PLAYER_ALL_DESTROYED' else 'every building that builds'}"
+    args = ", ".join(f"“{s}”" for s in p if s)
+    return n.lower().replace("_", " ") + (f" ({args})" if args else "")
+
+
+def conditions_text(script, mission, names):
+    """A script's checks: each OR-branch's conditions joined by "and", the branches by "; or "."""
+    branches = [" and ".join(condition_text(c, mission, names) for c in ors) for ors in script.conditions]
+    return "; or ".join(b for b in branches if b) or "always"
+
+
+def built_by_you(script, mission):
+    """Whether some branch of the script turns true when the player builds or owns something (BUILT_BY_PLAYER, or the
+    player owning at least one of a kind)."""
+    for ors in script.conditions:
+        for c in ors:
+            p = [x.str_value for x in c.params]
+            if c.name == "BUILT_BY_PLAYER" and len(p) >= 2 and p[1] == mission.player.name:
+                return True
+            if c.name == "PLAYER_HAS_OBJECT_COMPARISON" and len(p) >= 4 and p[0] == mission.player.name:
+                cmp, n = number(c.params[1]), number(c.params[2])
+                if (cmp in (2, 3) and n >= 1) or cmp == 4:
+                    return True
+    return False
+
+
+# ---------------------------------------------------------------- what the enemy gets
+
+def _owner(a, mission):
+    """The side an action works for: a named object's side, a team's owner, or a side name in the first parameter."""
+    if not a.params:
+        return ""
+    v = a.params[0].str_value
+    if a.name.startswith("NAMED_"):
+        return next((t.side for t in mission.things if t.name == v), "")
+    if a.name.startswith("TEAM_"):
+        v = next((x.str_value for x in a.params if x.str_value), "")
+        team = mission.teams.get(v)
+        return team.owner if team else ""
+    return v
+
+
+def ever_runs(s, mission):
+    """Whether a script can run at all: a subroutine some script calls (CALL_SUBROUTINE), or a script switched on at
+    the start or by some script (ENABLE_SCRIPT), in a group that is on or switched on. A switched-off script nothing
+    switches on never runs (this is not so for AI build checks, see team_lines)."""
+    named = getattr(mission, "_switched", None)
+    if named is None:
+        named = {"enable": set(), "call": set()}
+        for t in mission.scripts:
+            for a in t.actions + t.else_actions:
+                if a.params and a.name == "ENABLE_SCRIPT":
+                    named["enable"].add(a.params[0].str_value)
+                elif a.params and a.name == "CALL_SUBROUTINE":
+                    named["call"].add(a.params[0].str_value)
+        try:
+            mission._switched = named
+        except AttributeError:
+            pass
+    if s.group and not getattr(s, "group_active", 1) and s.group not in named["enable"]:
+        return False
+    if s.subroutine:
+        return s.name in named["call"]
+    return bool(s.active) or s.name in named["enable"]
+
+
+def _repeat_text(s):
+    """How often a script's actions run, in plain words."""
+    always = all(c.name == "CONDITION_TRUE" for ors in s.conditions for c in ors)
+    if s.subroutine:
+        return "each time another script calls it"
+    if s.oneshot:
+        return "once" + ("" if s.active else ", when another script switches it on")
+    if always:
+        return f"again every {s.delay} seconds" if s.delay else "over and over, non-stop"
+    return "each time its check is true (it can repeat)"
+
+
+def money(mission):
+    """[(script, side, verb, amount, difficulties, repeat text)] of every money action of the map."""
+    out = []
+    for s in mission.scripts:
+        for a in s.actions + s.else_actions:
+            if a.name in MONEY_ACTIONS and len(a.params) >= 2:
+                out.append((s, a.params[0].str_value, "gets" if a.name == "PLAYER_GIVE_MONEY" else "is set to",
+                            number(a.params[1]), s.difficulties, _repeat_text(s)))
+    return out
+
+
+def _plural(verb, n):
+    return verb if n == 1 else {"gets": "get", "is set to": "are set to"}.get(verb, verb)
+
+
+def money_lines(mission):
+    live = [m for m in money(mission) if ever_runs(m[0], mission)]
+    enemy = [m for m in live if m[1] in mission.enemies]
+    yours = [m for m in live if m[1] == mission.player.name]
+    out = []
+    if enemy:
+        by = collections.OrderedDict()
+        for s, side, verb, amount, flags, rep in enemy:
+            by.setdefault((s.name, verb, amount, tuple(flags), rep), []).append(side)
+        parts = [f"{', '.join(sides)} {_plural(verb, len(sides))} {money_text(amount)} ({when_text(flags)}, {rep}; "
+                 f"script {name})"
+                 for (name, verb, amount, flags, rep), sides in by.items()]
+        out.append("💰 **Enemy money:** " + "; ".join(parts[:NAMES_SHOWN])
+                   + (f"; and {len(parts) - NAMES_SHOWN} more" if len(parts) > NAMES_SHOWN else "") + ".")
+    if yours:
+        parts = [f"{money_text(amount)} {'given' if verb == 'gets' else 'set'} on {when_text(flags)} "
+                 f"(script {s.name})" for s, _side, verb, amount, flags, _rep in yours]
+        out.append("💵 **Your money:** " + "; ".join(parts) + ".")
+    return out
+
+
+def granted(mission):
+    """{(side, science): [script]} of every PLAYER_GRANT_SCIENCE to an enemy side."""
+    out = collections.OrderedDict()
+    for s in mission.scripts:
+        if not ever_runs(s, mission):
+            continue
+        for a in s.actions + s.else_actions:
+            if a.name == "PLAYER_GRANT_SCIENCE" and len(a.params) >= 2 and a.params[0].str_value in mission.enemies:
+                out.setdefault((a.params[0].str_value, a.params[1].str_value), []).append(s)
+    return out
+
+
+def science_lines(mission, names):
+    by = collections.OrderedDict()
+    for (side, sci), scripts in granted(mission).items():
+        s = scripts[0]
+        by.setdefault((s.name, tuple(s.difficulties)), collections.OrderedDict()).setdefault(sci, []).append(side)
+    out = []
+    for (script, flags), scis in by.items():
+        sides = list(dict.fromkeys(side for ss in scis.values() for side in ss))
+        out.append(f"🎓 **Sciences for {', '.join(sides)}:** {listed([names.science(s) for s in scis], 12)} "
+                   f"({when_text(flags)}; script {script}).")
+    return out
+
+
+def upgrade_lines(mission, names):
+    """Upgrades the enemy's scripts buy, per script."""
+    by = collections.OrderedDict()
+    for s in mission.scripts:
+        if not ever_runs(s, mission):
+            continue
+        for a in s.actions + s.else_actions:
+            if a.name not in UPGRADE_ACTIONS:
+                continue
+            side = _owner(a, mission) if a.name != "AI_PLAYER_BUILD_UPGRADE" else a.params[0].str_value
+            if side not in mission.enemies:
+                continue
+            what = None
+            for p in a.params:
+                v = p.str_value
+                if re.match(r"(?i)^Command_\w*Upgrade", v):
+                    what = names.button(v)
+                elif a.name == "AI_PLAYER_BUILD_UPGRADE" and v.lower().startswith("upgrade_"):
+                    what = names.upgrade(v)
+            if what:
+                key = (s.name, tuple(s.difficulties))
+                by.setdefault(key, {"sides": [], "what": []})
+                by[key]["sides"].append(side)
+                by[key]["what"].append(what)
+    return [f"🔧 **Upgrades bought for {', '.join(dict.fromkeys(g['sides']))}:** {listed(g['what'], 12)} "
+            f"({when_text(flags)}; script {script})." for (script, flags), g in by.items()]
+
+
+# map.ini top-level block kinds: udr writes AddModule and Behavior lines in column 0 too, so a block runs to the next
+# line that starts one of these, not to the next "Word Name" line (the shared INI reader's rule)
+TOP_LEVEL = re.compile(r"(?i)^(Object|ObjectReskin|ChildObject|CommandSet|CommandButton|Weapon|Upgrade|Science|Armor|"
+                       r"Locomotor|SpecialPower|AIData|WaterTransparency|Weather|FXList|ObjectCreationList|"
+                       r"ParticleSystem|MappedImage|Rank|PlayerTemplate|DamageFX|CrateData|Animation|AudioEvent|"
+                       r"MultiplayerSettings|GameData|Bridge|Road|Terrain|WaterSet)\b(?:\s+(\S+))?\s*$")
+
+
+def ini_blocks(text):
+    """{name lower-case: (name, [line])} of the map.ini's Object blocks (comments and blank lines dropped), split at
+    top-level kinds (TOP_LEVEL) in column 0; a later block of the same name wins, like the game."""
+    out, cur = {}, None
+    for raw in (text or "").splitlines():
+        code = cn._strip(raw)
+        m = TOP_LEVEL.match(code) if code[:1].strip() else None
+        if m:
+            cur = None
+            if m.group(1).lower() in ("object", "objectreskin", "childobject") and m.group(2):
+                cur = (m.group(2), [])
+                out[m.group(2).lower()] = cur
+            continue
+        if cur is not None and code.strip():
+            cur[1].append(code.strip())
+    return out
+
+
+def born_veteran(ini_text):
+    """{(level, science or ""): [template]} of map.ini Objects that add a VeterancyGainCreate (born at that level when
+    the owner has the science), in file order."""
+    out = collections.OrderedDict()
+    for name, lines in ini_blocks(ini_text).values():
+        inside, level, science = False, "", ""
+        for s in lines:
+            if re.match(r"(?i)^Behavior\s*=\s*VeterancyGainCreate\b", s):
+                inside, level, science = True, "", ""
+            elif inside and s.lower() == "end":
+                if level:
+                    out.setdefault((level.upper(), science), []).append(name)
+                inside = False
+            elif inside and "=" in s:
+                k, v = (x.strip() for x in s.split("=", 1))
+                if k.lower() == "startinglevel":
+                    level = v.split()[0] if v.split() else ""
+                elif k.lower() == "sciencerequired":
+                    science = v.split()[0] if v.split() else ""
+    return out
+
+
+def veteran_lines(mission, ini_text, names):
+    grants = granted(mission)
+    out = []
+    for (level, science), templates in born_veteran(ini_text).items():
+        unique = list(dict.fromkeys(names.obj(t) for t in templates))
+        kinds = f"{len(unique)} kinds ({listed(unique, NAMES_SHOWN)})"
+        lv = LEVELS.get(level, level.title())
+        if not science:
+            out.append(f"🎖️ **Born {lv}:** {kinds} start {lv} for everyone (map.ini).")
+            continue
+        who = [(side, scripts) for (side, sci), scripts in grants.items() if sci.lower() == science.lower()]
+        text = (f"🎖️ **Born {lv}:** {kinds} are born {lv} when their owner has "
+                f"{names.science(science)} ({science}, map.ini). ")
+        if who:
+            sides = ", ".join(dict.fromkeys(side for side, _s in who))
+            flags = who[0][1][0].difficulties
+            text += (f"{sides} get{'s' if len(who) == 1 else ''} it ({when_text(flags)}; "
+                     f"{scripts_text([s.name for _side, ss in who for s in ss])[1:-1]}), so every one of those they "
+                     f"build is born {lv}; units already on the map at the start most likely are not.")
+        else:
+            text += "No script gives it to an enemy side, so most likely this never happens."
+        out.append(text)
+    return out
+
+
+# ---------------------------------------------------------------- what makes the AI build
+
+def team_lines(mission, names):
+    """The AI's production teams of enemy sides, grouped by their production condition script."""
+    by_script = {s.name: s for s in mission.scripts}
+    groups = collections.OrderedDict()
+    for t in mission.teams.values():
+        if t.owner in mission.enemies and t.production and t.units:
+            groups.setdefault((t.owner, t.production), []).append(t)
+    lines = []
+    for (owner, prod), teams in groups.items():
+        s = by_script.get(prod)
+        team_text = "; ".join(f"{t.name} ({_units(t, names)})" for t in teams[:4])
+        if len(teams) > 4:
+            team_text += f"; and {len(teams) - 4} more teams"
+        alive = {t.max_alive for t in teams}
+        extra = f", at most {next(iter(alive))} alive each" if len(alive) == 1 and next(iter(alive)) > 0 else ""
+        if s is None:
+            lines.append((1, f"🏭 **{owner} never builds** {team_text}: its build check “{prod.strip()}” is not in the map "
+                             "(the game counts a missing check as never)."))
+            continue
+        flags = tuple(s.difficulties)
+        if flags == (0, 0, 0):
+            lines.append((1, f"🏭 **{owner} never builds** {team_text}: its build check “{prod.strip()}” runs on no "
+                             f"difficulty (script {prod.strip()})."))
+            continue
+        cond = conditions_text(s, mission, names)
+        hunt = ""
+        on_create = {t.on_create for t in teams if t.on_create}
+        for oc in on_create:
+            ocs = by_script.get(oc)
+            if ocs and any("HUNT" in a.name for a in ocs.actions):
+                hunt = f" Once built they hunt you (script {oc})."
+        mine = built_by_you(s, mission)
+        every = f", checked every {s.delay} s" if s.delay else ""
+        never = sr.difficulty_text(tuple(1 - f for f in flags))
+        text = (f"🏭 **{owner} builds** {team_text}{extra} when: {cond}{every}"
+                + (f"; never on {never}" if never else "") + f" (script {prod.strip()})."
+                + (" ⚠️ **What you build sets it off.**" if mine else "") + hunt)
+        lines.append((0 if mine else 2 if cond == "always" else 1, text))
+    lines.sort(key=lambda kv: kv[0])
+    out = [t for _k, t in lines[:TEAM_GROUPS]]
+    if len(lines) > TEAM_GROUPS:
+        out.append(f"🏭 …and {len(lines) - TEAM_GROUPS} more AI build rules.")
+    return out
+
+
+def _units(team, names):
+    c = collections.Counter()
+    for tpl, n in team.units:
+        c[names.obj(tpl)] += n
+    return ", ".join(f"{k} ×{n}" if n > 1 else k for k, n in c.items())
+
+
+# ---------------------------------------------------------------- revenge and last stands
+
+def home(mission):
+    """((x, y), words) of the spot distances are measured from: the player's Command Center on the map, else the
+    note's start (an intro parade can make the biggest bunch of the player's things stand away from the base)."""
+    w, h = mission.size
+    for t in mission.player_things():
+        if "commandcenter" in t.template.lower() and 0 <= t.x <= w and 0 <= t.y <= h:
+            return (t.x, t.y), "your Command Center"
+    sx, sy, _g = sr.start_point(mission)
+    return (sx, sy), "your start"
+
+
+def revenge_lines(mission, names, start, from_text="your start"):
+    """Scripts that answer an attack on (or the loss of) an enemy object, or anything else, with powers fired at a
+    spot, at your costliest spot, or every unit of a side hunting you."""
+    enemy_named = {t.name for t in mission.enemy_things() if t.name}
+    out = []
+    for s in mission.scripts:
+        if not ever_runs(s, mission):
+            continue
+        trigger = [c for ors in s.conditions for c in ors
+                   if c.name in REVENGE_CONDITIONS and c.params and c.params[0].str_value in enemy_named]
+        powers, hunts = [], []
+        for a in s.actions:
+            p = [x.str_value for x in a.params]
+            if a.name in POWER_AT_SPOT and len(p) >= 3:
+                _w, pw, wp = POWER_AT_SPOT[a.name]
+                what = names.button(p[pw]) if p[pw].lower().startswith("command_") else names.power(p[pw])
+                at = mission.waypoint(p[wp])
+                if at:
+                    d = sr.distance(start, at)
+                    where = f"{sr.cell(at[0], at[1], mission.size)}, about {d:.0f} from {from_text}"
+                else:
+                    where = f"waypoint “{p[wp]}”"
+                powers.append((what, where))
+            elif a.name in POWER_AT_YOU and len(p) >= 2:
+                powers.append((names.power(p[1]), "your costliest spot"))
+            elif a.name == "PLAYER_HUNT" and p and p[0] in mission.enemies:
+                hunts.append(p[0])
+        if not (powers or hunts) or not (trigger or s.side in mission.enemies or hunts):
+            continue
+        if not trigger and not hunts and s.side not in mission.enemies:
+            continue
+        by_spot = collections.OrderedDict()
+        for what, where in powers:
+            by_spot.setdefault(where, []).append(what)
+        did = [f"fires {', '.join(dict.fromkeys(w))} at {where}" for where, w in by_spot.items()]
+        if hunts:
+            did.append(f"sends every unit of {', '.join(dict.fromkeys(hunts))} to hunt you")
+        when = conditions_text(s, mission, names)
+        lead = "💥 **Revenge:**" if trigger else "💥 **Strikes and hunts:**"
+        out.append((0 if trigger else 1, f"{lead} when {when}, the game {' and '.join(did)} "
+                                         f"({when_text(s.difficulties)}, {_repeat_text(s)}; script {s.name})."))
+    out.sort(key=lambda kv: kv[0])
+    lines = [t for _k, t in out[:REVENGE_ROWS]]
+    if len(out) > REVENGE_ROWS:
+        lines.append(f"💥 …and {len(out) - REVENGE_ROWS} more strike or hunt scripts.")
+    return lines
+
+
+def why_hard(mission, ini_text, catalog):
+    """[line] of the 🔥 Why It's Hard section (empty when nothing is found): enemy money, sciences, upgrades, units
+    born veteran, AI build rules, revenge scripts; then your own money."""
+    names = Names(catalog)
+    spot, from_text = home(mission)
+    money_part = money_lines(mission)
+    enemy_money = [m for m in money_part if m.startswith("💰")]
+    yours = [m for m in money_part if not m.startswith("💰")]
+    found = (enemy_money + science_lines(mission, names) + upgrade_lines(mission, names)
+             + veteran_lines(mission, ini_text, names) + team_lines(mission, names)
+             + revenge_lines(mission, names, spot, from_text))
+    return found + yours if found else []
+
+
+# ---------------------------------------------------------------- what a version changes
+
+def _params(a):
+    out = []
+    for p in a.params:
+        if p.coord:
+            out.append("(%.0f,%.0f)" % tuple(p.coord[:2]))
+        else:
+            out.append(p.str_value or f"{number(p):g}")
+    return tuple(out)
+
+
+def _actions(actions):
+    return [(a.name,) + _params(a) for a in actions]
+
+
+def _keyed(scripts):
+    out, seen = collections.OrderedDict(), collections.Counter()
+    for s in scripts:
+        k = (s.side, s.name)
+        seen[k] += 1
+        out[k if seen[k] == 1 else (s.side, f"{s.name} #{seen[k]}")] = s
+    return out
+
+
+def _flags_text(flags):
+    return sr.difficulty_text(flags) or "Easy + Normal + Hard" if any(flags) else "no difficulty"
+
+
+def script_changes(main, other):
+    """([name only in main], [name only in other], [(name, [what differs])])."""
+    a, b = _keyed(main.scripts), _keyed(other.scripts)
+    only_a = [k[1] for k in a if k not in b]
+    only_b = [k[1] for k in b if k not in a]
+    changed = []
+    for k, s in a.items():
+        t = b.get(k)
+        if t is None:
+            continue
+        what = []
+        if bool(s.active) != bool(t.active):
+            what.append("switched on at the start" if t.active else "switched off at the start")
+        if tuple(s.difficulties) != tuple(t.difficulties):
+            what.append(f"runs on {_flags_text(t.difficulties)} (was {_flags_text(s.difficulties)})")
+        if [_actions(o) for o in s.conditions] != [_actions(o) for o in t.conditions]:
+            what.append("other checks")
+        sa, ta = _actions(s.actions + s.else_actions), _actions(t.actions + t.else_actions)
+        if sa != ta:
+            fewer = len([x for x in sa if x not in ta])
+            more = len([x for x in ta if x not in sa])
+            what.append("actions: " + ", ".join(x for x in (f"{fewer} gone" if fewer else "",
+                                                             f"{more} new" if more else "") if x)
+                        if fewer or more else "actions in another order")
+        if what:
+            changed.append((k[1], what))
+    return only_a, only_b, changed
+
+
+def _money_map(mission):
+    return collections.OrderedDict(((s.side, s.name, side, verb), amount)
+                                   for s, side, verb, amount, _f, _r in money(mission))
+
+
+def _locks(mission):
+    """{(side, script): [lock action]} of the tech-lock actions per script."""
+    out = collections.OrderedDict()
+    for s in mission.scripts:
+        got = [x for x in _actions(s.actions) if x[0] in TECH_LOCKS[:4]]
+        if got:
+            out[(s.side, s.name)] = (s, got)
+    return out
+
+
+def _ini_objects(text):
+    return ini_blocks(text)
+
+
+def version_diff(main, main_ini, other, other_ini, catalog, label_main="the main map", label_other="this version"):
+    """[line] of what a version map changes against the main map, read from both: scripts only in one, scripts whose
+    switch, difficulties, checks or actions differ (names, capped), money amounts, enemy objects placed at the start,
+    map.ini Object blocks and tech locks."""
+    names = Names(catalog)
+    out = []
+    only_a, only_b, changed = script_changes(main, other)
+    if only_b:
+        out.append(f"➕ **Scripts only in {label_other}:** {listed(only_b, DIFF_NAMES)}.")
+    if only_a:
+        out.append(f"➖ **Scripts only in {label_main}:** {listed(only_a, DIFF_NAMES)}.")
+    if changed:
+        shown = "; ".join(f"{n} ({', '.join(w)})" for n, w in changed[:DIFF_NAMES])
+        more = f"; and {len(changed) - DIFF_NAMES} more" if len(changed) > DIFF_NAMES else ""
+        out.append(f"✏️ **Scripts changed ({len(changed)}):** {shown}{more}.")
+    ma, mb = _money_map(main), _money_map(other)
+    money_diff = []
+    for k in list(ma) + [k for k in mb if k not in ma]:
+        x, y = ma.get(k), mb.get(k)
+        if x == y:
+            continue
+        _sside, script, side, verb = k
+        old = money_text(x) if x is not None else "nothing"
+        new = money_text(y) if y is not None else "nothing"
+        money_diff.append(f"{side} {verb} {new} instead of {old} (script {script})")
+    if money_diff:
+        out.append("💰 **Money:** " + "; ".join(money_diff[:DIFF_NAMES]) + ".")
+    team_diff = []
+    for k, t in main.teams.items():
+        u = other.teams.get(k)
+        if u is None or t.owner not in main.enemies:
+            continue
+        a, b = collections.Counter(), collections.Counter()
+        for tpl, n in t.units:
+            a[names.obj(tpl)] += n
+        for tpl, n in u.units:
+            b[names.obj(tpl)] += n
+        if a != b:
+            team_diff.append(f"{k}: " + ", ".join([f"{x} +{b[x] - a[x]}" for x in b if b[x] > a[x]]
+                                                   + [f"{x} −{a[x] - b[x]}" for x in a if a[x] > b[x]]))
+        elif (t.production, t.max_alive) != (u.production, u.max_alive):
+            team_diff.append(f"{k}: build check “{u.production}”, at most {u.max_alive} (was “{t.production}”, "
+                             f"{t.max_alive})")
+    if team_diff:
+        out.append("🏭 **Enemy teams changed:** " + "; ".join(team_diff[:DIFF_NAMES]) + ".")
+    ea = collections.Counter(names.obj(t.template) for t in main.enemy_things())
+    eb = collections.Counter(names.obj(t.template) for t in other.enemy_things())
+    plus = [f"{k} +{eb[k] - ea[k]}" for k in eb if eb[k] > ea[k]]
+    minus = [f"{k} −{ea[k] - eb[k]}" for k in ea if ea[k] > eb[k]]
+    if plus or minus:
+        out.append(f"🧱 **Enemy at the start:** {listed(plus + minus, DIFF_NAMES)} (against {label_main}).")
+    ia, ib = _ini_objects(main_ini), _ini_objects(other_ini)
+    ini_a = [ia[k][0] for k in ia if k not in ib]
+    ini_b = [ib[k][0] for k in ib if k not in ia]
+    ini_c = [ia[k][0] for k in ia if k in ib and ia[k][1] != ib[k][1]]
+    if (main_ini or "") and not other_ini:
+        out.append(f"📄 **map.ini:** {label_other} has none.")
+    parts = []
+    if ini_a:
+        parts.append(f"{len(ini_a)} unit changes only in {label_main} ({listed([names.obj(t) for t in ini_a])})")
+    if ini_b:
+        parts.append(f"{len(ini_b)} only in {label_other} ({listed([names.obj(t) for t in ini_b])})")
+    if ini_c:
+        parts.append(f"{len(ini_c)} changed ({listed([names.obj(t) for t in ini_c])})")
+    if parts and other_ini:
+        out.append("📄 **map.ini Object blocks:** " + "; ".join(parts) + ".")
+    elif parts:
+        out[-1] = out[-1][:-1] + f" ({len(ini_a)} unit changes of {label_main} gone)."
+    la, lb = _locks(main), _locks(other)
+    lock_lines = []
+    for k in list(la) + [k for k in lb if k not in la]:
+        a, b = la.get(k), lb.get(k)
+        name = k[1]
+        if a and not b:
+            lock_lines.append(f"{name}: {len(a[1])} locks only in {label_main}")
+        elif b and not a:
+            lock_lines.append(f"{name}: {len(b[1])} locks only in {label_other}")
+        else:
+            sa, sb = a[0], b[0]
+            what = []
+            if bool(sa.active) != bool(sb.active):
+                what.append(f"{'on' if sb.active else 'off'} at the start here, {'on' if sa.active else 'off'} in "
+                            f"{label_main}")
+            if tuple(sa.difficulties) != tuple(sb.difficulties):
+                what.append(f"runs on {_flags_text(sb.difficulties)} (was {_flags_text(sa.difficulties)})")
+            if a[1] != b[1]:
+                what.append(f"{len(b[1])} locks (was {len(a[1])})")
+            if what:
+                lock_lines.append(f"{name} ({len(b[1])} locks): " + ", ".join(what))
+    if lock_lines:
+        out.append("🔒 **Tech locks:** " + "; ".join(lock_lines[:DIFF_NAMES]) + ".")
+    return out

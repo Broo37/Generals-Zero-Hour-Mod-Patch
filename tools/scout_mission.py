@@ -11,7 +11,11 @@ from tools import mapfile
 from tools.mapfile import MapFile, Reader
 
 Side = collections.namedtuple("Side", "name faction human allies enemies")
-Team = collections.namedtuple("Team", "name owner units")             # units: [(template, how many)]
+Team = collections.namedtuple("Team", "name owner units production priority max_alive on_create",
+                              defaults=("", 0, 0, ""))
+# units: [(template, how many)]; production: the AI's production condition script ("" = the AI never builds it);
+# priority, max_alive (teamMaxInstances), on_create (the script it runs when built); script names kept exactly as
+# written, end spaces too (the game looks them up by the exact name)
 Thing = collections.namedtuple("Thing", "template name team side x y")
 Waypoint = collections.namedtuple("Waypoint", "id name x y labels")
 Spawn = collections.namedtuple("Spawn", "team side at x y units difficulties")   # one CREATE_REINFORCEMENT_TEAM
@@ -76,7 +80,11 @@ def sides_and_teams(m):
                 n = int(d.get(f"teamUnitMaxCount{i}") or 0)
                 if t and t != "<none>" and n > 0:
                     units.append((t, n))
-            teams[d.get("teamName", "")] = Team(d.get("teamName", ""), d.get("teamOwner") or "(neutral)", units)
+            teams[d.get("teamName", "")] = Team(d.get("teamName", ""), d.get("teamOwner") or "(neutral)", units,
+                                                d.get("teamProductionCondition") or "",
+                                                int(d.get("teamProductionPriority") or 0),
+                                                int(d.get("teamMaxInstances") or 0),
+                                                d.get("teamOnCreateScript") or "")
         return sides, teams
     return [], {}
 

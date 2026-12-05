@@ -614,6 +614,25 @@ def note_markdown(title, mission, scout, picture, made, campaign="udr's China Ch
         lines += ["---", "", "## 🧭 How This Mission Plays", "",
                   "*Read from the mission script by Claude, not checked in a real match yet.*", ""]
         lines += [f"- {line}" for line in scout["lines"]] + [""]
+    if scout.get("hard"):
+        lines += ["---", "", "## 🔥 Why It's Hard", "",
+                  "*Read automatically from the mission script and its map.ini; each line names its scripts. Not "
+                  "checked in a real match yet.*", ""]
+        lines += [f"- {line}" for line in scout["hard"]] + [""]
+    if scout.get("versions"):
+        lines += ["---", "", "## 📦 Versions", "",
+                  "udr made this mission in a second version too. The picture and every other part of this note show "
+                  "the main map; here is what the other map changes.", ""]
+        for label, map_name, hand, auto in scout["versions"]:
+            lines += [f"### {label}", "", f"**Map:** {map_name}", ""]
+            lines += [f"- {line}" for line in hand]
+            if auto:
+                lines += ([""] if hand else []) + ["**What the map file changes** (automatic, against the main map):",
+                                                   ""]
+                lines += [f"- {line}" for line in auto]
+            elif not hand:
+                lines.append("- The two maps read the same.")
+            lines.append("")
 
     # at the start
     lines += ["---", "", "## 📋 Enemy at the Start", "", "| What | Count | Most |", "|---|---|---|"]
@@ -713,8 +732,8 @@ def note_markdown(title, mission, scout, picture, made, campaign="udr's China Ch
     if scout["counters"]:
         lines += ["---", "", "## 🛠️ Your Answers", ""] + _answers_table(scout["top_kinds"], scout["counters"], cat)
         lines += ["", "*Your best* is the Unit Lookup page's list: most damage per second against its armor; aircraft "
-                  "are left out against something that shoots aircraft. It uses everything the Tank General builds, "
-                  "and the mission may not let you build all of it."]
+                  "are left out against something that shoots aircraft. It uses everything the "
+                  f"{scout.get('general', 'Tank General')} builds, and the mission may not let you build all of it."]
         if units:
             lines.append(f"**Your longest ground reach:** {_reach_text(units)}.")
         lines.append("")

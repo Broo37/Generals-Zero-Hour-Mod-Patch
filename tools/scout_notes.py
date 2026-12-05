@@ -937,8 +937,9 @@ GLANCE = {
 
 
 def for_mission(short_name):
-    """{"lines": [...], "areas": [Area], "targets": [Target], "glance": Glance or None} of a mission, empty lists
-    when there are no notes."""
+    """{"lines": [...], "areas": [Area], "targets": [Target], "glance": Glance or None, "versions": {version label:
+    [line]}} of a mission, empty when there are no notes."""
     got = NOTES.get(short_name, {})
     return {"lines": list(got.get("lines", [])), "areas": list(got.get("areas", [])),
-            "targets": list(got.get("targets", [])), "glance": GLANCE.get(short_name)}
+            "targets": list(got.get("targets", [])), "glance": GLANCE.get(short_name),
+            "versions": {k: list(v) for k, v in got.get("versions", {}).items()}}
