@@ -101,10 +101,10 @@ Tooltip (our own lines only, after the existing numbers):
 | Stealth Fighter (USA) | ghost now | - |
 | Patriot Missile System (USA) | eye now | - |
 | Strategy Center (USA) | eye later | - |
-| Radar Van (GLA) / (Demolition) / (Toxin) | eye now + ghost later / eye now / none | - |
+| Radar Van (GLA) / (Demolition) / (Toxin) | eye now + ghost later / eye now / eye now + ghost later (a build stub of the GLA van; corrected 2026-12-06) | - |
 | Helix / Transport Helix (Tank) / Star Lifter (Armor) | - | Seats 5 / Seats 10 / Seats 12 |
 | Bunker (China) / Fire Base (USA) | - | Garrison 5 / Garrison 4 |
-| Internet Cafe (China) / Tunnel Network (GLA) | - | Seats 8 / Seats N shared |
+| Internet Cafe (China) / Tunnel Network (GLA) | - | Seats 8 + Max 1 / Seats 10 shared (corrected 2026-12-06) |
 | Combat Cycle, Overlord, Barracks, Comanche, Laser General's Raptor | (their own rules) | no Seats |
 | E-100, Maus / Freedom Cannon / Particle Cannon | - | Max 3 / Max 5 / nothing |
 
@@ -119,3 +119,28 @@ its own counts measured by the build.
 - Exact icon drawing, as long as it matches the mockup at 11 px; the three Latin-1 characters.
 - Tests against the real installed Chaos and Contra (the table above), the Mismatch errors, a preview PNG of the
   three looks in `previews/`, the install docs (new in-game checks after check 37), README bullets, memory.
+
+## As built (2026-12-06)
+
+Branch `cameo-stealth-seats` (worktree `.claude\worktrees\cameo-stealth-seats`), plan
+`docs/superpowers/plans/2026-12-06-cameo-names-stealth-seats.md`. Not installed, not merged.
+
+- Code: `stealth_levels` / `_stealth_pair` (Task 1); `_tile`, `stealth_mask`, `attack_badge(base, hit, stealth)`,
+  `Entry.stealth`, `Redraw.stealth`, 5-part `cell_key` (Task 2); `capacity`, `Chaos.ini_files`, `Chaos.game_data`,
+  `numbers_lines(..., capacity=False)` with `button_lines` and `Contra.adjust_tip` passing `capacity=True` (Task 3);
+  `tip_font.ICONS` Seats `\xa2` U+F0C0, Garrison `\xa5` U+F286, Max `\xa7` U+F023 (Task 4).
+- Calls made while building (ledger rulings): the Internet Center's contain lets only `MONEY_HACKER` in, so hackers
+  count as passengers beside infantry and vehicles (a survey of all 733 button objects found no other real-passenger
+  allow list, no unknown contain kind and no `MaxSimultaneousOfType = 0`); a GameData field is looked up in
+  `GameData.ini`, then the Default one; the can-hit badge's pixels are pinned unchanged by fingerprint tests; the Chaos
+  USA Construction Dozer sees stealth (eye badge); 9 redraw pictures whose users disagree on stealth keep name and icon
+  without tiles.
+- Chaos v49: 1,779 buttons on 1,151 pictures (was 1,132), 361 with a can-hit badge, 159 with a stealth badge; 915
+  redraws, 561 new cells (was 552); 146 tooltips gain fields (78 Seats, 22 Garrison, 63 Max), none needs its own
+  line; `MaxTunnelCapacity` 10. sha256: Modern `91883725FC002DA4`, Classic `661FA243C264DBFA`, Tactical
+  `9957625048364F2B`, `!!!!!!ChaosTipFont.gib` `5CD4483FD0C6FC19` (unchanged), `CCNTipMono.otf` 125,356 bytes.
+- Contra: 1,469 buttons on 984 pictures, 297 with a can-hit badge, 134 with a stealth badge; 147 tooltips gain fields
+  (68 Seats, 24 Garrison, 65 Max); `MaxTunnelCapacity` 16. sha256: Modern `257EECF7CC11CA5C`, Classic
+  `7159C3DF83A914AC`, Tactical `E92D1157B0DCDBD6`, `CCNTipCode.ttf` 19,248 bytes.
+- Tooltip diff against the previous builds: only the new fields were added, nothing else changed. 777 tests pass.
+  Preview: `previews/cameo-names-stealth-seats.png`.

@@ -57,6 +57,9 @@ Details: [cameo-names-install.md](docs/cameo-names-install.md)
   HP, clock Build, crosshair Range, bomb Dmg, a real `→` arrow; installed for your user).
 - **Can-hit badge:** a small jet-over-tank badge top left shows what a unit can hit (filled = now, outlined = later,
   e.g. after an upgrade or with passengers; no badge = cannot attack).
+- **Stealth badge and Seats:** beside it, a green eye = sees stealthed units, a violet ghost = can hide (filled = now,
+  outlined = later); tooltips end with `Seats 10` (transports), `Garrison 5` (buildings) or `Max 1` (heroes and other
+  limited units).
 
 ### Chaos Tooltip Marks
 
@@ -132,6 +135,8 @@ Details: [contra-cameo-names-install.md](docs/contra-cameo-names-install.md)
 - **Three looks:** Modern, Classic, Tactical (turn on only one).
 - **Tactical tooltip font:** Tactical's tooltips draw in its own Google Sans Code font with the same icons as Chaos's
   Tactical (heart HP, clock Build, crosshair Range, bomb Dmg, a real `→` arrow; installed for your user).
+- **Stealth badge and Seats:** the same eye / ghost tiles and `Seats` / `Garrison` / `Max` as Chaos's, from Contra's
+  own units (`Seats 8 · Max 1` and so on).
 
 </details>
 
