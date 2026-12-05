@@ -141,6 +141,19 @@ def load_map(maps_dir, name):
     return mission, ini, _find(folder, name + ".tga")
 
 
+def artillery_maps(n):
+    """The map folder names of Artillery mission n: its main map, then its version maps."""
+    _n, main, _label, versions = next(a for a in ARTILLERY if a[0] == n)
+    return [main] + [folder for _v, folder in versions]
+
+
+def missing_maps(maps_dir, missions=(), artillery=()):
+    """The map files (paths) of the named Tank missions and Artillery mission numbers (main and version maps) that
+    are not in the Maps folder."""
+    names = list(missions) + [m for n in artillery for m in artillery_maps(n)]
+    return [os.path.join(maps_dir, m, m + ".map") for m in names if not _find(os.path.join(maps_dir, m), m + ".map")]
+
+
 def china_job(maps_dir, name):
     """The Job of one of udr's missions in the user's Maps folder ("China06 Chaos Tank")."""
     mission, ini, preview = load_map(maps_dir, name)
@@ -244,10 +257,16 @@ def build(maps_dir, missions, out_dir, chaos_dir, game_dir, today=None, challeng
     """Write the notes, pictures and indexes of the named China Chaos Tank missions, Generals Challenge maps
     (challenges: map folder names; None = all 9) and China Chaos Artillery missions (artillery: mission numbers;
     None = all 12) to out_dir; returns the index entries."""
-    catalog = sr.Catalog(cn.Chaos(chaos_dir, game_dir))
-    made = made_date(today)
     challenges = [f for f, _t, _w in CHALLENGE] if challenges is None else list(challenges)
     artillery = [a[0] for a in ARTILLERY] if artillery is None else list(artillery)
+    missing = missing_maps(maps_dir, missions, artillery)
+    if challenges and not os.path.isfile(os.path.join(chaos_dir, CHALLENGE_ARCHIVE)):
+        missing.append(os.path.join(chaos_dir, CHALLENGE_ARCHIVE))
+    if missing:          # checked before anything is written
+        raise FileNotFoundError(f"{len(missing)} file(s) not found, nothing written: " + "; ".join(missing[:3])
+                                + ("; ..." if len(missing) > 3 else ""))
+    catalog = sr.Catalog(cn.Chaos(chaos_dir, game_dir))
+    made = made_date(today)
     os.makedirs(os.path.join(out_dir, PICTURES), exist_ok=True)
     entries = []
     for (folder, index, about), jobs in ((CHINA, [lambda n=n: china_job(maps_dir, n) for n in missions]),
@@ -278,6 +297,18 @@ def pick(missions, sets=None):
             None if "artillery" in sets else [])
 
 
+def plan(maps_dir, missions, sets):
+    """pick(), and a note: with no names and no --set, a Maps folder without the whole Artillery pack skips that
+    collection (the note says so) instead of failing; asked for by name or --set artillery, it is built or fails."""
+    china, gc, art = pick(missions, sets)
+    if art is None and not missions and not sets:
+        missing = missing_maps(maps_dir, artillery=[a[0] for a in ARTILLERY])
+        if missing:
+            return china, gc, [], (f"China Chaos Artillery skipped: {len(missing)} of its maps are not in {maps_dir} "
+                                   f"(first: {missing[0]}). Use --set artillery to build it on its own.")
+    return china, gc, art, ""
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("missions", nargs="*")
@@ -288,8 +319,14 @@ def main():
     ap.add_argument("--set", action="append", choices=SETS, dest="sets",
                     help="build only this collection (can be given more than once)")
     args = ap.parse_args()
-    china, gc, art = pick(args.missions, args.sets)
-    for e in build(args.maps, china, args.out, args.chaos, args.game, challenges=gc, artillery=art):
+    china, gc, art, note = plan(args.maps, args.missions, args.sets)
+    if note:
+        print(note)
+    try:
+        entries = build(args.maps, china, args.out, args.chaos, args.game, challenges=gc, artillery=art)
+    except FileNotFoundError as e:
+        sys.exit(str(e))
+    for e in entries:
         print(f"{e['note']}: {e['enemy']} enemy objects, {e['defenses']} defenses, {e['traps']} traps, "
               f"{e['groups']} groups" + (f", superweapon: {e['supers']}" if e["supers"] else ""))
     print(f"-> {os.path.abspath(args.out)}")

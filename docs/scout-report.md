@@ -46,6 +46,9 @@ python -I build_scout_report.py        # all; or name some: "China08 Chaos Tank"
 python -I build_scout_report.py --set artillery   # one collection only: tank, challenge or artillery (repeatable)
 ```
 
+Every map asked for (main and version maps) is checked before anything is written; a missing one stops the build
+with the list. A plain build on a Maps folder without the whole Artillery pack skips that collection and says so.
+
 Output in `dist\scout` (never committed: Chaos's names and udr's maps), the same layout as the vault's
 `Game\Generals\` folder, so copy the four folders there:
 

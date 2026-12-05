@@ -153,3 +153,11 @@ Use these; check them against the dump, but do not spend a reader on China 01 fr
   (China 01's start moves A7 → B4, also in the Tank China01 note).
 - Tests: 67 scout tests; full suite 739 OK. Not checked in a real match yet: born Heroic for units placed at the
   start, the Soft copy's effect, and the reader agents' open points (listed in the worker's report).
+- 2026-12-05 (review fixes, from Codex's review): China 02's extra waves come when you hold MORE than $999 (the other
+  credit lines were checked: China 07 and 09 were right); strikes count by who casts them, not the side a script is
+  filed under (China 09's four casts and China 12's Particle Cannon and choke-zone casts now show), construction
+  buttons left out; one-shot strikes that a reset chain switches back on say they repeat (China 07, 12); a script
+  runs only on the difficulties where something that switches it on runs (China 10's B2-B4 ambushes: Normal only),
+  and strike lines that differ only in the spot are one line; a plain build skips the Artillery collection when its
+  maps are missing, and every asked-for map is checked before anything is written. 72 scout tests, full suite
+  744 OK.
