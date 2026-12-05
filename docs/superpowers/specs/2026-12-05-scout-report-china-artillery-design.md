@@ -138,3 +138,18 @@ Use these; check them against the dump, but do not spend a reader on China 01 fr
   ("flag", "boolean", "subroutine"): say "the script", "the game".
 - Commit messages end with:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`
+
+## Results (2026-12-05)
+
+- Built: `dist\scout\China Chaos Artillery\China NN Artillery - Scout Report.md` (China 01-12), the index `China Chaos
+  Artillery - Scout Reports.md` with the At a Glance table, and `dist\scout\Scout Maps\China NN Artillery scout
+  map.png`. `--set artillery` builds only this collection.
+- Why It's Hard and Versions are automatic (`tools/scout_hard.py`); the hand lines (How This Mission Plays, Glance,
+  Versions) for China 02-12 came from eleven reader agents with exact evidence lines. Claude checked the goal, the lose
+  check, the money, the team build checks and the main dangers against the dumps; China 01 was written by Claude.
+- Fixed on the way: the team build check is found by its exact name (udr's names end in spaces); "player has credits"
+  reads the game's way round (China 09's lines were wrong); udr's map.ini blocks are read at top-level kinds only (the
+  born-Heroic lines were missing); scripts that never run are left out; the start leaves out the film's `CINE_` units
+  (China 01's start moves A7 → B4, also in the Tank China01 note).
+- Tests: 67 scout tests; full suite 739 OK. Not checked in a real match yet: born Heroic for units placed at the
+  start, the Soft copy's effect, and the reader agents' open points (listed in the worker's report).

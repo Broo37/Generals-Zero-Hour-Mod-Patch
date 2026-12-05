@@ -131,3 +131,5 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
   off the map). 46 scout tests. Not yet checked in game.
 - 2026-12-04 (evening): At a Glance table (to win, worth knowing) for China01-12 at the top of the China index, on the
   user's ask. 48 scout tests, full suite 646 OK.
+- 2026-12-05: China Chaos Artillery (China 01-12) added, with Why It's Hard and Versions; the start leaves out film
+  units. 67 scout tests, full suite 739 OK. Not yet checked in game.
