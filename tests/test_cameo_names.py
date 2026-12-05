@@ -2014,6 +2014,137 @@ class CanHitTests(unittest.TestCase):
         self.assertIsNone(self.hit("GhostStub"))                   # a variation is missing
 
 
+# stealth badge rules (2026-12-06 stealth + seats design, "Rules")
+STEALTH_INI = """
+Object Radar
+  KindOf = STRUCTURE SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 400
+  End
+End
+Object Center
+  KindOf = STRUCTURE SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 300
+    InitiallyDisabled = Yes
+  End
+End
+Object Ninja
+  KindOf = INFANTRY SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    StealthDelay = 2500
+  End
+End
+Object Camo
+  KindOf = INFANTRY SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    InnateStealth = No
+  End
+  Behavior = StealthUpgrade ModuleTag_Camo
+    TriggeredBy = Upgrade_Camo
+  End
+End
+Object Plainclothes
+  KindOf = INFANTRY SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    InnateStealth = No
+  End
+End
+Object Cloaked
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    InnateStealth = No
+    GrantedBySpecialPower = Yes
+  End
+End
+Object Disguiser
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    DisguisesAsTeam = Yes
+  End
+End
+Object Spy
+  KindOf = INFANTRY SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 200
+  End
+  Behavior = StealthUpdate ModuleTag_Stealth
+    InnateStealth = yes
+  End
+End
+Object NinjaBike
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    UseRiderStealth = Yes
+  End
+  Behavior = RiderChangeContain ModuleTag_Riders
+    Rider1 = Ninja RIDER1 WEAPON_RIDER1 STATUS_RIDER1 BikeCommandSet SET_NORMAL
+    InitialPayload = Ninja 1
+  End
+End
+Object EmptyBike
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    UseRiderStealth = Yes
+  End
+End
+ObjectReskin SpyReskin Spy
+End
+Object SpyStub
+  BuildVariations = Spy SpyReskin
+End
+Object MixedStub
+  BuildVariations = Spy Radar
+End
+"""
+
+
+class StealthLevelsTests(unittest.TestCase):
+    """The eye (sees stealth) and ghost (hides) levels of an object: now, later or off."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(STEALTH_INI)
+
+    def test_rules(self):
+        lv = lambda o: cn.stealth_levels(self.chaos, o)
+        self.assertEqual(lv("Radar"), ("now", "off"))
+        self.assertEqual(lv("Center"), ("later", "off"))        # switched on later (Chaos: battle plan)
+        self.assertEqual(lv("Ninja"), ("off", "now"))           # InnateStealth defaults to Yes (StealthUpdate.cpp)
+        self.assertEqual(lv("Camo"), ("off", "later"))
+        self.assertIsNone(lv("Plainclothes"))
+        self.assertEqual(lv("Cloaked"), ("off", "later"))       # only from a General's Power
+        self.assertEqual(lv("Disguiser"), ("off", "now"))       # a detector reveals a disguise
+        self.assertEqual(lv("Spy"), ("now", "now"))
+        self.assertEqual(lv("NinjaBike"), ("off", "now"))       # its starting rider's ghost
+        self.assertIsNone(lv("EmptyBike"))
+        self.assertEqual(lv("SpyReskin"), ("now", "now"))
+        self.assertEqual(lv("SpyStub"), ("now", "now"))
+        self.assertIsNone(lv("MixedStub"))                      # variations disagree
+        self.assertIsNone(lv("NoSuchObject"))
+        self.assertIsNone(lv("Tank"))                           # FAKE_UNITS_INI's tank: neither
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class StealthChaosTests(unittest.TestCase):
+    """Stealth levels on the real Chaos v49 objects (2026-12-06 survey, spec "Expected results")."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+
+    def test_chaos_anchors(self):
+        for obj, want in (("AirF_AmericaInfantryColonelBurton", ("now", "now")),
+                          ("Chem_GLAInfantryJarmenKell", ("off", "now")),
+                          ("Slth_GLAInfantryJarmenKell", ("now", "now")),
+                          ("GLAInfantryRebel", ("off", "later")), ("AmericaJetStealthFighter", ("off", "now")),
+                          ("AmericaPatriotBattery", ("now", "off")), ("AmericaStrategyCenter", ("later", "off")),
+                          ("GLAVehicleRadarVan", ("now", "later")), ("Demo_GLAVehicleRadarVan", ("now", "off")),
+                          # a build stub: BuildVariations = GLAVehicleRadarVan, so the factory makes that van
+                          ("Chem_GLAVehicleRadarVan", ("now", "later"))):
+            self.assertEqual(cn.stealth_levels(self.chaos, obj), want, obj)
+
+
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
 class ChaosUnitTests(unittest.TestCase):
     """Numbers and badges on the real Chaos v49 objects."""

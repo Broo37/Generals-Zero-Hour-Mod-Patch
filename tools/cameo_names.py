@@ -1357,6 +1357,56 @@ def can_hit(chaos, obj, depth=2):
     return None if hit == "missing" else hit
 
 
+# ---------------------------------------------------------------- stealth badge (2026-12-06 stealth + seats design)
+
+def _yes(fields, key, default):
+    """A Yes/No module field by its first word, any case; `default` when the field is missing."""
+    words = (fields.get(key) or "").split()
+    return words[0].lower() == "yes" if words else default
+
+
+def _stealth_pair(chaos, o, rider_depth):
+    """[detect, hide] of one (non-stub) object."""
+    detect = [dict(m) for m in modules(chaos, o, "StealthDetectorUpdate")]
+    stealth = [dict(m) for m in modules(chaos, o, "StealthUpdate")]
+    eye = "off" if not detect else "later" if _yes(detect[0], "InitiallyDisabled", False) else "now"
+    ghost = "off"
+    if stealth:
+        s = stealth[0]
+        if _yes(s, "UseRiderStealth", False):           # the rider decides (StealthUpdate::calcStealthOwner)
+            rider = next(((f.get("InitialPayload") or "").split()[:1] for name, f in contains(chaos, o)
+                          if name.lower() == "riderchangecontain" and f.get("InitialPayload")), [])
+            if rider and rider_depth > 0:
+                ghost = (stealth_levels(chaos, rider[0], rider_depth - 1) or ("off", "off"))[1]
+        elif _yes(s, "GrantedBySpecialPower", False):   # only while a General's Power grants it
+            ghost = "later"
+        elif _yes(s, "InnateStealth", True):            # StealthUpdateModuleData: m_innateStealth = true
+            ghost = "now"
+        elif modules(chaos, o, "StealthUpgrade"):
+            ghost = "later"
+    return [eye, ghost]
+
+
+def stealth_levels(chaos, obj, rider_depth=1):
+    """(detect, hide), each "now", "later" or "off": the eye (a StealthDetectorUpdate; later when InitiallyDisabled)
+    and the ghost (a StealthUpdate: innate now, from an upgrade or a General's Power later, a rider vehicle its
+    starting rider's; disguises count). None when both are off, the object is missing, or a build stub's variations
+    disagree (like can_hit)."""
+    OB = chaos.ini["Object"]
+    if (obj or "").lower() not in OB:
+        return None
+
+    def one(o):
+        if o.lower() not in OB:
+            return "missing"
+        pair = _stealth_pair(chaos, o, rider_depth)
+        return None if pair == ["off", "off"] else tuple(pair)
+    variations = (_first(OB, obj, "BuildVariations") or "").split()
+    got = {one(v) for v in variations} if variations else {one(obj)}
+    pair = got.pop() if len(got) == 1 else None
+    return None if pair == "missing" else pair
+
+
 POWER_COMMANDS = ("SPECIAL_POWER", "SPECIAL_POWER_FROM_SHORTCUT", "SPECIAL_POWER_CONSTRUCT",
                   "SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT")
 
