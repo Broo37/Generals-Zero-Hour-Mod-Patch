@@ -161,3 +161,12 @@ Use these; check them against the dump, but do not spend a reader on China 01 fr
   and strike lines that differ only in the spot are one line; a plain build skips the Artillery collection when its
   maps are missing, and every asked-for map is checked before anything is written. 72 scout tests, full suite
   744 OK.
+- 2026-12-05 (second review): a script also starts from a team callback (every `*Script` key of a team: on create,
+  on destroyed, ...; on the difficulties where the team can exist: placed = all, else where a script creates,
+  builds, recruits or merges into it, or where its production check runs), from a sequential-script action, and as
+  a production check; China 03's Stronghold hunt line is back. Merged strike lines keep each number with its spot
+  ("by N: 2 → A8; 3 → C8; 4 → A7", "only one each time"). The build checks each Challenge map against the
+  archive's index before writing. Strike and hunt lines of all 12 notes compared with dd7069b: none gone; changes
+  are the caster's name, the repeat wording, China 10's grouping and the lines the caster fix added (China 09, 12).
+  Elsewhere China 06's "Cash Advance" gift is gone (its two scripts only switch each other on, so neither can
+  start) and China 10's player money is per difficulty. 75 scout tests, full suite 747 OK.

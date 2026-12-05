@@ -154,6 +154,26 @@ def missing_maps(maps_dir, missions=(), artillery=()):
     return [os.path.join(maps_dir, m, m + ".map") for m in names if not _find(os.path.join(maps_dir, m), m + ".map")]
 
 
+def challenge_path(folder):
+    """The map's name inside the Generals Challenge archive."""
+    return f"maps\\{folder}\\{folder}.map"
+
+
+def missing_challenges(chaos_dir, challenges):
+    """What is missing for the named Generals Challenge maps: the archive itself, each map not in its index, and
+    names that are not Challenge maps at all."""
+    if not challenges:
+        return []
+    archive = os.path.join(chaos_dir, CHALLENGE_ARCHIVE)
+    known = {f.lower() for f, _t, _w in CHALLENGE}
+    out = [f"{f}: not a Generals Challenge map" for f in challenges if f.lower() not in known]
+    if not os.path.isfile(archive):
+        return out + [archive]
+    inside = {name.lower() for name, _o, _s in bigfile.read_entries(archive)}
+    return out + [f"{archive}: {challenge_path(f)}" for f in challenges
+                  if f.lower() in known and challenge_path(f).lower() not in inside]
+
+
 def china_job(maps_dir, name):
     """The Job of one of udr's missions in the user's Maps folder ("China06 Chaos Tank")."""
     mission, ini, preview = load_map(maps_dir, name)
@@ -178,7 +198,7 @@ def challenge_job(gib, folder):
     """The Job of one Generals Challenge map read out of Chaos's archive ("GC_ChemGeneral"); these maps have no
     preview picture, so the picture is drawn from the height map and the water."""
     title, who = next((t, w) for f, t, w in CHALLENGE if f.lower() == folder.lower())
-    raw = bigfile.read_file(gib, f"maps\\{folder}\\{folder}.map")
+    raw = bigfile.read_file(gib, challenge_path(folder))
     try:
         ini = bigfile.read_file(gib, f"maps\\{folder}\\map.ini").decode("latin-1")
     except KeyError:
@@ -260,8 +280,7 @@ def build(maps_dir, missions, out_dir, chaos_dir, game_dir, today=None, challeng
     challenges = [f for f, _t, _w in CHALLENGE] if challenges is None else list(challenges)
     artillery = [a[0] for a in ARTILLERY] if artillery is None else list(artillery)
     missing = missing_maps(maps_dir, missions, artillery)
-    if challenges and not os.path.isfile(os.path.join(chaos_dir, CHALLENGE_ARCHIVE)):
-        missing.append(os.path.join(chaos_dir, CHALLENGE_ARCHIVE))
+    missing += missing_challenges(chaos_dir, challenges)
     if missing:          # checked before anything is written
         raise FileNotFoundError(f"{len(missing)} file(s) not found, nothing written: " + "; ".join(missing[:3])
                                 + ("; ..." if len(missing) > 3 else ""))
