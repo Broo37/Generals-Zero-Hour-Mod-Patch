@@ -7,8 +7,359 @@ import collections
 Area = collections.namedtuple("Area", "polygon label kind")
 # kind: "win" (green fill: where you must go), "lose" (red fill: an enemy getting there loses the mission) or "alarm"
 # (red outline: going in sets off the enemy)
+Target = collections.namedtuple("Target", "name label kind")
+# one object on the map, by its script name (any side) or, for an unnamed starting building, by a template the player
+# owns; kind: "win" (green ring: destroy or capture it to win) or "keep" (cyan ring: losing it loses the mission);
+# label "" draws the ring only
+Glance = collections.namedtuple("Glance", "win tips")
+# one row of the index's At a Glance table: what wins the mission and 1-3 short things worth knowing first, each
+# taken from that mission's lines below (no "|", it would break the table)
 
 NOTES = {
+    "China01": {
+        "lines": [
+            '🎯 **Goal:** destroy the GLA Nuclear Bunker at F2 (the script calls it BigNuke). The mission is won '
+            'about 10 seconds after it dies (or if it ever becomes yours); the rest of the GLA does not have to '
+            'die. Its spot is revealed from the start, pinged on the radar 5 seconds after you get control and '
+            'again every 3 minutes, and the bunker blinks every few seconds (scripts WinCondition, '
+            'Win_IntermediateCheer, Cheer1Done, Start_Objective_Timer, MissionObjective_Display, '
+            'MissionObjective_Loop, FlashBunker, Re-Flash_Bunker, FreeRadar).',
+            '⚠️ **Lose check:** you lose when all your buildings that can build are gone AND you have no Battle '
+            'Master, Dragon, Redguard, Tank Hunter, Overlord and Dozer. It counts the plain China names, not your'
+            ' Tank General ones (Tank_...), so once the base is gone your own Tank General army most likely does '
+            'not save you; only the free plain Battle Masters and Overlords count (script LoseCondition).',
+            '💣 **Car bombs at your door:** the first time any of your units enters B4-C5 (right at your base), '
+            'two GLA car bombs rush your two bunkers (B5 and C5). A bunker and the troops inside blow up the '
+            'moment the GLA hits it. When either car bomb dies, a real attack group sets off from C6-D6 and hunts'
+            ' you: nothing on Easy; Normal 2 Rebels + 2 Technicals; Hard 2 more car bombs, 2 Terrorists, 4 '
+            'Rebels, 2 Technicals (scripts BunkerAttackStart, CarBomb1_Sequential, CarBomb2_Sequential, '
+            'BlowUpBunker1, BlowUpBunker2, BaseAttack1_RealAttack, BaseAttack1_Sequential_Real, EasySetup, '
+            'MediumSetup).',
+            '🌉 **Bridge zone (C6-D7):** the first time you step in, a GLA group from D5-E5 and D6 hunts you (Hard'
+            ' 2 Rebels + 2 Technicals, Normal 1 Technical, Easy none), and your 5 free Battle Masters appear at '
+            'C7. Stepping on D6 (the tunnel spot) also makes the GLA hiding in the tunnel network (entrance F3) '
+            'come out of the exit at E6 and hunt one second later (Hard 3 Rebels, Normal 1, Easy none) (scripts '
+            'BridgeTeam_Start, BridgeTeam_Sequential, ExtraTanksStart, CaveTeamGarrison, ExitTunnel1, '
+            'TunnelTerroristsAttack, EasySetup, MediumSetup).',
+            '🎬 **Forest film (E4-F5):** once something of yours has stepped on C5, the first time you have units '
+            'in the forest at E4-F5 you lose control for about 25 seconds: 4 MiGs bomb the 11-unit GLA group '
+            'parked at G5 and the script then kills all of it, then you get control back (scripts BaseAttack1, '
+            'CUTSCENESetup, CUTSCENESpawnMigs, CUTSCENEMigs Moving, CUTSCENEKillAll, CUTSCENEFadeToBlack, '
+            'CUTSCENEReturnToPlayerControl).',
+            '⛰️ **East side ambushes (G3-H4, G5-G6):** any unit of yours in G5-G6 sends the hill group along the '
+            'hill path (Hard Scorpion + 2 Technicals, Normal 1 Technical, Easy none). Your team entering G3-H4 '
+            'wakes the tent "cave" at H4 (its garrison walks out, also if you destroy the tent) and 3 Technicals '
+            'at G4-H4 hunt you on every level, plus a Scorpion at G4 on Hard. The same G3-H4 area also wakes the '
+            'second hill group, Hard only: 2 Rebels, 1 Scorpion, 1 Technical (scripts HillAttack_Start, '
+            'HillAttack_Sequential, Cave1Ambush_Begin, Cave1Team_Sequential, Cave1Destroyed, HillAttack2Start, '
+            'EasySetup, MediumSetup).',
+            '🛡️ **Bunker guards (F2-G3):** stepping into F2-G3, right around the bunker, wakes the last Scorpions'
+            ' (Hard 3, Normal 1, Easy none). Three Stinger Sites stand at E3, F3 and G2; Easy and Normal delete '
+            'the ones named Stinger1 and Stinger2 (see Unsure) (scripts FinalBaseDefense, EasySetup, '
+            'MediumSetup).',
+            '🎁 **Free tanks:** the 5 plain Battle Masters from the bridge zone become yours and roll to D6. Two '
+            'hidden groups flash and become yours when your units spot them (switched on 7 seconds after you get '
+            'control): 2 Overlords made at A8 and B8, and most likely the 2 War Masters + 2 Dragons placed for '
+            'the helper side (their spot is not in my dump). The plain Battle Masters and Overlords also count '
+            'for the lose check (scripts ExtraTanksStart, ExtraTanks_Sequential, MissionBriefing2, '
+            'ExtraTanks2Found, ExtraTanks3Found, INTROReturnToPlayerControl, INTROEnableBonuses).',
+            '💰 **Money, tech, no timers:** about 1 second after you get control your cash is set to 20,000 (Easy)'
+            ' or 15,000 (Normal); on Hard no script sets any. You start at rank 2, the Tank dozer has no Nuclear '
+            'Missile Launcher button, and Uranium Shells and Nuclear Tanks upgrades are added to the Power Plant.'
+            ' There is no countdown and no repeating wave: every enemy group above is a one-time trigger set off '
+            'by your units entering an area, and the "Forest Ambush" script is never switched on (scripts '
+            'Difficulty_Init, EasySetup, MediumSetup, TechSetup, ForestAmbush_Start).',
+        ],
+        "areas": [Area('CarBomb_TriggerArea', 'Car bombs launch', 'alarm'),
+                  Area('BridgeAttackArea', 'Bridge team + 5 tanks', 'alarm'),
+                  Area('FinalArea', 'Last Scorpions wake', 'alarm')],
+        "targets": [Target('BigNuke', 'WIN: Nuclear Bunker', 'win')],
+    },
+    "China02": {
+        "lines": [
+            '🎯 **Goal:** destroy three buildings: the Convention Center (G4, in the middle of the GLA base) and '
+            'the two parking garages (left at F4, right at G4). When all three are down the GLA sides stop '
+            'fighting, your units are told to stand still, a cheer and a speech play, and the game then calls '
+            'VICTORY. The rest of the GLA does not have to die (scripts Win_Condition (Destroyed), Win_Cheer, '
+            'Win_XO Announcement, Win_Announce(With final Cheer)).',
+            '⚠️ **Lose check:** you lose when "all your build facilities are destroyed" **and** you own none of '
+            'ten plain China things (Red Guard, Tank Hunter, Battle Master, Dragon, Gattling Tank, Dozer, Supply '
+            'Truck, Bunker, Gattling Cannon, Power Plant). All ten are the original China names, not your Tank '
+            'General ones, so they always count as zero and the check shrinks to "every build facility gone". '
+            'Most likely tanks, infantry or dozers still alive do not save you (script ON_Loss Condition).',
+            '🏢 **The Convention Center keeps the defence alive:** at the start 4 guard squads (5 Rebels + 1 '
+            'Terrorist each) and 2 patrols (3 Rebels) appear at G4 and take posts around E3-F5 and G3. Every '
+            'squad that dies is replaced 20-60 seconds later, as long as the Convention Center stands. Hurting it'
+            ' sends extras from G4: at the first damage 3 Rebels per side after 3-10 s plus 1 Terrorist per side '
+            '15-30 s later; below half health 2 Rebels per side and 1 Terrorist per side; below a quarter 1 Rebel'
+            ' and 1 Terrorist per side (only while it still stands). When it dies, the replacing stops and the 4 '
+            'guard squads go hunting you at once (the 2 patrols do not: their hunt script is never switched on) '
+            '(scripts ON_Terror_Initial Spawn_Rebel Guards, Terror_Rebel Left/Right/Mid-Left/Mid-Right/Left '
+            'Patrol/Right Patrol _OnDestroyed, _Spawn and _ToHunt, Terror_Con Center_Attacked, Terror_Con '
+            'Center_@ 50%, Terror_Con Center_@ 25%).',
+            '🚗 **The garages send out car bombs when hurt (once per step):** the left garage (F4) sends a suicide'
+            ' car 3-5 s after its first damage, another 8-11 s later, one more below half health and one below a '
+            'quarter. The right garage (G4) is half broken in the script: its first reaction waits for a timer '
+            'that nothing ever sets, so only its below-half-health car (4-6 s) is sure, and its below-a-quarter '
+            "step calls the left garage's chain instead (a car on the left side, and only if the left garage "
+            'still stands) (scripts Terror_Garage Left_Attacked / @ 50% / @ 25%, Terror_GarageL_*, Terror_ Garage'
+            ' Right_Attacked / @ 50% / @ 25%, Terror_GarageR_*).',
+            '☣️ **Toxin base alarm (north, D1):** the moment any unit of yours stands in the big northern area '
+            '(B1-F3), or 10 minutes after you build a Tank General Command Center, a short scene shows the Toxin '
+            'Tractors and locks your orders for about 12 seconds. Then GLA Toxin Tractors come out of the Toxin '
+            'Arms Dealer (D1) and hunt you, infantry first; a new one is built 30-120 s (first) or 45-180 s '
+            '(second) after one dies, until the Arms Dealer is destroyed (scripts Toxin_Begin Building if..., '
+            "Toxin1.0_'EVA' RE_Toxin Tractors, Toxin_Tractor (1)/(2) Dies, Created and Build Delay, Toxin_Build "
+            "Toxin Tractor (1)/(2), Timers_GLA Build Timers, Audio_'EVA' Toxin Base Dead).",
+            '🏰 **GLA main base alarm (E1-H7):** the Demo GLA base (G4-G5, $25,000 at the start) is switched on to'
+            ' build units and buildings when any unit of yours enters the Convention Center Area, or 5 minutes '
+            'after the Toxin base woke, whichever comes first. Its attack teams (Rebels, Terrorists, Technicals) '
+            'follow set roads from G4-H5 across the city; the ends I can read are B4 or A3 next to your start '
+            '(and D1 / E1 in the north for two "surplus" roads). If every production building of that base is '
+            'destroyed, all three GLA sides (Demo base, Terrorists, Toxin) are sent to hunt you (scripts '
+            'GLAMain_Perimeter Breached_Start Build, GLAMain_Set Startup Delay Timer, GLAMain_Base Startup, '
+            'GLAMain_Setup, GLAMain_Send All to Hunt, GLAMain_*_OnCreate).',
+            "🤖 **Much of the enemy's other reaction most likely never happens for the Tank General:** the "
+            "Terrorists' attack squads and car bombs wait for you to build or own the plain China Barracks, "
+            'Supply Center, War Factory, Battle Master or Dragon (the two Rebel squads also wait on a timer '
+            'nothing sets); the reinforcement train that would bring 6 Red Guards and 4 Tank Hunters to A3 waits '
+            'for a plain Barracks, Bunker, Command Center, Power Plant or Supply Center built by you; the 8 city '
+            'patrols hang on a switch no script turns on; and the 5 Hi-rise Terrorist teams on the map are never '
+            'created by any script (scripts Terror_Build Conditions_*, Enable_Trans Train_Timer, '
+            'ON_GLAMain_Switch_City Patrol Teams).',
+            '🚢 **Ferry (D6):** the first time any unit of yours enters the ferry area (C5-D6), a short scene '
+            '(about 15 seconds without orders) hands the ferry to you and tells the GLA to leave it alone. Its '
+            'waypoints run between D6 and F7 on the south-east coast (scripts Ferry1.0_Player Enters Area to '
+            'Ferry1.6_Audio_Unlock&Unletterbox).',
+            '⏱️ **Start, money, difficulty:** you start with $10,000 (the Demo GLA base with $25,000), and the '
+            "Nuclear Missile Launcher button is taken off the Tank General dozer's menu. The lose check, the "
+            'first guard squads and the 3-minute "Terrorists triggered" clock only switch on after the intro (it '
+            'blows up the Tsing Ma Bridge at E7) and the Convention Center fly-by end. Easy, Normal and Hard run '
+            "exactly the same scripts: all 363 are d=111 (scripts Set User's Initial Cash, GLAMain_Setup, Set "
+            "User's Unbuildables, INTROBlowTheBridge, INTROCameraMove07_alt, Con1.0alt_'RedGuard'_RE_Con Center, "
+            'Con1.6alt_End Con Cinematic, INTROReturnToPlayerControl_alt, The ON Switch!, ON_Terror_Con Center '
+            'Delay).',
+        ],
+        "areas": [Area('Toxin Tractor Build', 'Toxin base wakes', 'alarm'),
+                  Area('Convention Center Area', 'GLA main base wakes', 'alarm')],
+        # the three goal buildings are civilian, so only these rings show them on the picture
+        "targets": [Target('Terror_Convention Center/Barracks', 'WIN: these 3', 'win'),
+                    Target('Terror_Park Struct Left', '', 'win'), Target('Terror_Park Struct Right', '', 'win')],
+    },
+    "China03": {
+        "lines": [
+            '🎯 **Goal: destroy every GLA production building, plus one Stinger Site.** You win 13 seconds after '
+            'the GLA Main Force (main base F6-H8) and the GLA Stronghold have no production building left and the'
+            ' Stinger Site named GLAMain_StingerSite3 (F7) is down. The Stronghold only owns a Barracks (D6) and '
+            'an Arms Dealer (D7). The Dam does not have to fall and there is no spot to walk to (scripts '
+            'Condition_Win, Run To Win, winthegame 4).',
+            '⚠️ **Lose check: your Bunker (D3) and an off-map Command Center (cyan rings):** the check counts only '
+            'the plain China buildings (Command Center, Bunker, Barracks, War Factory, Power Plant, Supply Center,'
+            ' ...) and a plain Dozer. Your Tank General buildings and Dozers are named Tank_..., so they most '
+            'likely never count. The map gives you exactly one plain Bunker (D3) and one plain Command Center, '
+            'and that one stands past the north-west edge of the map, most likely where no enemy can reach it. '
+            'The game ends in defeat 6 seconds after both are gone, so while the off-map one stands this check '
+            'most likely cannot fire, even if the Bunker falls. A second check ("every plain China unit is dead")'
+            ' is switched off on the first frame because you own those plain buildings (scripts If player has '
+            'buildings - change lose condition, Condition_Lose_A, Lose Condition_Init, Lose_Condition; the '
+            "Command Center's spot read from the map).",
+            '🌊 **The Three Gorges Dam (E3) is objective 1 and a cutscene trigger.** The game flashes it and '
+            'repeats the objective text every 90 seconds. Once its health falls under 25 percent the game takes '
+            'over: it kills the Dam itself, floods the lower valley (A3-F8, over 15 seconds), starts draining the'
+            ' upper lake (E1-H4, over 10 minutes) and runs the GLA "Begin Production" script (which creates the '
+            'front and back gate guards, 4 Rebels each, at G7 and F7). When the cutscene ends, the second '
+            'objective text repeats every 2 minutes and the whole GLA Stronghold is ordered to hunt you. The Dam '
+            'belongs to an American side that has no units (scripts (v0.3)3.0_Text_Objective 1, Display Objective'
+            ' 1, Display Objective 2, Dam1.1_Detect_Dam At 25%, Dam1.3_Hold on_Dam (Scene 1), Upper Water Level '
+            'Drains, GLA_Begin Production, Dam2.8_End_Cinematic).',
+            '💣 **The GLA wants the Dam down too:** as soon as you get control (the script also has a 10-minute '
+            'backup timer) the GLA Main Force starts building a "Dam Demo Team" of up to 3 Scorpions. When 3 of '
+            'them reach F4 while the Dam still has health, they attack it, and the Dam is their top target. A '
+            'voice line plays when any GLA side hits the Dam. The same script also switches on the GLA Main '
+            "Force's base and unit building (scripts Build Dam Demo Team (User has Dozer), Dam Demo Countdown, "
+            "GLA_Dam Attack Reminder, GLA_Demo Team Priorities, Dam_Audio_Attacked by GLA, If User's Dozer is "
+            'selected, If First Dozer is selected).',
+            '⏱️ **Big counter-attacks wait for the Dam:** the scripts that send the bridge force run only after '
+            'the Dam is destroyed. Three minutes after it falls a voice line says the sandbar is one minute away.'
+            ' At 4 minutes the sandbar shows: the team "GLA_BridgeRebels" (up to 20 Rebels, moved to F3 during '
+            'the cutscene) walks the "To User Base" road (it runs from the GLA base at G7 up the east side to G3,'
+            ' west over F2-E2 and down past D3, C4 and B4) and then hunts, the 3 Scorpions at G3 hunt, and the '
+            'music changes. 5 seconds after the cutscene ends, the southern force (up to 5 Rebels + 5 Scorpions '
+            'of the "Strong Expand" side, waiting at C7-D7) is sent to hunt you too (scripts Upper Water Level '
+            'Drains, Upper Water Level Low, Upper Water Clears Sandbar, Set to Hunt_Bridge Rebels, '
+            'Dam2.1a_Move_GLABridgeGuys, Dam1.7c_Move Bridge Guard Across Bridge, Send Southern Teams).',
+            '🚨 **Alarm zones (red outlines):** (1) Back door, C7-D7 south of your base: the first time a team of '
+            'yours enters, the GLA Main Force runs "Begin Production" (gate guards, base building now, units 2 '
+            'minutes later) and builds a back-door group (2 Scorpions + 3 + 3 Rebels). Until the Dam cutscene '
+            'resets it, its attack teams then hunt you directly instead of first walking their long road. (2) GLA'
+            ' main base, F6-H8: the first time a team of yours enters, all three GLA sides (Main Force, '
+            'Stronghold, Strong Expand) are ordered to hunt you. (3) Shooting Stinger Site 3 (F7) makes all 6 '
+            'garrison squads leave their buildings and sends every GLA side after you (scripts GLA_Protect the '
+            'back door, GLA_Begin Production, Attack User--Terrorist(1-3) Team, GLA_Hunt_Main Base Attacked, '
+            'GLA_Ungarrison All).',
+            "🪖 **What waits for you at the start:** the GLA Stronghold's survivors of the outpost attack "
+            '(Scorpions and Rebels around C5-C6 and B6, south of your base) are ordered to guard their spots; '
+            'shoot any one of them and all of them hunt you. A separate script orders the whole Stronghold to '
+            'hunt as soon as you get control, so how long they stay parked is unclear. At the same moment the GLA'
+            ' Main Force puts out its patrols (2 Rebel patrols and 2 Scorpion patrols in the base, 6 Scorpions on'
+            ' town patrol F3-H6) and 6 garrison squads of 4 Rebels that walk into the nearest buildings (they '
+            'appear at F4, H3, G7, G8, F7, F8) (scripts (v0.3)3.2_GLAStrong_Do Stuff, (v0.3)3.3_IQ_GLAStrong '
+            'Teams, Start Scene, Spawn Clock, Counter & Tank Patrols, Scorp City 1--Patrol the City, Create '
+            'Garrison Guys, Garrison Guys Enter Nearest).',
+            '💰 **Money and difficulty:** the GLA Main Force is set to 100,000 cash at the start, on every '
+            'difficulty. The supply dock at your start (D2) is filled to 45,000 only on Easy and Normal; Hard has'
+            ' no such script, so the dock keeps whatever the map gave it. This is the only script in the mission '
+            'that differs by difficulty. The GLA is also told to research Scorpion Rockets and Camo Netting right'
+            ' away (scripts Give GLA 100K, *** Money Money ***, Setup_Upgrades).',
+            '🎁 **Small things:** a free extra Dozer waits at B2: move any unit into the area A2-B2 and it joins '
+            'you. Your Dozer loses its Nuclear Missile Launcher button (Uranium Shells and Nuclear Tanks appear '
+            'on your Power Plant instead). The Black Lotus and Dojo voice checks look for the plain China Black '
+            'Lotus and Red Guard, not your Tank_ ones, so the Lotus lines fall back to other voices and the Dojo '
+            'line never plays (scripts If dozer B is selected, Setup_Upgrades, LOTUS - Terrible Price, LOTUS - '
+            'Supplies Here, LOTUS - Build Up, Audio_Chatter_"Tsing Long Dojo").',
+        ],
+        "areas": [Area('Backdoor Alarm', 'Back-door alarm', 'alarm'),
+                  Area('GLA Main Base Area', 'GLA base: all hunt', 'alarm')],
+        "targets": [Target('GLAMain_StingerSite3', 'WIN: Stinger Site 3', 'win'),
+                    Target('ChinaCommandCenter', 'KEEP: Command Ctr', 'keep'),   # unnamed: the player's plain one
+                    Target('DeBunker', 'KEEP: Bunker', 'keep')],
+    },
+    "China04": {
+        "lines": [
+            '🎯 **Goal:** destroy Stinger Site 04 in the far north-east (H2, green WIN mark). It is the only site '
+            'the script checks: when it dies your input is locked, MiGs blow up the GLA Chemical Factory (F3) in '
+            'a short cutscene, and the game announces victory about 25 seconds later. Until then the Chemical '
+            'Factory cannot be hurt (scripts ENDING_SONGTEST, ENDING 2_ScreenSetup, '
+            'ENDING_Chemicalfactory_explosion C, ChemPlantDestroyed C, Chem Plant Explode Rotate C, AnnounceWin, '
+            'MissionBegin).',
+            '🧱 **The other Stinger Sites are optional but pay you back:** Sites 01 (E7), 02 (G5), 02A (H5) and 03'
+            ' (E4) each drop 3 Red Guards and 2 Tank Hunters near the site when destroyed (02 and 02A give one '
+            'each); Site 04 gives nothing. Killing all four named sites does nothing special, it only switches '
+            'off the 60-second reminders (scripts StingerSite01Destroyed, StingerSite02Destroyed, '
+            'StingerSite02ADestroyed, StingerSite03Destroyed, StingerSite04Destroyed, AllStingersDestroyed, '
+            'StingerSiteReminderControl).',
+            '⚠️ **Lose check:** you lose only when everything you own is gone. Losing the Black Lotus alone does '
+            'not end the mission. A second, long "no units" check counts original China names (ChinaBarracks, '
+            'ChinaCommandCenter, ChinaTankBattleMaster ...) and needs an original Barracks and Command Center, '
+            'not your Tank General ones, so that part most likely never fires (scripts NormalLose, '
+            'Mission_Fail_No_Units; Mission_Fail_No_Credits_No_Units is never switched on).',
+            '🥷 **Black Lotus comes back only in a set order:** if she dies, the scripts try to drop a Tank '
+            'General Black Lotus at a spot that follows your progress: B7 at the start, E7 after Site 01, G5 '
+            'after Site 02 or 02A, E4 after Site 03. Each spot needs the earlier sites down and the later ones '
+            'still standing, so killing the sites out of order (for example E4 before E7) matches no spot and she'
+            ' may not return (scripts BlackLotus_FirstDeath, BlackLotusReinforce@Start, @Site01, @Site02, '
+            '@Site03).',
+            '🚨 **Alarm zones (your units trip them, no timers):** C2-D3, edge of the GLA base: any infantry or '
+            'vehicle of yours pulls the three Rebel groups (D1-E2) from wandering to guard posts and sends the '
+            'Technical from D1 to C2 to unload more Rebels. F1-G2, chemical area: Rebels hiding in the Toxin '
+            'Tunnel (H2) come out and garrison four buildings there. The town (B3-D5): your first Red Guards or '
+            'any vehicle make the Toxin Tank guards stand guard and ask the GLA for a 5-Rebel garrison team. D7: '
+            'any infantry makes the Site 01 Rebels aggressive. G5-H6: the Bridge Guards hunt you (scripts '
+            'Technical01, ToxinGarrisonExitTunnel, GarrisonToxinStructures, GuardToxinTank01, GuardToxinTank02, '
+            'GuardToxinTank03, TriggerAmbush, FlashStingerSite02).',
+            '🏭 **Eavesdrop cutscene and the GLA Outpost:** when any infantry of yours reaches F4-F5, your input '
+            'locks for about 30 seconds (your units stop, GLA and you are made neutral meanwhile) while the '
+            'camera looks at GLA guards and then the GLA-held War Factory "Outpost" at A5, which flashes. After '
+            'it a GLA Toxin Truck at E4 is sent to D4 and the second objective text appears. Capturing the '
+            'Outpost (it must end up owned by you; destroying it pays nothing) gives +$5,000 and 6 Red Guards, 4 '
+            'Tank Hunters and 1 Hacker at A5 (scripts TriggerEvesdrop, EvesdropOutpostHint, EndEvesdropSetPiece, '
+            'WarFactoryObjective_Init, OutpostCaptured).',
+            '🚗 **Capturing the Outpost wakes the GLA:** at once the GLA may build units and base, and four '
+            '3-Rebel teams are ordered to garrison the town buildings around C3. Timers then run: the car bomb at'
+            ' C3 rams the Outpost after 20-40 seconds, the one at C4 after 50-80, and one Toxin Tractor with 5 '
+            'Rebels is ordered after 160-220. Once the C3 car bomb is gone (also if you shoot it before capture),'
+            ' the Car Bomb hangar (C4) makes a new car bomb 60-120 seconds later that hunts your buildings; '
+            'destroying the hangar stops it. A 25-50 second repeat timer is set, but that script is one-time, so '
+            'probably only one comes (scripts OutpostCaptured, CarBomb01Attack, CarBomb02Attack, '
+            'ToxinTractorAttack, TownGarrison01_OnCreate to TownGarrison04_OnCreate, EnableCarBombs, '
+            'SpawnCarBomb, DisableCarBombFactroy).',
+            '💰 **Money and difficulty:** after the intro you get $10,000 and the GLA gets $20,000. Every script '
+            'exists on Easy, Normal and Hard, so the scripts do not change with difficulty (scripts '
+            'GiveStartingUnitsRedGuard, OutpostCaptured; all scripts d=111).',
+            '🤖 **No timed waves, and the GLA reaction checks look for original China things:** apart from the '
+            'capture timers above, the scripts send no waves; only five small patrols wander (east E5-G8, west '
+            'A5-C5). The GLA\'s "China is building tanks" and "China has infantry" checks count ChinaTankDragon, '
+            'ChinaTankGattling, ChinaTankBattleMaster, ChinaInfantryRedguard and ChinaInfantryTankHunter, not '
+            'your Tank_ versions, so any GLA team that waits for them most likely never starts (scripts '
+            'BeginGLAPatrols, AssainPatrol01, AssainPatrol02, RebelPatrol01, RebelPatrol03, RebelPatrol04, '
+            'China_Is_Building_Condition, China_Has_Infantry).',
+        ],
+        "areas": [Area('StingerSite04Area', 'Kill Stinger 04 = WIN', 'win'),
+                  Area('GLABasePerimeter', 'GLA base guards wake', 'alarm'),
+                  Area('ToxinGarrisonArea', 'Tunnel Rebels pop out', 'alarm')],
+    },
+    "China05": {
+        "lines": [
+            '🎯 **Goal:** destroy (or capture) 11 named GLA buildings in four camps; 13 seconds after the last one'
+            ' is done the game says Victory. North-east camp G1-G2 (Arms Dealer + Barracks), west camp C4-D4 '
+            '(Barracks + Arms Dealer), south camp B6 (Arms Dealer + Barracks, same cell), and the main base in '
+            'the north-west (Command Center + Supply Stash at A1, Palace B2, Black Market B1, Barracks A3). Every'
+            ' 4 minutes the radar pings each camp that is not finished. The Arms Dealers at G4 and E4, the '
+            'Barracks at E8 and the camp Supply Stashes are not on the list (scripts Win_Condition, '
+            'Win_Condition_D to Win_Condition_O, mission obj NE, mission obj SO, mission obj WE, mission obj '
+            'BASE, mission_objective_repeat, Run To Win, winthegame 4).',
+            '⚠️ **Lose:** you lose when you have no buildings left. The check also asks for "fewer than 1 plain '
+            'ChinaVehicleDozer", but your Tank General dozers are Tank_ChinaVehicleDozer, so that part is always '
+            'true: living dozers do not save you. Defeat comes 6 seconds later (scripts Lose_Condition, '
+            'Lose_Condition C).',
+            '✈️ **Free Carpet Bomb and limits:** at the start the game gives you the Carpet Bomb power with a '
+            '1-second countdown, so it is ready at once; its button is put on the plain ChinaAirfield, not on '
+            'your Tank_ChinaAirfield (H8), and the plain one stands past the map edge, so most likely you fire it '
+            'from the power shortcut bar, not from an airfield you can click. If you send more than 5 bombs while no '
+            'camp is finished, the advisor nags "use the bombs wisely". Artillery Training, Artillery Barrage 3, '
+            'EMP Pulse and the early Carpet Bomb science are hidden, the Nuclear Missile Launcher is taken off '
+            "your dozer's menu (Nuclear Tanks and Uranium Shells upgrades go on your Power Plant), and your rank "
+            'is capped at 4 (scripts Start_Scene_2, use the bombs wisely please, Lose a bomber counter 2, '
+            'Setup_CommandBar, Setup_World, JGS - Intro Extra Start).',
+            '💣 **Hidden traps (111 in the scout report):** Demo Traps lie around the north-east camp (C1-G3), the'
+            ' west camp (B2-D5) and the south camp (A6-F8). The map holds three stacked copies at nearly every '
+            'spot (named easy, normal, hard). The two "Delete ... Demo Traps" scripts run on Hard only and remove'
+            ' the hard and normal copies; no script removes any on Easy or Normal, so as the dump reads there you'
+            ' meet up to three per spot (see Unsure). The only trap script: the first time a trap hits your units'
+            ' a voice says "lookout" (scripts Delete HARD Demo Traps, Delete NORMAL Demo Traps, if triggered demo'
+            ' trap, lookout).',
+            '🚨 **Alarm zone, whole north-west corner (A1-D4):** while any unit of yours stands in it, the main '
+            'GLA base sends its 2 Terrorists hunting every 30 seconds and builds new ones. Seven parked Car Bombs'
+            ' also wake up once when you enter their area and then hunt you, with a voice warning each time: '
+            'E5-F5, F4-G5, D4-E5, D7-E8 (next to your base), A5-B6, A4-B5 and C1-D2 (scripts MBBM2_Build, '
+            'Setup_Terrorists, Car_Bomb_A to Car_Bomb_G, lookout).',
+            '🏚️ **Already there when you start:** 40 groups (90 infantry: 82 Rebels and 8 Tunnel Defenders) walk '
+            'into the nearest buildings all over the map between 20 and 55 seconds into the mission, on every '
+            'difficulty. Five lone Technicals drive fixed patrol loops; the south-west loop runs through your '
+            'base (E6-H8). The nine Angry Mob groups are never created, because the script that makes them is '
+            'never switched on (scripts Start Spawned Garrison Teams, Garrison1to5 to Garrison36to40, '
+            'Setup_Patrols, A_SW_Patrol, Setup_MOBs_1to9).',
+            '⏱ **Waves:** two attack teams (a Technical plus 5 Tunnel Defenders each): the north-east one is '
+            'built 160 s after play starts, the south one at 240 s, each gets +2000 money for its side, and they '
+            'hunt you 10 s after they appear. A new one is built only after the old one is dead (120-180 s later '
+            'for north-east, 240-320 s for south), so a team you ignore means no new team. Every 130-160 s '
+            'another group is built in a rotation, starting 2 minutes in: north-east 2 Marauder tanks, west 2 '
+            'Quad Cannons, south 2 Marauder tanks, main base 3 Terrorists, then round again. An enemy train '
+            'appears in the south-west corner (A8) 30 s into play, is ordered to hunt after 105 s, and comes '
+            'again every 30 minutes (scripts Attack Team 2 group, Setup_MOBs, Build_At_NE, Build_At_WE, '
+            'Build_At_SO, Build_At_GLA, The_Train, Attack_Playa).',
+            '💰 **Money and difficulty:** all four GLA sides (north-east, south, west, main base) get 15,000 at '
+            'the start on every difficulty, and base building and unit building are switched on for them once '
+            'play starts. You get 15,000 on Easy and 7,500 on Hard; the script leaves Normal alone. On Easy and '
+            'Normal 5 extra Quad Cannons (D3, C1, B1, A7, C8) are killed at the start, so on Hard they stay. The '
+            'supply dock next to your base (H6) is set to 35,000 (scripts Setup_World, Setup_Enemy, EASY Give '
+            'Money, HARD Take Money, EASY & NORMAL Kill some guys).',
+            '🤖 **Two enemy answers most likely never fire for the Tank General:** the Scorpion patrols (2 each '
+            'from north-east, west, south, every 240-300 s in turn) start only when you own a plain '
+            'ChinaTankOverlord, and the Rocket Buggy team (1 each from the three camps) only answers 5 or more '
+            'plain ChinaGattlingCannon in your base; your units are Tank_... versions, which these checks do not '
+            'count (scripts Start_Scuds, Build_At_NE_Scud, When_Carpet_Bombs_Attack, '
+            'Reset_When_Carpet_Bombs_Attack).',
+        ],
+        "areas": [Area('Enemy_Base', 'Terrorists every 30 s', 'alarm'),
+                  Area('AreaCB_B', 'Car bomb trigger', 'alarm'),
+                  Area('AreaCB_C', 'Car bomb trigger', 'alarm')],
+        "targets": [Target('NEAD', 'WIN: NE camp', 'win'), Target('NEBA', '', 'win'),
+                    Target('WEBA', 'WIN: W camp', 'win'), Target('WEAD', '', 'win'),
+                    Target('SOAD', 'WIN: S camp', 'win'), Target('SOBA', '', 'win'),
+                    Target('MBCC', 'WIN: main base', 'win'), Target('MBSS', '', 'win'), Target('MBPA', '', 'win'),
+                    Target('MBBM1', '', 'win'), Target('MBBM2', '', 'win')],
+    },
     "China06": {
         "lines": [
             "🎯 **Goal:** walk your Black Lotus onto the west end of the train bridge (D1, green WIN mark). That "
@@ -218,12 +569,14 @@ NOTES = {
             'meter drains faster (every 3 s at 70+). With no statue down it runs dry in roughly 13 minutes '
             '(scripts When INTRO_DONE is TRUE, Set Degradation Rate>40 ... <5, Score Degradation-7, STATUE-00 ...'
             ' 05 Destroyed, Lose Condition-IO<=0-01 ... 03).',
-            '⚠️ **Keep your old Command Center at A7 alive:** the second lose check is "you own nothing from the '
-            'China list", and that list holds only the plain China kinds (ChinaCommandCenter, ChinaBarracks, '
-            'ChinaTankBattleMaster, ...), not your Tank General ones. Your only plain piece is the original '
-            'Command Center at A7 (on Easy also the 5 free Battle Masters), so if it falls the mission most '
-            'likely ends even with your army alive (scripts Lose Condition-All destroyed, Set China Dead '
-            'Criteria, EASY-Extra Units).',
+            '⚠️ **Your old Command Center keeps you in the mission:** the second lose check is "you own nothing '
+            'from the China list", and that list holds only the plain China kinds (ChinaCommandCenter, '
+            'ChinaBarracks, ChinaTankBattleMaster, ...), not your Tank General ones. Your only plain piece is the '
+            'original Command Center (on Easy also the 5 free Battle Masters). It stands just past the west edge '
+            'of the map at A7 (cyan ring), most likely where no enemy can reach it, so while it stands this check '
+            'cannot end the mission; if it ever falls, the mission most likely ends even with your army alive '
+            '(scripts Lose Condition-All destroyed, Set China Dead Criteria, EASY-Extra Units; its spot read from '
+            'the map, x -184).',
             '🫥 **Invisible Stinger Sites on the way in:** right at the start the GLA throws camo netting over 7 '
             'Stinger Sites at C6 (two), C7, D7, E6, F6 and G5, along the roads into town and next to the statues.'
             ' Take a Listening Outpost along (you start with two). On Easy only one at C6 and one at C7 are left '
@@ -268,6 +621,11 @@ NOTES = {
         ],
         "areas": [Area('AREA-Perimeter-A', 'North alarm: Scorpions', 'alarm'),
                   Area('AREA-Perimeter-B', 'West alarm: Scorpions', 'alarm')],
+        # the statues are a civilian side, so only these rings show them on the picture
+        "targets": [Target('STATUE-00', 'WIN: 5 statues', 'win'), Target('STATUE-01', '', 'win'),
+                    Target('STATUE-02', '', 'win'), Target('STATUE-03', '', 'win'), Target('STATUE-04', '', 'win'),
+                    Target('STATUE-05', 'WIN: statue', 'win'),
+                    Target('STRUCTURE-PlayerCC', 'KEEP: Command Ctr', 'keep')],
     },
     "China11": {
         "lines": [
@@ -519,7 +877,68 @@ NOTES.update({
 })
 
 
+# The China index's At a Glance table, shortened from the lines above.
+GLANCE = {
+    "China01": Glance("Destroy the Nuclear Bunker at F2; the rest of the GLA can live", (
+        "The first time you enter B4-C5, two car bombs rush your bunkers at B5 and C5.",
+        "Step into the bridge zone (C6-D7) and 5 free Battle Masters appear at C7.",
+        "No timers and no repeating waves: every attack is set off by where you walk.")),
+    "China02": Glance("Destroy the Convention Center and the two parking garages (F4, G4)", (
+        "While the Convention Center stands, dead guard squads come back 20-60 s later; hurting it sends more "
+        "Rebels.",
+        "Hurting a garage sends suicide cars.",
+        "Walking into the north (B1-F3) wakes the Toxin Tractors at the Arms Dealer (D1).")),
+    "China03": Glance("Destroy every GLA production building, plus Stinger Site 3 at F7", (
+        "Once the Three Gorges Dam (E3) drops below a quarter health, a cutscene floods the valley; when the water "
+        "drains, the big counter-attacks come.",
+        "Shooting Stinger Site 3 brings every GLA garrison out to hunt you.",
+        "The GLA starts with $100,000; a free extra Dozer waits at B2.")),
+    "China04": Glance("Destroy Stinger Site 04 at H2", (
+        "Sites 01, 02, 02A and 03 are optional, but each drops free Red Guards and Tank Hunters when it falls.",
+        "Capturing the GLA-held War Factory at A5 pays $5,000 plus 6 Red Guards, 4 Tank Hunters and a Hacker (and "
+        "wakes the GLA).",
+        "Kill the sites in order (E7, G5, E4) or a dead Black Lotus may not come back.")),
+    "China05": Glance("Destroy (or capture) 11 buildings in four camps", (
+        "Trap clearing runs only on Hard, so Easy and Normal may have up to three Demo Traps per spot.",
+        "The Carpet Bomb is ready at once; most likely fire it from the power shortcut bar.",
+        "Standing in the north-west corner (A1-D4) brings Terrorists every 30 s.")),
+    "China06": Glance("Walk your Black Lotus onto the west end of the train bridge (D1)", (
+        "Clear the Stinger Sites at D1-D2 first, and keep the Black Lotus alive: losing her most likely ends the "
+        "mission.",
+        "While any unit of yours is in A1-D3, every GLA patrol hunts you.",
+        "Each train that stops at H5 drops a GLA team 8 s later.")),
+    "China07": Glance("Destroy every production building of all three GLA bases, plus the Scud Storm at E1", (
+        "The Scud Storm fires only while you hold more than $5,000; the first strike comes about 20 minutes in.",
+        "Going north of row 4 wakes the Main Base (with $250,000) early.",
+        "Jarmen Kell hides in the city at D4 and snipes your vehicles.")),
+    "China08": Glance("Destroy every GLA building that makes units (base at C2-F2)", (
+        "Attack teams start at minute 3 (Easy: 5) and get bigger at 12 and 20 minutes.",
+        "After the intro Jarmen Kell (not your enemy) empties 2 Quad Cannons and 2 Scorpions at H7; the US War "
+        "Factory, Power Plant (E8) and Barracks (F8) work once you capture them.",
+        "Hard keeps Demo Traps right by your start (B6, C7, D8).")),
+    "China09": Glance("Destroy the Command Centers, Barracks, Arms Dealers and Supply Stashes of all four GLA bases", (
+        "If the Reactor or either Storage Bunker (E5, F5) is destroyed, you lose.",
+        "Hold out 12 minutes: Helixes bring 4 Battlemasters, 5 Tank Hunters and a dozer.",
+        "Beat the GLA squad at a Spy Post (A5, H6, A8) and the post most likely becomes yours, with the Carpet "
+        "Bomb.")),
+    "China10": Glance("Topple all six GLA victory statues (five in town, one at E1)", (
+        "The opinion meter runs dry in about 13 minutes with no statue down; each statue buys time.",
+        "7 camouflaged Stinger Sites line the roads into town: bring a Listening Outpost.",
+        "Topple E1 before the last town statue to skip the 5-minute all-out hunt.")),
+    "China11": Glance("Stop six GLA convoys; you win after wave 6", (
+        "One GLA unit reaching an escape zone (red fill) loses the mission.",
+        "The waves run on a fixed clock: the first at 1:50, the last at 23:40.",
+        "Scud Storms hit D6-E7 at 15:00; kill the Scud Launcher waiting at C8 early.")),
+    "China12": Glance("Wipe out the GLA base (south-west, plus its decoy near H8) and the US base (north-west)", (
+        "The Particle Cannon (A1) first fires at about 18 / 8 / 5 minutes (Easy / Normal / Hard).",
+        "37 crewless US vehicles wait for your infantry to climb in.",
+        "Stepping onto the bridges (E7-E8, C5-C6) lets the GLA build again 20 s later.")),
+}
+
+
 def for_mission(short_name):
-    """{"lines": [...], "areas": [Area]} of a mission, empty lists when there are no notes."""
+    """{"lines": [...], "areas": [Area], "targets": [Target], "glance": Glance or None} of a mission, empty lists
+    when there are no notes."""
     got = NOTES.get(short_name, {})
-    return {"lines": list(got.get("lines", [])), "areas": list(got.get("areas", []))}
+    return {"lines": list(got.get("lines", [])), "areas": list(got.get("areas", [])),
+            "targets": list(got.get("targets", [])), "glance": GLANCE.get(short_name)}

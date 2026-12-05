@@ -263,6 +263,25 @@ class Script(unittest.TestCase):
                          [("A1", 2, {"Rebel": 6, "RPG": 1}, ""), ("A1", 1, {"Tank": 3}, "Hard")])
         self.assertEqual(got[0].direction, "north-west")
 
+    def test_targets_are_found_by_script_name_on_any_side_or_by_a_template_the_player_owns(self):
+        from tools.scout_notes import Target
+        m = FakeMission([thing("OceanConventionCenter", 500, 500, side="Civ", name="Con"),
+                         thing("ChinaCommandCenter", 100, 900, side="Me"),
+                         thing("ChinaCommandCenter", 700, 700, side="Outpost")])      # not the player's: not it
+        got = sr.target_spots(m, [Target("Con", "WIN: Convention Ctr", "win"), Target("Missing", "x", "win"),
+                                  Target("ChinaCommandCenter", "KEEP: Command Ctr", "keep")])
+        self.assertEqual(got, [("WIN: Convention Ctr", "win", 500, 500), ("KEEP: Command Ctr", "keep", 100, 900)])
+
+    def test_off_map_lists_the_players_buildings_past_the_playable_edge(self):
+        # every China Chaos Tank map hides a plain Command Center for the player just past the edge
+        cat = FakeCatalog({"cc": info("Command Center", "building"), "pp": info("Power Plant", "building"),
+                           "tank": info("Battle Master", "vehicle")})
+        m = FakeMission([thing("cc", -184, 596, side="Me"), thing("cc", -50, 900, side="Me"),
+                         thing("pp", 500, 500, side="Me"),                    # on the map: not listed
+                         thing("tank", -100, 100, side="Me"),                 # a unit: it may drive in
+                         thing("cc", -10, 10)])                               # the enemy's: not listed
+        self.assertEqual(sr.off_map(m, cat), [("Command Center", "A4", 1), ("Command Center", "A1", 1)])
+
     def test_map_ini_changes_skip_buildable(self):
         text = "Object GLAStingerSite\n Buildable = No\nEnd\nObject GLATankScorpion\n MaxHealth = 9\nEnd\n"
         self.assertEqual(sr.map_ini_changes(text, {"GLAStingerSite", "GLATankScorpion", "Other"}),
@@ -299,6 +318,12 @@ class Note(unittest.TestCase):
         text = sr.note_markdown("China99", m, scout, "China99 scout map.png", "December 4, 2026")
         self.assertTrue(text.startswith("# 🔭 China99 - Scout Report\n"))
         self.assertNotIn("\n---\n---", text)
+        self.assertNotIn("**Off the map:**", text)
+        scout["off_map"] = [("Command Center", "A7", 1), ("Power Plant", "A1", 2)]
+        text = sr.note_markdown("China99", m, scout, "China99 scout map.png", "December 4, 2026")
+        self.assertIn("**Off the map:** you also own Command Center (past the edge at A7), Power Plant ×2 (past the "
+                      "edge at A1), most likely out of everyone's reach. A lose check that waits for all your "
+                      "buildings to be gone most likely never fires while they stand.", text)
         for part in ("![[China99 scout map.png]]", "**Your start:** A8", "## 📋 Enemy at the Start",
                      "## 🎯 Groups, Closest First", "## 💣 Hidden Traps", "## 🚚 Enemy Moves",
                      "**⚠️ Superweapons:** SCUD Storm at H1 ×2", "Oil Derrick A8 ×2", "1 trap, invisible",
@@ -411,7 +436,7 @@ class RealChina06(unittest.TestCase):
         text = sr.note_markdown("China06", m, scout, "p.png", "December 4, 2026")
         self.assertIn("## 🧭 How This Mission Plays", text)
         self.assertLess(text.index("## 🧭 How This Mission Plays"), text.index("## 📋 Enemy at the Start"))
-        self.assertEqual(scout_notes.for_mission("China99"), {"lines": [], "areas": []})
+        self.assertEqual(scout_notes.for_mission("China99"), {"lines": [], "areas": [], "targets": [], "glance": None})
 
     def test_start_and_picture(self):
         from tools import scout_picture
@@ -419,6 +444,14 @@ class RealChina06(unittest.TestCase):
         scout = sr.build_scout(cat, m)
         self.assertEqual(sr.cell(scout["start"][0], scout["start"][1], m.size), "C8")
         self.assertEqual(scout["groups"][0].cell, "F7")
+        self.assertEqual(scout["targets"], [])
+        scout["targets"] = [("WIN: test", "win", 2000.0, 2000.0), ("", "keep", 1000.0, 1000.0),   # both rings draw
+                            ("KEEP: off", "keep", -184.0, 596.0)]                                # China10's CC
+        frame = scout_picture.Frame(m.size)
+        x, y, off = scout_picture.on_map(frame, *frame.px(-184.0, 596.0))
+        self.assertTrue(off)
+        self.assertEqual(x, scout_picture.LEFT + scout_picture.EDGE)                  # pulled to the west edge
+        self.assertEqual(scout_picture.on_map(frame, *frame.px(1000.0, 1000.0))[2], False)
         with tempfile.TemporaryDirectory() as d:
             out = os.path.join(d, "pic.png")
             w, h = scout_picture.draw(m, scout, out, title="test")
@@ -481,6 +514,9 @@ class RealChallenge(unittest.TestCase):
             for a in notes["areas"]:
                 self.assertIn(a.polygon, polys, f"{key}: {a.polygon}")
                 self.assertIn(a.kind, ("win", "lose", "alarm"))
+            targets = notes.get("targets", [])
+            self.assertEqual(len(sr.target_spots(mission, targets)), len(targets), f"{key}: a target is not on the map")
+            self.assertTrue(all(t.kind in ("win", "keep") for t in targets), key)
             self.assertTrue(notes["lines"], key)
         self.assertEqual({f for f, _t, _w in bsr.CHALLENGE} - set(scout_notes.NOTES), set())
 
@@ -506,6 +542,32 @@ class Index(unittest.TestCase):
                                    [dict(e, note="China06 - Scout Report", who="", supers="")], "December 4, 2026")
         self.assertIn("| [[China06 - Scout Report]] | 9 | 2 | 0 | — |", china)
         self.assertNotIn("Opponent", china)
+        self.assertNotIn("At a Glance", china)                 # only when the notes have one
+
+    def test_at_a_glance_table_comes_first(self):
+        import build_scout_report as bsr
+        from tools import scout_notes
+        e = {"note": "China06 - Scout Report", "title": "China06", "enemy": 9, "defenses": 2, "traps": 0,
+             "supers": "", "who": "", "glance": scout_notes.Glance("Walk in", ("One.", "Two."))}
+        text = bsr.index_markdown("China Chaos Tank - Scout Reports", "udr's China Chaos Tank (Tank General)",
+                                  [e, dict(e, note="China07 - Scout Report", title="China07", glance=None)],
+                                  "December 4, 2026")
+        self.assertIn("| Mission | To win | Worth knowing |", text)
+        self.assertIn("| [[China06 - Scout Report\\|China06]] | Walk in | • One.<br>• Two. |", text)
+        self.assertNotIn("China07]] |", text)                  # a mission with no glance gets no row
+        self.assertLess(text.index("## 🎯 At a Glance"), text.index("## 🗺️ Missions"))
+
+    def test_every_china_mission_has_a_glance(self):
+        from tools import scout_notes
+        self.assertEqual(sorted(scout_notes.GLANCE), [f"China{n:02d}" for n in range(1, 13)])
+        for key, g in scout_notes.GLANCE.items():
+            self.assertTrue(g.win, key)
+            self.assertTrue(1 <= len(g.tips) <= 3, key)
+            for text in (g.win, *g.tips):
+                self.assertNotIn("|", text, key)               # would break the table
+                self.assertNotIn("\n", text, key)
+            self.assertEqual(scout_notes.for_mission(key)["glance"], g)
+        self.assertIsNone(scout_notes.for_mission("China99")["glance"])
 
     def test_pictures_share_one_folder(self):
         import build_scout_report as bsr

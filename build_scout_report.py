@@ -1,12 +1,12 @@
 """Build the Scout Reports: one Obsidian note and one picture per mission, showing the enemy base at the start (groups
 numbered closest first, defenses and their reach, hidden traps), the reinforcements and routes the mission script
 uses, and (for udr's China Chaos Tank campaign, played as the Tank General) which of the player's units shoot farther.
-The 9 Shockwave Chaos Generals Challenge maps get the same analysis without the player's units, since the player can
-pick any general there.
+The 9 Shockwave Chaos Generals Challenge maps get the same analysis with the answers once per playable general, since
+the player can pick any general there.
 
 usage: python -I build_scout_report.py [--maps <Maps folder>] [--out <folder>] [--chaos <Chaos v49 folder>]
                                        [--game <ZH folder>] [mission ...]
-Missions default to China06..China12 Chaos Tank plus every Generals Challenge map; or name some ("China08 Chaos Tank",
+Missions default to China01..China12 Chaos Tank plus every Generals Challenge map; or name some ("China08 Chaos Tank",
 "GC_ChemGeneral"). Writes to dist\\scout (made from the maps and Chaos's names, so never committed):
   China Chaos Tank\\<ChinaNN> - Scout Report.md and the index "China Chaos Tank - Scout Reports.md",
   Generals Challenge\\<GC Name> - Scout Report.md and the index "Generals Challenge - Scout Reports.md",
@@ -32,7 +32,7 @@ from tools.scout_mission import Mission  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAPS_DIR = os.path.join(os.path.expanduser("~"), "Documents", "Command and Conquer Generals Zero Hour Data", "Maps")
 DEFAULT_OUT = os.path.join(HERE, "dist", "scout")
-DEFAULT_MISSIONS = tuple(f"China{n:02d} Chaos Tank" for n in range(6, 13))
+DEFAULT_MISSIONS = tuple(f"China{n:02d} Chaos Tank" for n in range(1, 13))
 PICTURES = "Scout Maps"                     # every picture, both collections, in this one folder
 
 CHINA = ("China Chaos Tank", "China Chaos Tank - Scout Reports", "udr's China Chaos Tank (Tank General)")
@@ -89,7 +89,10 @@ def china_job(maps_dir, name):
     with open(map_path, "rb") as f:
         mission = Mission(name, f.read())
     ini_path = _find(folder, "map.ini")
-    ini = open(ini_path, encoding="latin-1").read() if ini_path else ""
+    ini = ""
+    if ini_path:
+        with open(ini_path, encoding="latin-1") as f:
+            ini = f.read()
     return Job(short(name), mission, ini, _find(folder, name + ".tga"), short(name), CHINA_CAMPAIGN, "", "own")
 
 
@@ -110,15 +113,31 @@ def made_date(today=None):
     return f"{d.strftime('%B')} {d.day}, {d.year}"
 
 
+def glance_rows(entries):
+    """The At a Glance table (what wins each mission, what is worth knowing first) of the entries that have one."""
+    rows = [e for e in entries if e.get("glance")]
+    if not rows:
+        return []
+    lines = ["## 🎯 At a Glance", "",
+             "What wins each mission and what is worth knowing first, shortened from each note's How This Mission "
+             "Plays (read from the mission script, not checked in a real match yet).", "",
+             "| Mission | To win | Worth knowing |", "|---|---|---|"]
+    for e in rows:
+        g = e["glance"]
+        lines.append(f"| [[{e['note']}\\|{e.get('title', e['note'])}]] | {g.win} | "
+                     + "<br>".join(f"• {t}" for t in g.tips) + " |")
+    return lines + ["", "---", ""]
+
+
 def index_markdown(index, about, entries, made):
-    """The index note of one collection: one row per note (its link, the opponent when known, enemy count, defenses,
-    traps, superweapons)."""
+    """The index note of one collection: the At a Glance table when the notes have one, then one row per note (its
+    link, the opponent when known, enemy count, defenses, traps, superweapons)."""
     who = any(e.get("who") for e in entries)
     lines = [f"# 🔭 {index}", "", f"**Campaign:** {about}", f"**Last Updated:** {made}", "",
              "One scout report per mission: the enemy base at the start, its groups closest first, hidden traps, "
              "and what the mission script sends. Read from the map files, not checked in a real match yet. "
              f"The pictures are in the {PICTURES} folder.", "",
-             "---", "", "## 🗺️ Missions", "",
+             "---", "", *glance_rows(entries), "## 🗺️ Missions", "",
              "| Mission | " + ("Opponent | " if who else "") + "Enemy objects | Defenses | Hidden traps | Superweapon |",
              "|---|" + ("---|" if who else "") + "---|---|---|---|"]
     for e in entries:
@@ -133,7 +152,8 @@ def index_markdown(index, about, entries, made):
 def build_job(catalog, job, out_dir, folder, made):
     """Write one job's note into out_dir/folder and its picture into out_dir/PICTURES; returns its index entry."""
     mission = job.mission
-    scout = sr.build_scout(catalog, mission, job.ini, scout_notes.for_mission(job.notes_key), answers=job.answers)
+    notes = scout_notes.for_mission(job.notes_key)
+    scout = sr.build_scout(catalog, mission, job.ini, notes, answers=job.answers)
     scout_picture.draw(mission, scout, os.path.join(out_dir, PICTURES, picture_name(job.title)),
                        preview=job.preview, title=f"{job.title} — the enemy at the start (north up, like the minimap)")
     with open(os.path.join(out_dir, folder, note_name(job.title) + ".md"), "w", encoding="utf-8", newline="\n") as f:
@@ -143,8 +163,9 @@ def build_job(catalog, job, out_dir, folder, made):
     cats = [catalog.get(t.template).category for t in enemy]
     supers = sorted({catalog.get(t.template).name for t in enemy
                      if catalog.get(t.template).category == "superweapon"})
-    return {"note": note_name(job.title), "who": job.opponent, "enemy": len(enemy), "defenses": cats.count("defense"),
-            "traps": cats.count("trap"), "supers": ", ".join(supers), "groups": len(scout["groups"])}
+    return {"note": note_name(job.title), "title": job.title, "who": job.opponent, "enemy": len(enemy),
+            "defenses": cats.count("defense"), "traps": cats.count("trap"), "supers": ", ".join(supers),
+            "groups": len(scout["groups"]), "glance": notes["glance"]}
 
 
 def build(maps_dir, missions, out_dir, chaos_dir, game_dir, today=None, challenges=None):

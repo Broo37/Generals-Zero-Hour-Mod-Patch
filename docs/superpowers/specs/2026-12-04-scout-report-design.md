@@ -77,6 +77,26 @@ Your best table against the enemy's most common armed kinds, the longest ground 
 than the base's longest-reach defense. The groups keep their general-free "Longest reach" line (15 generals per group
 would bury them). China notes unchanged.
 
+## Fourth round: China01-05 (2026-12-04)
+
+The user: "do china 01-05". Same pipeline as China07-12 (one reader agent per mission, Claude checks the win, lose and
+money lines against the dump). Found on the way, Claude's calls:
+
+- Some goals are invisible on the picture because they belong to a civilian side (China02's Convention Center and
+  garages, China10's statues): hand notes can now name targets, drawn as rings (green = destroy to win, cyan = keep
+  alive), found by script name on any side or by a template the player owns.
+- Every China Chaos Tank map places a plain Command Center for the player past the playable edge (some also a Power
+  Plant, Airfield, War Factory, Internet Center). The note says so in one hedged line ("most likely out of everyone's
+  reach"); lines telling the player to keep that Command Center alive were rewritten. Not checked in game.
+
+## Fifth round: At a Glance (2026-12-04)
+
+The user, after Claude's reply summed up China01-05 in a "To win / Worth knowing" table: "on the table of worth
+knowing, please write to obsidian and list the rest of china map too". Claude's calls: the table goes at the top of
+the China index note (not into each mission note), one row per mission with up to three tips, written by hand from
+each mission's own lines (`scout_notes.GLANCE`), so the hedges ("most likely") carry over. Generals Challenge index
+unchanged.
+
 ## Left open
 
 - In-game check of each note (its checklist).

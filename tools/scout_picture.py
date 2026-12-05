@@ -13,11 +13,12 @@ from tools import scout_report as sr
 
 MAP_PX = 1500                       # the map's longer side in pixels
 LEFT, TOP, RIGHT = 34, 70, 18
-LEGEND_ITEMS, LEGEND_COLUMN, LEGEND_ROW = 15, 300, 30   # legend entries, pixels per column and per row
+LEGEND_ITEMS, LEGEND_COLUMN, LEGEND_ROW = 17, 300, 30   # legend entries, pixels per column and per row
 FONTS = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
 
 RED, BLUE, ORANGE, PURPLE, PINK = (225, 35, 35), (70, 150, 255), (255, 120, 40), (200, 90, 255), (255, 175, 175)
 YELLOW, GREY, GREEN, MAGENTA, CYAN = (255, 225, 0), (155, 155, 155), (70, 225, 95), (255, 60, 220), (60, 230, 230)
+WIN_RING, KEEP_RING = (70, 255, 110), (80, 220, 255)       # the notes' targets: destroy to win / keep alive
 ROUTE, PATROL = (255, 150, 0, 230), (255, 240, 140, 130)
 
 
@@ -142,6 +143,18 @@ def _arrow(d, a, b, color, size=9):
     d.polygon([tip, left, right], fill=color)
 
 
+EDGE = 20                   # how far inside the map edge a mark for something off the map is drawn
+
+
+def on_map(frame, px, py):
+    """(x, y, moved): picture pixels pulled inside the map by EDGE when they fall outside it (an object placed past
+    the playable edge); moved says whether they were."""
+    x = min(max(px, LEFT + EDGE), LEFT + frame.map_w - EDGE)
+    y = min(max(py, TOP + EDGE), TOP + frame.map_h - EDGE)
+    inside = LEFT <= px <= LEFT + frame.map_w and TOP <= py <= TOP + frame.map_h
+    return (px, py, False) if inside else (x, y, True)
+
+
 def _label_spot(cx, cy, r, taken, frame):
     """Where a group number goes: on its own ring's line, at the first of 16 points around it (from the top,
     clockwise) that is inside the map and clear of the numbers already placed; the ring's middle when none is."""
@@ -242,6 +255,17 @@ def draw(mission, scout, out_path, preview=None, title=""):
     for t in sorted(things, key=lambda t: -order[catalog.get(t.template).category]):
         mark(d, catalog.get(t.template), *frame.px(t.x, t.y))
 
+    # the notes' targets on top of the enemy marks: a green ring = destroy (or capture) it to win, a cyan ring = keep
+    # it alive; a black ring under each so it shows on any ground; the label under the ring (group numbers sit on
+    # top of rings); a target just off the map (China10's Command Center) sits on the edge and says so
+    for label, kind, x, y in scout.get("targets", []):
+        px, py, off = on_map(frame, *frame.px(x, y))
+        color = WIN_RING if kind == "win" else KEEP_RING
+        _circle(d, px, py, 17, None, (0, 0, 0), 7)
+        _circle(d, px, py, 17, None, color, 4)
+        if label:
+            area_labels.append((px, py + 34, label + (" (off the map)" if off else ""), color))
+
     # group numbers last, on top
     taken = []
     for g in scout["groups"]:
@@ -295,6 +319,10 @@ def _legend(d, frame):
         (lambda x, y: (_circle(d, x, y, 13, (255, 255, 255), (0, 0, 0), 2),
                        d.text((x, y), "1", font=font(15, bold=True), fill=(0, 0, 0), anchor="mm")),
          "Enemy group, 1 = closest"),
+        (lambda x, y: (_circle(d, x, y, 11, None, (0, 0, 0), 6), _circle(d, x, y, 11, None, WIN_RING, 3)),
+         "Green ring: destroy to win"),
+        (lambda x, y: (_circle(d, x, y, 11, None, (0, 0, 0), 6), _circle(d, x, y, 11, None, KEEP_RING, 3)),
+         "Cyan ring: keep it alive"),
     ]
     if len(items) != LEGEND_ITEMS:
         raise ValueError(f"legend has {len(items)} entries, LEGEND_ITEMS says {LEGEND_ITEMS}")

@@ -2,19 +2,27 @@
 
 One Obsidian note and one picture per mission, read from the mission map and Chaos v49's own numbers:
 
-- udr's **China Chaos Tank** campaign, China06-12 (played as the Tank General);
+- udr's **China Chaos Tank** campaign, China01-12 (played as the Tank General);
 - the 9 **Generals Challenge** maps of Shockwave Chaos v49 (read out of `!Shw_Challenge.gib`). The player can pick any
   general there, so the answers come once per playable general (15), each in its own box that opens on a click.
 
 Nothing is installed and no game file changes. Design: `docs/superpowers/specs/2026-12-04-scout-report-design.md`.
+
+The China index note opens with an **At a Glance** table: per mission what wins it and up to three things worth
+knowing first, shortened by hand from that mission's How This Mission Plays lines (`scout_notes.GLANCE`).
 
 Each note has:
 
 - the picture: north up like the minimap, 8x8 grid (letters left to right, numbers top to bottom), enemy objects by
   kind, numbered groups (1 = closest to your start), hidden traps, reinforcement spots, enemy routes and patrols,
   supplies and tech buildings, your start; hand-note areas: green = where you must go to win, red fill = an enemy
-  getting there loses the mission, red outline = going in sets off the enemy;
-- How This Mission Plays: hand-written lines with the script names they come from (China06-12 read from each script;
+  getting there loses the mission, red outline = going in sets off the enemy; hand-note targets: green ring = destroy
+  (or capture) it to win, cyan ring = keep it alive (also on a civilian side, which the picture otherwise leaves out:
+  China02's goal buildings, China10's statues; one past the map edge is drawn at the edge, "off the map");
+- an "Off the map" line when the map places buildings of yours past the playable edge (every China Chaos Tank map
+  hides a plain Command Center there): most likely out of reach, so a lose check waiting for all your buildings to be
+  gone most likely never fires;
+- How This Mission Plays: hand-written lines with the script names they come from (China01-12 read from each script;
   Generals Challenge from the 2026-11-18 script read in `docs/challenge-maps-analysis.md`, the Private Tweaks add-on's
   own changes and the user's Thrax report);
 - Enemy at the Start: counts by kind, longest-reach defense, superweapons, hidden units, and what the AI's build list
@@ -84,3 +92,8 @@ Code: `tools/scout_mission.py` (reads a map: placed objects, the AI build lists,
   line fixed: China12's said the Strategy Center changes snow and water settings (the map's nameless Weather and
   WaterTransparency blocks ran into it), now `RemoveModule SpyTag_1`; module changes are listed, each field once, in
   a fixed order (two builds are byte-identical). 44 scout tests, full suite 638 OK. Not yet checked in game.
+- 2026-12-04 (afternoon): China01-05 added (five reader agents, key claims spot-checked); win / keep-alive target
+  rings; the "Off the map" line (China03's and China10's "keep it alive" lines rewritten: their Command Center stands
+  off the map). 46 scout tests. Not yet checked in game.
+- 2026-12-04 (evening): At a Glance table (to win, worth knowing) for China01-12 at the top of the China index, on the
+  user's ask. 48 scout tests, full suite 646 OK.

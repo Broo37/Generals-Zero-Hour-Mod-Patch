@@ -434,6 +434,37 @@ _NAMELESS_BLOCK = re.compile(r"(?m)^(?!end\b)([A-Za-z]\w*)[ \t\r]*$", re.IGNOREC
 _MODULE_CHANGE = re.compile(r"^\s*((?:Add|Remove|Replace)Module\s+\S+)")
 
 
+def off_map(mission, catalog):
+    """[(name, cell, count)] of the player's buildings placed past the playable edge (every China Chaos Tank map hides
+    a plain Command Center there), in map order; cell is the nearest one on the map. Units are left out: an intro may
+    drive them in."""
+    w, h = mission.size
+    out = collections.Counter()
+    for t in mission.player_things():
+        i = catalog.get(t.template)
+        if i.category in ("building", "defense", "superweapon") and not (0 <= t.x <= w and 0 <= t.y <= h):
+            out[(i.name, cell(t.x, t.y, mission.size))] += 1
+    return [(name, c, n) for (name, c), n in out.items()]
+
+
+def target_spots(mission, targets):
+    """[(label, kind, x, y)] of the notes' targets (scout_notes.Target) on the map, in the notes' order: the object
+    with that script name on any side (China02's goal buildings are civilian), else the first of the player's own
+    objects of that template (an unnamed starting building); a target the map lacks is left out."""
+    named, own = {}, {}
+    for t in mission.things:
+        if t.name:
+            named.setdefault(t.name, t)
+        if t.side == mission.player.name:
+            own.setdefault(t.template, t)
+    out = []
+    for g in targets:
+        t = named.get(g.name) or own.get(g.name)
+        if t:
+            out.append((g.label, g.kind, t.x, t.y))
+    return out
+
+
 def map_ini_changes(text, templates):
     """{template: [what changes]} of the given templates (in their order) that a mission's map.ini redefines with
     anything but Buildable: field names and module changes ("RemoveModule SpyTag_1"), each once, in file order. A
@@ -472,8 +503,8 @@ def build_scout(catalog, mission, map_ini="", notes=None, answers="own"):
     """Everything the note and picture show for one mission, as a dict: catalog, start (x, y, guessed), groups,
     loose, traps, spawns, routes, spots, removed, ini_changes, units (the player's ground units by reach), counters
     (the player's best against the enemy's most common armed kinds), top_kinds (those kinds, most first), lines (the
-    hand-written notes), areas ([(label, kind, points)] of the notes' trigger areas the map has), answers and
-    by_general. answers="own": units and counters are for the mission's own general (China Chaos Tank); "every"
+    hand-written notes), areas ([(label, kind, points)] of the notes' trigger areas the map has), targets
+    ([(label, kind, x, y)] of the notes' win / keep-alive objects, target_spots), answers and by_general. answers="own": units and counters are for the mission's own general (China Chaos Tank); "every"
     (Generals Challenge, where the player picks any general): units and counters stay empty and by_general holds
     every playable general's (every_general). ValueError for anything else."""
     if answers not in ANSWERS:
@@ -507,6 +538,7 @@ def build_scout(catalog, mission, map_ini="", notes=None, answers="own"):
             "counters": counters(chaos, catalog, general, top_kinds) if own else {}, "top_kinds": top_kinds,
             "by_general": [] if own else every_general(chaos, catalog, top_kinds),
             "lines": list(notes["lines"]), "areas": areas, "answers": answers,
+            "targets": target_spots(mission, notes.get("targets", [])), "off_map": off_map(mission, catalog),
             "later": [t for t in getattr(mission, "later", []) if t.side in mission.enemies]}
 
 
@@ -564,8 +596,13 @@ def note_markdown(title, mission, scout, picture, made, campaign="udr's China Ch
         lines.append(f"**Opponent:** {opponent}")
     lines += [f"**Enemy sides:** {', '.join(mission.enemies)} (the map's own names)",
              f"**Your start:** {cell(start[0], start[1], mission.size)}"
-             + (" (a guess: the map places none of your units)" if start[2] else ""),
-             f"**Last Updated:** {made}", "",
+             + (" (a guess: the map places none of your units)" if start[2] else "")]
+    if scout.get("off_map"):
+        owned = ", ".join(f"{name}{f' ×{n}' if n > 1 else ''} (past the edge at {c})"
+                          for name, c, n in scout["off_map"])
+        lines.append(f"**Off the map:** you also own {_md(owned)}, most likely out of everyone's reach. A lose check "
+                     "that waits for all your buildings to be gone most likely never fires while they stand.")
+    lines += [f"**Last Updated:** {made}", "",
              "> [!warning] Read from the map file, not checked in a real match yet",
              "> It shows the enemy as the mission starts. What the script sends later is under 🚚 Enemy Moves.", "",
              f"![[{picture}]]", "",
