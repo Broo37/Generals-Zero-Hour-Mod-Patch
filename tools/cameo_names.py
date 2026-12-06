@@ -1494,20 +1494,36 @@ def _yes(fields, key, default):
     return words[0].lower() == "yes" if words else default
 
 
+# Unit shapes a detector may reveal: infantry, a ground vehicle, an aircraft (Chaos and Contra aircraft are VEHICLE too)
+_UNIT_SHAPES = ({"INFANTRY"}, {"VEHICLE"}, {"VEHICLE", "AIRCRAFT"})
+
+
+def _sees_units(f):
+    """A StealthDetectorUpdate that can reveal some stealthed unit: it reveals an object only with every
+    ExtraRequiredKindOf kind and none of ExtraForbiddenKindOf (Object::isKindOfMulti), so MINE / DEMOTRAP / OBSTACLE
+    detectors (every Dozer and Worker, Colonel Burton) see no units. Aircraft-only or infantry-only ones count (user,
+    2026-12-06 final review: "Keep eye")."""
+    need = set((f.get("ExtraRequiredKindOf") or "").upper().split())
+    never = set((f.get("ExtraForbiddenKindOf") or "").upper().split())
+    return any(need <= shape and not never & shape for shape in _UNIT_SHAPES)
+
+
 def _stealth_pair(chaos, o, rider_depth):
     """[detect, hide] of one (non-stub) object."""
     detect = [dict(m) for m in modules(chaos, o, "StealthDetectorUpdate")]
     stealth = [dict(m) for m in modules(chaos, o, "StealthUpdate")]
-    eye = "off" if not detect else "later" if _yes(detect[0], "InitiallyDisabled", False) else "now"
+    seeing = [f for f in detect if _sees_units(f)]
+    eye = ("now" if any(not _yes(f, "InitiallyDisabled", False) for f in seeing) else
+           "later" if seeing else "off")
     ghost = "off"
     if stealth:
         s = stealth[0]
-        if _yes(s, "UseRiderStealth", False):           # the rider decides (StealthUpdate::calcStealthOwner)
-            rider = next(((f.get("InitialPayload") or "").split()[:1] for name, f in contains(chaos, o)
-                          if name.lower() == "riderchangecontain" and f.get("InitialPayload")), [])
-            if rider and rider_depth > 0:
+        rider = next(((f.get("InitialPayload") or "").split()[:1] for name, f in contains(chaos, o)
+                      if name.lower() == "riderchangecontain" and f.get("InitialPayload")), [])
+        if _yes(s, "UseRiderStealth", False) and rider:  # the rider decides (StealthUpdate::calcStealthOwner)...
+            if rider_depth > 0:
                 ghost = (stealth_levels(chaos, rider[0], rider_depth - 1) or ("off", "off"))[1]
-        elif _yes(s, "GrantedBySpecialPower", False):   # only while a General's Power grants it
+        elif _yes(s, "GrantedBySpecialPower", False):   # ...else the object's own rules; only from a General's Power
             ghost = "later"
         elif _yes(s, "InnateStealth", True):            # StealthUpdateModuleData: m_innateStealth = true
             ghost = "now"

@@ -239,9 +239,11 @@ class ContraInstalledTests(unittest.TestCase):
         self.assertIn("Countdown Timer: 5:45", self.contra.strings["controlbar:tooltipa10strike"])
 
     def test_stealth_levels_on_contra(self):             # 2026-12-06 stealth + seats design
-        for obj, want in (("AirF_AmericaInfantryColonelBurton", ("now", "now")),
+        for obj, want in (("AirF_AmericaInfantryColonelBurton", ("off", "now")),   # detector: mines + traps only
                           ("AirF_AmericaStrategyCenter", ("later", "off")), ("AirF_AmericaJetF35", ("off", "now")),
-                          ("AirF_AmericaVehicleChinook", None)):
+                          ("AirF_AmericaVehicleChinook", None),
+                          ("Slth_GLAInfantryRebel", ("off", "now"))):   # UseRiderStealth, no starting rider: its own
+                                                                       # InnateStealth (final review 2026-12-06)
             self.assertEqual(cn.stealth_levels(self.contra, obj), want, obj)
 
     def test_capacity_on_contra(self):                   # 2026-12-06 stealth + seats design

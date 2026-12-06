@@ -2154,6 +2154,43 @@ End
 Object MixedStub
   BuildVariations = Spy Radar
 End
+Object Sweeper
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Mines
+    ExtraRequiredKindOf = MINE
+  End
+  Behavior = StealthDetectorUpdate ModuleTag_Traps
+    ExtraRequiredKindOf = DEMOTRAP
+  End
+End
+Object TrapEyes
+  KindOf = INFANTRY SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Traps
+    ExtraRequiredKindOf = MINE
+    ExtraForbiddenKindOf = AIRCRAFT INFANTRY VEHICLE
+  End
+End
+Object SkyWatch
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Sky
+    ExtraRequiredKindOf = AIRCRAFT
+  End
+End
+Object GroundWatch
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Ground
+    ExtraForbiddenKindOf = AIRCRAFT MINE DEMOTRAP
+  End
+End
+Object PlanEyes
+  KindOf = STRUCTURE
+  Behavior = StealthDetectorUpdate ModuleTag_Mines
+    ExtraRequiredKindOf = MINE
+  End
+  Behavior = StealthDetectorUpdate ModuleTag_Plan
+    InitiallyDisabled = Yes
+  End
+End
 """
 
 
@@ -2175,12 +2212,20 @@ class StealthLevelsTests(unittest.TestCase):
         self.assertEqual(lv("Disguiser"), ("off", "now"))       # a detector reveals a disguise
         self.assertEqual(lv("Spy"), ("now", "now"))
         self.assertEqual(lv("NinjaBike"), ("off", "now"))       # its starting rider's ghost
-        self.assertIsNone(lv("EmptyBike"))
+        self.assertEqual(lv("EmptyBike"), ("off", "now"))       # no rider: its own rules (engine calcStealthOwner)
         self.assertEqual(lv("SpyReskin"), ("now", "now"))
         self.assertEqual(lv("SpyStub"), ("now", "now"))
         self.assertIsNone(lv("MixedStub"))                      # variations disagree
         self.assertIsNone(lv("NoSuchObject"))
         self.assertIsNone(lv("Tank"))                           # FAKE_UNITS_INI's tank: neither
+
+    def test_eye_needs_a_detector_that_sees_units(self):    # final review 2026-12-06, user: "Keep eye"
+        lv = lambda o: cn.stealth_levels(self.chaos, o)
+        self.assertIsNone(lv("Sweeper"))                        # mines and demo traps only (every Dozer / Worker)
+        self.assertIsNone(lv("TrapEyes"))                       # Contra's style: mines, units forbidden
+        self.assertEqual(lv("SkyWatch"), ("now", "off"))        # stealthed aircraft only: still an eye
+        self.assertEqual(lv("GroundWatch"), ("now", "off"))
+        self.assertEqual(lv("PlanEyes"), ("later", "off"))      # the detector that counts decides, not the first
 
 
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
@@ -2192,7 +2237,9 @@ class StealthChaosTests(unittest.TestCase):
         cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
 
     def test_chaos_anchors(self):
-        for obj, want in (("AirF_AmericaInfantryColonelBurton", ("now", "now")),
+        for obj, want in (("AirF_AmericaInfantryColonelBurton", ("off", "now")),    # his detector: mines + traps only
+                          ("AmericaVehicleDozer", None), ("GLAInfantryWorker", None),
+                          ("ChinaVehicleAAJeep", ("now", "off")),                   # stealthed aircraft only
                           ("Chem_GLAInfantryJarmenKell", ("off", "now")),
                           ("Slth_GLAInfantryJarmenKell", ("now", "now")),
                           ("GLAInfantryRebel", ("off", "later")), ("AmericaJetStealthFighter", ("off", "now")),
@@ -3202,15 +3249,14 @@ class CameoBuildTests(unittest.TestCase):
         # Tank Hunter, Spectre Gunship, Assault Airship, Combat Cycle, Hip, Technical, Rocket Buggy, War Truck. Final
         # review fix (upgrade-only contains add no passengers): 552; Spectre Gunship now agrees and reuses its button
         # cell, the Wraith and Overlord unit pictures now disagree with another user of the same picture.
-        # 2026-12-06 stealth badge: 561. The stealth levels join the cell key the same way; 9 redraw pictures whose
-        # users disagree on them (e.g. Skycrane, Strategy Center, China Dozer, Troop Crawler, Black Lotus, Rebel,
-        # Jarmen Kell portrait, Tunnel Network, Spectre Gunship) keep name and icon without it and no longer match
-        # their button cell
+        # 2026-12-06 stealth badge: 560. The stealth levels join the cell key the same way; 8 redraw pictures whose
+        # users disagree on them (Skycrane, Strategy Center, Troop Crawler, Black Lotus, Rebel, Jarmen Kell portrait,
+        # Tunnel Network, Spectre Gunship) keep name and icon without it and no longer match their button cell
         cells = {cn.cell_key(e) for e in self.entries}
         new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 561))
+                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 560))
 
     def test_badge_pixels(self):
         ranger = self._cut("Command_ConstructAmericaInfantryRanger")
@@ -3218,16 +3264,19 @@ class CameoBuildTests(unittest.TestCase):
         ground = [ranger.getpixel((x, y)) for x in range(3, 18) for y in range(19, 34)]
         self.assertGreater(sum(1 for r, g, b in ground if r > b + 100 and r > 150), 100)   # lit amber tile
         self.assertFalse([p for p in air if p[2] > 150 and p[2] > p[0] + 60])             # no lit sky tile
-        dozer = self._cut("Command_ConstructAmericaDozer")         # no can-hit, sees stealth: eye in column 1
-        eye = [dozer.getpixel((x, y)) for x in range(3, 18) for y in range(3, 18)]
+        van = self._cut("Command_ConstructGLAVehicleRadarVan")     # no can-hit, sees stealth: eye in column 1
+        eye = [van.getpixel((x, y)) for x in range(3, 18) for y in range(3, 18)]
         self.assertGreater(sum(1 for r, g, b in eye if g > r + 60 and g > b + 60), 100)
-        reactor = self._cut("Command_ConstructAmericaPowerPlant")                           # no badge at all
-        md = next(e.md for e in self.entries if e.button == "Command_ConstructAmericaPowerPlant")
-        plain = cn.Chaos(CHAOS_DIR, GAME_DIR).picture(md).convert("RGBA").resize(cn.CELL, Image.LANCZOS).convert("RGB")
-        for x in range(0, 22):
-            for y in range(0, 38):
-                self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(reactor.getpixel((x, y)), plain.getpixel((x, y)))),
-                                (x, y))
+        chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        # no badge at all: the Dozer's detectors see only mines and demo traps (final review 2026-12-06)
+        for button in ("Command_ConstructAmericaDozer", "Command_ConstructAmericaPowerPlant"):
+            cut = self._cut(button)
+            md = next(e.md for e in self.entries if e.button == button)
+            plain = chaos.picture(md).convert("RGBA").resize(cn.CELL, Image.LANCZOS).convert("RGB")
+            for x in range(0, 22):
+                for y in range(0, 38):
+                    self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(cut.getpixel((x, y)), plain.getpixel((x, y)))),
+                                    (button, x, y))
 
     def test_badge_never_on_the_name(self):
         # the badged name with the most lines in each look: its strip starts below the badge box
