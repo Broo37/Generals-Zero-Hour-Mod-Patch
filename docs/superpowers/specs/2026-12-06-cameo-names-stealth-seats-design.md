@@ -46,9 +46,14 @@ general's object. A build stub (BuildVariations) shows a level/field only where 
 **Eye (sees stealth)** - `Behavior = StealthDetectorUpdate`:
 - present, `InitiallyDisabled` not Yes -> now; `InitiallyDisabled = Yes` -> later (Chaos: the 5 Strategy Centers,
   switched on by a battle plan); absent -> off.
+- Only a detector that can reveal units counts (final review 2026-12-06): one whose `ExtraRequiredKindOf` /
+  `ExtraForbiddenKindOf` limit it to mines, demo traps or obstacles (every Dozer and Worker, Colonel Burton) gives
+  no eye; aircraft-only and infantry-only detectors keep it (user: "Keep eye"). The best level over the detectors
+  that count wins.
 
 **Ghost (can hide)** - `Behavior = StealthUpdate`:
-- `UseRiderStealth = Yes` (the 8 Combat Cycles): the level of the rider it starts with (its RiderChangeContain `InitialPayload`); no rider -> off. *(call)*
+- `UseRiderStealth = Yes` (the 8 Combat Cycles): the level of the rider it starts with (its RiderChangeContain `InitialPayload`); no starting rider -> the object's own rules below, as the engine's
+  `calcStealthOwner` falls back to the object (Contra's Stealth General Rebel; corrected in the final review).
 - `GrantedBySpecialPower = Yes` -> later (stealth only from a General's Power). *(call)*
 - else `InnateStealth` (engine default **Yes**, verified in TheSuperHackers StealthUpdate.cpp,
   `StealthUpdateModuleData` constructor `m_innateStealth = true`) Yes -> now. Disguise units (`DisguisesAsTeam`,
@@ -95,7 +100,7 @@ Tooltip (our own lines only, after the existing numbers):
 
 | Button | Badge | Tooltip adds |
 |---|---|---|
-| Colonel Burton (Air Force General) | eye now, ghost now | Max 1 |
+| Colonel Burton (Air Force General) | ghost now (his detector finds only mines and traps: no eye; corrected in the final review) | Max 1 |
 | Jarmen Kell (Toxin General) / (Stealth General) | ghost now / eye now + ghost now | Max 1 |
 | Rebel (GLA) | ghost later | - |
 | Stealth Fighter (USA) | ghost now | - |
@@ -132,15 +137,20 @@ Branch `cameo-stealth-seats` (worktree `.claude\worktrees\cameo-stealth-seats`),
 - Calls made while building (ledger rulings): the Internet Center's contain lets only `MONEY_HACKER` in, so hackers
   count as passengers beside infantry and vehicles (a survey of all 733 button objects found no other real-passenger
   allow list, no unknown contain kind and no `MaxSimultaneousOfType = 0`); a GameData field is looked up in
-  `GameData.ini`, then the Default one; the can-hit badge's pixels are pinned unchanged by fingerprint tests; the Chaos
-  USA Construction Dozer sees stealth (eye badge); 9 redraw pictures whose users disagree on stealth keep name and icon
-  without tiles.
-- Chaos v49: 1,779 buttons on 1,151 pictures (was 1,132), 361 with a can-hit badge, 159 with a stealth badge; 915
-  redraws, 561 new cells (was 552); 146 tooltips gain fields (78 Seats, 22 Garrison, 63 Max), none needs its own
-  line; `MaxTunnelCapacity` 10. sha256: Modern `91883725FC002DA4`, Classic `661FA243C264DBFA`, Tactical
-  `9957625048364F2B`, `!!!!!!ChaosTipFont.gib` `5CD4483FD0C6FC19` (unchanged), `CCNTipMono.otf` 125,356 bytes.
-- Contra: 1,469 buttons on 984 pictures, 297 with a can-hit badge, 134 with a stealth badge; 147 tooltips gain fields
-  (68 Seats, 24 Garrison, 65 Max); `MaxTunnelCapacity` 16. sha256: Modern `257EECF7CC11CA5C`, Classic
-  `7159C3DF83A914AC`, Tactical `E92D1157B0DCDBD6`, `CCNTipCode.ttf` 19,248 bytes.
-- Tooltip diff against the previous builds: only the new fields were added, nothing else changed. 777 tests pass.
+  `GameData.ini`, then the Default one; the can-hit badge's pixels are pinned unchanged by fingerprint tests; 8 redraw
+  pictures whose users disagree on stealth keep name and icon without tiles.
+- Final review (fresh reviewer, 2026-12-06): no eye for detectors limited to mines / demo traps (every Dozer and
+  Worker, Colonel Burton; aircraft- and infantry-only seers keep it, user: "Keep eye"); `UseRiderStealth` without a
+  starting rider falls back to the object's own rules (Contra's Stealth Rebel). Deferred minors: build stubs take
+  Max from their variations (the engine reads the stub's own; Contra's 26 `*_GC_Limit` stubs show no Max), stale
+  "11 icon characters" comments, no test for Contra's capacity path, the width test pattern, `game_data` keeping a
+  file's first assignment.
+- Chaos v49: 1,779 buttons on 1,151 pictures (was 1,132), 361 with a can-hit badge, 142 with a stealth badge; 915
+  redraws, 560 new cells (was 552); 146 tooltips gain fields (78 Seats, 22 Garrison, 63 Max), none needs its own
+  line; `MaxTunnelCapacity` 10. sha256: Modern `E93796000285EF4D`, Classic `E8F7E93D04EC85F2`, Tactical
+  `5F1D34A4CA2DF948`, `!!!!!!ChaosTipFont.gib` `5CD4483FD0C6FC19` (unchanged), `CCNTipMono.otf` 125,356 bytes.
+- Contra: 1,469 buttons on 983 pictures, 296 with a can-hit badge, 128 with a stealth badge; 147 tooltips gain fields
+  (68 Seats, 24 Garrison, 65 Max); `MaxTunnelCapacity` 16. sha256: Modern `DBB33EDD43EA6510`, Classic
+  `EE05893757845230`, Tactical `C5A6BFD4858680C7`, `CCNTipCode.ttf` 19,248 bytes.
+- Tooltip diff against the previous builds: only the new fields were added, nothing else changed. 778 tests pass.
   Preview: `previews/cameo-names-stealth-seats.png`.
