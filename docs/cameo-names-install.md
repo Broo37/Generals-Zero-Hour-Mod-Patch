@@ -186,7 +186,8 @@ Nerd Font Propo (MIT, `tools/fonts/`), with icons before our own words. User: "c
 tooltips?", "i need maple mono font for tooltip so we can use symbol bro", "let we use comicshans bro". Design:
 `docs/superpowers/specs/2026-12-03-tactical-tip-font-design.md`.
 
-- Generals.str holds one byte per character, so the font draws icons on 11 Latin-1 characters Chaos's text never
+- Generals.str holds one byte per character, so the font draws icons on 11 (14 since 2026-12-06: `¢` people Seats,
+  `¥` fort Garrison, `§` lock Max) Latin-1 characters Chaos's text never
   uses (the build stops if it ever does): `¤` → (upgrade arrow), `¦` ▲ STRONG, `¨` ▼ WEAK, `¬` heart HP, `¯` gauge
   Speed, `´` clock Build, `¶` crosshair Range, `¸` bomb Dmg, `Þ` flask Research, `þ` hourglass Cooldown, `Ð` lightning
   Power. Comic Shanns has no `·` or `©`: the font draws them with its bullet and copyright icon.
@@ -262,10 +263,56 @@ the Angry Mob's `GLAAngryMobNexusHarmlessWeapon`, a stand-in for the mob's own a
 
 The same weapon rule picks the tooltip's `Range` (the first weapon of the built set that counts).
 
+## Stealth badge and Seats / Garrison / Max (2026-12-06)
+
+User: "what other recommended idea for cameo again bro?", then picked **Stealth badges** and **Seats and limits**,
+the 2x2 block place, "Badge only" and Tactical icons. Design:
+`docs/superpowers/specs/2026-12-06-cameo-names-stealth-seats-design.md`.
+
+**Stealth badge**: a second tile column beside the can-hit badge, in all three looks:
+
+- Top tile = an **eye** (green): it **sees stealthed units** (a stealth detector: Patriot, Radar Van, the Stealth
+  General's Jarmen Kell, the China AA Jeep for aircraft...). A detector that only finds mines and demo traps (every
+  Dozer and Worker, Colonel Burton) gets no eye: it does not reveal units.
+- Bottom tile = a **ghost** (violet): it **can hide** (stealth: Colonel Burton, Jarmen Kell, the Stealth Fighter, the
+  Stealth General's buildings, units in disguise).
+- **Filled** tile with a dark icon = now, as built. **Outlined** tile with a coloured icon = only later: the Rebel's
+  camo after the upgrade, the Strategy Center's eye after its battle plan, stealth from a General's Power. A Combat
+  Cycle hides like the rider it starts with.
+- No tile = it does not (no dim placeholders). A unit with a can-hit badge gets one 2x2 block (jet | eye over tank |
+  ghost); one that cannot attack (Radar Van, Strategy Center) gets the eye / ghost column alone in the corner.
+- Like the can-hit badge: on build buttons and the redrawn pictures (selected unit, queues, passengers); a picture
+  Chaos shares between units that disagree keeps name and icon without stealth tiles (8 more such pictures got
+  cells of their own: 552 new redraw cells became 560).
+
+**Seats / Garrison / Max** at the end of the tooltip's top line (our line only; Chaos's text unchanged):
+
+- `Seats 10`: how many fit in a transport or helicopter (Battle Bus 10, Helix 5, the Tank General's Helix 10, Star
+  Lifter 12), and the Internet Center's 8 hackers. A Tunnel Network says `Seats 10 shared`: every tunnel of a
+  player shares one space (`MaxTunnelCapacity` in Chaos's GameData.ini).
+- `Garrison 5`: how many soldiers a building takes (China Bunker 5, Fire Base 4).
+- `Max 1`: how many you may have at once (heroes, the Balrog, E-100 / Maus 3, Freedom Cannon 5). Superweapons that
+  follow the game's "limit superweapons" setting show nothing.
+- Left out on purpose: the Overlord's and Comanche's add-on slots, a slot that only holds a built-in turret, a
+  Combat Cycle's rider, healing buildings (Barracks, Field Hospital).
+- When the top line would pass 58 characters the new fields get a line of their own right under it, so nothing wraps.
+- Tactical: an icon in front of each word (people = Seats, fort = Garrison, lock = Max), on the Latin-1 characters
+  `¢ ¥ §` (14 icon characters now). The font file changes, so **install the new `CCNTipMono.otf` again** with the
+  Tactical archives, or those three show as letters.
+- How it is decided (`stealth_levels` and `capacity` in `tools/cameo_names.py`): eye = a `StealthDetectorUpdate`
+  that can reveal infantry, vehicles or aircraft (not one whose `ExtraRequiredKindOf` limits it to `MINE` /
+  `DEMOTRAP`; later when `InitiallyDisabled = Yes`); ghost = a `StealthUpdate` (`InnateStealth` defaults to Yes in the engine;
+  later with `InnateStealth = No` plus a `StealthUpgrade`, or `GrantedBySpecialPower`; a rider vehicle takes its
+  starting rider's, and without one its own). Seats from `TransportContain` / `HelixContain` / `InternetHackContain` `Slots`, Garrison from
+  `GarrisonContain` `ContainMax`, counted only where infantry, vehicles or hackers may enter; Max from
+  `MaxSimultaneousOfType`. A contain kind with no rule stops the build, so a Chaos update gets a decision instead
+  of a wrong number.
+
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
 - `Art\Textures\CCN_Cameos_00.tga` ... `_21.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
-  1,132 pictures, 351 of them with a can-hit badge, plus 552 pictures for the redraws). `!!ChaosCameoNamesClassic.gib` and
+  1,151 pictures, 361 of them with a can-hit badge and 142 with a stealth badge, plus 560 pictures for the redraws;
+  2026-12-06). `!!ChaosCameoNamesClassic.gib` and
   `!!ChaosCameoNamesTactical.gib` have the same files; only the sheets' pictures differ, and Tactical's
   `Generals.str` carries its tooltip font's icons (see "Tactical tooltip font").
 - `Data\INI\MappedImages\TextureSize_512\CCN_CameoNames.ini`: one `CCN_...` picture entry per button picture.
@@ -351,10 +398,27 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 35 | Weapon buttons: Lockdown MRLS EMP Rockets ends with `Ground: Range 350 · Dmg 35 » 53 [30 » 45/s]` (the `»` shows, not a box); Ranger Flash-Bang ends with `Range 175`; Scourge Anthrax Beta `Ground: Range 450 · Dmg 125 » 200 [22 » 36/s]`; MBT HE Shells shows Chaos's text only; no line wrapped | Note the button and the line |
 | 36 | Tactical on: tooltips draw in Comic Shanns (CCN Tip Mono 7) with icons: Crusader `♥ HP 500 · ◔ Speed 40 · ◷ Build 10s` and `⌖ Range 150 · 💣 Dmg 60`, its STRONG / WEAK lines start with ▲ / ▼; EMP Rockets `35 → 53`; Napalm Strike `⧗ Cooldown 3:00`; Bunker Busters `⚗ Research 40s`; Airfield keeps `Power Required: 1` then `⚡ Power -1`; the `·` dots show; nothing is a box or a `¤ ¦ ¨` letter; no line of ours wraps | Still Comic Sans with `¤ ¦ ¨` letters: the box file did not win (GenLauncher did not link `!!!!!!ChaosTipFont`, or a header template still applies), tell Claude. Another plain font with `¤ ¦ ¨` letters: the font is not installed for your user |
 | 37 | After the first rebuild from 2026-12-05 on: the Air Control Center's Air Superiority upgrade button (the Air Force, Super Weapon and Laser generals build the Air Control Center from the dozer's defenses; picture `OfficersClub`) shows a gold eagle medal under its name, not a black square. The picture reader now also looks in Zero Hour's `EnglishZH.big` (for the HD logos, `docs/game-logos.md`), which wins over the original Generals' `Textures.big`, as in the game | Still black: tell Claude |
+| 38 | Stealth badge: the Stealth General's Jarmen Kell build button has one block top left: the jet / tank tiles, then a filled green eye (top) and a filled violet ghost (bottom); Colonel Burton the ghost only (no eye: his detector only finds mines and traps); the Rebel an outlined violet ghost and no eye; the Patriot Missile System a filled eye beside its jet | Note the button and what shows |
+| 39 | No can-hit badge: the Strategy Center shows an outlined green eye alone in the corner, the Radar Van a filled eye over an outlined ghost; the Construction Dozer and the Cold Fusion Reactor have no tiles | Note the button |
+| 40 | Select Colonel Burton or Jarmen Kell (yours or an enemy's): the big picture bottom right shows the same tiles | Tell Claude |
+| 41 | Tooltip top lines: Battle Bus ends with `· Seats 10`, China Bunker `· Garrison 5`, Air Force General's Colonel Burton `· Max 1`, Tunnel Network `· Seats 10 shared`, Helix `· Seats 5`, Internet Center `· Seats 8 · Max 1`, Summon the Balrog `· Max 1`; Barracks, Overlord and Comanche no `Seats`, Particle Cannon no `Max`; nothing wraps | Note the button and the line |
+| 42 | Tactical on, after installing the new `CCNTipMono.otf`: people icon before `Seats`, fort before `Garrison`, lock before `Max`; no `¢ ¥ §` letters | Letters: the new font is not installed (close the game, install it again) |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
 ## Results
+
+- 2026-12-06, stealth badge + Seats / Garrison / Max: "what other recommended idea for cameo again bro?" -> picked
+  "Stealth badges" and "Seats and limits", "C: 2x2 block", "Badge only", "Add icons". Built in the worktree
+  `.claude\worktrees\cameo-stealth-seats` (its own `dist\`), not installed yet: 1,779 buttons on 1,151 pictures (was
+  1,132), 361 with a can-hit badge, 142 with a stealth badge; 915 redraws with 560 new cells (was 552). 146 tooltips
+  gain the new fields (78 Seats, 22 Garrison, 63 Max), all on the top line; against main's `dist\` build every other
+  tooltip is unchanged. The final review (fresh reviewer) caught two stealth rules, fixed before install: detectors
+  that only find mines and demo traps (every Dozer and Worker, Colonel Burton) no longer get the eye (user: aircraft-
+  and infantry-only seers keep it, "Keep eye"), and a rider vehicle without a starting rider uses its own stealth.
+  Modern 71,597,185 bytes (sha256 `E9379600...`), Classic 71,597,185 (`E8F7E93D...`), Tactical 71,605,479
+  (`5F1D34A4...`); `!!!!!!ChaosTipFont.gib` unchanged (`5CD4483F...`); `CCNTipMono.otf` 125,356 bytes (3 new icons:
+  install it again with Tactical). 778 tests pass. Preview: `previews/cameo-names-stealth-seats.png`.
 
 - 2026-12-03, Tactical tooltip font: "can we use maple mono font on tooltips?" -> "i need maple mono font for
   tooltip so we can use symbol bro" -> "let we use comicshans bro"; size 7, all four symbol sets, icon + word,

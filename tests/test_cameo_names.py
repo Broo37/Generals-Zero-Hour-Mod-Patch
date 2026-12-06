@@ -1,4 +1,5 @@
 import collections
+import hashlib
 import io
 import itertools
 import os
@@ -356,6 +357,54 @@ class AttackBadgeTests(unittest.TestCase):
                                        painter(img, "Tank", "Vehicle", ("off", "now"))).getbbox()
             self.assertTrue(bb and bb[2] <= 21 and bb[3] <= 37, (style, bb))
 
+    # stealth tiles beside the can-hit tiles (2026-12-06 stealth + seats design, user's pick "C: 2x2 block")
+    FINGERPRINTS = {   # sha256(attack_badge(gray CELL, hit).tobytes())[:16], recorded 2026-12-06 before this round
+        ("now", "now"): "8f9f1ebcaadc3db8", ("now", "later"): "cf068025bec13087", ("now", "off"): "d35a577a1099ab19",
+        ("later", "now"): "6fb28f759207c684", ("later", "later"): "96120a870415544d",
+        ("later", "off"): "61ca34d57c585aa9", ("off", "now"): "1887740ae38c12c9", ("off", "later"): "76784c007fcb4247"}
+
+    def test_can_hit_badge_unchanged(self):
+        for hit, digest in self.FINGERPRINTS.items():
+            for stealth in ((), (None,)):
+                out = cn.attack_badge(self.base(), hit, *stealth)
+                self.assertEqual(hashlib.sha256(out.tobytes()).hexdigest()[:16], digest, (hit, stealth))
+
+    def stile(self, img, col, row):     # 15 x 15 tile at x = 3 + 16 * col, y = 3 + 16 * row
+        return [img.getpixel((x, y)) for x in range(3 + 16 * col, 18 + 16 * col)
+                for y in range(3 + 16 * row, 18 + 16 * row)]
+
+    def test_stealth_beside_can_hit(self):
+        out = cn.attack_badge(self.base(), ("off", "now"), ("now", "now"))
+        eye, ghost = self.stile(out, 1, 0), self.stile(out, 1, 1)
+        self.assertGreater(sum(1 for r, g, b, _a in eye if g > r + 60 and g > b + 60), 100)      # green tile
+        self.assertGreater(sum(1 for r, g, b, _a in ghost if b > g + 60 and r > g + 20), 100)    # violet tile
+        for t in (eye, ghost):
+            self.assertGreater(sum(1 for p in t if max(p[:3]) < 40), 10)                       # dark icon
+        bb = ImageChops.difference(out.convert("RGB"), self.base().convert("RGB")).getbbox()
+        self.assertTrue(bb[0] >= 1 and bb[1] >= 1 and bb[2] <= 37 and bb[3] <= 37, bb)
+
+    def test_stealth_later_outlined_off_not_drawn(self):
+        out = cn.attack_badge(self.base(), ("now", "now"), ("off", "later"))
+        eye, ghost = self.stile(out, 1, 0), self.stile(out, 1, 1)
+        self.assertEqual(sum(1 for r, g, b, _a in eye if g > r + 60), 0)                         # off: no eye
+        self.assertGreater(sum(1 for r, g, b, _a in ghost if b > g + 60), 20)                    # outline + icon
+        self.assertEqual(sum(1 for p in ghost if max(p[:3]) < 40), 0)                           # not filled
+
+    def test_stealth_without_hit_narrow_block(self):
+        out = cn.attack_badge(self.base(), None, ("now", "later"))
+        self.assertGreater(sum(1 for r, g, b, _a in self.stile(out, 0, 0) if g > r + 60), 100)  # eye in column 1
+        bb = ImageChops.difference(out.convert("RGB"), self.base().convert("RGB")).getbbox()
+        self.assertTrue(bb[2] <= 21 and bb[3] <= 37, bb)
+
+    def test_painters_draw_stealth(self):
+        img = Image.new("RGB", (60, 48), (128, 128, 128))
+        for style, painter in cn.PAINTERS.items():
+            bb = ImageChops.difference(painter(img, "Tank", "Vehicle", ("off", "now")),
+                                       painter(img, "Tank", "Vehicle", ("off", "now"), ("now", "off"))).getbbox()
+            # right of the can-hit tiles (they end at x = 17); x 18-20 is the narrow box's rounded right edge,
+            # which the wider block covers
+            self.assertTrue(bb and bb[0] >= 18 and bb[2] <= 37 and bb[3] <= 37, (style, bb))
+
 
 class ParseIniTests(unittest.TestCase):
     def test_end_in_capitals_closes_block(self):
@@ -374,6 +423,9 @@ Object Tank
   WeaponSet
     Conditions = None
     Weapon = PRIMARY TGun
+  End
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 200
   End
 End
 
@@ -507,6 +559,12 @@ class CollectTests(unittest.TestCase):
         entries, cls.skipped = cn.collect(chaos)
         cls.by_button = {e.button: (e.name, e.kind, e.picture) for e in entries}
         cls.hits = {e.button: e.hit for e in entries}
+        cls.entries = {e.button: e for e in entries}
+
+    def test_entry_carries_stealth(self):                  # 2026-12-06 stealth + seats design
+        self.assertEqual(self.entries["Cmd_BuildTank"].stealth, ("now", "off"))      # the tank sees stealth
+        self.assertIsNone(self.entries["Cmd_Stop"].stealth)                          # not a build button
+        self.assertEqual(cn.cell_key(self.entries["Cmd_BuildTank"])[4], ("now", "off"))
 
     def test_build_button_carries_what_it_can_hit(self):
         self.assertEqual(self.hits["Cmd_BuildTank"], ("off", "now"))
@@ -2014,6 +2072,351 @@ class CanHitTests(unittest.TestCase):
         self.assertIsNone(self.hit("GhostStub"))                   # a variation is missing
 
 
+# stealth badge rules (2026-12-06 stealth + seats design, "Rules")
+STEALTH_INI = """
+Object Radar
+  KindOf = STRUCTURE SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 400
+  End
+End
+Object Center
+  KindOf = STRUCTURE SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 300
+    InitiallyDisabled = Yes
+  End
+End
+Object Ninja
+  KindOf = INFANTRY SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    StealthDelay = 2500
+  End
+End
+Object Camo
+  KindOf = INFANTRY SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    InnateStealth = No
+  End
+  Behavior = StealthUpgrade ModuleTag_Camo
+    TriggeredBy = Upgrade_Camo
+  End
+End
+Object Plainclothes
+  KindOf = INFANTRY SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    InnateStealth = No
+  End
+End
+Object Cloaked
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    InnateStealth = No
+    GrantedBySpecialPower = Yes
+  End
+End
+Object Disguiser
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    DisguisesAsTeam = Yes
+  End
+End
+Object Spy
+  KindOf = INFANTRY SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 200
+  End
+  Behavior = StealthUpdate ModuleTag_Stealth
+    InnateStealth = yes
+  End
+End
+Object NinjaBike
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    UseRiderStealth = Yes
+  End
+  Behavior = RiderChangeContain ModuleTag_Riders
+    Rider1 = Ninja RIDER1 WEAPON_RIDER1 STATUS_RIDER1 BikeCommandSet SET_NORMAL
+    InitialPayload = Ninja 1
+  End
+End
+Object EmptyBike
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthUpdate ModuleTag_Stealth
+    UseRiderStealth = Yes
+  End
+End
+ObjectReskin SpyReskin Spy
+End
+Object SpyStub
+  BuildVariations = Spy SpyReskin
+End
+Object MixedStub
+  BuildVariations = Spy Radar
+End
+Object Sweeper
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Mines
+    ExtraRequiredKindOf = MINE
+  End
+  Behavior = StealthDetectorUpdate ModuleTag_Traps
+    ExtraRequiredKindOf = DEMOTRAP
+  End
+End
+Object TrapEyes
+  KindOf = INFANTRY SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Traps
+    ExtraRequiredKindOf = MINE
+    ExtraForbiddenKindOf = AIRCRAFT INFANTRY VEHICLE
+  End
+End
+Object SkyWatch
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Sky
+    ExtraRequiredKindOf = AIRCRAFT
+  End
+End
+Object GroundWatch
+  KindOf = VEHICLE SELECTABLE
+  Behavior = StealthDetectorUpdate ModuleTag_Ground
+    ExtraForbiddenKindOf = AIRCRAFT MINE DEMOTRAP
+  End
+End
+Object PlanEyes
+  KindOf = STRUCTURE
+  Behavior = StealthDetectorUpdate ModuleTag_Mines
+    ExtraRequiredKindOf = MINE
+  End
+  Behavior = StealthDetectorUpdate ModuleTag_Plan
+    InitiallyDisabled = Yes
+  End
+End
+"""
+
+
+class StealthLevelsTests(unittest.TestCase):
+    """The eye (sees stealth) and ghost (hides) levels of an object: now, later or off."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(STEALTH_INI)
+
+    def test_rules(self):
+        lv = lambda o: cn.stealth_levels(self.chaos, o)
+        self.assertEqual(lv("Radar"), ("now", "off"))
+        self.assertEqual(lv("Center"), ("later", "off"))        # switched on later (Chaos: battle plan)
+        self.assertEqual(lv("Ninja"), ("off", "now"))           # InnateStealth defaults to Yes (StealthUpdate.cpp)
+        self.assertEqual(lv("Camo"), ("off", "later"))
+        self.assertIsNone(lv("Plainclothes"))
+        self.assertEqual(lv("Cloaked"), ("off", "later"))       # only from a General's Power
+        self.assertEqual(lv("Disguiser"), ("off", "now"))       # a detector reveals a disguise
+        self.assertEqual(lv("Spy"), ("now", "now"))
+        self.assertEqual(lv("NinjaBike"), ("off", "now"))       # its starting rider's ghost
+        self.assertEqual(lv("EmptyBike"), ("off", "now"))       # no rider: its own rules (engine calcStealthOwner)
+        self.assertEqual(lv("SpyReskin"), ("now", "now"))
+        self.assertEqual(lv("SpyStub"), ("now", "now"))
+        self.assertIsNone(lv("MixedStub"))                      # variations disagree
+        self.assertIsNone(lv("NoSuchObject"))
+        self.assertIsNone(lv("Tank"))                           # FAKE_UNITS_INI's tank: neither
+
+    def test_eye_needs_a_detector_that_sees_units(self):    # final review 2026-12-06, user: "Keep eye"
+        lv = lambda o: cn.stealth_levels(self.chaos, o)
+        self.assertIsNone(lv("Sweeper"))                        # mines and demo traps only (every Dozer / Worker)
+        self.assertIsNone(lv("TrapEyes"))                       # Contra's style: mines, units forbidden
+        self.assertEqual(lv("SkyWatch"), ("now", "off"))        # stealthed aircraft only: still an eye
+        self.assertEqual(lv("GroundWatch"), ("now", "off"))
+        self.assertEqual(lv("PlanEyes"), ("later", "off"))      # the detector that counts decides, not the first
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class StealthChaosTests(unittest.TestCase):
+    """Stealth levels on the real Chaos v49 objects (2026-12-06 survey, spec "Expected results")."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+
+    def test_chaos_anchors(self):
+        for obj, want in (("AirF_AmericaInfantryColonelBurton", ("off", "now")),    # his detector: mines + traps only
+                          ("AmericaVehicleDozer", None), ("GLAInfantryWorker", None),
+                          ("ChinaVehicleAAJeep", ("now", "off")),                   # stealthed aircraft only
+                          ("Chem_GLAInfantryJarmenKell", ("off", "now")),
+                          ("Slth_GLAInfantryJarmenKell", ("now", "now")),
+                          ("GLAInfantryRebel", ("off", "later")), ("AmericaJetStealthFighter", ("off", "now")),
+                          ("AmericaPatriotBattery", ("now", "off")), ("AmericaStrategyCenter", ("later", "off")),
+                          ("GLAVehicleRadarVan", ("now", "later")), ("Demo_GLAVehicleRadarVan", ("now", "off")),
+                          # a build stub: BuildVariations = GLAVehicleRadarVan, so the factory makes that van
+                          ("Chem_GLAVehicleRadarVan", ("now", "later"))):
+            self.assertEqual(cn.stealth_levels(self.chaos, obj), want, obj)
+
+
+CAPACITY_INI = """
+Locomotor BigLoco
+  Speed = 120
+End
+Locomotor VanLoco
+  Speed = 70
+End
+Object Hauler
+  KindOf = VEHICLE SELECTABLE
+  Behavior = TransportContain ModuleTag_Contain
+    Slots = 8
+  End
+End
+Object Chopper
+  KindOf = AIRCRAFT SELECTABLE
+  Behavior = HelixContain ModuleTag_Contain
+    Slots = 5
+  End
+End
+Object TurretJet
+  KindOf = AIRCRAFT SELECTABLE
+  Behavior = HelixContain ModuleTag_Contain
+    Slots = 1
+    AllowInsideKindOf = PORTABLE_STRUCTURE
+  End
+End
+Object Cafe
+  KindOf = STRUCTURE
+  Behavior = InternetHackContain ModuleTag_Contain
+    Slots = 8
+    AllowInsideKindOf = MONEY_HACKER
+  End
+End
+Object Fort
+  KindOf = STRUCTURE
+  MaxSimultaneousOfType = 1
+  Behavior = GarrisonContain ModuleTag_Contain
+    ContainMax = 10
+  End
+End
+Object Hole
+  KindOf = STRUCTURE
+  Behavior = TunnelContain ModuleTag_Contain
+    TimeForFullHeal = 5000
+  End
+End
+Object Hospital
+  KindOf = STRUCTURE
+  Behavior = HealContain ModuleTag_Contain
+    Slots = 10
+  End
+End
+Object Hero
+  KindOf = INFANTRY SELECTABLE
+  MaxSimultaneousOfType = 1
+End
+Object Nuke
+  KindOf = STRUCTURE
+  MaxSimultaneousOfType = DeterminedBySuperweaponRestriction
+End
+Object Odd2
+  KindOf = STRUCTURE
+  Behavior = CaveContain ModuleTag_Contain
+    CaveIndex = 1
+  End
+End
+Object Big
+  KindOf = STRUCTURE
+  BuildTime = 22.5
+  EnergyProduction = -10
+  MaxSimultaneousOfType = 1
+  Locomotor = SET_NORMAL BigLoco
+  Body = ActiveBody ModuleTag_Body
+    MaxHealth = 12345.0
+  End
+  Behavior = GarrisonContain ModuleTag_Contain
+    ContainMax = 10
+  End
+End
+Object Van
+  KindOf = VEHICLE SELECTABLE
+  BuildTime = 15
+  Locomotor = SET_NORMAL VanLoco
+  Body = ActiveBody ModuleTag_Body
+    MaxHealth = 400.0
+  End
+  Behavior = TransportContain ModuleTag_Contain
+    Slots = 10
+  End
+End
+"""
+
+
+class CapacityTests(unittest.TestCase):
+    """Seats / Garrison / Max for the tooltip top line (2026-12-06 stealth + seats design)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(CAPACITY_INI)
+        cls.chaos.game_data = lambda field: {"MaxTunnelCapacity": "10"}.get(field)
+
+    def test_capacity(self):
+        cap = lambda o: cn.capacity(self.chaos, o)
+        self.assertEqual(cap("Hauler"), {"Seats": "8"})
+        self.assertEqual(cap("Chopper"), {"Seats": "5"})
+        self.assertEqual(cap("TurretJet"), {})                  # a turret slot, no passengers
+        self.assertEqual(cap("Cafe"), {"Seats": "8"})                   # hackers (MONEY_HACKER) are passengers
+        self.assertEqual(cap("Fort"), {"Garrison": "10", "Max": "1"})
+        self.assertEqual(cap("Hole"), {"Seats": "10 shared"})
+        self.assertEqual(cap("Hospital"), {})                   # healing, not carrying
+        self.assertEqual(cap("Hero"), {"Max": "1"})
+        self.assertEqual(cap("Nuke"), {})                       # depends on the superweapon setting
+        for obj in ("Bike", "Spotter", "ShieldDozer", "Tank"):  # rider, Overlord-style slots, nothing
+            self.assertEqual(cap(obj), {}, obj)
+
+    def test_unknown_contain_kind_stops(self):
+        with self.assertRaisesRegex(ValueError, "CaveContain"):
+            cn.capacity(self.chaos, "Odd2")
+
+    def test_default_lines_have_no_capacity(self):          # Unit Lookup reads these and refuses unknown words
+        self.assertEqual(cn.numbers_lines(self.chaos, "Van"), ["HP 400 \xb7 Speed 70 \xb7 Build 15s"])
+
+    def test_capacity_on_the_top_line(self):
+        self.assertEqual(cn.numbers_lines(self.chaos, "Van", capacity=True),
+                         ["HP 400 \xb7 Speed 70 \xb7 Build 15s \xb7 Seats 10"])
+
+    def test_capacity_moves_to_its_own_line(self):
+        self.assertEqual(cn.numbers_lines(self.chaos, "Big", capacity=True),
+                         ["HP 12345 \xb7 Speed 120 \xb7 Power -10 \xb7 Build 22.5s", "Garrison 10 \xb7 Max 1"])
+
+    def test_capacity_alone(self):                           # nothing else to show: capacity is the first line
+        self.assertEqual(cn.numbers_lines(self.chaos, "Hero", capacity=True), ["Max 1"])
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class CapacityChaosTests(unittest.TestCase):
+    """Seats / Garrison / Max on the real Chaos v49 objects (2026-12-06 survey, spec "Expected results")."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+
+    def test_chaos_capacity(self):
+        cap = lambda o: cn.capacity(self.chaos, o)
+        for obj, want in (("ChinaVehicleHelix", {"Seats": "5"}), ("Tank_ChinaVehicleHelix", {"Seats": "10"}),
+                          ("Armor_AmericaVehicleStarLifter", {"Seats": "12"}), ("ChinaBunker", {"Garrison": "5"}),
+                          ("AmericaFireBase", {"Garrison": "4"}),
+                          ("ChinaInternetCenter", {"Seats": "8", "Max": "1"}),     # MaxSimultaneousOfType = 1
+                          ("GLAVehicleBattleBus", {"Seats": "10"}), ("Demo_GLAVehicleBattleBus", {"Seats": "6"}),
+                          ("AmericaInfantryColonelBurton", {"Max": "1"}), ("GLATankE100", {"Max": "3"}),
+                          ("MAUS", {"Max": "3"}), ("AmericaFieldGun", {"Max": "5"}),
+                          ("AmericaParticleCannonUplink", {}), ("GLAVehicleCombatBike", {}), ("ChinaTankOverlord", {}),
+                          ("AmericaBarracks", {}), ("AmericaVehicleComanche", {}), ("Lazr_AmericaJetRaptor", {})):
+            self.assertEqual(cap(obj), want, obj)
+        n = self.chaos.game_data("MaxTunnelCapacity")
+        self.assertRegex(n, r"^\d+$")
+        self.assertEqual(cap("GLATunnelNetwork"), {"Seats": f"{n} shared"})
+
+    def test_tooltip_lines(self):
+        CB = self.chaos.ini["CommandButton"]
+        d = lambda b: dict(cn._fields(CB[b.lower()]["lines"]))
+        self.assertEqual(cn.button_lines(self.chaos, d("Command_ConstructGLAVehicleBattleBus"))[0],
+                         "HP 400 \xb7 Speed 70 \xb7 Build 15s \xb7 Seats 10")
+        self.assertTrue(cn.button_lines(self.chaos, d("Command_ConstructAmericaInfantryColonelBurton"))[0]
+                        .endswith(" \xb7 Max 1"))
+
+
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
 class ChaosUnitTests(unittest.TestCase):
     """Numbers and badges on the real Chaos v49 objects."""
@@ -2194,6 +2597,9 @@ Object Tank
     Conditions = None
     Weapon = PRIMARY RGun
   End
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 200
+  End
   ButtonImage = PicTank
   UpgradeCameo1 = Up_Armor
   UpgradeCameo2 = Up_Missing
@@ -2224,6 +2630,9 @@ Object Twin1
   WeaponSet
     Conditions = None
     Weapon = PRIMARY RGun
+  End
+  Behavior = StealthDetectorUpdate ModuleTag_Detect
+    DetectionRange = 200
   End
 End
 Object Twin2
@@ -2422,6 +2831,13 @@ class RedrawCollectTests(unittest.TestCase):
 
     def test_upgrade_pictures_have_no_badge(self):
         self.assertIsNone(self.by_pic["PicArmor"].hit)
+
+    def test_redraw_stealth_needs_agreement(self):        # 2026-12-06 stealth + seats design
+        self.assertEqual(self.by_pic["PicTank_L"].stealth, ("now", "off"))           # one user, a detector
+        self.assertEqual(self.by_pic["PicTank"].stealth, ("now", "off"))
+        self.assertEqual(self.by_pic["PicTwin_L"][1:3], ("Twin", "Infantry"))        # name and icon stay
+        self.assertIsNone(self.by_pic["PicTwin_L"].stealth)                          # Twin1 sees, Twin2 not
+        self.assertIsNone(self.by_pic["PicArmor"].stealth)                           # upgrade picture
 
     def test_shared_with_different_names_left(self):
         self.assertIn("PicHummer_L", self.left)
@@ -2645,9 +3061,10 @@ class CameoBuildTests(unittest.TestCase):
                              ("Command_UpgradeCobaltBomb", "Research 120s")):
             self.assertEqual(tip(button, 1), [last], button)
         # Chaos gave Summon the Balrog no text: its numbers alone (MaxHealth 5000, BalrogLocomotor 50, BuildTime 100;
-        # sword 4500, range 45, 2 s reload + 1.3 s swing = 99 frames, so 1364/s)
+        # sword 4500, range 45, 2 s reload + 1.3 s swing = 99 frames, so 1364/s); MordorBalrog's MaxSimultaneousOfType = 1
+        # (2026-12-06 seats design)
         self.assertEqual(self.tips["ccn_tip:command_summonbalrog"],
-                         "HP 5000 \xb7 Speed 50 \xb7 Build 100s\\nGround: Range 45 \xb7 Dmg 4500 [1364/s]")
+                         "HP 5000 \xb7 Speed 50 \xb7 Build 100s \xb7 Max 1\\nGround: Range 45 \xb7 Dmg 4500 [1364/s]")
 
     def test_marks_kept_entries_only_appended(self):
         from tools import tooltip_marks as tm
@@ -2745,7 +3162,7 @@ class CameoBuildTests(unittest.TestCase):
         # flying SCUD Launcher: same name, vehicle vs aircraft icon) -> one new picture per (name, kind)
         by_pic = {}
         for e in self.entries:
-            by_pic.setdefault(e.picture.lower(), {}).setdefault((e.name, e.kind, e.hit), set()).add(
+            by_pic.setdefault(e.picture.lower(), {}).setdefault((e.name, e.kind, e.hit, e.stealth), set()).add(
                 self.button_image[e.button])
         shared = {p: v for p, v in by_pic.items() if len(v) > 1}
         self.assertTrue(shared)
@@ -2794,10 +3211,10 @@ class CameoBuildTests(unittest.TestCase):
 
     def test_redraw_reuses_button_cells(self):
         # the same picture + name + icon as a button: the very same cell, no second painting
-        cells = {(e.picture.lower(), e.name, e.kind, e.hit): self.button_image[e.button] for e in self.entries}
+        cells = {cn.cell_key(e): self.button_image[e.button] for e in self.entries}
         reused = 0
         for r in self.redraws:
-            ccn = cells.get((r.picture.lower(), r.name, r.kind, r.hit))
+            ccn = cells.get(cn.cell_key(r))
             if ccn:
                 a, b = dict(fields(self.redraw[r.picture])), dict(fields(self.images[ccn]))
                 self.assertEqual((a["Texture"], a["Coords"]), (b["Texture"], b["Coords"]), r.picture)
@@ -2831,12 +3248,15 @@ class CameoBuildTests(unittest.TestCase):
         # their (badged) button cell: Listening Outpost, Exosuit, Ranger (shared with the unarmed engineer), MiG,
         # Tank Hunter, Spectre Gunship, Assault Airship, Combat Cycle, Hip, Technical, Rocket Buggy, War Truck. Final
         # review fix (upgrade-only contains add no passengers): 552; Spectre Gunship now agrees and reuses its button
-        # cell, the Wraith and Overlord unit pictures now disagree with another user of the same picture
-        cells = {(e.picture.lower(), e.name, e.kind, e.hit) for e in self.entries}
-        new = {(r.picture.lower(), r.name, r.kind, r.hit) for r in self.redraws} - cells
+        # cell, the Wraith and Overlord unit pictures now disagree with another user of the same picture.
+        # 2026-12-06 stealth badge: 560. The stealth levels join the cell key the same way; 8 redraw pictures whose
+        # users disagree on them (Skycrane, Strategy Center, Troop Crawler, Black Lotus, Rebel, Jarmen Kell portrait,
+        # Tunnel Network, Spectre Gunship) keep name and icon without it and no longer match their button cell
+        cells = {cn.cell_key(e) for e in self.entries}
+        new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 552))
+                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 560))
 
     def test_badge_pixels(self):
         ranger = self._cut("Command_ConstructAmericaInfantryRanger")
@@ -2844,13 +3264,19 @@ class CameoBuildTests(unittest.TestCase):
         ground = [ranger.getpixel((x, y)) for x in range(3, 18) for y in range(19, 34)]
         self.assertGreater(sum(1 for r, g, b in ground if r > b + 100 and r > 150), 100)   # lit amber tile
         self.assertFalse([p for p in air if p[2] > 150 and p[2] > p[0] + 60])             # no lit sky tile
-        dozer = self._cut("Command_ConstructAmericaDozer")                                  # no badge at all
-        md = next(e.md for e in self.entries if e.button == "Command_ConstructAmericaDozer")
-        plain = cn.Chaos(CHAOS_DIR, GAME_DIR).picture(md).convert("RGBA").resize(cn.CELL, Image.LANCZOS).convert("RGB")
-        for x in range(0, 22):
-            for y in range(0, 38):
-                self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(dozer.getpixel((x, y)), plain.getpixel((x, y)))),
-                                (x, y))
+        van = self._cut("Command_ConstructGLAVehicleRadarVan")     # no can-hit, sees stealth: eye in column 1
+        eye = [van.getpixel((x, y)) for x in range(3, 18) for y in range(3, 18)]
+        self.assertGreater(sum(1 for r, g, b in eye if g > r + 60 and g > b + 60), 100)
+        chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        # no badge at all: the Dozer's detectors see only mines and demo traps (final review 2026-12-06)
+        for button in ("Command_ConstructAmericaDozer", "Command_ConstructAmericaPowerPlant"):
+            cut = self._cut(button)
+            md = next(e.md for e in self.entries if e.button == button)
+            plain = chaos.picture(md).convert("RGBA").resize(cn.CELL, Image.LANCZOS).convert("RGB")
+            for x in range(0, 22):
+                for y in range(0, 38):
+                    self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(cut.getpixel((x, y)), plain.getpixel((x, y)))),
+                                    (button, x, y))
 
     def test_badge_never_on_the_name(self):
         # the badged name with the most lines in each look: its strip starts below the badge box

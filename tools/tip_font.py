@@ -51,12 +51,15 @@ ICONS = {
     "Research": ("\xde", 0xF0C3),   # fa-flask
     "Cooldown": ("\xfe", 0xF254),   # fa-hourglass
     "Power": ("\xd0", 0xF0E7),      # fa-bolt
+    "Seats": ("\xa2", 0xF0C0),      # fa-users (2026-12-06 seats design)
+    "Garrison": ("\xa5", 0xF286),   # fa-fort-awesome
+    "Max": ("\xa7", 0xF023),        # fa-lock
 }
 # characters Tactical's text uses that Comic Shanns lacks, drawn with another of its glyphs (else they draw nothing)
 EXTRA = {"\xb7": 0x2022,            # the middle dot between fields: bullet
          "\xa9": 0xF1F9}            # Chaos's one copyright sign: fa-copyright
 
-_WORDS = ("HP", "Speed", "Power", "Build", "Range", "Dmg", "Research", "Cooldown")
+_WORDS = ("HP", "Speed", "Power", "Build", "Range", "Dmg", "Research", "Cooldown", "Seats", "Garrison", "Max")
 _FIELD = re.compile(r"(^ *|: |\xb7 )(" + "|".join(_WORDS) + r")(?= [-+]?\d)")
 _ARIAL = 'FONT = NAME: "Arial", SIZE: 8, BOLD: 0;'
 _LABEL = 'HEADERTEMPLATE = "LabelSmall";'

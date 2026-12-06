@@ -126,31 +126,78 @@ ATTACK_BOX = (1, 1, 20, 36)                # left, top, right, bottom of the dar
 _TILE, _TILES = 15, ((3, 3), (3, 19))      # tile size; air tile and ground tile top left corners
 
 
-def attack_badge(base, hit):
-    """The can-hit badge on an RGBA CELL picture for hit = (air, ground), each "now", "later" or "off"; base unchanged
-    when hit is None."""
-    if not hit:
+# stealth tiles beside the can-hit tiles (2026-12-06 stealth + seats design, user's pick "C: 2x2 block"): an eye =
+# sees stealthed units (top row), a ghost = hides itself (bottom row); filled = now, outlined = later, off = not drawn
+STEALTH_EYE, STEALTH_GHOST = (120, 225, 110), (190, 145, 255)
+_STEALTH_BOX = (1, 1, 36, 36)              # the block with both columns
+_STEALTH_X = 19                            # the stealth column beside the can-hit one (x = 3 when it is alone)
+
+
+def _tile(base, x, y, level, colour, mask):
+    """One 15 px tile at (x, y) in place: now = filled in the colour with a dark icon, later = outlined with the icon
+    in the colour, off = no tile and a dim icon."""
+    if level != "off":
+        s = 4 * _TILE                              # drawn 4x, scaled down for smooth edges
+        layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        d = ImageDraw.Draw(layer)
+        if level == "now":
+            d.rounded_rectangle((0, 0, s - 1, s - 1), radius=10, fill=colour + (255,))
+        else:
+            d.rounded_rectangle((2, 2, s - 3, s - 3), radius=10, outline=colour + (255,), width=5)
+        base.alpha_composite(layer.resize((_TILE, _TILE), Image.LANCZOS), (x, y))
+    tint = ON_TILE if level == "now" else colour if level == "later" else DIM
+    base.paste(Image.new("RGBA", mask.size, tint + (255,)), (x + 2, y + 2), mask)
+
+
+def _eye_44():
+    m = Image.new("L", (44, 44), 0)
+    d = ImageDraw.Draw(m)
+    d.ellipse((1, 9, 42, 34), outline=255, width=5)
+    d.ellipse((14, 14, 29, 29), fill=255)
+    return m
+
+
+def _ghost_44():
+    m = Image.new("L", (44, 44), 0)
+    d = ImageDraw.Draw(m)
+    d.ellipse((6, 1, 37, 30), fill=255)
+    d.rectangle((6, 15, 37, 38), fill=255)
+    for x in (6, 17, 28):                          # the wavy hem
+        d.polygon([(x, 43), (x + 5, 35), (x + 10, 43)], fill=255)
+    d.polygon([(6, 38), (6, 44), (11, 38)], fill=255)
+    d.ellipse((13, 12, 19, 21), fill=0)            # eye holes
+    d.ellipse((24, 12, 30, 21), fill=0)
+    return m
+
+
+_STEALTH_SHAPES = {"eye": _eye_44, "ghost": _ghost_44}
+
+
+def stealth_mask(kind, size):
+    """The eye or ghost icon as an "L" mask of size x size, drawn at 44 px (the approved 2026-12-06 mockup)."""
+    return _STEALTH_SHAPES[kind]().resize((size, size), Image.LANCZOS)
+
+
+def attack_badge(base, hit, stealth=None):
+    """The can-hit badge on an RGBA CELL picture for hit = (air, ground), each "now", "later" or "off", with the
+    stealth tiles for stealth = (detect, hide) beside it (2026-12-06); base unchanged when neither shows anything."""
+    shown = [(row, level, colour, kind) for row, (level, colour, kind)
+             in enumerate(zip(stealth or (), (STEALTH_EYE, STEALTH_GHOST), ("eye", "ghost"))) if level != "off"]
+    if not hit and not shown:
         return base
     over = Image.new("RGBA", CELL, (0, 0, 0, 0))
-    ImageDraw.Draw(over).rounded_rectangle(ATTACK_BOX, radius=4.5, fill=(0, 0, 0, 150))
+    ImageDraw.Draw(over).rounded_rectangle(_STEALTH_BOX if hit and shown else ATTACK_BOX, radius=4.5,
+                                           fill=(0, 0, 0, 150))
     base = Image.alpha_composite(base, over)
-    for (x, y), level, colour, kind in zip(_TILES, hit, (AIR, GROUND), ("Aircraft", "Vehicle")):
-        if level != "off":
-            s = 4 * _TILE                          # drawn 4x, scaled down for smooth edges
-            layer = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-            d = ImageDraw.Draw(layer)
-            if level == "now":
-                d.rounded_rectangle((0, 0, s - 1, s - 1), radius=10, fill=colour + (255,))
-            else:
-                d.rounded_rectangle((2, 2, s - 3, s - 3), radius=10, outline=colour + (255,), width=5)
-            base.alpha_composite(layer.resize((_TILE, _TILE), Image.LANCZOS), (x, y))
-        mask = icon_mask(kind, 11)
-        tint = ON_TILE if level == "now" else colour if level == "later" else DIM
-        base.paste(Image.new("RGBA", mask.size, tint + (255,)), (x + 2, y + 2), mask)
+    for (x, y), level, colour, kind in zip(_TILES, hit or (), (AIR, GROUND), ("Aircraft", "Vehicle")):
+        _tile(base, x, y, level, colour, icon_mask(kind, 11))
+    x = _STEALTH_X if hit else _TILES[0][0]
+    for row, level, colour, kind in shown:
+        _tile(base, x, _TILES[row][1], level, colour, stealth_mask(kind, 11))
     return base
 
 
-def paint(img, name, kind, hit=None):
+def paint(img, name, kind, hit=None, stealth=None):
     """The picture scaled to CELL with the name on a dark bottom strip and the kind icon top right (RGB)."""
     base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
     w, h = CELL
@@ -160,7 +207,7 @@ def paint(img, name, kind, hit=None):
     strip = lh * len(lines) + 4
     over = Image.new("RGBA", CELL, (0, 0, 0, 0))
     ImageDraw.Draw(over).rectangle((0, h - strip, w, h), fill=(0, 0, 0, 165))
-    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit)
+    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit, stealth)
     d = ImageDraw.Draw(base)
     y = h - strip + 2
     for line in lines:
@@ -250,7 +297,7 @@ def classic_lines(name):
     return lines
 
 
-def paint_classic(img, name, kind, hit=None):
+def paint_classic(img, name, kind, hit=None, stealth=None):
     """The picture scaled to CELL, the name in Tiny5 capitals with a 1 px right shadow on a dark band along the
     bottom (last line ends on grid row 46), drawn at 2x; the same icon badge as paint() (RGB)."""
     base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
@@ -259,7 +306,7 @@ def paint_classic(img, name, kind, hit=None):
     top = GRID[1] - LINE_STEP * len(lines)
     over = Image.new("RGBA", CELL, (0, 0, 0, 0))
     ImageDraw.Draw(over).rectangle((0, (top - 1) * s, CELL[0], CELL[1]), fill=(0, 0, 0, BAND_ALPHA))
-    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit)
+    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit, stealth)
     white = set()
     for i, line in enumerate(lines):
         x0, y0 = (GRID[0] - classic_width(line)) // 2, top + LINE_STEP * i
@@ -296,7 +343,7 @@ def tactical_fit(name):
     return 8, lines
 
 
-def paint_tactical(img, name, kind, hit=None):
+def paint_tactical(img, name, kind, hit=None, stealth=None):
     """The picture scaled to CELL with the name in Rajdhani Bold on Modern's dark bottom strip and the kind icon top
     right (RGB)."""
     base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
@@ -309,7 +356,7 @@ def paint_tactical(img, name, kind, hit=None):
     strip = step * len(lines) + 4
     over = Image.new("RGBA", CELL, (0, 0, 0, 0))
     ImageDraw.Draw(over).rectangle((0, h - strip, w, h), fill=(0, 0, 0, 165))
-    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit)
+    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit, stealth)
     d = ImageDraw.Draw(base)
     for i, line in enumerate(lines):
         d.text(((w - font.getlength(line)) / 2, h - strip + 3 + i * step - top), line, font=font,
@@ -511,6 +558,7 @@ class Chaos:
             for e in bigfile.read_entries(arc):
                 if e[0].lower().endswith(".ini"):
                     files[e[0].lower()] = (arc, e[0])
+        self.ini_files = files
         self.ini = parse_ini(bigfile.read_file(a, n).decode("latin-1") for a, n in (files[k] for k in sorted(files)))
         strs = bigfile.read_file(self.chaos_ini, "Data\\Generals.str").decode("latin-1")
         self.strings = str_entries(strs)
@@ -519,6 +567,20 @@ class Chaos:
 
     def command_button_ini(self):
         return bigfile.read_file(self.chaos_ini, "Data\\INI\\CommandButton.ini")
+
+    GAME_DATA = ("data\\ini\\gamedata.ini", "data\\ini\\default\\gamedata.ini")   # the game reads both; first wins
+
+    def game_data(self, field):
+        """A GameData field's value as the game reads it (Data\\INI\\GameData.ini, else the Default one; comments cut
+        off like zoom_out._code), None when neither file sets it (2026-12-06: MaxTunnelCapacity)."""
+        for key in self.GAME_DATA:
+            if key not in self.ini_files:
+                continue
+            for line in bigfile.read_file(*self.ini_files[key]).decode("latin-1").splitlines():
+                code = re.split(r";|//", line, maxsplit=1)[0]
+                if "=" in code and code.split("=", 1)[0].strip().lower() == field.lower():
+                    return " ".join(code.split("=", 1)[1].split()) or None
+        return None
 
     def generals_str(self):
         """Raw Data\\Generals.str of the Chaos archive the game reads it from (Tooltip Marks' source)."""
@@ -556,7 +618,8 @@ class Chaos:
 
 
 # hit: what a build button's object can hit, (air, ground) or None (can_hit, 2026-11-29); None on other buttons
-Entry = collections.namedtuple("Entry", "button name kind picture md side hit", defaults=(None,))
+# stealth: its (detect, hide) stealth tiles or None (stealth_levels, 2026-12-06); None on other buttons
+Entry = collections.namedtuple("Entry", "button name kind picture md side hit stealth", defaults=(None, None))
 
 
 def _label(chaos, d):
@@ -690,7 +753,7 @@ def collect(chaos):
         kind = chaos.kind(obj) if obj else _icon_kind(chaos, d, sw_powers)
         e = Entry(b["name"], _clean(raw), kind, mi["name"] if mi else "",
                   dict(_fields(mi["lines"])) if mi else {}, _first(OB, obj, "Side") or "",
-                  can_hit(chaos, obj) if obj else None)
+                  can_hit(chaos, obj) if obj else None, stealth_levels(chaos, obj) if obj else None)
         (entries if e.name and mi else skipped).append(e)
     return entries, skipped
 
@@ -1267,8 +1330,67 @@ def numbers(chaos, obj):
 
 TIP_LINE_MAX = 58   # characters that fit one tooltip line at the user's 2560x1600 (2026-12-01 tooltip damage design)
 
+# docs/superpowers/specs/2026-12-06-cameo-names-stealth-seats-design.md: how many fit inside, and how many you may have
+CAPACITY_KEYS = ("Seats", "Garrison", "Max")
+_SEATS = {"transportcontain": ("Seats", "Slots"), "helixcontain": ("Seats", "Slots"),
+          "internethackcontain": ("Seats", "Slots"), "garrisoncontain": ("Garrison", "ContainMax")}
+_NO_SEATS = {"overlordcontain", "riderchangecontain", "healcontain"}   # an add-on / turret slot, the rider, healing
+_PASSENGERS = {"INFANTRY", "VEHICLE", "MONEY_HACKER"}   # who may enter for Seats to count; hackers: Internet Center
 
-def numbers_lines(chaos, obj, without=()):
+
+def _count(text):
+    """A whole number above 0 as text, else None."""
+    w = (text or "").split()
+    return str(int(w[0])) if w and w[0].isdigit() and int(w[0]) > 0 else None
+
+
+def _unit_capacity(chaos, o):
+    out = {}
+    for name, f in contains(chaos, o):
+        kind = name.lower()
+        if kind in _NO_SEATS:
+            continue
+        if kind == "tunnelcontain":                    # every tunnel of a player shares one capacity
+            n = _count(chaos.game_data("MaxTunnelCapacity"))
+            if not n:
+                raise ValueError(f"{o}: TunnelContain, but GameData.ini sets no MaxTunnelCapacity")
+            label, n = "Seats", f"{n} shared"
+        elif kind in _SEATS:
+            label, field = _SEATS[kind]
+            allow = set(f.get("AllowInsideKindOf", "").upper().split())
+            n = _count(f.get(field))
+            if not n or (allow and not allow & _PASSENGERS):   # a turret / add-on slot (can_hit's rule)
+                continue
+        else:
+            raise ValueError(f"{o}: contain kind {name} has no Seats rule (2026-12-06 design): decide one")
+        if "Seats" not in out and "Garrison" not in out:                   # the first one that counts
+            out[label] = n
+    n = _count(_first(chaos.ini["Object"], o, "MaxSimultaneousOfType"))   # DeterminedBySuperweaponRestriction: none
+    if n:
+        out["Max"] = n
+    return {k: out[k] for k in CAPACITY_KEYS if k in out}
+
+
+def capacity(chaos, obj):
+    """{"Seats", "Garrison", "Max": text} in that order (CAPACITY_KEYS), e.g. {"Seats": "10"}, {"Seats": "10 shared"}
+    (a Tunnel Network), {"Garrison": "5", "Max": "1"}: Seats from a transport / helicopter / Internet Center contain,
+    Garrison from a garrison, only where infantry or vehicles may enter; Max from MaxSimultaneousOfType. {} for a
+    missing object. A contain kind with no rule raises ValueError, so a new kind gets a decision. A build stub keeps the
+    fields every variation gives the same value (like numbers)."""
+    OB = chaos.ini["Object"]
+    if (obj or "").lower() not in OB:
+        return {}
+    variations = (_first(OB, obj, "BuildVariations") or "").split()
+    if not variations:
+        return _unit_capacity(chaos, obj)
+    each = [_unit_capacity(chaos, v) for v in variations]
+    return {k: each[0][k] for k in CAPACITY_KEYS if k in each[0] and all(e.get(k) == each[0][k] for e in each)}
+
+
+_capacity = capacity   # numbers_lines' keyword argument has the same name
+
+
+def numbers_lines(chaos, obj, without=(), capacity=False):
     """The numbers as lines (2026-12-02 per-target design, user's pick B): the unit, "HP 300 . Speed 40 . Build 8s"
     (with "Power -2" before Build when it uses or makes power, 2026-12-02),
     then one line per target it can hit when built, ground first, "Ground: Range 150 . Dmg 15 [38/s]" / "Air: Range
@@ -1276,7 +1398,9 @@ def numbers_lines(chaos, obj, without=()):
     nothing to show is left out, [] when nothing can be read. A target line longer than TIP_LINE_MAX (a squad of
     three kinds of gun) puts Dmg on a line of its own, so the game does not wrap it at a random spot. Last, the
     soldiers it comes with, named without damage: "Inside: Missile Defender \xd72" (user, 2026-12-02). Top-line fields
-    named in `without` are left out (Contra: its own "Power Required: N" line already says Power, 2026-12-03)."""
+    named in `without` are left out (Contra: its own "Power Required: N" line already says Power, 2026-12-03).
+    With `capacity`, Seats / Garrison / Max (capacity()) end the top line, or go on a line of their own right after it
+    when the line would pass TIP_LINE_MAX (2026-12-06); off by default, because Unit Lookup reads these lines."""
     got = numbers(chaos, obj)
     top = DOT.join(f"{k} {got[k]}" for k in TOP_LINE if k in got and k not in without)
     fields = {label: [f"{k} {got[f'{label} {k}']}" for k in ("Range", "Dmg") if f"{label} {k}" in got]
@@ -1286,6 +1410,11 @@ def numbers_lines(chaos, obj, without=()):
     else:
         rows = [(label, fields[label]) for label, _t in TARGETS if fields[label]]
     lines = [top] if top else []
+    cap = DOT.join(f"{k} {v}" for k, v in _capacity(chaos, obj).items()) if capacity else ""
+    if cap and top and len(top + DOT + cap) <= TIP_LINE_MAX:
+        lines[0] = top + DOT + cap
+    elif cap:
+        lines.insert(1 if top else 0, cap)
     for label, row in rows:
         line = f"{label}: " + DOT.join(row)
         if len(line) > TIP_LINE_MAX and row[-1].startswith("Dmg "):
@@ -1357,6 +1486,72 @@ def can_hit(chaos, obj, depth=2):
     return None if hit == "missing" else hit
 
 
+# ---------------------------------------------------------------- stealth badge (2026-12-06 stealth + seats design)
+
+def _yes(fields, key, default):
+    """A Yes/No module field by its first word, any case; `default` when the field is missing."""
+    words = (fields.get(key) or "").split()
+    return words[0].lower() == "yes" if words else default
+
+
+# Unit shapes a detector may reveal: infantry, a ground vehicle, an aircraft (Chaos and Contra aircraft are VEHICLE too)
+_UNIT_SHAPES = ({"INFANTRY"}, {"VEHICLE"}, {"VEHICLE", "AIRCRAFT"})
+
+
+def _sees_units(f):
+    """A StealthDetectorUpdate that can reveal some stealthed unit: it reveals an object only with every
+    ExtraRequiredKindOf kind and none of ExtraForbiddenKindOf (Object::isKindOfMulti), so MINE / DEMOTRAP / OBSTACLE
+    detectors (every Dozer and Worker, Colonel Burton) see no units. Aircraft-only or infantry-only ones count (user,
+    2026-12-06 final review: "Keep eye")."""
+    need = set((f.get("ExtraRequiredKindOf") or "").upper().split())
+    never = set((f.get("ExtraForbiddenKindOf") or "").upper().split())
+    return any(need <= shape and not never & shape for shape in _UNIT_SHAPES)
+
+
+def _stealth_pair(chaos, o, rider_depth):
+    """[detect, hide] of one (non-stub) object."""
+    detect = [dict(m) for m in modules(chaos, o, "StealthDetectorUpdate")]
+    stealth = [dict(m) for m in modules(chaos, o, "StealthUpdate")]
+    seeing = [f for f in detect if _sees_units(f)]
+    eye = ("now" if any(not _yes(f, "InitiallyDisabled", False) for f in seeing) else
+           "later" if seeing else "off")
+    ghost = "off"
+    if stealth:
+        s = stealth[0]
+        rider = next(((f.get("InitialPayload") or "").split()[:1] for name, f in contains(chaos, o)
+                      if name.lower() == "riderchangecontain" and f.get("InitialPayload")), [])
+        if _yes(s, "UseRiderStealth", False) and rider:  # the rider decides (StealthUpdate::calcStealthOwner)...
+            if rider_depth > 0:
+                ghost = (stealth_levels(chaos, rider[0], rider_depth - 1) or ("off", "off"))[1]
+        elif _yes(s, "GrantedBySpecialPower", False):   # ...else the object's own rules; only from a General's Power
+            ghost = "later"
+        elif _yes(s, "InnateStealth", True):            # StealthUpdateModuleData: m_innateStealth = true
+            ghost = "now"
+        elif modules(chaos, o, "StealthUpgrade"):
+            ghost = "later"
+    return [eye, ghost]
+
+
+def stealth_levels(chaos, obj, rider_depth=1):
+    """(detect, hide), each "now", "later" or "off": the eye (a StealthDetectorUpdate; later when InitiallyDisabled)
+    and the ghost (a StealthUpdate: innate now, from an upgrade or a General's Power later, a rider vehicle its
+    starting rider's; disguises count). None when both are off, the object is missing, or a build stub's variations
+    disagree (like can_hit)."""
+    OB = chaos.ini["Object"]
+    if (obj or "").lower() not in OB:
+        return None
+
+    def one(o):
+        if o.lower() not in OB:
+            return "missing"
+        pair = _stealth_pair(chaos, o, rider_depth)
+        return None if pair == ["off", "off"] else tuple(pair)
+    variations = (_first(OB, obj, "BuildVariations") or "").split()
+    got = {one(v) for v in variations} if variations else {one(obj)}
+    pair = got.pop() if len(got) == 1 else None
+    return None if pair == "missing" else pair
+
+
 POWER_COMMANDS = ("SPECIAL_POWER", "SPECIAL_POWER_FROM_SHORTCUT", "SPECIAL_POWER_CONSTRUCT",
                   "SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT")
 
@@ -1390,7 +1585,7 @@ def button_lines(chaos, d, users=()):
         return weapon_lines(chaos, d, list(users))
     unit = unit_object(chaos, d)
     if command in BUILD or unit:
-        return numbers_lines(chaos, unit) if unit else []
+        return numbers_lines(chaos, unit, capacity=True) if unit else []
     if command in POWER_COMMANDS:
         line = cooldown_text(_number(_first(chaos.ini["SpecialPower"], _power(d), "ReloadTime")))
         return [line] if line else []
@@ -1678,7 +1873,8 @@ def tooltip_texts(chaos, entries, marked, iconize=None):
 # ButtonImage). Engine: ControlBar.cpp setPortraitByObject, ControlBarCommand.cpp. CommandButton ButtonImage is not a
 # use: buttons get their own named pictures.
 # hit: the can-hit badge every portrait / unit use agrees on, else None (name and icon keep their own rule)
-Redraw = collections.namedtuple("Redraw", "picture name kind md where hit", defaults=(None,))
+# stealth: the stealth tiles every portrait / unit use agrees on, else None (2026-12-06)
+Redraw = collections.namedtuple("Redraw", "picture name kind md where hit stealth", defaults=(None, None))
 _REDRAW_USES = {("Object", "SelectPortrait"): "portrait", ("Object", "ButtonImage"): "unit",
                 ("Upgrade", "ButtonImage"): "upgrade"}
 _KNOWN_PICTURE_FIELDS = set(_REDRAW_USES) | {("CommandButton", "ButtonImage")}
@@ -1732,8 +1928,9 @@ def collect_redraws(chaos, skipped=()):
     buttons = [dict(_fields(b["lines"])) for key, b in CB.items() if key in in_sets]
     built = {d.get("Object", "").lower() for d in buttons if d.get("Command") in BUILD}
     uses, where, hit_of = collections.defaultdict(set), collections.defaultdict(set), collections.defaultdict(set)
+    stealth_of = collections.defaultdict(set)
 
-    def add(picture, name, kind, use=None, hit=None):
+    def add(picture, name, kind, use=None, hit=None, stealth=None):
         p = (picture or "").lower()
         if p in MI:
             uses[p].add((name, kind))
@@ -1741,6 +1938,7 @@ def collect_redraws(chaos, skipped=()):
                 where[p].add(use)
             if use in ("portrait", "unit"):
                 hit_of[p].add(hit)
+                stealth_of[p].add(stealth)
 
     upgrades = {d.get("Upgrade", "").lower() for d in buttons if d.get("Command") in UPGRADES}
     for k in sorted(OB):
@@ -1751,8 +1949,9 @@ def collect_redraws(chaos, skipped=()):
         if k not in built and not _first(OB, k, "CommandSet") and not selectable:
             continue
         name, kind, hit = _object_name(chaos, k), chaos.kind(k), can_hit(chaos, k)
-        add(_first(OB, k, "SelectPortrait"), name, kind, "portrait", hit)
-        add(_first(OB, k, "ButtonImage"), name, kind, "unit", hit)
+        stealth = stealth_levels(chaos, k)
+        add(_first(OB, k, "SelectPortrait"), name, kind, "portrait", hit, stealth)
+        add(_first(OB, k, "ButtonImage"), name, kind, "unit", hit, stealth)
         upgrades |= {(_first(OB, k, f"UpgradeCameo{i}") or "").lower() for i in range(1, 6)}
     for u in sorted(upgrades & set(UP)):
         add(_first(UP, u, "ButtonImage"),
@@ -1768,8 +1967,9 @@ def collect_redraws(chaos, skipped=()):
         if len(pairs) == 1 and next(iter(pairs))[0]:
             (name, kind), = pairs
             hit = next(iter(hit_of[p])) if len(hit_of[p]) == 1 else None
+            stealth = next(iter(stealth_of[p])) if len(stealth_of[p]) == 1 else None
             redraws.append(Redraw(MI[p]["name"], name, kind, dict(_fields(MI[p]["lines"])), tuple(sorted(where[p])),
-                                  hit))
+                                  hit, stealth))
         else:
             left.append(MI[p]["name"])
     return redraws, left
@@ -1789,8 +1989,8 @@ PAINTERS = {"modern": paint, "classic": paint_classic, "tactical": paint_tactica
 
 
 def cell_key(x):
-    """One painted cell per (picture, name, icon kind, can-hit badge) of an Entry or Redraw."""
-    return x.picture.lower(), x.name, x.kind, x.hit
+    """One painted cell per (picture, name, icon kind, can-hit badge, stealth tiles) of an Entry or Redraw."""
+    return x.picture.lower(), x.name, x.kind, x.hit, x.stealth
 
 
 def build_files(chaos, style="modern"):
@@ -1817,7 +2017,7 @@ def build_files(chaos, style="modern"):
     for k in keys:
         s, x, y = pos[k]
         e = first[k]
-        sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind, e.hit), (x, y))
+        sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind, e.hit, e.stealth), (x, y))
     files = {"Art\\Textures\\" + sheet_name(i): tga_bytes(img) for i, img in enumerate(sheets)}
     title = getattr(chaos, "TITLE", None)          # Contra's add-on names itself; Chaos's titles stay byte for byte
     buttons_title = f"; {title}: button pictures with their name (generated, do not edit)" if title else BUTTONS_TITLE

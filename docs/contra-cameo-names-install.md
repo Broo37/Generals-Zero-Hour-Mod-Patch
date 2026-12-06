@@ -79,6 +79,24 @@ bro also there is info abaout dmg etc but the contra write it with arial so it l
 - Modern and Classic are unchanged, byte for byte. Chaos keeps its own CCN Tip Mono; both fonts can be installed at
   once.
 
+## Stealth badge and Seats / Garrison / Max (2026-12-06)
+
+Chaos Cameo Names' 2026-12-06 round, on Contra too (same code, Contra's own objects decide). Design:
+`docs/superpowers/specs/2026-12-06-cameo-names-stealth-seats-design.md`; details in
+[cameo-names-install.md](cameo-names-install.md#stealth-badge-and-seats--garrison--max-2026-12-06).
+
+- **Stealth badge:** beside the can-hit badge, a green **eye** (sees stealthed units) over a violet **ghost** (can
+  hide); filled = now, outlined = later (after an upgrade or a battle plan). Air Force General's Colonel Burton: a
+  filled ghost (his detector only finds mines and traps, so no eye, the same for engineers and dozers); the Strategy
+  Center: outlined eye; the F-35 and the Stealth General's Rebel: ghost. A unit that cannot attack gets the eye /
+  ghost column alone.
+- **Seats / Garrison / Max** at the end of the top line: Chinook `Seats 8`, APC `Seats 4`, Burton `Max 1`; a
+  Tunnel Network `Seats 16 shared` (Contra's `MaxTunnelCapacity`). Contra's Fire Base holds only its add-on
+  turret (an Overlord-style slot), so it shows no `Garrison`. Power stays out of the top line where Contra's text
+  already says it, as before.
+- **Tactical:** people / fort / lock icons before the three words; **install the new `CCNTipCode.ttf` again** with
+  the Tactical archive, or they show as `¢ ¥ §`.
+
 ## Rebuild (for example after a Contra update)
 
 ```powershell
@@ -149,6 +167,9 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 | 12 | Works with Contra's Control Bar Pro on | Tell Claude |
 | 13 | The game runs as smoothly as before (20 sheets) | Tell Claude: sheets can be made smaller |
 | 14 | Tactical on: tooltips draw in Google Sans Code (CCN Tip Code 7) with icons: Laser General's Crusader `♥ HP 440 · ◔ Speed 30 · ◷ Build 8s` and `Ground: ⌖ Range 170 · 💣 Dmg 90 [35/s]`, its STRONG / WEAK lines start with ▲ / ▼; a weapon button with an upgrade shows `→`; a power `⧗ Cooldown`, an upgrade `⚗ Research`; A-10 Strike still says `Countdown Timer: 5:00`; the `·` dots show; nothing is a box or a `¤ ¦ ¨` letter; no line of ours wraps, not even the Boss General's Angry Mob `Ground: 💣 Dmg 10 ...` line (the widest, 667 of 672 px). Expected to wrap: the MiG's and Spider Web's long `▲ STRONG vs. ...` sentences (Contra's words, see "Tactical tooltip font") | `¤ ¦ ¨` letters in a plain font: look for "CCN Tip Code" in Windows Settings > Personalization > Fonts. Not there: the font is not installed for your user (Install, step 5). There: the box did not win, tell Claude. (Both cases look like Arial, so the font list tells them apart.) |
+| 15 | Stealth badge: the Air Force General's Colonel Burton shows a filled violet ghost beside the can-hit tiles and no eye; the Strategy Center an outlined eye alone in the corner; the F-35 and the Stealth General's Rebel a filled ghost | Note the button and what shows |
+| 16 | Tooltip top lines: the Air Force General's Chinook ends with `· Seats 8`, its APC `· Seats 4`, Colonel Burton `· Max 1`, a Tunnel Network `· Seats 16 shared`; nothing wraps | Note the button and the line |
+| 17 | Tactical on, after installing the new `CCNTipCode.ttf`: people / fort / lock icons before `Seats` / `Garrison` / `Max`; no `¢ ¥ §` letters | Letters: the new font is not installed (close the game, install it again) |
 
 ## Results
 
@@ -164,3 +185,11 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
   Installed 2026-12-04 ("install bro"): all three looks into their `1\` folders (hashes checked) and the font for the
   user (a new process finds "CCN Tip Code" by name); Tactical is the look on. Check 14 passed 2026-12-05 ("contra
   look great too bri"): the box inside the Tactical archive wins and the game finds the per-user font.
+
+- 2026-12-06, stealth badge + Seats / Garrison / Max (Chaos's round, same picks). Built in the worktree
+  `.claude\worktrees\cameo-stealth-seats`, not installed yet: 1,469 buttons on 983 pictures, 296 with a can-hit badge,
+  128 with a stealth badge (after the final review's fixes: no eye for mine / trap-only detectors, the Stealth
+  General's Rebel keeps its ghost). 147 tooltips gain the new fields (68 Seats, 24 Garrison, 65 Max), all on the top
+  line; against the installed Modern and Tactical archives every other tooltip is unchanged. Modern 64,623,848 bytes
+  (`DBB33EDD`), Classic 64,623,848 (`EE058937`), Tactical 64,643,519 (`C5A6BFD4`); `CCNTipCode.ttf` 19,248 bytes (3 new
+  icons: install it again with Tactical). 778 tests pass.
