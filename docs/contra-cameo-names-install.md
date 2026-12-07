@@ -192,4 +192,6 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
   General's Rebel keeps its ghost). 147 tooltips gain the new fields (68 Seats, 24 Garrison, 65 Max), all on the top
   line; against the installed Modern and Tactical archives every other tooltip is unchanged. Modern 64,623,848 bytes
   (`DBB33EDD`), Classic 64,623,848 (`EE058937`), Tactical 64,643,519 (`C5A6BFD4`); `CCNTipCode.ttf` 19,248 bytes (3 new
-  icons: install it again with Tactical). 778 tests pass.
+  icons: install it again with Tactical). 778 tests pass. Installed 2026-12-07 with Chaos's ("continue to install
+  bro"): rebuilt in main with the same archive hashes, all three looks copied with one UAC (hashes checked), the new
+  `CCNTipCode.ttf` installed for the user; backups `dist\backup\*.2026-12-07-before-stealth.*`. Checks 15-17 pending.

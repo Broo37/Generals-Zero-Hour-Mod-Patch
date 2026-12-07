@@ -419,6 +419,10 @@ Chaos Private Tweaks or Ctrl Bar Pro.
   Modern 71,597,185 bytes (sha256 `E9379600...`), Classic 71,597,185 (`E8F7E93D...`), Tactical 71,605,479
   (`5F1D34A4...`); `!!!!!!ChaosTipFont.gib` unchanged (`5CD4483F...`); `CCNTipMono.otf` 125,356 bytes (3 new icons:
   install it again with Tactical). 778 tests pass. Preview: `previews/cameo-names-stealth-seats.png`.
+  Installed 2026-12-07 ("continue to install bro"): merged into main (a72879d, 781 tests), rebuilt there with the
+  same archive hashes, all three looks copied into their `1\` folders with one UAC (hashes checked) and the new
+  `CCNTipMono.otf` installed for the user (old one unloaded first; a new process finds "CCN Tip Mono"). Backups:
+  `dist\backup\*.2026-12-07-before-stealth.*`. Checks 38-42 pending.
 
 - 2026-12-03, Tactical tooltip font: "can we use maple mono font on tooltips?" -> "i need maple mono font for
   tooltip so we can use symbol bro" -> "let we use comicshans bro"; size 7, all four symbol sets, icon + word,
