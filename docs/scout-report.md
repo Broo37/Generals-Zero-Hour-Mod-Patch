@@ -43,17 +43,19 @@ Each note has:
 cd D:\PROJECTFILE\Project_AI\cnc-generals
 python -I -m unittest discover -s tests -t . -p test_scout_report.py
 python -I build_scout_report.py        # all; or name some: "China08 Chaos Tank" GC_ChemGeneral
-python -I build_scout_report.py --set artillery   # one collection only: tank, challenge or artillery (repeatable)
+python -I build_scout_report.py --set artillery   # one collection only: tank, challenge, artillery or stealth (repeatable)
 ```
 
 Every map asked for (main and version maps) is checked before anything is written; a missing one stops the build
-with the list. A plain build on a Maps folder without the whole Artillery pack skips that collection and says so.
+with the list. A plain build on a Maps folder without the whole Artillery or GLA Stealth pack skips that collection
+and says so.
 
 Output in `dist\scout` (never committed: Chaos's names and udr's maps), the same layout as the vault's
-`Game\Generals\` folder, so copy the four folders there:
+`Game\Generals\` folder, so copy the five folders there:
 
 - `China Chaos Tank\ChinaNN - Scout Report.md` and the index `China Chaos Tank - Scout Reports.md`;
 - `China Chaos Artillery\China NN Artillery - Scout Report.md` and the index `China Chaos Artillery - Scout Reports.md`;
+- `GLA Chaos Stealth\GLANN Stealth - Scout Report.md` and the index `GLA Chaos Stealth - Scout Reports.md`;
 - `Generals Challenge\GC <Name> - Scout Report.md` and the index `Generals Challenge - Scout Reports.md`;
 - `Scout Maps\<title> scout map.png`: every picture in one folder (Obsidian finds `![[name.png]]` anywhere).
 
@@ -69,8 +71,9 @@ Code: `tools/scout_mission.py` (reads a map: placed objects, the AI build lists,
 - Enemy objects: placed objects plus the AI build lists' "initially built" entries (the Generals Challenge bases, and
   parts of China08-12, exist only there). Entries the AI builds later are listed, not drawn.
 - Your start: the `Player_1_Start` waypoint when the map has one (Generals Challenge), else the biggest bunch of your
-  placed units, leaving out the intro film's units (`CINE_...` kinds; China 01's parade had pulled the start to A7,
-  now B4 at the base, for the Tank and the Artillery China 01).
+  placed units on the map, leaving out the intro film's units (`CINE_...` kinds; China 01's parade had pulled the
+  start to A7, now B4 at the base, for the Tank and the Artillery China 01), things past the map edge and crates
+  (GLA12 Stealth).
 - Defenses: buildings with a gun and a base-defense tag (`FS_BASE_DEFENSE` or `TECH_BASE_DEFENSE`, so the Missile
   Artillery Platform counts); a building's weapon shorter than 20 (a bunker's self-destruct) is not a gun.
 - Generals Challenge maps have no preview picture: the background is drawn from the height map and the water.
@@ -144,6 +147,39 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
   "can repeat" (China 12's choke zones).
 - The "Off the map" line leaves out a building that a script that can run deletes by name (China 04 Artillery's intro
   deletes its off-map Internet Cafe and Power Plant; the Tank China04, 06 and 09 lines lost such buildings too).
+
+## GLA Chaos Stealth (the fourth collection)
+
+udr's GLA Chaos Stealth campaign (GLA01-12, "Ver2 (harder)"), played as Chaos's Stealth General
+(`FactionGLAStealthGeneral`, which Chaos v49 calls "GLA Sneaki"; its own things are `Slth_...`). The maps live in
+folders like `GLA06 Chaos Stealth Ver2`, one map each (no Versions). The list is `STEALTH_SET` / `stealth_job` in
+`build_scout_report.py`; `--set stealth` builds only this collection. Each note has a Download line to udr's one ModDB
+upload of the whole campaign, the index a ModDB column, and every note has Why It's Hard and How to Beat It ("a plan
+for this map").
+
+How some things are read here (checked against the game's code):
+
+- **Which side is you:** with no network game the engine makes the first side marked human, in file order, the local
+  player (`PlayerList::newGame`). GLA01 has two human sides: `Player` (Stealth General) and, later in the file,
+  `EastSideForces` (plain GLA, 8 Technicals at H8 that join you when you walk into G7-H8). The tool first picked the
+  side owning the most placed objects (EastSideForces); now it follows the engine (`scout_mission.player_side`).
+- **Plain and Stealth kinds:** Chaos's `Slth_` kinds are whole objects of their own, so a script check that names a
+  plain GLA kind (`GLABarracks`, `GLASupplyStash`, `GLAInfantryRebel`) does not count the Stealth General's things.
+  Many of udr's enemy reactions therefore never come (GLA02, GLA09), and some lose checks count only the plain units or
+  buildings the map hands you (GLA10, GLA11). The notes say which.
+- **Script groups:** a group of scripts has its own on/off switch, and the engine skips every script in a switched-off
+  group until an `ENABLE_SCRIPT` names the group. `scout_hard.reach` already did this for Why It's Hard; the hand notes
+  were checked against it too (GLA05's Hard bunker "cascade", GLA06's side-zone convoy alarms, GLA10's Task Force B
+  and GLA11's free-troop respawns and empty-vehicle setups never run).
+- **Tech locks:** `TECHTREE_MODIFY_BUILDABILITY_OBJECT` 0 means buildable (prerequisites still apply), 1 buildable
+  ignoring them, 2 locked, 3 only the AI (GLA09: taking the sneak attack Command Center unlocks your SCUD Storm and
+  Underminer on Normal and Hard).
+- **Delayed scripts** are first checked at a random moment in their first 2 seconds, so GLA11's toxin money check
+  never sees the starting money that a delay-0 script sets to $0 first.
+- **Your start** leaves out things past the map edge and crates: GLA12's only placed things of yours are an off-map
+  Command Center and Black Market and a crate (the army comes by script), so its start is a guess from a start
+  waypoint (B8). On the China 07 Tank and Artillery maps the intro army waits just past the edge, so their star moved
+  onto the map (China 07 Artillery's groups 22 and 23 swapped numbers; no hand line cites them).
 
 ## Results
 

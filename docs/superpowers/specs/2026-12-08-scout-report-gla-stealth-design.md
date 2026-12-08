@@ -41,7 +41,7 @@ Maps folder: `C:\Users\admin\Documents\Command and Conquer Generals Zero Hour Da
 
 | Mission | Player side (faction) | Enemy sides (faction) |
 |---|---|---|
-| GLA01 | EastSideForces (**FactionGLA**, plain GLA) | Chinese (FactionChinaChooseAGeneral) |
+| GLA01 | Player (Stealth); a second human side EastSideForces (plain FactionGLA, 8 Technicals at H8) joins later | Chinese (FactionChinaChooseAGeneral) |
 | GLA02 | Player (FactionGLAStealthGeneral) | BG01, BG02, BG02a (FactionAmericaArmorGeneral) |
 | GLA03 | PlyrGLAChooseAGeneral (Stealth) | PlyrAmericaSpecialForces (FactionAmerica), PlyrChinaSecretPolice (FactionChina) |
 | GLA04 | PLAYER (Stealth) | American_Air_Force (FactionAmericaAirForceGeneral), PlyrChinaRedArmy (FactionChinaRedArmy) |
@@ -57,9 +57,11 @@ Maps folder: `C:\Users\admin\Documents\Command and Conquer Generals Zero Hour Da
 The player's own Stealth General things are named `Slth_...` (`Slth_GLACommandCenter`, `Slth_GLAInfantryRebel`,
 `Slth_GLATunnelNetwork`, ...). Several maps also place plain GLA kinds for the player (`GLACommandCenter`,
 `GLABlackMarket`, `GLAInfantryHijacker`, `GLAPalace`): udr's checks that name plain GLA kinds may or may not count the
-player's `Slth_` things; find out per check (the Tank notes found the same with plain China kinds). GLA01's player
-faction is plain `FactionGLA`: check in Chaos v49 what that player can build and say it in the GLA01 note. Check Chaos
-v49 for the general's display name and use it.
+player's `Slth_` things; find out per check (the Tank notes found the same with plain China kinds). GLA01 has two
+sides marked human: `Player` (Stealth General) comes first in the file, and the engine makes the first human side
+the local player (`PlayerList::newGame` with no network game), so on GLA01 too you play the Stealth General (this
+table first said EastSideForces, picked by "owns the most placed objects"; fixed 2026-12-08). Check Chaos v49 for
+the general's display name and use it.
 
 ## Engine facts to respect
 
@@ -81,8 +83,14 @@ read it when a rule matters):
   (percent, team, button) (`BUTTON_WHO`).
 - `evaluateSkirmishPlayerIsOutsideArea` = no units in the area, counting every live object of the player, buildings
   included.
-- `TECHTREE_MODIFY_BUILDABILITY_OBJECT` value 1 = buildable, ignoring prerequisites.
+- `TECHTREE_MODIFY_BUILDABILITY_OBJECT` values are the engine's `BuildableStatus` (ThingTemplate.h): 0 = buildable
+  (prerequisites still apply), 1 = buildable ignoring prerequisites, 2 = not buildable, 3 = only the AI builds it.
 - GameData `DefaultStartingCash` is 10000 when no script sets the player's money.
+- Script groups have their own on/off switch: `ScriptEngine::update` skips every script in a switched-off group, and
+  `ENABLE_SCRIPT` / `DISABLE_SCRIPT` work on group names too. A subroutine script in such a group still runs when it is
+  called by name. (`scout_hard.reach` already did this; the readers' dumps did not show it, see Results.)
+- A script with a delay is first checked at a random frame in its first 2 seconds (`checkConditionsForTeamNames`), so a
+  delay-0 script that sets the money runs before it (GLA11's toxin money check never sees the starting $10,000).
 - Maps without a ThePlayer side make every side except neutral and PlyrCivilian the player's enemy;
   `SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST` aims at the human.
 
