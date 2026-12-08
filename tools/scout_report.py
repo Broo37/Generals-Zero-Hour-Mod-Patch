@@ -795,8 +795,12 @@ def note_markdown(title, mission, scout, picture, made, campaign="udr's China Ch
                   "> " + "; ".join(f"{cat.get(t).name}: {', '.join(f)}" for t, f in scout["ini_changes"].items()),
                   ""]
 
+    # only ask about what this note shows: no traps / no reinforcements, no box for them
     lines += ["---", "", "## ✅ To Check in Game", "",
-              "- [ ] North on the picture is north on the minimap, and group 1 is where the picture shows it",
-              "- [ ] Hidden traps are where the note says",
-              "- [ ] Reinforcements arrive at the pink R spots", ""]
+              "- [ ] North on the picture is north on the minimap, and group 1 is where the picture shows it"]
+    if scout["traps"]:
+        lines.append("- [ ] Hidden traps are where the note says")
+    if spawns:
+        lines.append("- [ ] Reinforcements arrive at the pink R spots")
+    lines.append("")
     return "\n".join(lines)

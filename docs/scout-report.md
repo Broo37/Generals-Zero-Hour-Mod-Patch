@@ -35,7 +35,8 @@ Each note has:
   longest ground reach; Challenge: one folded box per general (Obsidian `> [!tip]-` callout), each also saying which
   of its ground units shoot farther than the base's longest-reach defense;
 - Worth Taking: supplies and tech buildings nobody at war owns;
-- a short in-game checklist.
+- a short in-game checklist: the traps box only when the note has traps, the pink R box only when it has
+  reinforcement spots.
 
 ## Build
 
@@ -261,3 +262,6 @@ How some things are read here (checked against the game's code):
   win branches. 108 scout tests.
 - 2026-12-08 (Codex round 4, the last): one finding, fixed: GLA12's step 3 now says the car bomb's death wakes the
   north base only together with the POW rescue (in either order). Full suite 811 OK.
+- 2026-12-08 (vault copy check): GLA10 said "No reinforcement teams in the script." and then asked to check the pink
+  R spots. The checklist now asks about traps and pink R spots only when the note shows them; 23 notes across all
+  four collections lose a box that did not apply, nothing else changes. Full suite 812 OK.

@@ -385,6 +385,25 @@ class Note(unittest.TestCase):
                      "- [ ] Hidden traps are where the note says"):
             self.assertIn(part, text)
 
+    def test_the_check_list_asks_only_about_what_the_note_shows(self):
+        # GLA10: "No reinforcement teams in the script." and then a box asking to check the pink R spots
+        cat = FakeCatalog({"site": info("Stinger Site", "defense", 225, 400, hp=1000), "trap": info("Demo Trap", "trap")})
+        m = FakeMission([thing("site", 500, 900), thing("site", 520, 900), thing("site", 540, 900)])
+        groups, loose = sr.enemy_groups(m, cat, (100, 100))
+        scout = {"catalog": cat, "start": (100, 100, False), "groups": groups, "loose": loose, "traps": [],
+                 "spawns": [], "routes": [], "spots": [], "removed": [], "ini_changes": {}, "units": [],
+                 "counters": {}, "top_kinds": []}
+        text = sr.note_markdown("China99", m, scout, "China99 scout map.png", "December 4, 2026")
+        self.assertIn("No reinforcement teams in the script.", text)
+        self.assertIn("- [ ] North on the picture is north on the minimap", text)
+        self.assertNotIn("pink R spots", text)
+        self.assertNotIn("Hidden traps are where", text)
+        scout["traps"] = sr.traps(FakeMission([thing("trap", 100, 900)]), cat)
+        scout["spawns"] = [sr.SpawnPoint("R1", 300, 300, "B7", "north", 2, {"site": 1}, "")]
+        text = sr.note_markdown("China99", m, scout, "China99 scout map.png", "December 4, 2026")
+        self.assertIn("- [ ] Hidden traps are where the note says", text)
+        self.assertIn("- [ ] Reinforcements arrive at the pink R spots", text)
+
     def test_without_answers_a_group_shows_its_reach_and_no_player_units(self):
         # Generals Challenge notes: analysis only, whatever general the player picks
         cat = FakeCatalog({"site": info("Stinger Site", "defense", 225, 400, hp=1000)})
