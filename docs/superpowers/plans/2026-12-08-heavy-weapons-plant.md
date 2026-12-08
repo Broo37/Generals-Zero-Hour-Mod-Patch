@@ -2,6 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Revised 2026-12-08 after the final review:** the dozer copy and the `CommandSet\` / `CommandButton\` folder files
+> below were replaced by whole-file copies of Chaos's CommandSet.ini and CommandButton.ini (the user's exe reads only
+> those), and Cameo Names now patches the plant's 2 buttons inside that copy like Chaos's own. See the spec's
+> revision note; the tasks below record what was first built.
+
 **Goal:** A new Chaos add-on that gives the Tank General (Kwai) a "Heavy Weapons Plant" (a renamed copy of his War
 Factory) that builds V4 Launchers, with its text and named button pictures carried by Cameo Names and Tooltip Marks.
 

@@ -90,7 +90,8 @@ Details: [heavy-weapons-plant-install.md](docs/heavy-weapons-plant-install.md)
 
 The Tank General's (Kwai's) dozer can build a Heavy Weapons Plant ($2000, 30 s, needs the Industrial Plant, one per
 player) that builds V4 Launchers, which outrange the GLA SCUD Launchers. Its text lives in Cameo Names and Tooltip
-Marks, so turn one of those on too.
+Marks, so turn one of those on too. It carries copies of Chaos's whole button-list files, so install it together
+with the Cameo Names built with it (an older Cameo Names and this add-on together stop the game from starting).
 
 ### Chaos Zoom Out
 

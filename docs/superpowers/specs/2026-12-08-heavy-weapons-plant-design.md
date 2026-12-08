@@ -3,6 +3,18 @@
 2026-12-08. New add-on for Shockwave Chaos v49, plus small changes to Cameo Names (3 looks) and Tooltip Marks.
 Status: options approved by the user 2026-12-08 ("go with your pick bro"); this doc waits for their approval.
 
+> **Revision 2026-12-08 (final review, user's pick "Plant ships CommandSet.ini" + hotkey "V").** The delivery in
+> "How it is built" below (a Dozer.ini copy pointing at a renamed list, new files in `Data\INI\CommandSet\` and
+> `Data\INI\CommandButton\`) does not work: the user's `modded.exe` (retail 1.04 code) reads only the single files
+> `Data\INI\CommandSet.ini` and `Data\INI\CommandButton.ini`; folder loading is TheSuperHackers' engine only. As
+> built instead: the add-on ships a copy of Chaos's whole CommandSet.ini (plus slot 12 on `Tank_ChinaDozerCommandSet`
+> and the plant's 2 lists at the end) and of Chaos's whole CommandButton.ini (plus the plant's 2 buttons at the end);
+> no Dozer.ini copy. Cameo Names' CommandButton.ini wins over ours, so every look is built from the plant's copy and
+> carries the 2 buttons as normal Cameo Names buttons (`CCN_` pictures, `CCN_TIP` tooltips). Costs the user accepted:
+> every button list and button is frozen at Chaos v49 while the plant is on, and the plant with an older Cameo Names
+> stops the game at start (a list naming a missing button: `INI_INVALID_DATA`), so they are always installed together.
+> The dozer button's hotkey is V ("Hea&vy Weapons Plant"): plain H is Chaos's "jump to Command Center" key.
+
 ## Why
 
 Chaos GLA SCUD-type launchers outrange everything the Tank General (Kwai) has: Kwai's longest gun is the Gun Battery

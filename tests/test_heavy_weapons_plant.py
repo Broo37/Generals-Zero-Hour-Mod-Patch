@@ -13,18 +13,22 @@ from tools import heavy_weapons_plant as hwp
 
 CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
 ADDONS_DIR = os.path.join(GAME_DIR, "GLM", "Shockwave Chaos Mod", "Addons")
+MODDED_EXE = os.path.join(GAME_DIR, "modded.exe")      # the exe GenLauncher starts (ModdedExe: true): retail 1.04 code
 
-DOZER = ("Object Tank_ChinaVehicleDozer\r\n"
-         "  DisplayName         = OBJECT:Dozer\r\n"
-         "  CommandSet          = Tank_ChinaDozerCommandSet\r\n"
-         "  Behavior = CommandSetUpgrade ModuleTag_Defend01\r\n"
-         "    CommandSet = Tank_ChinaDozerBaseDefenseCommandSet\r\n"
-         "  End\r\n"
-         "  Behavior = CommandSetUpgrade ModuleTag_Defend02\r\n"
-         "    TriggeredBy = Upgrade_GLAWorkerRealCommandSet\r\n"
-         "    CommandSet = Tank_ChinaDozerCommandSet ; back from the defenses\r\n"
-         "  End\r\n"
-         "End\r\n")
+SETS = ("CommandSet Tank_ChinaBarracksCommandSet\r\n"
+        "  1  = Tank_Command_ConstructChinaInfantryRedguard\r\n"
+        "End\r\n"
+        "\r\n"
+        "CommandSet Tank_ChinaDozerCommandSet\r\n"
+        "  1  = Tank_Command_ConstructChinaPowerPlant\r\n"
+        " 11  = Spec_Command_ConstructChinaRadarJammingHeadquarters ; jammer\r\n"
+        " 13  = Command_ChinaSwitchToBaseDefenses\r\n"
+        " 17  = Tank_Command_ConstructChinaSpeakerTower\r\n"
+        "END\r\n"
+        "\r\n"
+        "CommandSet Tank_ChinaDozerBaseDefenseCommandSet\r\n"
+        "  1  = Tank_Command_ConstructChinaBunker\r\n"
+        "End")                                   # Chaos's files may end without a line end
 
 FACTORY = ("Object Tank_ChinaWarFactory\r\n"
            "  SelectPortrait         = SNWarFact_L\r\n"
@@ -55,21 +59,32 @@ PLANT_LINES = (("Object", "Object Tank_ChinaWarFactory\r\n"),
 
 
 class TextChangeTests(unittest.TestCase):
-    def test_dozer_both_command_sets_swapped(self):
-        got = hwp.dozer_ini(DOZER)
-        self.assertEqual(got, DOZER.replace("= Tank_ChinaDozerCommandSet", "= PRIV_Tank_ChinaDozerCommandSet"))
-        self.assertIn("  CommandSet          = PRIV_Tank_ChinaDozerCommandSet\r\n", got)
-        self.assertIn("    CommandSet = PRIV_Tank_ChinaDozerCommandSet ; back from the defenses\r\n", got)
+    def test_dozer_slot_inserted_before_13(self):
+        got = hwp.dozer_slot(SETS)
+        self.assertEqual(got, SETS.replace(" 13  = Command_ChinaSwitchToBaseDefenses\r\n",
+                                           " 12  = PRIV_Command_ConstructHeavyWeaponsPlant\r\n"
+                                           " 13  = Command_ChinaSwitchToBaseDefenses\r\n"))
 
-    def test_dozer_refuses_one_or_three(self):
-        one = DOZER.replace("    CommandSet = Tank_ChinaDozerCommandSet ; back from the defenses\r\n", "")
-        three = DOZER.replace("End\r\n", "  CommandSet = Tank_ChinaDozerCommandSet\r\nEnd\r\n")
-        for text in (one, three):
+    def test_dozer_slot_before_end_when_no_higher_slot(self):
+        text = SETS.replace(" 13  = Command_ChinaSwitchToBaseDefenses\r\n", "").replace(
+            " 17  = Tank_Command_ConstructChinaSpeakerTower\r\n", "")
+        got = hwp.dozer_slot(text)
+        self.assertIn(" 11  = Spec_Command_ConstructChinaRadarJammingHeadquarters ; jammer\r\n"
+                      " 12  = PRIV_Command_ConstructHeavyWeaponsPlant\r\nEND\r\n", got)
+        self.assertEqual(len(got.splitlines()), len(text.splitlines()) + 1)
+
+    def test_dozer_slot_refuses(self):
+        taken = SETS.replace(" 13  =", " 12  = Command_Sell\r\n 13  =")
+        doubled = SETS + "\r\n\r\nCommandSet Tank_ChinaDozerCommandSet\r\n  1 = X\r\nEnd\r\n"
+        missing = SETS.replace("CommandSet Tank_ChinaDozerCommandSet", "CommandSet Tank_ChinaOtherCommandSet")
+        for text in (taken, doubled, missing):
             with self.assertRaises(hwp.PlantMismatch):
-                hwp.dozer_ini(text)
+                hwp.dozer_slot(text)
 
-    def test_dozer_leaves_defense_set_alone(self):
-        self.assertIn("    CommandSet = Tank_ChinaDozerBaseDefenseCommandSet\r\n", hwp.dozer_ini(DOZER))
+    def test_append_blocks_adds_a_line_end_first(self):
+        got = hwp.append_blocks(SETS, "; ours\r\n\r\nCommandSet X\r\n  1 = Y\r\nEnd\r\n")
+        self.assertEqual(got, SETS + "\r\n\r\n; ours\r\n\r\nCommandSet X\r\n  1 = Y\r\nEnd\r\n")
+        self.assertEqual(hwp.append_blocks(SETS + "\r\n", "Z\r\n"), SETS + "\r\n\r\nZ\r\n")
 
     def test_plant_fields(self):
         got = hwp.plant_object(FACTORY)
@@ -135,6 +150,26 @@ def _hotkey(text):
     return m.group(1).lower() if m else None
 
 
+def _tail(files, path, chaos_text):
+    """Our text after Chaos's copy of the file (the appended plant blocks)."""
+    ours = _text(files, path)
+    return ours[len(chaos_text):]
+
+
+def retail_reads(exe_path):
+    """Lower-case Data\\INI paths named in the retail exe: single files (.ini) and folders it loads whole."""
+    with open(exe_path, "rb") as f:
+        data = f.read()
+    return {m.group(0).decode("latin-1").lower().replace("%d", "512")
+            for m in re.finditer(rb"Data\\INI\\[A-Za-z0-9_\\.%]+", data)}
+
+
+def retail_parse(texts):
+    """cn.parse_ini of End-closed blocks (CommandSet, CommandButton) read like the game reads them: a header line may
+    start with spaces (cn.parse_ini wants it in column 0)."""
+    return cn.parse_ini("\n".join(line.lstrip() for line in t.splitlines()) for t in texts)
+
+
 @unittest.skipUnless(HAVE_CHAOS_INI, "Chaos v49 not installed")
 class ChaosPlantTests(unittest.TestCase):
     @classmethod
@@ -142,6 +177,8 @@ class ChaosPlantTests(unittest.TestCase):
         cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
         cls.files = hwp.build_files(cls.chaos)
         cls.labels = hwp.labels(cls.chaos.strings)
+        cls.chaos_sets = _chaos_text(cls.chaos, hwp.COMMAND_SET_INI)
+        cls.chaos_buttons = cls.chaos.command_button_ini().decode("latin-1")
         cls.ours = cn.parse_ini(_text(cls.files, p) for p in sorted(cls.files))
         texts = {k: bigfile.read_file(a, n).decode("latin-1") for k, (a, n) in cls.chaos.ini_files.items()}
         texts.update({p.lower(): _text(cls.files, p) for p in cls.files})
@@ -149,25 +186,49 @@ class ChaosPlantTests(unittest.TestCase):
 
     def test_paths(self):
         self.assertEqual(sorted(self.files),
-                         sorted([hwp.DOZER_INI, hwp.PLANT_INI, hwp.SETS_INI, hwp.BUTTONS_INI, hwp.IMAGES_INI]))
+                         sorted([hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI, hwp.PLANT_INI, hwp.IMAGES_INI]))
+
+    @unittest.skipUnless(os.path.exists(MODDED_EXE), "modded.exe not found")
+    def test_paths_are_read_by_the_retail_exe(self):
+        # 2026-12-08 final review: modded.exe (retail 1.04 code) reads Data\INI\CommandSet.ini and CommandButton.ini as
+        # single files, never Data\INI\CommandSet\ or CommandButton\ folders (only TheSuperHackers' engine does)
+        reads = retail_reads(MODDED_EXE)
+        self.assertIn("data\\ini\\commandset.ini", reads)
+        self.assertNotIn("data\\ini\\commandset", reads)
+        folders = {r for r in reads if not r.endswith(".ini")}
+        for path in self.files:
+            p = path.lower()
+            self.assertTrue(p in reads or any(p.startswith(f + "\\") for f in folders), path)
 
     def test_generated_format(self):
-        for path, data in self.files.items():
-            text = data.decode("latin-1")
+        # our own files and the blocks we append are CRLF only; the Chaos copies keep Chaos's mixed CRLF / LF lines
+        for path in (hwp.PLANT_INI, hwp.IMAGES_INI):
+            text = _text(self.files, path)
             self.assertNotIn("\n", text.replace("\r\n", ""), path)
-            if path != hwp.DOZER_INI:
-                self.assertTrue(text.startswith("; ") and "build_heavy_weapons_plant.py" in text.split("\r\n")[0]
-                                and "v49" in text.split("\r\n")[0], path)
+            first = text.split("\r\n")[0]
+            self.assertTrue(first.startswith("; ") and "build_heavy_weapons_plant.py" in first and "v49" in first, path)
+        for path in (hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI):      # Chaos's file, then our comment and blocks
+            text = _text(self.files, path)
+            self.assertEqual(text.count(hwp.COMMENT), 1, path)
+            tail = text[text.index(hwp.COMMENT):]
+            self.assertNotIn("\n", tail.replace("\r\n", ""), path)
+            self.assertTrue(text[:text.index(hwp.COMMENT)].endswith("\r\n\r\n"), path)   # a blank line before it
 
-    def test_dozer_diff(self):
-        old = _chaos_text(self.chaos, hwp.DOZER_INI).splitlines()
-        new = _text(self.files, hwp.DOZER_INI).splitlines()
-        self.assertEqual(len(old), len(new))
-        changed = [(a, b) for a, b in zip(old, new) if a != b]
-        self.assertEqual(len(changed), 2)
-        for a, b in changed:
-            self.assertIn("= Tank_ChinaDozerCommandSet", a)
-            self.assertEqual(b, a.replace("Tank_ChinaDozerCommandSet", "PRIV_Tank_ChinaDozerCommandSet"))
+    def test_command_set_diff(self):
+        old = self.chaos_sets.splitlines()
+        new = _text(self.files, hwp.COMMAND_SET_INI).splitlines()
+        cut = new.index(hwp.COMMENT)
+        self.assertEqual(new[cut - 1], "")                                # our blank separator line
+        diff = [d for d in difflib.ndiff(old, new[:cut - 1]) if d[:1] in "+-"]
+        self.assertEqual(diff, ["+  12  = PRIV_Command_ConstructHeavyWeaponsPlant"])
+        self.assertEqual([line for line in new[cut:] if line.startswith("CommandSet")],
+                         ["CommandSet " + hwp.PLANT_SET, "CommandSet " + hwp.PLANT_SET_UPGRADE])
+
+    def test_command_button_file_is_chaos_plus_buttons(self):
+        tail = _tail(self.files, hwp.COMMAND_BUTTON_INI, self.chaos_buttons)
+        self.assertTrue(_text(self.files, hwp.COMMAND_BUTTON_INI).startswith(self.chaos_buttons))
+        self.assertEqual(sorted(cn.parse_ini([tail])["CommandButton"]),
+                         sorted(b.lower() for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS]))
 
     def test_plant_diff(self):
         old = _chaos_text(self.chaos, hwp.WAR_FACTORY_INI).splitlines()
@@ -186,8 +247,17 @@ class ChaosPlantTests(unittest.TestCase):
 
     def test_dozer_set(self):
         chaos_set = _slots(self.chaos.ini["CommandSet"][hwp.CHAOS_DOZER_SET.lower()])
-        self.assertEqual(_slots(self.ours["CommandSet"][hwp.DOZER_SET.lower()]),
+        self.assertEqual(_slots(self.ours["CommandSet"][hwp.CHAOS_DOZER_SET.lower()]),
                          {**chaos_set, 12: hwp.PLANT_BUTTON})
+        self.assertNotIn(12, chaos_set)
+
+    def test_other_sets_unchanged(self):
+        chaos = cn.parse_ini([self.chaos_sets])["CommandSet"]
+        ours = self.ours["CommandSet"]
+        self.assertEqual(set(ours) - set(chaos), {hwp.PLANT_SET.lower(), hwp.PLANT_SET_UPGRADE.lower()})
+        for name, block in chaos.items():
+            if name != hwp.CHAOS_DOZER_SET.lower():
+                self.assertEqual(ours[name]["lines"], block["lines"], name)
 
     def test_plant_sets(self):
         self.assertEqual(_slots(self.ours["CommandSet"][hwp.PLANT_SET.lower()]),
@@ -196,7 +266,7 @@ class ChaosPlantTests(unittest.TestCase):
                          {1: "PRIV_Command_ConstructV4Launcher", 13: "Command_UpgradeEMPMines", 14: "Command_Sell"})
 
     def test_buttons(self):
-        CB = self.ours["CommandButton"]
+        CB = cn.parse_ini([_tail(self.files, hwp.COMMAND_BUTTON_INI, self.chaos_buttons)])["CommandButton"]
         plant = dict(cn._fields(CB[hwp.PLANT_BUTTON.lower()]["lines"]))
         self.assertEqual(plant, {"Command": "DOZER_CONSTRUCT", "UnitSpecificSound": "MoneyWithdraw",
                                  "Object": hwp.PLANT, "TextLabel": hwp.BUTTON_LABEL, "ButtonImage": hwp.PIC_PLANT,
@@ -213,30 +283,40 @@ class ChaosPlantTests(unittest.TestCase):
                              ("PRIVHWP_V4", "SACTomahawk")):
             self.assertEqual(cn._fields(OURS[ours.lower()]["lines"]), cn._fields(MI[theirs.lower()]["lines"]))
 
+    def test_every_set_button_exists_the_retail_way(self):
+        # retail: buttons come from Data\INI\Default\CommandButton.ini + Data\INI\CommandButton.ini only, and a set
+        # naming a missing button stops the game (ControlBar.cpp parseCommandSetDefinition: INI_INVALID_DATA)
+        # The game splits lines into words, so " CommandButton X" (Chaos has some) is a header too: read it that way.
+        default = self.chaos.ini_files.get("data\\ini\\default\\commandbutton.ini")
+        texts = ([bigfile.read_file(*default).decode("latin-1")] if default else []) + [
+            _text(self.files, hwp.COMMAND_BUTTON_INI)]
+        buttons = retail_parse(texts)["CommandButton"]
+        sets = retail_parse([_text(self.files, hwp.COMMAND_SET_INI)])["CommandSet"]
+        self.assertIn(hwp.CHAOS_DOZER_SET.lower(), sets)
+        for name, s in sets.items():
+            for _slot, b in cn._fields(s["lines"]):
+                self.assertIn(b.lower(), buttons, (name, b))
+
     def test_everything_resolves(self):
         M = self.merged
-        objects = [hwp.PLANT, "Tank_ChinaVehicleDozer"]
-        for o in objects:
+        for o in (hwp.PLANT, "Tank_ChinaVehicleDozer"):
             for k, v in cn._fields(M["Object"][o.lower()]["lines"]):
                 if k == "CommandSet":
                     self.assertIn(v.lower(), M["CommandSet"], (o, v))
                 if k in ("ButtonImage", "SelectPortrait"):
                     self.assertIn(v.lower(), M["MappedImage"], (o, v))
         self.assertIn(hwp.REQUIRES.lower(), M["Object"])
-        for s in self.ours["CommandSet"]:
-            for _slot, b in cn._fields(M["CommandSet"][s]["lines"]):
-                self.assertIn(b.lower(), M["CommandButton"], (s, b))
         strings = {**self.chaos.strings, **{k.lower(): v for k, v in self.labels.items()}}
-        for b in self.ours["CommandButton"].values():
-            d = dict(cn._fields(b["lines"]))
+        for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS]:
+            d = dict(cn._fields(M["CommandButton"][b.lower()]["lines"]))
             self.assertIn(d["Object"].lower(), M["Object"])
             self.assertIn(d["ButtonImage"].lower(), M["MappedImage"])
             for f in ("TextLabel", "DescriptLabel"):
-                self.assertIn(d[f].lower(), strings, (b["name"], f))
+                self.assertIn(d[f].lower(), strings, (b, f))
         self.assertIn(cn._first(M["Object"], hwp.PLANT, "DisplayName").lower(), strings)
 
     def test_names_unique(self):
-        ours = {"Object": [hwp.PLANT], "CommandSet": [hwp.DOZER_SET, hwp.PLANT_SET, hwp.PLANT_SET_UPGRADE],
+        ours = {"Object": [hwp.PLANT], "CommandSet": [hwp.PLANT_SET, hwp.PLANT_SET_UPGRADE],
                 "CommandButton": [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS],
                 "MappedImage": [hwp.PIC_PLANT, hwp.PIC_PLANT_PORTRAIT] + [u.picture for u in hwp.UNITS]}
         for kind, names in ours.items():
@@ -249,11 +329,12 @@ class ChaosPlantTests(unittest.TestCase):
             self.assertNotIn(label.lower(), self.chaos.strings)
 
     def test_blocks_closed(self):
-        for path in (hwp.SETS_INI, hwp.BUTTONS_INI, hwp.IMAGES_INI):
-            lines = [cn._strip(line) for line in _text(self.files, path).splitlines()]
+        for text in (_text(self.files, hwp.COMMAND_SET_INI).split(hwp.COMMENT)[1],
+                     _tail(self.files, hwp.COMMAND_BUTTON_INI, self.chaos_buttons), _text(self.files, hwp.IMAGES_INI)):
+            lines = [cn._strip(line) for line in text.splitlines()]
             heads = [line for line in lines if cn._is_header(line)]
             ends = [line for line in lines if line.strip() == "End"]
-            self.assertEqual(len(heads), len(ends), path)
+            self.assertEqual(len(heads), len(ends))
             self.assertTrue(heads)
 
     def test_hotkeys_distinct(self):
@@ -266,14 +347,21 @@ class ChaosPlantTests(unittest.TestCase):
         for s in (hwp.PLANT_SET, hwp.PLANT_SET_UPGRADE):
             got = [k for k in keys(s).values() if k]
             self.assertEqual(len(got), len(set(got)), (s, got))
-        dozer = keys(hwp.DOZER_SET)
-        self.assertEqual(dozer.pop(hwp.PLANT_BUTTON), "h")
-        self.assertNotIn("h", dozer.values())        # Chaos's own repeats there (N, J) are Chaos's
+        dozer = keys(hwp.CHAOS_DOZER_SET)
+        self.assertEqual(dozer.pop(hwp.PLANT_BUTTON), "v")      # the user's pick, 2026-12-08 ("Hea&vy")
+        self.assertNotIn("v", dozer.values())        # Chaos's own repeats there (N, J) are Chaos's
+        # a plain key the game's key map binds fires first (H = jump to the Command Center, CommandMap.ini)
+        plain = {cn._first(M["CommandMap"], m, "Key").lower()[4:] for m in M["CommandMap"]
+                 if (cn._first(M["CommandMap"], m, "Modifiers") or "NONE").upper() == "NONE"
+                 and (cn._first(M["CommandMap"], m, "Key") or "").upper().startswith("KEY_")}
+        self.assertIn("h", plain)
+        ours = {_hotkey(strings[label.lower()]) for label in [hwp.BUTTON_LABEL] + [u.text_label for u in hwp.UNITS]}
+        self.assertFalse(ours & plain, ours & plain)
 
     def test_labels(self):
         self.assertEqual(self.labels, {
             "OBJECT:PRIVHeavyWeaponsPlant": "Heavy Weapons Plant",
-            "CONTROLBAR:PRIVConstructHeavyWeaponsPlant": "&Heavy Weapons Plant",
+            "CONTROLBAR:PRIVConstructHeavyWeaponsPlant": "Hea&vy Weapons Plant",
             "CONTROLBAR:PRIVTooltipHeavyWeaponsPlant": "Builds heavy long-range weapons. \\n \\n Power Required: 1",
             "CONTROLBAR:PRIVTooltipV4Launcher": self.chaos.strings["controlbar:tooltipchinabuildv4"]})
         text = self.chaos.generals_str().decode("latin-1")
@@ -297,12 +385,6 @@ class ChaosPlantTests(unittest.TestCase):
         once = hwp.append_labels(self.chaos.generals_str().decode("latin-1"))
         with self.assertRaises(hwp.PlantMismatch):
             hwp.append_labels(once)
-
-    def test_refuses_slot_taken(self):
-        block = copy.deepcopy(self.chaos.ini["CommandSet"][hwp.CHAOS_DOZER_SET.lower()])
-        block["lines"].append("  12 = Command_Sell")
-        with self.assertRaises(hwp.PlantMismatch):
-            hwp.build_files(_with_ini(self.chaos, "CommandSet", hwp.CHAOS_DOZER_SET, block))
 
     def test_refuses_other_factory_buttons(self):
         block = copy.deepcopy(self.chaos.ini["CommandSet"]["tank_chinawarfactorycommandsetupgrade"])
@@ -332,14 +414,19 @@ class ChaosPlantTests(unittest.TestCase):
         with self.assertRaises(hwp.PlantMismatch):
             hwp.build_files(_with_ini(self.chaos, "Object", v4, None))
 
-    def test_no_shared_path_with_installed_addons(self):
+    def test_shared_paths_with_installed_addons(self):
+        # only CommandButton.ini, only with Cameo Names, whose archive sorts first so its copy (which carries the
+        # plant's buttons too) is the one the game keeps; nobody else ships CommandSet.ini
         ours = {p.lower() for p in self.files}
         archives = [p for p in glob.glob(os.path.join(ADDONS_DIR, "*", "*", "*.gib"))
                     if os.path.basename(os.path.dirname(os.path.dirname(p))) != "Chaos Heavy Weapons Plant"]
         self.assertTrue(archives)
         for p in archives:
             shared = ours & {n.lower() for n, _o, _s in bigfile.read_entries(p)}
-            self.assertFalse(shared, p)
+            if shared:
+                self.assertEqual(shared, {hwp.COMMAND_BUTTON_INI.lower()}, p)
+                self.assertTrue(os.path.basename(p).lower().startswith("!!chaoscameonames"), p)
+                self.assertLess(os.path.basename(p).lower(), "!!chaosheavyweaponsplant.gib")
 
     def test_preview_writes_png(self):
         from PIL import Image
@@ -363,6 +450,26 @@ class ChaosPlantTests(unittest.TestCase):
             for p, data in self.files.items():
                 self.assertEqual(bigfile.read_file(out, p), data)
         self.assertEqual(os.path.basename(build.DEFAULT_OUT), "!!ChaosHeavyWeaponsPlant.gib")
+
+    def test_main_lists_each_file(self):
+        import contextlib
+        import io
+        import sys
+        import build_heavy_weapons_plant as build
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "!!ChaosHeavyWeaponsPlant.gib")
+            argv, sys.argv = sys.argv, ["build_heavy_weapons_plant.py", "--chaos", CHAOS_DIR, "--game", GAME_DIR,
+                                        "--out", out]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as printed:
+                    self.assertEqual(build.main(), 0)
+            finally:
+                sys.argv = argv
+        text = printed.getvalue()
+        for path in self.files:
+            self.assertIn(path, text)
+        self.assertIn("Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's 2 lists", text)
+        self.assertIn("Chaos's CommandButton.ini + the plant's 2 buttons", text)
 
 
 if __name__ == "__main__":

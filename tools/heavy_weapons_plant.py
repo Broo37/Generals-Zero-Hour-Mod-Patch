@@ -2,11 +2,14 @@
 ($2000, 30 s, needs the Industrial Plant, one per player) that builds Chaos's V4 Launcher ($900, 15 s, range 800), so
 he has an answer to the 550-range SCUD Launchers. More units later = one more Unit line in UNITS.
 
-The game refuses a second CommandSet with an existing name (ControlBar.cpp parseCommandSetDefinition: INI_INVALID_DATA,
-no start), so Kwai's dozer is a copy of Chaos's Dozer.ini pointing at our own copy of its button list plus the plant's
-button. Everything else is new names in new files under Data\\INI\\CommandSet, CommandButton, Object and MappedImages,
-which the engine loads next to Chaos's files (INI::loadFileDirectory). The plant's text labels go into Cameo Names'
-and Tooltip Marks' Generals.str (only one Generals.str wins). Design:
+The exe the user runs (GenLauncher's modded.exe, retail 1.04 code) reads button lists and buttons only from the single
+files Data\\INI\\CommandSet.ini and Data\\INI\\CommandButton.ini (EA ControlBar.cpp ControlBar::init; the folder loading
+is TheSuperHackers' engine only; 2026-12-08 final review). So the add-on carries copies of both: Chaos's CommandSet.ini
+with the plant on slot 12 of Kwai's dozer list plus the plant's two lists, and Chaos's CommandButton.ini plus the
+plant's two buttons. Cameo Names ships CommandButton.ini too and sorts first, so every Cameo Names look always carries
+the same two buttons (a set naming a missing button stops the game: INI_INVALID_DATA). The plant object and its
+pictures are new files in folders the exe loads whole (Data\\INI\\Object, MappedImages\\TextureSize_512). The text
+labels go into Cameo Names' and Tooltip Marks' Generals.str (only one Generals.str wins). Design:
 docs/superpowers/specs/2026-12-08-heavy-weapons-plant-design.md
 """
 import collections
@@ -16,15 +19,13 @@ from tools import bigfile
 from tools import cameo_names as cn
 from tools import tooltip_marks
 
-DOZER_INI = "Data\\INI\\Object\\China\\Tank\\Vehicles\\Dozer.ini"
+COMMAND_SET_INI = "Data\\INI\\CommandSet.ini"
+COMMAND_BUTTON_INI = "Data\\INI\\CommandButton.ini"
 WAR_FACTORY_INI = "Data\\INI\\Object\\China\\Tank\\Buildings\\WarFactory.ini"
 PLANT_INI = "Data\\INI\\Object\\PRIVHeavyWeaponsPlant.ini"
-SETS_INI = "Data\\INI\\CommandSet\\PRIVHeavyWeaponsPlant.ini"
-BUTTONS_INI = "Data\\INI\\CommandButton\\PRIVHeavyWeaponsPlant.ini"
 IMAGES_INI = "Data\\INI\\MappedImages\\TextureSize_512\\PRIVHeavyWeaponsPlant.ini"
 
 CHAOS_DOZER_SET = "Tank_ChinaDozerCommandSet"
-DOZER_SET = "PRIV_Tank_ChinaDozerCommandSet"
 CHAOS_FACTORY = "Tank_ChinaWarFactory"
 PLANT = "PRIV_Tank_ChinaHeavyWeaponsPlant"
 PLANT_SET = "PRIV_Tank_HeavyWeaponsPlantCommandSet"
@@ -34,7 +35,8 @@ PIC_PLANT = "PRIVHWP_Plant"
 PIC_PLANT_PORTRAIT = "PRIVHWP_Plant_L"
 
 NAME_LABEL, NAME_TEXT = "OBJECT:PRIVHeavyWeaponsPlant", "Heavy Weapons Plant"
-BUTTON_LABEL, BUTTON_TEXT = "CONTROLBAR:PRIVConstructHeavyWeaponsPlant", "&Heavy Weapons Plant"
+# hotkey V (the user's pick, 2026-12-08): H is the game's "jump to Command Center" key (Chaos's CommandMap.ini)
+BUTTON_LABEL, BUTTON_TEXT = "CONTROLBAR:PRIVConstructHeavyWeaponsPlant", "Hea&vy Weapons Plant"
 TIP_LABEL = "CONTROLBAR:PRIVTooltipHeavyWeaponsPlant"
 TIP_TEXT = "Builds heavy long-range weapons. \\n \\n Power Required: 1"   # \n as the 2 characters, Chaos's format
 
@@ -84,12 +86,39 @@ def _swap(lines, field, old, new, count=1):
         lines[i] = m.group(1) + new + lines[i][m.end():]
 
 
-def dozer_ini(text):
-    """Chaos's Dozer.ini text with both `CommandSet = Tank_ChinaDozerCommandSet` values (the dozer's own and the
-    "back from base defenses" CommandSetUpgrade's) pointing at DOZER_SET; every other byte unchanged."""
+_SLOT = re.compile(r"^(\s*)(\d+)(\s*=\s*)\S+")
+
+
+def dozer_slot(text):
+    """Chaos's CommandSet.ini text with `12 = PRIV_Command_ConstructHeavyWeaponsPlant` added to Kwai's dozer list
+    (before its first higher slot, else before its End, spaced like its neighbour); every other byte unchanged.
+    PlantMismatch unless that list is there once and slot 12 is empty."""
     lines = text.splitlines(keepends=True)
-    _swap(lines, "CommandSet", CHAOS_DOZER_SET, DOZER_SET, count=2)
+    heads = [i for i, line in enumerate(lines)
+             if _code(line).split() == ["CommandSet", CHAOS_DOZER_SET]]
+    if len(heads) != 1:
+        raise PlantMismatch(f"CommandSet {CHAOS_DOZER_SET}: found {len(heads)} time(s), expected 1")
+    end = next((j for j in range(heads[0] + 1, len(lines)) if _code(lines[j]).strip().lower() == "end"), None)
+    if end is None:
+        raise PlantMismatch(f"CommandSet {CHAOS_DOZER_SET} has no End")
+    slots = {j: _SLOT.match(_code(lines[j])) for j in range(heads[0] + 1, end)}
+    slots = {j: m for j, m in slots.items() if m}
+    if any(int(m.group(2)) == DOZER_SLOT for m in slots.values()):
+        raise PlantMismatch(f"{CHAOS_DOZER_SET} slot {DOZER_SLOT} is taken")
+    at = next((j for j, m in slots.items() if int(m.group(2)) > DOZER_SLOT), end)
+    near = slots.get(at) or (slots[max(slots)] if slots else None)
+    pad, sep = (near.group(1), near.group(3)) if near else ("  ", " = ")
+    width = len(near.group(2)) if near else 0
+    eol = lines[at][len(lines[at].rstrip("\r\n")):] or EOL
+    lines.insert(at, f"{pad}{str(DOZER_SLOT).rjust(width)}{sep}{PLANT_BUTTON}{eol}")
     return "".join(lines)
+
+
+def append_blocks(text, blocks):
+    """A Chaos INI text with our blocks after it: a line end first when it ends without one, then a blank line."""
+    if not text.endswith("\n"):
+        text += EOL
+    return text + EOL + blocks
 
 
 _HEADER = re.compile(r"^(Object)(\s+)(\S+)(\s*)$")
@@ -145,13 +174,9 @@ def _file(blocks):
     return EOL.join(out)
 
 
-def command_sets(chaos):
-    """The dozer's button list (Chaos's + the plant on slot 12) and the plant's two lists (units + Mines + Sell)."""
-    dozer = _slots(chaos, CHAOS_DOZER_SET)
-    if DOZER_SLOT in dozer:
-        raise PlantMismatch(f"{CHAOS_DOZER_SET} slot {DOZER_SLOT} is taken by {dozer[DOZER_SLOT]}")
-    dozer[DOZER_SLOT] = PLANT_BUTTON
-    blocks = [("CommandSet", DOZER_SET, sorted(dozer.items()))]
+def plant_sets(chaos):
+    """Our comment and the plant's two button lists (units + the War Factory's Mines and Sell)."""
+    blocks = []
     units = {u.slot: u.button for u in UNITS}
     if len(units) != len(UNITS) or not all(1 <= s <= 12 for s in units):
         raise PlantMismatch(f"unit slots must be distinct and 1-12: {[u.slot for u in UNITS]}")
@@ -162,6 +187,11 @@ def command_sets(chaos):
                                 f"{ {s: theirs.get(s) for s in kept} }")
         blocks.append(("CommandSet", ours, sorted({**units, **kept}.items())))
     return _file(blocks)
+
+
+def command_set_ini(chaos):
+    """Chaos's CommandSet.ini with the plant on slot 12 of Kwai's dozer list, then the plant's two lists."""
+    return append_blocks(dozer_slot(_raw(chaos, COMMAND_SET_INI)), plant_sets(chaos))
 
 
 def command_buttons(chaos):
@@ -180,6 +210,11 @@ def command_buttons(chaos):
             ("TextLabel", u.text_label), ("ButtonImage", u.picture), ("ButtonBorderType", "BUILD"),
             ("DescriptLabel", u.tip_label)]))
     return _file(blocks)
+
+
+def command_button_ini(chaos):
+    """Chaos's CommandButton.ini, then the plant's two buttons (the game's copy while no Cameo Names look is on)."""
+    return append_blocks(_raw(chaos, COMMAND_BUTTON_INI), command_buttons(chaos))
 
 
 def _pictures():
@@ -214,12 +249,12 @@ def append_labels(text):
 
 
 def _check_names(chaos):
-    ours = {"Object": [PLANT], "CommandSet": [DOZER_SET, PLANT_SET, PLANT_SET_UPGRADE],
+    ours = {"Object": [PLANT], "CommandSet": [PLANT_SET, PLANT_SET_UPGRADE],
             "CommandButton": [PLANT_BUTTON] + [u.button for u in UNITS],
             "MappedImage": [p for p, _theirs in _pictures()]}
     taken = [f"{kind} {n}" for kind, names in ours.items() for n in names if n.lower() in chaos.ini[kind]]
     taken += [label for label in labels(chaos.strings) if label.lower() in chaos.strings]
-    taken += [p for p in (PLANT_INI, SETS_INI, BUTTONS_INI, IMAGES_INI) if p.lower() in chaos.ini_files]
+    taken += [p for p in (PLANT_INI, IMAGES_INI) if p.lower() in chaos.ini_files]
     if taken:
         raise PlantMismatch(f"already in Chaos or Zero Hour: {taken}")
     for obj in [REQUIRES] + [u.object for u in UNITS]:
@@ -236,12 +271,12 @@ def _raw(chaos, path):
 
 
 def build_files(chaos):
-    """{archive path: bytes}: the dozer copy, the plant object, button lists, buttons and pictures (Latin-1)."""
+    """{archive path: bytes}: the button lists and buttons (Chaos's files + ours), the plant object and its pictures
+    (Latin-1)."""
     _check_names(chaos)
-    texts = {DOZER_INI: dozer_ini(_raw(chaos, DOZER_INI)),
+    texts = {COMMAND_SET_INI: command_set_ini(chaos),
+             COMMAND_BUTTON_INI: command_button_ini(chaos),
              PLANT_INI: COMMENT + EOL + plant_object(_raw(chaos, WAR_FACTORY_INI)),
-             SETS_INI: command_sets(chaos),
-             BUTTONS_INI: command_buttons(chaos),
              IMAGES_INI: mapped_images(chaos)}
     return {p: t.encode("latin-1") for p, t in texts.items()}
 

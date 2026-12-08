@@ -317,7 +317,8 @@ the 2x2 block place, "Badge only" and Tactical icons. Design:
   `Generals.str` carries its tooltip font's icons (see "Tactical tooltip font").
 - `Data\INI\MappedImages\TextureSize_512\CCN_CameoNames.ini`: one `CCN_...` picture entry per button picture.
 - `Data\INI\CommandButton.ini`: Chaos's file, the listed buttons pointed at the `CCN_...` pictures and the build
-  buttons' tooltips at their `CCN_TIP:...` texts.
+  buttons' tooltips at their `CCN_TIP:...` texts; since 2026-12-08 followed by the Chaos Heavy Weapons Plant's 2
+  buttons (named and numbered the same way), because the game reads only this one file.
 - `Data\Generals.str`: Chaos's text with Tooltip Marks' marks, plus one `CCN_TIP:<button>` text per build button
   (its Chaos text and a numbers line), see "Numbers in build tooltips".
 - `Data\INI\MappedImages\HandCreated\zz_CCN_Redraw.ini`: 915 of Chaos's own picture names (unit portraits, unit
@@ -409,11 +410,14 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 ## Results
 
 - 2026-12-08, Heavy Weapons Plant (`docs/heavy-weapons-plant-install.md`): every look now always carries that
-  add-on's 4 text labels and names its 2 buttons. The reader layers the plant's INI files over Chaos
-  (`Chaos.add_overlay`); its own buttons are not in Chaos's CommandButton.ini, so their pictures are redefined under
-  their own names in `zz_CCN_Redraw.ini` (`PRIVHWP_Plant`, `PRIVHWP_Plant_L`, `PRIVHWP_V4`) and their tooltips
-  (numbers included) go into their own labels. CommandButton.ini and CCN_CameoNames.ini are byte-equal with and
-  without the plant; 1,781 buttons (2 more), 917 redraws (2 more, 561 new cells). Not installed yet.
+  add-on's 4 text labels and its 2 buttons. The reader layers the plant's INI files over Chaos
+  (`Chaos.add_overlay`). Final review fix: the user's exe reads one CommandButton.ini only, and ours wins, so ours is
+  now built from the plant's copy (Chaos's file + the plant's 2 buttons at the end): the 2 buttons get `CCN_` pictures
+  (`CCN_PRIVHWP_Plant`, `CCN_PRIVHWP_V4`) and `CCN_TIP` tooltips like Chaos's own. Chaos's part of CommandButton.ini
+  is byte-equal with and without the plant. 1,781 buttons (2 more), 1,434 `CCN_TIP` texts (2 more), 917 redraws (2
+  more: the plant's picture and portrait, 561 new cells). **Install it only together with the plant's rebuilt
+  archive, and never run the plant with an older Cameo Names**: the plant's button lists name 2 buttons an older
+  CommandButton.ini lacks, and the game would not start. Not installed yet.
 - 2026-12-06, stealth badge + Seats / Garrison / Max: "what other recommended idea for cameo again bro?" -> picked
   "Stealth badges" and "Seats and limits", "C: 2x2 block", "Badge only", "Add icons". Built in the worktree
   `.claude\worktrees\cameo-stealth-seats` (its own `dist\`), not installed yet: 1,779 buttons on 1,151 pictures (was
