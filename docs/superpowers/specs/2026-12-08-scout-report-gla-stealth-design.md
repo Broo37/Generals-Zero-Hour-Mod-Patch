@@ -152,3 +152,9 @@ read it when a rule matters):
   GLA08 paradrop (Script 971: anything of yours in F3-G5 while the Limo is in A3-C7, fixed drop spot A4); GLA07
   (`NoLose` turns the lose check off about one second after the win); GLA03 backup win (terminal destroyed OR its
   garrison team wiped out). 808 tests OK.
+- Claim audit (user: "use claude-ds too as worker"): three claude-ds workers (opus, high) checked every sentence
+  before `## Evidence` of the 12 notes (`audit-brief.md`, logs `audit_glaNN.md` in the worker folder): GLA01 3,
+  GLA02 4, GLA03 4, GLA04 8, GLA05 10, GLA06 7, GLA07 3, GLA08 6, GLA09 14, GLA10 5, GLA11 5, GLA12 9 sentences.
+  Spot-checked against the dumps, the map file and the engine source; GLA11's Hummahawk range edit reverted (500).
+  `scout_hard.reach`: called subroutines and team callbacks need the subroutine's own switch on (engine
+  `executeScript`); no report output changed.

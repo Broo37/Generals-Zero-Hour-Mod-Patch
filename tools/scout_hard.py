@@ -296,11 +296,13 @@ def _switches(mission):
 def reach(s, mission):
     """(Easy, Normal, Hard): the difficulties a script can run on: its own difficulties, where something starts it.
     What starts a script: being switched on at the start (or by a script that runs; the same for a switched-off
-    group); for a subroutine, a script that calls it; a script that runs it as a sequential script; a team callback
-    (teamOnCreateScript, teamOnDestroyedScript, ...: wherever that team can exist: placed on the map = every
-    difficulty, else where a script that creates, builds, recruits or merges into it runs, or where its AI production
-    check runs); being a team's AI production check (the game checks it whatever its switch). Worked out for the
-    whole map at once and cached."""
+    group); for a subroutine, a script that calls it or a team callback (teamOnCreateScript, teamOnDestroyedScript,
+    ...: wherever that team can exist: placed on the map = every difficulty, else where a script that creates,
+    builds, recruits or merges into it runs, or where its AI production check runs), only while the subroutine's own
+    switch is on (switched off, it also needs a script that switches it on: the engine's executeScript skips a script
+    that is off, and a callback naming a script that is not a subroutine does nothing); a script that runs it as a
+    sequential script; being a team's AI production check (the game checks it whatever its switch). Worked out for
+    the whole map at once and cached."""
     table = getattr(mission, "_reach", None)
     if table is None:
         named = _switches(mission)
@@ -341,15 +343,19 @@ def reach(s, mission):
         while changed:
             changed = False
             for t in mission.scripts:
+                own_switch = every if t.active else runs(named["enable"].get(t.name, ()))
                 if t.subroutine:
-                    switch = runs(named["call"].get(t.name, ()))
+                    # a call or a team callback (ScriptEngine::callSubroutine / runScript) goes through
+                    # executeScript, which skips a script whose own switch is off; neither runs a non-subroutine
+                    called = union(runs(named["call"].get(t.name, ())),
+                                   *[team_reach(tm) for tm in callbacks.get(t.name, ())])
+                    switch = tuple(a and b for a, b in zip(called, own_switch))
                 else:
-                    switch = every if t.active else runs(named["enable"].get(t.name, ()))
+                    switch = own_switch
                     if t.group and not getattr(t, "group_active", 1):
                         group = runs(named["enable"].get(t.group, ()))
                         switch = tuple(a and b for a, b in zip(switch, group))
                 start = union(switch, runs(named["seq"].get(t.name, ())),
-                              *[team_reach(tm) for tm in callbacks.get(t.name, ())],
                               every if t.name in production else none)
                 new = tuple(a and b for a, b in zip(own(t), start))
                 if new != table[id(t)]:

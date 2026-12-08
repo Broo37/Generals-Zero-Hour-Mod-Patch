@@ -689,11 +689,22 @@ class WhyItsHard(unittest.TestCase):
     def test_a_switched_off_script_runs_when_another_switches_it_on_or_calls_it(self):
         from tools import scout_hard as sh
         on = script("starter", do=[("ENABLE_SCRIPT", "later"), ("CALL_SUBROUTINE", "called")])
-        later, called = script("later", active=0), script("called", active=0, sub=1)
+        later, called = script("later", active=0), script("called", sub=1)
         never, lonely_sub = script("never", active=0), script("lonely", sub=1)
         m = ArtMission(scripts=[on, later, called, never, lonely_sub])
         self.assertEqual([sh.ever_runs(s, m) for s in (on, later, called, never, lonely_sub)],
                          [True, True, True, False, False])
+
+    def test_a_called_subroutine_runs_only_while_its_own_switch_is_on(self):
+        # ScriptEngine::callSubroutine -> executeScript, which returns at once for a script that is not active
+        # (GLA03's switched-off "Comanche Warning" is called by "Comanches to Hunt" and never shows)
+        from tools import scout_hard as sh
+        caller = script("caller", do=[("CALL_SUBROUTINE", "off sub"), ("CALL_SUBROUTINE", "woken sub")])
+        waker = script("waker", do=[("ENABLE_SCRIPT", "woken sub")], diff=(0, 1, 1))
+        off_sub, woken_sub = script("off sub", active=0, sub=1), script("woken sub", active=0, sub=1)
+        m = ArtMission(scripts=[caller, waker, off_sub, woken_sub])
+        self.assertEqual([sh.reach(s, m) for s in (off_sub, woken_sub)],
+                         [(False, False, False), (False, True, True)])
 
     def test_sciences_and_upgrades_get_readable_names_without_chaos(self):
         from tools import scout_hard as sh
@@ -951,6 +962,20 @@ class WhyItsHard(unittest.TestCase):
                           (False, False, True)])
         self.assertIn("sends every unit of GLA to hunt you (every difficulty, once each time another script switches "
                       "it on; script GLAStrong_Basic IQ)", sh.revenge_lines(m, sh.Names(None), (0, 0))[0])
+
+    def test_a_team_callback_runs_only_a_subroutine_whose_switch_is_on(self):
+        # Team.cpp -> ScriptEngine::runScript: only a subroutine, and executeScript skips it while it is off
+        from tools import scout_hard as sh
+        teams = [Team("placed", "GLA", [("GLATankScorpion", 1)],
+                      callbacks=(("teamOnDestroyedScript", "off sub"), ("teamOnCreateScript", "plain off"),
+                                 ("teamOnIdleScript", "woken sub")))]
+        m = ArtMission(things=[thing("GLATankScorpion", 500, 500, team="placed")], teams=teams, scripts=[
+            script("off sub", active=0, sub=1),
+            script("plain off", active=0),
+            script("woken sub", active=0, sub=1),
+            script("waker", do=[("ENABLE_SCRIPT", "woken sub")], diff=(1, 0, 0))])
+        self.assertEqual([sh.reach(s, m) for s in m.scripts[:3]],
+                         [(False, False, False), (False, False, False), (True, False, False)])
 
     def test_money_taken_reads_as_a_loss(self):
         from tools import scout_hard as sh

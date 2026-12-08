@@ -234,3 +234,10 @@ How some things are read here (checked against the game's code):
   GLA08's Limo paradrop lands at the fixed spot A4 and any unit in F3-G5 sets it off; GLA07's lose check stays on
   about one second after the win; GLA03's backup win also takes killing the terminal's guards. A test checks every
   `group N at XN` a note names. 105 scout tests, full suite 808 OK. Not checked in a real match yet.
+- 2026-12-08 (claim audit): on the user's ask, three claude-ds workers checked every sentence of the 12 GLA notes
+  against the dumps (78 sentences changed; Claude spot-checked them, read RocketTeam1's placement from the map and
+  reverted one wrong edit: Chaos's Hummahawk fires the Tomavee missile, which GLA11's map.ini leaves at 500). Found
+  on the way: a called subroutine, or a team callback, runs only while the subroutine's own switch is on, and a
+  callback naming a script that is not a subroutine does nothing (`ScriptEngine::executeScript` / `runScript`);
+  `scout_hard.reach` now does the same (two tests; no report changes). Scripted hunts with a command button need
+  the button in the unit's own command set too (GLA09's bike riders use a Ranger capture button). 107 scout tests.
