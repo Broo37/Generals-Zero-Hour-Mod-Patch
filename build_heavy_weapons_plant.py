@@ -32,12 +32,47 @@ def build(chaos_dir, game_dir, out_path):
     return files
 
 
+LOOKS = ("modern", "classic", "tactical")
+SCALE = 2                     # the preview shows each 120 x 96 cell twice as big
+
+
+def preview(chaos_dir, game_dir, png_path):
+    """A PNG of the plant's own buttons (dozer's Heavy Weapons Plant, the plant's units) as Cameo Names paints them:
+    one row per look, one column per button."""
+    from PIL import Image, ImageDraw, ImageFont
+    chaos = cn.Chaos(chaos_dir, game_dir)
+    chaos.add_overlay(*hwp.overlay(chaos))
+    by_button = {e.button: e for e in cn.collect(chaos)[0]}
+    own = [by_button[b] for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS]]
+    w, h = cn.CELL[0] * SCALE, cn.CELL[1] * SCALE
+    left, top, gap = 110, 34, 12
+    img = Image.new("RGB", (left + len(own) * (w + gap) + gap, top + len(LOOKS) * (h + gap) + gap), (24, 24, 24))
+    draw = ImageDraw.Draw(img)
+    font = ImageFont.truetype(cn.FONT, 18)
+    for col, e in enumerate(own):
+        draw.text((left + col * (w + gap), 8), e.button.replace("PRIV_Command_Construct", ""), font=font,
+                  fill=(220, 220, 220))
+    for row, look in enumerate(LOOKS):
+        y = top + row * (h + gap)
+        draw.text((gap, y + h // 2 - 10), look.capitalize(), font=font, fill=(220, 220, 220))
+        for col, e in enumerate(own):
+            cell = cn.PAINTERS[look](chaos.picture(e.md), e.name, e.kind, e.hit, e.stealth)
+            img.paste(cell.resize((w, h), Image.NEAREST), (left + col * (w + gap), y))
+    os.makedirs(os.path.dirname(os.path.abspath(png_path)), exist_ok=True)
+    img.save(png_path)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--chaos", default=CHAOS_DIR)
     ap.add_argument("--game", default=GAME_DIR)
     ap.add_argument("--out", default=DEFAULT_OUT)
+    ap.add_argument("--preview", help="write only this PNG of the plant's buttons in the 3 Cameo Names looks")
     args = ap.parse_args()
+    if args.preview:
+        preview(args.chaos, args.game, args.preview)
+        print(f"Wrote {args.preview}")
+        return 0
     for path, data in build(args.chaos, args.game, args.out).items():
         source = {hwp.DOZER_INI: "copy of Chaos's, CommandSet renamed",
                   hwp.PLANT_INI: "from Chaos's " + hwp.WAR_FACTORY_INI}.get(path, "new")

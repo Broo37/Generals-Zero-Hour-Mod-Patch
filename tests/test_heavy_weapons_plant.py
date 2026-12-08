@@ -341,6 +341,18 @@ class ChaosPlantTests(unittest.TestCase):
             shared = ours & {n.lower() for n, _o, _s in bigfile.read_entries(p)}
             self.assertFalse(shared, p)
 
+    def test_preview_writes_png(self):
+        from PIL import Image
+        import build_heavy_weapons_plant as build
+        with tempfile.TemporaryDirectory() as tmp:
+            png = os.path.join(tmp, "p.png")
+            build.preview(CHAOS_DIR, GAME_DIR, png)
+            with Image.open(png) as img:
+                w, h = img.size
+                self.assertEqual(img.format, "PNG")
+        self.assertGreaterEqual(w, 2 * cn.CELL[0])                  # one column per own button
+        self.assertGreaterEqual(h, 3 * cn.CELL[1])                  # one row per look
+
     def test_archive(self):
         import build_heavy_weapons_plant as build
         with tempfile.TemporaryDirectory() as tmp:
