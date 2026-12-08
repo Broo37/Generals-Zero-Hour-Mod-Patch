@@ -68,6 +68,10 @@ this file (Cameo Names, Private Tweaks, Range Rings and Ctrl Bar Pro do not).
 
 ## Results
 
+- 2026-12-08: Generals.str now always ends with the Chaos Heavy Weapons Plant add-on's 4 text labels
+  (`docs/heavy-weapons-plant-install.md`; the V4 tooltip copied from Chaos's, marks included); every other entry is
+  unchanged. Rebuild and reinstall it together with that add-on. Final review fix: the dozer button's label is
+  "Hea&vy Weapons Plant" (hotkey V; H is Chaos's jump-to-Command-Center key). Not installed yet.
 - 2026-11-28: the user reported the tooltip marks "working" in game (RPD-fix build, with the Classic Cameo Names
   look). Checks were not reported one by one; check 6 (online with a player who lacks the add-on) can only be seen
   in an online game.

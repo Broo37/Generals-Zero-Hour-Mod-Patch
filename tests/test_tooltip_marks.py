@@ -157,10 +157,23 @@ class BuildTests(unittest.TestCase):
 
     def test_text_file_is_chaos_marked(self):
         orig = bigfile.read_file(CHAOS_INI_GIB, "Data\\Generals.str")
-        self.assertEqual(bigfile.read_file(self.out, "Data\\Generals.str"),
-                         tm.mark(orig.decode("latin-1")).encode("latin-1"))
+        marked = tm.mark(orig.decode("latin-1"))
+        out = bigfile.read_file(self.out, "Data\\Generals.str").decode("latin-1")
+        self.assertTrue(out.startswith(marked))                  # then the Heavy Weapons Plant's labels (2026-12-08)
         self.assertEqual(self.counts, {"Strong": 391, "Weak": 366})
         self.assertEqual(os.path.basename(self.source), "!Shw_ini.gib")
+
+    def test_plant_labels_appended(self):                   # Heavy Weapons Plant (2026-12-08): always in
+        from tools import cameo_names as cn
+        from tools import heavy_weapons_plant as hwp
+        marked = tm.mark(bigfile.read_file(CHAOS_INI_GIB, "Data\\Generals.str").decode("latin-1"))
+        before = cn.str_entries(marked)
+        after = cn.str_entries(bigfile.read_file(self.out, "Data\\Generals.str").decode("latin-1"))
+        labels = {k.lower(): v for k, v in hwp.labels(before).items()}
+        self.assertEqual(len(labels), 4)
+        self.assertEqual({k: v for k, v in after.items() if k not in before}, labels)
+        self.assertEqual({k: after[k] for k in before}, before)
+        self.assertIn("+ STRONG vs. Structures", after["controlbar:privtooltipv4launcher"])
 
     def test_output_name_loads_before_chaos(self):
         name = os.path.basename(self.btm.DEFAULT_OUT)

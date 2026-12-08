@@ -565,7 +565,32 @@ class Chaos:
         dirs = (chaos_dir, game_dir) + ((generals,) if os.path.isdir(generals) else ())
         self._dirs, self._arch, self._sheets = dirs, None, {}
 
+    # an add-on's own INI files and text labels layered over the reader (add_overlay; the Heavy Weapons Plant,
+    # 2026-12-08). The exe reads one CommandButton.ini, so an overlay that ships one (Chaos's + its buttons) is the
+    # file build_files patches, and its buttons get our pictures and tooltips like Chaos's own
+    overlay_strings = {}
+    overlay_files = {}
+    COMMAND_BUTTON_INI = "data\\ini\\commandbutton.ini"
+
+    def add_overlay(self, files, strings):
+        """Layer an add-on over the reader: its INI files ({archive path: bytes}) replace Chaos's file of the same path
+        or come in as new ones, and all INI is parsed again in the same path order; its {label: text} join the
+        strings. ini_files stays Chaos's (GameData reads). Sets overlay_strings (as given) and overlay_files ({lower-case
+        path: bytes}) and drops the cached built / starting objects."""
+        self.overlay_files = {p.lower(): data for p, data in files.items()}
+        texts = dict(self.ini_files)                # path -> (archive, name) to read, or our text
+        texts.update({p: data.decode("latin-1") for p, data in self.overlay_files.items() if p.endswith(".ini")})
+        self.ini = parse_ini(t if isinstance(t, str) else bigfile.read_file(*t).decode("latin-1")
+                             for t in (texts[k] for k in sorted(texts)))
+        self.strings = {**self.strings, **{k.lower(): v for k, v in strings.items()}}
+        self.overlay_strings = dict(strings)
+        for cache in ("_ccn_built", "_ccn_starting"):
+            self.__dict__.pop(cache, None)
+
     def command_button_ini(self):
+        """The CommandButton.ini the game would read: an overlay's copy, else Chaos's."""
+        if self.COMMAND_BUTTON_INI in self.overlay_files:
+            return self.overlay_files[self.COMMAND_BUTTON_INI]
         return bigfile.read_file(self.chaos_ini, "Data\\INI\\CommandButton.ini")
 
     GAME_DATA = ("data\\ini\\gamedata.ini", "data\\ini\\default\\gamedata.ini")   # the game reads both; first wins
@@ -593,21 +618,25 @@ class Chaos:
     def picture(self, md, alpha=False):
         """The button picture cut from its sheet (sheet size may differ from the INI's TextureWidth/Height), RGB, or
         RGBA with the sheet's transparency when `alpha`. Sheets are looked for in Art\\Textures, then in Zero Hour's
-        Data\\English\\Art\\Textures (where its 388 px faction crests are), archive by archive."""
+        Data\\English\\Art\\Textures (where its 388 px faction crests are): an overlay's own files first (add_overlay;
+        its archive sorts before Chaos's), then archive by archive."""
         key = md["Texture"].lower()
         if key not in self._sheets:
-            if self._arch is None:
-                self._arch = _archives(self._dirs)
             stem = os.path.splitext(key)[0]
             names = [folder + stem + ext for folder in ("art\\textures\\", "data\\english\\art\\textures\\")
                      for ext in (".tga", ".dds")]
-            for p, ents in self._arch:
-                hit = next((ents[n] for n in names if n in ents), None)
-                if hit:
-                    self._sheets[key] = Image.open(io.BytesIO(bigfile.read_file(p, hit))).convert("RGBA")
-                    break
-            else:
-                raise KeyError(f"picture sheet {md['Texture']} not found in Chaos or game archives")
+            data = next((self.overlay_files[n] for n in names if n in self.overlay_files), None)
+            if data is None:
+                if self._arch is None:
+                    self._arch = _archives(self._dirs)
+                for p, ents in self._arch:
+                    hit = next((ents[n] for n in names if n in ents), None)
+                    if hit:
+                        data = bigfile.read_file(p, hit)
+                        break
+                else:
+                    raise KeyError(f"picture sheet {md['Texture']} not found in Chaos or game archives")
+            self._sheets[key] = Image.open(io.BytesIO(data)).convert("RGBA")
         img = self._sheets[key]
         if "Coords" in md:              # no Coords: the game draws the whole texture
             c = {k: int(v) for k, v in re.findall(r"(\w+):\s*(-?\d+)", md["Coords"])}
@@ -2032,6 +2061,8 @@ def build_files(chaos, style="modern"):
     str_files, _counts = tooltip_marks.build_files(chaos.generals_str(),
                                                    inline_ok=getattr(chaos, "INLINE_STRONG_WEAK_OK", False))
     marked = str_files[tooltip_marks.STR_NAME].decode("latin-1")
+    if chaos.overlay_strings:          # an overlay's own labels (add_overlay), before Tactical's icon step checks the text
+        marked = append_tips(marked, chaos.overlay_strings)
     iconize = None
     if style == "tactical":   # its own tooltip font draws icons on 11 Latin-1 characters (2026-12-03 tip font design)
         tip_font.check_unused(marked)

@@ -1,0 +1,514 @@
+import copy
+import difflib
+import glob
+import io
+import os
+import re
+import tempfile
+import unittest
+
+from tests.paths import CHAOS_INI_GIB, GAME_DIR, HAVE_CHAOS_INI
+from tools import bigfile
+from tools import cameo_names as cn
+from tools import heavy_weapons_plant as hwp
+
+CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
+ADDONS_DIR = os.path.join(GAME_DIR, "GLM", "Shockwave Chaos Mod", "Addons")
+MODDED_EXE = os.path.join(GAME_DIR, "modded.exe")      # the exe GenLauncher starts (ModdedExe: true): retail 1.04 code
+
+SETS = ("CommandSet Tank_ChinaBarracksCommandSet\r\n"
+        "  1  = Tank_Command_ConstructChinaInfantryRedguard\r\n"
+        "End\r\n"
+        "\r\n"
+        "CommandSet Tank_ChinaDozerCommandSet\r\n"
+        "  1  = Tank_Command_ConstructChinaPowerPlant\r\n"
+        " 11  = Spec_Command_ConstructChinaRadarJammingHeadquarters ; jammer\r\n"
+        " 13  = Command_ChinaSwitchToBaseDefenses\r\n"
+        " 17  = Tank_Command_ConstructChinaSpeakerTower\r\n"
+        "END\r\n"
+        "\r\n"
+        "CommandSet Tank_ChinaDozerBaseDefenseCommandSet\r\n"
+        "  1  = Tank_Command_ConstructChinaBunker\r\n"
+        "End")                                   # Chaos's files may end without a line end
+
+FACTORY = ("Object Tank_ChinaWarFactory\r\n"
+           "  SelectPortrait         = SNWarFact_L\r\n"
+           "  ButtonImage            = SNWarFact\r\n"
+           "  DisplayName      = OBJECT:WarFactory\r\n"
+           "  Prerequisites\r\n"
+           "    Object = Tank_ChinaSupplyCenter\r\n"
+           "  End\r\n"
+           "  BuildCost        = 2000\r\n"
+           "  BuildTime        = 15.0           ; in seconds\r\n"
+           "  CommandSet       = Tank_ChinaWarFactoryCommandSet\r\n"
+           "  Behavior = CommandSetUpgrade ModuleTag_25\r\n"
+           "    CommandSet = Tank_ChinaWarFactoryCommandSetUpgrade\r\n"
+           "    TriggeredBy = Upgrade_ChinaMines\r\n"
+           "  End\r\n"
+           "End\r\n")
+
+# (field shown in the error, the line as in FACTORY) for the 9 values plant_object expects
+PLANT_LINES = (("Object", "Object Tank_ChinaWarFactory\r\n"),
+               ("DisplayName", "  DisplayName      = OBJECT:WarFactory\r\n"),
+               ("BuildCost", "  BuildCost        = 2000\r\n"),
+               ("BuildTime", "  BuildTime        = 15.0           ; in seconds\r\n"),
+               ("Object", "    Object = Tank_ChinaSupplyCenter\r\n"),
+               ("CommandSet", "  CommandSet       = Tank_ChinaWarFactoryCommandSet\r\n"),
+               ("CommandSet", "    CommandSet = Tank_ChinaWarFactoryCommandSetUpgrade\r\n"),
+               ("SelectPortrait", "  SelectPortrait         = SNWarFact_L\r\n"),
+               ("ButtonImage", "  ButtonImage            = SNWarFact\r\n"))
+
+
+class TextChangeTests(unittest.TestCase):
+    def test_dozer_slot_inserted_before_13(self):
+        got = hwp.dozer_slot(SETS)
+        self.assertEqual(got, SETS.replace(" 13  = Command_ChinaSwitchToBaseDefenses\r\n",
+                                           " 12  = PRIV_Command_ConstructHeavyWeaponsPlant\r\n"
+                                           " 13  = Command_ChinaSwitchToBaseDefenses\r\n"))
+
+    def test_dozer_slot_before_end_when_no_higher_slot(self):
+        text = SETS.replace(" 13  = Command_ChinaSwitchToBaseDefenses\r\n", "").replace(
+            " 17  = Tank_Command_ConstructChinaSpeakerTower\r\n", "")
+        got = hwp.dozer_slot(text)
+        self.assertIn(" 11  = Spec_Command_ConstructChinaRadarJammingHeadquarters ; jammer\r\n"
+                      " 12  = PRIV_Command_ConstructHeavyWeaponsPlant\r\nEND\r\n", got)
+        self.assertEqual(len(got.splitlines()), len(text.splitlines()) + 1)
+
+    def test_dozer_slot_refuses(self):
+        taken = SETS.replace(" 13  =", " 12  = Command_Sell\r\n 13  =")
+        doubled = SETS + "\r\n\r\nCommandSet Tank_ChinaDozerCommandSet\r\n  1 = X\r\nEnd\r\n"
+        missing = SETS.replace("CommandSet Tank_ChinaDozerCommandSet", "CommandSet Tank_ChinaOtherCommandSet")
+        for text in (taken, doubled, missing):
+            with self.assertRaises(hwp.PlantMismatch):
+                hwp.dozer_slot(text)
+
+    def test_append_blocks_adds_a_line_end_first(self):
+        got = hwp.append_blocks(SETS, "; ours\r\n\r\nCommandSet X\r\n  1 = Y\r\nEnd\r\n")
+        self.assertEqual(got, SETS + "\r\n\r\n; ours\r\n\r\nCommandSet X\r\n  1 = Y\r\nEnd\r\n")
+        self.assertEqual(hwp.append_blocks(SETS + "\r\n", "Z\r\n"), SETS + "\r\n\r\nZ\r\n")
+
+    def test_plant_fields(self):
+        got = hwp.plant_object(FACTORY)
+        lines = got.split("\r\n")
+        self.assertEqual(lines[0], "Object PRIV_Tank_ChinaHeavyWeaponsPlant")
+        for line in ("  DisplayName      = OBJECT:PRIVHeavyWeaponsPlant",
+                     "  BuildCost        = 2000",
+                     "  BuildTime        = 30.0           ; in seconds",
+                     "    Object = Tank_ChinaIndustrialPlant",
+                     "  CommandSet       = PRIV_Tank_HeavyWeaponsPlantCommandSet",
+                     "    CommandSet = PRIV_Tank_HeavyWeaponsPlantCommandSetUpgrade",
+                     "  SelectPortrait         = PRIVHWP_Plant_L",
+                     "  ButtonImage            = PRIVHWP_Plant"):
+            self.assertIn(line, lines)
+        at = lines.index("  BuildTime        = 30.0           ; in seconds")
+        self.assertEqual(lines[at + 1], "  MaxSimultaneousOfType = 1")
+        self.assertEqual(len(got.split("\r\n")), len(FACTORY.split("\r\n")) + 1)
+        self.assertTrue(got.endswith("End\r\n"))
+
+    def test_plant_refuses(self):
+        for field, line in PLANT_LINES:
+            for text in (FACTORY.replace(line, ""), FACTORY.replace(line, line + line)):
+                with self.subTest(field=field, line=line, doubled=len(text) > len(FACTORY)):
+                    with self.assertRaises(hwp.PlantMismatch) as cm:
+                        hwp.plant_object(text)
+                    self.assertIn(field, str(cm.exception))
+        with self.assertRaises(hwp.PlantMismatch) as cm:
+            hwp.plant_object(FACTORY.replace("  BuildCost", "  MaxSimultaneousOfType = 3\r\n  BuildCost"))
+        self.assertIn("MaxSimultaneousOfType", str(cm.exception))
+        with self.assertRaises(hwp.PlantMismatch):
+            hwp.plant_object(FACTORY + "Object Tank_ChinaOther\r\nEnd\r\n")
+
+    def test_mismatch_is_value_error(self):
+        self.assertTrue(issubclass(hwp.PlantMismatch, ValueError))
+
+
+def _text(files, path):
+    return files[path].decode("latin-1")
+
+
+def _chaos_text(chaos, path):
+    return bigfile.read_file(*chaos.ini_files[path.lower()]).decode("latin-1")
+
+
+def _slots(block):
+    return {int(k): v for k, v in cn._fields(block["lines"])}
+
+
+def _with_ini(chaos, kind, name, block):
+    """A shallow copy of the reader whose INI has `block` as <kind> <name> (None: removed)."""
+    fake = copy.copy(chaos)
+    fake.ini = dict(chaos.ini)
+    fake.ini[kind] = dict(chaos.ini[kind])
+    if block is None:
+        del fake.ini[kind][name.lower()]
+    else:
+        fake.ini[kind][name.lower()] = block
+    return fake
+
+
+def _hotkey(text):
+    m = re.search(r"&(\w)", text or "")
+    return m.group(1).lower() if m else None
+
+
+def _tail(files, path, chaos_text):
+    """Our text after Chaos's copy of the file (the appended plant blocks)."""
+    ours = _text(files, path)
+    return ours[len(chaos_text):]
+
+
+def retail_reads(exe_path):
+    """Lower-case Data\\INI paths named in the retail exe: single files (.ini) and folders it loads whole; plus
+    art\\textures, the folder it finds pictures in by file name (the exe writes it "Art/Textures/")."""
+    with open(exe_path, "rb") as f:
+        data = f.read()
+    reads = {m.group(0).decode("latin-1").lower().replace("%d", "512")
+             for m in re.finditer(rb"Data\\INI\\[A-Za-z0-9_\\.%]+", data)}
+    if re.search(rb"Art[\\/]Textures[\\/]", data):
+        reads.add("art\\textures")
+    return reads
+
+
+def retail_parse(texts):
+    """cn.parse_ini of End-closed blocks (CommandSet, CommandButton) read like the game reads them: a header line may
+    start with spaces (cn.parse_ini wants it in column 0)."""
+    return cn.parse_ini("\n".join(line.lstrip() for line in t.splitlines()) for t in texts)
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI, "Chaos v49 not installed")
+class ChaosPlantTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        cls.files = hwp.build_files(cls.chaos)
+        cls.labels = hwp.labels(cls.chaos.strings)
+        cls.chaos_sets = _chaos_text(cls.chaos, hwp.COMMAND_SET_INI)
+        cls.chaos_buttons = cls.chaos.command_button_ini().decode("latin-1")
+        cls.ini = [p for p in sorted(cls.files) if p.lower().endswith(".ini")]
+        cls.ours = cn.parse_ini(_text(cls.files, p) for p in cls.ini)
+        texts = {k: bigfile.read_file(a, n).decode("latin-1") for k, (a, n) in cls.chaos.ini_files.items()}
+        texts.update({p.lower(): _text(cls.files, p) for p in cls.ini})
+        cls.merged = cn.parse_ini(texts[k] for k in sorted(texts))
+
+    def test_paths(self):
+        self.assertEqual(sorted(self.files),
+                         sorted([hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI, hwp.PLANT_INI, hwp.IMAGES_INI,
+                                 hwp.TEXTURE_PATH]))
+        self.assertEqual(hwp.TEXTURE_PATH, "Art\\Textures\\PRIVHWP_Plant.tga")
+
+    @unittest.skipUnless(os.path.exists(MODDED_EXE), "modded.exe not found")
+    def test_paths_are_read_by_the_retail_exe(self):
+        # 2026-12-08 final review: modded.exe (retail 1.04 code) reads Data\INI\CommandSet.ini and CommandButton.ini as
+        # single files, never Data\INI\CommandSet\ or CommandButton\ folders (only TheSuperHackers' engine does)
+        reads = retail_reads(MODDED_EXE)
+        self.assertIn("data\\ini\\commandset.ini", reads)
+        self.assertNotIn("data\\ini\\commandset", reads)
+        folders = {r for r in reads if not r.endswith(".ini")}
+        for path in self.files:
+            p = path.lower()
+            self.assertTrue(p in reads or any(p.startswith(f + "\\") for f in folders), path)
+
+    def test_generated_format(self):
+        # our own files and the blocks we append are CRLF only; the Chaos copies keep Chaos's mixed CRLF / LF lines
+        for path in (hwp.PLANT_INI, hwp.IMAGES_INI):
+            text = _text(self.files, path)
+            self.assertNotIn("\n", text.replace("\r\n", ""), path)
+            first = text.split("\r\n")[0]
+            self.assertTrue(first.startswith("; ") and "build_heavy_weapons_plant.py" in first and "v49" in first, path)
+        for path in (hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI):      # Chaos's file, then our comment and blocks
+            text = _text(self.files, path)
+            self.assertEqual(text.count(hwp.COMMENT), 1, path)
+            tail = text[text.index(hwp.COMMENT):]
+            self.assertNotIn("\n", tail.replace("\r\n", ""), path)
+            self.assertTrue(text[:text.index(hwp.COMMENT)].endswith("\r\n\r\n"), path)   # a blank line before it
+
+    def test_command_set_diff(self):
+        old = self.chaos_sets.splitlines()
+        new = _text(self.files, hwp.COMMAND_SET_INI).splitlines()
+        cut = new.index(hwp.COMMENT)
+        self.assertEqual(new[cut - 1], "")                                # our blank separator line
+        diff = [d for d in difflib.ndiff(old, new[:cut - 1]) if d[:1] in "+-"]
+        self.assertEqual(diff, ["+  12  = PRIV_Command_ConstructHeavyWeaponsPlant"])
+        self.assertEqual([line for line in new[cut:] if line.startswith("CommandSet")],
+                         ["CommandSet " + hwp.PLANT_SET, "CommandSet " + hwp.PLANT_SET_UPGRADE])
+
+    def test_command_button_file_is_chaos_plus_buttons(self):
+        tail = _tail(self.files, hwp.COMMAND_BUTTON_INI, self.chaos_buttons)
+        self.assertTrue(_text(self.files, hwp.COMMAND_BUTTON_INI).startswith(self.chaos_buttons))
+        self.assertEqual(sorted(cn.parse_ini([tail])["CommandButton"]),
+                         sorted(b.lower() for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS]))
+
+    def test_plant_diff(self):
+        old = _chaos_text(self.chaos, hwp.WAR_FACTORY_INI).splitlines()
+        new = _text(self.files, hwp.PLANT_INI).splitlines()[1:]          # the comment line aside
+        diff = [d for d in difflib.ndiff(old, new) if d[:1] in "+-"]
+        removed = sorted(d[2:].split("=")[-1].split(";")[0].split()[-1] for d in diff if d[0] == "-")
+        added = [d[2:] for d in diff if d[0] == "+"]
+        # BuildCost is checked (2000) but stays 2000, so 8 lines change and 1 is added
+        self.assertEqual(removed, sorted(["Tank_ChinaWarFactory", "OBJECT:WarFactory", "15.0", "Tank_ChinaSupplyCenter",
+                                          "Tank_ChinaWarFactoryCommandSet", "Tank_ChinaWarFactoryCommandSetUpgrade",
+                                          "SNWarFact_L", "SNWarFact"]))
+        self.assertEqual(len(added), 9)
+        self.assertIn("  MaxSimultaneousOfType = 1", added)
+        self.assertIn("Object PRIV_Tank_ChinaHeavyWeaponsPlant", added)
+        self.assertEqual(cn._first(self.ours["Object"], hwp.PLANT, "BuildCost"), "2000")
+
+    def test_dozer_set(self):
+        chaos_set = _slots(self.chaos.ini["CommandSet"][hwp.CHAOS_DOZER_SET.lower()])
+        self.assertEqual(_slots(self.ours["CommandSet"][hwp.CHAOS_DOZER_SET.lower()]),
+                         {**chaos_set, 12: hwp.PLANT_BUTTON})
+        self.assertNotIn(12, chaos_set)
+
+    def test_other_sets_unchanged(self):
+        chaos = cn.parse_ini([self.chaos_sets])["CommandSet"]
+        ours = self.ours["CommandSet"]
+        self.assertEqual(set(ours) - set(chaos), {hwp.PLANT_SET.lower(), hwp.PLANT_SET_UPGRADE.lower()})
+        for name, block in chaos.items():
+            if name != hwp.CHAOS_DOZER_SET.lower():
+                self.assertEqual(ours[name]["lines"], block["lines"], name)
+
+    def test_plant_sets(self):
+        self.assertEqual(_slots(self.ours["CommandSet"][hwp.PLANT_SET.lower()]),
+                         {1: "PRIV_Command_ConstructV4Launcher", 13: "Command_UpgradeChinaMines", 14: "Command_Sell"})
+        self.assertEqual(_slots(self.ours["CommandSet"][hwp.PLANT_SET_UPGRADE.lower()]),
+                         {1: "PRIV_Command_ConstructV4Launcher", 13: "Command_UpgradeEMPMines", 14: "Command_Sell"})
+
+    def test_buttons(self):
+        CB = cn.parse_ini([_tail(self.files, hwp.COMMAND_BUTTON_INI, self.chaos_buttons)])["CommandButton"]
+        plant = dict(cn._fields(CB[hwp.PLANT_BUTTON.lower()]["lines"]))
+        self.assertEqual(plant, {"Command": "DOZER_CONSTRUCT", "UnitSpecificSound": "MoneyWithdraw",
+                                 "Object": hwp.PLANT, "TextLabel": hwp.BUTTON_LABEL, "ButtonImage": hwp.PIC_PLANT,
+                                 "ButtonBorderType": "BUILD", "DescriptLabel": hwp.TIP_LABEL})
+        v4 = dict(cn._fields(CB["priv_command_constructv4launcher"]["lines"]))
+        self.assertEqual(v4, {"Command": "UNIT_BUILD", "UnitSpecificSound": "MoneyWithdraw",
+                              "Object": "Spec_ChinaVehicleV4Launcher", "TextLabel": "CONTROLBAR:ConstructChinaVehicleV4",
+                              "ButtonImage": "PRIVHWP_V4", "ButtonBorderType": "BUILD",
+                              "DescriptLabel": "CONTROLBAR:PRIVTooltipV4Launcher"})
+
+    def test_v4_picture_copies_chaos(self):
+        MI, OURS = self.chaos.ini["MappedImage"], self.ours["MappedImage"]
+        self.assertEqual(cn._fields(OURS["privhwp_v4"]["lines"]), cn._fields(MI["sactomahawk"]["lines"]))
+
+    def test_plant_pictures_use_our_texture(self):
+        # the plant's own picture (Codex's drawing, the user's pick C, 2026-12-08), button and portrait alike
+        for pic in (hwp.PIC_PLANT, hwp.PIC_PLANT_PORTRAIT):
+            self.assertEqual(cn._fields(self.ours["MappedImage"][pic.lower()]["lines"]),
+                             [("Texture", "PRIVHWP_Plant.tga"), ("TextureWidth", "128"), ("TextureHeight", "128"),
+                              ("Coords", "Left:0 Top:0 Right:120 Bottom:96"), ("Status", "NONE")], pic)
+
+    def test_texture(self):
+        from PIL import Image
+        data = self.files[hwp.TEXTURE_PATH]
+        self.assertEqual((data[2], data[16], data[17]), (2, 24, 0))     # uncompressed, 24-bit, bottom-left origin
+        with Image.open(hwp.PICTURE_SOURCE) as src:
+            self.assertEqual(src.size, (600, 480))                     # 5:4, like the 120 x 96 cell
+            want = src.convert("RGB").resize(cn.CELL, Image.LANCZOS)
+        with Image.open(io.BytesIO(data)) as tga:
+            self.assertEqual(tga.size, (128, 128))
+            sheet = tga.convert("RGB")
+        self.assertEqual(sheet.crop((0, 0) + cn.CELL).tobytes(), want.tobytes())
+        rest = Image.new("RGB", (128, 128))
+        rest.paste(want, (0, 0))
+        self.assertEqual(sheet.tobytes(), rest.tobytes())             # black around the picture
+        self.assertEqual(hwp.plant_picture().tobytes(), want.tobytes())
+
+    def test_refuses_a_texture_name_chaos_has(self):
+        from PIL import Image
+        fake = copy.copy(self.chaos)
+        fake._sheets = {**self.chaos._sheets, hwp.TEXTURE.lower(): Image.new("RGBA", (4, 4))}
+        with self.assertRaises(hwp.PlantMismatch) as cm:
+            hwp.build_files(fake)
+        self.assertIn("PRIVHWP_Plant.tga", str(cm.exception))
+
+    def test_every_set_button_exists_the_retail_way(self):
+        # retail: buttons come from Data\INI\Default\CommandButton.ini + Data\INI\CommandButton.ini only, and a set
+        # naming a missing button stops the game (ControlBar.cpp parseCommandSetDefinition: INI_INVALID_DATA)
+        # The game splits lines into words, so " CommandButton X" (Chaos has some) is a header too: read it that way.
+        default = self.chaos.ini_files.get("data\\ini\\default\\commandbutton.ini")
+        texts = ([bigfile.read_file(*default).decode("latin-1")] if default else []) + [
+            _text(self.files, hwp.COMMAND_BUTTON_INI)]
+        buttons = retail_parse(texts)["CommandButton"]
+        sets = retail_parse([_text(self.files, hwp.COMMAND_SET_INI)])["CommandSet"]
+        self.assertIn(hwp.CHAOS_DOZER_SET.lower(), sets)
+        for name, s in sets.items():
+            for _slot, b in cn._fields(s["lines"]):
+                self.assertIn(b.lower(), buttons, (name, b))
+
+    def test_everything_resolves(self):
+        M = self.merged
+        for o in (hwp.PLANT, "Tank_ChinaVehicleDozer"):
+            for k, v in cn._fields(M["Object"][o.lower()]["lines"]):
+                if k == "CommandSet":
+                    self.assertIn(v.lower(), M["CommandSet"], (o, v))
+                if k in ("ButtonImage", "SelectPortrait"):
+                    self.assertIn(v.lower(), M["MappedImage"], (o, v))
+        self.assertIn(hwp.REQUIRES.lower(), M["Object"])
+        strings = {**self.chaos.strings, **{k.lower(): v for k, v in self.labels.items()}}
+        for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS]:
+            d = dict(cn._fields(M["CommandButton"][b.lower()]["lines"]))
+            self.assertIn(d["Object"].lower(), M["Object"])
+            self.assertIn(d["ButtonImage"].lower(), M["MappedImage"])
+            for f in ("TextLabel", "DescriptLabel"):
+                self.assertIn(d[f].lower(), strings, (b, f))
+        self.assertIn(cn._first(M["Object"], hwp.PLANT, "DisplayName").lower(), strings)
+
+    def test_names_unique(self):
+        ours = {"Object": [hwp.PLANT], "CommandSet": [hwp.PLANT_SET, hwp.PLANT_SET_UPGRADE],
+                "CommandButton": [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS],
+                "MappedImage": [hwp.PIC_PLANT, hwp.PIC_PLANT_PORTRAIT] + [u.picture for u in hwp.UNITS]}
+        for kind, names in ours.items():
+            for name in names:
+                self.assertNotIn(name.lower(), self.chaos.ini[kind], name)
+                count = sum(1 for p in self.ini for line in _text(self.files, p).splitlines()
+                            if re.match(r"^" + kind + r"\s+" + re.escape(name) + r"\s*$", line))
+                self.assertEqual(count, 1, name)
+        for label in self.labels:
+            self.assertNotIn(label.lower(), self.chaos.strings)
+
+    def test_blocks_closed(self):
+        for text in (_text(self.files, hwp.COMMAND_SET_INI).split(hwp.COMMENT)[1],
+                     _tail(self.files, hwp.COMMAND_BUTTON_INI, self.chaos_buttons), _text(self.files, hwp.IMAGES_INI)):
+            lines = [cn._strip(line) for line in text.splitlines()]
+            heads = [line for line in lines if cn._is_header(line)]
+            ends = [line for line in lines if line.strip() == "End"]
+            self.assertEqual(len(heads), len(ends))
+            self.assertTrue(heads)
+
+    def test_hotkeys_distinct(self):
+        strings = {**self.chaos.strings, **{k.lower(): v for k, v in self.labels.items()}}
+        M = self.merged
+
+        def keys(set_name):
+            return {b: _hotkey(strings.get((cn._first(M["CommandButton"], b, "TextLabel") or "").lower()))
+                    for _slot, b in cn._fields(M["CommandSet"][set_name.lower()]["lines"])}
+        for s in (hwp.PLANT_SET, hwp.PLANT_SET_UPGRADE):
+            got = [k for k in keys(s).values() if k]
+            self.assertEqual(len(got), len(set(got)), (s, got))
+        dozer = keys(hwp.CHAOS_DOZER_SET)
+        self.assertEqual(dozer.pop(hwp.PLANT_BUTTON), "v")      # the user's pick, 2026-12-08 ("Hea&vy")
+        self.assertNotIn("v", dozer.values())        # Chaos's own repeats there (N, J) are Chaos's
+        # a plain key the game's key map binds fires first (H = jump to the Command Center, CommandMap.ini)
+        plain = {cn._first(M["CommandMap"], m, "Key").lower()[4:] for m in M["CommandMap"]
+                 if (cn._first(M["CommandMap"], m, "Modifiers") or "NONE").upper() == "NONE"
+                 and (cn._first(M["CommandMap"], m, "Key") or "").upper().startswith("KEY_")}
+        self.assertIn("h", plain)
+        ours = {_hotkey(strings[label.lower()]) for label in [hwp.BUTTON_LABEL] + [u.text_label for u in hwp.UNITS]}
+        self.assertFalse(ours & plain, ours & plain)
+
+    def test_labels(self):
+        self.assertEqual(self.labels, {
+            "OBJECT:PRIVHeavyWeaponsPlant": "Heavy Weapons Plant",
+            "CONTROLBAR:PRIVConstructHeavyWeaponsPlant": "Hea&vy Weapons Plant",
+            "CONTROLBAR:PRIVTooltipHeavyWeaponsPlant": "Builds heavy long-range weapons. \\n \\n Power Required: 1",
+            "CONTROLBAR:PRIVTooltipV4Launcher": self.chaos.strings["controlbar:tooltipchinabuildv4"]})
+        text = self.chaos.generals_str().decode("latin-1")
+        before, after = cn.str_entries(text), cn.str_entries(hwp.append_labels(text))
+        self.assertEqual({k: v for k, v in after.items() if k not in before},
+                         {k.lower(): v for k, v in self.labels.items()})
+        self.assertEqual({k: after[k] for k in before}, before)
+
+    def test_overlay_labels_are_marked(self):
+        # Chaos's V4 tooltip ends in "Strong vs. ... Weak vs." lines, which Tooltip Marks marks: the overlay (Cameo
+        # Names) carries the marked text, as Tooltip Marks' own copy does
+        files, labels = hwp.overlay(self.chaos)
+        self.assertEqual(files, self.files)
+        v4 = labels["CONTROLBAR:PRIVTooltipV4Launcher"]
+        self.assertIn("+ STRONG vs. Structures", v4)
+        self.assertIn("- WEAK vs. Aircraft, Infantry", v4)
+        self.assertEqual({k: v for k, v in labels.items() if k != "CONTROLBAR:PRIVTooltipV4Launcher"},
+                         {k: v for k, v in self.labels.items() if k != "CONTROLBAR:PRIVTooltipV4Launcher"})
+
+    def test_append_labels_refuses_twice(self):
+        once = hwp.append_labels(self.chaos.generals_str().decode("latin-1"))
+        with self.assertRaises(hwp.PlantMismatch):
+            hwp.append_labels(once)
+
+    def test_refuses_other_factory_buttons(self):
+        block = copy.deepcopy(self.chaos.ini["CommandSet"]["tank_chinawarfactorycommandsetupgrade"])
+        block["lines"] = [line.replace("Command_UpgradeEMPMines", "Command_UpgradeChinaMines") for line in block["lines"]]
+        with self.assertRaises(hwp.PlantMismatch):
+            hwp.build_files(_with_ini(self.chaos, "CommandSet", "Tank_ChinaWarFactoryCommandSetUpgrade", block))
+
+    def test_refuses_existing_name_or_missing_prerequisite(self):
+        taken = _with_ini(self.chaos, "CommandButton", hwp.PLANT_BUTTON, {"name": hwp.PLANT_BUTTON, "lines": [],
+                                                                           "parent": None})
+        with self.assertRaises(hwp.PlantMismatch):
+            hwp.build_files(taken)
+        with self.assertRaises(hwp.PlantMismatch):
+            hwp.build_files(_with_ini(self.chaos, "Object", hwp.REQUIRES, None))
+        fake = copy.copy(self.chaos)
+        fake.strings = {**self.chaos.strings, hwp.TIP_LABEL.lower(): "x"}
+        with self.assertRaises(hwp.PlantMismatch):
+            hwp.build_files(fake)
+
+    def test_v4_as_planned(self):
+        OB, WE = self.chaos.ini["Object"], self.chaos.ini["Weapon"]
+        v4 = "Spec_ChinaVehicleV4Launcher"
+        self.assertEqual((cn._first(OB, v4, "BuildCost"), cn._first(OB, v4, "BuildTime")), ("900", "15.0"))
+        normal = next(s for s in cn.weapon_sets(self.chaos, v4) if not s.conditions)
+        self.assertEqual(normal.weapons["PRIMARY"], "V4MissileWeapon")
+        self.assertEqual(cn._first(WE, "V4MissileWeapon", "AttackRange"), "800.0")
+        with self.assertRaises(hwp.PlantMismatch):
+            hwp.build_files(_with_ini(self.chaos, "Object", v4, None))
+
+    def test_shared_paths_with_installed_addons(self):
+        # only CommandButton.ini, only with Cameo Names, whose archive sorts first so its copy (which carries the
+        # plant's buttons too) is the one the game keeps; nobody else ships CommandSet.ini
+        ours = {p.lower() for p in self.files}
+        archives = [p for p in glob.glob(os.path.join(ADDONS_DIR, "*", "*", "*.gib"))
+                    if os.path.basename(os.path.dirname(os.path.dirname(p))) != "Chaos Heavy Weapons Plant"]
+        self.assertTrue(archives)
+        for p in archives:
+            shared = ours & {n.lower() for n, _o, _s in bigfile.read_entries(p)}
+            if shared:
+                self.assertEqual(shared, {hwp.COMMAND_BUTTON_INI.lower()}, p)
+                self.assertTrue(os.path.basename(p).lower().startswith("!!chaoscameonames"), p)
+                self.assertLess(os.path.basename(p).lower(), "!!chaosheavyweaponsplant.gib")
+
+    def test_preview_writes_png(self):
+        from PIL import Image
+        import build_heavy_weapons_plant as build
+        with tempfile.TemporaryDirectory() as tmp:
+            png = os.path.join(tmp, "p.png")
+            build.preview(CHAOS_DIR, GAME_DIR, png)
+            with Image.open(png) as img:
+                w, h = img.size
+                self.assertEqual(img.format, "PNG")
+        self.assertGreaterEqual(w, 2 * cn.CELL[0])                  # one column per own button
+        self.assertGreaterEqual(h, 3 * cn.CELL[1])                  # one row per look
+
+    def test_archive(self):
+        import build_heavy_weapons_plant as build
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "!!ChaosHeavyWeaponsPlant.gib")
+            files = build.build(CHAOS_DIR, GAME_DIR, out)
+            self.assertEqual(files, self.files)
+            self.assertEqual(sorted(n for n, _o, _s in bigfile.read_entries(out)), sorted(self.files))
+            for p, data in self.files.items():
+                self.assertEqual(bigfile.read_file(out, p), data)
+        self.assertEqual(os.path.basename(build.DEFAULT_OUT), "!!ChaosHeavyWeaponsPlant.gib")
+
+    def test_main_lists_each_file(self):
+        import contextlib
+        import io
+        import sys
+        import build_heavy_weapons_plant as build
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "!!ChaosHeavyWeaponsPlant.gib")
+            argv, sys.argv = sys.argv, ["build_heavy_weapons_plant.py", "--chaos", CHAOS_DIR, "--game", GAME_DIR,
+                                        "--out", out]
+            try:
+                with contextlib.redirect_stdout(io.StringIO()) as printed:
+                    self.assertEqual(build.main(), 0)
+            finally:
+                sys.argv = argv
+        text = printed.getvalue()
+        for path in self.files:
+            self.assertIn(path, text)
+        self.assertIn("Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's 2 lists", text)
+        self.assertIn("Chaos's CommandButton.ini + the plant's 2 buttons", text)
+        self.assertIn("the plant's picture, from tools\\pictures\\heavy_weapons_plant.png", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
