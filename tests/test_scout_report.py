@@ -977,6 +977,27 @@ class WhyItsHard(unittest.TestCase):
         self.assertEqual([sh.reach(s, m) for s in m.scripts[:3]],
                          [(False, False, False), (False, False, False), (True, False, False)])
 
+    def test_a_script_an_easy_setup_switches_off_at_the_start_never_runs_on_easy(self):
+        # GLA10: "Set EASY" (Easy only) switches on the group "EASY-Initialization", whose "EASY-Disable Advanced
+        # Behaviors" switches off SUB-Hunt-Tanks-02, the callback of the placed TEAM-Tanks-02; the engine runs team
+        # callbacks after all scripts of the frame (ScriptEngine::update -> updateTeamStates)
+        from tools import scout_hard as sh
+        teams = [Team("TEAM-Tanks-02", "GLA", [("GLATankScorpion", 1)],
+                      callbacks=(("teamOnEnemySightedScript", "SUB-Hunt-Tanks-02"),))]
+        set_easy = script("Set EASY", do=[("ENABLE_SCRIPT", "EASY-Initialization")], diff=(1, 0, 0))
+        disabler = script("EASY-Disable Advanced Behaviors", do=[("DISABLE_SCRIPT", "SUB-Hunt-Tanks-02"),
+                                                                 ("DISABLE_SCRIPT", "Watch"),
+                                                                 ("DISABLE_SCRIPT", "Watch again")])
+        disabler.group, disabler.group_active = "EASY-Initialization", 0
+        hunt = script("SUB-Hunt-Tanks-02", sub=1)
+        watch = script("Watch", ifs=[[("TEAM_DESTROYED", "x")]], oneshot=0)
+        watch_again = script("Watch again", ifs=[[("TEAM_DESTROYED", "y")]], oneshot=0)
+        later = script("Later", ifs=[[("TEAM_DESTROYED", "z")]], do=[("ENABLE_SCRIPT", "Watch again")])
+        m = ArtMission(things=[thing("GLATankScorpion", 500, 500, team="TEAM-Tanks-02")], teams=teams,
+                       scripts=[set_easy, disabler, hunt, watch, watch_again, later])
+        self.assertEqual([sh.reach(s, m) for s in (disabler, hunt, watch, watch_again)],
+                         [(True, False, False), (False, True, True), (False, True, True), (True, True, True)])
+
     def test_money_taken_reads_as_a_loss(self):
         from tools import scout_hard as sh
         m = ArtMission(scripts=[script("tax", do=[("PLAYER_GIVE_MONEY", "GLA", -500)])])

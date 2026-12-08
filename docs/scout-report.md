@@ -241,3 +241,14 @@ How some things are read here (checked against the game's code):
   callback naming a script that is not a subroutine does nothing (`ScriptEngine::executeScript` / `runScript`);
   `scout_hard.reach` now does the same (two tests; no report changes). Scripted hunts with a command button need
   the button in the unit's own command set too (GLA09's bike riders use a Ranger capture button). 107 scout tests.
+- 2026-12-08 (Codex round 2): eleven findings, all checked against the dumps, Chaos's INI and the engine source and
+  fixed. `scout_hard.reach`: a script that a start script switches off (always-true check, no delay, on from the
+  start or switched on by one, such as GLA10's Easy-only setup group) stays off on those difficulties unless
+  something switches it on again (test; no report changes). Notes: GLA01's Glance (clearing Base 1 opens the map,
+  the B6 base comes from A5-C7); GLA04's Carpet Bomb most likely never fires (the plain US Command Center has none in
+  Chaos) and the outpost crate never drops (`Object Object ChineeseSpyPost` names a template called Object); GLA05's
+  rescue needs fewer than 5 plain Rebels or Rangers; GLA06's Convoy Hunters need Badguy02's unit building, which
+  starts only once you are seen in its build area; GLA08's ResponseTeam2 alarm also sends ResponseTeam1; GLA09's GPS
+  base on Easy wakes at $2,000 of units in E2-G4; GLA10's Glance (one squad frees the cannon); GLA11's lose checks
+  list their exact kinds (a captured Missile Artillery Platform never counts); GLA12's wake also counts a Particle
+  Cannon, about 4:24 after it is built. 108 scout tests, full suite 811 OK.

@@ -264,18 +264,21 @@ TEAM_MAKERS = ("CREATE_REINFORCEMENT_TEAM", "BUILD_TEAM", "RECRUIT_TEAM", "CREAT
 
 
 def _switches(mission):
-    """Who starts which script, cached: "enable" {name: [scripts that switch it on]}, "call" {name: [scripts that call
-    it]}, "seq" {name: [scripts that run it as a sequential script]}, "make" {team: [scripts that put units on it]}."""
+    """Who starts which script, cached: "enable" {name: [scripts that switch it on]}, "disable" {name: [scripts that
+    switch it off]}, "call" {name: [scripts that call it]}, "seq" {name: [scripts that run it as a sequential
+    script]}, "make" {team: [scripts that put units on it]}."""
     named = getattr(mission, "_switched", None)
     if named is None:
         names = {t.name for t in mission.scripts}
         teams = set(getattr(mission, "teams", {}) or {})
-        named = {k: collections.defaultdict(list) for k in ("enable", "call", "seq", "make")}
+        named = {k: collections.defaultdict(list) for k in ("enable", "disable", "call", "seq", "make")}
         for t in mission.scripts:
             for a in t.actions + t.else_actions:
                 p = [x.str_value for x in a.params]
                 if p and a.name == "ENABLE_SCRIPT":
                     named["enable"][p[0]].append(t)
+                elif p and a.name == "DISABLE_SCRIPT":
+                    named["disable"][p[0]].append(t)
                 elif p and a.name == "CALL_SUBROUTINE":
                     named["call"][p[0]].append(t)
                 elif "EXECUTE_SEQUENTIAL_SCRIPT" in a.name:
@@ -293,6 +296,11 @@ def _switches(mission):
     return named
 
 
+def _always_true(s):
+    """Whether some branch of the script's check is only CONDITION_TRUE (an empty branch is never true)."""
+    return any(ors and all(c.name == "CONDITION_TRUE" for c in ors) for ors in s.conditions)
+
+
 def reach(s, mission):
     """(Easy, Normal, Hard): the difficulties a script can run on: its own difficulties, where something starts it.
     What starts a script: being switched on at the start (or by a script that runs; the same for a switched-off
@@ -301,8 +309,11 @@ def reach(s, mission):
     builds, recruits or merges into it runs, or where its AI production check runs), only while the subroutine's own
     switch is on (switched off, it also needs a script that switches it on: the engine's executeScript skips a script
     that is off, and a callback naming a script that is not a subroutine does nothing); a script that runs it as a
-    sequential script; being a team's AI production check (the game checks it whatever its switch). Worked out for
-    the whole map at once and cached."""
+    sequential script; being a team's AI production check (the game checks it whatever its switch). A script that a
+    start script switches off (one whose check is always true, with no delay, on from the start or switched on by
+    another start script, such as an Easy-only setup group) is off from the first frame on those difficulties, before
+    any team callback (the engine runs those after all scripts of a frame), unless something switches it on again.
+    Worked out for the whole map at once and cached."""
     table = getattr(mission, "_reach", None)
     if table is None:
         named = _switches(mission)
@@ -339,11 +350,37 @@ def reach(s, mission):
                 parts.append(own(prod))
             return union(*parts)
 
+        def both(a, b):
+            return tuple(x and y for x, y in zip(a, b))
+
+        # start scripts and their difficulties, first (their own switch-offs among themselves are left alone)
+        start = {}
         changed = True
         while changed:
             changed = False
             for t in mission.scripts:
-                own_switch = every if t.active else runs(named["enable"].get(t.name, ()))
+                if t.subroutine or t.delay or not _always_true(t):
+                    continue
+                on = every if t.active else union(*[start.get(id(e), none) for e in named["enable"].get(t.name, ())])
+                if t.group and not getattr(t, "group_active", 1):
+                    on = both(on, union(*[start.get(id(e), none) for e in named["enable"].get(t.group, ())]))
+                new = both(own(t), on)
+                if any(new) and new != start.get(id(t)):
+                    start[id(t)], changed = new, True
+
+        def off_at_start(name):
+            return union(*[start[id(e)] for e in named["disable"].get(name, ()) if id(e) in start])
+
+        changed = True
+        while changed:
+            changed = False
+            for t in mission.scripts:
+                enabled = runs(named["enable"].get(t.name, ()))
+                if t.active:
+                    off = none if id(t) in start else off_at_start(t.name)
+                    own_switch = union(tuple(not x for x in off), enabled)
+                else:
+                    own_switch = enabled
                 if t.subroutine:
                     # a call or a team callback (ScriptEngine::callSubroutine / runScript) goes through
                     # executeScript, which skips a script whose own switch is off; neither runs a non-subroutine
@@ -355,9 +392,9 @@ def reach(s, mission):
                     if t.group and not getattr(t, "group_active", 1):
                         group = runs(named["enable"].get(t.group, ()))
                         switch = tuple(a and b for a, b in zip(switch, group))
-                start = union(switch, runs(named["seq"].get(t.name, ())),
+                began = union(switch, runs(named["seq"].get(t.name, ())),
                               every if t.name in production else none)
-                new = tuple(a and b for a, b in zip(own(t), start))
+                new = tuple(a and b for a, b in zip(own(t), began))
                 if new != table[id(t)]:
                     table[id(t)], changed = new, True
         try:

@@ -158,3 +158,5 @@ read it when a rule matters):
   Spot-checked against the dumps, the map file and the engine source; GLA11's Hummahawk range edit reverted (500).
   `scout_hard.reach`: called subroutines and team callbacks need the subroutine's own switch on (engine
   `executeScript`); no report output changed.
+- Codex review round 2 (`codex-review-2.txt`): eleven findings, all verified and fixed (start-time switch-offs in
+  `scout_hard.reach`, GLA01, 04, 05, 06, 08, 09, 10, 11, 12 note lines); 811 tests OK.
