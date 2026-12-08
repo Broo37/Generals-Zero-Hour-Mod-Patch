@@ -2023,13 +2023,18 @@ def build_files(chaos, style="modern"):
     painter = PAINTERS[style]
     entries, skipped = collect(chaos)
     redraws, left = collect_redraws(chaos, skipped)
-    button_keys = list(dict.fromkeys(cell_key(e) for e in entries))
+    # an overlay's own buttons (add_overlay: the Heavy Weapons Plant, 2026-12-08) are not in Chaos's CommandButton.ini:
+    # their pictures are redrawn under their own names and their tooltips go into their own labels
+    own = {e.button for e in entries if e.button.lower() in chaos.overlay_buttons}
+    chaos_entries = [e for e in entries if e.button not in own]
+    button_keys = list(dict.fromkeys(cell_key(e) for e in chaos_entries))
     first = {}
     for e in entries:
         first.setdefault(cell_key(e), e)
     for r in redraws:
         first.setdefault(cell_key(r), r)
-    keys = list(dict.fromkeys(button_keys + [cell_key(r) for r in redraws]))
+    keys = list(dict.fromkeys(button_keys + [cell_key(e) for e in entries if e.button in own]
+                              + [cell_key(r) for r in redraws]))
     taken, names = set(), {}
     for k in button_keys:
         names[k] = image_name(first[k].picture, k[1], taken)
@@ -2045,14 +2050,21 @@ def build_files(chaos, style="modern"):
     redraw_title = (f"; {title}: {title.split()[0]} pictures redrawn with their name (generated, do not edit)"
                     if title else REDRAW_TITLE)
     files[IMAGES_INI] = mapped_images_ini([(names[k], *pos[k]) for k in button_keys], buttons_title).encode("latin-1")
-    files[REDRAW_INI] = mapped_images_ini([(r.picture, *pos[cell_key(r)]) for r in redraws],
-                                          redraw_title).encode("latin-1")
+    redrawn = [(r.picture, *pos[cell_key(r)]) for r in redraws]
+    done = {r.picture.lower() for r in redraws}
+    for e in entries:                  # an own button's picture, unless a redraw already names it (the plant's own)
+        if e.button in own and e.picture.lower() not in done:
+            done.add(e.picture.lower())
+            redrawn.append((e.picture, *pos[cell_key(e)]))
+    files[REDRAW_INI] = mapped_images_ini(redrawn, redraw_title).encode("latin-1")
     # tooltip numbers (2026-11-29): Tooltip Marks' marked copy of Chaos's Generals.str, byte for byte but for the
     # promotion-screen texts that get a Cooldown line (2026-12-02), plus one text per build, power and upgrade button;
     # each of those buttons' DescriptLabel points at its own text
     str_files, _counts = tooltip_marks.build_files(chaos.generals_str(),
                                                    inline_ok=getattr(chaos, "INLINE_STRONG_WEAK_OK", False))
     marked = str_files[tooltip_marks.STR_NAME].decode("latin-1")
+    if chaos.overlay_strings:          # the overlay's own labels, before Tactical's icon step checks the text
+        marked = append_tips(marked, chaos.overlay_strings)
     iconize = None
     if style == "tactical":   # its own tooltip font draws icons on 11 Latin-1 characters (2026-12-03 tip font design)
         tip_font.check_unused(marked)
@@ -2067,9 +2079,16 @@ def build_files(chaos, style="modern"):
             plain.add((d.get("DescriptLabel") or "").lower())
     science = {label: tip_text(texts[label], [iconize(line) if iconize else line])
                for label, line in science_cooldowns(chaos).items() if label in texts and label not in plain}
-    files[tooltip_marks.STR_NAME] = append_tips(edit_entries(marked, science), dict(tips.values())).encode("latin-1")
+    own_tips = {}                      # an own button's tooltip goes into its own DescriptLabel
+    for b in own & set(tips):
+        label = dict(_fields(CB[b.lower()]["lines"])).get("DescriptLabel")
+        if not label or label.lower() not in {k.lower() for k in chaos.overlay_strings}:
+            raise KeyError(f"{b}: its DescriptLabel {label} is not one of the overlay's own labels")
+        own_tips[label.lower()] = tips.pop(b)[1]
+    files[tooltip_marks.STR_NAME] = append_tips(edit_entries(marked, {**science, **own_tips}),
+                                                dict(tips.values())).encode("latin-1")
     buttons = patch_buttons(chaos.command_button_ini(),
-                            {e.button: names[cell_key(e)] for e in entries})
+                            {e.button: names[cell_key(e)] for e in chaos_entries})
     has_label = {b for b in tips if "DescriptLabel" in dict(_fields(CB[b.lower()]["lines"]))}
     buttons = patch_buttons(buttons, {b: label for b, (label, _t) in tips.items() if b in has_label}, "DescriptLabel")
     files["Data\\INI\\CommandButton.ini"] = add_field(    # a button Chaos left without one gets the line (2026-12-02)

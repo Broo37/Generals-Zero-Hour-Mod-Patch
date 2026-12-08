@@ -12,6 +12,8 @@ Research time, a weapon button's Range and Dmg), so with Tooltip Marks also on, 
 Tactical also writes, next to its archive, its tooltip font (2026-12-03): CCNTipMono.otf (install it for the user)
 and !!!!!!ChaosTipFont.gib, Chaos's Ctrl Bar Pro tooltip box naming that font (it goes in the Tactical add-on folder);
 its Generals.str puts the font's icons before our own words.
+Every look always carries the Chaos Heavy Weapons Plant add-on's text and its two buttons' named pictures (2026-12-08;
+unused while that add-on is off), so rebuild it together with that add-on.
 Chaos's and the game's archives are only read, never written. Rebuild after a Chaos update.
 """
 import argparse
@@ -21,7 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from tools import bigfile, tip_font  # noqa: E402
+from tools import bigfile, heavy_weapons_plant, tip_font  # noqa: E402
 from tools.cameo_names import Chaos, build_files, cell_key, str_entries  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -49,7 +51,9 @@ def build(chaos_dir, game_dir, out_path, style="modern", ctrl_bar_pro=None):
     its tooltip box archive (tip_font.ARCHIVE, from Ctrl Bar Pro's copy: ctrl_bar_pro, default the one next to
     chaos_dir) and font (tip_font.FONT_FILE) in the same folder. Raises before writing if anything is missing
     (FileNotFoundError without Ctrl Bar Pro's archive)."""
-    files, entries, skipped, redraws, left = build_files(Chaos(chaos_dir, game_dir), style)
+    chaos = Chaos(chaos_dir, game_dir)
+    chaos.add_overlay(*heavy_weapons_plant.overlay(chaos))   # always in: unused labels and pictures cost nothing
+    files, entries, skipped, redraws, left = build_files(chaos, style)
     extras = {}
     if style == "tactical":
         box = bigfile.read_file(ctrl_bar_pro or ctrl_bar_pro_path(chaos_dir), tip_font.WND_NAME).decode("latin-1")

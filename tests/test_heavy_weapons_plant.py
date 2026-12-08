@@ -282,6 +282,17 @@ class ChaosPlantTests(unittest.TestCase):
                          {k.lower(): v for k, v in self.labels.items()})
         self.assertEqual({k: after[k] for k in before}, before)
 
+    def test_overlay_labels_are_marked(self):
+        # Chaos's V4 tooltip ends in "Strong vs. ... Weak vs." lines, which Tooltip Marks marks: the overlay (Cameo
+        # Names) carries the marked text, as Tooltip Marks' own copy does
+        files, labels = hwp.overlay(self.chaos)
+        self.assertEqual(files, self.files)
+        v4 = labels["CONTROLBAR:PRIVTooltipV4Launcher"]
+        self.assertIn("+ STRONG vs. Structures", v4)
+        self.assertIn("- WEAK vs. Aircraft, Infantry", v4)
+        self.assertEqual({k: v for k, v in labels.items() if k != "CONTROLBAR:PRIVTooltipV4Launcher"},
+                         {k: v for k, v in self.labels.items() if k != "CONTROLBAR:PRIVTooltipV4Launcher"})
+
     def test_append_labels_refuses_twice(self):
         once = hwp.append_labels(self.chaos.generals_str().decode("latin-1"))
         with self.assertRaises(hwp.PlantMismatch):

@@ -14,6 +14,7 @@ import re
 
 from tools import bigfile
 from tools import cameo_names as cn
+from tools import tooltip_marks
 
 DOZER_INI = "Data\\INI\\Object\\China\\Tank\\Vehicles\\Dozer.ini"
 WAR_FACTORY_INI = "Data\\INI\\Object\\China\\Tank\\Buildings\\WarFactory.ini"
@@ -246,5 +247,8 @@ def build_files(chaos):
 
 
 def overlay(chaos):
-    """(files, labels) for Cameo Names' reader (Chaos.add_overlay): the plant's INI files and text labels."""
-    return build_files(chaos), labels(chaos.strings)
+    """(files, labels) for Cameo Names' reader (Chaos.add_overlay): the plant's INI files and text labels, the texts
+    copied from Tooltip Marks' marked Generals.str (Chaos's V4 tooltip has Strong/Weak lines), as its own copy has."""
+    str_files, _counts = tooltip_marks.build_files(chaos.generals_str(),
+                                                   inline_ok=getattr(chaos, "INLINE_STRONG_WEAK_OK", False))
+    return build_files(chaos), labels(cn.str_entries(str_files[tooltip_marks.STR_NAME].decode("latin-1")))

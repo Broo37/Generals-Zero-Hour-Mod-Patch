@@ -2990,6 +2990,72 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(self.chaos.ini_files, self.plain.ini_files)
 
 
+PLANT_PICTURES = ("PRIVHWP_Plant", "PRIVHWP_Plant_L", "PRIVHWP_V4")
+PLANT_BUTTONS = frozenset({"PRIV_Command_ConstructHeavyWeaponsPlant", "PRIV_Command_ConstructV4Launcher"})
+PLANT_LABELS = ("object:privheavyweaponsplant", "controlbar:privconstructheavyweaponsplant",
+                "controlbar:privtooltipheavyweaponsplant", "controlbar:privtooltipv4launcher")
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class HeavyWeaponsPlantLookTests(unittest.TestCase):
+    """build_files with the plant's overlay: its two buttons named and numbered through their own picture names and
+    labels, everything Chaos's as without it (2026-12-08)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from tools import heavy_weapons_plant as hwp
+        plain = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        cls.plain_files, *_ = cn.build_files(plain)
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        from tools import tooltip_marks
+        str_files, _counts = tooltip_marks.build_files(cls.chaos.generals_str())
+        cls.chaos_v4_text = cn.str_entries(str_files[tooltip_marks.STR_NAME].decode("latin-1"))[
+            "controlbar:tooltipchinabuildv4"]                    # Tooltip Marks' marked text of Chaos's V4 tooltip
+        cls.chaos.add_overlay(*hwp.overlay(cls.chaos))
+        cls.files, cls.entries, _skipped, cls.redraws, _left = cn.build_files(cls.chaos)
+        cls.tips = cn.str_entries(cls.files["Data\\Generals.str"].decode("latin-1"))
+        cls.plain_tips = cn.str_entries(cls.plain_files["Data\\Generals.str"].decode("latin-1"))
+
+    def test_command_button_ini_unchanged(self):
+        self.assertEqual(self.files["Data\\INI\\CommandButton.ini"], self.plain_files["Data\\INI\\CommandButton.ini"])
+
+    def test_images_ini_unchanged(self):
+        self.assertEqual(self.files[cn.IMAGES_INI], self.plain_files[cn.IMAGES_INI])
+
+    def test_redraw_defines_plant_pictures_once(self):
+        text = self.files[cn.REDRAW_INI].decode("latin-1")
+        sheets = {e.lower() for e in self.files if e.lower().startswith("art\\textures\\")}
+        for p in PLANT_PICTURES:
+            self.assertEqual(len(re.findall(r"^MappedImage\s+" + p + r"\s*$", text, re.M | re.I)), 1, p)
+            got = dict(fields(cn.parse_ini([text])["MappedImage"][p.lower()]["lines"]))
+            self.assertIn("art\\textures\\" + got["Texture"].lower(), sheets, p)
+
+    def test_plant_labels_in_str(self):
+        from tools import heavy_weapons_plant as hwp
+        for label in PLANT_LABELS:
+            self.assertTrue(label in self.tips, label)
+        self.assertIn("+ STRONG vs. Structures", self.chaos_v4_text)
+        self.assertEqual(self.tips["controlbar:privtooltipv4launcher"],
+                         cn.tip_text(self.chaos_v4_text,
+                                     cn.numbers_lines(self.chaos, "Spec_ChinaVehicleV4Launcher", capacity=True)))
+        self.assertEqual(self.tips["controlbar:privtooltipheavyweaponsplant"],
+                         cn.tip_text(hwp.TIP_TEXT, cn.numbers_lines(self.chaos, hwp.PLANT, capacity=True)))
+        self.assertTrue(self.tips["controlbar:privtooltipheavyweaponsplant"].startswith(
+            "Builds heavy long-range weapons."))
+        self.assertEqual(self.tips["object:privheavyweaponsplant"], "Heavy Weapons Plant")
+        self.assertEqual(self.tips["controlbar:privconstructheavyweaponsplant"], "&Heavy Weapons Plant")
+        self.assertFalse([k for k in self.tips if k.startswith("ccn_tip:priv_")])
+
+    def test_other_tips_unchanged(self):
+        ours = {k: v for k, v in self.tips.items() if k.startswith("ccn_tip:")}
+        self.assertEqual(ours, {k: v for k, v in self.plain_tips.items() if k.startswith("ccn_tip:")})
+        self.assertEqual({k: v for k, v in self.tips.items() if k not in PLANT_LABELS}, self.plain_tips)
+
+    def test_own_buttons_returned(self):
+        buttons = {e.button for e in self.entries}
+        self.assertTrue({"PRIV_Command_ConstructHeavyWeaponsPlant", "PRIV_Command_ConstructV4Launcher"} <= buttons)
+
+
 class CameoBuildTests(unittest.TestCase):
     BUTTONS = "Data\\INI\\CommandButton.ini"
     IMAGES = "Data\\INI\\MappedImages\\TextureSize_512\\CCN_CameoNames.ini"
@@ -3002,7 +3068,10 @@ class CameoBuildTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.out = os.path.join(cls.tmp.name, "!!ChaosCameoNames.gib")
         cls.REDRAW = cn.REDRAW_INI
-        cls.entries, cls.skipped, cls.redraws, cls.left = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.out)
+        cls.all_entries, cls.skipped, cls.redraws, cls.left = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.out)
+        # Chaos's own buttons; the Heavy Weapons Plant's two (always in since 2026-12-08) are not in its CommandButton.ini
+        # and have their own tests (HeavyWeaponsPlantLookTests, test_all_looks_have_plant_labels)
+        cls.entries = [e for e in cls.all_entries if e.button not in PLANT_BUTTONS]
         cls.classic_out = os.path.join(cls.tmp.name, "!!ChaosCameoNamesClassic.gib")
         cls.classic_entries, *_ = build_cameo_names.build(CHAOS_DIR, GAME_DIR, cls.classic_out, style="classic")
         cls.before_tactical = sorted(os.listdir(cls.tmp.name))
@@ -3249,7 +3318,9 @@ class CameoBuildTests(unittest.TestCase):
     def test_redraw_blocks_point_into_our_sheets(self):
         # every field set, so a Chaos picture defined with Status = ROTATED_90_CLOCKWISE is not drawn rotated
         chaos_pics = set(cn.Chaos(CHAOS_DIR, GAME_DIR).ini["MappedImage"])
-        self.assertEqual(sorted(self.redraw), sorted(r.picture for r in self.redraws))
+        # + the V4 build button's own picture of the Heavy Weapons Plant (2026-12-08); its two others are redraws
+        self.assertEqual(sorted(self.redraw), sorted([r.picture for r in self.redraws] + ["PRIVHWP_V4"]))
+        chaos_pics |= {p.lower() for p in PLANT_PICTURES}
         self.assertFalse({p.lower() for p in self.redraw} & {p.lower() for p in self.left})
         for name, body in self.redraw.items():
             d = dict(fields(body))
@@ -3304,12 +3375,14 @@ class CameoBuildTests(unittest.TestCase):
         # cell, the Wraith and Overlord unit pictures now disagree with another user of the same picture.
         # 2026-12-06 stealth badge: 560. The stealth levels join the cell key the same way; 8 redraw pictures whose
         # users disagree on them (Skycrane, Strategy Center, Troop Crawler, Black Lotus, Rebel, Jarmen Kell portrait,
-        # Tunnel Network, Spectre Gunship) keep name and icon without it and no longer match their button cell
-        cells = {cn.cell_key(e) for e in self.entries}
+        # Tunnel Network, Spectre Gunship) keep name and icon without it and no longer match their button cell.
+        # 2026-12-08 Heavy Weapons Plant (always in): 917 redraws, the plant's unit picture (sharing its dozer button's
+        # cell) and its portrait (1 new cell)
+        cells = {cn.cell_key(e) for e in self.all_entries}
         new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (915, 101, {"portrait": 446, "unit": 433, "upgrade": 102}, 560))
+                         (917, 101, {"portrait": 447, "unit": 434, "upgrade": 102}, 561))
 
     def test_badge_pixels(self):
         ranger = self._cut("Command_ConstructAmericaInfantryRanger")
@@ -3363,7 +3436,7 @@ class CameoBuildTests(unittest.TestCase):
         for name in (self.BUTTONS, self.IMAGES, self.REDRAW, self.STR):
             self.assertEqual(bigfile.read_file(self.classic_out, name), bigfile.read_file(self.out, name), name)
         self.assertEqual(sorted(e[0] for e in bigfile.read_entries(self.classic_out)), self.names)
-        self.assertEqual(self.classic_entries, self.entries)
+        self.assertEqual(self.classic_entries, self.all_entries)
 
     def test_classic_sheets_differ(self):
         sheet = "Art\\Textures\\" + cn.sheet_name(0)
@@ -3388,7 +3461,7 @@ class CameoBuildTests(unittest.TestCase):
         for name in (self.BUTTONS, self.IMAGES, self.REDRAW):
             self.assertEqual(bigfile.read_file(self.tactical_out, name), bigfile.read_file(self.out, name), name)
         self.assertEqual(sorted(e[0] for e in bigfile.read_entries(self.tactical_out)), self.names)
-        self.assertEqual(self.tactical_entries, self.entries)
+        self.assertEqual(self.tactical_entries, self.all_entries)
         self.assertNotEqual(self.tactical_str.encode("latin-1"), self.str_bytes)
         self.assertEqual(_no_icons(self.tactical_str).encode("latin-1"), self.str_bytes)
 
@@ -3457,6 +3530,20 @@ class CameoBuildTests(unittest.TestCase):
             for y in range(18):
                 self.assertTrue(all(abs(a - b) <= 2 for a, b in zip(ours.getpixel((x, y)), plain.getpixel((x, y)))),
                                 (x, y))
+
+    def test_all_looks_have_plant_labels(self):      # Heavy Weapons Plant (2026-12-08): always in, every look
+        for out in (self.out, self.classic_out, self.tactical_out):
+            tips = cn.str_entries(bigfile.read_file(out, self.STR).decode("latin-1"))
+            for label in PLANT_LABELS:
+                self.assertTrue(label in tips, (out, label))     # not assertIn: it prints all of Generals.str
+            # the look's own text of Chaos's V4 tooltip (marks, and Tactical's icons), then the numbers lines
+            self.assertTrue(tips["controlbar:privtooltipv4launcher"].startswith(tips["controlbar:tooltipchinabuildv4"]
+                                                                              + "\\n"), out)
+            redraw = bigfile.read_file(out, self.REDRAW).decode("latin-1")
+            for p in PLANT_PICTURES:
+                self.assertEqual(len(re.findall(r"^MappedImage\s+" + p + r"\s*$", redraw, re.M)), 1, (out, p))
+        for entries in (self.all_entries, self.classic_entries, self.tactical_entries):
+            self.assertTrue(PLANT_BUTTONS <= {e.button for e in entries})
 
     def test_look_output_names(self):
         self.assertEqual(os.path.basename(self.bcn.CLASSIC_OUT), "!!ChaosCameoNamesClassic.gib")
