@@ -565,6 +565,27 @@ class Chaos:
         dirs = (chaos_dir, game_dir) + ((generals,) if os.path.isdir(generals) else ())
         self._dirs, self._arch, self._sheets = dirs, None, {}
 
+    # an add-on's own INI files and text labels layered over the reader (add_overlay; the Heavy Weapons Plant,
+    # 2026-12-08): build_files writes its buttons through their own labels and picture names, not CommandButton.ini
+    overlay_strings = {}
+    overlay_buttons = frozenset()
+
+    def add_overlay(self, files, strings):
+        """Layer an add-on over the reader: its INI files ({archive path: bytes}) replace Chaos's file of the same path
+        or come in as new ones, and all INI is parsed again in the same path order; its {label: text} join the
+        strings. ini_files stays Chaos's (GameData reads). Sets overlay_strings (as given) and overlay_buttons (the
+        lower-case CommandButtons the overlay's files define) and drops the cached built / starting objects."""
+        texts = dict(self.ini_files)                # path -> (archive, name) to read, or our text
+        ours ={p.lower(): data.decode("latin-1") for p, data in files.items() if p.lower().endswith(".ini")}
+        texts.update(ours)
+        self.ini = parse_ini(t if isinstance(t, str) else bigfile.read_file(*t).decode("latin-1")
+                             for t in (texts[k] for k in sorted(texts)))
+        self.strings = {**self.strings, **{k.lower(): v for k, v in strings.items()}}
+        self.overlay_strings = dict(strings)
+        self.overlay_buttons = frozenset(parse_ini(ours.values())["CommandButton"])
+        for cache in ("_ccn_built", "_ccn_starting"):
+            self.__dict__.pop(cache, None)
+
     def command_button_ini(self):
         return bigfile.read_file(self.chaos_ini, "Data\\INI\\CommandButton.ini")
 

@@ -2937,6 +2937,59 @@ def _no_icons(text):
 
 
 @unittest.skipUnless(HAVE_CHAOS and HAVE_CTRL_BAR_PRO, "Chaos archive or its Ctrl Bar Pro add-on not installed")
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class OverlayTests(unittest.TestCase):
+    """Chaos.add_overlay: the Heavy Weapons Plant's INI files and text layered over the reader (2026-12-08)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from tools import heavy_weapons_plant as hwp
+        cls.hwp = hwp
+        cls.plain = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        cls.built_before = cn.built_objects(cls.chaos)          # fills the reader's cache before the overlay
+        cls.files, cls.labels = hwp.overlay(cls.chaos)
+        cls.chaos.add_overlay(cls.files, cls.labels)
+        cls.plain_entries = cn.collect(cls.plain)[0]
+        cls.entries = cn.collect(cls.chaos)[0]
+        cls.by_button = {e.button: e for e in cls.entries}
+
+    def test_dozer_uses_plant_set(self):
+        self.assertEqual(cn._first(self.chaos.ini["Object"], "Tank_ChinaVehicleDozer", "CommandSet"),
+                         "PRIV_Tank_ChinaDozerCommandSet")
+        self.assertEqual(cn._first(self.plain.ini["Object"], "Tank_ChinaVehicleDozer", "CommandSet"),
+                         "Tank_ChinaDozerCommandSet")
+
+    def test_plant_buttons_collected(self):
+        plant = self.by_button["PRIV_Command_ConstructHeavyWeaponsPlant"]
+        self.assertEqual((plant.name, plant.kind, plant.picture), ("Heavy Weapons Plant", "Building", "PRIVHWP_Plant"))
+        v4 = self.by_button["PRIV_Command_ConstructV4Launcher"]
+        self.assertEqual((v4.name, v4.kind, v4.picture), ("V4 Launcher", "Vehicle", "PRIVHWP_V4"))
+        self.assertEqual(v4.hit, ("off", "now"))                 # ground only
+
+    def test_overlay_buttons(self):
+        self.assertEqual(self.chaos.overlay_buttons,
+                         {"priv_command_constructheavyweaponsplant", "priv_command_constructv4launcher"})
+        self.assertEqual(self.chaos.overlay_strings, self.labels)
+        self.assertEqual(self.chaos.strings["object:privheavyweaponsplant"], "Heavy Weapons Plant")
+
+    def test_plain_reader_has_no_overlay(self):
+        self.assertEqual((self.plain.overlay_strings, self.plain.overlay_buttons), ({}, frozenset()))
+        self.assertNotIn("object:privheavyweaponsplant", self.plain.strings)
+
+    def test_other_entries_unchanged(self):
+        new = {"PRIV_Command_ConstructHeavyWeaponsPlant", "PRIV_Command_ConstructV4Launcher"}
+        self.assertEqual([e for e in self.entries if e.button not in new], self.plain_entries)
+        self.assertEqual(len(self.entries), len(self.plain_entries) + 2)
+
+    def test_caches_cleared(self):
+        self.assertNotIn("priv_tank_chinaheavyweaponsplant", self.built_before)
+        self.assertIn("priv_tank_chinaheavyweaponsplant", cn.built_objects(self.chaos))
+
+    def test_ini_files_stay_chaos(self):
+        self.assertEqual(self.chaos.ini_files, self.plain.ini_files)
+
+
 class CameoBuildTests(unittest.TestCase):
     BUTTONS = "Data\\INI\\CommandButton.ini"
     IMAGES = "Data\\INI\\MappedImages\\TextureSize_512\\CCN_CameoNames.ini"
