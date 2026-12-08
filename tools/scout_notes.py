@@ -2831,12 +2831,15 @@ NOTES.update({
             'catalog).',
             '**If the Crusaders come anyway.** Every 5 minutes (Easy) or 3 minutes (Normal and Hard) 3 Crusaders '
             '(HP 500, range 150) arrive at F2 and split to guard spots at H5, F5 and E3; from the 4th wave on, '
-            'most likely 3 of them at a time leave their spot and hunt you. One Vehicle Patrol (2 Humm-Vees, 3 '
-            'Rangers, 2 Missile Defenders) also comes 2 minutes after the UN leaves and hunts whatever it sees. '
-            'Meet them at your ramps with **hidden RPG Troopers and Rocket Buggies** behind a Tunnel Network '
-            '(scripts Crusader Reinforcements 01 Enter (E), Crusaders to Guard Stations, Numbers Control of '
-            'Crusader Guard 01, Vehicle Patrol Reinforce 01 Timer, Spawn Vehicle Patrol Reinforce 01 and ES '
-            'Vehicle Patrol Reinforcements 01; script Crusader Reinforcements 01 Enter (N, H); catalog).',
+            'most likely 3 of them at a time leave their spot and hunt you. From 2 minutes after the UN leaves, a'
+            ' Vehicle Patrol (2 Humm-Vees, 3 Rangers, 2 Missile Defenders) also comes every 2 minutes while fewer'
+            ' than 2 are out (each dead one makes room for a new one), until you reach $30,000; each hunts '
+            'whatever it sees. Meet them at your ramps with **hidden RPG Troopers and Rocket Buggies** behind a '
+            'Tunnel Network (scripts Crusader Reinforcements 01 Enter (E), Crusaders to Guard Stations, Numbers '
+            'Control of Crusader Guard 01, Vehicle Patrol Reinforce 01 Timer, Vehicle Patrol Reinforce 01 Timer '
+            'Reset, Spawn Vehicle Patrol Reinforce 01, PS Vehicle Patrol Reinforcements 01, ES Vehicle Patrol '
+            'Reinforcements 01 and Expand to Blue Border (13); script Crusader Reinforcements 01 Enter (N, H); '
+            'catalog).',
             '**Supply planes (from $20,000).** 60 seconds after $20,000 the first plane flies to the NW village '
             '(C3), right over C4-C5 next to your base, and **3 free Sniper Quad Cannons** arrive at A5. Then one '
             'goes to H4, and after that planes go to all five villages (C3, H4, B8, E7, H8) every 20 to 60 '
@@ -2930,10 +2933,11 @@ NOTES.update({
             'teams that hunt you (4 Battlemasters; 3 Dragon Tanks; 3 Dragon Tanks with 3 Troop Crawlers; 4 Troop '
             'Crawlers with 4 Battlemasters), one of each alive at a time, for as long as you stay above it. '
             "Holding more than $25,000 fires China's Cluster Mines once at **your costliest spot**, so keep "
-            'costly buildings apart. China has no build list, so killing its **War Factory at G2** before you get'
-            ' rich most likely stops the tank teams for good (scripts Build Attack Teams, China Strikes Back and '
-            'Hunt; teams China - Crowd Control01, China - Crowd Control02, China - Crowd Control04 and China - '
-            'Crowd Control05; group 4 at F3; places).',
+            'costly buildings apart. Breaking the Airport Terminal at B1 or killing its guards sets off both for '
+            'good, whatever money you hold. China has no build list, so killing its **War Factory at G2** before '
+            'you get rich most likely stops the tank teams for good (scripts Build Attack Teams, China Strikes '
+            'Back, Saigon Falls and Hunt; teams China - Crowd Control01, China - Crowd Control02, China - Crowd '
+            'Control04 and China - Crowd Control05; group 4 at F3; places).',
             '**The $22,500 jackpot at F2.** When all 5 Red Guards of the bunker at F2 are dead, 9 crates of '
             '$2,500 appear at G2-H2, and only you can pick them up. Break that bunker from range: Rocket Buggies '
             '(380) outrange the Gattling Cannon (225), Flame Tower (210), Reaper (175) and Gattling Tank (150) of'
@@ -3969,15 +3973,16 @@ NOTES.update({
             '🛡️ **You most likely cannot lose:** the lose check waits until every one of your things is gone, and'
             ' you also own a Command Center past the map edge at C8 that nobody can reach (script Lose '
             'Condition).',
-            '⏰ **What wakes the north base:** on Normal and Hard it wakes 24 seconds after you kill any one of '
-            'its buildings, the south base (PlyrAmerica2) is destroyed, you have $1,500 or more of units in '
-            "E1-H2, you have freed the POWs and Jarmen's first car bomb is dead (in either order), or 4 minutes "
-            'after you build a SCUD Storm, a Newclear Missile or a Particle Cannon (about 4 minutes 24 seconds in'
-            ' all). On every difficulty, getting into its Chemical Bunkers (F2, H2) or the building CivBuilding2 '
-            '(H2) wakes it too, and on Easy that is the only way. Only then do its attack, power, Particle Cannon'
-            ' and plane scripts switch on (scripts IF PlayerAmerica2 is destroyed set timer to Activate '
-            'AIOpponent, IF Player enters civ buildings set timer to Activate AIOpponent and IF PlayerAmerica2 is'
-            ' destroyed enable AIOpponent folders).',
+            '⏰ **What wakes the north base:** on Normal and Hard it wakes 24 seconds after the south base '
+            '(PlyrAmerica2) is destroyed, you have $1,500 or more of units in E1-H2, you have freed the POWs and '
+            "Jarmen's first car bomb is dead (in either order), or 4 minutes after you build a SCUD Storm, a "
+            'Newclear Missile or a Particle Cannon (about 4 minutes 24 seconds in all). On every difficulty, '
+            'getting into its Chemical Bunkers (F2, H2) or the building CivBuilding2 (H2) wakes it too, and on '
+            'Easy that is the only way. Killing one of its buildings does not wake it: that check is never true '
+            "in the game's code. Only once it wakes do its attack, power, Particle Cannon and plane scripts "
+            'switch on (scripts IF PlayerAmerica2 is destroyed set timer to Activate AIOpponent, IF Player enters'
+            ' civ buildings set timer to Activate AIOpponent and IF PlayerAmerica2 is destroyed enable AIOpponent'
+            ' folders).',
             '⚔️ **South base attacks at 2:50:** 170 seconds after you get control, 4 Humm-Vees, 4 Crusaders, 10 '
             'Rangers and 4 Missile Defenders come from E8 and hunt you; 40 seconds later 4 Humm-Vees, 4 '
             'Crusaders, 4 Paladins and 4 Missile Defenders take the back path into your base at A7-C8. Units of '
@@ -4072,15 +4077,14 @@ NOTES.update({
             'Artillery Platforms and Repair Pad in HARD, Damage Early Oil Derricks and Spawn AI Controlled '
             'Artillery Platforms in HARD Mode; group 8 at G4; teams Base Area Attackers; places).',
             '**What not to do before you are ready.** On Normal and Hard the north base wakes 24 seconds after '
-            'you **kill any one of its buildings**, keep $1,500 or more of units in E1-H2, or about 4 minutes 24 '
-            'seconds after you build a SCUD Storm, a Newclear Missile or a Particle Cannon (the Underminer is not'
-            ' on that list). On every difficulty getting into the Chemical Bunkers (F2, H2) or CivBuilding2 (H2) '
-            'wakes it, and on Easy nothing else does, so on Easy stay out of them and its Particle Cannons and '
-            'powers most likely never fire. Waking switches on its attack, power, Particle Cannon and plane '
-            'scripts and gives it Paradrop (scripts IF PlayerAmerica2 is destroyed set timer to Activate '
-            'AIOpponent, IF Player enters civ buildings set timer to Activate AIOpponent, Set SUper Weapon Built '
-            'timer when player builds a super and IF PlayerAmerica2 is destroyed enable AIOpponent folders; '
-            'places).',
+            'you keep **$1,500 or more of units in E1-H2**, or about 4 minutes 24 seconds after you build a SCUD '
+            'Storm, a Newclear Missile or a Particle Cannon (the Underminer is not on that list). On every '
+            'difficulty getting into the Chemical Bunkers (F2, H2) or CivBuilding2 (H2) wakes it, and on Easy '
+            'nothing else does, so on Easy stay out of them and its Particle Cannons and powers most likely never'
+            ' fire. Waking switches on its attack, power, Particle Cannon and plane scripts and gives it Paradrop'
+            ' (scripts IF PlayerAmerica2 is destroyed set timer to Activate AIOpponent, IF Player enters civ '
+            'buildings set timer to Activate AIOpponent, Set SUper Weapon Built timer when player builds a super '
+            'and IF PlayerAmerica2 is destroyed enable AIOpponent folders; places).',
             '**North waves.** Its first wave needs the south base dead, a hit by you on the north base and 285 '
             'seconds since you got control, and it comes even if the base is not awake: 4 Crusaders, 4 Humm-Vees '
             'and 4 Paladins walk from D6 to C7 and hunt, and 95 seconds later the script gathers up to 3 '
@@ -4140,7 +4144,8 @@ GLANCE.update({
     "GLA03 Stealth": Glance(
         'Hold $40,000 at one moment (backup: break the Airport Terminal at B1 or kill its guards, and wipe '
         'out China).', (
-        'More than $17,400 makes China send tank teams at you; more than $25,000 brings Cluster Mines once.',
+        'More than $17,400 makes China send tank teams, more than $25,000 brings Cluster Mines once, and '
+        'breaking the Airport Terminal or killing its guards sets off both.',
         'Kill the 5 Red Guards in the bunker at F2 for 9 crates worth $22,500.',
         'SCUD Storm and Underminer are locked, and every dollar you spend is a dollar off the win.',)),
     "GLA04 Stealth": Glance(
@@ -4152,7 +4157,8 @@ GLANCE.update({
         'Defenders.',
         'From 10 minutes a Fuel Air Bomb hits your costliest spot, again about every 8 minutes.',)),
     "GLA05 Stealth": Glance(
-        'Own at least 4 Chemical Bunkers when both American sides are wiped out.', (
+        "Own at least 4 Chemical Bunkers when both American sides are wiped out or have none of the script's "
+        'listed units and main buildings left.', (
         'The AI wakes 2.5 minutes after the film on every difficulty.',
         'You lose when fewer than 4 Chemical Bunkers are left on the map, yours or not, so do not let them '
         'get destroyed.',

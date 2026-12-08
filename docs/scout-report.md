@@ -176,6 +176,9 @@ How some things are read here (checked against the game's code):
 - **Tech locks:** `TECHTREE_MODIFY_BUILDABILITY_OBJECT` 0 means buildable (prerequisites still apply), 1 buildable
   ignoring them, 2 locked, 3 only the AI (GLA09: taking the sneak attack Command Center unlocks your SCUD Storm and
   Underminer on Normal and Hard).
+- **A check that is never true:** `PLAYER_DESTROYED_N_BUILDINGS_PLAYER` was never written in the game's code
+  (`ScriptConditions::evaluatePlayerDestroyedNOrMoreBuildings` returns false, "implement me"), so GLA12's "kill any
+  north-base building" wake never happens (China 05 Artillery uses it only for voice lines).
 - **Delayed scripts** are first checked at a random moment in their first 2 seconds, so GLA11's toxin money check
   never sees the starting money that a delay-0 script sets to $0 first.
 - **Your start** leaves out things past the map edge and crates: GLA12's only placed things of yours are an off-map
@@ -252,3 +255,7 @@ How some things are read here (checked against the game's code):
   base on Easy wakes at $2,000 of units in E2-G4; GLA10's Glance (one squad frees the cannon); GLA11's lose checks
   list their exact kinds (a captured Missile Artillery Platform never counts); GLA12's wake also counts a Particle
   Cannon, about 4:24 after it is built. 108 scout tests, full suite 811 OK.
+- 2026-12-08 (Codex round 3): four findings, all verified and fixed: GLA12's building-kill wake is a check the engine
+  never makes true; GLA02's Vehicle Patrol comes back every 2 minutes while fewer than 2 are out, until $30,000;
+  GLA03's Glance and step 4 add the airport trigger for the tank teams and Cluster Mines; GLA05's Glance gives both
+  win branches. 108 scout tests.
