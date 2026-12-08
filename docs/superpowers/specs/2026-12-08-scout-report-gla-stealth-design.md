@@ -162,3 +162,4 @@ read it when a rule matters):
   `scout_hard.reach`, GLA01, 04, 05, 06, 08, 09, 10, 11, 12 note lines); 811 tests OK.
 - Codex review round 3 (`codex-review-3.txt`): four findings (GLA02, GLA03, GLA05, GLA12), all verified and fixed;
   engine fact: PLAYER_DESTROYED_N_BUILDINGS_PLAYER is never true (not implemented).
+- Codex review round 4 (`codex-review-4.txt`, last): one finding (GLA12 step 3, car bomb + POW rescue), fixed.

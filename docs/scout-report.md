@@ -259,3 +259,5 @@ How some things are read here (checked against the game's code):
   never makes true; GLA02's Vehicle Patrol comes back every 2 minutes while fewer than 2 are out, until $30,000;
   GLA03's Glance and step 4 add the airport trigger for the tank teams and Cluster Mines; GLA05's Glance gives both
   win branches. 108 scout tests.
+- 2026-12-08 (Codex round 4, the last): one finding, fixed: GLA12's step 3 now says the car bomb's death wakes the
+  north base only together with the POW rescue (in either order). Full suite 811 OK.

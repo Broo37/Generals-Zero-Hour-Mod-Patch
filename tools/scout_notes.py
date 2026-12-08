@@ -4057,14 +4057,15 @@ NOTES.update({
             ' north base is awake, the south base losing a Patriot while the countdown runs also frees them about'
             ' 28 seconds later), and you get the Tunnel Networks at D5 and F6. Walk the men into D5-E6 for '
             "**$15,000**; Jarmen's own squad then drives to D2 and attacks the north base. Then destroy group 2 "
-            "at D8 and group 3 at E8. On Normal and Hard the death of the south base, or of Jarmen's car bomb, "
-            '**wakes the north base** 24 seconds later, so have your defense ready first (scripts Display POW '
-            'message 3, Player hears Jarmen POWs plea, Display POW message 2, USA Define Object Lists, If Terror '
-            'Cell Activated then Give The PLayer control of Tunnel Networks, Activate JarmenSquad to PlyrGLA if '
-            'POWTeam is rescued, Jarmen Battlebus Move out and follow path, Jarmen Squad Attacks - Jarmen attacks'
-            ' - Battle Bus unloads, America2 kill off remaining units and SET supply area timer and IF '
-            'PlayerAmerica2 is destroyed set timer to Activate AIOpponent; group 2 at D8; group 3 at E8; '
-            'waypoints JarmenBattleBusPath).',
+            'at D8 and group 3 at E8. On Normal and Hard the death of the south base **wakes the north base** 24 '
+            "seconds later, and so does freeing the POWs once Jarmen's car bomb is dead (or the car bomb dying "
+            'after you freed them), so if the car bomb is already gone, have your defense ready before you walk '
+            'into E8 (scripts Display POW message 3, Player hears Jarmen POWs plea, Display POW message 2, USA '
+            'Define Object Lists, If Terror Cell Activated then Give The PLayer control of Tunnel Networks, '
+            'Activate JarmenSquad to PlyrGLA if POWTeam is rescued, Jarmen Battlebus Move out and follow path, '
+            'Jarmen Squad Attacks - Jarmen attacks - Battle Bus unloads, America2 kill off remaining units and '
+            'SET supply area timer and IF PlayerAmerica2 is destroyed set timer to Activate AIOpponent; group 2 '
+            'at D8; group 3 at E8; waypoints JarmenBattleBusPath).',
             '**Money and extra spots.** The docks at E2 and H1 ($81,000 each, $91,000 on Hard) sit inside the '
             'north base, E8 (in the south base) has $55,500 and G5 has $60,500, but G5 sits next to group 8 at G4'
             ' (7 Laser Paladins, 2 Railgun Artillery, 5 OP Laser Comanches), and only after the north base wakes '
