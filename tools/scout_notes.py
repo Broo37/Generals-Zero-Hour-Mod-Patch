@@ -2633,6 +2633,1591 @@ GLANCE.update({
 })
 
 
+NOTES.update({
+    "GLA01 Stealth": {
+        "lines": [
+            '🎯 **Goal:** bring the Dam at G3 down to half its health (1500 of its 3000 HP). The game then takes '
+            'over, blows the Dam, plays the flood and wins about 34 seconds later; nothing else has to die '
+            '(scripts Dam is Badly Damaged, Bring up Bars, Finish Off Dam, Victory Conditions and Victory '
+            'Announce).',
+            '⚠️ **Lose check:** you lose only when every last unit and building of yours is gone, and there is no'
+            ' timer. You also own a Black Market past the map edge at A6 from the first second, which most likely'
+            ' nothing can reach, so the lose check most likely never fires (script Defeat Conditions).',
+            '🏚️ **First job, China Base 1 (B2-C3):** with the opening army you must finish every piece of base 1 '
+            'and its Rescue Wave, which leaves 3 seconds after the opening army becomes yours (about 1.5 seconds '
+            'after you get control). Only then does the film run and the map open; the game sends your survivors '
+            'to the mountain base at B6, which is handed to you when anything of yours reaches A5-C7, or at once '
+            "if base 1's gate guards are dead too (scripts Return to Game View, Drop Bars, Rescue Wave timer, "
+            'Rescue Wave Attack, Move Commands, Give Base to Player, Bring up the Bars and Go to Orange).',
+            '🌊 **Waves on Normal and Hard:** 60, 120 and 180 seconds after you get the base, 2, 4 and 4 Red Guard'
+            ' come from E3 down the road (E4, D5, C5, B5) to your base at B6. On Hard 2 and then 3 Battlemaster '
+            'follow at 240 and 360 seconds. Easy has no waves (scripts China Attack Player Timers, China Attack '
+            'Player 1, China Attack Player 2, China Attack Player 3, China Attack Player 4, China Attack Player 5'
+            ' and China Attack Player Path).',
+            '🛑 **Stop the waves early:** the moment one of your armed units stands in the big area around the '
+            'village (E6; the area reaches D2-G8), every wave not yet sent is switched off for good (script '
+            'Cancel China Attack Teams).',
+            '🚧 **Patrols and bunkers:** after the mission film two patrols loop the road (B4-D5 and D5-E5). '
+            'Stepping into E3-G4 sends four Chinese teams into the base 2 bunkers (E3, E4, F4), and hitting the '
+            'base 2 sentry team makes it hunt you (scripts China Road Patrol 1, China Road Patrol 2, Garrison '
+            'Bunkers and China Base 2 Sentry 1).',
+            '💰 **Money:** you start with 0. When the base is handed over your money is set to 5000 (set, not '
+            'added, so crates picked up before are lost). The handover comes when base 1, its gate guards and the'
+            ' Rescue Wave are all dead, or as soon as you have anything in A5-C7 (scripts Player Cash and Give '
+            'Base to Player).',
+            '🎁 **Free Rebels:** kill the village guards and their Speaker Tower at E6, and 3 seconds later 15 '
+            'Rebels appear for you at D6-E6 (scripts Town is Liberated, Spawn Rebel Timer Delays, Spawn Rebels '
+            'Wave 1, Spawn Rebels Wave 2, Spawn Rebels Wave 3, Spawn Rebels Wave 4 and Spawn Rebels Wave 5).',
+            '🔫 **Secret Arms Dealer and east Technicals:** after the mission film, walk any unit into A7-B8 and '
+            'the hidden Arms Dealer and a Tunnel Network at A7 become yours. Any unit in G7-H8 (checked every 5 '
+            'seconds) brings the 8 Technicals waiting at H8 to your side. Until then they are not your allies and'
+            ' do not fight next to you; they only share your enemy (scripts Secret Arms Dealer Discovered and '
+            'East Side Forces Join Player).',
+            '🧢 **Rank 5 at most, and plain-name changes miss you:** your rank stops at 5, so Sneak Attack, Barrel'
+            ' Bomb and the other rank 8 powers never come. The script hides the Scorpion Rocket button and gives '
+            'it back with the secret Arms Dealer, but it names the plain Arms Dealer, so it does nothing to your '
+            'Stealth one. The same script takes SCUD Storm off your Worker (scripts Set Max Rank, Set Upgrades '
+            'and Secret Arms Dealer Discovered).',
+        ],
+        "areas": [Area('China Base 2 Area', 'bunkers get manned', 'alarm'),
+                  Area('Music Change to Combat', 'enter: waves stop', 'alarm')],
+        "targets": [Target('Dam', 'break to half: WIN', 'win')],
+        "beat": [
+            '**Win base 1 with what you get.** When the opening film ends you get the opening Technicals and '
+            'tanks, 2 hidden Combat Cycles and 3 Bomb Trucks, which the script sends along paths that end at B3 '
+            'within 12 seconds; you have **0 money**. Finish every piece of China Base 1 (B2-C3: the War Factory '
+            'and reactors at C3, the reactors and Command Center at B2) and **the Rescue Wave**, which sets off '
+            'about 1.5 seconds after you get control and hunts you once it reaches B3-B4. Spend the Bomb Trucks '
+            'on the big buildings. The Gattling Cannon at C3 (reach 225, air 400) and the Flame Tower (210) '
+            'outshoot your Technicals and Cobra tanks (150) (scripts After Opening, Player New Bomb Truck Timers,'
+            ' Drop Bars, Rescue Wave timer, Rescue Wave Attack and Player Cash; group 8 at B3; group 6 at C3; '
+            'catalog).',
+            '**The film, then your base at B6.** When base 1 and the Rescue Wave are dead, a film of about 33 '
+            'seconds runs with no control, the map opens, and the game itself sends your surviving opening units '
+            'to B6. The mountain base with its Supply Stash is handed over, with your money **set to 5000**, as '
+            'soon as you have anything in A5-C7 (or at once if the gate guards are dead too). That moment also '
+            'starts the wave clock (scripts Bring up the Bars, Go to Orange, Move Commands, Give Base to Player '
+            'and China Attack Player Timers; places).',
+            '**Hold the road at B5, or switch the waves off.** On Normal and Hard, Red Guard (2, 4 and 4) appear '
+            'at E3 60, 120 and 180 seconds after the handover and walk E4, D5, C5 and B5 to B6; on Hard 2 and '
+            'then 3 Battlemaster follow at 240 and 360 seconds. Red Guard reach only 110 and Battlemaster 150, so'
+            ' a few tanks and Rebels at B5 hold them. Better: slip **one armed unit** (a hidden Combat Cycle) '
+            'into the village area around E6, past group 1 on the road at D5, and every wave not yet sent is '
+            'cancelled (scripts China Attack Player Timers, China Attack Player 1, China Attack Player 4, China '
+            'Attack Player Path and Cancel China Attack Teams; waypoints China Spawn Base Attackers; group 1 at '
+            'D5; catalog).',
+            '**Free the village for 15 Rebels.** The village at E6 is held by the China Town Guards, most likely '
+            'group 2 (2 Conscripts and the Speaker Tower named China Town). Kill all of it and 3 seconds later 15'
+            ' Rebels appear for you at D6-E6. Going there also stops the waves, because the village is inside '
+            'that area. Watch the road patrols and group 1 (2 Object 279, 2 War Master) at D5 on the way (scripts'
+            ' Town is Liberated, Spawn Rebel Timer Delays, Spawn Rebels Wave 1, Cancel China Attack Teams and '
+            'China Road Patrol 1; group 2 at E6; group 1 at D5; teams China Town Guards).',
+            '**Grab the extras.** After the mission film, walk any unit into A7-B8 and the secret Arms Dealer and'
+            ' a Tunnel Network at A7 become yours. Any unit in G7-H8 brings the 8 Technicals from H8, but group 4'
+            ' (7 War Master at E8) and group 11 (6 War Master at F5) sit by the river on the way. Money: 6 supply'
+            ' piles at B7 next to your base, a Supply Dock at E5 by group 5 (3 Object 279), and a Spy Satellite '
+            'at G8 to capture (scripts Secret Arms Dealer Discovered and East Side Forces Join Player; group 4 at'
+            ' E8; group 11 at F5; group 5 at E5; places).',
+            '**Build up for the Dam, on the ground and from range.** **Do not fly at it:** the Gun Battery at F2 '
+            'hits aircraft out to 420, the Gattling Tanks out to 350 and the Object 279 out to 290. Your best '
+            'reach is the hidden **Frog Rocket Launcher** (1100, ground 510, only 90 HP, most likely needs the '
+            'rank 1 pick of the same name), then the Rocket Sniper (600, 460) and the King Cobra (1500, 400). All'
+            ' of them outshoot the Object 279 (290), Emperor Overlord (175), Reaper (175) and Gattling Tank (150 '
+            "on the ground). The map's build locks name only plain GLA kinds, so they do not block your Stealth "
+            'units, but SCUD Storm is taken off your Worker. Your rank stops at 5: Ambush and GPS Scrambler (rank'
+            ' 3) are in reach, Sneak Attack (rank 8) is not (scripts Set Max Rank and Set Upgrades; group 15 at '
+            'F2; group 13 at E2; group 14 at F3; catalog).',
+            "**Clear the guards around the Dam from range.** Base 2's bunkers (E3, E4, F4) fill with Chinese "
+            'teams the moment you step into E3-G4, an area that reaches G3 where the Dam stands. Mines lie at F2 '
+            '(2), E2, E3 and F3. Around the Dam wait group 13 at E2 (4 Gattling Tank, 3 Object 279), group 15 at '
+            'F2 (Gun Battery, 4 Gattling Tank, 6 Conscripts), group 14 at F3 (3 Emperor Overlord, a Reaper) and '
+            'group 16 at H4 (6 Gattling Tank). Groups 13 and 15 hold hidden Listening Outposts, which most likely'
+            ' spot your hidden units. Pull the guards out a few at a time with long-reach units before you move '
+            'in, and do not shoot the base 2 sentry team unless you are ready for it to hunt you (scripts '
+            'Garrison Bunkers and China Base 2 Sentry 1; group 13 at E2; group 15 at F2; group 14 at F3; group 16'
+            ' at H4; catalog).',
+            '**The finish: the Dam (G3).** Hit the Dam (3000 HP) until it is at half health or less. Then the '
+            'game locks your controls, kills the Dam, the river and lake rise, the Chinese stop treating you as '
+            'an enemy, and you win about 34 seconds later. Nothing else has to die, and your units stop shooting '
+            'the Dam on their own (scripts Dam is Badly Damaged, Bring up Bars, Finish Off Dam, Player Units '
+            'Stop, Victory Conditions and Victory Announce; group 15 at F2; catalog).',
+        ],
+    },
+    "GLA02 Stealth": {
+        "lines": [
+            '🎯 **Goal: $40,000 in your pocket.** There is nothing to destroy: the moment you hold $40,000 at one '
+            'time, the camera turns and 10 seconds later you win. Money you spend does not count, so stop buying '
+            'near the end (scripts Win Condition Start and Win Condition Final).',
+            '⚠️ **Lose check:** you lose only when everything you own is gone, and there is no time limit. Your '
+            'Black Market sits past the map edge at A6, so most likely this never happens (scripts Loss Condition'
+            ' Active and Loss Condition).',
+            '📈 **Your money wakes the enemy:** at $20,000 the map grows, the UN trucks stop, US soldiers fly into'
+            ' the UN base (F3) and supply planes start; at $30,000 the US Armor General arrives in the north with'
+            ' $50,000 to build a base (scripts Expand to Green Border (09), Expand to Blue Border (13) and BG02 '
+            'is Rich).',
+            '🪖 **Crusader waves:** once the 2 UN Humm-Vees leave the UN base, 3 Crusaders come in at F2 every 5 '
+            'minutes on Easy and every 3 minutes on Normal and Hard. They stop for good the moment the old UN '
+            'Barracks at F3 is destroyed (scripts Crusader Reinforcements 01 Enter (E), Crusader Reinforcements '
+            'ReEnabler and Crusader Reinforcements Stop; script Crusader Reinforcements 01 Enter (N, H)).',
+            '💥 **Hunt trap:** when both UN Humm-Vees reach the east edge (H4), every UN unit hunts you, the 2 '
+            'hidden Colonel Burtons (range 350) too. If you kill both Humm-Vees while the old UN Barracks still '
+            'stands, the hunt and the Crusaders start at once, even early in the game (scripts Everyone Attack!, '
+            'UN Forces Evac 04a, UN Forces Evac 04b and Crusader Reinforcements 01 Enter (E); script Crusader '
+            'Reinforcements 01 Enter (N, H)).',
+            '💰 **Where the money comes from:** a UN truck that reaches a village drops 10 crates of $100, and the'
+            ' supply planes drop crates on the villages (C3, H4, B8, E7, H8). Villagers run out of their homes to'
+            ' grab them first; they are your enemies, so shoot them (scripts Southern Route Team 01 Drop in SC, '
+            'SS Ed the Airlifter, SC Villagers House01 Come Out, SS SC House01 Dwellers and Civie02 is Stealing '
+            'Crates (05)).',
+            '🛩️ **Raptor escorts:** shoot down 2 planes on the same route and every later plane on that route '
+            'brings 2 Raptors (range 320) that attack along its path, until you reach $30,000 (scripts Fred MkII '
+            'Escorts Initialize, Fred MkII Escorts Go, SS Fred MkII Escorts and Expand to Blue Border (13)).',
+            '🧩 **The US never counts your army:** its attack teams wait for plain GLA Rebels, RPG Troopers, '
+            'Technicals, Scorpions, Quad Cannons or Tunnel Networks. Your Stealth units are other kinds, so those'
+            ' teams are never built (scripts C Armor Attack 01, C Infantry Attack 01, C Anti-Infantry Team 01, C '
+            'Anti-Vehicle Team 01 and C Anti-Tunnel Team 01).',
+            '🎁 **Free help:** 3 Sniper Quad Cannons (air range 350) join you at A5 when the first supply plane '
+            'comes in, and taking over the old UN Barracks drops a $2,500 crate (scripts Spawn 1st Quad '
+            'Reinforcments, SS Quads Reinforcements and Player Captures UN Barracks).',
+            '🔧 **Normal and Hard:** the more trucks you kill, the more UN guards come: escorts after 3 kills on '
+            'one road, village guards after 5 that are replaced only once, and two patrol groups after 6 that '
+            'come only once. On Hard there is also no voice warning when enemies reach your ramps (scripts '
+            'Initiate SR MkII Escort, Initiate MkIII Escorts, Initiate BG01 Patrols and Enemy in Area 01 (15)).',
+        ],
+        "areas": [Area('UN to US Barracks Area', 'UN base, US at $20k', 'alarm'),
+                  Area('Player Base Ramp 01 Area', 'your east ramp', 'alarm'),
+                  Area('Player Base Ramp 02 Area', 'your north ramp', 'alarm')],
+        "targets": [],
+        "beat": [
+            '**Opening (B5).** When you get control the game hands you a base: Command Center, Barracks, a Supply'
+            ' Stash at A7, 2 Workers, 2 Technicals and 6 Rebels. The supply piles at A7 and B7 hold $7,000 in '
+            'all. No script sets your cash, so you most likely start with $10,000, and at the start the game buys'
+            ' Extra Salvage at your Black Market, which this map makes free: its price line reads 0, and the old '
+            '$2,500 after it is only a comment. Put both Workers on the piles and build a few hidden units for '
+            'hunting trucks (scripts INTROPlayerControl, Starting Cash in Supply Piles and Grant Extra Salvage; '
+            'places).',
+            '**The UN trucks (first part).** The first convoy starts 20 seconds after the intro at the south edge'
+            ' (E8); after it one starts at C4 right next to your base, then one from the north-east (H4), then a '
+            'new one every 10 to 45 seconds, never two at once. Each is a Convoy Truck with 2 UN Humm-Vees (range'
+            ' 150). A truck that reaches the SC, SW or SE village drops 10 crates of $100 and the villagers run '
+            'out for them. Ambush the roads around C4-D5 with hidden **Technicals, Rocket Buggies (380) and '
+            'Cobras** and pick up every crate (scripts First Southern Route Counter, First Southern Route '
+            'Dispatched, First Northern Route Counter, Southern Route Timer, Northern Route Timer, Northeastern '
+            'Route Timer and Southern Route Team 01 Drop in SC; teams Northern Route Team 01; waypoints Northern '
+            'Route Start Point; catalog).',
+            "**Normal and Hard: the UN fights back.** After 3 kills on one road, that road's trucks get an escort"
+            ' (1 UN Humm-Vee and 4 UN Soldat); after 5 kills on any road, 4 UN Soldat go into each of the SC, SW '
+            'and SE villages and each village gets one new group, only once, after its first group dies; after 6,'
+            ' two patrol groups (5 UN Soldat with 1 or 2 UN Humm-Vees) roam from G3 once each and do not come '
+            'back. Easy has none of this. Keep a **Stinger Site or Tunnel Network** at each ramp (C5-D6 and '
+            'A4-B4) (scripts Initiate SR MkII Escort, Initiate MkIII Escorts, SC Escort MkIII Go, Initiate BG01 '
+            'Patrols and Patrol 01 Go; teams SR Escort MkII, SC Garrison Team01, Patrol Group 01 and Patrol Group'
+            ' 02).',
+            '**Get ready before $20,000.** The moment you hold $20,000 the map grows, the trucks stop, and 2 '
+            'Chinooks (group 8 at H3) bring 8 Rangers, 4 Marines and 4 Missile Defenders to the helipads at '
+            'E4-F4; about 34 seconds after the first one lands, the old UN Barracks (F3) becomes theirs with '
+            '$20,000. You decide when this happens: first spend on defenses (**Stinger Sites and hidden Flak '
+            'Emplacements** at the ramps), then let the cash grow (scripts Expand to Green Border (09), Helos to '
+            'Follow Their Paths, UN Forces Evac 01, UN Forces Evac 02 and UN Forces Evac 03 Xfer Barracks; group '
+            '8 at H3; group 4 at F3; catalog).',
+            '**The UN Barracks trick (F3).** Destroy the old UN Barracks first: that stops the Crusader waves for'
+            ' good, and without it the US commandos most likely cannot build their patrols and village guards. '
+            'Then kill the 2 UN Humm-Vees (G3) before they drive out at the east edge (H4): with both gone and '
+            'the Barracks dead, the UN hunt never starts. **Never the other way round**: killing both Humm-Vees '
+            'while the Barracks stands starts the Crusaders and the hunt at once. Most likely you can only reach '
+            'F3 after $20,000; the **Frog Rocket Launcher (510)** outranges every gun there (scripts Crusader '
+            'Reinforcements Stop, Everyone Attack!, UN Forces Evac 04a, UN Forces Evac 04b and Crusader '
+            'Reinforcements 01 Enter (E); script Crusader Reinforcements 01 Enter (N, H); group 4 at F3; '
+            'catalog).',
+            '**If the Crusaders come anyway.** Every 5 minutes (Easy) or 3 minutes (Normal and Hard) 3 Crusaders '
+            '(HP 500, range 150) arrive at F2 and split to guard spots at H5, F5 and E3; from the 4th wave on, '
+            'most likely 3 of them at a time leave their spot and hunt you. From 2 minutes after the UN leaves, a'
+            ' Vehicle Patrol (2 Humm-Vees, 3 Rangers, 2 Missile Defenders) also comes every 2 minutes while fewer'
+            ' than 2 are out (each dead one makes room for a new one), until you reach $30,000; each hunts '
+            'whatever it sees. Meet them at your ramps with **hidden RPG Troopers and Rocket Buggies** behind a '
+            'Tunnel Network (scripts Crusader Reinforcements 01 Enter (E), Crusaders to Guard Stations, Numbers '
+            'Control of Crusader Guard 01, Vehicle Patrol Reinforce 01 Timer, Vehicle Patrol Reinforce 01 Timer '
+            'Reset, Spawn Vehicle Patrol Reinforce 01, PS Vehicle Patrol Reinforcements 01, ES Vehicle Patrol '
+            'Reinforcements 01 and Expand to Blue Border (13); script Crusader Reinforcements 01 Enter (N, H); '
+            'catalog).',
+            '**Supply planes (from $20,000).** 60 seconds after $20,000 the first plane flies to the NW village '
+            '(C3), right over C4-C5 next to your base, and **3 free Sniper Quad Cannons** arrive at A5. Then one '
+            'goes to H4, and after that planes go to all five villages (C3, H4, B8, E7, H8) every 20 to 60 '
+            'seconds, one at a time, but only to villages that still have buildings. About 7 seconds after the '
+            'crates land, villagers run out of their homes: **be there first** and shoot them. Shooting planes '
+            'down calls 2 Raptor escorts per plane after the 2nd kill on that route, until $30,000 (scripts Begin'
+            ' Airlifts, First Spawn of Fred the Airlifter, First Spawn of Bob the Airlifter Timer, Spawn 1st Quad'
+            ' Reinforcments, Fred Drop Timer, Spawn Fred the Airlifter, NW Villagers Come Out Timer and Fred MkII'
+            ' Escorts Initialize; catalog).',
+            '**US Armor at $30,000 (north).** The moment you hold $30,000, group 6 (4 Crusaders, 2 Humm-Vees, a '
+            "Construction Dozer) drives from A1 to D2 and group 7's Chinooks drop a Dozer, 5 Rangers and 3 "
+            'Missile Defenders at D2-E2. The US Armor General then builds its base on the plateau (A1-G3) with '
+            '$50,000 and guards its ramps at B2 and F2 with Crusaders and Humm-Vees, but its attack teams never '
+            'come for your Stealth army; plane escorts and Crusader waves stop. Stay out of the 225 range of the '
+            '**Laser Defense Turrets** at D2 and E2 (scripts Expand to Blue Border (13), SS US Arrival Convoy, SS'
+            ' Dozer Carrier, SS Secure LZ Carrier, BG02 Building Activated, SS Vehicles Secure LZ 01, SS Vehicles'
+            ' Secure LZ 02 and C Armor Attack 01; group 6 at A1; group 7 at E1; group 2 at D2; group 3 at E2; '
+            'catalog).',
+            '**Finish.** Extra money in the last part: taking over US buildings drops crates (Command Center, '
+            'Barracks or War Factory $2,500, Supply Center $1,500, each Power Plant $1,000), and the Supply Dock '
+            'at F1 holds $25,000, most likely shared with the US base beside it. **Stop spending** once you are '
+            'close: the moment you hold $40,000 the camera turns, and 10 seconds later you win (scripts Player '
+            'Captures BG02 Command Center, Player Captures BG02 War Factory, Player Captures BG02 Supply Center, '
+            'Player Captures BG02 Power 01, Starting Cash in Supply Piles, Win Condition Start and Win Condition '
+            'Final; group 5 at F1; places).',
+        ],
+    },
+    "GLA03 Stealth": {
+        "lines": [
+            '🎯 **Goal: hold $40,000.** You win when you have $40,000 or more at one moment; the victory comes '
+            'about 13 s later. The backup way is to break the Airport Terminal (B1) or kill all 10 of its guards,'
+            ' and destroy everything China owns, in either order (scripts Win, Player Win, WIN FINAL, Win Backup '
+            'and Saigon Falls).',
+            '⚠️ **Lose check:** you lose only when every unit and building of yours is gone. The scout note says '
+            'you also own a Command Center past the map edge at H8, so most likely this never happens (scripts '
+            'Lose and Player Lose).',
+            '🚨 **Money wakes China:** with more than $17,400 China builds tank teams that hunt you '
+            '(Battlemasters, Dragon Tanks, Troop Crawlers), and with more than $25,000 it fires Cluster Mines '
+            'once at your costliest spot. Breaking the Airport Terminal or killing its guards does the same, for '
+            'good (scripts Build Attack Teams, China Strikes Back and Saigon Falls).',
+            '🏚️ **Garrison crews:** 30 s after you get control, then every 90 s, China trains 4 Red Guards and 4 '
+            'Tank Hunters who move into the next empty city building, 46 buildings in a fixed order, some close '
+            'to your base (scripts Garrison Crew Timer, Build Garrison Crew and Garrison Nearest).',
+            '🚙 **USA raids:** 5 minutes after you get control 2 Humm-Vees drive the road into your base, and '
+            'Chinooks drop 8 Rangers each into up to 7 city buildings in E4-F6 (one after another, their timers '
+            'running out from minute 5 to minute 16 of the map) (scripts Humvee Timer, Humvee Attack, City01 '
+            'Counter and Capture - City01 Sequencer).',
+            '💎 **Jackpot:** kill the 5 Red Guards in the bunker at F2 and 9 crates of $2,500 ($22,500) appear at '
+            'G2-H2, and only you can pick them up (script Command Center Destroyed).',
+            '💵 **Your money:** $5,000 on every difficulty and Cash Bounty 1 for free; the map.ini makes police '
+            'cars, most China buildings and most city buildings drop a $200 crate when destroyed (scripts Player '
+            'Cash and Remove Generals Buttons).',
+            '🔁 **USA refills while the terminal stands:** most likely only 3 of the 7 bridge Paladins (the ones '
+            'the script names) come back, each as a Crusader 5 minutes after it dies, and while the crate '
+            'Humm-Vee at B1 lives a cargo plane most likely drops $200 crates at A4 for the USA crate crew about '
+            'every 2 minutes (scripts Tank01 Respawn, Cargo Cycle and Cargo Plane Route).',
+            "🔒 **Locked:** SCUD Storm and Underminer cannot be built here, even though the note's answer table "
+            "puts Underminer first; the other locks name plain GLA kinds, not the Stealth General's own (scripts "
+            'Upgrades and Unbuildables).',
+            '🛩️ **No Comanches:** building a Cobra, Sniper Quad Cannon, Frog Rocket Launcher or Toxin Tractor '
+            'sends the USA Comanche team to hunt you, but the USA has no Comanches and nothing makes them, and '
+            'the warning text never shows (its script is switched off), so nothing comes (scripts Comanches to '
+            'Hunt, Comanche Warning and Build Comanche).',
+        ],
+        "areas": [],
+        "targets": [Target('Airport Terminal', 'Backup win, part 1', 'win'),
+                    Target('China - Bunker02', '$22,500 in crates', 'win')],
+        "beat": [
+            '**Opening at E7.** You start with $5,000 on every difficulty, Cash Bounty 1 already given, and a '
+            'Command Center, Palace, Barracks, Supply Stash, Radar Truck and 3 RPG Troopers. Build a few Workers,'
+            ' gather from the Supply Dock at C7 first and take the Oil Derrick at H7; the USA drop meant for that'
+            ' spot is switched off and nothing turns it on. **The win counts the money you hold**, so buy only '
+            'what you need: hidden RPG Troopers (300) and Rocket Buggies (900) do most of the work (scripts '
+            'Player Cash, Remove Generals Buttons, Win, Radio Counter and Capture - Radio Station Sequencer; '
+            'places; catalog).',
+            "**China garrison crews, from 0:30.** 30 s after you get control, then every 90 s, China's Barracks "
+            'trains 4 Red Guards and 4 Tank Hunters that move into the first empty, standing building of a fixed '
+            'list of 46 (the first one at F4, the 8th at F6 close to you, one even at D7). Tank Hunters reach 175'
+            ' against ground and air, so clear them with Rocket Buggies (380) from outside that reach, or knock '
+            'the building down: a destroyed building cannot be refilled, and the map.ini makes most city '
+            'buildings drop a $200 crate (scripts Garrison Crew Timer, Build Garrison Crew, Garrison Nearest, '
+            'Garrison 1 and Garrison 8; teams China - Garrison Crew; places; catalog).',
+            '**USA at 5:00 and the Ranger drops.** 5 minutes after you get control the 2 Humm-Vees of USA '
+            'Attack01 (B2) drive the road through D5 into your base at E7; RPG Troopers (175) outrange their 150.'
+            ' Chinooks also drop 8 Rangers each into up to 7 city buildings in E4-F6; one after another, their '
+            'timers running out from minute 5 to minute 16 of the map. Rangers reach only 110, so Rocket Buggies '
+            'clear those buildings safely (scripts Humvee Timer, Humvee Attack, City01 Counter, City07 Counter, '
+            'Capture - City01 Sequencer and Capture - City01; teams USA Attack01 and USA City01; waypoints USA '
+            'Hummer Track; catalog).',
+            '**Do not pass $17,400 or $25,000 by accident.** Holding more than $17,400 makes China build tank '
+            'teams that hunt you (4 Battlemasters; 3 Dragon Tanks; 3 Dragon Tanks with 3 Troop Crawlers; 4 Troop '
+            'Crawlers with 4 Battlemasters), one of each alive at a time, for as long as you stay above it. '
+            "Holding more than $25,000 fires China's Cluster Mines once at **your costliest spot**, so keep "
+            'costly buildings apart. Breaking the Airport Terminal at B1 or killing its guards sets off both for '
+            'good, whatever money you hold. China has no build list, so killing its **War Factory at G2** before '
+            'you get rich most likely stops the tank teams for good (scripts Build Attack Teams, China Strikes '
+            'Back, Saigon Falls and Hunt; teams China - Crowd Control01, China - Crowd Control02, China - Crowd '
+            'Control04 and China - Crowd Control05; group 4 at F3; places).',
+            '**The $22,500 jackpot at F2.** When all 5 Red Guards of the bunker at F2 are dead, 9 crates of '
+            '$2,500 appear at G2-H2, and only you can pick them up. Break that bunker from range: Rocket Buggies '
+            '(380) outrange the Gattling Cannon (225), Flame Tower (210), Reaper (175) and Gattling Tank (150) of'
+            ' group 4. China buys mines for its buildings every 60 s, so expect mines there. **Best timing:** '
+            'grab the crates when you hold between $17,100 and $17,400; the 9 crates ($22,500) plus two $200 '
+            'crates (the broken bunker drops one) then lift you to $40,000 in one run (scripts Command Center '
+            'Destroyed and China Mines; teams China - Bunker02; group 4 at F3; group 6 at H2; catalog).',
+            "**Hit G2 on the same raid.** The garrison crews come from China's Barracks (G2) and the tank teams "
+            'from its War Factory (G2); China cannot rebuild, so losing both most likely ends both threats. Group'
+            ' 6 at H2 (2 Gattling Tanks) is the weakest corner, group 2 at G4 and group 4 at F3 the strongest. '
+            'Most China buildings also drop a $200 crate when destroyed (scripts Build Garrison Crew and Build '
+            'Attack Teams; group 2 at G4; group 4 at F3; group 6 at H2; places).',
+            '**Leave the USA side alone.** The bridge at C4 is held by 7 Paladins and 5 Avengers and the Airport '
+            'Terminal (B1) by Rangers. While the terminal stands, most likely only 3 of those Paladins (the ones '
+            'the script names) come back, each as a Crusader 5 minutes after it dies, and while the crate '
+            'Humm-Vee at B1 lives a cargo plane most likely drops $200 crates at A4 for the USA crate crew about '
+            'every 2 minutes. Breaking the terminal or killing its guards stops that, but China then builds tank '
+            'teams for good and fires Cluster Mines, so do it only for the backup win (scripts Saigon Falls, '
+            'Defender01 Killed, Tank01 Respawn, Cargo Cycle, Cargo Plane Route, Build Attack Teams and China '
+            'Strikes Back; group 1 at C4; group 7 at B2).',
+            '**The finish.** You win the moment you hold **$40,000**; the victory comes about 13 s later, even if'
+            ' you spend money in between. The 9 jackpot crates on top of about $17,400 is the quickest way. '
+            'Backup: break the Airport Terminal at B1 or kill all 10 Rangers and Missile Defenders inside it, and'
+            ' destroy every China unit and building, in either order (scripts Win, Player Win, WIN FINAL, Win '
+            'Backup and Saigon Falls).',
+        ],
+    },
+    "GLA04 Stealth": {
+        "lines": [
+            '🎯 **Goal:** destroy every building of the USA side (American_Air_Force). At the start that is 21 '
+            'buildings, all in the west base A2-B6 (groups 3, 4, 6 and 7): Patriot Missile Systems, Cruise '
+            'Missile Silos, reactors, two Strategy Centers, the Air Field, Helipad, Command Center, War Factory, '
+            'Barracks and Supply Center. The China outpost at A7 does not count. About 13 seconds after the last '
+            'one falls you win (scripts Player Win and WIN FINAL).',
+            '⚠️ **Lose check:** you lose 3 seconds after you have nothing left at all. You also own a Command '
+            'Center and a Black Market past the map edge at H1, so this most likely never fires; it is still no '
+            'reason to be careless (scripts Player Lose and LOSE FINAL).',
+            '✈️ **Raids that never stop:** the build check for nine USA teams is always true, so the USA keeps '
+            'one of each alive and builds a new one after you kill it: 4 Raptors, 4 Comanches with 2 King '
+            'Comanches, 4 Stealth Fighters (hidden), 4 Aurora Bombers, 3 Crusaders, 5 Humm-Vees, an infantry '
+            'squad and two guard teams. The air teams bomb North Area (C1-E4), Mesa (D3-E8), Player Valley '
+            '(E1-F8), Player Cliff (F3-G8) and then Player Base (G2-H8); the ground teams drive the road from B4 '
+            'to your base (scripts Build Aircraft, Air Raid, Air Raid Sequence and USA Ground Attack).',
+            '💥 **Bombs on your costliest spot:** the Fuel Air Bomb may fire from 10 minutes after you get control'
+            ' (every difficulty) and again each time it reloads (8 minutes in the map.ini). The Carpet Bomb '
+            "script (Normal and Hard) most likely never fires: the USA's plain Command Center has no Carpet Bomb "
+            'in Chaos and nothing else the USA owns carries it. The Freedom Strike script is switched off and '
+            'never fires (scripts Superweapon Timers, Superweapon 3, Superweapon 2 and Superweapon 1).',
+            "💰 **Money:** the USA's money is set to $50,000 once and the supply dock in its base (A2) is set to "
+            "60,000. No script gives you money, so you start with the game's $10,000; the docks at G4 (near you) "
+            'and E7 (guarded) hold 40,000 each (script Setup).',
+            '🏘️ **Village alarm:** when any of your units enters North Central (D1-E3) or South Central (B6-D8), '
+            'the USA builds Garrison Village teams (7 Rangers and 3 Missile Defenders each, up to 4 teams) that '
+            'move into the village houses at B4-C6, right on the enemy road. The oil derrick at B8 most likely '
+            'sits inside South Central (scripts Occupy Village and Garrison 01).',
+            '🛡️ **Guards at the E7 dock:** two USA teams with the highest build priority stand in D6-E8 and come '
+            'back when killed: 7 Rangers, 3 Missile Defenders and an Acolyte Drone, and 2 Crusaders with 6 Bush '
+            'Wookies (hidden, range 300). When the USA Airfield (B4) dies, both teams and the Comanche Guard (3 '
+            'Comanches) hunt you (scripts Guard Supply Area2, Guard Supply Area3 and Survivors Hunt).',
+            '🔧 **USA upgrades:** every 60 seconds the script orders Rocket Pods, Advanced Training, Chemical '
+            'Suits, Drone Armor, Patriot Ammo, Supply Lines, MOAB and more, and 4 minutes after you get control '
+            'it orders the Search and Destroy battle plan once (scripts Hidden ability and Strategy).',
+            '🔒 **Your locks:** the Underminer is locked and the SCUD Storm button is taken off your Worker; your '
+            'rank stops at 4, and Anthrax Bomb, Sneak Attack, Ambush 2 and 3, Cash Bounty 3 and Emergency Aid 2 '
+            'and 3 are hidden (scripts Upgrades and Hide Generals Buttons).',
+            "🚁 **No chopper drops:** the six Ranger drops at E2-H8 in the note's table never come, because their "
+            'scripts wait for a call that no script makes (scripts Chopper Assault01, Chopper Assault02, Chopper '
+            'Assault03, Chopper Assault04, Chopper Assault05 and Chopper Assault06).',
+        ],
+        "areas": [Area('North Central', 'Village alarm (north)', 'alarm'),
+                  Area('South Central', 'Village alarm (south)', 'alarm'),
+                  Area('Airbase', 'USA base, kill all', 'win')],
+        "targets": [Target('USA TOC', 'Command Center, bombs', 'win'),
+                    Target('USA Airfield', 'Air Field, wakes hunt', 'win'),
+                    Target('USA War Factory', 'War Factory', 'win'),
+                    Target('Sexy Strat', 'Strategy Center', 'win')],
+        "beat": [
+            '**Opening at G7.** Your 5 Technicals die in the opening film; you keep 6 Rebels, 2 Workers, a Sniper'
+            ' Quad Cannon, a Command Center, a Supply Stash and $10,000. Start the Workers on the dock at G4 '
+            '(40,000) and put up **anti-air first**: Flak Emplacements (hidden, air 400) and Stinger Sites (air '
+            '400) around G4-H8, because the USA may start building raids the moment the film ends. The three Flak'
+            " Bunkers at G2, G4 and G6 belong to nobody; take them. Spend your first general's point on Frog "
+            'Rocket Launcher (a rank 1 button) when you can (scripts Technicals Die, Technicals Die 2, Setup, I '
+            'can build! and Build Aircraft; places; catalog).',
+            '**Air raids, nonstop.** Raptor Raid (4 Raptors, range 320), Comanche Raid (4 Comanches and 2 King '
+            'Comanches), Stealth Raid (4 Stealth Fighters, hidden) and Aurora Attack (4 Aurora Bombers) each hit '
+            'North Area C1-E4, Mesa D3-E8, Player Valley E1-F8, Player Cliff F3-G8 and then Player Base G2-H8, in'
+            ' that order, and a new one is built after you kill it. Whatever you build in the middle is hit '
+            'first, so keep **Sniper Quad Cannons (air 350)** with every group you send out (scripts Build '
+            'Aircraft, Air Raid and Air Raid Sequence; teams Raptor Raid, Comanche Raid, Stealth Raid and Aurora '
+            'Attack; catalog).',
+            '**Ground attacks and the bridge.** Crusader Attack (3 Crusaders), Hummer Attack (5 Humm-Vees) and '
+            'Infantry Attack (6 Rangers, 3 Missile Defenders, 1 Bush Wookie) follow the road from B4 through the '
+            'village C4-C5 to your base at G5-H8. Hold the road at G5-G7 with hidden Rocket Buggies (ground 380),'
+            " Demo Traps and a Tunnel Network. If you break **Blackthorne's Bridge** (E4-F4), a USA dozer comes "
+            'to fix it every time; the 2 Construction Dozers sit in group 6 at A5 and group 7 at B2 (scripts USA '
+            'Ground Attack, Repair the Bridge and Bridge is Repaired; teams Crusader Attack, Hummer Attack and '
+            'Infantry Attack; waypoints USA Ground Attack Route; group 6 at A5; group 7 at B2; catalog).',
+            '**What not to touch yet.** Your units in North Central D1-E3 or South Central B6-D8 make the USA '
+            'build **Garrison Village** teams (7 Rangers and 3 Missile Defenders, up to 4 teams) for the houses '
+            'at B4-C6, right on the enemy road. The oil derrick at B8 most likely sits inside South Central and '
+            'the one at D1 sits at the edge of North Central (maybe inside), so take them only when your base '
+            'already holds the raids (scripts Occupy Village and Garrison 01; places).',
+            '**Money.** Beyond your $10,000 and the G4 dock, the E7 dock (40,000) is guarded by two USA teams in '
+            'D6-E8 that have the highest build priority and come back: 7 Rangers, 3 Missile Defenders and an '
+            'Acolyte Drone, and 2 Crusaders with 6 Bush Wookies (hidden, ground 300). Hit them from past 300 with'
+            ' Rocket Buggies (380) or Frog Rocket Launchers (510). The China Outpost at A7 (group 5: Emperor '
+            'Overlord, 5 Red Guard, Tank Hunter) drops no money crate (the map.ini means to give it a $2,500 '
+            'crate but names the wrong object), and the Emperor Overlord only reaches 175 (scripts Setup, Guard '
+            'Supply Area2, Guard Supply Area3 and Outpost; teams USA Guard Supply Area 2 and USA Guard Supply '
+            'Area 3; group 5 at A7; places; catalog).',
+            '**The bombs.** The Fuel Air Bomb may fire from 10 minutes after you get control and then about every'
+            " 8 minutes (all difficulties); the script's Carpet Bomb most likely never comes, because nothing the"
+            ' USA owns carries it. The bomb aims at **your most costly spot**, so spread your costly buildings '
+            'out. The script hides the countdown of the USA Command Center (USA TOC at B3, in group 7), so the '
+            'bomb most likely sits on it and stops when it dies (scripts Superweapon Timers, Superweapon 2, '
+            'Superweapon 3 and Setup; group 7 at B2; places).',
+            '**Breaking in.** The base holds 4 Cruise Missile Silos and 4 Heavy Artillery (ground 500), 5 Patriot'
+            ' Missile Systems (ground 225, air 400) and 30 King Comanches (ground 250). **Frog Rocket Launchers**'
+            ' (510, hidden) outrange the silos and the artillery; Rocket Snipers (460) and Rocket Buggies (380) '
+            'outrange the Patriots. Start at group 3 at B5 (2 Patriots and 2 King Comanches; its 2 Raptors fly '
+            'off in the opening film and are most likely deleted there), keep Sniper Quad Cannons close for the '
+            'King Comanches, then go on to group 4 at B4, group 6 at A5 and group 7 at B2. The Underminer that '
+            "the note's table lists is locked on this map (scripts Upgrades and INTRO_Raptors_Sc.2; group 3 at "
+            'B5; group 4 at B4; group 6 at A5; group 7 at B2; catalog).',
+            '**The finish.** Every USA building must go, down to zero (21 at the start; Patriots and Cruise '
+            'Missile Silos count too, the game counts everything that is a building). Killing the **USA '
+            'Airfield** (B4) sends both dock guard teams and the Comanche Guard at you, so have your base '
+            'defended first; taking out the War Factory (A3), the Helipad (A3), the Airfield and the Barracks '
+            'most likely stops new teams. Village houses with USA soldiers inside most likely count as USA '
+            'buildings too, so empty or destroy them as well. The China Outpost does not count. About 13 seconds '
+            'after the last building dies you win (scripts Player Win, WIN FINAL and Survivors Hunt; group 4 at '
+            'B4; group 6 at A5; group 7 at B2; places).',
+        ],
+    },
+    "GLA05 Stealth": {
+        "lines": [
+            '🎯 **Goal:** own at least 4 Chemical Bunkers (the game calls them "Bunker"; 15 stand on the map, in '
+            'A1, C1, E1, H7 and on the American isle D3-F6) and wipe out both American sides. When both are fully'
+            " dead, or hold none of the US units and main buildings on the script's list, and you own 4 or more "
+            'bunkers, you win 3 seconds later (scripts Win 01 and Win Final).',
+            '⚠️ **Lose check, bunkers on the map:** the script counts every Chemical Bunker still standing, yours'
+            ' or not (15 after the film blows up the one at A2); when fewer than 4 are left, you lose. The other '
+            'two lose checks (all your things gone, or no buildings and under $1,000) most likely never fire, '
+            'because your Black Market stands off the map at A7 (scripts Lose 01, Initialize Chem Bunker Count '
+            'and Opening Setpiece Bunker KIA).',
+            '⏰ **The enemy wakes 2.5 minutes after the film, on every difficulty:** only the "Hard" end-of-film '
+            'script is switched on, and it sets the AI timer to 150 seconds. Then both sides start making units, '
+            'Americans01 starts building its base and two scout teams come. Owning your first bunker, or shooting'
+            ' the guards of the top-row bunkers (groups 8, 9 and 11), starts parts of it early (scripts INTRO_End'
+            ' (H), A01 Build Units On, A02 Build Units On, A01 Build Structures On and Spawn Scout Teams).',
+            '🏚️ **Your 3rd and 4th bunker bring hit squads (Normal, Hard):** at 3 bunkers a retake team comes for'
+            ' each top-row (A1, C1, E1) or far-right (H7) bunker you own; at 4 bunkers a killer team (Crusaders, '
+            'Paladins and Hummahawks at the top row; Rangers and Bush Wookies at H7) comes to destroy it, and '
+            'once Americans02 is dead also Aurora Bombers and Comanches for H7. The isle bunkers (D3-F6) have no '
+            'such teams (scripts C Far Top Left Bunker ReTaker, C Far Top Left Bunker Killer, C Far Right Bunker '
+            '01 Killers and C A01 Far Right Bunker 01 Killers).',
+            '🚫 **What you build sends hunters (Normal, Hard):** 3 Cobra, 2 Rocket Buggy, 2 Battle Bus or 3 Frog '
+            'Rocket Launcher wake an Americans02 hunter team (you start with 2 Cobra and 1 Rocket Buggy), and 8 '
+            'Cobra, 8 Rocket Buggy, 6 Battle Bus or 4 Frog Rocket Launcher wake two Americans01 armor teams plus '
+            '2 Comanches; 15 Rebels, 10 RPG Troopers, 6 Fundamentalists or 6 ALLAHU ACKBAR wake infantry hunters;'
+            ' 6 Sniper Quad Cannons or 5 Stinger Sites wake anti-air hunters, and 5 Stinger Sites plus one bunker'
+            ' bring 3 Chinook drops of 8 Rangers (scripts C Armor Hunter 03, C Armor Hunter 01n02nAir01, C '
+            'Infantry Hunters, C ADA Hunters and C Airborne Rangers).',
+            '🏠 **Garrison squads from the start (Normal, Hard):** your 3 starting RPG Troopers already meet the '
+            '"3 RPG Troopers" check, so once the AI wakes both sides keep sending 10-man squads into buildings: '
+            "Americans01's take the factory at B4 and the watch tower at B6 (one squad goes to each first); "
+            "Americans02's take a hut at H7, then the watch tower and the factory; then they hunt you (scripts C "
+            'Garrison Teams A01, C Garrison Team 04 A02, SS Garrison Team 01 A01 and SS Garrison Team 04 A02).',
+            '☢️ **Particle Cannon (Normal, Hard):** Americans01 can build one at F3 once its base building '
+            'starts; the script fires it at your costliest spot every time it is ready. The same scripts fire the'
+            ' A-10 strike, Paradrop and Fuel Air Bomb if Americans01 ever gets them (scripts Particle Beam '
+            'Targeting, Particle Beam Targeting ReEnabler, A10 Strike Targeting, Paradrop Targeting and Daisy '
+            'Targeting).',
+            '🐝 **Last factory gone, everyone hunts:** when a side loses its last factory it sells its base and '
+            "sends every unit at you. Americans02's only factory is its Barracks at F5, and its army holds 15 "
+            'King Comanches, 8 Avengers, 4 Railgun Artillery and 4 Laser Paladins (scripts All A02 Factories KIA '
+            '01, All A02 Factories KIA 02 and All A01 Factories KIA 01).',
+            '💰 **Money:** Americans01 gets $50,000 and Americans02 $60,000, plus supply piles of 30,000 and '
+            '40,000; no script sets your cash (most likely the normal $10,000), your supply pile at A8 holds '
+            "15,000 and the dock at B6 50,000, and the Black Market's Extra Salvage is most likely given free "
+            '(scripts Starting Cash for Americans 01, Starting Cash for Americans 02, Player Starting Supplies '
+            'Value and Extra Salvage).',
+            "💤 **No chain blast at E4:** the Hard scripts that would blow up 7 isle bunkers and Americans01's "
+            'Command Center, War Factory and Barracks when US Isle Bunker 04 (E4) dies are never switched on, so '
+            'that never comes on any difficulty (scripts Cascade From US Isle Bunker 04 Initiate and Cascade From'
+            ' US Isle Bunker 04 Timer Start).',
+        ],
+        "areas": [Area('Radio Station Island Area', 'wakes Americans02', 'alarm'),
+                  Area('US Base Isle Extended Perimeter', 'Comanche alarm (N/H)', 'alarm'),
+                  Area('Humvee Transfer Position', 'Humm-Vee drop (F6)', 'alarm')],
+        "targets": [Target('US Barracks A02', 'A02 last factory', 'win'),
+                    Target('US Command Center', 'A01 HQ', 'win')],
+        "beat": [
+            '**Opening at A8, 150 seconds of quiet.** After the film the AI waits 2.5 minutes on every '
+            'difficulty. Put both Workers on the Supply Pile at A8 (15,000) and send more to the Supply Dock at '
+            'B6 (50,000) with a second Supply Stash beside it, then build a Barracks. If the Supply Stash at A8 '
+            'does not work, that is because the script that switches it on never runs, so build a new one '
+            '(scripts INTRO_End (H), A01 Build Units On, Player Starting Supplies Value and Enable Supply Stash; '
+            'places)',
+            '**Hold the north road and the south road.** On every difficulty, ground attacks walk the Alpha road '
+            "from the North Exit Bridge (C3) down the west side (B4-B6) toward A7, and Americans02's attackers "
+            'also come on every difficulty by the Beta road from the South Exit Bridge (F6) over the Radio Island'
+            ' Bridge (E8-F8) along D8-B8; on Normal and Hard more Americans01 teams use the Beta road too, and '
+            "Americans01's garrison squads take the factory at B4 and the watch tower at B6. Put Tunnel Networks "
+            'and hidden Demo Traps at B5 and C8, and Flak Emplacements (air range 400, hidden, counted by no '
+            'script) against the King Comanches (ground range 250). Do not put men into 3 or more buildings (the '
+            'check most likely counts garrisoned buildings) and do not keep 25 or more infantry: either buys '
+            '**Flash Bangs** for the Rangers (scripts TS A01 Attackers 01, SS A01 Attackers Alpha Route, TS A02 '
+            'Attackers 01, SS A02 Attackers 01, TS A01 Attackers 06b, SS A01 Attackers Beta Route, SS Garrison '
+            'Team 01 A01, SS Garrison Team 02 A01 and Upgrade To Flash Bangs A01; waypoints Attack Pattern Alpha '
+            'Route and Attack Pattern Beta Route; catalog)',
+            '**Build around the hunter checks (Normal, Hard).** Stay under 3 Cobra, 2 Rocket Buggy, 2 Battle Bus,'
+            ' 3 Frog Rocket Launcher, 15 Rebels, 10 RPG Troopers, 6 Fundamentalists, 6 ALLAHU ACKBAR, 6 Sniper '
+            'Quad Cannons and 5 Stinger Sites; while Americans02 has 2 Humm-Vees at F6 the limits drop to 8 '
+            'Rebels, 5 RPG Troopers, 2 Fundamentalists and 4 Flak Troopers. No hunter check counts King Cobra '
+            '(ground range 400), War Truck (350), Recoilless Rifleman (275), Jarmen Kell, Assassin or Flak '
+            'Emplacement, so build your army from those (scripts C Armor Hunter 03, C Armor Hunter 01n02nAir01, C'
+            ' Infantry Hunters, C Infantry Hunter 04 A02, C ADA Hunters and C Airborne Rangers; catalog)',
+            '**Take your 4th bunker last.** You need 4 bunkers only at the very end; capture them with Rebels. On'
+            ' Normal and Hard, owning 3 sends retake teams and owning 4 sends killer teams after every top-row '
+            '(A1, C1, E1) and far-right (H7) bunker you own, and every bunker they destroy counts toward the lose'
+            ' line. The isle bunkers (D3-F6) have no retake or killer team, so hold at most 2 bunkers early and '
+            'take the isle ones after you clear the base around them (scripts C Far Top Left Bunker ReTaker, C '
+            'Far Top Left Bunker Killer, C Far Right Bunker 01 ReTakers, C Far Right Bunker 01 Killers and Lose '
+            '01; places)',
+            '**Particle Cannon at F3 (Normal, Hard).** Americans01 starts building at 150 seconds or when you own'
+            ' a bunker; its build list puts the **Particle Cannon** (7,000 HP) and the Strategy Center at F3, and'
+            ' once the Strategy Center stands a script buys its upgrades (Composite Armor, Advanced Training and '
+            'more). The cannon fires at your costliest spot every time it is ready, so spread out costly '
+            'buildings and send a King Cobra and War Truck group to F3 as soon as it rises (scripts A01 Build '
+            'Structures On, Particle Beam Targeting, Particle Beam Targeting ReEnabler and Upgrades from strat; '
+            'places; catalog)',
+            '**Money, oil and the radio island.** Your Supply Pile at A8 (15,000) and Supply Dock at B6 (50,000) '
+            'are your money. The Oil Derrick at C1 sits by the top-center bunker guards, and both American sides '
+            'send Oil Grabber teams to it as soon as they make units, and again after you take it. On the radio '
+            'island (F6-H8), where group 10 (4 Laser Paladins, Railgun Artillery with range 600) stands, 5 '
+            'infantry, 2 vehicles or a building make Americans02 start building and, on Normal and Hard, bring '
+            'Radio Supply Guards to its dock at G8 (40,000); on Easy and Normal, hitting Americans02 sends the '
+            'top-right guards to hunt you, and 3 of your units on the island send the top-center guards (group '
+            '9), again every 15 seconds (scripts Player Starting Supplies Value, C Oil Grabbers, Player Captures '
+            'Oil Derrick, A02 Build Structures On, C Radio Supply Guards, Top Right Bunker Defenders Attack and '
+            'Top Center Bunker Defenders Attack; group 9 at C1; group 10 at H8; group 11 at D1)',
+            "**Break Americans01 first, the Americans02 Barracks last.** Americans01's factories on the script's "
+            'list are its Command Center and Supply Center (group 7 at D3), Barracks (D2) and War Factory (group '
+            '6 at E3), plus any Air Field, second Supply Center (F4) or Particle Cannon it builds; when all are '
+            'gone, or the game finds no factory left, it sends every unit at you. On Normal and Hard, 2 of your '
+            'units inside C2-H7 send the 3 Comanches of group 11 at that area once. The Americans02 Barracks '
+            '(group 4 at F6) is its only factory: kill it last, with Flak Emplacements, Stinger Sites and Sniper '
+            'Quad Cannons ready at home, because then **15 King Comanches**, 8 Avengers, 4 Railgun Artillery and '
+            '4 Laser Paladins hunt you (scripts Set Factory List, All A01 Factories KIA 01, Send in Comanche '
+            'Defenders, All A02 Factories KIA 01 and All A02 Factories KIA 02; group 6 at E3; group 7 at D3; '
+            'group 4 at F6; group 11 at D1; places)',
+            '**The finish.** You win 3 seconds after both sides are fully dead (or have none of the US units and '
+            "main buildings on the script's list) while you own 4 or more bunkers. That list misses some kinds "
+            '(War Factory, Avenger, dozers), so the win can come before those die. Keep 5 bunkers to be safe from'
+            ' a last killer team. If both sides have none of the listed US units and buildings left while you own'
+            ' fewer than 4 bunkers, a one-time help can bring 6 Rebels, 2 Workers and $2,000, but only after you '
+            'once had 6 units on the American isle while its buildings stood, and only while you hold fewer than '
+            '5 plain Rebels or captured Rangers (your Stealth Rebels do not count) (scripts Win 01, Win Final, '
+            'Reinforcements and Chatter11; places)',
+        ],
+    },
+    "GLA06 Stealth": {
+        "lines": [
+            '🎯 **Goal:** wipe out every building of the traitor GLA (Badguy02), whose base sits on the plateau '
+            'E1-H4 with its heart at F2-F3. When it has no building left, the cheering starts and victory comes '
+            '13 s later (scripts Win Start, Player Win and WIN FINAL).',
+            '⚠️ **Lose check:** you lose if all your things die, or if you own none of the listed plain GLA kinds'
+            ' and hold under $1000. It counts only plain kinds, not your Slth_ ones, but you own a plain Command '
+            'Center off the map at H8, so it most likely never fires (script Lose - All KIA).',
+            '☢️ **Your secret weapon:** three Convoy Trucks appear at B8 and become yours 1 s later; each carries'
+            ' a dirty nuke that is ready after 1 s, and the traitors treat the trucks as neutral and leave them '
+            'alone (scripts Moments 12, Convoy Control To Player and BG2 Likes Convoy).',
+            '👀 **Keep the trucks secret:** the trick breaks when a truck in the back zone F1-H2 sees a traitor, '
+            'when a truck and any other unit of yours are on the plateau E1-H4 together, or 2 s after a spotter '
+            "sees a truck next to one of your units; then the traitors' units shoot the trucks at once, and "
+            'Convoy Hunter teams follow once the traitors can build units, which starts only when they have seen '
+            'you in their build area. The side zones (D1-F2, G3-H4) and the factory zone A1-D3 set nothing off by'
+            ' themselves, because their scripts never run (scripts Convoy 01 Sights Enemy Back, Convoy 01 On '
+            'Plateau, Alician Sounds Alarm, Girl Sounds Alarm, BG2 Hates Convoy (Convoy Detected) and C Convoy '
+            'Hunter 01).',
+            '😴 **Sleeping base:** the traitors build nothing until a spotter sees your units inside A1-H6 (rows '
+            '1-6) or you hit a scout team; then they build units and a whole base with $60,000 (scripts BG '
+            'Building OFF, Player Sighted in AI Build Area, BG2 Begin Unit Production 02 and BG02 Starts With '
+            '$60k).',
+            '🕵️ **Scout teams:** 2-4 min after the intro on Normal and Hard (later on Easy) one team drives down '
+            'from G3 and one from E1, then both hunt you; your first shot at them wakes the base (scripts Scout '
+            'Team Alpha Timer Begin (H), Scout Team Alpha Go, Scout Team Bravo Go and Scout Team Alpha Encounters'
+            ' Player).',
+            '🐉 **Chinese search teams:** a countdown shows on screen; 8-10 min after you get control, tanks come '
+            'in at A8 next to your base with 2 MiGs and go for the Convoy Trucks first. Each next team comes only'
+            ' after you kill the last one: 5-7 min, then 2-4 min, then on Normal and Hard 1.5-3 min with 2 '
+            'Overlords (scripts Begin Search Team 01 Timer, Search Team 01 Go, Vehicle Hunter02, Begin Search '
+            'Team 02 Timer, Begin Scout Team 03 Timer and Begin Scout Team 04 Timer).',
+            '🏭 **What you own calls teams (once awake):** AntiArmor teams hunt you while you have 5 Cobras (you '
+            'start with 6), 8 Technicals, 3 Rocket Buggies or 3 Sniper Quad Cannons; an Arms Dealer plus 5 Cobras'
+            ' or 6 Technicals brings Tech Rush; a second Supply Stash or units in G4-H5 bring Ck Abandoned on '
+            'Normal and Hard; 30 infantry bring Anti Infantry, and with Workers you most likely start with more '
+            'than 30 (scripts C AntiArmor, C Tech Rush, C Ck Abandoned 01 and C Anti Infantry).',
+            '💣 **Strikes on Normal and Hard:** after waking, a SCUD Storm at H1 (if it gets built) fires at your '
+            'most costly spot whenever it is ready, and so do Ambush and Anthrax Bomb once the traitors have '
+            'them; they start at Rank 2 and own Cash Bounty 3 (scripts Storm Firing, Rebels Ready, Anthrax Ready,'
+            ' Traitors Start at Rank 2 and Give Sience to enemy).',
+            '💥 **Last stand:** killing BG02 Command Center, BG02 Arms Dealer, BG02 Barracks and BG02 Supply Stash'
+            ' 01 makes the traitors sell everything and send every unit at you; the sale most likely empties the '
+            'base and wins the map (scripts Dialog Gen01 Play, BG02 Factories Dead and BG02 Factories Dead '
+            'Please).',
+        ],
+        "areas": [Area('BG02 Plateau Area', 'trucks go in alone', 'alarm'),
+                  Area('Convoy No Good Area Back', 'no trucks: back side', 'alarm'),
+                  Area('Activate AI Building Area', 'seen here wakes base', 'alarm')],
+        "targets": [Target('BG02 Command Center', 'heart: kill to end', 'win'),
+                    Target('BG02 Arms Dealer', 'heart: kill to end', 'win'),
+                    Target('BG02 Supply Stash 01', 'heart: kill to end', 'win'),
+                    Target('BG02 Barracks', 'heart: kill to end', 'win')],
+        "beat": [
+            "**Opening at home (D7-E8).** No script sets your money, so you start with the game's default "
+            '$10,000, plus 6 Cobras, Technicals, Rebels, RPG Troopers and Tunnel Networks. Your base sits in rows'
+            ' 7-8, outside the zone A1-H6 where being seen wakes the traitors, so keep Workers and troops south '
+            'of row 6 for now. Take the Supply Piles at E7 and E8 first, then the neutral Oil Derrick and Oil '
+            'Refinery at G8 and the Missile Artillery Platform at E7. Later money: Supply Piles at C3 (next to '
+            'group 5) and A5, Supply Docks at G4 and G2, and four Oil Derricks at B1, which the Oil Grabbers come'
+            ' for on Normal and Hard once the base is awake (scripts BG02 Starts With $60k, Player In AI Build '
+            'Area 01, Player Sighted in AI Build Area and C Oil Grabber; group 5 at C3; places).',
+            '**Send the three nuke trucks in alone, early.** About 1 s after they appear at B8 the Convoy Trucks '
+            'are yours, Badguy02 and Badguy02_5 treat them as neutral and leave them alone, and the dirty nuke is'
+            ' ready after 1 s. Drive them with no escort up the east road (F6-F4) and into the base by the front '
+            'gate at F3, then set off the nukes at the heart (group 8 at F2, BG02 Barracks at F3). **Never** let '
+            'a truck go into the back zone F1-H2 where it can see a traitor, and keep all your other units off '
+            "the plateau E1-H4 while a truck is there, or the trick breaks: the traitors' units shoot the trucks "
+            "at once, and Convoy Hunter teams come for them once you have been seen in the traitors' build area "
+            '(scripts BG2 Begin Unit Production 01 and BG2 Begin Unit Production 02). A truck in the side zones '
+            '(D1-F2, G3-H4) or the factory zone A1-D3 sets nothing off by itself, because those scripts never '
+            'run. Go before the scout teams (2-4 min on Normal and Hard) and the Chinese (8-10 min) (scripts '
+            'Moments 12, Convoy Control To Player, BG2 Likes Convoy, Convoy 01 in Area Back, Convoy 01 Sights '
+            'Enemy Back, Convoy 01 On Plateau, Dialog Gen04 Play, Dialog Con12 Play and C Convoy Hunter 01; group'
+            ' 8 at F2; places).',
+            '**Scout teams wake the base.** On Normal and Hard, 2-4 min after the Chinese die in the intro (later'
+            ' on Easy), Scout Team Alpha (Rebel x5, Technical x4, Rocket Buggy x2) starts at G3 and drives down '
+            'to F7, and Scout Team Bravo (Technical x2, RPG Trooper x5, Scorpion x2) starts at E1 and drives down'
+            ' to C8; then both hunt you. **Your first hit on them** counts as being seen, and the traitor base '
+            'starts building at once. Meet them at home with RPG Troopers, Cobras and Tunnel Networks at F7 and '
+            'C7-C8 (scripts Moments 05_05, Scout Team Alpha Timer Begin (H), Scout Team Alpha Go, Scout Team '
+            'Bravo Go, Scout Team Alpha Encounters Player and BG2 Begin Unit Production 02; teams Scout Team '
+            'Alpha and Scout Team Bravo).',
+            '**Once awake: waves, and what calls them.** With $60,000 the traitors build attack teams (Rebel x6, '
+            'RPG Trooper x2, Technical x2, Scorpion x3; up to 2 alive of each of five kinds) that drive down the '
+            'Attack Pattern roads toward your base and then hunt you, and they raise a base (Palace G1, 5 Stinger'
+            ' Sites, 3 Black Markets, and a SCUD Storm at H1 if it can be built at all: the map.ini marks it not '
+            'buildable). AntiArmor teams (Scorpion x4, Quad Cannon x2, Rocket Buggy x2) hunt you while you own 5 '
+            'Cobras (you start with 6), 8 Technicals, 3 Rocket Buggies or 3 Sniper Quad Cannons. **Do not** build'
+            ' an Arms Dealer while you have 5 Cobras or 6 Technicals (Tech Rush), or build a second Supply Stash '
+            'or walk into G4-H5 on Normal and Hard (Ck Abandoned). 30 or more infantry call Anti Infantry teams, '
+            'and with Workers you most likely have that many from the start, so expect them. Hold at home with '
+            'Tunnel Networks, Machine Gun Nests and hidden Rocket Buggies (scripts C Basic Attack, Basic Attack '
+            '01 Sequential, C AntiArmor, AntiArmor 01 Team Script, C Tech Rush, C Ck Abandoned 01 and C Anti '
+            'Infantry; places).',
+            '**Chinese search teams from A8 (8-10 min).** A countdown shows on screen. 8-10 min after you get '
+            'control, Search Team 01 (Battlemaster x3, Tank Hunter x5, Dragon Tank x2) rolls in at A8, right by '
+            'your corner, with 2 MiGs that strike the tunnel spots A7-D8 and your base C6-F8 and then fly off. '
+            'They hunt you and pick **Convoy Trucks first**. The next team comes only after you wipe out the last'
+            ' one: 5-7 min, then 2-4 min, then on Normal and Hard 1.5-3 min (Overlord x2, Gattling Tank x3, '
+            'Battlemaster x3 and 4 MiGs). Have a Stinger Site, Flak Emplacements (air 400) or Sniper Quad Cannons'
+            ' (air 350) up by then, and have the trucks gone from B8 (scripts Display Search Timer, Begin Search '
+            'Team 01 Timer, Search Team 01 Go, Search Teams Team Script, Vehicle Hunter02, Search Teams Air '
+            'Sequential, Begin Search Team 02 Timer, Begin Scout Team 03 Timer and Begin Scout Team 04 Timer; '
+            'teams Search Team 01 and Search Team 04; catalog).',
+            '**Strikes (Normal and Hard, only after waking).** If the SCUD Storm at H1 gets built, it fires at '
+            '**your most costly spot** every time it is ready, and Ambush and Anthrax Bomb do the same once the '
+            'traitors have them (they start at Rank 2 with a skill set holding Ambush and Anthrax Bomb). Spread '
+            'out costly buildings, hide units with the GPS Scrambler, and kill the SCUD Storm from range with '
+            'Frog Rocket Launchers (ground 510). The traitors cannot build at all before they wake or after their'
+            ' heart dies, so a fast nuke run stops all of this (scripts BG Building OFF, Storm Firing, Storm '
+            'Firing ReEnabler, Rebels Ready, Anthrax Ready, Traitors Start at Rank 2, Set Skill Set for H and '
+            'Dialog Gen01 Play; places; catalog).',
+            '**Breaking the tunnel posts.** The posts (groups 2, 3, 5, 6, 7 and 9) each have a Tunnel Network '
+            '(range 175), RPG Troopers (175) and Basilisks (range 280, 1500 HP); groups 3, 6 and 7 add a Stalins '
+            'Organ (range 500). On the road north are group 2 at E4 (3 Basilisks) and the front gate, group 6 at '
+            'F3 (2 Tunnel Networks, 6 RPG Troopers). Shoot from outside their reach: **hidden Rocket Buggies '
+            '(380)** and Rocket Snipers (460, not hidden) beat the Basilisks and tunnels, and only Frog Rocket '
+            'Launchers (510) outrange the Stalins Organ. Once the base is awake it sends 3 new RPG Troopers to a '
+            'post that lost its guards (scripts Initiate Tunnel Defenders for BG2, Plateau Defenders R Needed and'
+            ' Forest Defenders Needed; group 2 at E4; group 3 at G5; group 6 at F3; group 7 at H3; catalog).',
+            '**Finish at F2-F3.** Kill **BG02 Command Center, BG02 Arms Dealer and BG02 Supply Stash 01 (all F2) '
+            'and BG02 Barracks (F3)**. Then Badguy02 empties and sells all its buildings and every traitor unit '
+            'hunts you; 3 s later Badguy02_5 and Badguy02_51 sell and hunt too, and 13 s after that every patrol '
+            'is sent at your units, so keep a defense at home. When Badguy02 has no building left the win check '
+            'fires and victory comes 13 s later. If it does not come, hunt the leftover tunnels (C3, D1, E4, F3, '
+            'G5, H3) and hidden Demo Traps (A2-B3) (scripts Dialog Gen01 Play, BG02 Factories Dead, BG02 '
+            'Factories Dead Please, Win Start, Player Win and WIN FINAL; group 8 at F2; places).',
+        ],
+    },
+    "GLA07 Stealth": {
+        "lines": [
+            '🎯 **Goal:** capture the Ground Control center (D5) and the rocket Gantry (E2) and own both at the '
+            'same moment; the ending starts at once and you win. The only other way is to wipe out every last '
+            'thing of both the USA and China (script WIN).',
+            '⚠️ **Never destroy the two targets:** you lose the moment Ground Control or the Gantry is destroyed,'
+            ' by anyone, even before you own them and for about a second after the win starts (scripts NoLose and'
+            ' Main_Setup switch the check off only then). Your base most likely cannot be wiped out, because you '
+            'also own a Command Center past the map edge, so this is the only real way to lose (script LOSE).',
+            '☢️ **Strikes on your base, Normal and Hard:** counted from when you get control, China drops cluster'
+            ' mines from 10:00 and artillery barrages from 13:20, each about every 6-7 minutes, the USA paradrops'
+            ' from 13:20, a neutron missile comes most likely at 11:40 and then every 10 minutes, and a Fuel Air '
+            'Bomb most likely from 20:40 every 11 minutes, all on fixed spots in A6-C8 (scripts Superweapons '
+            'Armed China, Superweapon Nuke01, Superweapons Armed, FAB Fire and FAB01).',
+            '⚡ **Particle Cannon (E5) on every difficulty:** it fires about 17 minutes 20 seconds after you get '
+            'control, then every 9.5 minutes, 7 shots in all, always at your most costly spot (scripts '
+            'Superweapon Primer, SOL Fire and SOL-01).',
+            '🚜 **China tank waves:** about 3 minutes 20 seconds after you get control China starts building '
+            'attack teams, adds bigger ones at about 14 and 24 minutes and rebuilds each team when it dies; they '
+            'drive from B2 down A2-A5, through B5-C7 to C8, then hunt you (scripts Attack Timer, Attack Phase 01,'
+            ' Attack Phase 02, Attack Phase 03 and China Assault Sequence).',
+            '✈️ **USA air raids:** about 2 minutes 40 seconds after you get control the USA starts building '
+            'groups of 4 Raptors, 4 Stealth Fighters, 4 Comanches and 4 Aurora Bombers, one group of each alive '
+            'at a time; their last order most likely sends them at your base area A5-C8 (scripts Build Attack '
+            'Forces - USA, USA Build and CAP Sequence).',
+            '🚨 **Gantry alarm:** while any unit of yours is inside D1-F4, China builds up to 5 extra tank teams '
+            'at top priority to guard the Gantry, and a USA defender team is told to hunt you; a guard team of 5 '
+            'Battlemasters and 5 Gattling Tanks is kept there all the time anyway (scripts Defend Gantry '
+            'Reinforce, America - Gantry Defenders and Guard Gantry).',
+            "💰 **Money:** no script sets your money, so you start with the game's default $10,000; the Supply "
+            'Dock at your base (A8) holds $60,000. After the intro both enemies get $30,000 and rank 8 (scripts '
+            'Resources and AI Setup).',
+            "🛑 **Switch the strikes off:** killing China's Command Center (B3) stops its cluster mines, barrages "
+            'and neutron missiles; killing or capturing the USA Command Center (E7) stops the paradrops and most '
+            'likely the Fuel Air Bomb, which is fired from it. The Particle Cannon (E5) stops only when you kill '
+            'or capture it, because then the USA has no cannon left to fire; the script Disable SOL switches off '
+            'a group of old scripts that never run anyway (scripts Disable China Supers, Disable USA Supers, '
+            'Disable SOL and SOL-01).',
+            'ℹ️ **Red Guard are built, not dropped in:** the reinforcements at E3, E2 and A2 in the note never '
+            'come, because their script starts switched off and nothing switches it on. But after the intro China'
+            ' builds the same Red Guard teams at its Barracks, up to 6 teams of 10 Red Guard and 2 teams of 9 Red'
+            ' Guard with a Tank Hunter alive at a time, and it keeps building new ones while that check stays '
+            'true, most likely as long as its Barracks stands; they go into the bunkers at E1-E2, the flats at '
+            'A2-A3 and the buildings at B5, C4, C5 and C6, one after another, and hunt you when they run out of '
+            'buildings (scripts Spawn Garrison Teams, China Build Teams, China Large Garrison Sequence and China '
+            'Small Garrison Sequence).',
+        ],
+        "areas": [Area('Region - Rocket', 'Gantry alarm', 'alarm'),
+                  Area('Region - PLAYER', 'USA air raid target', 'alarm')],
+        "targets": [Target('GroundControl', 'Capture, never kill', 'win'),
+                    Target('MajorTom', 'Capture, never kill', 'win')],
+        "beat": [
+            '**Opening and money.** You start at A8 with a Command Center, Barracks, Black Market, Arms Dealer, '
+            'Airpad, Supply Stash, 2 Tunnel Networks, 9 Rebels, 8 RPG Troopers, 4 Workers and the default '
+            '$10,000. Put the Workers on the **$60,000 Supply Dock** at A8. The map tries to start Capture '
+            'Building at your Barracks for you; check it and buy **Capture Building** yourself if it is not '
+            'running, because the win needs Rebels that capture. Then take the free tech near home with Rebels: '
+            'Tech Repair Bay A7, War Fortress B7, Flak Bunker B8, Missile Artillery Platforms B8 and A6, Oil '
+            'Derricks A8 and C8 (scripts Resources and Upgrades; places).',
+            '**Anti-air before 2:40.** About 2 minutes 40 seconds after you get control the USA starts building '
+            'Raptors, range 320, Stealth Fighters, Comanches and Aurora Bombers, four of each, and most likely '
+            'sends them straight at your base area A5-C8. Have **Flak Emplacements**, hidden with air range 400, '
+            "and Stinger Sites, air range 400, up around A7-B8 before then; they also outrange China's MiGs, "
+            'range 320 (scripts Build Attack Forces - USA, USA Build and CAP Sequence; teams Raptors, Stealths, '
+            'Comanches and Aurora; catalog).',
+            "**China's tank waves.** About 3 minutes 20 seconds after you get control China starts building "
+            'attack teams, adds bigger sets at about 14 and 24 minutes, and rebuilds each team when it dies. They'
+            ' drive from B2 down A2-A5, swing through B5, C5 and B6-C7 to C8, then hunt you. Hold **B5-B6**, '
+            'where the path reaches your side, with Tunnel Networks, Demo Traps and a pack of Rocket Buggy, range'
+            ' 380; hunt the Inferno Cannons and Nuke Cannons, range 500, quickly, because they outrange all your '
+            'defenses (scripts Attack Timer, Attack Phase 01, Attack Phase 02, Attack Phase 03 and China Assault '
+            'Sequence; waypoints China Assault; catalog).',
+            '**Strikes on fixed spots, Normal and Hard.** Counted from when you get control: cluster mines from '
+            '10:00 and artillery barrages from 13:20, each about every 6-7 minutes; paradrops at 13:20, 20:00 and'
+            ' then about every 5 minutes from 33:20; a neutron missile most likely at 11:40, then every 10 '
+            'minutes; a Fuel Air Bomb most likely from 20:40, then every 11 minutes. All of them land on **fixed '
+            'spots in A6-C8**, several right at your start in A8 and B7. Keep the army **spread out**, do not '
+            'pack costly buildings together, and use Emergency Aid if you have it (scripts Superweapon Primer, '
+            'Superweapons Armed China, Superweapons Armed, Superweapon Nuke01, FAB Fire and FAB01; waypoints '
+            'Super01, Super02, Super03, Super19 and Super20).',
+            '**The Particle Cannon at E5, every difficulty.** It fires about 17 minutes 20 seconds after you get '
+            'control, then every 9.5 minutes, 7 shots, at **your most costly spot**; on Easy it is the only '
+            'strike. It sits in weak group 15 at E5 right next to Ground Control, so kill it with Frog Rocket '
+            'Launchers, range 510, or a ground push; do not use the SCUD Storm on it, because Ground Control at '
+            'D5 is next door (scripts Superweapon Primer, SOL Fire, SOL-01 and Disable SOL; group 15 at E5; '
+            'catalog).',
+            "**Shut off the rest.** Killing China's Command Center at B3 stops China's cluster mines, barrages "
+            'and neutron missiles; the missile silo itself is at C2. Killing or capturing the **USA Command '
+            "Center** at E7 stops the paradrops and most likely the Fuel Air Bomb. Killing China's War Factory at"
+            ' B2 most likely stops new tank teams, the Gantry guards included, since China has no rebuild list '
+            '(scripts Disable China Supers, Disable Nuke and Disable USA Supers; group 8 at B3; group 13 at C2; '
+            'group 12 at E7; places).',
+            '**Stay out of D1-F4 until you are ready.** While any unit of yours, even a hidden or flying one, is '
+            'inside D1-F4, China builds up to 5 extra tank teams at **top priority** to guard the Gantry, and a '
+            'USA defender team is told to hunt you. A guard team of 5 Battlemasters and 5 Gattling Tanks is '
+            "rebuilt there all the time, and China's MiG and Helix teams guard the same area. Go in once, with "
+            'your full army (scripts Defend Gantry Reinforce, America - Gantry Defenders, Guard Gantry and Air '
+            'Cover; teams Defend Gantry, Guard Gantry and China Airstrike).',
+            '**The finish: capture both.** Clear around Ground Control at D5: group 5, the Rangers the USA puts '
+            'into the airfield buildings at D6-E6, and 5 hidden Bush Wookies, range 300, that guard C3-E5. Clear '
+            'around the Gantry at E2, where groups 18 and 19 sit at E3. Walk hidden Rebels with Capture Building '
+            'onto both: take Ground Control first, then the Gantry right after, because China keeps sending tank '
+            'teams to guard the Gantry area. The win fires the moment **you own both** and the screen starts to '
+            'fade, but the lose check stays on for about one more second, so keep both safe until the ending film'
+            ' starts. Never splash near them: either one destroyed ends the mission (scripts WIN, LOSE, NoLose, '
+            'Main_Setup, USA Garrison Sequence and Pathfinders Sequence; group 5 at D5; group 18 at E3; group 19 '
+            'at E3; teams Pathfinders and Garrison Team; catalog).',
+        ],
+    },
+    "GLA08 Stealth": {
+        "lines": [
+            "🎯 **Goal:** get the leader's Limo into the airfield (A1-E2, the escape plane waits at B2). The game "
+            'checks every second: the Limo inside that area, or seen by one of the 5 US Spy Drones parked there '
+            '(B2, C1, C2, D1), starts the ending film and wins. Nothing has to be destroyed (scripts Win '
+            'Condition, Saw Player, On Mission Win and Cheer1Done).',
+            '⚠️ **Keep the Limo alive:** the lose check is "you own fewer than 1 Limo", so losing the leader ends'
+            ' the mission at once. On this map the Limo has 700 HP, cannot be crushed, cannot ride in a transport'
+            ' and has no attack-move or guard button (scripts LoseCondition C, Setup_Mission_Guidelines and '
+            'Lose_END_Final_).',
+            '🏚️ **No base at the start:** you get only vehicles and the Limo at A4. The Black Market and Barracks'
+            ' there are deleted after the intro (first the script most likely gets you Capture Building and Extra'
+            ' Salvage from them for free). Send any unit into the GLA base area (F2-H6) and the whole base at G3 '
+            'becomes yours (scripts Script 951, MapInit and PlayerEntersGLABase).',
+            '🪂 **Paradrop on the leader:** the first time anything of yours, a building too, stands in F3-G5 (the'
+            " GLA base guards' area) while the Limo is still inside A3-C7, the US Command Center at A1 drops "
+            "troops once at A4, the Limo's start spot; the drop lands there wherever the Limo is. A unit walking "
+            'in sets it off as well as the base buildings you get, and the base guards start hunting you. Park '
+            'the Limo away from A4 with guards before anything reaches F3-G5 (scripts Script 971 and '
+            'GLABaseGuardsAttack).',
+            '🔁 **US waves every 30 seconds:** while anything of yours is in the airfield A1-E2, the US base D2-E5'
+            ' or the town A2-D5, every 30 seconds USBase2 orders 5 Humm-Vees and 10 Rangers that hunt you, and it'
+            ' gets $1,500 more each time (scripts Set Timer, Try To Build, If Player In Area and Attack GLA).',
+            '🚪 **US base door:** the first time anything of yours enters D2-E5, the US Command Center drops two '
+            'paradrops at D4 and E3 (script If Player At US Base).',
+            '🚨 **Response teams on the south way:** the bridge area C6-D8 sends ResponseTeam3 hunting (shooting '
+            'it brings your own RocketTeam1 in from B8), D6-E7 sends ResponseTeam1, and E4-G7 (or shooting that '
+            'team) sends ResponseTeam2_Base1, both fire base teams and ResponseTeam1 as well (scripts '
+            'ResponseTeam3_Start, RocketTeamStart, ResponseTeam1_Start and ResponseTeam2_Start).',
+            '🔒 **Locks:** no SCUD Storm and no Airpad from the start, no Underminer once you take the base. Your '
+            'rank stops at 3, and Ambush, Sneak Attack, Cash Bounty, Emergency Aid and the rank 3 Anthrax Bomb '
+            "are hidden. The GPS Scrambler hide names the plain GLA science, so the Stealth General's own GPS "
+            'Scrambler is most likely still there, and the rank 1 Anthrax Bomb uses a science that is not hidden,'
+            ' so it most likely stays too (scripts MapInit, PlayerEntersGLABase and Setup_Mission_Guidelines).',
+            "💰 **Money:** no script sets your money, so you have the game's $10,000, but you can spend it only "
+            'after you take the base. Salvage crates flash about 10 seconds in (A4, C7, F3) and never vanish on '
+            'this map; the base comes with a Supply Stash, and a Supply Dock sits at H4 (scripts run location, mo'
+            ' audio and salvage).',
+            '🟰 **Same on every difficulty:** only the two hint captions are Easy and Normal only. The script that'
+            ' would paradrop on the leader every 2-4 minutes is never switched on (scripts Hint 1, Hint 2, Script'
+            ' 1584 and attack gla leader).',
+        ],
+        "areas": [Area('AirfieldArea', 'Limo here = win', 'win'),
+                  Area('GLABaseGuardArea', 'Guards + leader drop', 'alarm'),
+                  Area('Enter US Base', 'Paradrops + waves', 'alarm')],
+        "targets": [Target('GLALeader', "Leader's Limo", 'keep')],
+        "beat": [
+            '**Opening at A4.** The map gives you 10 Combat Cycles, 2 Sniper Quad Cannons, 2 Technicals and the '
+            "leader's Limo, but **no builder and no base**: the Black Market and Barracks are deleted after the "
+            'intro. 6 more Combat Cycles with rockets that also hit aircraft (range 250) are your RocketTeam1, '
+            'waiting just past the south edge below B8 until step 3. Your $10,000 has to wait. Pick up the 3 '
+            'salvage crates at A4 when they flash (about 10 seconds after you get control), kill the 4 Rangers of'
+            ' group 1 at B5 (Combat Cycles reach 200, Rangers 110), and keep the Limo away from the **10 hidden '
+            'mines** at B3, B4 and C4 (scripts MapInit, Script 951, run location, mo audio, salvage and '
+            'RocketTeamStart; group 1 at B5; teams RocketTeam1; places; catalog).',
+            '**Guard the Limo before you go east.** Leave the 2 Sniper Quad Cannons, the 2 Technicals and a few '
+            'Combat Cycles with the Limo at A4. As soon as anything of yours, unit or building, is inside F3-G5 '
+            "while the Limo is inside A3-C7, the **US Command Center at A1 paradrops on A4** (once), the Limo's "
+            'start spot, wherever the Limo is then. A unit stepping in sets it off before the base is even yours,'
+            ' and the base buildings you get at G3 count too, so move the Limo a little away from A4 with its '
+            'guards first (scripts Script 971 and Leader_Arrive; waypoints Leader Ambush; group 8 at A1).',
+            '**The south way to the GLA base.** The bridge area C6-D8 sends ResponseTeam3 along D8-C7 to hunt '
+            'you; when you shoot it, **your RocketTeam1 drives in** from B8 to C7 (the 6 rocket Combat Cycles; 2 '
+            'more crates wait at C7). D6-E7 sends ResponseTeam1, and E4-G7 or shooting their team sends '
+            'ResponseTeam2_Base1, both fire base teams and ResponseTeam1 as well, so skipping D6-E7 does not keep'
+            ' ResponseTeam1 home; most likely the US camp of group 7 at E6 (2 Humm-Vees, a Crusader, 9 Rangers, '
+            'range 150 at most). Your hidden Combat Cycles (range 200) outrange them; fight one team at a time '
+            '(scripts ResponseTeam3_Start, ResponseTeam3_Sequential, RocketTeamStart, ResponseTeam1_Start, '
+            'ResponseTeam2_Start and ResponseTeam2_Sequential; group 7 at E6; teams ResponseTeam3 and '
+            'RocketTeam1; catalog).',
+            '**Take the GLA base (G3).** Drive any unit into F2-H6 and the **whole base becomes yours**: two '
+            'Command Centers, Tunnel Network, Supply Stash, Arms Dealer and Barracks. Entering F3-G5 also sends '
+            'the base guards at you, most likely group 10 at G4 (1 Humm-Vee, 6 Rangers). Build Workers, collect '
+            'from the Supply Dock at H4 and take the 2 crates at F3. Rebels most likely can capture the Missile '
+            'Artillery Platform at F6 (range 400) and the Reinforcement Pad at F1, but 6 hidden Who Buys This? '
+            'drones (group 9 at F2, range 150) guard F1-F2 (scripts PlayerEntersGLABase, GLABaseGuardsAttack, '
+            'Script 951 and MapInit; group 10 at G4; group 9 at F2; places; catalog).',
+            '**Build up before you touch the US side.** Every 30 seconds, while anything of yours is in A1-E2, '
+            'D2-E5 or A2-D5, USBase2 orders **5 Humm-Vees and 10 Rangers** (about $6,000 of units) and gets '
+            '$1,500; your first step into D2-E5 also brings 2 paradrops at D4 and E3. So stay out until your army'
+            ' is ready. SCUD Storm, Airpad and Underminer are locked. At rank 1 take Frog Rocket Launcher (range '
+            '510) or Rocket Sniper (460), and put Flak Emplacements (air 400, hidden) at the base in case the 5 '
+            'King Comanches (ground 250) come (scripts Set Timer, Try To Build, If Player In Area, Attack GLA, If'
+            ' Player At US Base, MapInit and PlayerEntersGLABase; teams Unprepared_Response_HumVee and '
+            'Unprepared_Response_Ranger; catalog).',
+            '**Kill the US factories first.** USBase2 has only one Barracks (group 4 at C2) and one War Factory '
+            '(group 2 at C2), so they most likely build every wave from step 5. Make them your **first targets** '
+            'when you push in; after that the 30-second orders most likely bring nothing new (script If Player In'
+            ' Area; group 2 at C2; group 4 at C2; places).',
+            '**Break the D3 fortress.** Groups 3 and 5 at D3 hold 3 Fire Bases (range 300, at C3, D2 and D3), 2 '
+            'Patriot Missile Systems (225, air 400), **2 Heavy Artillery (500)**, 9 Exosuits, 2 Paladins, 2 '
+            'Microwave Tanks, 4 Chrono Soldiers and 4 King Comanches. Hit them from beyond 500 with Frog Rocket '
+            'Launchers (510) and kill the Heavy Artillery first; the GPS Scrambler (rank 3, most likely still '
+            "available) can hide an attack group. You only need to clear what covers the Limo's way north, not "
+            'every building (script Setup_Mission_Guidelines; group 3 at D3; group 5 at D3; places; catalog).',
+            '**Finish: drive the Limo to the plane.** With the way clear, move the Limo north into A1-E2 toward '
+            'the plane at B2, away from the mines at B3, B4 and C4. The game checks every second: the Limo inside'
+            ' A1-E2, or seen by any of the 5 US Spy Drones at B2, C1, C2 and D1, **wins at once** and the ending '
+            'film plays. Every 3 minutes the radar pings the Limo and the plane to show the way (scripts Win '
+            'Condition, Saw Player, On Mission Win, Start Win Card, WinCondition, Cheer1Done, Mission Objective 1'
+            ' and Reset Mission Objective; places).',
+        ],
+    },
+    "GLA09 Stealth": {
+        "lines": [
+            "🎯 **Goal:** capture or destroy the main enemy Command Center ('Primary enemy CC') at B1 (group 27). "
+            'Only that one counts: about 6 seconds later you win (the script also kills what is on the three '
+            "enemy sides' main teams), so the GPS base and the sneak attack base do not have to fall first "
+            '(scripts capture / destroy main CC, END_Audio_ and END_Final_).',
+            '⚠️ **Lose check:** you lose only when all your units and buildings are gone, and the note says you '
+            'also own a Command Center off the map at H7, so it most likely never fires. Hard has two more checks'
+            ' (lose if the GPS or the sneak attack Command Center is destroyed), but they start switched off and '
+            'no script switches them on, so destroying those two is safe (scripts failure for loss of all units '
+            'and buildings, IF GPS Scramble Command Center is lost and IF Sneak Attack Command Center is lost).',
+            '👻 **Hidden enemies:** TheEnemy, TheEnemySub1 and TheEnemySub2 are Stealth General GLA too, so their '
+            'units and main buildings (Command Center, Barracks, Arms Dealer, Palace) are hidden, and 23 hidden '
+            'Demo Traps wait (5 in D5, 4 in E4, 3 in C3); their Stinger Sites, Machine Gun Nests, Tunnel Networks'
+            ' and Heavy Mortars are not hidden. When any of your things enters F1-G2, the game switches off the '
+            "hiding of the GPS base's Command Center, Barracks, Arms Dealer and 2 Tunnel Networks (script Reveal "
+            'enemy base).',
+            '⏱️ **The clock sends waves:** a counter goes up from when you get control, every 12 seconds on '
+            "Normal and Hard (on Easy most likely after 15 seconds, then every 60). At 3 ticks the 'stinger "
+            "soldiers' team attacks your base (F6-G8), at 6 more infantry come, at 12 two Technicals come from D6"
+            ' (Normal and Hard only), and at 60 a bike team rides down from F4 to G7 and its riders get off; '
+            'their capture order uses a capture button from another faction, so most likely they fight in your '
+            'base but cannot capture: on Normal and Hard that is 36 s, 72 s, 2 min 24 s and 12 min; on Easy most '
+            'likely about 2, 5 and 59 minutes (scripts setup ticker / 12 (H), interest ticker inc (H), interest '
+            'ticker inc (E), 3 - stingers, 6 - few more infantry, 12 - technicals and 60 - Bike capture).',
+            '🏭 **The GPS base builds from 6 minutes:** on Normal and Hard TheEnemySub2 may build units after 30 '
+            'ticks (6 minutes), and each team is built again when it dies: Technicals, Rebels, RPG Troopers and '
+            'ALLAHU ACKBAR (5 of each) hunt you and more go for the C7-D8 expansion; Normal adds 10 Rebels, Hard '
+            'adds 24 Rebels (20 of them capture buildings), 3 Technicals, 2 Sniper Quad Cannons and 2 Assassins. '
+            'On Easy it builds once your units in E2-G4 are worth $2,000 or more, or at about 39 minutes, and '
+            'then only 30 seconds out of every 150. Its only Barracks and Arms Dealer stand at F2 and G2 (scripts'
+            ' Sub2 allowed to build units (H), Sub2 allowed to build units (N), Turn on production (E) sub2, Shut'
+            ' off production (E) sub2, SUB-TRUE if >= Normal Difficulty, SUB-TRUE if >= Normal Difficulty 30, '
+            'SUB-TRUE if >= Normal Difficulty 60, SUB-TRUE NORMAL, SUB-TRUE HARD and SUB-TRUE if >= Hard '
+            'Difficulty).',
+            '💥 **Taking a Command Center wakes the next base:** when the GPS Command Center (F2) is captured or '
+            'destroyed, every TheEnemySub2 unit hunts you and the riverside side TheEnemySub1 starts building (it'
+            ' also starts at 24 minutes on Normal and Hard, most likely about 2 hours on Easy, or when you enter '
+            'B3-C4); when the sneak attack Command Center (B4) falls, every TheEnemySub1 unit hunts you, but you '
+            'get the Sneak Attack power, which your rank cap of 4 never gives otherwise, and on Normal and Hard '
+            'your SCUD Storm and Underminer become buildable (scripts grant GPS Scramble (H), Allow team '
+            "production, grant sneak attack (H) and Setup player's abilities).",
+            "🚀 **SCUD Storm:** on Normal and Hard, once the riverside Barracks and Arms Dealer at C3 ('enemy 1 "
+            "barr' and 'enemy 1 war') are both destroyed, TheEnemy starts building SCUD Storms at A3 and A2 "
+            '(Normal stops after one) and fires each one at your most costly spot whenever it is ready; on every '
+            "difficulty the same kill sends the units of TheEnemySub1's main team after you (scripts Start "
+            'building scud storm (N&H), stop after 1 scud storm (N), Launch scud storm and Units to hunt).',
+            '🚫 **What never comes:** many enemy reactions here check plain GLA kinds (GLABarracks, '
+            'GLATunnelNetwork, GLAStingerSite, GLASupplyStash, GLAInfantryWorker, GLATankScorpion, GLAPalace), '
+            'but you build Slth_ kinds, so the Barracks terrorist, the tunnel bike attack, the Stinger technical,'
+            ' the tank hunters, the C7-D8 expansion attacks with the D8 sneak attack tunnel and the Quad Cannon '
+            'palace teams never come (scripts 8 + barracks - terrorist, 15 + tunnel - bike attack, 18 + Stinger -'
+            ' tech attack, 22 + 2 tanks - tank hunters, Player has supply depot in area, Player has 5+ workers in'
+            ' area, stinger built (H) and COND - Palace (H)).',
+            "💰 **Money:** no script sets your cash, so you start with the game's 10000; on Normal and Hard the "
+            'Supply Dock at G8 holds 15000 (Easy 25000) and the docks at C8, G1 and A4 hold 18000, 20000 and '
+            '40000 (Easy 35000, 40000 and 40000). On Normal and Hard TheEnemy gets 20000, TheEnemySub1 25000 and '
+            'TheEnemySub2 20000 (Easy 20000, 12000 and 8000), because the Hard scripts also run on Normal, after '
+            'the Normal ones (scripts initial supplies (hard), initial supplies (normal), initial supplies '
+            '(easy), enemy money (hard), enemy money (normal) and enemy money (easy)).',
+            '🛢️ **Oil Derrick traps:** take the Oil Derrick at F5 while the enemy Tunnel Network at G5 stands and'
+            ' 10 Rebels come out to take it back; take the one at G8 and a TheEnemy team walks over to capture '
+            'it; own 2 or more on Normal and Hard and, from 6 minutes, TheEnemySub2 builds a 4-strong Rocket '
+            'Buggy team that hunts Oil Derricks (scripts Shanty well captured, player captures well A, player '
+            'captures well B and COND - 2+ Oil rigs (N&H)).',
+        ],
+        "areas": [Area('bike attack 2', 'wakes riverside+Jarmen', 'alarm'),
+                  Area('Jarmens Attack', 'Jarmen Kell hunt', 'alarm'),
+                  Area('AREA-Pool', 'GPS base unhidden', 'alarm')],
+        "targets": [Target('Primary enemy CC', 'main CC, win', 'win')],
+        "beat": [
+            '**Opening at G7.** You start with a Command Center, Supply Stash, Barracks, 2 Stinger Sites, 2 '
+            "Tunnel Networks, 3 Radar Trucks, a Worker and 8 Demo Traps, plus the game's 10000 cash. SCUD Storm, "
+            "Underminer and Airpad are locked and your rank stops at 4 (the note's answer table lists the "
+            'Underminer, but you cannot build it until you take the sneak attack Command Center at B4 on Normal '
+            'or Hard). Before 36 s put RPG Troopers and a Machine Gun Nest (range 250) on the north and west side'
+            " of F6-G8: on Normal and Hard at 12 s the 'immediate rebel threat' team walks to F7 and at 36 s and "
+            '72 s two infantry teams attack your base (on Easy most likely at 15 s, about 2 and about 5 minutes),'
+            " the 'bike jump' team rides in from E8 once you have anything in F7-F8, and two Technicals come at 2"
+            " min 24 s on Normal and Hard (scripts Byebye scuddy, Setup player's abilities, 3 - stingers, 6 - few"
+            ' more infantry, 12 - technicals and Bike jumps down; script 1 - rebel threat team, eastern patrol; '
+            'places; catalog).',
+            '**Money and Oil Derricks.** Gather from the Supply Dock at G8 first (15000 on Normal and Hard), then'
+            ' C8 (guarded by group 4 at C8 with 2 Stinger Sites, a Flak Emplacement and a Machine Gun Nest), G1 '
+            'inside the GPS base and A4 next to the riverside base (group 19 at A4). Before you take the Oil '
+            'Derrick at F5, kill the Tunnel Network at G5 (group 3 at G5), or 10 Rebels come out of it to take '
+            'the derrick back; after you take the one at G8, keep a few units there against the capture team. On '
+            'Hard Assassins sit in houses at C6, C8, F5, E4 and D5 and in a garage at E8 (Normal: only F5 and E4)'
+            ' (scripts initial supplies (hard), Shanty well captured, player captures well A, player captures '
+            'well B, Shanty snipers hide, Remove resource snipers (normal) and south sniper detect & garrison; '
+            'group 3 at G5; group 4 at C8; group 19 at A4; places).',
+            '**Beat the 6-minute deadline at the GPS base (F1-G2).** On Normal and Hard TheEnemySub2 starts '
+            'building at 6 minutes; on Easy it starts as soon as your units in E2-G4 are worth $2,000 or more, so'
+            ' once you go in, go fast. Its only Barracks (F2, group 18 at F2) and Arms Dealer (G2, group 15 at '
+            'G2) make all of it. Come in from the south past the Machine Gun Nests in G3, F3 and G4 (range 250; a'
+            ' Frog Rocket Launcher reaches 510); entering E1-G3 calls the base defenders out, and entering F1-G2 '
+            'makes the base buildings visible. Kill that Barracks and Arms Dealer first: most likely TheEnemySub2'
+            ' can then build nothing, but the units of its main team come hunting you (scripts Sub2 allowed to '
+            'build units (H), Sub2 allowed to build units (N), Respond-Initial-Cond-01-A, Reveal enemy base and '
+            'Enemy starts hunting; group 18 at F2; group 15 at G2; group 7 at G3; group 8 at F3; group 6 at G4; '
+            'catalog).',
+            '**Hold home at 12 minutes.** A bike team rides the route F4, G4, G6, G7 at 12 minutes on Normal and '
+            'Hard (on Easy most likely at about 59 minutes), and its riders get off in your base; their capture '
+            'order uses a capture button from another faction, so most likely they fight but cannot capture. Keep'
+            ' RPG Troopers and a Machine Gun Nest at the G6 entrance. Building your own Barracks, Tunnel '
+            'Networks, Stinger Sites, Supply Stashes, Cobras or Palace sets nothing off here, because those '
+            'checks want plain GLA kinds (scripts 60 - Bike capture, SUB SEQ - bikes steal base, 8 + barracks - '
+            'terrorist, 15 + tunnel - bike attack, 18 + Stinger - tech attack, 22 + 2 tanks - tank hunters and '
+            'COND - Palace (H); waypoints sneaky main bike route; places).',
+            '**The GPS Command Center (F2) is optional.** Capturing or destroying it (both count, and on Hard the'
+            " lose check for it never switches on) sends every TheEnemySub2 unit at you and starts TheEnemySub1's"
+            ' factories at the riverside base: nonstop on Hard, 45 s on and 60 s off on Normal. Its GPS Scrambler'
+            ' gift is most likely the wrong science for your general; you can buy GPS Scrambler at rank 3 anyway.'
+            ' TheEnemySub1 starts building at 24 minutes (Normal and Hard; most likely about 2 hours on Easy) or '
+            'when you enter B3-C4 even if you leave this Command Center alone (scripts grant GPS Scramble (H), '
+            'Allow team production, Turn on production (N), Shut off production (N) and IF GPS Scramble Command '
+            'Center is lost; group 18 at F2; catalog).',
+            '**Riverside base (A2-D5) and the Sneak Attack prize.** The sneak attack Command Center stands at B4 '
+            '(group 9 at C4); taking it gives you the Sneak Attack power, on Normal and Hard unlocks your SCUD '
+            'Storm and Underminer, and sends every TheEnemySub1 unit at you. Leave **the Barracks and Arms Dealer'
+            ' at C3** (group 16 at C3) alive, or capture them, unless you are ready for the SCUD Storm. On Hard '
+            'the Jarmen Kell at C3 shoots the drivers out of your vehicles when you enter B3-C4, so lead with '
+            'infantry (the 5 Technicals that were meant to take your empty vehicles never come, because the '
+            'script that counts his shots is never called); watch for Demo Traps at C3 and B4, and on Normal and '
+            "Hard for TheEnemySub1's mixed team (4 Cobra, 4 Technical, 4 Sniper Quad Cannon) that drives to the "
+            'bridge at D2 (scripts grant sneak attack (H), Start building scud storm (N&H), Jarmen trigger, SUB -'
+            ' Jarmen hunt vehicles, Repo team go collect and SUB - river atk-move to bridge; group 9 at C4; group'
+            ' 16 at C3; teams ATTK - Mixed; places).',
+            '**SCUD Storm (A3 and A2), Normal and Hard.** If the C3 Barracks and Arms Dealer both die, TheEnemy '
+            'builds a SCUD Storm (60 s to build, 7000 HP) at A3 or A2 (group 25 at A3, group 26 at A2) and fires '
+            'it at **your most costly spot** every time it is ready; Normal stops after one, Hard can build both.'
+            ' Spread your costly buildings and send a strike team at it as soon as it appears (scripts Start '
+            'building scud storm (N&H), stop after 1 scud storm (N) and Launch scud storm; group 25 at A3; group '
+            '26 at A2; catalog).',
+            '**The bridge at D2.** Group 20 at D2 holds a Stinger Site (most likely the river one at D2, gone on '
+            'Easy), 8 RPG Troopers and 2 bunkers filled by the bridge defenders; on Hard it also has the enemy '
+            'Missile Artillery Platform (range 400 ground and air) and a second river Stinger Site stands at C2 '
+            '(Normal and Easy lose it), and a Heavy Mortar (range 490) stands behind at C2 (group 22 at C2). Frog'
+            ' Rocket Launchers (510) outrange all of it; look out for Demo Traps at C2 and D2, and on Hard for an'
+            ' enemy Radar Truck that starts driving D1-D3 when you enter D2 (scripts Bridge defenders garrison, '
+            'Remove enemy bridge cannon (E&N), Remove enemy radar van (E&N), remove one river stinger (normal), '
+            'remove river stingers (easy) and radar van patrol; group 20 at D2; group 22 at C2; catalog).',
+            '**Finish: the main Command Center at B1.** Group 27 at B1 has the Command Center (9000 HP), 2 '
+            'Assault Airships (3000 HP each, ground only), 8 RPG Troopers and Jarmen Kell; bunkers at B1 and B2 '
+            'are filled on Hard (Normal: one, Easy: none), the Palace (group 23 at B2) is filled too, and Heavy '
+            'Mortars (490) sit at A1 (group 28 at A1). Entering A1-C2 shows the base and sends Jarmen Kell after '
+            'you (not on Easy; on Hard a second one shoots vehicle drivers), and once the sneak attack Command '
+            "Center has fallen TheEnemy's main team attacks anything of yours inside A1-D3. Come with RPG "
+            'Troopers, Sniper Quad Cannons for the Airships and Frog Rocket Launchers, or a Sneak Attack tunnel '
+            'if you took B4, and **kill or capture the Command Center**: you win about 6 seconds later (scripts '
+            'Jarmens attack, palace & bunker garrison, Remove two bunker teams (normal), Remove all jarmens '
+            '(easy), Remove vehicle jarmens (normal), hostiles in main base and capture / destroy main CC; group '
+            '27 at B1; group 23 at B2; group 28 at A1; catalog).',
+        ],
+    },
+    "GLA10 Stealth": {
+        "lines": [
+            '🎯 **Goal:** take the Particle Cannon at C8, give it power, put one unit on the mainland (E1-H7), '
+            'then let any unit see the Aircraft Carrier at H8 while the cannon is fully loaded. A few seconds '
+            'later the ending film starts, the game fires the cannon at the carrier for you and you win; the '
+            'carrier itself cannot be killed, map.ini makes it invulnerable (scripts Player Captures PC, Reached '
+            'MAINLAND, Win Condition-01, Win Condition-01B and CINE_ENDVictory).',
+            '⚠️ **Keep the cannon alive:** if the Particle Cannon at C8 (7000 HP) is destroyed, you lose at once,'
+            ' so never let your own units shoot at it (scripts Lose Condition-02 and HELP - Attacking Particle '
+            'Cannon).',
+            '☠️ **Keep a few Rebels alive:** the other lose check counts only your own Stealth Rebels, RPG '
+            'Troopers, Technicals, Sniper Quad Cannons, Toxin Tractors, Cobras (the tank kind), Rocket Buggies '
+            'and Frog Rocket Launchers. Your buildings (the captured Command Center, Barracks and Arms Dealer '
+            'too, they are Stealth kinds), Workers, Jarmen Kell, Assassins, Stealth Hijackers and the gift Quad '
+            'Cannons (Easy, Normal) and Toxin Tractor (Easy) do not count, so if all of those counted units die '
+            'you lose even with a full base (scripts Lose Condition-01 and Set GLA Dead Criteria).',
+            '⚡ **Hold one captured US reactor:** you also lose when neither you nor the US owns a Cold Fissusion '
+            'Reactor any more, or when the GLA Command Center at C1 and the GLA Barracks at C7 are both destroyed'
+            ' while you own no Cold Fissusion Reactor; your own Power Plant counts for neither check (scripts '
+            'Lose Condition-03 and Lose Condition-04).',
+            '🪂 **Paradrops on the cannon:** 5 minutes after you get control, US paratroopers land next to the '
+            'cannon at C8, and while you have units on your home island (A6-D8) Raptors guard the spot for 40 '
+            'seconds. While you own the cannon, more drops follow every 6 to 10 minutes on Easy, 5 to 8 on Normal'
+            ' and 3 to 4.5 on Hard, and from 30 seconds after a drop the Rangers try to capture the cannon as '
+            'soon as 5 or more US fighters stand on your island (scripts Paradrop-01, Paradrop Air Support, '
+            'Paradrop-02, EASY-Set TIMER-Paradrop, NORM-Set TIMER-Paradrop, HARD-Set TIMER-Paradrop and Mobilize '
+            'Paradrop-01).',
+            '✈️ **A-10 strikes on Normal and Hard:** every later paradrop also brings an A-10 strike on the GLA '
+            'tunnel at C8, right beside the cannon; once that tunnel is gone the strike goes to your most costly '
+            'spot, which is most likely the cannon itself (scripts Paradrop-02 and A10 Strike-02).',
+            '🚁 **Chinook raids:** once any unit of yours stands on the north island (A1-E6) and you own a Cold '
+            'Fissusion Reactor, a Chinook from G7 starts carrying squads of Rangers with Missile Defenders or '
+            'Crusaders to the island where it spots your buildings. The game loads it whenever a squad is ready '
+            '(checked every 5 seconds on Hard, 60 on Normal, 180 on Easy), and it all stops the moment you set '
+            'foot on the mainland (scripts Reached ISLAND-03, Initial Spawn Transport-01, HARD-Load Transport-01,'
+            ' NORM-Load Transport-01, EASY-Load Transport-01 and Reached MAINLAND).',
+            '🏝️ **The mainland wakes the US:** with units on the mainland (E1-H7), US Task Force A sends '
+            'Crusaders, Humm-Vees and Hummahawks to attack the mainland and then pulls them back to its pool, and'
+            ' it adds Comanches when your things there are worth $10,000 or more. Task Force C sends Comanches to'
+            ' hunt you, and they also come while you are at the GLA base (C1-E3). The Strategy Center at G2 turns'
+            ' on Search and Destroy (scripts Respond-Initial-Cond-01-A, Respond-Initial-Cond-02-A, '
+            'SEQ-SUB-Deploy-TEAM-Task-A, Respond-Initial-Cond-01-C, SEQ-SUB-Deploy-TEAM-Task-C and Use Strategy '
+            'Center).',
+            '🚢 **Carrier raids:** while you have units in G4-H7 near the US base, the Aircraft Carrier is told '
+            'for 40 seconds to attack the GLA Command Center at C1 or the Arms Dealer at A4, or to guard the '
+            'reactors at D5, and it starts again 30 to 60 seconds later if you are still there (scripts Launch '
+            'Aircraft Carrier Attack-00, End Carrier Attack and Restart Carrier Attack).',
+            '💰 **Money and tools:** you start with $10,000 on Easy, $5,000 on Normal and $2,500 on Hard and get '
+            'Cash Bounty 3, Sneak Attack and Emergency Aid 1, but the game turns off your experience, Palace, '
+            'Airpad, SCUD Storm and Underminer are locked, and Ambush and Anthrax Bomb are hidden. Killing the '
+            'three US supply drop zones (two at F2, one at H6) stops US unit building 60 seconds later (scripts '
+            'EASY-Set Player Money, NORM-Set Player Money, HARD-Set Player Money, Set Abilities - The Player, '
+            'Destroyed Supply Zones and Stop Production).',
+        ],
+        "areas": [Area('MAINLAND', 'Mainland: win check on', 'win'),
+                  Area('AREA-Perimeter-C', 'Comanches hunt here', 'alarm'),
+                  Area('AREA-Pool', 'Carrier raids start', 'alarm')],
+        "targets": [Target('STRUCTURE-ParticleCannon-01', 'Particle Cannon: keep', 'keep'),
+                    Target('UNIT-AircraftCarrier-01', 'Carrier: just see it', 'win'),
+                    Target('STRUCTURE-GLACC-01', 'GLA CC: lose check', 'keep'),
+                    Target('STRUCTURE-GLABarracks-01', 'Barracks: lose check', 'keep')],
+        "beat": [
+            '**Opening at A7.** You start with 8 Rebels, 4 RPG Troopers, 3 Stealth Hijackers, 3 Technicals and a '
+            'Sniper Quad Cannon; Easy adds 2 Quad Cannons and a Toxin Tractor, Normal adds 1 Quad Cannon, Hard '
+            'adds nothing. Group 1 at B7 (4 Rangers) walks toward your start, so kill it first, then **steal the '
+            'US tank at B7** (a Crusader, a Paladin on Hard) with a Stealth Hijacker. Keep a few Rebels at home '
+            'all game, because the lose check counts them (scripts EASY-Player Units, NORM-Player Units, Start '
+            'Patrol, EASY-SpawnTeams-ISLAND-01, NORM-SpawnTeams-ISLAND-01, HARD-SpawnTeams-ISLAND-01, AUDIO - '
+            'HELP - See Tank and Lose Condition-01; group 1 at B7; places).',
+            '**Take the cannon at C8.** Two Ranger squads guard it: 4 and 4 men on Easy, 5 and 5 on Normal, 6 and'
+            ' 6 on Hard (a few of them Missile Defenders). The moment the squad right next to the cannon is dead,'
+            ' the Particle Cannon becomes yours with a **4-minute load**, and it most likely needs power to '
+            'finish loading. It has 7000 HP and losing it loses the mission, so do not let your own units shoot '
+            'it (scripts Player Captures PC, EASY-SpawnTeams-ISLAND-01, NORM-SpawnTeams-ISLAND-01, '
+            'HARD-SpawnTeams-ISLAND-01, HELP - Attacking Particle Cannon and Lose Condition-02; waypoints '
+            'RALLY-ParticleCannonDefenders-02; catalog).',
+            '**Free tunnels on Easy and Normal.** Drive a gift Quad Cannon up to the GLA tunnel at C8: both '
+            'tunnels (C8 and D7) and the Rebels in them become yours. That also opens the next gifts: once the US'
+            ' Crusader at C7 is dead (Normal; Easy has none there), seeing the Palace at C6 gives it to you with '
+            'Jarmen Kell, and seeing the Barracks at C7 gives you the Barracks. The tunnel check only looks for '
+            'plain GLA units, so on Hard, with no gift units, this **most likely never happens** (scripts Capture'
+            ' STRUCTURE-TunnelNetworks, Capture STRUCTURE-TunnelNetworks-02, End ISLAND-01, TEAM-Tanks-01 '
+            'Eliminated-A, Capture STRUCTURE-GLAPalace-01, Capture STRUCTURE-GLABarracks-01 and '
+            'NORM-SpawnTeams-ISLAND-02; places).',
+            '**Hold C8 before 5:00.** Five minutes after you get control the US drops paratroopers next to the '
+            'cannon and Raptors circle it for 40 seconds; while you own the cannon more drops come every 6 to 10 '
+            'minutes on Easy, 5 to 8 on Normal, 3 to 4.5 on Hard. From 30 seconds after a drop, as soon as 5 or '
+            'more US fighters stand on your island, the Rangers try to **capture the cannon**, so park Rebels, '
+            'RPG Troopers and Quad Cannons at C8 and kill each drop fast. On Normal and Hard every later drop '
+            'also brings an A-10 strike on the C8 tunnel, and on Normal and Hard only, if the US ever takes the '
+            'cannon, it fires it at your tunnels (scripts Paradrop-01, Paradrop Air Support, Paradrop-02, '
+            'EASY-Set TIMER-Paradrop, NORM-Set TIMER-Paradrop, HARD-Set TIMER-Paradrop, Mobilize Paradrop-01, A10'
+            ' Strike-02, NORM-Fire Particle Cannon and HARD-Fire Particle Cannon; waypoints '
+            'REGROUP-AdvanceGuard-01, RALLY-Paradrop-01 and RALLY-Tunnel-01).',
+            '**Power from D5 and D6.** The Cold Fissusion Reactors of group 3 at D6 and group 4 at D5 sit behind '
+            'Fire Bases with only 400 HP (map.ini) and range 300; Easy removes 2 of the 4. Break them from range,'
+            ' for example with the Hummahawk at D7 taken by a Stealth Hijacker (range 500), then capture reactors'
+            ' with Rebels (the hidden Bunker you own gives the capture upgrade). Two reactors, or power, complete'
+            ' the objective, but that message only comes after the tunnel gift of step 3, so most likely not on '
+            'Hard; holding one reactor keeps you safe from two lose checks, but **once you have a unit on the '
+            'north island a captured reactor starts the Chinook raids** (scripts Captured Power Plants, End '
+            'ISLAND-01, Lose Condition-03, Lose Condition-04, Initial Spawn Transport-01 and EASY-Remove Fire '
+            'Bases; group 3 at D6; group 4 at D5; catalog).',
+            '**North island (A1-E6).** Your first unit there switches on US unit building and, with a reactor, '
+            'the Chinook raids. Walk infantry into the two **unmanned Frog Rocket Launchers at B1 and B2** (range'
+            ' 510). At C3, group 5 (4 Patriot Missile Systems, 16 Missile Defenders, 8 Rangers) holds the '
+            'bunkers, and stepping into B2-C4 brings 2 Paladins and 2 Hummahawks on Easy, 3 and 3 on Normal, 4 '
+            'and 4 on Hard, who go back when you leave; shell group 5 from beyond 225 with the Frogs. The game '
+            'suggests firing the cannon here, but then it must load again before the finish (scripts Reached '
+            'ISLAND-03, Make Capturables Unmanned, Capture TEAM-Marauders-01, ChokePointDefense-01-A, '
+            'ChokePointDefense-01-C, EASY-SpawnTeams-ISLAND-03, NORM-SpawnTeams-ISLAND-03, '
+            'HARD-SpawnTeams-ISLAND-03 and HELP - Use Particle Cannon Here; group 5 at C3; catalog).',
+            '**GLA base at C1, D1 and D2.** Kill the US guards there (6 Rangers, 2 Crusaders, 1 Paladin) or '
+            '**both new Patriot Missile Systems at C2 and D1**, then look at the buildings: the Command Center at'
+            ' C1 and the Black Market at D1 become yours, and the Arms Dealer at A4 most likely joins as soon as '
+            'you see it. Comanches hunt you while your units are in C1-E3, so bring RPG Troopers and Quad '
+            'Cannons. Use the Command Center for Workers, and the Supply Dock at D2 and the money crates for cash'
+            ' (scripts CINE_Spawn, Capture STRUCTURE-GLACC-01, Capture STRUCTURE-BlackMarket-01, Capture '
+            'STRUCTURE-ArmsDealer-01 and Respond-Initial-Cond-01-C; places).',
+            '**Cut the US down.** Stepping on the mainland turns US building back on, so after that first step '
+            'kill the 3 supply drop zones (two at F2, one at H6): 60 seconds later the US builds no more units. '
+            'Kill the two Raptor Air Fields at F2 to stop new Raptors on Normal and Hard (that side gets '
+            '$30,000). A Rebel seen by the US Command Center (H7), the War Factories (G6, H7) or the Air Field at'
+            ' H6 makes the game **blow that building up 15 seconds later**. Keep what you have on the mainland '
+            'under $10,000 so Task Force A does not add its Comanches, and keep away from the Cruise Missile '
+            'Silos (range 500) at G2 and H5 (scripts Destroyed Supply Zones, Stop Production, Reached MAINLAND, '
+            'NORM-Initialization - Raptors, Set Destroy CommandCenter, Set Destroy WarFactory-01, Set Destroy '
+            'WarFactory-02, Set Destroy Airfield Timer and Respond-Initial-Cond-02-A; group 11 at H5; group 14 at'
+            ' F2; group 16 at F2; group 18 at G2; catalog).',
+            '**Finish: just see the carrier.** The win check only switches on after your first unit stands on the'
+            ' mainland (E1-H7). Then, with the cannon loaded and powered and **not fired again**, walk a hidden '
+            'unit along G7 and H7 until the Aircraft Carrier at H8 is in sight. A few seconds later the ending '
+            'film starts, the game fires the cannon at the carrier and you win; the carrier itself cannot be '
+            'killed (map.ini). Units in G4-H7 set off carrier raids on C1, A4 or D5 for 40 seconds at a time '
+            '(scripts Reached MAINLAND, Win Condition-01, Win Condition-01B, CINE_ENDFireCannon, CINE_ENDVictory '
+            'and Launch Aircraft Carrier Attack-00; group 12 at H8; places).',
+        ],
+    },
+    "GLA11 Stealth": {
+        "lines": [
+            '🎯 **Goal:** step any of your units into the Toxin Facility yard (G1-H2). Its 3 Supply Trucks full of'
+            ' toxins become yours and drive to your depot at E1 (a Supply Center the map names The_Plane_Depot); '
+            'a counter starts at 20 and every load takes 1 off. At 0 the ending film plays and you win (scripts '
+            'If Captured, If Got Money (Toxins), If Got Enough Toxins, Clear Slate for End Cutscene and '
+            'CINE_END).',
+            '⚠️ **Keep a toxin truck alive:** once you take the facility, you lose the moment you own no toxin '
+            'truck. A dead truck comes back at H1, but the game looks only every 10 seconds, so never let all '
+            'three die together (scripts Lose Condition Phase Three, If Truck Lost 1, If Truck Lost 2 and If '
+            'Truck Lost 3).',
+            '🚀 **Keep a Hummahawk or the Artillery Platform:** you also lose if both Hummahawks (E6) and the '
+            'Missile Artillery Platform (E6) are destroyed while one of the two bridge Patriot Missile Systems '
+            '(E6, F6) still stands. Steal the Hummahawks, do not kill them (script Lose Condition Artillery '
+            'Section).',
+            '🛡️ **Keep men in both halves of the map:** until one of your units steps into H4-H5, you also lose '
+            'if the north and west half (B7 and the whole north) holds none of your plain Hijackers, Rebels, '
+            'Jarmen Kell or ALLAHU ACKBAR, no stolen Paladin, Crusader, Humm-Vee, Ambulance or Hummahawk and not '
+            'the ferry, or if the south and east half (around D8) holds none of your plain Hijackers, Rebels or '
+            'ALLAHU ACKBAR and no stolen Humm-Vee, Crusader or Ambulance. After H4-H5 you lose when none of your '
+            'plain Hijackers, Rebels, Jarmen Kell or ALLAHU ACKBAR and no stolen Crusader, Paladin, Humm-Vee, '
+            'Ambulance or Hummahawk is left anywhere: the ferry, a captured Missile Artillery Platform, the '
+            'Battle Buses, your Technicals and the freed RPG Troopers (all Stealth kinds) never count (scripts '
+            'Lose Condition Top Half, Lose Condition Bottom Half, Trigger_Phase_Two and Lose Condition Phase '
+            'Two).',
+            '💰 **No money, no building, no powers:** your money is set to $0, and any money you get is wiped '
+            'within a second (it counts as a toxin load). General powers are hidden and your rank stays at 0, so '
+            'you fight only with what the map gives you and what you steal (scripts Set Money, If Got Money '
+            '(Toxins), Do it 2 and Map Reveal & Setup).',
+            '♻️ **No reinforcements:** what you start with is all you get: Jarmen Kell and 12 Hijackers at B7, 5 '
+            'Hijackers and 5 Rebels at D8, and 3 Technicals. The scripts that would send new Hijackers, Rebels '
+            'and Jarmen Kell sit in a script group that is never switched on, so lost men never come back; more '
+            'units come only from prisoners who join you and vehicles you steal (scripts If Team A Lost '
+            'Hijackers, If Team B Lost Rebels, If Team A Lost JarmenKell, If In Vicinity Sympathizer and If In '
+            'Vicinity Team A).',
+            '🏰 **Bunkers full of troops:** at the start 6 bunkers at F5, G5 and G4 get 2 teams each of Rangers '
+            'and Missile Defenders (plus 4 Bush Wookies), and 5 bunkers at E1, F1, G2 and H2 get 5 Rangers and 5 '
+            'Missile Defenders each. On Normal and Hard 4 more such bunkers fill at C2-D2 (2 on Easy), and the '
+            'Barracks at E2 sends 3 Rangers again and again into town buildings (scripts Spawn Teams And Load, '
+            'Spawn Teams And Load C, Refinery Guard Bunkers, Choke Point Guard Bunkers, Choke Point Guard Bunkers'
+            ' C and Build Garrison Team).',
+            '✈️ **Raptor strike:** the Air Field at F4 builds 4 Raptors at the start. Once you own a Hummahawk '
+            'and you have drained the reservoir or killed both bridge Patriot Missile Systems, they fly at the '
+            'two Hummahawks; later, once the reservoir is drained, 60 seconds have passed since that strike and '
+            'you have no Hummahawk left, 2 of them hunt your units (scripts Build_Team, Attack_GLA_Vehicles and '
+            'When Tomahawks Dead).',
+            '🌊 **Toxin waves:** after you take the facility, waves appear at H2 and drive toward G1: after 4 '
+            'loads a Paladin, 2 Crusaders and 2 Humm-Vees; after 7 loads 2 Comanches, a Crusader and 2 Humm-Vees;'
+            ' after 11 loads twice that, then the Paladin group 45 seconds later and every 30 seconds until the '
+            'end (scripts If Transported Some Toxins, If Transported Some More Toxins, If Transported Even More '
+            'Toxins, Continue Attacks and Reset Continued Attack).',
+            '🤫 **Odd shortcut (untested):** the toxin counting script is already on before you take the facility.'
+            ' If one of the 3 toxin trucks at G1 dies before you step into G1-H2, the game gives you a new one at'
+            ' H1, and the first money it brings most likely starts the ending at once (scripts If Truck Lost 1, '
+            'If Got Money (Toxins), If Got Enough Toxins and Clear Slate for End Cutscene).',
+        ],
+        "areas": [Area('TF_Area', 'Toxin yard: step in', 'win'),
+                  Area('Bridge_Battery', 'Bridge Patriots: jets', 'alarm')],
+        "targets": [Target('Tomahawk1', 'Hummahawk: steal it', 'keep'),
+                    Target('Tomahawk2', 'Hummahawk: steal it', 'keep'),
+                    Target('Artillery1', 'Artillery Platform', 'keep')],
+        "beat": [
+            '**Opening.** You start with Jarmen Kell and 12 Hijackers at B7, 5 Hijackers and 5 Rebels at D8 and 3'
+            ' Technicals, with **$0 and no reinforcements for the whole mission**: nothing can be built and lost '
+            'men never come back. Any unit of yours entering A5-B7 gets you the Automobile Ferry (B6) 5 seconds '
+            'later. Walking near G7-H8, G6-H6, E5-E6 and C3 frees prisoners (most likely some of the Rebels, '
+            "Hijackers, ALLAHU ACKBAR and RPG Troopers placed for the prisoners' side), the script leaves 3 "
+            'Battle Buses empty for your infantry, and your hidden Hijackers can steal the 3 Humm-Vees that '
+            'patrol F7-H8. Leave **a Hijacker or Rebel, or a stolen Humm-Vee, near D8** so the south and east '
+            'half is never empty (scripts Set Money, get ferry, get ferry 2, Transfer Control, If In Vicinity '
+            'Sympathizer, If In Vicinity Team A, If In Vicinity Team B, If In Vicinity Team C, Unman, HumVee '
+            'Patrols and Lose Condition Bottom Half; places; catalog).',
+            '**The beach is mined.** Landing at C5-D6 gives the next goal, but 19 hidden US Demo Traps lie at D5 '
+            '(9), C4 (5), D4 (3), D6 and E5, and hidden Who Buys This? drones wait at D5 and D4. **Send one unit '
+            'you can spare ahead** (a Technical or one Rebel) to set traps off and keep the rest back, since '
+            'nobody comes back. The Paladin at E4 keeps its US crew (the script that would shoot its driver never'
+            ' runs): steal it with a Hijacker (script If On Beach; group 5 at D5; group 6 at D4; places).',
+            '**Radar van and Hummahawks.** The next goal points at a radar van near F7, but no object on the map '
+            'has the name the script checks, so this goal never completes. It only changes the goal text, so skip'
+            ' it. Steal the 2 Hummahawks at E6 with Hijackers: with **range 500 they outrange the Patriot Missile'
+            " System (225)** (they fire Chaos's Tomavee missile, which the map.ini leaves alone), so kill both "
+            'bridge ones at E6 and F6 (group 2 at F6 also has 2 Crusaders) from afar. Leave the Missile Artillery'
+            ' Platform at E6 alone until then: while it stands, losing the Hummahawks cannot lose the mission '
+            '(scripts If Got Radar, If Station Garrisoned and Lose Condition Artillery Section; group 3 at E6; '
+            'group 2 at F6; places; catalog).',
+            '**Raptors, then drain.** Killing both bridge Patriot Missile Systems while you own a Hummahawk sends'
+            ' the 4 Raptors (range 320, 180 HP) from the Air Field at F4 at your Hummahawks; meet them with the '
+            'Hummahawks (air 500), and now let a Rebel capture the Missile Artillery Platform at E6 (air 400). '
+            'Only **after both bridge ones are dead** garrison the Valve Station building (F6) with infantry: the'
+            ' reservoir at E4-F5 drains in 6 seconds. Draining first would call the Raptors while the bridge lose'
+            ' check is still live (scripts Attack_GLA_Vehicles, Grant Abilities GLA, If Station Garrisoned, '
+            'Reservoir Drained and Lose Condition Artillery Section; catalog).',
+            '**The Air Field.** Next goal: destroy the Air Field at F4 (1500 HP, unarmed) from range with the '
+            'Hummahawks, or capture it with a Rebel. Without it **the Raptors most likely cannot reload**; after '
+            'the drain, once you have no Hummahawk left and 60 seconds have passed since their strike, 2 of them '
+            'hunt your units (scripts If Killed Airfield, Attack_GLA_Vehicles and When Tomahawks Dead; group 7 at'
+            ' F4; catalog).',
+            '**Bunkers and reactors.** The 6 bunkers at F5, G5 and G4 hold Rangers (range 110), Missile Defenders'
+            ' (175) and Bush Wookies (300); shell them from beyond 300 with the Hummahawks (500). Then destroy '
+            'the 11 Cold Fissusion Reactors at H4 (2 hidden Who Buys This? drones there). Stepping into H4-H5 '
+            'changes the lose check: from then you lose when none of your plain Hijackers, Rebels, Jarmen Kell or'
+            ' ALLAHU ACKBAR and no stolen Crusader, Paladin, Humm-Vee, Ambulance or Hummahawk is left anywhere; a'
+            ' captured Missile Artillery Platform does not count. **With US power under 100%** the next goal is '
+            'the Toxin Facility, and the Patriot Missile Systems most likely go quiet (scripts Spawn Teams And '
+            'Load, Spawn Teams And Load C, Trigger_Phase_Two, Lose Condition Phase Two and If Killed Power; group'
+            ' 8 at H4; catalog).',
+            '**Clear the toxin road first.** 4 Patriot Missile Systems and a hidden Colonel Burton (range 350) '
+            'stand at G2, more Patriot Missile Systems at F1, D2, C2, B2 and B1, and 5 bunkers at E1, F1, G2 and '
+            'H2 hold 5 Rangers and 5 Missile Defenders each. On Normal and Hard 4 bunkers at C2-D2 hold the same '
+            '(2 on Easy). **Kill the Barracks at E2** early: it sends 3 Rangers again and again into a town '
+            'building near D2-E3. Let a Rebel capture the Missile Artillery Platform at G1 to guard the trucks '
+            '(scripts Refinery Guard Bunkers, Choke Point Guard Bunkers, Choke Point Guard Bunkers C, Build '
+            'Garrison Team and Garrison Buildings; group 13 at G2; group 14 at F1; group 11 at E2; catalog).',
+            '**Take the facility and haul.** Step any unit into G1-H2: the 3 trucks become yours and drive to the'
+            ' depot at E1 (a Supply Center the map names The_Plane_Depot); the script makes the US neutral to the'
+            ' depot. Each load takes 1 off the counter of 20 (two loads in the same second count as one). Waves '
+            'come from H2: after 4 loads, after 7 loads (2 Comanches), after 11 loads (4 Comanches), then a '
+            'Paladin group 45 seconds later and every 30 seconds. **Hijack their tanks** with the Hijackers you '
+            'have left and shoot the Comanches with the Hummahawks and the platforms. **Never let all 3 trucks '
+            'die at once**: a dead truck comes back at H1 within 10 seconds (scripts If Captured, Map Reveal & '
+            'Setup, If Got Money (Toxins), If Transported Some Toxins, If Transported Some More Toxins, If '
+            'Transported Even More Toxins, Reset Continued Attack, If Truck Lost 1 and Lose Condition Phase '
+            'Three; waypoints Spawn_Attackers; places).',
+            '**The finish.** When the counter reaches 0, 1.6 seconds later the waves are deleted and the attacks '
+            'stop; the ending film plays and then you win. Nothing else has to die (scripts If Got Enough Toxins,'
+            ' Clear Slate for End Cutscene, CINE_EndSetup and CINE_END).',
+        ],
+    },
+    "GLA12 Stealth": {
+        "lines": [
+            '🎯 **Goal:** destroy the north US base (AIOpponent, mostly E1-H2). When it has no factories and no '
+            'dozers left, the script kills everything it still has, the ending film plays and you win (scripts '
+            'Win Condition, If AIOpponent Has no Factories and no dozers then All units are killed and '
+            'CINE_END04END).',
+            '🛡️ **You most likely cannot lose:** the lose check waits until every one of your things is gone, and'
+            ' you also own a Command Center past the map edge at C8 that nobody can reach (script Lose '
+            'Condition).',
+            '⏰ **What wakes the north base:** on Normal and Hard it wakes 24 seconds after the south base '
+            '(PlyrAmerica2) is destroyed, you have $1,500 or more of units in E1-H2, you have freed the POWs and '
+            "Jarmen's first car bomb is dead (in either order), or 4 minutes after you build a SCUD Storm, a "
+            'Newclear Missile or a Particle Cannon (about 4 minutes 24 seconds in all). On every difficulty, '
+            'getting into its Chemical Bunkers (F2, H2) or the building CivBuilding2 (H2) wakes it too, and on '
+            'Easy that is the only way. Killing one of its buildings does not wake it: that check is never true '
+            "in the game's code. Only once it wakes do its attack, power, Particle Cannon and plane scripts "
+            'switch on (scripts IF PlayerAmerica2 is destroyed set timer to Activate AIOpponent, IF Player enters'
+            ' civ buildings set timer to Activate AIOpponent and IF PlayerAmerica2 is destroyed enable AIOpponent'
+            ' folders).',
+            '⚔️ **South base attacks at 2:50:** 170 seconds after you get control, 4 Humm-Vees, 4 Crusaders, 10 '
+            'Rangers and 4 Missile Defenders come from E8 and hunt you; 40 seconds later 4 Humm-Vees, 4 '
+            'Crusaders, 4 Paladins and 4 Missile Defenders take the back path into your base at A7-C8. Units of '
+            'yours in B6-D7 make the first wave come at once (scripts Set Timer to Activate USA2, ThePlayer '
+            'enters into trigger area or timer expires America2 spawns TriggerAttackers, Spawn New Trigger Attack'
+            ' Team and TriggerAttackers2 attack Player Base).',
+            '☄️ **Particle Cannons:** the north base can build Particle Cannons at F1 and H2 (on Normal and Hard '
+            'a third one at E2). Only after it wakes (on Normal and Hard at the latest 24 seconds after '
+            'PlyrAmerica2 is destroyed) does the script fire them at your most costly spot each time they are '
+            'ready. On Normal and Hard only, the woken north base also drops paratroopers and the south base uses'
+            ' an A-10 strike (scripts USA Fire Particle Cannon, Spawn 3rd Particle Cannon Dozer when Second has '
+            'been finished, USA Para Fire and USA2 A10 Fire).',
+            '💥 **Trump Tower bombs on E6:** the north base has 4 Trump Towers. When fewer than 3 are left and TT4'
+            ' (F1) still stands, TT4 fires Carpet Bomb, Napalm Strike, Trains From God Strike, Plasma Bomb, Mega '
+            'Money Bomber and Cluster Mines at E6, checked again every 5 minutes, on every difficulty, awake or '
+            'not. Kill TT4 before two other towers fall and it never happens (script SICK EM BOI !).',
+            '💰 **Money:** you start with $3,500 on Easy, $2,000 on Normal and $1,000 on Hard. Your dock at A8 '
+            'holds $35,000 ($25,000 on Hard), the docks at E2 and H1 inside the north base $81,000 each ($91,000 '
+            'on Hard), E8 $55,500 and G5 $60,500. The north base gets $42,000,000 (and $20,000 more once it '
+            'wakes), the south base $500,000 (scripts Set The Players Starting Money in EASY Mode, SetGLAMoney, '
+            'Set The Players Starting Money in HARD Mode, InitialMissionCashSetup, InitialMissionCashSetup HARD, '
+            'Set USA2 and AIOpponent Start Money and USA Give AI money to cover bug).',
+            '🏯 **China base gift:** when the intro ends the China base at A8 becomes yours (Battlemasters, '
+            'Gattling Tanks, Bunkers, a Construction Dozer, Command Center and more), plus Cobras, Combat Cycles,'
+            ' a Sniper Quad Cannon, 2 Rocket Buggies, 5 Rebels and 2 Workers. Your Black Market is removed then '
+            '(scripts INTRO_Obj Delete, INTRO_End Setup, Spawn Starting Units and INTRO DONE - SET Player to '
+            'build units and Structures).',
+            "🔓 **POWs and $15,000:** Jarmen Kell's 3 men are held at E8 in the south base. Any unit of yours in "
+            'E8 frees them; once the north base is awake, the south base losing a Patriot while the countdown '
+            'runs also frees them about 28 seconds later (before that the script has no list of defenses to '
+            'check). Freeing them gives you the Tunnel Networks at D5 and F6; walk the men into D5-E6 for '
+            '$15,000. The 15-minute countdown starts about 55 seconds after the south base first hits you, and '
+            'when it ends a Chinook takes them away (scripts Display POW message 3, Player hears Jarmen POWs '
+            'plea, Display POW message 2, If Terror Cell Activated then Give The PLayer control of Tunnel '
+            'Networks, Activate JarmenSquad to PlyrGLA if POWTeam is rescued, TeamAmerica2 Attacks ThePlayer - '
+            'Triggers Event for base to be revealed, Show message about rescuing the POWs - Create Radar event '
+            'and Flash POW team, Initiate Countdown timer and display it to Player, USA Define Object Lists and '
+            'POW Chinook - Set timer for Chinook to move in).',
+            '🎁 **Free stuff:** any unit of yours in B4-C5 brings a free team at C5 (5 Rebels, 5 RPG Troopers, 2 '
+            'ALLAHU ACKBAR, a Stealth Hijacker and a Worker). Eight empty China vehicles wait at A1: 2 Gattling '
+            'Tanks, 2 Dragon Tanks, a Nuke Cannon, an Inferno Cannon, an Overlord and an ECM Tank (scripts Player'
+            ' Receives Castle Bonuses and Set ALL Capturables to UNMANNED).',
+        ],
+        "areas": [Area('InnerPerimeter1', 'North base alarm', 'alarm'),
+                  Area('America2AttackTrigger', 'South wave trigger', 'alarm')],
+        "targets": [Target('Command_Center_Main', 'North Command Center', 'win'),
+                    Target('CommandCenter1', 'Command Center G2', 'win'),
+                    Target('US WARFACTORY', 'War Factory G1', 'win'),
+                    Target('TT4', 'Strike tower, kill 1st', 'win')],
+        "beat": [
+            '**Opening at A8.** When the intro ends the China base at A8 is yours (group 1 at A8) with its '
+            'Bunkers, Battlemasters and Gattling Tanks. The Black Market at D8 first buys you Extra Salvage for '
+            '$0 and is then removed. Send the 2 Workers to the dock at A8 ($35,000, $25,000 on Hard), build a '
+            'Barracks and a Supply Stash, and have Stinger Sites and RPG Troopers on the east side of A7-C8 '
+            'before 2:50. On Easy you also get a Cobra, 2 Technicals, a Sniper Quad Cannon, 2 RPG Troopers and 2 '
+            'Gattling Cannons (scripts INTRO_End Setup, Extra Salvage, INTRO DONE - SET Player to build units and'
+            ' Structures, Spawn Starting Units, InitialMissionCashSetup and Spawn_Additional Easy Starting Units;'
+            ' group 1 at A8; places).',
+            '**First waves from the south (2:50).** 170 seconds after you get control, 4 Humm-Vees, 4 Crusaders, '
+            '10 Rangers and 4 Missile Defenders spawn at E8 and hunt you. 40 seconds later 4 Humm-Vees, 4 '
+            'Crusaders, 4 Paladins and 4 Missile Defenders take a long back path from E7 north round F6, G4, D4 '
+            'and C3, then down the west side (B3-B6) into B7, and attack A7-C8. When the first wave is dead, the '
+            'Microwave team (group 4 at D5) follows, and the south base keeps building teams that walk from D8 to'
+            ' B8 and hunt. Do not move units into B6-D7 early or the first wave comes at once; fight from the '
+            'Bunkers with hidden RPG Troopers and Stinger Sites (scripts Set Timer to Activate USA2, ThePlayer '
+            'enters into trigger area or timer expires America2 spawns TriggerAttackers, ThePlayer enters into '
+            'trigger area America2 sends TriggerAttackers to attack trigger area, Spawn New Trigger Attack Team, '
+            'TriggerAttackers2FollowBackdoorPath, TriggerAttackers2 attack Player Base, Microwave Team follows '
+            'path to Players base and TeamPlyrAmerica2 Main Attackers follow path then Hunt; group 4 at D5; teams'
+            ' TriggerAttackers and TriggerAttackers2; waypoints America2BackdoorPath).',
+            "**Free the POWs, then break the south base.** Any unit of yours in E8 frees Jarmen's 3 men (once the"
+            ' north base is awake, the south base losing a Patriot while the countdown runs also frees them about'
+            ' 28 seconds later), and you get the Tunnel Networks at D5 and F6. Walk the men into D5-E6 for '
+            "**$15,000**; Jarmen's own squad then drives to D2 and attacks the north base. Then destroy group 2 "
+            'at D8 and group 3 at E8. On Normal and Hard the death of the south base **wakes the north base** 24 '
+            "seconds later, and so does freeing the POWs once Jarmen's car bomb is dead (or the car bomb dying "
+            'after you freed them), so if the car bomb is already gone, have your defense ready before you walk '
+            'into E8 (scripts Display POW message 3, Player hears Jarmen POWs plea, Display POW message 2, USA '
+            'Define Object Lists, If Terror Cell Activated then Give The PLayer control of Tunnel Networks, '
+            'Activate JarmenSquad to PlyrGLA if POWTeam is rescued, Jarmen Battlebus Move out and follow path, '
+            'Jarmen Squad Attacks - Jarmen attacks - Battle Bus unloads, America2 kill off remaining units and '
+            'SET supply area timer and IF PlayerAmerica2 is destroyed set timer to Activate AIOpponent; group 2 '
+            'at D8; group 3 at E8; waypoints JarmenBattleBusPath).',
+            '**Money and extra spots.** The docks at E2 and H1 ($81,000 each, $91,000 on Hard) sit inside the '
+            'north base, E8 (in the south base) has $55,500 and G5 has $60,500, but G5 sits next to group 8 at G4'
+            ' (7 Laser Paladins, 2 Railgun Artillery, 5 OP Laser Comanches), and only after the north base wakes '
+            'does its Base Area Attackers team go to guard G5. Take the oil at C8, A5 and H5 and the Repair Bay '
+            'at H6. Any unit in B4-C5 brings a free team at C5, and 8 empty China vehicles (an Overlord, a Nuke '
+            'Cannon, an Inferno Cannon and more) wait at A1. On Hard the Repair Bay and the neutral artillery at '
+            'G5 and H5 are gone, the oil at C8 and A5 is damaged, and 4 enemy artillery platforms appear at D8, '
+            'G4, E2 and F2 (scripts InitialMissionCashSetup, InitialMissionCashSetup HARD, USA begins guarding '
+            'possible base area, Player Receives Castle Bonuses, Set ALL Capturables to UNMANNED, Delete Tech '
+            'Artillery Platforms and Repair Pad in HARD, Damage Early Oil Derricks and Spawn AI Controlled '
+            'Artillery Platforms in HARD Mode; group 8 at G4; teams Base Area Attackers; places).',
+            '**What not to do before you are ready.** On Normal and Hard the north base wakes 24 seconds after '
+            'you keep **$1,500 or more of units in E1-H2**, or about 4 minutes 24 seconds after you build a SCUD '
+            'Storm, a Newclear Missile or a Particle Cannon (the Underminer is not on that list). On every '
+            'difficulty getting into the Chemical Bunkers (F2, H2) or CivBuilding2 (H2) wakes it, and on Easy '
+            'nothing else does, so on Easy stay out of them and its Particle Cannons and powers most likely never'
+            ' fire. Waking switches on its attack, power, Particle Cannon and plane scripts and gives it Paradrop'
+            ' (scripts IF PlayerAmerica2 is destroyed set timer to Activate AIOpponent, IF Player enters civ '
+            'buildings set timer to Activate AIOpponent, Set SUper Weapon Built timer when player builds a super '
+            'and IF PlayerAmerica2 is destroyed enable AIOpponent folders; places).',
+            '**North waves.** Its first wave needs the south base dead, a hit by you on the north base and 285 '
+            'seconds since you got control, and it comes even if the base is not awake: 4 Crusaders, 4 Humm-Vees '
+            'and 4 Paladins walk from D6 to C7 and hunt, and 95 seconds later the script gathers up to 3 '
+            'Humm-Vees, 3 Crusaders, 2 Paladins and 4 Missile Defenders from its own units, most likely to attack'
+            ' A6-C7. Once the south base is dead its Raptors and Comanches can attack A7-C8. On Normal and Hard '
+            'more ground teams come from F2 toward B7, and on Hard, only after the base wakes, Colonel Burton '
+            'walks to A7, the back corner of your base, and hunts with timed charges. Keep Stinger Sites and Flak'
+            ' Emplacements at A6-C7 (scripts USA sends first Attackers, USA First Attackers ATTACK, USA recruits '
+            'for Second Attack, TeamUSAAttackersOnCreate, TeamAirforce1 Attack, AIOpponent On Create Ground '
+            'Attackers Follow Path and USA Commando Orders; teams TeamUSABaseDefenders, TeamUSAAttackers, '
+            'PlayerAttackersGround and Team_Burton; waypoints Backdoor2).',
+            "**Particle Cannons and powers.** The north base's build list has Particle Cannons at F1 and H2 (HP "
+            '7000), and on Normal and Hard a new dozer builds a third at E2 once the second is done. Only after '
+            'the north base wakes (on Normal and Hard at the latest 24 seconds after PlyrAmerica2 is destroyed) '
+            'does each one fire at **your most costly spot** whenever it is ready, so spread out costly buildings'
+            ' and never bunch your army. On Easy its building is off for the first 4 minutes. On Normal and Hard '
+            "the south base's A-10 fires 410 seconds after it is ready, and the woken north base drops "
+            'paratroopers. Kill the cannons early with Frog Rocket Launchers, which reach 510 (scripts USA Fire '
+            'Particle Cannon, Spawn 3rd Particle Cannon Dozer when Second has been finished, Build 3rd Particle '
+            'Cannon if 3rd PC Dozer exists, Turn Off Building for AIOpponent in Easy to Delay Particle Cannons, '
+            'USA2 A10, USA2 A10 Fire and USA Para Fire; places; catalog).',
+            '**Trump Tower TT4 first.** The north base has 4 Trump Towers (TT1 at E1, TT2 at G2, TT3 at H1, TT4 '
+            'at F1). When fewer than 3 stand and TT4 lives, TT4 bombs E6 with Carpet Bomb, Napalm Strike, Trains '
+            'From God Strike, Plasma Bomb, Mega Money Bomber and Cluster Mines, checked every 5 minutes, awake or'
+            ' not. Make TT4 (group 17 at F1) your first or second tower and keep your army out of E6 until it '
+            'falls. Frog Rocket Launchers (510) outrange both the Trump Tower (400) and the Cruise Missile Silo '
+            '(500); Rocket Snipers (460) outrange only the Trump Tower (script SICK EM BOI !; group 17 at F1; '
+            'places; catalog).',
+            '**The finish.** Kill every factory and dozer of the north base: Command_Center_Main (F1), '
+            'CommandCenter1 (G2), Barracks1 (E1), Barracks2 (G2), WarFactory1 (F2), US WARFACTORY (G1) and the '
+            'Air Fields (group 16 at G2, group 13 at E1, group 21 at G1 and group 24 at H1, plus any it builds). '
+            'Then the script kills the rest and the ending wins. Hunt its dozers too: 3 new ones appear at G1 '
+            'when the south base dies. Its Standard Defenders most likely attack any of your units in E1-H2 '
+            '(checked every 30 seconds), so come in from the west side (C1-E2) with hidden units, Assassins and '
+            'Sneak Attack if you have it (scripts If AIOpponent Has no Factories and no dozers then All units are'
+            ' killed, Win Condition, Spawn 3 Dozers for backup if Player Destroys PlyrAmerica2 and Player has '
+            'units inside AI Base team Standard Defenders attacks; group 16 at G2; group 13 at E1; group 21 at '
+            'G1; group 24 at H1; places).',
+        ],
+    },
+})
+
+GLANCE.update({
+    "GLA01 Stealth": Glance(
+        'Bring the Dam at G3 down to half health; the flood film then wins for you.', (
+        'Clear all of China Base 1 (B2-C3) first to open the map; then anything of yours in A5-C7 gets you '
+        'the B6 base and 5000 money.',
+        'One armed unit in the village area (E6) switches off every Chinese wave not yet sent.',
+        'Free help: 15 Rebels at the village, an Arms Dealer at A7, 8 Technicals at G7-H8.',)),
+    "GLA02 Stealth": Glance(
+        'Hold $40,000 cash at one moment; you win 10 seconds later.', (
+        'The enemy grows with your cash: $20,000 opens the map and brings US soldiers to the UN base (F3), '
+        '$30,000 brings US tanks to the north (D2).',
+        'Destroy the old UN Barracks (F3) before you touch the 2 UN Humm-Vees: no Crusader waves, and with '
+        'both Humm-Vees dead the UN never hunts you.',
+        'Crates are your income: be at the village drops before the villagers.',)),
+    "GLA03 Stealth": Glance(
+        'Hold $40,000 at one moment (backup: break the Airport Terminal at B1 or kill its guards, and wipe '
+        'out China).', (
+        'More than $17,400 makes China send tank teams, more than $25,000 brings Cluster Mines once, and '
+        'breaking the Airport Terminal or killing its guards sets off both.',
+        'Kill the 5 Red Guards in the bunker at F2 for 9 crates worth $22,500.',
+        'SCUD Storm and Underminer are locked, and every dollar you spend is a dollar off the win.',)),
+    "GLA04 Stealth": Glance(
+        'Destroy every USA building (21 in the west base A2-B6 at the start); the China outpost does not '
+        'count.', (
+        'Four air raids and three ground teams are rebuilt nonstop from the start, so build Flak Emplacements'
+        ' and Stinger Sites first.',
+        'Your units in D1-E3 or B6-D8 make the USA fill the village (B4-C6) with Rangers and Missile '
+        'Defenders.',
+        'From 10 minutes a Fuel Air Bomb hits your costliest spot, again about every 8 minutes.',)),
+    "GLA05 Stealth": Glance(
+        "Own at least 4 Chemical Bunkers when both American sides are wiped out or have none of the script's "
+        'listed units and main buildings left.', (
+        'The AI wakes 2.5 minutes after the film on every difficulty.',
+        'You lose when fewer than 4 Chemical Bunkers are left on the map, yours or not, so do not let them '
+        'get destroyed.',
+        'Kill the Americans02 Barracks (F5) last: then every Americans02 unit, 15 King Comanches too, hunts '
+        'you.',)),
+    "GLA06 Stealth": Glance(
+        'Destroy every building of the traitor GLA (Badguy02), its outer tunnels too; its heart is at F2-F3 '
+        'on the plateau E1-H4.', (
+        'Your three Convoy Trucks (B8) look neutral to the traitors; drive them in alone by the front gate at'
+        ' F3 and set off their nukes at the heart.',
+        'The traitor base builds nothing until it sees you in rows 1-6 or you shoot a scout team; the scouts '
+        'come 2-4 min in on Normal and Hard.',
+        'Chinese tanks and MiGs arrive at A8 8-10 min in and go for the trucks first.',)),
+    "GLA07 Stealth": Glance(
+        'Capture Ground Control (D5) and the Gantry (E2) and own both at the same time.', (
+        'If either target is destroyed you lose, so keep splash weapons and the SCUD Storm away from D5 and '
+        'E2.',
+        'Any unit of yours inside D1-F4 makes China send extra tank teams to guard the Gantry.',
+        'When a side loses every building that builds, all its units hunt you at once.',)),
+    "GLA08 Stealth": Glance(
+        "Drive the leader's Limo into the airfield at A1-E2 (the plane waits at B2).", (
+        'You start with no base: send any unit into F2-H6 to take the GLA base at G3.',
+        'Your first unit or building in F3-G5 drops US troops on A4 while the Limo is in A3-C7: park it away '
+        'from A4 with guards first.',
+        'Stay out of A1-E2, D2-E5 and A2-D5 until ready: every 30 s there the US orders 5 Humm-Vees and 10 '
+        'Rangers.',)),
+    "GLA09 Stealth": Glance(
+        'Capture or destroy the main enemy Command Center at B1; nothing else is needed.', (
+        'On Normal and Hard the GPS base (F1-G2) builds from 6 minutes and a bike team rides into your base '
+        'at 12 minutes; on Easy the base wakes when $2,000 of your units stand in E2-G4.',
+        'Killing both the Barracks and the Arms Dealer at C3 starts the enemy SCUD Storm (Normal and Hard).',
+        'Building your own Barracks, Tunnel Networks, Stinger Sites or Supply Stashes is safe here; the '
+        'clock, the Command Center captures and some areas wake the enemy.',)),
+    "GLA10 Stealth": Glance(
+        'Own and power the Particle Cannon at C8, step onto the mainland, then see the Aircraft Carrier at H8'
+        ' while the cannon is loaded.', (
+        'Kill the Ranger squad right next to the cannon at C8: the cannon becomes yours with a 4-minute load;'
+        ' after that do not fire it until the carrier is in sight.',
+        'Always keep a few Rebels at home and one captured Cold Fissusion Reactor; both keep you safe from '
+        'lose checks.',
+        "udr's own warning when you get control: never buy the Advanced Gap Generator at the Palace.",)),
+    "GLA11 Stealth": Glance(
+        'Step into the Toxin Facility yard (G1-H2) and let its trucks bring 20 toxin loads to your depot at '
+        'E1.', (
+        'No money, no powers and no reinforcements: steal US vehicles with your 17 Hijackers, and until you '
+        'step into H4-H5 keep a plain Hijacker or Rebel in both halves of the map.',
+        'Steal both Hummahawks at E6 and kill the two bridge Patriot Missile Systems (E6, F6) with them '
+        'before you drain the reservoir.',
+        'After the take, never let all three toxin trucks die at once.',)),
+    "GLA12 Stealth": Glance(
+        'Destroy the north US base (AIOpponent); once its factories and dozers are gone the script kills the '
+        'rest.', (
+        'The China base at A8 becomes yours after the intro, and you most likely cannot lose.',
+        'The south base attacks at 2:50; on Normal and Hard its death wakes the north base 24 seconds later, '
+        'and the Particle Cannons fire only once it is awake.',
+        'Kill Trump Tower TT4 at F1 before two other Trump Towers fall, or E6 is bombed every 5 minutes.',)),
+})
+
 def for_mission(short_name):
     """{"lines": [...], "areas": [Area], "targets": [Target], "glance": Glance or None, "versions": {version label:
     [line]}, "beat": [step]} of a mission, empty when there are no notes; beat: the How to Beat It steps of the main

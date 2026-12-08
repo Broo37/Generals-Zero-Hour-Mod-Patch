@@ -35,7 +35,8 @@ Each note has:
   longest ground reach; Challenge: one folded box per general (Obsidian `> [!tip]-` callout), each also saying which
   of its ground units shoot farther than the base's longest-reach defense;
 - Worth Taking: supplies and tech buildings nobody at war owns;
-- a short in-game checklist.
+- a short in-game checklist: the traps box only when the note has traps, the pink R box only when it has
+  reinforcement spots.
 
 ## Build
 
@@ -43,17 +44,19 @@ Each note has:
 cd D:\PROJECTFILE\Project_AI\cnc-generals
 python -I -m unittest discover -s tests -t . -p test_scout_report.py
 python -I build_scout_report.py        # all; or name some: "China08 Chaos Tank" GC_ChemGeneral
-python -I build_scout_report.py --set artillery   # one collection only: tank, challenge or artillery (repeatable)
+python -I build_scout_report.py --set artillery   # one collection only: tank, challenge, artillery or stealth (repeatable)
 ```
 
 Every map asked for (main and version maps) is checked before anything is written; a missing one stops the build
-with the list. A plain build on a Maps folder without the whole Artillery pack skips that collection and says so.
+with the list. A plain build on a Maps folder without the whole Artillery or GLA Stealth pack skips that collection
+and says so.
 
 Output in `dist\scout` (never committed: Chaos's names and udr's maps), the same layout as the vault's
-`Game\Generals\` folder, so copy the four folders there:
+`Game\Generals\` folder, so copy the five folders there:
 
 - `China Chaos Tank\ChinaNN - Scout Report.md` and the index `China Chaos Tank - Scout Reports.md`;
 - `China Chaos Artillery\China NN Artillery - Scout Report.md` and the index `China Chaos Artillery - Scout Reports.md`;
+- `GLA Chaos Stealth\GLANN Stealth - Scout Report.md` and the index `GLA Chaos Stealth - Scout Reports.md`;
 - `Generals Challenge\GC <Name> - Scout Report.md` and the index `Generals Challenge - Scout Reports.md`;
 - `Scout Maps\<title> scout map.png`: every picture in one folder (Obsidian finds `![[name.png]]` anywhere).
 
@@ -69,8 +72,9 @@ Code: `tools/scout_mission.py` (reads a map: placed objects, the AI build lists,
 - Enemy objects: placed objects plus the AI build lists' "initially built" entries (the Generals Challenge bases, and
   parts of China08-12, exist only there). Entries the AI builds later are listed, not drawn.
 - Your start: the `Player_1_Start` waypoint when the map has one (Generals Challenge), else the biggest bunch of your
-  placed units, leaving out the intro film's units (`CINE_...` kinds; China 01's parade had pulled the start to A7,
-  now B4 at the base, for the Tank and the Artillery China 01).
+  placed units on the map, leaving out the intro film's units (`CINE_...` kinds; China 01's parade had pulled the
+  start to A7, now B4 at the base, for the Tank and the Artillery China 01), things past the map edge and crates
+  (GLA12 Stealth).
 - Defenses: buildings with a gun and a base-defense tag (`FS_BASE_DEFENSE` or `TECH_BASE_DEFENSE`, so the Missile
   Artillery Platform counts); a building's weapon shorter than 20 (a bunker's self-destruct) is not a gun.
 - Generals Challenge maps have no preview picture: the background is drawn from the height map and the water.
@@ -145,6 +149,45 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
 - The "Off the map" line leaves out a building that a script that can run deletes by name (China 04 Artillery's intro
   deletes its off-map Internet Cafe and Power Plant; the Tank China04, 06 and 09 lines lost such buildings too).
 
+## GLA Chaos Stealth (the fourth collection)
+
+udr's GLA Chaos Stealth campaign (GLA01-12, "Ver2 (harder)"), played as Chaos's Stealth General
+(`FactionGLAStealthGeneral`, which Chaos v49 calls "GLA Sneaki"; its own things are `Slth_...`). The maps live in
+folders like `GLA06 Chaos Stealth Ver2`, one map each (no Versions). The list is `STEALTH_SET` / `stealth_job` in
+`build_scout_report.py`; `--set stealth` builds only this collection. Each note has a Download line to udr's one ModDB
+upload of the whole campaign, the index a ModDB column, and every note has Why It's Hard and How to Beat It ("a plan
+for this map").
+
+How some things are read here (checked against the game's code):
+
+- **Which side is you:** with no network game the engine makes the first side marked human, in file order, the local
+  player (`PlayerList::newGame`). GLA01 has two human sides: `Player` (Stealth General) and, later in the file,
+  `EastSideForces` (plain GLA, 8 Technicals at H8 that join you when you walk into G7-H8). The tool first picked the
+  side owning the most placed objects (EastSideForces); now it follows the engine (`scout_mission.player_side`):
+  the first human side whatever its name or faction (a film side marked human would win), and with no human side the
+  first named side. All 54 real maps have the player as their first human side.
+- **Plain and Stealth kinds:** Chaos's `Slth_` kinds are whole objects of their own, so a script check that names a
+  plain GLA kind (`GLABarracks`, `GLASupplyStash`, `GLAInfantryRebel`) does not count the Stealth General's things.
+  Many of udr's enemy reactions therefore never come (GLA02, GLA09), and some lose checks count only the plain units or
+  buildings the map hands you (GLA10, GLA11). The notes say which.
+- **Script groups:** a group of scripts has its own on/off switch, and the engine skips every script in a switched-off
+  group until an `ENABLE_SCRIPT` names the group. `scout_hard.reach` already did this for Why It's Hard; the hand notes
+  were checked against it too (GLA05's Hard bunker "cascade", GLA06's side-zone convoy alarms, GLA10's Task Force B
+  and GLA11's free-troop respawns and empty-vehicle setups never run).
+- **Tech locks:** `TECHTREE_MODIFY_BUILDABILITY_OBJECT` 0 means buildable (prerequisites still apply), 1 buildable
+  ignoring them, 2 locked, 3 only the AI (GLA09: taking the sneak attack Command Center unlocks your SCUD Storm and
+  Underminer on Normal and Hard).
+- **A check that is never true:** `PLAYER_DESTROYED_N_BUILDINGS_PLAYER` was never written in the game's code
+  (`ScriptConditions::evaluatePlayerDestroyedNOrMoreBuildings` returns false, "implement me"), so GLA12's "kill any
+  north-base building" wake never happens (China 05 Artillery uses it only for voice lines).
+- **Delayed scripts** are first checked at a random moment in their first 2 seconds, so GLA11's toxin money check
+  never sees the starting money that a delay-0 script sets to $0 first.
+- **Your start** leaves out things past the map edge and crates: GLA12's only placed things of yours are an off-map
+  Command Center and Black Market and a crate (the army comes by script), so its start is a guess from a start
+  waypoint, and one named for a single difficulty (`EASY_...`, `HARD_...`) is used only when no other is left: A8
+  (`Spawn_Starting_CombatBike`), not B8 (`EASY_Starting_Bonus_Team`). On the China 07 Tank and Artillery maps the intro army waits just past the edge, so their star moved
+  onto the map (China 07 Artillery's groups 22 and 23 swapped numbers; no hand line cites them).
+
 ## Results
 
 - 2026-12-04 (night): built for China06-12 (28 tests; full suite 608 OK). Not yet checked in game.
@@ -187,3 +230,38 @@ How some things are read (checked against the game's code, TheSuperHackers Gener
   Ambush most likely never happens" was wrong: the GLA Command Center STRUCTURE-AIOpponent-CC stands at H1.
   The hunt sentence of the AI team lines names every hunting create script in sorted order (it picked one by set
   order, so two builds could differ). 89 scout tests.
+- 2026-12-08: GLA Chaos Stealth (GLA01-12) added on the user's ask: claude-personal started, twelve reader agents
+  wrote the notes (with evidence), every How to Beat It step checked against the dumps and the reach files (what
+  really runs). Codex review round 1, all verified and fixed: the player rule is the engine's strict one (test);
+  GLA12's start is A8, not an Easy-only waypoint (test); GLA10's lose check counts only the listed Stealth units, not
+  the captured gift buildings (Stealth kinds) or the plain gift vehicles; GLA09's bike raid comes on Easy too, slower;
+  GLA08's Limo paradrop lands at the fixed spot A4 and any unit in F3-G5 sets it off; GLA07's lose check stays on
+  about one second after the win; GLA03's backup win also takes killing the terminal's guards. A test checks every
+  `group N at XN` a note names. 105 scout tests, full suite 808 OK. Not checked in a real match yet.
+- 2026-12-08 (claim audit): on the user's ask, three claude-ds workers checked every sentence of the 12 GLA notes
+  against the dumps (78 sentences changed; Claude spot-checked them, read RocketTeam1's placement from the map and
+  reverted one wrong edit: Chaos's Hummahawk fires the Tomavee missile, which GLA11's map.ini leaves at 500). Found
+  on the way: a called subroutine, or a team callback, runs only while the subroutine's own switch is on, and a
+  callback naming a script that is not a subroutine does nothing (`ScriptEngine::executeScript` / `runScript`);
+  `scout_hard.reach` now does the same (two tests; no report changes). Scripted hunts with a command button need
+  the button in the unit's own command set too (GLA09's bike riders use a Ranger capture button). 107 scout tests.
+- 2026-12-08 (Codex round 2): eleven findings, all checked against the dumps, Chaos's INI and the engine source and
+  fixed. `scout_hard.reach`: a script that a start script switches off (always-true check, no delay, on from the
+  start or switched on by one, such as GLA10's Easy-only setup group) stays off on those difficulties unless
+  something switches it on again (test; no report changes). Notes: GLA01's Glance (clearing Base 1 opens the map,
+  the B6 base comes from A5-C7); GLA04's Carpet Bomb most likely never fires (the plain US Command Center has none in
+  Chaos) and the outpost crate never drops (`Object Object ChineeseSpyPost` names a template called Object); GLA05's
+  rescue needs fewer than 5 plain Rebels or Rangers; GLA06's Convoy Hunters need Badguy02's unit building, which
+  starts only once you are seen in its build area; GLA08's ResponseTeam2 alarm also sends ResponseTeam1; GLA09's GPS
+  base on Easy wakes at $2,000 of units in E2-G4; GLA10's Glance (one squad frees the cannon); GLA11's lose checks
+  list their exact kinds (a captured Missile Artillery Platform never counts); GLA12's wake also counts a Particle
+  Cannon, about 4:24 after it is built. 108 scout tests, full suite 811 OK.
+- 2026-12-08 (Codex round 3): four findings, all verified and fixed: GLA12's building-kill wake is a check the engine
+  never makes true; GLA02's Vehicle Patrol comes back every 2 minutes while fewer than 2 are out, until $30,000;
+  GLA03's Glance and step 4 add the airport trigger for the tank teams and Cluster Mines; GLA05's Glance gives both
+  win branches. 108 scout tests.
+- 2026-12-08 (Codex round 4, the last): one finding, fixed: GLA12's step 3 now says the car bomb's death wakes the
+  north base only together with the POW rescue (in either order). Full suite 811 OK.
+- 2026-12-08 (vault copy check): GLA10 said "No reinforcement teams in the script." and then asked to check the pink
+  R spots. The checklist now asks about traps and pink R spots only when the note shows them; 23 notes across all
+  four collections lose a box that did not apply, nothing else changes. Full suite 812 OK.

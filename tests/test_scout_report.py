@@ -163,7 +163,7 @@ class Stealth(unittest.TestCase):
 
 class Sides(unittest.TestCase):
     SIDES = [Side("(neutral)", "", False, [], []),
-             Side("CINE_IntroChina", "FactionChina", True, [], []),
+             Side("CINE_IntroChina", "FactionChina", False, [], []),
              Side("Player", "FactionChinaTankGeneral", True, [], ["BadGuys", "TargetableCivilian"]),
              Side("BadGuys", "FactionGLA", False, ["Helpers"], ["Player"]),
              Side("Helpers", "FactionGLA", False, [], ["Player"]),
@@ -172,6 +172,31 @@ class Sides(unittest.TestCase):
 
     def test_player_is_the_tank_general_human_side(self):
         self.assertEqual(player_side(self.SIDES, []).name, "Player")
+
+    def test_player_is_the_first_human_side_like_the_engine(self):
+        # PlayerList::newGame: with no network game the first side marked human becomes the local player, even when
+        # a later human side owns more placed objects (GLA01: "Player" before "EastSideForces" and its 8 Technicals)
+        sides = [Side("(neutral)", "", False, [], []),
+                 Side("Player", "FactionGLAStealthGeneral", True, [], ["Chinese"]),
+                 Side("Chinese", "FactionChina", False, [], ["Player"]),
+                 Side("EastSideForces", "FactionGLA", True, [], ["Chinese"])]
+        things = [thing("GLAVehicleTechnical", 10 * i, 10, side="EastSideForces") for i in range(8)]
+        self.assertEqual(player_side(sides, things).name, "Player")
+
+    def test_no_side_is_skipped_by_its_name_or_faction(self):
+        # the engine looks only at the human mark: a film or civilian side marked human first would be the player
+        # (no real map does this; all 54 have the player as their first human side)
+        sides = [Side("(neutral)", "", False, [], []),
+                 Side("CINE_Intro", "FactionCivilian", True, [], []),
+                 Side("Player", "FactionGLAStealthGeneral", True, [], [])]
+        self.assertEqual(player_side(sides, []).name, "CINE_Intro")
+
+    def test_without_a_human_side_the_first_named_side_plays(self):
+        # PlayerList::newGame: "Map has no human player... picking first nonneutral player for control"
+        sides = [Side("(neutral)", "", False, [], []), Side("Alpha", "FactionChina", False, [], []),
+                 Side("Beta", "FactionGLA", False, [], [])]
+        self.assertEqual(player_side(sides, []).name, "Alpha")
+        self.assertRaises(ValueError, player_side, [Side("(neutral)", "", False, [], [])], [])
 
     def test_enemies_are_stated_either_way_without_civilians_or_film_sides(self):
         self.assertEqual(enemy_sides(self.SIDES, self.SIDES[2]), ["BadGuys", "Helpers"])
@@ -222,6 +247,20 @@ class Start(unittest.TestCase):
         self.assertEqual(sr.start_point(FakeMission([thing("tank", 900, 900, side="Me")], waypoints=wps)),
                          (900, 900, False))
         self.assertEqual(sr.start_point(FakeMission([], waypoints=wps)), (500, 500, True))
+
+    def test_things_past_the_edge_and_crates_are_never_the_start(self):
+        # GLA12 Stealth: the player owns only an off-map Command Center and Black Market and a loose crate; the
+        # starting army comes by script, so the start is a guess from a start waypoint, not the hidden base, and not
+        # one named for a single difficulty (EASY_Starting_Bonus_Team is where Easy's extra team appears)
+        hidden = [thing("GLACommandCenter", 300 + i, -400, side="Me") for i in range(3)]
+        m = FakeMission(hidden + [thing("SalvageCrate", 50, 950, side="Me")],
+                        waypoints={1: Waypoint(1, "EASY_Starting_Bonus_Team", 150, 160, ()),
+                                   2: Waypoint(2, "Spawn_Starting_CombatBike", 70, 60, ())})
+        self.assertEqual(sr.start_point(m), (70, 60, True))
+        m = FakeMission([], waypoints={1: Waypoint(1, "HARD_Start", 150, 160, ())})
+        self.assertEqual(sr.start_point(m), (150, 160, True))     # only difficulty-named ones: the first of them
+        m = FakeMission(hidden + [thing("Slth_GLABarracks", 600, 600, side="Me")])
+        self.assertEqual(sr.start_point(m), (600, 600, False))
 
 
 class Routes(unittest.TestCase):
@@ -345,6 +384,25 @@ class Note(unittest.TestCase):
                      "**Shoots farther than its defenses (Stinger Site, 225):** Nuke Cannon (500)",
                      "- [ ] Hidden traps are where the note says"):
             self.assertIn(part, text)
+
+    def test_the_check_list_asks_only_about_what_the_note_shows(self):
+        # GLA10: "No reinforcement teams in the script." and then a box asking to check the pink R spots
+        cat = FakeCatalog({"site": info("Stinger Site", "defense", 225, 400, hp=1000), "trap": info("Demo Trap", "trap")})
+        m = FakeMission([thing("site", 500, 900), thing("site", 520, 900), thing("site", 540, 900)])
+        groups, loose = sr.enemy_groups(m, cat, (100, 100))
+        scout = {"catalog": cat, "start": (100, 100, False), "groups": groups, "loose": loose, "traps": [],
+                 "spawns": [], "routes": [], "spots": [], "removed": [], "ini_changes": {}, "units": [],
+                 "counters": {}, "top_kinds": []}
+        text = sr.note_markdown("China99", m, scout, "China99 scout map.png", "December 4, 2026")
+        self.assertIn("No reinforcement teams in the script.", text)
+        self.assertIn("- [ ] North on the picture is north on the minimap", text)
+        self.assertNotIn("pink R spots", text)
+        self.assertNotIn("Hidden traps are where", text)
+        scout["traps"] = sr.traps(FakeMission([thing("trap", 100, 900)]), cat)
+        scout["spawns"] = [sr.SpawnPoint("R1", 300, 300, "B7", "north", 2, {"site": 1}, "")]
+        text = sr.note_markdown("China99", m, scout, "China99 scout map.png", "December 4, 2026")
+        self.assertIn("- [ ] Hidden traps are where the note says", text)
+        self.assertIn("- [ ] Reinforcements arrive at the pink R spots", text)
 
     def test_without_answers_a_group_shows_its_reach_and_no_player_units(self):
         # Generals Challenge notes: analysis only, whatever general the player picks
@@ -576,7 +634,8 @@ class Index(unittest.TestCase):
     def test_every_china_mission_has_a_glance(self):
         from tools import scout_notes
         self.assertEqual(sorted(scout_notes.GLANCE), sorted([f"China{n:02d}" for n in range(1, 13)]
-                                                            + [f"China {n:02d} Artillery" for n in range(1, 13)]))
+                                                            + [f"China {n:02d} Artillery" for n in range(1, 13)]
+                                                            + [f"GLA{n:02d} Stealth" for n in range(1, 13)]))
         for key, g in scout_notes.GLANCE.items():
             self.assertTrue(g.win, key)
             self.assertTrue(1 <= len(g.tips) <= 3, key)
@@ -649,11 +708,22 @@ class WhyItsHard(unittest.TestCase):
     def test_a_switched_off_script_runs_when_another_switches_it_on_or_calls_it(self):
         from tools import scout_hard as sh
         on = script("starter", do=[("ENABLE_SCRIPT", "later"), ("CALL_SUBROUTINE", "called")])
-        later, called = script("later", active=0), script("called", active=0, sub=1)
+        later, called = script("later", active=0), script("called", sub=1)
         never, lonely_sub = script("never", active=0), script("lonely", sub=1)
         m = ArtMission(scripts=[on, later, called, never, lonely_sub])
         self.assertEqual([sh.ever_runs(s, m) for s in (on, later, called, never, lonely_sub)],
                          [True, True, True, False, False])
+
+    def test_a_called_subroutine_runs_only_while_its_own_switch_is_on(self):
+        # ScriptEngine::callSubroutine -> executeScript, which returns at once for a script that is not active
+        # (GLA03's switched-off "Comanche Warning" is called by "Comanches to Hunt" and never shows)
+        from tools import scout_hard as sh
+        caller = script("caller", do=[("CALL_SUBROUTINE", "off sub"), ("CALL_SUBROUTINE", "woken sub")])
+        waker = script("waker", do=[("ENABLE_SCRIPT", "woken sub")], diff=(0, 1, 1))
+        off_sub, woken_sub = script("off sub", active=0, sub=1), script("woken sub", active=0, sub=1)
+        m = ArtMission(scripts=[caller, waker, off_sub, woken_sub])
+        self.assertEqual([sh.reach(s, m) for s in (off_sub, woken_sub)],
+                         [(False, False, False), (False, True, True)])
 
     def test_sciences_and_upgrades_get_readable_names_without_chaos(self):
         from tools import scout_hard as sh
@@ -912,6 +982,41 @@ class WhyItsHard(unittest.TestCase):
         self.assertIn("sends every unit of GLA to hunt you (every difficulty, once each time another script switches "
                       "it on; script GLAStrong_Basic IQ)", sh.revenge_lines(m, sh.Names(None), (0, 0))[0])
 
+    def test_a_team_callback_runs_only_a_subroutine_whose_switch_is_on(self):
+        # Team.cpp -> ScriptEngine::runScript: only a subroutine, and executeScript skips it while it is off
+        from tools import scout_hard as sh
+        teams = [Team("placed", "GLA", [("GLATankScorpion", 1)],
+                      callbacks=(("teamOnDestroyedScript", "off sub"), ("teamOnCreateScript", "plain off"),
+                                 ("teamOnIdleScript", "woken sub")))]
+        m = ArtMission(things=[thing("GLATankScorpion", 500, 500, team="placed")], teams=teams, scripts=[
+            script("off sub", active=0, sub=1),
+            script("plain off", active=0),
+            script("woken sub", active=0, sub=1),
+            script("waker", do=[("ENABLE_SCRIPT", "woken sub")], diff=(1, 0, 0))])
+        self.assertEqual([sh.reach(s, m) for s in m.scripts[:3]],
+                         [(False, False, False), (False, False, False), (True, False, False)])
+
+    def test_a_script_an_easy_setup_switches_off_at_the_start_never_runs_on_easy(self):
+        # GLA10: "Set EASY" (Easy only) switches on the group "EASY-Initialization", whose "EASY-Disable Advanced
+        # Behaviors" switches off SUB-Hunt-Tanks-02, the callback of the placed TEAM-Tanks-02; the engine runs team
+        # callbacks after all scripts of the frame (ScriptEngine::update -> updateTeamStates)
+        from tools import scout_hard as sh
+        teams = [Team("TEAM-Tanks-02", "GLA", [("GLATankScorpion", 1)],
+                      callbacks=(("teamOnEnemySightedScript", "SUB-Hunt-Tanks-02"),))]
+        set_easy = script("Set EASY", do=[("ENABLE_SCRIPT", "EASY-Initialization")], diff=(1, 0, 0))
+        disabler = script("EASY-Disable Advanced Behaviors", do=[("DISABLE_SCRIPT", "SUB-Hunt-Tanks-02"),
+                                                                 ("DISABLE_SCRIPT", "Watch"),
+                                                                 ("DISABLE_SCRIPT", "Watch again")])
+        disabler.group, disabler.group_active = "EASY-Initialization", 0
+        hunt = script("SUB-Hunt-Tanks-02", sub=1)
+        watch = script("Watch", ifs=[[("TEAM_DESTROYED", "x")]], oneshot=0)
+        watch_again = script("Watch again", ifs=[[("TEAM_DESTROYED", "y")]], oneshot=0)
+        later = script("Later", ifs=[[("TEAM_DESTROYED", "z")]], do=[("ENABLE_SCRIPT", "Watch again")])
+        m = ArtMission(things=[thing("GLATankScorpion", 500, 500, team="TEAM-Tanks-02")], teams=teams,
+                       scripts=[set_easy, disabler, hunt, watch, watch_again, later])
+        self.assertEqual([sh.reach(s, m) for s in (disabler, hunt, watch, watch_again)],
+                         [(True, False, False), (False, True, True), (False, True, True), (True, True, True)])
+
     def test_money_taken_reads_as_a_loss(self):
         from tools import scout_hard as sh
         m = ArtMission(scripts=[script("tax", do=[("PLAYER_GIVE_MONEY", "GLA", -500)])])
@@ -971,19 +1076,20 @@ class ArtilleryCollection(unittest.TestCase):
         self.assertEqual(bsr.picture_name(bsr.artillery_title(5)), "China 05 Artillery scout map.png")
         self.assertEqual([bsr.artillery_number(n) for n in ("China 05 Artillery", "China 01 Chaos Artility General - "
                           "Fully Unlocked", "China05 Chaos Tank", "GC_ChemGeneral")], [5, 1, None, None])
-        self.assertEqual(bsr.pick([], ["artillery"]), ([], [], None))
-        self.assertEqual(bsr.pick([]), (list(bsr.DEFAULT_MISSIONS), None, None))
+        self.assertEqual(bsr.pick([], ["artillery"]), ([], [], None, []))
+        self.assertEqual(bsr.pick([]), (list(bsr.DEFAULT_MISSIONS), None, None, None))
         self.assertEqual(bsr.pick(["China 12 Artillery", "China08 Chaos Tank", "GC_ChemGeneral"]),
-                         (["China08 Chaos Tank"], ["GC_ChemGeneral"], [12]))
+                         (["China08 Chaos Tank"], ["GC_ChemGeneral"], [12], []))
 
     def test_a_maps_folder_without_the_artillery_pack(self):
         import build_scout_report as bsr
         with tempfile.TemporaryDirectory() as maps, tempfile.TemporaryDirectory() as tmp:
-            china, gc, art, note = bsr.plan(maps, [], None)          # the plain build: skip it, say so
-            self.assertEqual((china, gc, art), (list(bsr.DEFAULT_MISSIONS), None, []))
+            china, gc, art, slth, note = bsr.plan(maps, [], None)          # the plain build: skip it, say so
+            self.assertEqual((china, gc, art, slth), (list(bsr.DEFAULT_MISSIONS), None, [], []))
             self.assertIn("China Chaos Artillery skipped", note)
-            self.assertEqual(bsr.plan(maps, [], ["artillery"]), ([], [], None, ""))      # asked for: no skipping
-            self.assertEqual(bsr.plan(maps, ["China 03 Artillery"], None), ([], [], [3], ""))
+            self.assertIn("GLA Chaos Stealth skipped", note)
+            self.assertEqual(bsr.plan(maps, [], ["artillery"]), ([], [], None, [], ""))      # asked for: no skipping
+            self.assertEqual(bsr.plan(maps, ["China 03 Artillery"], None), ([], [], [3], [], ""))
             # a main map without its version map: the version is reported missing
             main, soft = bsr.artillery_maps(1)[:2]
             os.makedirs(os.path.join(maps, main))
@@ -1023,8 +1129,8 @@ class ArtilleryCollection(unittest.TestCase):
         import build_scout_report as bsr
         with tempfile.TemporaryDirectory() as maps, tempfile.TemporaryDirectory() as out:
             shutil.copytree(os.path.dirname(CHINA06), os.path.join(maps, "China06 Chaos Tank"))
-            china, gc, art, note = bsr.plan(maps, ["China06 Chaos Tank"], None)
-            entries = bsr.build(maps, china, out, CHAOS_DIR, GAME_DIR, challenges=gc, artillery=art)
+            china, gc, art, slth, note = bsr.plan(maps, ["China06 Chaos Tank"], None)
+            entries = bsr.build(maps, china, out, CHAOS_DIR, GAME_DIR, challenges=gc, artillery=art, stealth=slth)
             self.assertEqual([e["note"] for e in entries], ["China06 - Scout Report"])
             self.assertFalse(os.path.exists(os.path.join(out, bsr.ARTILLERY_SET[0])))
 
@@ -1182,6 +1288,105 @@ class ArtilleryCollection(unittest.TestCase):
         self.assertEqual(sr.start_point(m)[:2], (810.0, 800.0))
 
 
+class StealthCollection(unittest.TestCase):
+    def test_titles_numbers_folders_and_the_command_line(self):
+        import build_scout_report as bsr
+        self.assertEqual(bsr.stealth_title(6), "GLA06 Stealth")
+        self.assertEqual(bsr.note_name(bsr.stealth_title(6)), "GLA06 Stealth - Scout Report")
+        self.assertEqual(bsr.picture_name(bsr.stealth_title(6)), "GLA06 Stealth scout map.png")
+        self.assertEqual(bsr.stealth_folder(12), "GLA12 Chaos Stealth Ver2")
+        self.assertEqual([bsr.stealth_number(n) for n in ("GLA06 Stealth", "GLA12 Chaos Stealth Ver2", "MD_GLA06",
+                                                          "China 05 Artillery", "China05 Chaos Tank")],
+                         [6, 12, None, None, None])
+        self.assertEqual(bsr.pick([], ["stealth"]), ([], [], [], None))
+        self.assertEqual(bsr.pick(["GLA03 Stealth", "China 12 Artillery", "China08 Chaos Tank"]),
+                         (["China08 Chaos Tank"], [], [12], [3]))
+        self.assertEqual(bsr.STEALTH_SET[0], "GLA Chaos Stealth")
+        self.assertEqual(bsr.STEALTH_SET[1], "GLA Chaos Stealth - Scout Reports")
+        # every picture shares one folder: no Stealth title may clash with another collection's
+        titles = ([bsr.short(m) for m in bsr.DEFAULT_MISSIONS] + [t for _f, t, _w in bsr.CHALLENGE]
+                  + [bsr.artillery_title(a[0]) for a in bsr.ARTILLERY])
+        self.assertFalse({bsr.stealth_title(n) for n in bsr.STEALTH} & set(titles))
+
+    def test_every_mission_has_hand_notes_a_glance_and_a_beat_plan(self):
+        import build_scout_report as bsr
+        from tools import scout_notes
+        for n in bsr.STEALTH:
+            notes = scout_notes.for_mission(bsr.stealth_title(n))
+            self.assertTrue(6 <= len(notes["lines"]) <= 10, n)
+            self.assertIsNotNone(notes["glance"], n)
+            self.assertTrue(1 <= len(notes["glance"].tips) <= 3, n)
+            self.assertNotIn("|", notes["glance"].win + "".join(notes["glance"].tips), n)
+            self.assertEqual(notes["versions"], {}, n)
+            for line in notes["lines"]:
+                self.assertRegex(line, r"\)\.?$", (n, line))                # every line names its source
+                self.assertNotRegex(line.lower(), r"(flag|boolean|subroutine)s?", (n, line))
+                self.assertNotIn("|", line, n)
+            steps = notes["beat"]
+            self.assertTrue(5 <= len(steps) <= 9, n)
+            for step in steps:
+                self.assertTrue(_beat_sources(step), (n, step))
+                self.assertNotRegex(step.lower(), r"(flag|boolean|subroutine)s?", (n, step))
+                self.assertNotIn("|", step, n)
+                self.assertNotIn(" ... ", step, n)
+                self.assertLessEqual(step.count("**"), 6, (n, step))
+
+    def test_a_maps_folder_without_the_stealth_pack(self):
+        import build_scout_report as bsr
+        with tempfile.TemporaryDirectory() as maps, tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(bsr.plan(maps, [], ["stealth"]), ([], [], [], None, ""))      # asked for: no skipping
+            self.assertEqual(bsr.plan(maps, ["GLA02 Stealth"], None), ([], [], [], [2], ""))
+            self.assertEqual(bsr.missing_maps(maps, stealth=[2]),
+                             [os.path.join(maps, "GLA02 Chaos Stealth Ver2", "GLA02 Chaos Stealth Ver2.map")])
+            out = os.path.join(tmp, "out")
+            with self.assertRaises(FileNotFoundError):
+                bsr.build(maps, [], out, CHAOS_DIR, GAME_DIR, challenges=[], stealth=None)
+            self.assertFalse(os.path.exists(out))
+
+    def test_every_note_links_the_one_campaign_page(self):
+        import build_scout_report as bsr
+        url = ("https://www.moddb.com/mods/cc-shockwave/addons/"
+               "shockwave-chaos-stealth-commander-gla-originalzh-campaigns-ver2-harder-and-bet")
+        self.assertEqual(bsr.stealth_page(), url)
+        self.assertIn(f"]({url}) on ModDB, udr's upload (one download for the whole GLA Chaos Stealth campaign)",
+                      bsr.stealth_download())
+
+    def test_your_answers_name_the_players_side_by_faction(self):
+        import build_scout_report as bsr
+        self.assertEqual(bsr.general_name("FactionGLAStealthGeneral"), "Stealth General")
+        self.assertEqual(bsr.general_name("FactionGLA"), "plain GLA (no general)")
+        self.assertEqual(bsr.general_name("FactionChinaSpecialWeaponsGeneral"), "Artillery General")
+        self.assertEqual(bsr.general_name("FactionChinaTankGeneral"), "Tank General")
+
+    def test_plain_gla_checks_about_the_stealth_player_count_only_the_plain_ones(self):
+        from tools import scout_hard as sh
+        m = ArtMission(things=[thing("GLACommandCenter", 100, 100, side="Me")])
+        m.player = Side("Me", "FactionGLAStealthGeneral", True, [], ["GLA"])
+        names = sh.Names(None)
+        text = lambda *c: sh.condition_text(act(*c), m, names)
+        self.assertEqual(text("PLAYER_HAS_OBJECT_COMPARISON", "Me", 0, 1, "GLACommandCenter"),
+                         "you have fewer than 1 GLACommandCenter, the plain GLA kind: only the 1 the map gives you "
+                         "counts, not the ones your Stealth General builds")
+        self.assertEqual(text("BUILT_BY_PLAYER", "GLAPalace", "Me"),
+                         "you built GLAPalace, the plain GLA kind: your Stealth General never builds it, so this "
+                         "never counts yours")
+        # about an enemy side, or the player's own kind: no note
+        self.assertEqual(text("PLAYER_HAS_OBJECT_COMPARISON", "GLA", 0, 1, "GLAPalace"), "GLA has fewer than 1 GLAPalace")
+        self.assertEqual(text("BUILT_BY_PLAYER", "Slth_GLAPalace", "Me"), "you built Slth_GLAPalace")
+        # plain GLA (GLA01) builds the plain kinds itself
+        m.player = Side("Me", "FactionGLA", True, [], ["GLA"])
+        self.assertEqual(text("BUILT_BY_PLAYER", "GLAPalace", "Me"), "you built GLAPalace")
+
+    @unittest.skipUnless(os.path.exists(os.path.join(CHAOS_DIR, "!Shw_ini.gib")), "needs Chaos v49")
+    def test_a_plain_kind_the_stealth_general_builds_gets_no_note(self):
+        from tools import scout_hard as sh
+        m = ArtMission()
+        m.player = Side("Me", "FactionGLAStealthGeneral", True, [], ["GLA"])
+        text = sh.condition_text(act("BUILT_BY_PLAYER", "GLAPowerPlant", "Me"), m, sh.Names(_art_catalog()))
+        self.assertTrue(text.startswith("you built Power Plant (GLAPowerPlant)"), text)
+        self.assertNotIn("plain GLA", text)
+
+
 HAVE_ARTILLERY = os.path.exists(os.path.join(CHAOS_DIR, "!Shw_ini.gib")) and os.path.exists(
     os.path.join(MAPS_DIR, "China 01 Chaos Artility General - Fully Unlocked"))
 
@@ -1328,6 +1533,45 @@ def _names_in(text, names):
     return found
 
 
+def _check_beat_citations(test, n, m, steps, known_names, object_names=()):
+    """Every beat step of mission m cites scripts that exist in its map, cells inside the grid and unit names the
+    player's side or an enemy side can have. object_names: the map's own object names the steps may use (GLA03's
+    "Airport Terminal", GLA04's "Blackthorne's Bridge"); they are no unit names."""
+    scripts = {s.name.strip() for s in m.scripts}
+    sides = _side_names(m)
+    test.assertTrue(steps, n)
+    for step in steps:
+        cited, misses = _cited_scripts(_beat_sources(step), scripts)
+        test.assertEqual(misses, [], (n, step))
+        plain = step                     # the map's own names (scripts, teams, waypoints) are no unit names
+        for name in sorted(list(cited) + list(object_names), key=len, reverse=True):
+            plain = plain.replace(name, "")
+        for part in _beat_sources(step).split(";"):
+            if re.match(r"\s*(teams?|waypoints?) ", part):
+                plain = plain.replace(part.strip(), "")
+        units = _names_in(plain, known_names)
+        cells = plain
+        for name in sorted(units, key=len, reverse=True):    # "V4 Launcher" holds no cell
+            cells = cells.replace(name, "")
+        for letter, row in re.findall(r"(?<![\w-])([A-Z])(\d+)(?![\w-])", cells):
+            test.assertIn(letter, "ABCDEFGH"[:sr.GRID], (n, step))
+            test.assertTrue(1 <= int(row) <= sr.GRID, (n, step))
+        test.assertEqual([x for x in units if x not in sides], [], (n, step))
+
+
+
+def _check_group_cells(test, key, job):
+    """Every "group N at C4" in a mission's hand lines and beat steps names a group the note numbers N and puts at C4
+    (the numbers follow the distance from the start, so moving the start renumbers them)."""
+    from tools import scout_notes
+    notes = scout_notes.for_mission(key)
+    scout = sr.build_scout(_art_catalog(), job.mission, job.ini, notes, answers=job.answers)
+    cells = {str(g.number): g.cell for g in scout["groups"]}
+    text = " ".join(notes["lines"] + notes["beat"])
+    wrong = sorted({(g, c, cells.get(g)) for g, c in re.findall(r"group (\d+) at ([A-H][1-8])", text)
+                    if cells.get(g) != c})
+    test.assertEqual(wrong, [], key)
+
 @unittest.skipUnless(HAVE_ARTILLERY, "needs Chaos v49 and udr's China Chaos Artillery maps")
 class RealArtillery(unittest.TestCase):
     def test_all_22_maps_load_as_the_artillery_general(self):
@@ -1396,26 +1640,13 @@ class RealArtillery(unittest.TestCase):
         plans.append(("China10 Tank", "China10 Chaos Tank", "China10"))
         for n, main, key in plans:
             m, _ini, _p = bsr.load_map(MAPS_DIR, main)
-            scripts = {s.name.strip() for s in m.scripts}
-            sides = _side_names(m)
-            self.assertTrue(scout_notes.for_mission(key)["beat"], n)
-            for step in scout_notes.for_mission(key)["beat"]:
-                cited, misses = _cited_scripts(_beat_sources(step), scripts)
-                self.assertEqual(misses, [], (n, step))
-                plain = step                     # the map's own names (scripts, teams, waypoints) are no unit names
-                for name in sorted(cited, key=len, reverse=True):
-                    plain = plain.replace(name, "")
-                for part in _beat_sources(step).split(";"):
-                    if re.match(r"\s*(teams?|waypoints?) ", part):
-                        plain = plain.replace(part.strip(), "")
-                units = _names_in(plain, known_names)
-                cells = plain
-                for name in sorted(units, key=len, reverse=True):    # "V4 Launcher" holds no cell
-                    cells = cells.replace(name, "")
-                for letter, row in re.findall(r"(?<![\w-])([A-Z])(\d+)(?![\w-])", cells):
-                    self.assertIn(letter, "ABCDEFGH"[:sr.GRID], (n, step))
-                    self.assertTrue(1 <= int(row) <= sr.GRID, (n, step))
-                self.assertEqual([x for x in units if x not in sides], [], (n, step))
+            _check_beat_citations(self, n, m, scout_notes.for_mission(key)["beat"], known_names)
+
+    def test_every_group_the_notes_name_is_where_the_note_puts_it(self):
+        import build_scout_report as bsr
+        for n, _main, _l, _v in bsr.ARTILLERY:
+            _check_group_cells(self, bsr.artillery_title(n), bsr.artillery_job(MAPS_DIR, n))
+        _check_group_cells(self, "China10", bsr.china_job(MAPS_DIR, "China10 Chaos Tank"))
 
     def test_every_hand_note_area_and_target_is_on_its_map(self):
         import build_scout_report as bsr
@@ -1423,6 +1654,47 @@ class RealArtillery(unittest.TestCase):
         for n, main, _l, _v in bsr.ARTILLERY:
             m, _ini, _p = bsr.load_map(MAPS_DIR, main)
             notes = scout_notes.for_mission(bsr.artillery_title(n))
+            polys = mapfile.polygons(m.buf)
+            names = {t.name for t in m.things if t.name}
+            self.assertEqual([a.polygon for a in notes["areas"] if a.polygon not in polys], [], n)
+            self.assertEqual([t.name for t in notes["targets"] if t.name not in names], [], n)
+
+
+HAVE_STEALTH = os.path.exists(os.path.join(CHAOS_DIR, "!Shw_ini.gib")) and os.path.exists(
+    os.path.join(MAPS_DIR, "GLA01 Chaos Stealth Ver2"))
+
+
+@unittest.skipUnless(HAVE_STEALTH, "needs Chaos v49 and udr's GLA Chaos Stealth maps")
+class RealStealth(unittest.TestCase):
+    def test_all_12_maps_load_with_their_players_faction(self):
+        import build_scout_report as bsr
+        for n in bsr.STEALTH:
+            m, _ini, preview = bsr.load_map(MAPS_DIR, bsr.stealth_folder(n))
+            self.assertEqual(m.player.faction, "FactionGLAStealthGeneral", n)
+            self.assertTrue(m.enemies, n)
+            self.assertTrue(preview, n)
+
+    def test_every_beat_step_cites_real_scripts_cells_and_names(self):
+        import build_scout_report as bsr
+        from tools import scout_notes
+        known_names = _chaos_names()
+        for n in bsr.STEALTH:
+            m, _ini, _p = bsr.load_map(MAPS_DIR, bsr.stealth_folder(n))
+            notes = scout_notes.for_mission(bsr.stealth_title(n))
+            named = [t.name for t in m.things if t.name] + [t.name for t in notes["targets"]]
+            _check_beat_citations(self, n, m, notes["beat"], known_names, named)
+
+    def test_every_group_the_notes_name_is_where_the_note_puts_it(self):
+        import build_scout_report as bsr
+        for n in bsr.STEALTH:
+            _check_group_cells(self, bsr.stealth_title(n), bsr.stealth_job(MAPS_DIR, n))
+
+    def test_every_hand_note_area_and_target_is_on_its_map(self):
+        import build_scout_report as bsr
+        from tools import mapfile, scout_notes
+        for n in bsr.STEALTH:
+            m, _ini, _p = bsr.load_map(MAPS_DIR, bsr.stealth_folder(n))
+            notes = scout_notes.for_mission(bsr.stealth_title(n))
             polys = mapfile.polygons(m.buf)
             names = {t.name for t in m.things if t.name}
             self.assertEqual([a.polygon for a in notes["areas"] if a.polygon not in polys], [], n)

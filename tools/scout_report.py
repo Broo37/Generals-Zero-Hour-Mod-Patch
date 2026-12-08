@@ -169,23 +169,31 @@ def centroid(things):
     return (sum(t.x for t in things) / len(things), sum(t.y for t in things) / len(things))
 
 
+ONE_DIFFICULTY = ("EASY", "NORM", "MEDIUM", "HARD", "BRUTAL")   # waypoint names for one difficulty
+
+
 def start_point(mission):
     """(x, y, guessed): the Player_1_Start waypoint when the map has one (where Generals Challenge and skirmish start
-    you); else the middle of the biggest bunch of the player's placed objects, film units (CINE_...) left out; without
-    any, the first waypoint whose
-    name has "start" in it, else the middle of the map (guessed = True for those two)."""
+    you); else the middle of the biggest bunch of the player's placed objects on the map, film units (CINE_...) and
+    crates left out (GLA12 Stealth's only placed things are an off-map Command Center and Black Market and a crate);
+    without any, the first waypoint whose name has "start" in it, one named for a single difficulty only when there
+    is no other (GLA12's EASY_Starting_Bonus_Team is Easy's extra team), else the middle of the map (guessed = True
+    for those two)."""
     for w in mission.waypoints.values():
         if w.name.lower() == "player_1_start":
             return w.x, w.y, False
-    mine = [t for t in mission.player_things() if not t.template.upper().startswith("CINE")] \
-        or mission.player_things()                   # an intro parade (CINE_ film units) is not the base
+    width, height = mission.size
+    placed = [t for t in mission.player_things() if 0 <= t.x <= width and 0 <= t.y <= height
+              and "crate" not in t.template.lower()]
+    mine = [t for t in placed if not t.template.upper().startswith("CINE")] \
+        or placed                                    # an intro parade (CINE_ film units) is not the base
     if mine:
         biggest = max(clusters(mine, START_LINK), key=len)
         x, y = centroid(biggest)
         return x, y, False
-    for w in mission.waypoints.values():
-        if "start" in w.name.lower():
-            return w.x, w.y, True
+    starts = [w for w in mission.waypoints.values() if "start" in w.name.lower()]
+    for w in [w for w in starts if not w.name.upper().startswith(ONE_DIFFICULTY)] + starts:
+        return w.x, w.y, True
     return mission.size[0] / 2, mission.size[1] / 2, True
 
 
@@ -787,8 +795,12 @@ def note_markdown(title, mission, scout, picture, made, campaign="udr's China Ch
                   "> " + "; ".join(f"{cat.get(t).name}: {', '.join(f)}" for t, f in scout["ini_changes"].items()),
                   ""]
 
+    # only ask about what this note shows: no traps / no reinforcements, no box for them
     lines += ["---", "", "## ✅ To Check in Game", "",
-              "- [ ] North on the picture is north on the minimap, and group 1 is where the picture shows it",
-              "- [ ] Hidden traps are where the note says",
-              "- [ ] Reinforcements arrive at the pink R spots", ""]
+              "- [ ] North on the picture is north on the minimap, and group 1 is where the picture shows it"]
+    if scout["traps"]:
+        lines.append("- [ ] Hidden traps are where the note says")
+    if spawns:
+        lines.append("- [ ] Reinforcements arrive at the pink R spots")
+    lines.append("")
     return "\n".join(lines)

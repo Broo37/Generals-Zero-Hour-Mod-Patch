@@ -151,16 +151,14 @@ def route(label, wps, links):
 
 
 def player_side(sides, things):
-    """The human player's side: a human side of a Tank General faction, else the human non-civilian side (not a film
-    side) owning the most placed objects. ValueError when there is none."""
-    count = collections.Counter(t.side for t in things)
-    humans = [s for s in sides if s.human and s.faction and s.faction != CIVILIAN
-              and not s.name.lower().startswith(CUTSCENE_PREFIXES)]
-    tank = [s for s in humans if s.faction.endswith("TankGeneral")]
-    pick = tank or humans
-    if not pick:
-        raise ValueError("no human player side")
-    return max(pick, key=lambda s: count[s.name])
+    """The human player's side, the engine's way (PlayerList::newGame, no network game): the first named side marked
+    human, in file order, whatever its name or faction, even when a later human side owns more placed objects (GLA01's
+    "Player" before "EastSideForces"); with no human side, the first named side. ValueError when no side has a name.
+    (things is kept for the callers; the engine does not look at what a side owns.)"""
+    named = [s for s in sides if s.name != "(neutral)"]
+    if not named:
+        raise ValueError("no player side")
+    return next((s for s in named if s.human), named[0])
 
 
 def enemy_sides(sides, player):

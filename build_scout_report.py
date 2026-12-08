@@ -5,16 +5,20 @@ shoot farther. The 9 Shockwave Chaos Generals Challenge maps get the same analys
 general, since the player can pick any general there. udr's China Chaos Artillery notes also get "Why It's Hard"
 (what the map gives the enemy, what makes it build and strike) and, for missions with a second map, "Versions".
 Every Artillery note and China10 Tank also get a hand-written "How to Beat It"; every Tank and Artillery note links
-udr's ModDB page.
+udr's ModDB page. udr's GLA Chaos Stealth campaign (GLA01..GLA12, played as the Stealth General; GLA01 as plain GLA)
+gets all of it: Why It's Hard, How to Beat It and the ModDB link.
 
 usage: python -I build_scout_report.py [--maps <Maps folder>] [--out <folder>] [--chaos <Chaos v49 folder>]
-                                       [--game <ZH folder>] [--set tank|challenge|artillery ...] [mission ...]
-Missions default to all three collections: China01..China12 Chaos Tank, every Generals Challenge map and China 01..12
-Artillery; --set builds only the named collections; or name some missions ("China08 Chaos Tank", "GC_ChemGeneral",
-"China 05 Artillery"). Writes to dist\\scout (made from the maps and Chaos's names, so never committed):
+                                       [--game <ZH folder>] [--set tank|challenge|artillery|stealth ...]
+                                       [mission ...]
+Missions default to all four collections: China01..China12 Chaos Tank, every Generals Challenge map, China 01..12
+Artillery and GLA01..12 Stealth; --set builds only the named collections; or name some missions ("China08 Chaos Tank",
+"GC_ChemGeneral", "China 05 Artillery", "GLA06 Stealth"). Writes to dist\\scout (made from the maps and Chaos's names,
+so never committed):
   China Chaos Tank\\<ChinaNN> - Scout Report.md and the index "China Chaos Tank - Scout Reports.md",
   Generals Challenge\\<GC Name> - Scout Report.md and the index "Generals Challenge - Scout Reports.md",
   China Chaos Artillery\\China NN Artillery - Scout Report.md and the index "China Chaos Artillery - Scout Reports.md",
+  GLA Chaos Stealth\\GLANN Stealth - Scout Report.md and the index "GLA Chaos Stealth - Scout Reports.md",
   Scout Maps\\<title> scout map.png (every picture in one folder).
 The maps and Chaos's archives are only read. See docs/scout-report.md.
 """
@@ -88,7 +92,18 @@ ARTILLERY_PAGES = {
 # udr's whole China Chaos Tank campaign is one ModDB addon (uploaded by Udr, added Mar 24th, 2024): (title, address)
 TANK_PAGE = ("Shockwave Chaos Tank commander China Original+ZH campaigns Ver1",
              "shockwave-chaos-tank-commander-china-originalzh-campaigns-ver1")
-SETS = ("tank", "challenge", "artillery")
+STEALTH_SET = ("GLA Chaos Stealth", "GLA Chaos Stealth - Scout Reports",
+               "udr's GLA Chaos Stealth (Stealth General; Chaos v49 calls it GLA Sneaki)")
+STEALTH_CAMPAIGN = "udr's GLA Chaos Stealth campaign"
+STEALTH = tuple(range(1, 13))
+# udr's whole GLA Chaos Stealth campaign (Ver2, the user's maps) is one ModDB addon (uploaded by Udr, added May 9th,
+# 2024; read 2026-12-08 in a browser): (title, address)
+STEALTH_PAGE = ("Shockwave Chaos Stealth commander GLA Original+ZH campaigns Ver2 (harder)",
+                "shockwave-chaos-stealth-commander-gla-originalzh-campaigns-ver2-harder-and-bet")
+# how a note's Your Answers names the player's side, by the mission's player faction
+GENERAL_NAMES = {"FactionChinaTankGeneral": "Tank General", "FactionChinaSpecialWeaponsGeneral": "Artillery General",
+                 "FactionGLAStealthGeneral": "Stealth General", "FactionGLA": "plain GLA (no general)"}
+SETS = ("tank", "challenge", "artillery", "stealth")
 CHALLENGE_CAMPAIGN = "Shockwave Chaos v49 Generals Challenge"
 CHALLENGE_ARCHIVE = "!Shw_Challenge.gib"
 # map folder, short title, opponent; the boss last
@@ -125,6 +140,27 @@ def artillery_number(name):
     """The Artillery mission number of "China 05 Artillery", "China 05" + "Artillery" in a map folder name, or None."""
     m = re.match(r"(?i)^China (\d\d) (?:Artillery$|Chaos Arti)", name.strip())
     return int(m.group(1)) if m else None
+
+
+def stealth_title(n):
+    """"GLA06 Stealth": the note, picture and notes key of GLA Chaos Stealth mission n."""
+    return f"GLA{n:02d} Stealth"
+
+
+def stealth_folder(n):
+    """The map folder of GLA Chaos Stealth mission n ("GLA06 Chaos Stealth Ver2")."""
+    return f"GLA{n:02d} Chaos Stealth Ver2"
+
+
+def stealth_number(name):
+    """The GLA Chaos Stealth mission number of "GLA06 Stealth" or "GLA06 Chaos Stealth Ver2", or None."""
+    m = re.match(r"(?i)^GLA(\d\d) (?:Stealth$|Chaos Stealth)", name.strip())
+    return int(m.group(1)) if m else None
+
+
+def general_name(faction):
+    """How the note names the player's side in Your Answers ("Stealth General")."""
+    return GENERAL_NAMES.get(faction, "Tank General")
 
 
 def note_name(title):
@@ -185,16 +221,27 @@ def tank_download():
             "(one download for the whole China Chaos Tank campaign)")
 
 
+def stealth_page():
+    """The address of udr's ModDB page of the GLA Chaos Stealth campaign (all 12 missions, Ver2)."""
+    return MODDB_ADDONS + STEALTH_PAGE[1]
+
+
+def stealth_download():
+    """The Download line of every GLA Chaos Stealth note: a link to udr's one ModDB page for the whole campaign."""
+    return (f"[{STEALTH_PAGE[0]}]({stealth_page()}) on ModDB, udr's upload "
+            "(one download for the whole GLA Chaos Stealth campaign)")
+
+
 def artillery_maps(n):
     """The map folder names of Artillery mission n: its main map, then its version maps."""
     _n, main, _label, versions = next(a for a in ARTILLERY if a[0] == n)
     return [main] + [folder for _v, folder in versions]
 
 
-def missing_maps(maps_dir, missions=(), artillery=()):
-    """The map files (paths) of the named Tank missions and Artillery mission numbers (main and version maps) that
-    are not in the Maps folder."""
-    names = list(missions) + [m for n in artillery for m in artillery_maps(n)]
+def missing_maps(maps_dir, missions=(), artillery=(), stealth=()):
+    """The map files (paths) of the named Tank missions, Artillery mission numbers (main and version maps) and GLA
+    Chaos Stealth mission numbers that are not in the Maps folder."""
+    names = list(missions) + [m for n in artillery for m in artillery_maps(n)] + [stealth_folder(n) for n in stealth]
     return [os.path.join(maps_dir, m, m + ".map") for m in names if not _find(os.path.join(maps_dir, m), m + ".map")]
 
 
@@ -237,6 +284,15 @@ def artillery_job(maps_dir, n):
     title = artillery_title(n)
     return Job(title, mission, ini, preview, title, ARTILLERY_CAMPAIGN, "", "own", "Artillery General", True, label,
                tuple(loaded), artillery_download(n), artillery_page(n))
+
+
+def stealth_job(maps_dir, n):
+    """The Job of udr's GLA Chaos Stealth mission n (1-12): one map, no versions; Your Answers follow the map's player
+    faction (GLA01: plain GLA, the others: the Stealth General)."""
+    mission, ini, preview = load_map(maps_dir, stealth_folder(n))
+    title = stealth_title(n)
+    return Job(title, mission, ini, preview, title, STEALTH_CAMPAIGN, "", "own", general_name(mission.player.faction),
+               True, "", (), stealth_download(), stealth_page())
 
 
 def challenge_job(gib, folder):
@@ -339,13 +395,15 @@ def build_job(catalog, job, out_dir, folder, made):
             "groups": len(scout["groups"]), "glance": notes["glance"], "moddb": job.moddb}
 
 
-def build(maps_dir, missions, out_dir, chaos_dir, game_dir, today=None, challenges=None, artillery=()):
+def build(maps_dir, missions, out_dir, chaos_dir, game_dir, today=None, challenges=None, artillery=(), stealth=()):
     """Write the notes, pictures and indexes of the named China Chaos Tank missions, Generals Challenge maps
-    (challenges: map folder names; None = all 9) and China Chaos Artillery missions (artillery: mission numbers;
-    None = all 12) to out_dir; returns the index entries."""
+    (challenges: map folder names; None = all 9), China Chaos Artillery missions (artillery: mission numbers;
+    None = all 12) and GLA Chaos Stealth missions (stealth: mission numbers; None = all 12) to out_dir; returns the
+    index entries."""
     challenges = [f for f, _t, _w in CHALLENGE] if challenges is None else list(challenges)
     artillery = [a[0] for a in ARTILLERY] if artillery is None else list(artillery)
-    missing = missing_maps(maps_dir, missions, artillery)
+    stealth = list(STEALTH) if stealth is None else list(stealth)
+    missing = missing_maps(maps_dir, missions, artillery, stealth)
     missing += missing_challenges(chaos_dir, challenges)
     if missing:          # checked before anything is written
         raise FileNotFoundError(f"{len(missing)} file(s) not found, nothing written: " + "; ".join(missing[:3])
@@ -357,7 +415,8 @@ def build(maps_dir, missions, out_dir, chaos_dir, game_dir, today=None, challeng
     for (folder, index, about), jobs in ((CHINA, [lambda n=n: china_job(maps_dir, n) for n in missions]),
                                          (CHALLENGE_SET, [lambda f=f: challenge_job(
                                              os.path.join(chaos_dir, CHALLENGE_ARCHIVE), f) for f in challenges]),
-                                         (ARTILLERY_SET, [lambda n=n: artillery_job(maps_dir, n) for n in artillery])):
+                                         (ARTILLERY_SET, [lambda n=n: artillery_job(maps_dir, n) for n in artillery]),
+                                         (STEALTH_SET, [lambda n=n: stealth_job(maps_dir, n) for n in stealth])):
         if not jobs:
             continue
         os.makedirs(os.path.join(out_dir, folder), exist_ok=True)
@@ -369,29 +428,39 @@ def build(maps_dir, missions, out_dir, chaos_dir, game_dir, today=None, challeng
 
 
 def pick(missions, sets=None):
-    """(Tank mission names, Challenge folders or None for all, Artillery numbers or None for all) to build from the
-    command line's mission names and --set choices: named missions go to their collection; with no names, every
-    mission of the chosen collections (all three when none is chosen)."""
+    """(Tank mission names, Challenge folders or None for all, Artillery numbers or None for all, GLA Chaos Stealth
+    numbers or None for all) to build from the command line's mission names and --set choices: named missions go to
+    their collection; with no names, every mission of the chosen collections (all four when none is chosen)."""
     if missions:
         art = [artillery_number(m) for m in missions if artillery_number(m)]
+        slth = [stealth_number(m) for m in missions if stealth_number(m)]
         gc = [m for m in missions if m.upper().startswith("GC_")]
-        china = [m for m in missions if not m.upper().startswith("GC_") and not artillery_number(m)]
-        return china, gc, art
+        china = [m for m in missions if not m.upper().startswith("GC_") and not artillery_number(m)
+                 and not stealth_number(m)]
+        return china, gc, art, slth
     sets = set(sets or SETS)
     return (list(DEFAULT_MISSIONS) if "tank" in sets else [], None if "challenge" in sets else [],
-            None if "artillery" in sets else [])
+            None if "artillery" in sets else [], None if "stealth" in sets else [])
 
 
 def plan(maps_dir, missions, sets):
-    """pick(), and a note: with no names and no --set, a Maps folder without the whole Artillery pack skips that
-    collection (the note says so) instead of failing; asked for by name or --set artillery, it is built or fails."""
-    china, gc, art = pick(missions, sets)
-    if art is None and not missions and not sets:
+    """pick(), and a note: with no names and no --set, a Maps folder without the whole Artillery pack or the whole
+    GLA Chaos Stealth pack skips that collection (the note says so) instead of failing; asked for by name or --set,
+    it is built or fails."""
+    china, gc, art, slth = pick(missions, sets)
+    notes = []
+    if not missions and not sets:
         missing = missing_maps(maps_dir, artillery=[a[0] for a in ARTILLERY])
-        if missing:
-            return china, gc, [], (f"China Chaos Artillery skipped: {len(missing)} of its maps are not in {maps_dir} "
-                                   f"(first: {missing[0]}). Use --set artillery to build it on its own.")
-    return china, gc, art, ""
+        if art is None and missing:
+            art = []
+            notes.append(f"China Chaos Artillery skipped: {len(missing)} of its maps are not in {maps_dir} "
+                         f"(first: {missing[0]}). Use --set artillery to build it on its own.")
+        missing = missing_maps(maps_dir, stealth=STEALTH)
+        if slth is None and missing:
+            slth = []
+            notes.append(f"GLA Chaos Stealth skipped: {len(missing)} of its maps are not in {maps_dir} "
+                         f"(first: {missing[0]}). Use --set stealth to build it on its own.")
+    return china, gc, art, slth, "\n".join(notes)
 
 
 def main():
@@ -404,11 +473,12 @@ def main():
     ap.add_argument("--set", action="append", choices=SETS, dest="sets",
                     help="build only this collection (can be given more than once)")
     args = ap.parse_args()
-    china, gc, art, note = plan(args.maps, args.missions, args.sets)
+    china, gc, art, slth, note = plan(args.maps, args.missions, args.sets)
     if note:
         print(note)
     try:
-        entries = build(args.maps, china, args.out, args.chaos, args.game, challenges=gc, artillery=art)
+        entries = build(args.maps, china, args.out, args.chaos, args.game, challenges=gc, artillery=art,
+                        stealth=slth)
     except FileNotFoundError as e:
         sys.exit(str(e))
     for e in entries:
