@@ -23,6 +23,7 @@ Each add-on is a small `.gib` archive that GenLauncher loads next to its mod; th
 | [Chaos Tooltip Marks](docs/tooltip-marks-install.md) | `+ STRONG vs.` / `- WEAK vs.` so those tooltip lines stand out |
 | [Chaos Private Tweaks](docs/private-tweaks-install.md) | Generals Challenge missions only: money, a truce, strike warnings, a defense checklist |
 | [Chaos Avenger Reach](docs/avenger-reach-install.md) | Avengers shoot down missiles out to 180 instead of 100 |
+| [Chaos Heavy Weapons Plant](docs/heavy-weapons-plant-install.md) | Tank General: a new building that builds V4 Launchers (range 800) |
 | [Chaos Zoom Out](docs/zoom-out-install.md) | Test: the camera rises to 450 instead of 390 |
 | [Overlord Fix](docs/exe-patch-install.md#overlord-fix-add-on-overlordfixasi) | Fixes the Overlord drawing crash; works with GenTool |
 | [Unit Lookup page](docs/unit-lookup.md) | An offline phone page with any unit's numbers |
@@ -82,6 +83,14 @@ Details: [avenger-reach-install.md](docs/avenger-reach-install.md)
 
 Every Avenger (normal, Laser General's, Superweapon General's) shoots down missiles out to 180 instead of 100, and the
 circle under it is drawn to match. Every game mode, enemy AI Avengers included.
+
+### Chaos Heavy Weapons Plant
+
+Details: [heavy-weapons-plant-install.md](docs/heavy-weapons-plant-install.md)
+
+The Tank General's (Kwai's) dozer can build a Heavy Weapons Plant ($2000, 30 s, needs the Industrial Plant, one per
+player) that builds V4 Launchers, which outrange the GLA SCUD Launchers. Its text lives in Cameo Names and Tooltip
+Marks, so turn one of those on too.
 
 ### Chaos Zoom Out
 
@@ -206,6 +215,7 @@ python -I build_cameo_names.py                    # Modern; add --style classic 
 python -I build_tooltip_marks.py
 python -I build_private.py
 python -I build_avenger_reach.py
+python -I build_heavy_weapons_plant.py
 python -I build_zoom_out.py
 python -I build_overlord_asi.py
 python -I build_unit_lookup.py                    # the phone page, dist\unit-lookup.html
@@ -227,8 +237,8 @@ something they rely on.
 Each add-on's Details page (under **Chaos add-ons** and **Contra add-ons**) has the exact steps and an in-game
 checklist.
 
-In multiplayer, everyone in the game needs the same Cameo Names, Private Tweaks, Avenger Reach, Zoom Out and Contra
-Cameo Names add-ons (they change game files); Tooltip Marks changes only text.
+In multiplayer, everyone in the game needs the same Cameo Names, Private Tweaks, Avenger Reach, Heavy Weapons Plant,
+Zoom Out and Contra Cameo Names add-ons (they change game files); Tooltip Marks changes only text.
 
 </details>
 

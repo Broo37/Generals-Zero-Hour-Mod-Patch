@@ -408,6 +408,12 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 
 ## Results
 
+- 2026-12-08, Heavy Weapons Plant (`docs/heavy-weapons-plant-install.md`): every look now always carries that
+  add-on's 4 text labels and names its 2 buttons. The reader layers the plant's INI files over Chaos
+  (`Chaos.add_overlay`); its own buttons are not in Chaos's CommandButton.ini, so their pictures are redefined under
+  their own names in `zz_CCN_Redraw.ini` (`PRIVHWP_Plant`, `PRIVHWP_Plant_L`, `PRIVHWP_V4`) and their tooltips
+  (numbers included) go into their own labels. CommandButton.ini and CCN_CameoNames.ini are byte-equal with and
+  without the plant; 1,781 buttons (2 more), 917 redraws (2 more, 561 new cells). Not installed yet.
 - 2026-12-06, stealth badge + Seats / Garrison / Max: "what other recommended idea for cameo again bro?" -> picked
   "Stealth badges" and "Seats and limits", "C: 2x2 block", "Badge only", "Add icons". Built in the worktree
   `.claude\worktrees\cameo-stealth-seats` (its own `dist\`), not installed yet: 1,779 buttons on 1,151 pictures (was
