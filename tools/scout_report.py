@@ -169,12 +169,16 @@ def centroid(things):
     return (sum(t.x for t in things) / len(things), sum(t.y for t in things) / len(things))
 
 
+ONE_DIFFICULTY = ("EASY", "NORM", "MEDIUM", "HARD", "BRUTAL")   # waypoint names for one difficulty
+
+
 def start_point(mission):
     """(x, y, guessed): the Player_1_Start waypoint when the map has one (where Generals Challenge and skirmish start
     you); else the middle of the biggest bunch of the player's placed objects on the map, film units (CINE_...) and
     crates left out (GLA12 Stealth's only placed things are an off-map Command Center and Black Market and a crate);
-    without any, the first waypoint whose name has "start" in it, else the middle of the map (guessed = True for
-    those two)."""
+    without any, the first waypoint whose name has "start" in it, one named for a single difficulty only when there
+    is no other (GLA12's EASY_Starting_Bonus_Team is Easy's extra team), else the middle of the map (guessed = True
+    for those two)."""
     for w in mission.waypoints.values():
         if w.name.lower() == "player_1_start":
             return w.x, w.y, False
@@ -187,9 +191,9 @@ def start_point(mission):
         biggest = max(clusters(mine, START_LINK), key=len)
         x, y = centroid(biggest)
         return x, y, False
-    for w in mission.waypoints.values():
-        if "start" in w.name.lower():
-            return w.x, w.y, True
+    starts = [w for w in mission.waypoints.values() if "start" in w.name.lower()]
+    for w in [w for w in starts if not w.name.upper().startswith(ONE_DIFFICULTY)] + starts:
+        return w.x, w.y, True
     return mission.size[0] / 2, mission.size[1] / 2, True
 
 

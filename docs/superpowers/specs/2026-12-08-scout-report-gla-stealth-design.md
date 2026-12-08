@@ -143,4 +143,12 @@ read it when a rule matters):
 
 ## Results
 
-(to be filled in)
+- 2026-12-08: built (`--set stealth`), notes for GLA01-12 by twelve reader agents after claude-personal's 5-hour
+  limit, How to Beat It steps checked against the dumps and the reach files; 806 tests (commit 9f5cd22).
+- Codex review round 1 (`codex-review-1.txt` in the worker folder): seven findings, all checked against the map
+  dumps and the engine source and fixed: strict first-human-side rule (`player_side`, two tests); GLA12 start A8
+  (difficulty-named start waypoints used last, test); GLA10 lose check (captured gift buildings are `Slth_` kinds and
+  do not count, the plain gift vehicles neither); GLA09 Easy timings (bike raid on Easy too, after about 59 minutes);
+  GLA08 paradrop (Script 971: anything of yours in F3-G5 while the Limo is in A3-C7, fixed drop spot A4); GLA07
+  (`NoLose` turns the lose check off about one second after the win); GLA03 backup win (terminal destroyed OR its
+  garrison team wiped out). 808 tests OK.

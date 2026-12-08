@@ -151,15 +151,14 @@ def route(label, wps, links):
 
 
 def player_side(sides, things):
-    """The human player's side, the engine's way: PlayerList::newGame makes the first side marked human (in file
-    order) the local player when no network game runs, even when a later human side owns more placed objects (GLA01's
-    "Player" before "EastSideForces"). Civilian and film sides are skipped. ValueError when there is none. (things is
-    kept for the callers; the engine does not look at what a side owns.)"""
-    humans = [s for s in sides if s.human and s.faction and s.faction != CIVILIAN
-              and not s.name.lower().startswith(CUTSCENE_PREFIXES)]
-    if not humans:
-        raise ValueError("no human player side")
-    return humans[0]
+    """The human player's side, the engine's way (PlayerList::newGame, no network game): the first named side marked
+    human, in file order, whatever its name or faction, even when a later human side owns more placed objects (GLA01's
+    "Player" before "EastSideForces"); with no human side, the first named side. ValueError when no side has a name.
+    (things is kept for the callers; the engine does not look at what a side owns.)"""
+    named = [s for s in sides if s.name != "(neutral)"]
+    if not named:
+        raise ValueError("no player side")
+    return next((s for s in named if s.human), named[0])
 
 
 def enemy_sides(sides, player):

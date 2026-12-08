@@ -163,7 +163,7 @@ class Stealth(unittest.TestCase):
 
 class Sides(unittest.TestCase):
     SIDES = [Side("(neutral)", "", False, [], []),
-             Side("CINE_IntroChina", "FactionChina", True, [], []),
+             Side("CINE_IntroChina", "FactionChina", False, [], []),
              Side("Player", "FactionChinaTankGeneral", True, [], ["BadGuys", "TargetableCivilian"]),
              Side("BadGuys", "FactionGLA", False, ["Helpers"], ["Player"]),
              Side("Helpers", "FactionGLA", False, [], ["Player"]),
@@ -182,6 +182,21 @@ class Sides(unittest.TestCase):
                  Side("EastSideForces", "FactionGLA", True, [], ["Chinese"])]
         things = [thing("GLAVehicleTechnical", 10 * i, 10, side="EastSideForces") for i in range(8)]
         self.assertEqual(player_side(sides, things).name, "Player")
+
+    def test_no_side_is_skipped_by_its_name_or_faction(self):
+        # the engine looks only at the human mark: a film or civilian side marked human first would be the player
+        # (no real map does this; all 54 have the player as their first human side)
+        sides = [Side("(neutral)", "", False, [], []),
+                 Side("CINE_Intro", "FactionCivilian", True, [], []),
+                 Side("Player", "FactionGLAStealthGeneral", True, [], [])]
+        self.assertEqual(player_side(sides, []).name, "CINE_Intro")
+
+    def test_without_a_human_side_the_first_named_side_plays(self):
+        # PlayerList::newGame: "Map has no human player... picking first nonneutral player for control"
+        sides = [Side("(neutral)", "", False, [], []), Side("Alpha", "FactionChina", False, [], []),
+                 Side("Beta", "FactionGLA", False, [], [])]
+        self.assertEqual(player_side(sides, []).name, "Alpha")
+        self.assertRaises(ValueError, player_side, [Side("(neutral)", "", False, [], [])], [])
 
     def test_enemies_are_stated_either_way_without_civilians_or_film_sides(self):
         self.assertEqual(enemy_sides(self.SIDES, self.SIDES[2]), ["BadGuys", "Helpers"])
@@ -235,11 +250,15 @@ class Start(unittest.TestCase):
 
     def test_things_past_the_edge_and_crates_are_never_the_start(self):
         # GLA12 Stealth: the player owns only an off-map Command Center and Black Market and a loose crate; the
-        # starting army comes by script, so the start is a guess from a start waypoint, not the hidden base
+        # starting army comes by script, so the start is a guess from a start waypoint, not the hidden base, and not
+        # one named for a single difficulty (EASY_Starting_Bonus_Team is where Easy's extra team appears)
         hidden = [thing("GLACommandCenter", 300 + i, -400, side="Me") for i in range(3)]
         m = FakeMission(hidden + [thing("SalvageCrate", 50, 950, side="Me")],
-                        waypoints={1: Waypoint(1, "EASY_Starting_Bonus_Team", 150, 160, ())})
-        self.assertEqual(sr.start_point(m), (150, 160, True))
+                        waypoints={1: Waypoint(1, "EASY_Starting_Bonus_Team", 150, 160, ()),
+                                   2: Waypoint(2, "Spawn_Starting_CombatBike", 70, 60, ())})
+        self.assertEqual(sr.start_point(m), (70, 60, True))
+        m = FakeMission([], waypoints={1: Waypoint(1, "HARD_Start", 150, 160, ())})
+        self.assertEqual(sr.start_point(m), (150, 160, True))     # only difficulty-named ones: the first of them
         m = FakeMission(hidden + [thing("Slth_GLABarracks", 600, 600, side="Me")])
         self.assertEqual(sr.start_point(m), (600, 600, False))
 

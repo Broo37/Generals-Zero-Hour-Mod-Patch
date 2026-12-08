@@ -2861,8 +2861,9 @@ NOTES.update({
     "GLA03 Stealth": {
         "lines": [
             '🎯 **Goal: hold $40,000.** You win when you have $40,000 or more at one moment; the victory comes '
-            'about 13 s later. The backup way is to break the Airport Terminal (B1) and then destroy everything '
-            'China owns (scripts Win, Player Win, WIN FINAL and Win Backup).',
+            'about 13 s later. The backup way is to break the Airport Terminal (B1) or kill all 10 of its guards,'
+            ' and destroy everything China owns, in either order (scripts Win, Player Win, WIN FINAL, Win Backup '
+            'and Saigon Falls).',
             '⚠️ **Lose check:** you lose only when every unit and building of yours is gone. The scout note says '
             'you also own a Command Center past the map edge at H8, so most likely this never happens (scripts '
             'Lose and Player Lose).',
@@ -2946,8 +2947,9 @@ NOTES.update({
             'group 1 at C4; group 7 at B2).',
             '**The finish.** You win the moment you hold **$40,000**; the victory comes about 13 s later, even if'
             ' you spend money in between. The 9 jackpot crates on top of about $17,400 is the quickest way. '
-            'Backup: break the Airport Terminal at B1, then destroy every China unit and building (scripts Win, '
-            'Player Win, WIN FINAL and Win Backup).',
+            'Backup: break the Airport Terminal at B1 or kill all 10 Rangers and Missile Defenders inside it, and'
+            ' destroy every China unit and building, in either order (scripts Win, Player Win, WIN FINAL, Win '
+            'Backup and Saigon Falls).',
         ],
     },
     "GLA04 Stealth": {
@@ -3305,8 +3307,9 @@ NOTES.update({
             'same moment; the ending starts at once and you win. The only other way is to wipe out every last '
             'thing of both the USA and China (script WIN).',
             '⚠️ **Never destroy the two targets:** you lose the moment Ground Control or the Gantry is destroyed,'
-            ' by anyone, even before you own them. Your base cannot be wiped out, because you also own a Command '
-            'Center past the map edge, so this is the only real way to lose (script LOSE).',
+            ' by anyone, even before you own them and for about a second after the win starts (scripts NoLose and'
+            ' Main_Setup switch the check off only then). Your base cannot be wiped out, because you also own a '
+            'Command Center past the map edge, so this is the only real way to lose (script LOSE).',
             '☢️ **Strikes on your base, Normal and Hard:** counted from when you get control, China drops cluster'
             ' mines from 10:00 and artillery barrages from 13:20, each about every 6-7 minutes, the USA paradrops'
             ' from 13:20, a neutron missile comes most likely at 11:40 and then every 10 minutes, and a Fuel Air '
@@ -3392,10 +3395,11 @@ NOTES.update({
             'into the airfield buildings at D6-E6, and 5 hidden Bush Wookies, range 300, that guard C3-E5. Clear '
             'around the Gantry at E2, where groups 18 and 19 sit at E3. Walk hidden Rebels with Capture Building '
             'onto both: take Ground Control first, then the Gantry right after, because China keeps sending tank '
-            'teams to guard the Gantry area. The win fires the moment **you own both**, the ending film starts '
-            'and the lose check is switched off. Never splash near them: either one destroyed ends the mission '
-            '(scripts WIN, LOSE, Main_Setup, USA Garrison Sequence and Pathfinders Sequence; group 5 at D5; group'
-            ' 18 at E3; group 19 at E3; teams Pathfinders and Garrison Team; catalog).',
+            'teams to guard the Gantry area. The win fires the moment **you own both** and the screen starts to '
+            'fade, but the lose check stays on for about one more second, so keep both safe until the ending film'
+            ' starts. Never splash near them: either one destroyed ends the mission (scripts WIN, LOSE, NoLose, '
+            'Main_Setup, USA Garrison Sequence and Pathfinders Sequence; group 5 at D5; group 18 at E3; group 19 '
+            'at E3; teams Pathfinders and Garrison Team; catalog).',
         ],
     },
     "GLA08 Stealth": {
@@ -3412,10 +3416,12 @@ NOTES.update({
             ' there are deleted after the intro (first they give you Capture Building and Extra Salvage for '
             'free). Send any unit into the GLA base area (F2-H6) and the whole base at G3 becomes yours (scripts '
             'Script 951, MapInit and PlayerEntersGLABase).',
-            "🪂 **Paradrop on the leader:** when anything of yours stands in F3-G5 (the GLA base guards' area) "
-            'while the Limo is still inside A3-C7, the US Command Center at A1 drops troops right on the Limo at '
-            'A4 (once), and the base guards start hunting you. Guard the Limo before you take the base (scripts '
-            'Script 971 and GLABaseGuardsAttack).',
+            '🪂 **Paradrop on the leader:** the first time anything of yours, a building too, stands in F3-G5 (the'
+            " GLA base guards' area) while the Limo is still inside A3-C7, the US Command Center at A1 drops "
+            "troops once at A4, the Limo's start spot; the drop lands there wherever the Limo is. A unit walking "
+            'in sets it off as well as the base buildings you get, and the base guards start hunting you. Park '
+            'the Limo away from A4 with guards before anything reaches F3-G5 (scripts Script 971 and '
+            'GLABaseGuardsAttack).',
             '🔁 **US waves every 30 seconds:** while anything of yours is in the airfield A1-E2, the US base D2-E5'
             ' or the town A2-D5, every 30 seconds USBase2 orders 5 Humm-Vees and 10 Rangers that hunt you, and it'
             ' gets $1,500 more each time (scripts Set Timer, Try To Build, If Player In Area and Attack GLA).',
@@ -3450,10 +3456,11 @@ NOTES.update({
             'the **10 hidden mines** at B3, B4 and C4 (scripts MapInit, Script 951, run location, mo audio and '
             'salvage; group 1 at B5; places; catalog).',
             '**Guard the Limo before you go east.** Leave the 2 Sniper Quad Cannons, the 2 Technicals and a few '
-            'Combat Cycles with the Limo at A4. As soon as anything of yours is inside F3-G5 while the Limo is '
-            'inside A3-C7, the **US Command Center at A1 paradrops on A4** (once). Most likely this happens the '
-            'moment you take the GLA base, because your new buildings there count too (scripts Script 971 and '
-            'Leader_Arrive; waypoints Leader Ambush; group 8 at A1).',
+            'Combat Cycles with the Limo at A4. As soon as anything of yours, unit or building, is inside F3-G5 '
+            "while the Limo is inside A3-C7, the **US Command Center at A1 paradrops on A4** (once), the Limo's "
+            'start spot, wherever the Limo is then. A unit stepping in sets it off before the base is even yours,'
+            ' and the base buildings you get at G3 count too, so move the Limo a little away from A4 with its '
+            'guards first (scripts Script 971 and Leader_Arrive; waypoints Leader Ambush; group 8 at A1).',
             '**The south way to the GLA base.** The bridge area C6-D8 sends ResponseTeam3 along D8-C7 to hunt '
             'you; when you shoot it, **your RocketTeam1 drives in** from B8 to C7 (2 more crates wait at C7). '
             'D6-E7 sends ResponseTeam1, and E4-G7 or shooting their team sends ResponseTeam2_Base1 and both fire '
@@ -3513,11 +3520,13 @@ NOTES.update({
             ' and Heavy Mortars are not hidden. When any of your things enters F1-G2, the game switches off the '
             "hiding of the GPS base's Command Center, Barracks, Arms Dealer and 2 Tunnel Networks (script Reveal "
             'enemy base).',
-            '⏱️ **The clock sends waves:** on Normal and Hard a counter goes up every 12 seconds from when you '
-            "get control: at 36 s the 'stinger soldiers' team attacks your base (F6-G8), at 72 s more infantry "
-            'come, at 2 min 24 s two Technicals come from D6, and at 12 min a bike team rides down from F4 to G7 '
-            'and its riders try to capture your buildings (scripts setup ticker / 12 (H), interest ticker inc '
-            '(H), 3 - stingers, 6 - few more infantry, 12 - technicals and 60 - Bike capture).',
+            '⏱️ **The clock sends waves:** a counter goes up from when you get control, every 12 seconds on '
+            "Normal and Hard (on Easy most likely after 15 seconds, then every 60). At 3 ticks the 'stinger "
+            "soldiers' team attacks your base (F6-G8), at 6 more infantry come, at 12 two Technicals come from D6"
+            ' (Normal and Hard only), and at 60 a bike team rides down from F4 to G7 and its riders try to '
+            'capture your buildings: on Normal and Hard that is 36 s, 72 s, 2 min 24 s and 12 min; on Easy most '
+            'likely about 2, 5 and 59 minutes (scripts setup ticker / 12 (H), interest ticker inc (H), interest '
+            'ticker inc (E), 3 - stingers, 6 - few more infantry, 12 - technicals and 60 - Bike capture).',
             '🏭 **The GPS base builds from 6 minutes:** on Normal and Hard TheEnemySub2 may build units after 30 '
             'ticks (6 minutes), and each team is built again when it dies: Technicals, Rebels, RPG Troopers and '
             'ALLAHU ACKBAR (5 of each) hunt you and more go for the C7-D8 expansion; Normal adds 10 Rebels, Hard '
@@ -3565,11 +3574,12 @@ NOTES.update({
             "Underminer and Airpad are locked and your rank stops at 4 (the note's answer table lists the "
             'Underminer, but you cannot build it until you take the sneak attack Command Center at B4 on Normal '
             'or Hard). Before 36 s put RPG Troopers and a Machine Gun Nest (range 250) on the north and west side'
-            " of F6-G8: at 12 s the 'immediate rebel threat' team walks to F7, at 36 s and 72 s two infantry "
-            "teams attack your base, the 'bike jump' team rides in from E8 once you have anything in F7-F8, and "
-            "two Technicals come at 2 min 24 s on Normal and Hard (scripts Byebye scuddy, Setup player's "
-            'abilities, 3 - stingers, 6 - few more infantry, 12 - technicals and Bike jumps down; script 1 - '
-            'rebel threat team, eastern patrol; places; catalog).',
+            " of F6-G8: on Normal and Hard at 12 s the 'immediate rebel threat' team walks to F7 and at 36 s and "
+            '72 s two infantry teams attack your base (on Easy most likely at 15 s, about 2 and about 5 minutes),'
+            " the 'bike jump' team rides in from E8 once you have anything in F7-F8, and two Technicals come at 2"
+            " min 24 s on Normal and Hard (scripts Byebye scuddy, Setup player's abilities, 3 - stingers, 6 - few"
+            ' more infantry, 12 - technicals and Bike jumps down; script 1 - rebel threat team, eastern patrol; '
+            'places; catalog).',
             '**Money and Oil Derricks.** Gather from the Supply Dock at G8 first (15000 on Hard), then C8 '
             '(guarded by group 4 at C8 with 2 Stinger Sites, a Flak Emplacement and a Machine Gun Nest), G1 '
             'inside the GPS base and A4 next to the riverside base (group 19 at A4). Before you take the Oil '
@@ -3587,13 +3597,13 @@ NOTES.update({
             ' can then build nothing, but the rest of its units come hunting you (scripts Sub2 allowed to build '
             'units (H), Respond-Initial-Cond-01-A, Reveal enemy base and Enemy starts hunting; group 18 at F2; '
             'group 15 at G2; group 7 at G3; group 8 at F3; group 6 at G4; catalog).',
-            '**Hold home at 12 minutes.** On Normal and Hard a bike team rides the route F4, G4, G6, G7 at 12 '
-            'minutes, gets off and tries to capture your buildings, so keep RPG Troopers and a Machine Gun Nest '
-            'at the G6 entrance. Building your own Barracks, Tunnel Networks, Stinger Sites, Supply Stashes, '
-            'Cobras or Palace sets nothing off here, because those checks want plain GLA kinds (scripts 60 - Bike'
-            ' capture, SUB SEQ - bikes steal base, 8 + barracks - terrorist, 15 + tunnel - bike attack, 18 + '
-            'Stinger - tech attack, 22 + 2 tanks - tank hunters and COND - Palace (H); waypoints sneaky main bike'
-            ' route; places).',
+            '**Hold home at 12 minutes.** A bike team rides the route F4, G4, G6, G7 at 12 minutes on Normal and '
+            'Hard (on Easy most likely at about 59 minutes), gets off and tries to capture your buildings, so '
+            'keep RPG Troopers and a Machine Gun Nest at the G6 entrance. Building your own Barracks, Tunnel '
+            'Networks, Stinger Sites, Supply Stashes, Cobras or Palace sets nothing off here, because those '
+            'checks want plain GLA kinds (scripts 60 - Bike capture, SUB SEQ - bikes steal base, 8 + barracks - '
+            'terrorist, 15 + tunnel - bike attack, 18 + Stinger - tech attack, 22 + 2 tanks - tank hunters and '
+            'COND - Palace (H); waypoints sneaky main bike route; places).',
             '**The GPS Command Center (F2) is optional.** Capturing or destroying it (both count, and on Hard the'
             " lose check for it never switches on) sends every TheEnemySub2 unit at you and starts TheEnemySub1's"
             ' factories at the riverside base: nonstop on Hard, 45 s on and 60 s off on Normal. Its GPS Scrambler'
@@ -3648,12 +3658,12 @@ NOTES.update({
             '⚠️ **Keep the cannon alive:** if the Particle Cannon at C8 (7000 HP) is destroyed, you lose at once,'
             ' so never let your own units shoot at it (scripts Lose Condition-02 and HELP - Attacking Particle '
             'Cannon).',
-            '☠️ **Keep a few Rebels alive:** the other lose check counts only your Rebels, RPG Troopers, '
-            'Technicals, Sniper Quad Cannons, Toxin Tractors, Cobras (the tank kind), Rocket Buggies and Frog '
-            'Rocket Launchers, plus the plain GLA Barracks, Arms Dealer and Workers the map hands you. Your own '
-            'Stealth buildings, Jarmen Kell, Assassins, Stealth Hijackers and the gift Quad Cannons do not count,'
-            ' so if all of those units die and you hold none of those gifts you lose even with a full base '
-            '(scripts Lose Condition-01 and Set GLA Dead Criteria).',
+            '☠️ **Keep a few Rebels alive:** the other lose check counts only your own Stealth Rebels, RPG '
+            'Troopers, Technicals, Sniper Quad Cannons, Toxin Tractors, Cobras (the tank kind), Rocket Buggies '
+            'and Frog Rocket Launchers. Your buildings (the captured Command Center, Barracks and Arms Dealer '
+            'too, they are Stealth kinds), Workers, Jarmen Kell, Assassins, Stealth Hijackers and the gift Quad '
+            'Cannons (Easy, Normal) and Toxin Tractor (Easy) do not count, so if all of those counted units die '
+            'you lose even with a full base (scripts Lose Condition-01 and Set GLA Dead Criteria).',
             '⚡ **Hold one captured US reactor:** you also lose when nobody owns a Cold Fissusion Reactor any '
             'more, or when the GLA Command Center at C1 and the GLA Barracks at C7 are both destroyed while you '
             'own no Cold Fissusion Reactor; your own Power Plant counts for neither check (scripts Lose '
@@ -4067,7 +4077,8 @@ GLANCE.update({
         'both Humm-Vees dead the UN never hunts you.',
         'Crates are your income: be at the village drops before the villagers.',)),
     "GLA03 Stealth": Glance(
-        'Hold $40,000 at one moment (backup: break the Airport Terminal at B1 and wipe out China).', (
+        'Hold $40,000 at one moment (backup: break the Airport Terminal at B1 or kill its guards, and wipe '
+        'out China).', (
         'More than $17,400 makes China send tank teams at you; more than $25,000 brings Cluster Mines once.',
         'Kill the 5 Red Guards in the bunker at F2 for 9 crates worth $22,500.',
         'SCUD Storm and Underminer are locked, and every dollar you spend is a dollar off the win.',)),
@@ -4102,13 +4113,14 @@ GLANCE.update({
     "GLA08 Stealth": Glance(
         "Drive the leader's Limo into the airfield at A1-E2 (the plane waits at B2).", (
         'You start with no base: send any unit into F2-H6 to take the GLA base at G3.',
-        'Guard the Limo at A4 first: taking the base drops US troops on it, and losing it loses the mission.',
+        'Your first unit or building in F3-G5 drops US troops on A4 while the Limo is in A3-C7: park it away '
+        'from A4 with guards first.',
         'Stay out of A1-E2, D2-E5 and A2-D5 until ready: every 30 s there the US orders 5 Humm-Vees and 10 '
         'Rangers.',)),
     "GLA09 Stealth": Glance(
         'Capture or destroy the main enemy Command Center at B1; nothing else is needed.', (
         'On Normal and Hard the GPS base (F1-G2) builds from 6 minutes and a bike team comes to capture your '
-        'base at 12 minutes.',
+        'base at 12 minutes (on Easy much later).',
         'Killing both the Barracks and the Arms Dealer at C3 starts the enemy SCUD Storm (Normal and Hard).',
         'Building your own Barracks, Tunnel Networks, Stinger Sites or Supply Stashes is safe here; the '
         'clock, the Command Center captures and some areas wake the enemy.',)),
