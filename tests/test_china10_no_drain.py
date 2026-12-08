@@ -1,9 +1,12 @@
 """Copies of udr's China10 Chaos Tank and China 10 Chaos Artillery General where the International Opinion meter no
 longer drains (build_china10_no_drain.py). Each test class runs on its real map when it is installed."""
 import os
+import shutil
+import tempfile
 import unittest
 
 import build_china10_no_drain as nd
+import build_lend_lease_fix as ll
 from tools import mapfile
 
 
@@ -83,7 +86,53 @@ class ArtilleryNoDrainTest(NoDrainCase, unittest.TestCase):
     SRC_NAME = ARTILLERY
 
 
+class BuildCase:
+    """Builds the copy into a scratch Maps folder holding a copy of the real source folder."""
+    SRC_NAME = ""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.maps = tempfile.mkdtemp()
+        shutil.copytree(os.path.join(nd.MAPS_DIR, cls.SRC_NAME), os.path.join(cls.maps, cls.SRC_NAME))
+        cls.out = cls.SRC_NAME + nd.SUFFIX
+        cls.dst = nd.build(cls.maps, cls.SRC_NAME, cls.out)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.maps)
+
+    def read(self, fn, folder=None):
+        with open(os.path.join(folder or self.dst, fn), "rb") as f:
+            return f.read()
+
+    def test_copies_the_preview_and_the_wave_file_too(self):
+        self.assertEqual(sorted(os.listdir(self.dst)), sorted([self.out + ".map", self.out + ".tga", self.out + ".wak",
+                                                               "map.ini"]))
+        src = os.path.join(self.maps, self.SRC_NAME)
+        self.assertEqual(self.read(self.out + ".wak"), self.read(self.SRC_NAME + ".wak", src))
+
+
+@unittest.skipUnless(os.path.exists(map_path(TANK)), "udr's China10 Chaos Tank map is not installed")
+class TankBuildTest(BuildCase, unittest.TestCase):
+    SRC_NAME = TANK
+
+    def test_the_tank_copy_also_carries_the_lend_lease_side_bar_fix(self):
+        src = self.read("map.ini", os.path.join(self.maps, TANK)).decode("latin-1")
+        self.assertEqual(self.read("map.ini").decode("latin-1"), ll.fix_map_ini(src))
+
+
+@unittest.skipUnless(os.path.exists(map_path(ARTILLERY)), "udr's China 10 Chaos Artillery map is not installed")
+class ArtilleryBuildTest(BuildCase, unittest.TestCase):
+    SRC_NAME = ARTILLERY
+
+    def test_the_artillery_copy_keeps_its_map_ini(self):
+        self.assertEqual(self.read("map.ini"), self.read("map.ini", os.path.join(self.maps, ARTILLERY)))
+
+
 class CopiesTest(unittest.TestCase):
+    def test_only_the_tank_copy_gets_the_lend_lease_fix(self):
+        self.assertEqual(nd.LEND_LEASE_FIX, {"China10 Chaos Tank"})
+
     def test_both_china10_maps_get_a_copy_beside_the_original(self):
         self.assertEqual(nd.COPIES, (("China10 Chaos Tank", "China10 Chaos Tank - No Opinion Drain"),
                                      ("China 10 Chaos Artillery General",
