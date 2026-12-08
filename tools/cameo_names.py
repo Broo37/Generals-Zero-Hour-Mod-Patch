@@ -618,21 +618,25 @@ class Chaos:
     def picture(self, md, alpha=False):
         """The button picture cut from its sheet (sheet size may differ from the INI's TextureWidth/Height), RGB, or
         RGBA with the sheet's transparency when `alpha`. Sheets are looked for in Art\\Textures, then in Zero Hour's
-        Data\\English\\Art\\Textures (where its 388 px faction crests are), archive by archive."""
+        Data\\English\\Art\\Textures (where its 388 px faction crests are): an overlay's own files first (add_overlay;
+        its archive sorts before Chaos's), then archive by archive."""
         key = md["Texture"].lower()
         if key not in self._sheets:
-            if self._arch is None:
-                self._arch = _archives(self._dirs)
             stem = os.path.splitext(key)[0]
             names = [folder + stem + ext for folder in ("art\\textures\\", "data\\english\\art\\textures\\")
                      for ext in (".tga", ".dds")]
-            for p, ents in self._arch:
-                hit = next((ents[n] for n in names if n in ents), None)
-                if hit:
-                    self._sheets[key] = Image.open(io.BytesIO(bigfile.read_file(p, hit))).convert("RGBA")
-                    break
-            else:
-                raise KeyError(f"picture sheet {md['Texture']} not found in Chaos or game archives")
+            data = next((self.overlay_files[n] for n in names if n in self.overlay_files), None)
+            if data is None:
+                if self._arch is None:
+                    self._arch = _archives(self._dirs)
+                for p, ents in self._arch:
+                    hit = next((ents[n] for n in names if n in ents), None)
+                    if hit:
+                        data = bigfile.read_file(p, hit)
+                        break
+                else:
+                    raise KeyError(f"picture sheet {md['Texture']} not found in Chaos or game archives")
+            self._sheets[key] = Image.open(io.BytesIO(data)).convert("RGBA")
         img = self._sheets[key]
         if "Coords" in md:              # no Coords: the game draws the whole texture
             c = {k: int(v) for k, v in re.findall(r"(\w+):\s*(-?\d+)", md["Coords"])}

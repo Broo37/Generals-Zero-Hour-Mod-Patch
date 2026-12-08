@@ -15,6 +15,12 @@ Status: options approved by the user 2026-12-08 ("go with your pick bro"); this 
 > stops the game at start (a list naming a missing button: `INI_INVALID_DATA`), so they are always installed together.
 > The dozer button's hotkey is V ("Hea&vy Weapons Plant"): plain H is Chaos's "jump to Command Center" key.
 
+> **Revision 2026-12-08 (the plant's own picture, user: "generate new image from codex", pick "C").** The plant's
+> button and portrait no longer copy the V4 pictures (see Pictures below): they show a picture Codex drew (a missile
+> nose-up in a rooftop bay between two red roofs), shipped by the add-on as `Art\Textures\PRIVHWP_Plant.tga` (128 x
+> 128, the picture at 120 x 96 top left) from the repo's `tools\pictures\heavy_weapons_plant.png`. Cameo Names reads
+> the sheet from the plant's files. The V4 build button keeps Chaos's V4 picture.
+
 ## Why
 
 Chaos GLA SCUD-type launchers outrange everything the Tank General (Kwai) has: Kwai's longest gun is the Gun Battery

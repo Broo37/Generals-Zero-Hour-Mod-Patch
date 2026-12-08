@@ -1,6 +1,7 @@
 import copy
 import difflib
 import glob
+import io
 import os
 import re
 import tempfile
@@ -157,11 +158,15 @@ def _tail(files, path, chaos_text):
 
 
 def retail_reads(exe_path):
-    """Lower-case Data\\INI paths named in the retail exe: single files (.ini) and folders it loads whole."""
+    """Lower-case Data\\INI paths named in the retail exe: single files (.ini) and folders it loads whole; plus
+    art\\textures, the folder it finds pictures in by file name (the exe writes it "Art/Textures/")."""
     with open(exe_path, "rb") as f:
         data = f.read()
-    return {m.group(0).decode("latin-1").lower().replace("%d", "512")
-            for m in re.finditer(rb"Data\\INI\\[A-Za-z0-9_\\.%]+", data)}
+    reads = {m.group(0).decode("latin-1").lower().replace("%d", "512")
+             for m in re.finditer(rb"Data\\INI\\[A-Za-z0-9_\\.%]+", data)}
+    if re.search(rb"Art[\\/]Textures[\\/]", data):
+        reads.add("art\\textures")
+    return reads
 
 
 def retail_parse(texts):
@@ -179,14 +184,17 @@ class ChaosPlantTests(unittest.TestCase):
         cls.labels = hwp.labels(cls.chaos.strings)
         cls.chaos_sets = _chaos_text(cls.chaos, hwp.COMMAND_SET_INI)
         cls.chaos_buttons = cls.chaos.command_button_ini().decode("latin-1")
-        cls.ours = cn.parse_ini(_text(cls.files, p) for p in sorted(cls.files))
+        cls.ini = [p for p in sorted(cls.files) if p.lower().endswith(".ini")]
+        cls.ours = cn.parse_ini(_text(cls.files, p) for p in cls.ini)
         texts = {k: bigfile.read_file(a, n).decode("latin-1") for k, (a, n) in cls.chaos.ini_files.items()}
-        texts.update({p.lower(): _text(cls.files, p) for p in cls.files})
+        texts.update({p.lower(): _text(cls.files, p) for p in cls.ini})
         cls.merged = cn.parse_ini(texts[k] for k in sorted(texts))
 
     def test_paths(self):
         self.assertEqual(sorted(self.files),
-                         sorted([hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI, hwp.PLANT_INI, hwp.IMAGES_INI]))
+                         sorted([hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI, hwp.PLANT_INI, hwp.IMAGES_INI,
+                                 hwp.TEXTURE_PATH]))
+        self.assertEqual(hwp.TEXTURE_PATH, "Art\\Textures\\PRIVHWP_Plant.tga")
 
     @unittest.skipUnless(os.path.exists(MODDED_EXE), "modded.exe not found")
     def test_paths_are_read_by_the_retail_exe(self):
@@ -277,11 +285,40 @@ class ChaosPlantTests(unittest.TestCase):
                               "ButtonImage": "PRIVHWP_V4", "ButtonBorderType": "BUILD",
                               "DescriptLabel": "CONTROLBAR:PRIVTooltipV4Launcher"})
 
-    def test_pictures_copy_the_v4_ones(self):
+    def test_v4_picture_copies_chaos(self):
         MI, OURS = self.chaos.ini["MappedImage"], self.ours["MappedImage"]
-        for ours, theirs in ((hwp.PIC_PLANT, "SACTomahawk"), (hwp.PIC_PLANT_PORTRAIT, "SACTomahawk_L"),
-                             ("PRIVHWP_V4", "SACTomahawk")):
-            self.assertEqual(cn._fields(OURS[ours.lower()]["lines"]), cn._fields(MI[theirs.lower()]["lines"]))
+        self.assertEqual(cn._fields(OURS["privhwp_v4"]["lines"]), cn._fields(MI["sactomahawk"]["lines"]))
+
+    def test_plant_pictures_use_our_texture(self):
+        # the plant's own picture (Codex's drawing, the user's pick C, 2026-12-08), button and portrait alike
+        for pic in (hwp.PIC_PLANT, hwp.PIC_PLANT_PORTRAIT):
+            self.assertEqual(cn._fields(self.ours["MappedImage"][pic.lower()]["lines"]),
+                             [("Texture", "PRIVHWP_Plant.tga"), ("TextureWidth", "128"), ("TextureHeight", "128"),
+                              ("Coords", "Left:0 Top:0 Right:120 Bottom:96"), ("Status", "NONE")], pic)
+
+    def test_texture(self):
+        from PIL import Image
+        data = self.files[hwp.TEXTURE_PATH]
+        self.assertEqual((data[2], data[16], data[17]), (2, 24, 0))     # uncompressed, 24-bit, bottom-left origin
+        with Image.open(hwp.PICTURE_SOURCE) as src:
+            self.assertEqual(src.size, (600, 480))                     # 5:4, like the 120 x 96 cell
+            want = src.convert("RGB").resize(cn.CELL, Image.LANCZOS)
+        with Image.open(io.BytesIO(data)) as tga:
+            self.assertEqual(tga.size, (128, 128))
+            sheet = tga.convert("RGB")
+        self.assertEqual(sheet.crop((0, 0) + cn.CELL).tobytes(), want.tobytes())
+        rest = Image.new("RGB", (128, 128))
+        rest.paste(want, (0, 0))
+        self.assertEqual(sheet.tobytes(), rest.tobytes())             # black around the picture
+        self.assertEqual(hwp.plant_picture().tobytes(), want.tobytes())
+
+    def test_refuses_a_texture_name_chaos_has(self):
+        from PIL import Image
+        fake = copy.copy(self.chaos)
+        fake._sheets = {**self.chaos._sheets, hwp.TEXTURE.lower(): Image.new("RGBA", (4, 4))}
+        with self.assertRaises(hwp.PlantMismatch) as cm:
+            hwp.build_files(fake)
+        self.assertIn("PRIVHWP_Plant.tga", str(cm.exception))
 
     def test_every_set_button_exists_the_retail_way(self):
         # retail: buttons come from Data\INI\Default\CommandButton.ini + Data\INI\CommandButton.ini only, and a set
@@ -322,7 +359,7 @@ class ChaosPlantTests(unittest.TestCase):
         for kind, names in ours.items():
             for name in names:
                 self.assertNotIn(name.lower(), self.chaos.ini[kind], name)
-                count = sum(1 for p in self.files for line in _text(self.files, p).splitlines()
+                count = sum(1 for p in self.ini for line in _text(self.files, p).splitlines()
                             if re.match(r"^" + kind + r"\s+" + re.escape(name) + r"\s*$", line))
                 self.assertEqual(count, 1, name)
         for label in self.labels:
@@ -470,6 +507,7 @@ class ChaosPlantTests(unittest.TestCase):
             self.assertIn(path, text)
         self.assertIn("Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's 2 lists", text)
         self.assertIn("Chaos's CommandButton.ini + the plant's 2 buttons", text)
+        self.assertIn("the plant's picture, from tools\\pictures\\heavy_weapons_plant.png", text)
 
 
 if __name__ == "__main__":

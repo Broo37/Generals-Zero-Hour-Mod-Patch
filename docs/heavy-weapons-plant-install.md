@@ -33,14 +33,23 @@ Design: `docs/superpowers/specs/2026-12-08-heavy-weapons-plant-design.md`; plan:
 | `Data\INI\CommandSet.ini` | Chaos's whole file, byte for byte, but one line added to Kwai's dozer list (`12 = PRIV_Command_ConstructHeavyWeaponsPlant`), then the plant's two lists at the end (V4 on 1, Mines/EMP Mines 13, Sell 14) |
 | `Data\INI\CommandButton.ini` | Chaos's whole file, byte for byte, then the dozer's plant button and the V4 build button at the end |
 | `Data\INI\Object\PRIVHeavyWeaponsPlant.ini` | `PRIV_Tank_ChinaHeavyWeaponsPlant`: Chaos's War Factory block with the name, text, time, requirement, button lists, pictures changed and `MaxSimultaneousOfType = 1` added |
-| `Data\INI\MappedImages\TextureSize_512\PRIVHeavyWeaponsPlant.ini` | `PRIVHWP_Plant`, `PRIVHWP_Plant_L`, `PRIVHWP_V4`: copies of Chaos's V4 pictures |
+| `Data\INI\MappedImages\TextureSize_512\PRIVHeavyWeaponsPlant.ini` | `PRIVHWP_Plant`, `PRIVHWP_Plant_L`: the plant's own picture (top-left 120 x 96 of the sheet below); `PRIVHWP_V4`: a copy of Chaos's V4 picture |
+| `Art\Textures\PRIVHWP_Plant.tga` | The plant's picture sheet: 128 x 128, 24-bit TGA, the picture at the top left, black around it; drawn from `tools\pictures\heavy_weapons_plant.png` |
+
+The plant's picture (2026-12-08): the user asked for a new building picture drawn by Codex (its image generation
+tool). Codex drew 3 (a launcher leaving a hangar; a missile on a rail with a gantry crane; a missile nose-up in a
+rooftop bay between two red roofs); the user picked the third ("C"), the only one whose missile stays visible under
+the Classic look's 3-line name. The repo keeps a 600 x 480 (5:4) copy as `tools\pictures\heavy_weapons_plant.png`;
+the build scales it to 120 x 96. Cameo Names reads the sheet from this add-on's files (`Chaos.add_overlay`) and
+draws its name on it like on Chaos's pictures. The V4 button keeps Chaos's V4 picture.
 
 Why whole-file copies (2026-12-08 final review): the exe GenLauncher starts (`modded.exe`, retail 1.04 code) reads
 button lists and buttons from the single files `Data\INI\CommandSet.ini` and `Data\INI\CommandButton.ini` only (EA's
 `ControlBar.cpp` `ControlBar::init`); loading a `CommandSet\` / `CommandButton\` folder exists only in TheSuperHackers'
 newer engine. A list cannot be defined twice either (`parseCommandSetDefinition` throws `INI_INVALID_DATA`), so the one
 CommandSet.ini the game keeps (ours: "!!" sorts first) must hold Chaos's lists plus the plant. The plant object and
-its pictures are new files in folders the exe loads whole (`Data\INI\Object\`, `MappedImages\TextureSize_512\`).
+its pictures are new files in folders the exe loads whole (`Data\INI\Object\`, `MappedImages\TextureSize_512\`); the
+picture sheet is found by its file name in `Art\Textures\`, like Chaos's.
 
 **Cameo Names** also ships a CommandButton.ini and sorts before this add-on, so its copy wins: every Cameo Names look
 (since 2026-12-08) is built from this add-on's copy and carries the plant's 2 buttons with Cameo Names' named pictures
@@ -69,7 +78,7 @@ python -I build_heavy_weapons_plant.py --preview previews\heavy-weapons-plant.pn
 The two whole-file copies freeze **every** button list and button at Chaos v49 while the add-on is on: after a Chaos
 update, rebuild and reinstall all of them. The build stops, writing nothing (`PlantMismatch`), when Chaos's dozer list
 (slot 12 taken, list missing or doubled), War Factory, its button lists, V4, Industrial Plant or text are not as
-expected, or when one of the new names already exists. No other add-on may ship `Data\INI\CommandSet.ini` (the test
+expected, or when one of the new names (picture sheet included) already exists. No other add-on may ship `Data\INI\CommandSet.ini` (the test
 `test_shared_paths_with_installed_addons` checks the installed ones; only Cameo Names may share CommandButton.ini).
 
 ## Install
@@ -104,7 +113,7 @@ Skirmish as Kwai, fresh game, Cameo Names Classic on:
 
 | # | Check | If it fails |
 |---|---|---|
-| 1 | Dozer shows "Heavy Weapons Plant" (V4 picture, named), greyed with "Requires: Industrial Plant" until you have one; key **V** picks it | Add-on not on, or the game didn't start: tell Claude |
+| 1 | Dozer shows "Heavy Weapons Plant" (its own picture: a missile nose-up between two red roofs, named), greyed with "Requires: Industrial Plant" until you have one; key **V** picks it; the built plant's portrait shows the same picture | Add-on not on, or the game didn't start: tell Claude; a blank or white picture: tell Claude |
 | 2 | It costs $2000 and builds in 30 s; a second one can't be started | Note what happens |
 | 3 | The plant shows a V4 Launcher button ($900, 15 s, tooltip with numbers); the V4 drives out of the door | Note what happens |
 | 4 | Base Defenses toggle and back: the plant button is still there | Note what happens |
@@ -126,3 +135,9 @@ Skirmish as Kwai, fresh game, Cameo Names Classic on:
   Tactical 71,607,948): the plant's 2 buttons now sit at the end of its CommandButton.ini with `CCN_` pictures and
   `CCN_TIP` tooltips; every list in the plant's CommandSet.ini names only buttons each look defines. Hotkey changed to
   V. Preview unchanged (pixel-equal). Not installed yet.
+- 2026-12-08 own picture (Codex's drawing C, the user's pick): `dist\!!ChaosHeavyWeaponsPlant.gib` 1,284,457 bytes,
+  sha256 `371CC827...4FCB5EDE23`, now with `Art\Textures\PRIVHWP_Plant.tga` (49,170 bytes). Cameo Names rebuilt
+  (Modern 71,599,636 `282558D3...C765A7D2`, Classic 71,599,636 `3147F8C8...A16FF19D`, Tactical 71,607,948
+  `AC1CDB28...033B43EA1`): the dozer button, the build-queue picture and the portrait show the new picture, named
+  (checked by cutting them out of the built Classic archive). Tooltip Marks unchanged (810,233 bytes); the tip font
+  differs only in its build date. 847 tests OK. Preview `previews/heavy-weapons-plant.png` redone. Not installed yet.

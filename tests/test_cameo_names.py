@@ -2982,6 +2982,19 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(self.plain.command_button_ini(),
                          bigfile.read_file(os.path.join(CHAOS_DIR, "!Shw_ini.gib"), "Data\\INI\\CommandButton.ini"))
 
+    def test_plant_picture_from_overlay_texture(self):
+        # the plant ships its own picture sheet (Art\Textures\PRIVHWP_Plant.tga, 2026-12-08): Cameo Names cuts the
+        # plant's button and portrait from it, as the game does
+        for pic in ("privhwp_plant", "privhwp_plant_l"):
+            md = dict(cn._fields(self.chaos.ini["MappedImage"][pic]["lines"]))
+            self.assertEqual(md["Texture"], "PRIVHWP_Plant.tga")
+            got = self.chaos.picture(md)
+            self.assertEqual((got.mode, got.size), ("RGB", cn.CELL), pic)
+            self.assertEqual(got.tobytes(), self.hwp.plant_picture().tobytes(), pic)
+        self.assertEqual(self.by_button["PRIV_Command_ConstructHeavyWeaponsPlant"].md["Texture"], "PRIVHWP_Plant.tga")
+        with self.assertRaises(KeyError):
+            self.plain.picture({"Texture": "PRIVHWP_Plant.tga"})
+
     def test_plain_reader_has_no_overlay(self):
         self.assertEqual((self.plain.overlay_strings, self.plain.overlay_files), ({}, {}))
         self.assertNotIn("object:privheavyweaponsplant", self.plain.strings)

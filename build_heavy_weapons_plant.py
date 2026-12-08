@@ -4,7 +4,8 @@ $2000, 30 s, needs the Industrial Plant, one per player) that builds V4 Launcher
 usage: python -I build_heavy_weapons_plant.py [--chaos <Chaos v49 folder>] [--game <Zero Hour folder>] [--out <file>]
 The add-on carries copies of Chaos's CommandSet.ini (one line added to Kwai's dozer list, the plant's 2 lists at the
 end) and CommandButton.ini (the plant's 2 buttons at the end), because the game's exe reads only those single files,
-plus two new INI files (the plant, its pictures). Cameo Names ships its own CommandButton.ini, which wins and carries
+plus two new INI files (the plant, its pictures) and the plant's picture sheet (Art\\Textures\\PRIVHWP_Plant.tga, from
+tools\\pictures\\heavy_weapons_plant.png). Cameo Names ships its own CommandButton.ini, which wins and carries
 the same 2 buttons; its text lives in Cameo Names' and Tooltip Marks' Generals.str: rebuild and reinstall those with
 it, always together (an older Cameo Names lacks the 2 buttons, and a list naming a missing button stops the game).
 While the plant is on, every button list is frozen at Chaos v49. Chaos's archives are only read, never written. Rebuild after
@@ -80,7 +81,8 @@ def main():
     for path, data in build(args.chaos, args.game, args.out).items():
         source = {hwp.COMMAND_SET_INI: "Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's 2 lists",
                   hwp.COMMAND_BUTTON_INI: "Chaos's CommandButton.ini + the plant's 2 buttons",
-                  hwp.PLANT_INI: "from Chaos's " + hwp.WAR_FACTORY_INI}.get(path, "new")
+                  hwp.PLANT_INI: "from Chaos's " + hwp.WAR_FACTORY_INI,
+                  hwp.TEXTURE_PATH: "the plant's picture, from tools\\pictures\\heavy_weapons_plant.png"}.get(path, "new")
         print(f"  {path} ({len(data)} bytes, {source})")
     print(f"Wrote {args.out}")
     return 0
