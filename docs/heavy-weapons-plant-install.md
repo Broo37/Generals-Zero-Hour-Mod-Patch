@@ -141,3 +141,8 @@ Skirmish as Kwai, fresh game, Cameo Names Classic on:
   `AC1CDB28...033B43EA1`): the dozer button, the build-queue picture and the portrait show the new picture, named
   (checked by cutting them out of the built Classic archive). Tooltip Marks unchanged (810,233 bytes); the tip font
   differs only in its build date. 847 tests OK. Preview `previews/heavy-weapons-plant.png` redone. Not installed yet.
+- 2026-12-08 INSTALLED (user: "install bro"), after the merge into main (903 tests OK there): the plant into
+  `Addons\Chaos Heavy Weapons Plant\1\`, the 3 rebuilt Cameo Names looks and Tooltip Marks over the old ones (the old
+  ones and GenLauncherCfg.yaml backed up in `dist\backup\2026-12-08-heavy-weapons-plant\`); GenLauncherCfg.yaml got the
+  "Chaos Heavy Weapons Plant" entry (a copy of Chaos Cameo Names', off until the user turns it on). Every installed
+  file matches its build by sha256. In-game checks 1-8 pending.
