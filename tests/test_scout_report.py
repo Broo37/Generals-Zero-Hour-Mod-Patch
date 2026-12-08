@@ -971,19 +971,20 @@ class ArtilleryCollection(unittest.TestCase):
         self.assertEqual(bsr.picture_name(bsr.artillery_title(5)), "China 05 Artillery scout map.png")
         self.assertEqual([bsr.artillery_number(n) for n in ("China 05 Artillery", "China 01 Chaos Artility General - "
                           "Fully Unlocked", "China05 Chaos Tank", "GC_ChemGeneral")], [5, 1, None, None])
-        self.assertEqual(bsr.pick([], ["artillery"]), ([], [], None))
-        self.assertEqual(bsr.pick([]), (list(bsr.DEFAULT_MISSIONS), None, None))
+        self.assertEqual(bsr.pick([], ["artillery"]), ([], [], None, []))
+        self.assertEqual(bsr.pick([]), (list(bsr.DEFAULT_MISSIONS), None, None, None))
         self.assertEqual(bsr.pick(["China 12 Artillery", "China08 Chaos Tank", "GC_ChemGeneral"]),
-                         (["China08 Chaos Tank"], ["GC_ChemGeneral"], [12]))
+                         (["China08 Chaos Tank"], ["GC_ChemGeneral"], [12], []))
 
     def test_a_maps_folder_without_the_artillery_pack(self):
         import build_scout_report as bsr
         with tempfile.TemporaryDirectory() as maps, tempfile.TemporaryDirectory() as tmp:
-            china, gc, art, note = bsr.plan(maps, [], None)          # the plain build: skip it, say so
-            self.assertEqual((china, gc, art), (list(bsr.DEFAULT_MISSIONS), None, []))
+            china, gc, art, slth, note = bsr.plan(maps, [], None)          # the plain build: skip it, say so
+            self.assertEqual((china, gc, art, slth), (list(bsr.DEFAULT_MISSIONS), None, [], []))
             self.assertIn("China Chaos Artillery skipped", note)
-            self.assertEqual(bsr.plan(maps, [], ["artillery"]), ([], [], None, ""))      # asked for: no skipping
-            self.assertEqual(bsr.plan(maps, ["China 03 Artillery"], None), ([], [], [3], ""))
+            self.assertIn("GLA Chaos Stealth skipped", note)
+            self.assertEqual(bsr.plan(maps, [], ["artillery"]), ([], [], None, [], ""))      # asked for: no skipping
+            self.assertEqual(bsr.plan(maps, ["China 03 Artillery"], None), ([], [], [3], [], ""))
             # a main map without its version map: the version is reported missing
             main, soft = bsr.artillery_maps(1)[:2]
             os.makedirs(os.path.join(maps, main))
@@ -1023,8 +1024,8 @@ class ArtilleryCollection(unittest.TestCase):
         import build_scout_report as bsr
         with tempfile.TemporaryDirectory() as maps, tempfile.TemporaryDirectory() as out:
             shutil.copytree(os.path.dirname(CHINA06), os.path.join(maps, "China06 Chaos Tank"))
-            china, gc, art, note = bsr.plan(maps, ["China06 Chaos Tank"], None)
-            entries = bsr.build(maps, china, out, CHAOS_DIR, GAME_DIR, challenges=gc, artillery=art)
+            china, gc, art, slth, note = bsr.plan(maps, ["China06 Chaos Tank"], None)
+            entries = bsr.build(maps, china, out, CHAOS_DIR, GAME_DIR, challenges=gc, artillery=art, stealth=slth)
             self.assertEqual([e["note"] for e in entries], ["China06 - Scout Report"])
             self.assertFalse(os.path.exists(os.path.join(out, bsr.ARTILLERY_SET[0])))
 
@@ -1180,6 +1181,82 @@ class ArtilleryCollection(unittest.TestCase):
                         + [thing("Spec_ChinaBarracks", 800, 800, side="Me"),
                            thing("Spec_ChinaPowerPlant", 820, 800, side="Me")])
         self.assertEqual(sr.start_point(m)[:2], (810.0, 800.0))
+
+
+class StealthCollection(unittest.TestCase):
+    def test_titles_numbers_folders_and_the_command_line(self):
+        import build_scout_report as bsr
+        self.assertEqual(bsr.stealth_title(6), "GLA06 Stealth")
+        self.assertEqual(bsr.note_name(bsr.stealth_title(6)), "GLA06 Stealth - Scout Report")
+        self.assertEqual(bsr.picture_name(bsr.stealth_title(6)), "GLA06 Stealth scout map.png")
+        self.assertEqual(bsr.stealth_folder(12), "GLA12 Chaos Stealth Ver2")
+        self.assertEqual([bsr.stealth_number(n) for n in ("GLA06 Stealth", "GLA12 Chaos Stealth Ver2", "MD_GLA06",
+                                                          "China 05 Artillery", "China05 Chaos Tank")],
+                         [6, 12, None, None, None])
+        self.assertEqual(bsr.pick([], ["stealth"]), ([], [], [], None))
+        self.assertEqual(bsr.pick(["GLA03 Stealth", "China 12 Artillery", "China08 Chaos Tank"]),
+                         (["China08 Chaos Tank"], [], [12], [3]))
+        self.assertEqual(bsr.STEALTH_SET[0], "GLA Chaos Stealth")
+        self.assertEqual(bsr.STEALTH_SET[1], "GLA Chaos Stealth - Scout Reports")
+        # every picture shares one folder: no Stealth title may clash with another collection's
+        titles = ([bsr.short(m) for m in bsr.DEFAULT_MISSIONS] + [t for _f, t, _w in bsr.CHALLENGE]
+                  + [bsr.artillery_title(a[0]) for a in bsr.ARTILLERY])
+        self.assertFalse({bsr.stealth_title(n) for n in bsr.STEALTH} & set(titles))
+
+    def test_a_maps_folder_without_the_stealth_pack(self):
+        import build_scout_report as bsr
+        with tempfile.TemporaryDirectory() as maps, tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(bsr.plan(maps, [], ["stealth"]), ([], [], [], None, ""))      # asked for: no skipping
+            self.assertEqual(bsr.plan(maps, ["GLA02 Stealth"], None), ([], [], [], [2], ""))
+            self.assertEqual(bsr.missing_maps(maps, stealth=[2]),
+                             [os.path.join(maps, "GLA02 Chaos Stealth Ver2", "GLA02 Chaos Stealth Ver2.map")])
+            out = os.path.join(tmp, "out")
+            with self.assertRaises(FileNotFoundError):
+                bsr.build(maps, [], out, CHAOS_DIR, GAME_DIR, challenges=[], stealth=None)
+            self.assertFalse(os.path.exists(out))
+
+    def test_every_note_links_the_one_campaign_page(self):
+        import build_scout_report as bsr
+        url = ("https://www.moddb.com/mods/cc-shockwave/addons/"
+               "shockwave-chaos-stealth-commander-gla-originalzh-campaigns-ver2-harder-and-bet")
+        self.assertEqual(bsr.stealth_page(), url)
+        self.assertIn(f"]({url}) on ModDB, udr's upload (one download for the whole GLA Chaos Stealth campaign)",
+                      bsr.stealth_download())
+
+    def test_your_answers_name_the_players_side_by_faction(self):
+        import build_scout_report as bsr
+        self.assertEqual(bsr.general_name("FactionGLAStealthGeneral"), "Stealth General")
+        self.assertEqual(bsr.general_name("FactionGLA"), "plain GLA (no general)")
+        self.assertEqual(bsr.general_name("FactionChinaSpecialWeaponsGeneral"), "Artillery General")
+        self.assertEqual(bsr.general_name("FactionChinaTankGeneral"), "Tank General")
+
+    def test_plain_gla_checks_about_the_stealth_player_count_only_the_plain_ones(self):
+        from tools import scout_hard as sh
+        m = ArtMission(things=[thing("GLACommandCenter", 100, 100, side="Me")])
+        m.player = Side("Me", "FactionGLAStealthGeneral", True, [], ["GLA"])
+        names = sh.Names(None)
+        text = lambda *c: sh.condition_text(act(*c), m, names)
+        self.assertEqual(text("PLAYER_HAS_OBJECT_COMPARISON", "Me", 0, 1, "GLACommandCenter"),
+                         "you have fewer than 1 GLACommandCenter, the plain GLA kind: only the 1 the map gives you "
+                         "counts, not the ones your Stealth General builds")
+        self.assertEqual(text("BUILT_BY_PLAYER", "GLAPalace", "Me"),
+                         "you built GLAPalace, the plain GLA kind: your Stealth General never builds it, so this "
+                         "never counts yours")
+        # about an enemy side, or the player's own kind: no note
+        self.assertEqual(text("PLAYER_HAS_OBJECT_COMPARISON", "GLA", 0, 1, "GLAPalace"), "GLA has fewer than 1 GLAPalace")
+        self.assertEqual(text("BUILT_BY_PLAYER", "Slth_GLAPalace", "Me"), "you built Slth_GLAPalace")
+        # plain GLA (GLA01) builds the plain kinds itself
+        m.player = Side("Me", "FactionGLA", True, [], ["GLA"])
+        self.assertEqual(text("BUILT_BY_PLAYER", "GLAPalace", "Me"), "you built GLAPalace")
+
+    @unittest.skipUnless(os.path.exists(os.path.join(CHAOS_DIR, "!Shw_ini.gib")), "needs Chaos v49")
+    def test_a_plain_kind_the_stealth_general_builds_gets_no_note(self):
+        from tools import scout_hard as sh
+        m = ArtMission()
+        m.player = Side("Me", "FactionGLAStealthGeneral", True, [], ["GLA"])
+        text = sh.condition_text(act("BUILT_BY_PLAYER", "GLAPowerPlant", "Me"), m, sh.Names(_art_catalog()))
+        self.assertTrue(text.startswith("you built Power Plant (GLAPowerPlant)"), text)
+        self.assertNotIn("plain GLA", text)
 
 
 HAVE_ARTILLERY = os.path.exists(os.path.join(CHAOS_DIR, "!Shw_ini.gib")) and os.path.exists(

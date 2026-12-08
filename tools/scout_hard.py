@@ -124,6 +124,46 @@ def when_text(flags):
 
 # ---------------------------------------------------------------- one condition in plain words
 
+# a general's own kinds carry a prefix (Spec_, Tank_, Slth_); a check naming the plain kind ("GLACommandCenter") counts
+# only the plain kind and its reskins (ThingTemplate::isEquivalentTo), and Chaos's Slth_ kinds are whole objects of
+# their own, not reskins (checked 2026-12-08)
+PLAIN_BASE = {"FactionGLAStealthGeneral": ("FactionGLA", "gla", "GLA", "Stealth General")}
+
+
+def _player_buildable(mission, names):
+    """{template lower} of what the player's faction can build in Chaos, cached on the mission; empty without Chaos."""
+    got = getattr(mission, "_player_buildable", None)
+    if got is None:
+        got = set()
+        if names.chaos:
+            got = {t.lower() for t in sr._buildable(names.chaos, mission.player.faction)}
+        try:
+            mission._player_buildable = got
+        except AttributeError:
+            pass
+    return got
+
+
+def plain_kind_note(tpl, side, mission, names):
+    """What a check naming tpl means for the player: China generals keep the old words (any plain China kind,
+    whoever the check is about); a Stealth General check about the player naming a plain GLA kind the general
+    cannot build counts only the plain ones the map places for the player."""
+    faction = mission.player.faction
+    if faction.startswith("FactionChina"):
+        if faction != "FactionChina" and tpl.lower().startswith("china"):
+            return ", the plain China kind, most likely never yours"
+        return ""
+    base = PLAIN_BASE.get(faction)
+    if not base or side != mission.player.name or not tpl.lower().startswith(base[1]):
+        return ""
+    if tpl.lower() in _player_buildable(mission, names):
+        return ""
+    placed = sum(1 for t in mission.things if t.side == mission.player.name and t.template.lower() == tpl.lower())
+    if placed:
+        return (f", the plain {base[2]} kind: only the {placed} the map gives you count{'s' if placed == 1 else ''}, "
+                f"not the ones your {base[3]} builds")
+    return f", the plain {base[2]} kind: your {base[3]} never builds it, so this never counts yours"
+
 def condition_text(c, mission, names):
     """One script condition in plain words ("you built a Nuclear Missile Launcher"); unknown ones by their name."""
     p = [x.str_value for x in c.params]
@@ -136,13 +176,11 @@ def condition_text(c, mission, names):
     def has(side):
         return "you have" if side == human else f"{side} has"
 
-    def obj(tpl):
+    def obj(tpl, side=None):
         name = names.obj(tpl)
         if name != tpl:
             name += f" ({tpl})"
-        if mission.player.faction != "FactionChina" and tpl.lower().startswith("china"):
-            name += ", the plain China kind, most likely never yours"
-        return name
+        return name + plain_kind_note(tpl, side, mission, names)
 
     n = c.name
     if n == "CONDITION_TRUE":
@@ -150,9 +188,9 @@ def condition_text(c, mission, names):
     if n == "CONDITION_FALSE":
         return "never"
     if n == "BUILT_BY_PLAYER" and len(p) >= 2:
-        return f"{who(p[1])} built {obj(p[0])}"
+        return f"{who(p[1])} built {obj(p[0], p[1])}"
     if n == "PLAYER_HAS_OBJECT_COMPARISON" and len(p) >= 4:
-        return f"{has(p[0])} {CMP.get(v[1], '?')} {v[2]:g} {obj(p[3])}"
+        return f"{has(p[0])} {CMP.get(v[1], '?')} {v[2]:g} {obj(p[3], p[0])}"
     if n == "TIMER_EXPIRED" and p:
         return f"the timer “{p[0]}” runs out"
     if n == "COUNTER" and len(p) >= 3:
