@@ -271,7 +271,7 @@
   // a small picture before each label so it is found without reading (generals and sides get badges: see badge())
   var EMOJI = { "HP": "❤️", "HP each": "❤️", "Speed": "💨", "Power": "⚡", "Build time": "⏱️", "Range": "📏",
                 "Damage": "💥", "Per second": "⏩", "Sight": "👁️", "Reveals": "🗺️", "Detects stealth": "🕵️",
-                "Shown to all": "📢", "Min range": "↔️", "Splash": "💣", "Type": "🧪", "Cost": "💰",
+                "Shown to all": "📢", "Min range": "↔️", "Splash": "💣", "Outer splash": "💣", "Type": "🧪", "Cost": "💰",
                 "Crusher level": "🚜", "Crushable level": "🥫" };
   var SIDES = ["USA", "China", "GLA"];
   var me = document.getElementById("me"), find = document.getElementById("find"), clear = document.getElementById("clear");
@@ -774,7 +774,10 @@
         var list = [["Range", rangeText(x[2]), x[2] === -1], ["Damage", x[4]], ["Per second", x[5]],
                     ["Type", x[6], true]];
         if (x[3]) { list.push(["Min range", String(x[3])]); }
-        if (x[7]) { list.push(["Splash", String(x[7])]); }
+        if (Array.isArray(x[7])) {                // [radius, outer radius, outer damage]: the SecondaryDamageRadius ring
+          if (x[7][0]) { list.push(["Splash", String(x[7][0])]); }
+          list.push(["Outer splash", x[7][1] + ": " + x[7][2] + " dmg"]);
+        } else if (x[7]) { list.push(["Splash", String(x[7])]); }
         cellsOf(wp, list);
       });
     }
@@ -912,8 +915,9 @@
     ["🕵️", "Detects stealth", "DetectionRange",
      "Stealthed enemies within it are revealed to you. It is the detector's own DetectionRange, or the unit's "
      + "sight when the detector gives none. \"Later\" means an upgrade turns the detector on."],
-    ["💣", "Splash", "PrimaryDamageRadius",
-     "A hit also damages everything within this radius of where it lands."],
+    ["💣", "Splash", "PrimaryDamageRadius, SecondaryDamageRadius",
+     "A hit also damages the targets it can affect within this radius of where it lands, at full damage. Some "
+     + "weapons have a wider outer ring: targets there take its smaller outer damage (SecondaryDamage)."],
     ["💚", "Auras", "AutoHealBehavior, PropagandaTowerBehavior, PointDefenseLaserUpdate",
      "A heal aura heals the friendly units of the kinds it names (infantry, vehicles...) within its radius. "
      + "Propaganda gives friendly units within it (not buildings) the Enthusiastic weapon bonus and heals them a "

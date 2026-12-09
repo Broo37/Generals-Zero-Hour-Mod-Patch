@@ -399,6 +399,20 @@ class BadDataTests(unittest.TestCase):
             uw.ranges(self.chaos, "Foggy")
 
 
+class OuterSplashTests(unittest.TestCase):
+    """Review fix 6: a SecondaryDamageRadius wider than the primary one is an outer ring that deals SecondaryDamage
+    (Weapon.cpp dealDamageInternal)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake(RANGE_INI, RANGE_STRINGS)
+
+    def test_outer_splash(self):
+        rows = uw.weapons(self.chaos, "Bomber")
+        self.assertEqual(rows[0][7], [10, 25, "50"])
+        self.assertEqual(rows[1][7], 20)                 # a secondary ring no wider than the primary adds nothing
+
+
 class MobCardTests(unittest.TestCase):
     """A mob holder's card: sight, reveal and body are its members' (the holder is never hit nor run over)."""
 
@@ -638,12 +652,27 @@ class SheetTests(unittest.TestCase):
                          [500, 100, 150, 20, "Explosive", "Ground + Air"])
         self.assertEqual((tom["Secondary range"], tom["Tertiary damage"], tom["Tertiary per second"]), (None, 5.5, None))
         self.assertEqual((tom["Armor Explosive %"], tom["Armor Guns %"]), (50, 100))
-        self.assertEqual(tom["Other weapons"], "Turret Primary: Air, range 370, damage 13, 75/s, Gattling; "
+        self.assertEqual((tom["Primary splash"], tom["Primary outer splash"]), (10, None))
+        self.assertEqual(tom["Other weapons"], "Turret Primary: Air, range 370, damage 13, 75/s, Gattling, splash 1; "
                                                "Trooper ×3 Secondary: range 300, Status, on order only")
         fence = dict(zip(head, rows[2]))
         self.assertEqual((fence["Build button"], fence["HP"], fence["Speed"], fence["Build time (s)"], fence["Sight"]),
                          ("Wall", 50, None, 7.5, 0))      # sight 0 (engine default), sorts as a number
         self.assertIsNone(fence["Other weapons"])
+
+
+class OuterSplashSheetTests(unittest.TestCase):
+    """Review fix 6 in the sheet: splash and the outer ring per slot."""
+
+    def test_outer_splash_columns(self):
+        data = _sheet_data()
+        data["cards"][0]["wiki"]["w"][0][7] = [10, 25, "50"]
+        data["cards"][0]["wiki"]["w"][2][7] = [0, 30, "5.5"]
+        head, rows = uw.sheet_rows(data)
+        tom = dict(zip(head, rows[0]))
+        self.assertEqual((tom["Primary splash"], tom["Primary outer splash"]), (10, "25: 50 dmg"))
+        self.assertIn("Turret Primary: Air, range 370, damage 13, 75/s, Gattling, outer splash 30: 5.5 dmg;",
+                      tom["Other weapons"])
 
 
 class RandomRiderSheetTests(unittest.TestCase):
@@ -659,7 +688,7 @@ class RandomRiderSheetTests(unittest.TestCase):
                                                           "ground/air")],
                          [120, None, None, None, "Molotov", "Ground"])
         self.assertEqual(fence["Other weapons"], "Random pick 1 of 2 Primary: Ground, range 120, damage 25, 31/s, "
-                                                 "Molotov; Random pick 2 of 2 Primary: Ground, range 120, damage 4, "
+                                                 "Molotov, splash 5; Random pick 2 of 2 Primary: Ground, range 120, damage 4, "
                                                  "60/s, Molotov")
 
 
@@ -692,6 +721,10 @@ class PageTemplateTests(unittest.TestCase):
 
     def test_turret_and_crew_rows_are_named(self):  # row[9]: who fires it
         self.assertIn('x[9] ? x[9] + " · " + x[0]', self.html)
+
+    def test_outer_splash_words(self):                # review fix 6: row[7] = [radius, outer radius, outer damage]
+        self.assertIn("SecondaryDamageRadius", self.html)
+        self.assertIn('"Outer splash", x[7][1] + ": " + x[7][2] + " dmg"', self.html)
 
     def test_reveal_is_no_firing_limit(self):         # review fix 4: a spot on the ground can be fired at anyway
         self.assertNotIn("only fires as far as it reveals", self.html)
@@ -795,6 +828,9 @@ class ChaosAuditTests(unittest.TestCase):
         rows = uw.weapons(self.chaos, "Slth_GLAInfantryFundamentalist")
         self.assertEqual([(r[4], r[7], r[10]) for r in rows], [("25", 5, [1, 3]), ("4", 0, [2, 3]), ("8.8", 0, [3, 3])])
 
+    def test_tomahawk_outer_splash(self):           # review fix 6: TomaveeMissileWeapon 10 / 25 (50 damage)
+        self.assertEqual(uw.weapons(self.chaos, "AmericaVehicleTomahawk")[0][7], [10, 25, "50"])
+
     def test_tomahawk_waits_for_orders(self):   # review fix 2: AutoAcquireEnemiesWhenIdle = No NotWhileAttacking
         self.assertEqual(uw.idle_attack(self.chaos, "AmericaVehicleTomahawk"), {"idle": False, "stealthed": False})
         notes = uw.card_wiki(self.chaos, "AmericaVehicleTomahawk", {}, [], 0, 2.2, 3)["n"]
@@ -839,6 +875,7 @@ class ChaosBuildTests(unittest.TestCase):
         tom = [dict(zip(head, r)) for r in rows[1:] if r[0] == "Hummahawk"]   # Chaos names the Tomahawk so
         self.assertTrue(tom)
         self.assertEqual((tom[0]["Sight"], tom[0]["Reveals"], tom[0]["Primary range"]), (180, 200, 500))
+        self.assertEqual((tom[0]["Primary splash"], tom[0]["Primary outer splash"]), (10, "25: 50 dmg"))
 
 
 if __name__ == "__main__":

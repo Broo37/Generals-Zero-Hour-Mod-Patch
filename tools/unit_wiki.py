@@ -296,7 +296,10 @@ def type_label(kind, harm):
 
 
 def _weapon_row(chaos, slot, weapon, ordered):
-    """[slot, tag, range, min, damage, per second, type, splash, on order] of one weapon."""
+    """[slot, tag, range, min, damage, per second, type, splash, on order] of one weapon. Splash: its
+    PrimaryDamageRadius, or [that, SecondaryDamageRadius, SecondaryDamage as text] when the secondary radius is wider:
+    the outer ring (Weapon.cpp dealDamageInternal searches the larger radius; a victim outside the primary one takes
+    the secondary damage)."""
     air, ground = cn.hits(chaos, weapon)
     harm = air or ground
     reach = _wnum(chaos, weapon, "AttackRange")
@@ -305,7 +308,10 @@ def _weapon_row(chaos, slot, weapon, ordered):
     elif reach is not None:
         reach = _round(reach)
     low = _round(_wnum(chaos, weapon, "MinimumAttackRange") or 0.0)
-    splash = _round(_wnum(chaos, weapon, "PrimaryDamageRadius") or 0.0)
+    inner, outer = (_wnum(chaos, weapon, k) or 0.0 for k in ("PrimaryDamageRadius", "SecondaryDamageRadius"))
+    splash = _round(inner)
+    if outer > inner:       # Weapon.cpp: hits within the wider radius, SecondaryDamage outside the primary one
+        splash = [splash, _round(outer), cn._shot(_wnum(chaos, weapon, "SecondaryDamage") or 0.0)]
     info = cn.weapon_info(chaos, weapon, True) if harm and reach != -1 else None
     shot, per_second = (info.shot, info.per_second or "") if info and info.kind == "attack" else ("", "")
     tag = "Ground + Air" if air and ground else "Air" if air else "Ground" if ground else ""
@@ -705,7 +711,15 @@ def examples(cards, n=3):
 # ---------------------------------------------------------------- the Excel sheet
 
 SHEET_SLOTS = ("Primary", "Secondary", "Tertiary")
-SHEET_WEAPON = ("range", "min range", "damage", "per second", "type", "ground/air")
+SHEET_WEAPON = ("range", "min range", "damage", "per second", "type", "ground/air", "splash", "outer splash")
+
+
+def _splash(r):
+    """(splash radius or None, outer ring text "25: 50 dmg" or None) of a weapons row (_weapon_row's splash)."""
+    s = r[7]
+    if isinstance(s, list):
+        return s[0] or None, f"{s[1]}: {s[2]} dmg"
+    return s or None, None
 
 
 def _number_or_text(text):
@@ -739,6 +753,11 @@ def _other_text(rows):
         if r[5]:
             bits.append(f"{r[5]}/s")
         bits.append(r[6])
+        inner, outer = _splash(r)
+        if inner:
+            bits.append(f"splash {inner}")
+        if outer:
+            bits.append(f"outer splash {outer}")
         if r[8]:
             bits.append("on order only")
         who = f"Random pick {r[10][0]} of {r[10][1]}" if _picked(r) else r[9]
@@ -767,8 +786,8 @@ def sheet_rows(data):
                w["r"].get("d")]
         own = _own(w["w"])
         for slot in SHEET_SLOTS:               # a random rider's picks: only what they all share
-            cells = [[r[2], r[3] or None, _number_or_text(r[4]), _number_or_text(r[5]), r[6], r[1] or None]
-                     for r in own if r[0] == slot]
+            cells = [[r[2], r[3] or None, _number_or_text(r[4]), _number_or_text(r[5]), r[6], r[1] or None,
+                      *_splash(r)] for r in own if r[0] == slot]
             row += [x if all(c[i] == x for c in cells) else None for i, x in enumerate(cells[0])] if cells \
                 else [None] * len(SHEET_WEAPON)
         row.append(_other_text([r for r in w["w"] if r not in own or _picked(r)]))
@@ -782,7 +801,8 @@ def write_xlsx(data, path):
     """Write the Excel sheet of every card to path (openpyxl): a frozen header row and name column, filters on, one
     row per card: name, build button, side, generals, kind, cost, build time, power, HP, speed, sight, reveals,
     detects stealth (sight and reveals empty for a random build stub whose variations differ), then per weapon slot of
-    its own its range / min range / damage / per second / type / ground-air (-1 range = anywhere; a random rider's
+    its own its range / min range / damage / per second / type / ground-air / splash / outer splash ("25: 50 dmg",
+    the SecondaryDamageRadius ring) (-1 range = anywhere; a random rider's
     picks: what they share), its turret's and crew's weapons and each random pick as text ("Other weapons"), then one column per damage type with the armor percent. Returns the
     number of card rows."""
     import openpyxl
