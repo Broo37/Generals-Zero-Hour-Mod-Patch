@@ -903,8 +903,9 @@
      + "doesn't either while it is stealthed."],
     ["🗺️", "Reveals", "ShroudClearingRange",
      "How far it lifts the fog for you and your allies (a unit that gives none reveals as far as its sight). You "
-     + "can only target what you can see, so a unit that shoots farther than it reveals needs another unit, a radar "
-     + "scan or a spy to show the target."],
+     + "can only target an enemy unit you can see, so a unit that shoots farther than it reveals needs another unit, "
+     + "a radar scan or a spy to reveal it. A weapon that hits ground units can still be ordered to fire at a spot "
+     + "on the ground that far (force-attack), seen or not."],
     ["📢", "Shown to all", "ShroudRevealToAllRange",
      "A few things also lift the fog around themselves for every enemy, unless they are stealthed and not "
      + "detected."],
@@ -937,9 +938,11 @@
       help.appendChild(el("p", null, x[3].replace("GUARD", String(D.guard))));
     });
     help.appendChild(withE(el("h2", null, "Why “shoots farther than it sees” matters"), "🎯"));
-    help.appendChild(el("p", null, "A long-range unit alone only fires as far as it reveals, and on its own only "
-                                   + "picks targets out to its sight × " + D.guard + ". Park a scout, a radar or "
-                                   + "any unit with a big reveal ahead of it to use its full range."));
+    help.appendChild(el("p", null, "To hit an enemy unit beyond its own reveal, a long-range unit needs something "
+                                   + "else to reveal it (its ground weapons can still be ordered to fire at a spot "
+                                   + "on the ground). On its own it only picks targets out to its sight × " + D.guard
+                                   + ", if it attacks on its own at all. Park a scout, a radar or any unit with a "
+                                   + "big reveal ahead of it to use its full range."));
     unit.appendChild(help);
     EXAMPLES.forEach(function (x) {
       var list = (D.ranges || {})[x[0]] || [];

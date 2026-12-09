@@ -387,8 +387,8 @@ class RangeNotesTests(unittest.TestCase):
         rng = {"sight": 180, "reveal": 200}
         notes = uw.range_notes(rng, [["Primary", "Ground", 500, 0, "100", "50", "Explosive", 25, False]], 2.2)
         self.assertEqual(notes, [
-            "Shoots farther than it reveals (500 vs 200): past 200 it needs another unit or a scan to show the "
-            "target.",
+            "Shoots farther than it reveals (500 vs 200): to target an enemy unit past 200, another unit or a scan "
+            "must reveal it. You can still order it to fire at a spot on the ground out to 500.",
             "On its own it picks targets out to about 396 (sight 180 × 2.2); order it to attack farther ones."])
 
     def test_minimum_range_detector_and_shown_to_all(self):
@@ -404,6 +404,12 @@ class RangeNotesTests(unittest.TestCase):
         self.assertEqual(uw.range_notes({"sight": 360, "reveal": 360}, rows, 2.2),
                          ["Reveals farther than it shoots (360 vs 225): it can spot for longer-range units."])
 
+    def test_air_gun_fires_at_no_ground_spot(self):   # a spot on the ground is a Ground target (WeaponSet.cpp)
+        notes = uw.range_notes({"sight": 100, "reveal": 100}, [["Primary", "Air", 320, 0, "20", "40", "Gattling", 0,
+                                                                False]], 2.2)
+        self.assertEqual(notes[0], "Shoots farther than it reveals (320 vs 100): to target an enemy unit past 100, "
+                                   "another unit or a scan must reveal it.")
+
     def test_spotter(self):                            # reveals well past its guns
         notes = uw.range_notes({"sight": 300, "reveal": 400}, [["Primary", "Ground", 150, 0, "5", "", "Guns", 0,
                                                                 False]], 2.2)
@@ -412,7 +418,8 @@ class RangeNotesTests(unittest.TestCase):
     def test_no_reveal_at_all(self):
         notes = uw.range_notes({"sight": 0, "reveal": 0}, [["Primary", "Ground", 100, 0, "5", "", "Guns", 0, False]],
                                2.2)
-        self.assertEqual(notes[0], "Reveals nothing itself: it needs another unit or a scan to show its targets.")
+        self.assertEqual(notes[0], "Reveals nothing itself: to target an enemy unit, another unit or a scan must "
+                                   "reveal it. You can still order it to fire at a spot on the ground out to 100.")
         self.assertEqual(notes[1], "Never picks targets on its own (sight 0): order it to attack.")
 
     def test_crew_and_turret_guns_are_not_its_own(self):   # they pick targets with their own sight
@@ -656,6 +663,10 @@ class PageTemplateTests(unittest.TestCase):
 
     def test_turret_and_crew_rows_are_named(self):  # row[9]: who fires it
         self.assertIn('x[9] ? x[9] + " · " + x[0]', self.html)
+
+    def test_reveal_is_no_firing_limit(self):         # review fix 4: a spot on the ground can be fired at anyway
+        self.assertNotIn("only fires as far as it reveals", self.html)
+        self.assertIn("can still be ordered to fire at a spot", self.html)
 
     def test_idle_words(self):                       # review fix 2: units set not to attack on their own
         self.assertIn("AutoAcquireEnemiesWhenIdle", self.html)

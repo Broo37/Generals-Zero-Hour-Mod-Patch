@@ -448,11 +448,16 @@ def range_notes(rng, rows, factor, idle=True, hides=False):
     sight, reveal = rng.get("sight", 0), rng.get("reveal", 0)
     notes = []
     if reach:
+        # you can only click an enemy unit you see; a spot on the ground is a Ground target any time (CommandXlat.cpp
+        # canAnyForceAttack, WeaponSet.cpp: a position is WEAPON_ANTI_GROUND), so its ground guns fire that far
+        ground = longest([r for r in rows if "Ground" in _targets(r)])
+        spot = f" You can still order it to fire at a spot on the ground out to {ground}." if ground > reveal else ""
         if reveal <= 0:
-            notes.append("Reveals nothing itself: it needs another unit or a scan to show its targets.")
+            notes.append("Reveals nothing itself: to target an enemy unit, another unit or a scan must reveal it."
+                         + spot)
         elif reach > reveal:
-            notes.append(f"Shoots farther than it reveals ({reach} vs {reveal}): past {reveal} it needs another unit "
-                         f"or a scan to show the target.")
+            notes.append(f"Shoots farther than it reveals ({reach} vs {reveal}): to target an enemy unit past "
+                         f"{reveal}, another unit or a scan must reveal it." + spot)
         auto = _round(sight * factor)
         if idle is False:
             notes.append(WAITS)
