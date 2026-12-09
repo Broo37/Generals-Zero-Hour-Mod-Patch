@@ -165,6 +165,93 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(vm.stray_files(self.mod), [os.path.join("Data", "Scripts", "mine.scb")])
 
 
+class VanguardFixesTests(unittest.TestCase):
+    r"""Vanguard always mounts its community patch (500_900_CommunityPatch_CoreINI.big), which blanks the 44 retail
+    Data\INI\Object\*.ini and ships every object again in subfolders. A mod that supplies a non-empty file at one of
+    those blanked paths makes Vanguard load only the top level of Data\INI\Object (INI::loadFileDirectory)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = self.tmp.name
+        self.game = os.path.join(t, "game")
+        self.overlay = os.path.join(t, "GeneralsXPatch")
+        os.makedirs(self.game)
+        os.makedirs(self.overlay)
+        bigfile.write_big(os.path.join(self.game, "INIZH.big"), {
+            "Data\\INI\\AIData.ini": b"AIData base\r\nEnd\r\n",
+            "Data\\INI\\Object\\TankGeneral.ini": b"Object Tank_CC\r\nEnd\r\n",
+            "Data\\INI\\GameData.ini": b"GameData\r\n  SellPercentage = 50%\r\nEnd\r\n"})
+        bigfile.write_big(os.path.join(self.overlay, "500_900_CommunityPatch_CoreINI.big"), {
+            "Data\\INI\\Object\\TankGeneral.ini": b"",
+            "Data\\INI\\Object\\CivilianBuilding.ini": b"",
+            "Data\\INI\\Object\\Faction\\ChinaTank\\Tank_CC.ini": b"Object Tank_CC\r\nEnd\r\n",
+            "Data\\INI\\AIData.ini": b"AIData patch\r\nEnd\r\n",
+            "Data\\INI\\Weapon.ini": b"patch weapons",
+            "Data\\INI\\Default\\GameData.ini": b"GameData\r\nMapName = NoName.map\r\nEnd\r\n",
+            "Data\\INI\\GameData.ini": (b"GameData\r\n  SellPercentage = 50.0%\r\n  MaxCameraHeight = 310.0\r\n"
+                                       b"  UseTrees = YES\r\n  WeaponBonus = VETERAN DAMAGE 110.0%\r\n"
+                                       b"  WeaponBonus = ELITE DAMAGE 120.0%\r\nEnd\r\n")})
+        bigfile.write_big(os.path.join(self.overlay, "!GXUIHD.big"), {"Data\\INI\\MappedImages\\GX.ini": b"x"})
+        self.chaos = os.path.join(t, "!Shw_ini.gib")
+        bigfile.write_big(self.chaos, {
+            "Data\\INI\\Object\\TankGeneral.ini": b";blank",
+            "Data\\INI\\Object\\CivilianBuilding.ini": b"Object Civ\r\nEnd\r\n",
+            "Data\\INI\\Object\\China\\Tank\\CommandCenter.ini": b"Object Tank_CC\r\nEnd\r\n",
+            "Data\\INI\\Weapon.ini": b"chaos weapons",
+            "Data\\INI\\Default\\GameData.ini": b"GameData\r\n  MapName = NoName.map\r\nEnd\r\n",
+            "Data\\INI\\GameData.ini": (b"GameData\r\n  SellPercentage = 0%   ; Chaos: no refunds\r\n"
+                                       b"  MaxCameraHeight = 450.0\r\n  UseTrees = Yes\r\n"
+                                       b"  WeaponBonus = VETERAN DAMAGE 110%\r\n  WeaponBonus = ELITE DAMAGE 125%\r\nEnd\r\n")})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _fixes(self):
+        return vm.vanguard_fixes(self.game, self.overlay, [self.chaos])
+
+    def test_blanked_retail_object_files_stay_empty(self):
+        fixes = self._fixes()
+        self.assertEqual(fixes["Data\\INI\\Object\\TankGeneral.ini"], b"")  # Chaos's ';blank' stub: nothing to keep
+        self.assertEqual(fixes["Data\\INI\\Object\\CivilianBuilding.ini"], b"")
+        # Chaos's real content keeps loading, from a new path that sorts right after the old one
+        self.assertEqual(fixes["Data\\INI\\Object\\CivilianBuilding_ChaosForVanguard.ini"], b"Object Civ\r\nEnd\r\n")
+        self.assertNotIn("Data\\INI\\Object\\TankGeneral_ChaosForVanguard.ini", fixes)
+        self.assertNotIn("Data\\INI\\Object\\China\\Tank\\CommandCenter.ini", fixes)  # Chaos's subfolders load as they are
+
+    def test_patch_files_chaos_lacks_are_emptied_or_restored(self):
+        fixes = self._fixes()
+        self.assertEqual(fixes["Data\\INI\\Object\\Faction\\ChinaTank\\Tank_CC.ini"], b"")  # would define Tank_CC twice
+        self.assertEqual(fixes["Data\\INI\\AIData.ini"], b"AIData base\r\nEnd\r\n")  # the base game's, as in GenLauncher
+        self.assertNotIn("Data\\INI\\Weapon.ini", fixes)  # Chaos's own copy already wins
+        self.assertNotIn("Data\\INI\\MappedImages\\GX.ini", fixes)  # Vanguard's own UI archives are left alone
+
+    def test_gamedata_values_vanguard_read_before_the_mod_are_set_again(self):
+        text = self._fixes()[vm.GAMEDATA_FIX].decode("latin-1")
+        self.assertIn("GameData\r\n", text)
+        self.assertIn("SellPercentage = 0%", text)
+        self.assertIn("WeaponBonus = VETERAN DAMAGE 110%", text)  # every WeaponBonus line, so the set is Chaos's
+        self.assertIn("WeaponBonus = ELITE DAMAGE 125%", text)
+        self.assertNotIn("MaxCameraHeight", text)  # Vanguard's camera setting (SagePatch.ini)
+        self.assertNotIn("UseTrees", text)  # same value, only spelled differently
+        self.assertNotIn("MapName", text)
+        self.assertTrue(text.rstrip().endswith("End"))
+
+    def test_new_name_that_would_change_the_load_order_is_refused(self):
+        bigfile.write_big(self.chaos, {"Data\\INI\\Object\\CivilianBuilding.ini": b"Object Civ\r\nEnd\r\n",
+                                       "Data\\INI\\Object\\CivilianBuilding2.ini": b"Object Civ2\r\nEnd\r\n"})
+        with self.assertRaises(vm.VanguardMismatch):
+            self._fixes()
+
+    def test_no_object_file_left_that_trips_the_rule(self):
+        fixes = self._fixes()
+        mod = os.path.join(self.tmp.name, "Mods", "Shockwave Chaos")
+        vm.build(mod, [self.chaos], {}, fixes, log=lambda *_: None)
+        self.assertEqual(sorted(os.listdir(mod)), sorted([vm.MANIFEST, "V001_!Shw_ini.big", "V002_VanguardFixes.big"]))
+        self.assertEqual(vm.top_level_only_triggers(vm.mod_archives(mod), self.overlay), [])
+        self.assertEqual(vm.top_level_only_triggers([self.chaos], self.overlay),
+                         ["Data\\INI\\Object\\CivilianBuilding.ini", "Data\\INI\\Object\\TankGeneral.ini"])
+
+
 @unittest.skipUnless(HAVE_CHAOS, "Chaos not installed")
 class RealChaosTests(unittest.TestCase):
     def test_real_layout(self):
@@ -176,6 +263,15 @@ class RealChaosTests(unittest.TestCase):
         self.assertIn(os.path.join("Data", "Movies", "Shw_Intro.bik"), loose)
         # the game folder already has Chaos's copies of the vanilla movies
         self.assertNotIn(os.path.join("Data", "English", "Movies", "EA_LOGO.BIK"), loose)
+
+    @unittest.skipUnless(os.path.isdir(vm.OVERLAY_DIR), "Generals Vanguard not installed")
+    def test_real_vanguard_fixes(self):
+        paths = vm.chaos_archives(GAME_DIR, ["Chaos Private Tweaks"])
+        self.assertTrue(vm.top_level_only_triggers(paths, vm.OVERLAY_DIR))  # what made Chaos's units vanish
+        fixes = vm.vanguard_fixes(GAME_DIR, vm.OVERLAY_DIR, paths)
+        self.assertEqual(fixes["Data\\INI\\Object\\TankGeneral.ini"], b"")
+        self.assertIn("Data\\INI\\Object\\WeaponObjects_ChaosForVanguard.ini", fixes)
+        self.assertIn(b"SellPercentage", fixes[vm.GAMEDATA_FIX])
 
 
 if __name__ == "__main__":

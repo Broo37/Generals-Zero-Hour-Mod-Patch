@@ -15,6 +15,13 @@ How Vanguard reads a mod folder (verified in its source, GeneralsVanguard 083c67
   (its movies; Vanguard opens movies through TheFileSystem, so an archive works) go into one last archive, and
   the ones the game folder already holds identically are left out. Loose files in the game folder that a mod
   archive also holds (Data\\Scripts\\*.scb + Scripts.ini on this PC) have to be moved out by hand.
+- Vanguard always mounts its community patch (GeneralsXPatch\\500_900_CommunityPatch_CoreINI.big). It blanks the 44
+  retail Data\\INI\\Object\\*.ini (0 bytes) and ships every object again in its own subfolders. When a -mod archive
+  supplies a non-empty file at one of those blanked paths, INI::loadFileDirectory loads only the TOP LEVEL of
+  Data\\INI\\Object (meant for retail-layout mods). Chaos supplies all 44 (mostly ';blank' stubs) and keeps 747 object
+  files in subfolders, so its units vanished. vanguard_fixes() writes one last archive that empties those 44 (real
+  content moves to a new name), empties or restores (the base game's copy) every patch file Chaos does not have, and
+  sets again the GameData values Vanguard read before it mounted the mod (GameEngine::init loads GameData first).
 - The launcher refuses .big files in subfolders and archives ending in .BIG, and treats names starting with
   '!', '340_' or '500_' as patch archives: our names start with 'V' + a number.
 """
@@ -32,6 +39,15 @@ YAML = os.path.join(GAME_DIR, ".GenLauncherFolder", "GenLauncherCfg.yaml")
 MOD_NAME = "Shockwave Chaos"
 PREFIX = re.compile(r"^V\d{3}_", re.IGNORECASE)  # names this builder writes; only these are ever removed
 MANIFEST = "Chaos for Vanguard.txt"
+OVERLAY_DIR = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "GeneralsVanguard", "GeneralsXPatch")
+PATCH_ARCHIVE = re.compile(r"^500_.*\.big$", re.IGNORECASE)  # the community patch's rules; '!' and '340_' are art/UI
+FIXES_ARCHIVE = "VanguardFixes"  # numbered after every other archive, so it wins
+OBJECT_DIR = "data\\ini\\object\\"
+MOVED_SUFFIX = "_ChaosForVanguard"
+GAMEDATA_FIX = "Data\\INI\\Weather\\ChaosGameData.ini"  # GameEngine::init loads Data\\INI\\Weather after the mod
+# GameData fields Vanguard's launcher sets per device in SagePatch.ini (GlobalData s_SagePatchFieldParseTable)
+SAGEPATCH_FIELDS = {"maxcameraheight", "mincameraheight", "enforcemaxcameraheight", "keyboardscrollspeedfactor",
+                    "terraindrawdistancescale", "shellmapsoundvolumescale"}
 LOOSE_ARCHIVE = "ChaosLooseFiles"  # its number puts it last, so it wins, as loose files do in GenLauncher
 
 
@@ -177,6 +193,171 @@ def stray_files(mod_dir):
     return sorted(out)
 
 
+def _winners(paths):
+    """{lower-case name: (archive, name, size)}: who serves each file. `paths` in load order, the LAST one wins
+    (Vanguard's mod folder)."""
+    out = {}
+    for p in paths:
+        for name, _off, size in bigfile.read_entries(p):
+            out[name.lower().replace("/", "\\")] = (p, name, size)
+    return out
+
+
+def _archives_in(folder):
+    if not os.path.isdir(folder):
+        return []
+    return [os.path.join(folder, n) for n in sorted(os.listdir(folder), key=str.lower)
+            if n.lower().endswith(".big") and os.path.isfile(os.path.join(folder, n))]
+
+
+def _first_holders(archives):
+    """{lower-case name: (archive, name)} of the first archive holding each file (game-folder rule: first wins)."""
+    out = {}
+    for p in archives:
+        for n, _off, _size in bigfile.read_entries(p):
+            out.setdefault(n.lower().replace("/", "\\"), (p, n))
+    return out
+
+
+def _read(holders, name):
+    hit = holders.get(name.lower())
+    return bigfile.read_file(*hit) if hit else None
+
+
+def _base_archives(game_dir):
+    """The base game's archives as GenLauncher's game sees them: Zero Hour's folder, then base Generals'."""
+    return _archives_in(game_dir) + _archives_in(os.path.join(os.path.dirname(game_dir), "Command and Conquer Generals"))
+
+
+def _meaningful(data):
+    """Does an INI file define anything (not only comments and blanks)?"""
+    for line in data.decode("latin-1").splitlines():
+        if line.split(";")[0].split("//")[0].strip():
+            return True
+    return False
+
+
+def top_level_only_triggers(paths, overlay_dir=OVERLAY_DIR):
+    """Top-level Data\\INI\\Object files the mod serves non-empty at a path an overlay archive blanks (0 bytes):
+    any one makes Vanguard load only the top level of Data\\INI\\Object (INI.cpp modProvidesMonolithicObjectIni)."""
+    blanked = set()
+    for p in _archives_in(overlay_dir):
+        for name, _off, size in bigfile.read_entries(p):
+            if size == 0:
+                blanked.add(name.lower().replace("/", "\\"))
+    out = []
+    for low, (_p, name, size) in _winners(paths).items():
+        rest = low[len(OBJECT_DIR):]
+        if low.startswith(OBJECT_DIR) and "\\" not in rest and rest.endswith(".ini") and size > 0 and low in blanked:
+            out.append(name)
+    return sorted(out, key=str.lower)
+
+
+def _gamedata(texts):
+    """[(key, raw line)] of the GameData blocks in `texts`, in order."""
+    out = []
+    for text in texts:
+        inside = False
+        for raw in text.decode("latin-1").splitlines():
+            line = raw.split(";")[0].split("//")[0].strip()
+            if not line:
+                continue
+            if not inside:
+                inside = line.split()[0] == "GameData"
+            elif line == "End":
+                inside = False
+            elif "=" in line:
+                out.append((line.split("=", 1)[0].strip().lower(), line))
+    return out
+
+
+def _canon(raw_line):
+    """A GameData line's value with spelling differences removed: case, 50.0% = 50%, 100f = 100."""
+    value = raw_line.split(";")[0].split("//")[0].split("=", 1)[1]
+    out = []
+    for tok in value.lower().split():
+        m = re.fullmatch(r"([-+]?\d*\.?\d+)(%|f)?", tok)
+        out.append(f"{float(m.group(1)):g}{'%' if m.group(2) == '%' else ''}" if m else tok)
+    return " ".join(out)
+
+
+def _gamedata_fix(before, chaos):
+    """A GameData block with Chaos's lines for every field whose value differs from what Vanguard read."""
+    def values(pairs):
+        d = {}
+        for key, raw in pairs:
+            d.setdefault(key, []).append(_canon(raw))
+        return d
+
+    old, new = values(before), values(chaos)
+    keys = [k for k in new if k not in SAGEPATCH_FIELDS and sorted(set(new[k])) != sorted(set(old.get(k, [])))]
+    if not keys:
+        return None
+    lines = ["; Chaos for Vanguard (build_vanguard_chaos.py): Vanguard reads Data\\INI\\GameData.ini before it mounts a",
+             "; mod, so it used the community patch's values. Chaos's own lines for the fields that differ are set again",
+             "; here, because Data\\INI\\Weather loads after the mod. Camera fields stay Vanguard's (SagePatch.ini).",
+             "GameData"]
+    lines += [f"  {raw}" for key, raw in chaos if key in keys]
+    lines.append("End")
+    return ("\r\n".join(lines) + "\r\n").encode("latin-1")
+
+
+def vanguard_fixes(game_dir, overlay_dir, paths):
+    """{name: bytes} for one last archive that makes Vanguard load Chaos the way GenLauncher's game does:
+    - every top-level Data\\INI\\Object file that makes Vanguard skip the subfolders becomes empty; real content
+      moves to <name>_ChaosForVanguard.ini, which sorts right after it, so the load order stays the same;
+    - every file of the community patch archive that Chaos does not have becomes the base game's copy, or empty
+      when the base game has none (the patch's split objects would define Chaos's objects a second time);
+    - GameData lines Chaos sets differently from what Vanguard read before the mod (GAMEDATA_FIX)."""
+    order = sorted(paths, key=lambda p: target_names(paths)[p])  # Vanguard's load order of our copies
+    chaos = _winners(order)
+    fixes = {}
+    for name in top_level_only_triggers(order, overlay_dir):
+        fixes[name] = b""
+        archive, real, _size = chaos[name.lower()]
+        data = bigfile.read_file(archive, real)
+        if _meaningful(data):
+            fixes[name[:-4] + MOVED_SUFFIX + ".ini"] = data
+    tops = sorted({n.lower() for n in chaos if n.startswith(OBJECT_DIR) and "\\" not in n[len(OBJECT_DIR):]}
+                  | {n.lower() for n in fixes if n.lower().startswith(OBJECT_DIR)})
+    for name in fixes:
+        if name.lower().endswith(MOVED_SUFFIX.lower() + ".ini"):
+            old = name[:-len(MOVED_SUFFIX) - 4] + ".ini"
+            i, j = tops.index(old.lower()), tops.index(name.lower())
+            if j != i + 1:
+                raise VanguardMismatch(f"{name} would load after {tops[i + 1]}, not right after {old}")
+    base = _first_holders(_base_archives(game_dir))
+    overlay = _archives_in(overlay_dir)
+    done = {k.lower() for k in fixes}
+    for p in overlay:
+        if not PATCH_ARCHIVE.match(os.path.basename(p)):
+            continue
+        for name, _off, _size in bigfile.read_entries(p):
+            low = name.lower().replace("/", "\\")
+            if low in chaos or low in done:
+                continue
+            original = _read(base, low)
+            fixes[name.replace("/", "\\")] = original if original is not None else b""
+            done.add(low)
+    # GameData as Vanguard read it: game folder + overlay in filename order (first wins), before the mod
+    early = sorted(_archives_in(game_dir) + overlay, key=lambda p: os.path.basename(p).lower())
+    early += _archives_in(os.path.join(os.path.dirname(game_dir), "Command and Conquer Generals"))
+    files = ("Data\\INI\\Default\\GameData.ini", "Data\\INI\\GameData.ini")
+    early = _first_holders(early)
+    before = _gamedata([d for d in (_read(early, f) for f in files) if d])
+    mine = []
+    for f in files:
+        hit = chaos.get(f.lower())
+        if hit:
+            mine.append(bigfile.read_file(hit[0], hit[1]))
+    block = _gamedata_fix(before, _gamedata(mine))
+    if block:
+        if GAMEDATA_FIX.lower() in chaos or GAMEDATA_FIX.lower() in base or GAMEDATA_FIX.lower() in early:
+            raise VanguardMismatch(f"{GAMEDATA_FIX} is already taken")
+        fixes[GAMEDATA_FIX] = block
+    return fixes
+
+
 def _sha1(path):
     h = hashlib.sha1()
     with open(path, "rb") as f:
@@ -189,13 +370,25 @@ def _same(src, dst):
     return os.path.exists(dst) and os.path.getsize(dst) == os.path.getsize(src) and _sha1(dst) == _sha1(src)
 
 
-def _pack(loose, dst):
-    """Write Chaos's loose files as one archive, names with backslashes as in Chaos's own archives."""
-    files = {}
-    for rel, src in sorted(loose.items(), key=lambda kv: kv[0].lower()):
+def _write_archive(dst, files, log, what):
+    """Write {name: bytes} as an archive at dst, only when it changed."""
+    tmp = dst + ".tmp"
+    bigfile.write_big(tmp, dict(sorted(files.items(), key=lambda kv: kv[0].lower())))
+    if _same(tmp, dst):
+        os.remove(tmp)
+        log(f"same   {os.path.basename(dst)} ({what})")
+    else:
+        os.replace(tmp, dst)
+        log(f"write  {os.path.basename(dst)} ({what})")
+
+
+def _loose_bytes(loose):
+    """Chaos's loose files as {archive name: bytes}, names with backslashes as in Chaos's own archives."""
+    out = {}
+    for rel, src in loose.items():
         with open(src, "rb") as f:
-            files[rel.replace("/", "\\")] = f.read()
-    bigfile.write_big(dst, files)
+            out[rel.replace("/", "\\")] = f.read()
+    return out
 
 
 def _remove_old_loose(mod_dir, log):
@@ -216,13 +409,26 @@ def _remove_old_loose(mod_dir, log):
             os.rmdir(root)
 
 
-def build(mod_dir, paths, loose, log=print):
-    """Write the mod folder: numbered .big copies, one last archive holding `loose` (if any), and a manifest.
-    Only files this builder wrote (V###_*.big and the loose files an older build listed) are ever removed."""
+def extra_names(paths, loose, fixes):
+    """{"loose": name, "fixes": name} of the archives after the copies: loose files, then the Vanguard fixes last."""
+    out, n = {}, len(paths)
+    if loose:
+        n += 1
+        out["loose"] = f"V{n:03d}_{LOOSE_ARCHIVE}.big"
+    if fixes:
+        n += 1
+        out["fixes"] = f"V{n:03d}_{FIXES_ARCHIVE}.big"
+    return out
+
+
+def build(mod_dir, paths, loose, fixes=None, log=print):
+    """Write the mod folder: numbered .big copies, then one archive holding `loose` and one holding `fixes` (each
+    only if not empty), and a manifest. Only files this builder wrote (V###_*.big and the loose files an older
+    build listed) are ever removed."""
     os.makedirs(mod_dir, exist_ok=True)
     names = target_names(paths)
-    packed = f"V{len(names) + 1:03d}_{LOOSE_ARCHIVE}.big" if loose else None
-    wanted = {n.lower() for n in names.values()} | ({packed.lower()} if packed else set())
+    extra = extra_names(paths, loose, fixes)
+    wanted = {n.lower() for n in names.values()} | {n.lower() for n in extra.values()}
     for n in os.listdir(mod_dir):
         full = os.path.join(mod_dir, n)
         if os.path.isfile(full) and PREFIX.match(n) and n.lower() not in wanted:
@@ -238,24 +444,35 @@ def build(mod_dir, paths, loose, log=print):
         shutil.copyfile(src, dst)
         if not _same(src, dst):
             raise VanguardMismatch(f"{dst}: copy does not match {src}")
-    if packed:
-        dst = os.path.join(mod_dir, packed)
-        tmp = dst + ".tmp"
-        _pack(loose, tmp)
-        if _same(tmp, dst):
-            os.remove(tmp)
-            log(f"same   {packed} ({len(loose)} loose files)")
-        else:
-            os.replace(tmp, dst)
-            log(f"write  {packed} ({len(loose)} loose files)")
+    if loose:
+        _write_archive(os.path.join(mod_dir, extra["loose"]), _loose_bytes(loose), log, f"{len(loose)} loose files")
+    if fixes:
+        _write_archive(os.path.join(mod_dir, extra["fixes"]), fixes, log, f"{len(fixes)} Vanguard fixes")
     with open(os.path.join(mod_dir, MANIFEST), "w", encoding="utf-8", newline="\r\n") as f:
         f.write("Shockwave Chaos for Generals Vanguard, written by build_vanguard_chaos.py.\n")
         f.write("The LAST archive in name order wins a file (the opposite of GenLauncher), so the numbers\n")
         f.write("run from GenLauncher's loser (V001) to its winner. Chaos's loose files (movies) are packed\n")
-        f.write("in the last archive, because the launcher refuses a mod folder with loose files. Rebuild\n")
-        f.write("after a Chaos update or after switching add-ons in GenLauncher. Delete this folder to remove it.\n\n")
+        f.write("in one more archive, because the launcher refuses a mod folder with loose files. The last\n")
+        f.write("archive holds the fixes that make Vanguard load Chaos's units (see docs/vanguard-chaos-install.md).\n")
+        f.write("Rebuild after a Chaos update or after switching add-ons in GenLauncher. Delete this folder to remove it.\n\n")
         for src, name in sorted(names.items(), key=lambda kv: kv[1]):
             f.write(f"archive {name} <- {src}\n")
         for rel, src in sorted(loose.items()):
-            f.write(f"packed {rel} -> {packed} <- {src}\n")
+            f.write(f"packed {rel} -> {extra['loose']} <- {src}\n")
+        if fixes:
+            fixed = sorted(fixes, key=str.lower)
+            moved = [n for n in fixed if n.lower().endswith(MOVED_SUFFIX.lower() + ".ini")]
+            empty = [n for n in fixed if not fixes[n]]
+            f.write(f"fixes {extra['fixes']}: {len(empty)} files emptied, {len(moved)} moved, "
+                    f"{len(fixed) - len(empty) - len(moved) - (GAMEDATA_FIX in fixes)} restored from the base game\n")
+            for n in moved:
+                f.write(f"moved {n}\n")
+            for n in fixed:
+                if fixes[n] and n not in moved and n != GAMEDATA_FIX:
+                    f.write(f"restored {n}\n")
+            if GAMEDATA_FIX in fixes:
+                f.write(f"gamedata {GAMEDATA_FIX}:\n")
+                for line in fixes[GAMEDATA_FIX].decode("latin-1").splitlines():
+                    if not line.startswith(";"):
+                        f.write(f"  {line}\n")
     return names
