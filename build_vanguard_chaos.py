@@ -14,11 +14,29 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tools import vanguard_mod as vm  # noqa: E402
 
 
+def warn(mod_dir, archives, loose=()):
+    """What would still stop the launcher: loose files in the mod folder, or game-folder files covering ours."""
+    bad = 0
+    strays = vm.stray_files(mod_dir) if os.path.isdir(mod_dir) else []
+    if strays:
+        bad = 1
+        print(f"WARNING: the launcher lists the mod as 'cannot start' while these lie loose in {mod_dir}:")
+        for rel in strays:
+            print(f"  {rel}")
+    clashes = vm.game_folder_clashes(vm.GAME_DIR, archives, loose)
+    if clashes:
+        bad = 1
+        print(f"WARNING: PLAY refuses the mod until these are moved out of {vm.GAME_DIR}:")
+        for rel in clashes:
+            print(f"  {rel}")
+    return bad
+
+
 def main(argv):
     with open(vm.YAML, encoding="utf-8") as f:
         addons = vm.selected_addons(f.read())
     paths = vm.chaos_archives(vm.GAME_DIR, addons)
-    loose = vm.loose_files(vm.GAME_DIR, paths)
+    loose = vm.chaos_loose_files(vm.GAME_DIR)
     mod_dir = os.path.join(vm.vanguard_mods_dir(), vm.MOD_NAME)
     print(f"add-ons on in GenLauncher: {', '.join(addons) or '(none)'}")
     print(f"mod folder: {mod_dir}")
@@ -26,13 +44,13 @@ def main(argv):
     if "--dry-run" in argv:
         for src, name in sorted(names.items(), key=lambda kv: kv[1]):
             print(f"  {name}  <- {os.path.relpath(src, vm.GAME_DIR)}")
-        for rel, src in sorted(loose.items()):
-            how = f"from {os.path.basename(src[0])}" if isinstance(src, tuple) else "loose copy"
-            print(f"  {rel}  ({how})")
-        return 0
+        packed = f"V{len(names) + 1:03d}_{vm.LOOSE_ARCHIVE}.big"
+        for rel in sorted(loose):
+            print(f"  {packed}  <- {rel}")
+        return warn(mod_dir, paths, loose)
     vm.build(mod_dir, paths, loose)
-    print(f"done: {len(names)} archives, {len(loose)} loose files")
-    return 0
+    print(f"done: {len(names)} archives + {len(loose)} loose files packed in one more")
+    return warn(mod_dir, vm.mod_archives(mod_dir))
 
 
 if __name__ == "__main__":

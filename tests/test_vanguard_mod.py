@@ -82,17 +82,18 @@ class BuildTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         t = self.tmp.name
         self.game = os.path.join(t, "game")
-        chaos = os.path.join(self.game, "GLM", vm.CHAOS, vm.CHAOS_VERSION)
-        os.makedirs(os.path.join(chaos, "Data", "Movies"))
+        self.chaos = os.path.join(self.game, "GLM", vm.CHAOS, vm.CHAOS_VERSION)
+        os.makedirs(os.path.join(self.chaos, "Data", "Movies"))
+        os.makedirs(os.path.join(self.chaos, "Data", "English", "Movies"))
         os.makedirs(os.path.join(self.game, "Data", "Scripts"))
-        with open(os.path.join(chaos, "Data", "Movies", "Intro.bik"), "wb") as f:
-            f.write(b"movie")
-        with open(os.path.join(self.game, "Data", "Scripts", "SkirmishScripts.scb"), "wb") as f:
-            f.write(b"stray")
-        with open(os.path.join(self.game, "Data", "Scripts", "Other.ini"), "wb") as f:
-            f.write(b"nobody else has me")
-        self.low = os.path.join(chaos, "!Shw_scripts.gib")
-        self.high = os.path.join(chaos, "!!Tweaks.gib")
+        os.makedirs(os.path.join(self.game, "Data", "English", "Movies"))
+        self._write(self.chaos, "Data\\Movies\\Intro.bik", b"movie")  # only Chaos has it
+        self._write(self.chaos, "Data\\English\\Movies\\Same.bik", b"same")  # the game folder has the same file
+        self._write(self.game, "Data\\English\\Movies\\Same.bik", b"same")
+        self._write(self.game, "Data\\Scripts\\SkirmishScripts.scb", b"stray")
+        self._write(self.game, "Data\\Scripts\\Other.ini", b"nobody else has me")
+        self.low = os.path.join(self.chaos, "!Shw_scripts.gib")
+        self.high = os.path.join(self.chaos, "!!Tweaks.gib")
         bigfile.write_big(self.low, {"Data\\Scripts\\SkirmishScripts.scb": b"chaos", "a.ini": b"1"})
         bigfile.write_big(self.high, {"Data\\Scripts\\SkirmishScripts.scb": b"tweaked"})
         self.mod = os.path.join(t, "Mods", "Shockwave Chaos")
@@ -100,28 +101,68 @@ class BuildTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_loose_clash_takes_the_winning_archive(self):
-        loose = vm.loose_files(self.game, [self.low, self.high])
-        self.assertEqual(loose[os.path.join("Data", "Scripts", "SkirmishScripts.scb")],
-                         (self.high, "Data\\Scripts\\SkirmishScripts.scb"))
-        self.assertIn(os.path.join("Data", "Movies", "Intro.bik"), loose)
-        self.assertNotIn(os.path.join("Data", "Scripts", "Other.ini"), loose)  # no clash, nothing to do
+    @staticmethod
+    def _write(root, rel, data):
+        with open(os.path.join(root, rel), "wb") as f:
+            f.write(data)
 
-    def test_build_writes_and_cleans_up(self):
+    def _quiet_build(self, paths, loose):
+        return vm.build(self.mod, paths, loose, log=lambda *_: None)
+
+    def test_loose_files_skip_what_the_game_folder_already_has(self):
+        loose = vm.chaos_loose_files(self.game)
+        self.assertEqual(loose, {os.path.join("Data", "Movies", "Intro.bik"):
+                                 os.path.join(self.chaos, "Data", "Movies", "Intro.bik")})
+
+    def test_loose_file_different_from_the_game_folder_is_refused(self):
+        # the game folder's loose copy would beat ours, and the launcher refuses a mod it would cover
+        self._write(self.game, "Data\\English\\Movies\\Same.bik", b"other")
+        with self.assertRaises(vm.VanguardMismatch):
+            vm.chaos_loose_files(self.game)
+
+    def test_game_folder_clashes(self):
+        clashes = vm.game_folder_clashes(self.game, [self.low, self.high])
+        self.assertEqual(clashes, [os.path.join("Data", "Scripts", "SkirmishScripts.scb")])
+
+    def test_build_packs_loose_files_into_the_last_archive(self):
         paths = [self.low, self.high]
-        names = vm.build(self.mod, paths, vm.loose_files(self.game, paths), log=lambda *_: None)
+        names = self._quiet_build(paths, vm.chaos_loose_files(self.game))
         self.assertEqual(sorted(os.listdir(self.mod)),
-                         sorted(["Data", vm.MANIFEST, "V001_!Shw_scripts.big", "V002_!!Tweaks.big"]))
+                         sorted([vm.MANIFEST, "V001_!Shw_scripts.big", "V002_!!Tweaks.big", "V003_ChaosLooseFiles.big"]))
         self.assertEqual(names[self.high], "V002_!!Tweaks.big")
-        with open(os.path.join(self.mod, "Data", "Scripts", "SkirmishScripts.scb"), "rb") as f:
-            self.assertEqual(f.read(), b"tweaked")
+        packed = os.path.join(self.mod, "V003_ChaosLooseFiles.big")
+        self.assertEqual(bigfile.read_file(packed, "Data\\Movies\\Intro.bik"), b"movie")
+        self.assertEqual([e[0] for e in bigfile.read_entries(packed)], ["Data\\Movies\\Intro.bik"])
+        self.assertEqual(vm.stray_files(self.mod), [])  # nothing loose: the launcher lists it as startable
+        self.assertEqual(vm.game_folder_clashes(self.game, vm.mod_archives(self.mod)),
+                         [os.path.join("Data", "Scripts", "SkirmishScripts.scb")])
+
+    def test_rebuild_renumbers_and_cleans_up(self):
+        self._quiet_build([self.low, self.high], vm.chaos_loose_files(self.game))
         keep = os.path.join(self.mod, "mine.txt")
         open(keep, "w").close()
-        vm.build(self.mod, [self.low], vm.loose_files(self.game, [self.low]), log=lambda *_: None)
-        self.assertFalse(os.path.exists(os.path.join(self.mod, "V002_!!Tweaks.big")))  # switched off: removed
-        self.assertTrue(os.path.exists(keep))  # never touches a file it did not write
-        with open(os.path.join(self.mod, "Data", "Scripts", "SkirmishScripts.scb"), "rb") as f:
-            self.assertEqual(f.read(), b"chaos")
+        self._quiet_build([self.low], vm.chaos_loose_files(self.game))
+        self.assertEqual(sorted(os.listdir(self.mod)),
+                         sorted([vm.MANIFEST, "mine.txt", "V001_!Shw_scripts.big", "V002_ChaosLooseFiles.big"]))
+        self._quiet_build([self.low], {})
+        self.assertEqual(sorted(os.listdir(self.mod)), sorted([vm.MANIFEST, "mine.txt", "V001_!Shw_scripts.big"]))
+
+    def test_old_loose_layout_is_removed(self):
+        # builds before 2026-12-09 wrote loose files, which made the launcher list the mod as "cannot start"
+        old = {os.path.join("Data", "Movies", "Intro.bik"): b"movie",
+               os.path.join("Data", "Scripts", "SkirmishScripts.scb"): b"chaos"}
+        os.makedirs(os.path.join(self.mod, "Data", "Movies"))
+        os.makedirs(os.path.join(self.mod, "Data", "Scripts"))
+        for rel, data in old.items():
+            self._write(self.mod, rel, data)
+        self._write(self.mod, "Data\\Scripts\\mine.scb", b"not ours")
+        with open(os.path.join(self.mod, vm.MANIFEST), "w", encoding="utf-8") as f:
+            f.write("old\n\n" + "".join(f"loose {rel}\n" for rel in old))
+        self._quiet_build([self.low], vm.chaos_loose_files(self.game))
+        self.assertFalse(os.path.exists(os.path.join(self.mod, "Data", "Movies")))  # emptied, so removed
+        self.assertFalse(os.path.exists(os.path.join(self.mod, "Data", "Scripts", "SkirmishScripts.scb")))
+        self.assertTrue(os.path.exists(os.path.join(self.mod, "Data", "Scripts", "mine.scb")))  # never ours
+        self.assertEqual(vm.stray_files(self.mod), [os.path.join("Data", "Scripts", "mine.scb")])
 
 
 @unittest.skipUnless(HAVE_CHAOS, "Chaos not installed")
@@ -131,8 +172,10 @@ class RealChaosTests(unittest.TestCase):
         names = vm.target_names(paths)
         top = max(names.values())
         self.assertIn("ChaosPrivateTweaks", top)
-        loose = vm.loose_files(GAME_DIR, paths)
+        loose = vm.chaos_loose_files(GAME_DIR)
         self.assertIn(os.path.join("Data", "Movies", "Shw_Intro.bik"), loose)
+        # the game folder already has Chaos's copies of the vanilla movies
+        self.assertNotIn(os.path.join("Data", "English", "Movies", "EA_LOGO.BIK"), loose)
 
 
 if __name__ == "__main__":
