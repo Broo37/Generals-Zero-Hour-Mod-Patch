@@ -349,6 +349,27 @@ WAITS = "Doesn't attack on its own, even when an enemy is in range: it waits for
 HIDDEN_WAITS = "While stealthed it doesn't attack on its own."
 
 
+class MinimumRangeTests(unittest.TestCase):
+    """Review fix 3: a minimum range names its weapon; "safe closer than N" only when every weapon that could hit
+    that target has it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake(RANGE_INI, RANGE_STRINGS)
+
+    def test_minimum_range_of_one_weapon_names_it(self):  # the machine gun still hits ground units up close
+        rows = uw.weapons(self.chaos, "Tower")
+        self.assertEqual(uw.range_notes({"sight": 300, "reveal": 300}, rows, 2.2),
+                         ["Its Secondary weapon can't hit closer than 20: air units that close are safe from it; "
+                          "ground units are not (its other weapons hit them)."])
+
+    def test_minimum_range_of_every_weapon_is_unit_wide(self):
+        rows = [["Primary", "Ground", 300, 100, "50", "50", "Explosive", 0, False, ""],
+                ["Secondary", "Ground", 250, 60, "50", "50", "Explosive", 0, False, ""]]
+        self.assertIn("Can't hit anything closer than 60: an enemy that gets that close is safe from it.",
+                      uw.range_notes({"sight": 300, "reveal": 300}, rows, 2.2))
+
+
 class MobCardTests(unittest.TestCase):
     """A mob holder's card: sight, reveal and body are its members' (the holder is never hit nor run over)."""
 
@@ -739,6 +760,15 @@ class ChaosAuditTests(unittest.TestCase):
         notes = uw.card_wiki(self.chaos, "AmericaVehicleTomahawk", {}, [], 0, 2.2, 3)["n"]
         self.assertIn(WAITS, notes)
         self.assertFalse([n for n in notes if "396" in n or "×" in n])
+
+    def test_minimum_range_names_the_weapon(self):   # review fix 3: the Trump Tower's gun hits ground units close
+        tower = uw.card_wiki(self.chaos, "TrumpTower", {}, [], 0, 2.2, 3)["n"]
+        self.assertFalse([n for n in tower if "an enemy that gets that close is safe" in n])
+        self.assertIn("Its Secondary weapon can't hit closer than 20: ground units that close are still hit by its "
+                      "other weapons.", tower)
+        self.assertIn("Its Tertiary weapon can't hit closer than 20: air units that close are safe from it.", tower)
+        biplane = uw.card_wiki(self.chaos, "GLAVehicleBiplane", {}, [], 0, 2.2, 3)["n"]
+        self.assertIn("Its Secondary weapon can't hit closer than 110: air units that close are safe from it.", biplane)
 
     def test_field_gun_dummy_left_out(self):           # DummyWeapon (an empty block) is no "Ground" gun
         self.assertEqual([r[0] for r in uw.weapons(self.chaos, "AmericaFieldGun")], ["Secondary"])

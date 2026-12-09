@@ -403,6 +403,36 @@ def _own(rows):
     return [r for r in rows if len(r) < 10 or not r[9]]
 
 
+def _targets(r):
+    return r[1].split(" + ")
+
+
+def _minimum_notes(rows, every):
+    """The minimum range lines: one for the whole unit when every weapon that does harm (`every`) has a minimum range
+    (an enemy closer than the smallest is safe from it), else one per weapon of its own that fires on its own and has
+    one, naming the weapon and, per target it hits (Ground, Air), whether such an enemy that close is safe: only when
+    every weapon that could hit it has a minimum range (the smallest counts)."""
+    lows = [r for r in rows if r[1] and r[3] and not r[8]]
+    if not lows:
+        return []
+    if all(r[3] for r in every):
+        return [f"Can't hit anything closer than {min(r[3] for r in every)}: an enemy that gets that close is safe "
+                f"from it."]
+    out = []
+    for r in lows:
+        safe, hit = [], []
+        for t in _targets(r):
+            n = min(x[3] for x in every if t in _targets(x))
+            if n:
+                safe.append(f"{t.lower()} units {'that close' if n == r[3] else f'closer than {n}'} are safe from it")
+            else:
+                hit.append(t.lower())
+        parts = safe + ([f"{' and '.join(hit)} units are not (its other weapons hit them)"] if hit and safe else
+                        [f"{' and '.join(hit)} units that close are still hit by its other weapons"] if hit else [])
+        out.append(f"Its {r[0]} weapon can't hit closer than {r[3]}: " + "; ".join(parts) + ".")
+    return out
+
+
 WAITS = "Doesn't attack on its own, even when an enemy is in range: it waits for your orders."
 HIDDEN_WAITS = "While stealthed it doesn't attack on its own."
 
@@ -412,9 +442,9 @@ def range_notes(rng, rows, factor, idle=True, hides=False):
     reveal, stealth detection and shown-to-all range mean for this unit. Its range is the longest of its own weapons
     (_own) that do harm and fire on their own (longest). `idle`: whether it attacks on its own when idle
     (idle_attack; None: no AI module, nothing said); `hides`: it can stealth and then doesn't."""
+    every = [r for r in rows if r[1]]             # every weapon that does harm: its own, turret's, crew's, on order
     rows = _own(rows)
     reach = longest(rows)
-    low = max((r[3] for r in rows if r[1] and r[3] and not r[8]), default=0)
     sight, reveal = rng.get("sight", 0), rng.get("reveal", 0)
     notes = []
     if reach:
@@ -437,8 +467,7 @@ def range_notes(rng, rows, factor, idle=True, hides=False):
             notes.append(HIDDEN_WAITS)
         if reveal >= reach + 100:
             notes.append(f"Reveals farther than it shoots ({reveal} vs {reach}): it can spot for longer-range units.")
-    if low:
-        notes.append(f"Can't hit anything closer than {low}: an enemy that gets that close is safe from it.")
+    notes += _minimum_notes(rows, every)
     if rng.get("detect"):
         notes.append(f"Detects stealth units within {rng['detect']}"
                      + (" (after an upgrade)." if rng.get("detect_later") else "."))
