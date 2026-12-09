@@ -15,6 +15,7 @@ from PIL import Image
 
 from tools import cameo_names as cn
 from tools import game_logos as gl
+from tools import unit_wiki as uw
 
 # ---------------------------------------------------------------- generals and who builds what
 
@@ -394,7 +395,7 @@ def picture_uri(image, lossless=False):
     return "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def build_data(chaos, tooltips=None):
+def build_data(chaos, tooltips=None, guard=None):
     """The page's data, ready for JSON: "generals" (side, label, short, faction, badge = the index of its lobby
     badge in HD, 96x88, in "pics", or None), "sides" ({"USA"/"China"/"GLA": the side's crest, 96 px tall, else its base
     general's badge}), "lists" (shared pick lists, each
@@ -403,9 +404,14 @@ def build_data(chaos, tooltips=None):
     (its build button's name when that differs, else ""), kind, by = [[general index, building names]], cost, needs,
     pic = its button picture's index, stats = the tooltip's numbers lines split into boxes, extra / shrugs = armor
     lines, says = Chaos's lines, best = per general [Your best, Hit and run, Your defenses] list indexes) and
-    "counts". `tooltips`: {label lower-case: text} of Chaos's original Generals.str (read from Chaos when None)."""
+    "counts". Unit Wiki (2026-12-09): each card's "wiki" (uw.card_wiki), "armors" (the full armor tables, shared),
+    "ranges" (Ranges explained's examples, uw.examples) and "guard" (AIData's GuardOuterModifierHuman). `tooltips`:
+    {label lower-case: text} of Chaos's original Generals.str (read from Chaos when None); `guard`: the AIData factor
+    (read from Chaos when None)."""
     if tooltips is None:
         tooltips = cn.str_entries(chaos.generals_str().decode("latin-1"))
+    if guard is None:
+        guard = uw.guard_factor(chaos)
     OB, CB = chaos.ini["Object"], chaos.ini["CommandButton"]
     gens = generals(chaos)
     made = [buildable(chaos, g) for g in gens]
@@ -470,6 +476,15 @@ def build_data(chaos, tooltips=None):
             lists.append([list(k) for k in key])
         return list_ids[key]
 
+    armors, armor_ids = [], {}
+
+    def armor_id(rows):
+        key = tuple(map(tuple, rows))
+        if key not in armor_ids:
+            armor_ids[key] = len(armors)
+            armors.append([list(r) for r in rows])
+        return armor_ids[key]
+
     cards = []
     for obj in first:
         target = shot_at(chaos, obj)
@@ -481,7 +496,8 @@ def build_data(chaos, tooltips=None):
                 best, trips = rank(units, table, t)
                 rankings[key].append([list_id(_rows(best, BEST)), list_id(_rows(trips, TRIPS)),
                                       list_id(_rows(rank(defenses, table, t)[0], DEFENSES))])
-        extra, shrugs = armor_lines(table, dealt, crushable(chaos, target, top_crusher))
+        crush = crushable(chaos, target, top_crusher)
+        extra, shrugs = armor_lines(table, dealt, crush)
         by = []
         for i, m in enumerate(made):
             if obj in m:
@@ -497,13 +513,16 @@ def build_data(chaos, tooltips=None):
                       "stats": card_stats(chaos, obj, target),
                       "extra": [list(r) for r in extra], "shrugs": [list(r) for r in shrugs],
                       "says": chaos_says(tooltips.get((fields[obj].get("DescriptLabel") or "").lower(), "")),
-                      "best": rankings[key]})
+                      "best": rankings[key],
+                      "wiki": uw.card_wiki(chaos, obj, index, [b.builder for m in made for b in m.get(obj, [])],
+                                           armor_id(uw.armor_rows(table, dealt, crush)), guard, top_crusher)})
     reached = set(first) | {o for g in gens for o in starts(chaos, g)}
     hidden = {b["name"] for o in reached for b, d in _build_buttons(chaos, o) if not _shown(chaos, d)}
     return {"generals": [{"side": g.side, "label": g.label, "short": g.short, "faction": faction(g.side),
                           "badge": badges[i]} for i, g in enumerate(gens)],
             "sides": sides,
             "lists": lists, "pics": pics, "cards": cards,
+            "armors": armors, "ranges": uw.examples(cards), "guard": guard,
             "counts": {"generals": len(gens), "cards": len(cards), "hidden": len(hidden)}}
 
 

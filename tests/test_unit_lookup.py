@@ -371,7 +371,7 @@ class BuildDataTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.chaos = _fake(WALK_INI, WALK_STRINGS)
-        cls.data = ul.build_data(cls.chaos, tooltips={})
+        cls.data = ul.build_data(cls.chaos, tooltips={}, guard=2.2)
 
     def card(self, obj):
         return next(c for c in self.data["cards"] if c["id"] == obj)
@@ -395,21 +395,21 @@ class BuildDataTests(unittest.TestCase):
         chaos = _fake(WALK_INI.replace("  CommandSet = TankFactorySet\n", "  CommandSet = TankFactorySet\n"
                                        "  WeaponSet\n    Conditions = None\n    Weapon = PRIMARY Flamer\n  End\n")
                       + FLAME_INI, WALK_STRINGS)
-        names = {p[0] for lst in ul.build_data(chaos, tooltips={})["lists"] for p in lst}
+        names = {p[0] for lst in ul.build_data(chaos, tooltips={}, guard=2.2)["lists"] for p in lst}
         self.assertEqual(names, {"TankFactory"})                   # the button's name, not its own "Tank Factory"
 
     def test_identical_pick_rows_shown_once(self):     # two objects alike in name, damage and cost: one row
         gun = "  WeaponSet\n    Conditions = None\n    Weapon = PRIMARY Flamer\n  End\n"
         ini = (WALK_INI.replace("Object TankA\n  KindOf = VEHICLE\n", "Object TankA\n  KindOf = VEHICLE\n" + gun)
                .replace("Object SharedTruck\n  KindOf = VEHICLE\n", "Object SharedTruck\n  KindOf = VEHICLE\n" + gun))
-        data = ul.build_data(_fake(ini + FLAME_INI, {**WALK_STRINGS, "controlbar:sharedtruck": "TankA"}), tooltips={})
+        data = ul.build_data(_fake(ini + FLAME_INI, {**WALK_STRINGS, "controlbar:sharedtruck": "TankA"}), tooltips={}, guard=2.2)
         self.assertIn(["TankA", 40, 0], [p[:3] for lst in data["lists"] for p in lst])
         self.assertTrue(all(len(lst) == len({tuple(p[:3]) for p in lst}) for lst in data["lists"]), data["lists"])
 
     def test_pick_rows_open_their_card(self):  # a kill row opens that unit's own card (its picture comes from there)
         gun = "  WeaponSet\n    Conditions = None\n    Weapon = PRIMARY Flamer\n  End\n"
         ini = WALK_INI.replace("Object TankA\n  KindOf = VEHICLE\n", "Object TankA\n  KindOf = VEHICLE\n" + gun)
-        data = ul.build_data(_fake(ini + FLAME_INI, WALK_STRINGS), tooltips={})
+        data = ul.build_data(_fake(ini + FLAME_INI, WALK_STRINGS), tooltips={}, guard=2.2)
         rows = [p for lst in data["lists"] for p in lst]
         self.assertTrue(rows)
         self.assertEqual({(p[0], data["cards"][p[3]]["id"]) for p in rows},
@@ -419,7 +419,7 @@ class BuildDataTests(unittest.TestCase):
         ini = (WALK_INI.replace("  Object = TankA\n  TextLabel = CONTROLBAR:TankA\n  ButtonImage = Pic\n",
                                 "  Object = TankA\n  TextLabel = CONTROLBAR:TankA\n  ButtonImage = PicA\n")
                + "MappedImage PicA\n  Texture = PicA.tga\nEnd\n")
-        data = ul.build_data(_fake(ini, WALK_STRINGS), tooltips={})
+        data = ul.build_data(_fake(ini, WALK_STRINGS), tooltips={}, guard=2.2)
         self.assertEqual(len(data["pics"]), 2)
         pic = {c["id"]: c["pic"] for c in data["cards"]}
         self.assertNotEqual(pic["TankA"], pic["SharedTruck"])
@@ -435,7 +435,7 @@ class BuildDataTests(unittest.TestCase):
                .replace("PlayerTemplate FactionGLA\n", "PlayerTemplate FactionGLA\n  SideIconImage = BadgeGLA\n")
                + "MappedImage BadgeTank\n  Texture = BadgeTank.tga\nEnd\n"
                + "MappedImage BadgeGLA\n  Texture = BadgeGLA.tga\nEnd\n")
-        data = ul.build_data(_fake(ini, WALK_STRINGS), tooltips={})
+        data = ul.build_data(_fake(ini, WALK_STRINGS), tooltips={}, guard=2.2)
         tank, gla = (g["badge"] for g in data["generals"])
         self.assertNotEqual(tank, gla)
         self.assertEqual(data["sides"], {"GLA": gla})     # no crests here: the base general's badge; no base China
@@ -448,7 +448,7 @@ class BuildDataTests(unittest.TestCase):
         ini = (WALK_INI.replace("PlayerTemplate FactionGLA\n", "PlayerTemplate FactionGLA\n  SideIconImage = BadgeGLA\n")
                + "MappedImage BadgeGLA\n  Texture = BadgeGLA.tga\nEnd\n"
                + "MappedImage SUFactionLogoLg_GLA\n  Texture = CrestGLA.tga\nEnd\n")
-        data = ul.build_data(_fake(ini, WALK_STRINGS), tooltips={})
+        data = ul.build_data(_fake(ini, WALK_STRINGS), tooltips={}, guard=2.2)
         crest = data["sides"]["GLA"]
         self.assertNotEqual(crest, data["generals"][1]["badge"])
         img = Image.open(io.BytesIO(base64.b64decode(data["pics"][crest].split(",", 1)[1])))
@@ -459,12 +459,29 @@ class BuildDataTests(unittest.TestCase):
         self.assertEqual(self.data["sides"], {})
         chaos = _fake(WALK_INI.replace("PlayerTemplate FactionGLA\n",
                                        "PlayerTemplate FactionGLA\n  SideIconImage = NoSuchPicture\n"), WALK_STRINGS)
-        self.assertEqual([g["badge"] for g in ul.build_data(chaos, tooltips={})["generals"]], [None, None])
+        self.assertEqual([g["badge"] for g in ul.build_data(chaos, tooltips={}, guard=2.2)["generals"]], [None, None])
 
     def test_card_numbers_and_side_family(self):
         self.assertEqual(self.card("TankA")["stats"], {"top": [], "guns": [], "inside": ""})   # the fixture has none
         self.assertNotIn("lines", self.card("TankA"))
         self.assertEqual([(g["short"], g["faction"]) for g in self.data["generals"]], [("Tank", "China"), ("GLA", "GLA")])
+
+    def test_every_card_has_a_wiki(self):      # Unit Wiki (2026-12-09): the Full details part of each card
+        for c in self.data["cards"]:
+            w = c["wiki"]
+            self.assertEqual(set(w), {"r", "n", "w", "a", "p", "b"}, c["id"])
+            self.assertIsInstance(self.data["armors"][w["a"]], list)
+        self.assertEqual(self.data["guard"], 2.2)
+        self.assertEqual(set(self.data["ranges"]), {"range", "sight", "reveal"})
+
+    def test_wiki_production_links_cards(self):    # built at, needs and builds name cards by index, others by name
+        ids = [c["id"] for c in self.data["cards"]]
+        tank, factory = self.card("TankA")["wiki"]["p"], self.card("TankFactory")["wiki"]["p"]
+        self.assertEqual(tank["at"], [ids.index("TankFactory")])
+        self.assertEqual(tank["nd"], [[ids.index("TankFactory"), "Other Factory"], ["Science X"]])
+        self.assertEqual(sorted(ids[i] for i in factory["bd"]), ["SharedTruck", "StubObj", "TankA"])
+        self.assertEqual(self.card("SharedTruck")["wiki"]["p"]["at"], [ids.index("TankFactory"),
+                                                                       ids.index("GLABarracks")])
 
     def test_one_ranking_entry_per_general(self):
         for c in self.data["cards"]:
@@ -542,10 +559,18 @@ class ChaosPageTests(unittest.TestCase):
             self.assertEqual(size(i)[1], 96, side)
             self.assertGreaterEqual(size(i)[0], 60, side)
 
+    def test_wiki_on_real_cards(self):        # Unit Wiki: Tomahawk's ranges and its notes on the card
+        c = next(c for c in self.data["cards"] if c["id"] == "AmericaVehicleTomahawk")
+        self.assertEqual((c["wiki"]["r"]["s"], c["wiki"]["r"]["v"]), (180, 200))
+        self.assertEqual(c["wiki"]["w"][0][2], 500)
+        self.assertTrue(any(n.startswith("Shoots farther than it reveals (500 vs 200)") for n in c["wiki"]["n"]))
+        self.assertTrue(all("wiki" in c for c in self.data["cards"]))
+        self.assertEqual(self.data["guard"], 2.2)
+
     def test_page_is_offline_and_small(self):
         self.assertNotRegex(self.html, r"(?i)(https?:)?//[a-z0-9.-]+\.[a-z]{2,}/")   # no external address
         self.assertNotRegex(self.html, r"(?i)<(link|img|iframe)\b")
-        self.assertLess(len(self.html.encode("utf-8")), 2_500_000)     # pictures included (about 1.7 MB, user OK)
+        self.assertLess(len(self.html.encode("utf-8")), 3_000_000)     # pictures and wiki (design: under about 3 MB)
 
 
 if __name__ == "__main__":

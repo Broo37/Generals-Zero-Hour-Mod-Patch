@@ -284,3 +284,78 @@ def body(chaos, obj, top_crusher):
     return {"speed": None if speed is None else _round(speed), "crusher": int(crusher or 0),
             "crushable": 255 if crushable is None else int(crushable), "crushed": ul.crushable(chaos, obj, top_crusher),
             "stealth": list(stealth) if stealth else None, "seats": cn.capacity(chaos, obj)}
+
+
+# ---------------------------------------------------------------- the card's wiki part and the page's examples
+
+def _link(chaos, obj, index):
+    """A card's index for an object that has one, else the object's own name as the game shows it, else None."""
+    b = chaos.ini["Object"].get((obj or "").lower())
+    if b and b["name"] in index:
+        return index[b["name"]]
+    return cn._object_name(chaos, obj) or None
+
+
+def needs_links(chaos, obj, index):
+    """ul.needs with each Object alternative as its card's index where it has a card (a name otherwise; a name Chaos
+    does not give is left out), Science lines as the science's name."""
+    reqs = []
+    for key, names in cn._own_or_parent(chaos, obj, ul._prerequisites) or []:
+        if key == "Object":
+            shown = [x for x in (_link(chaos, o, index) for o in names) if x is not None]
+        elif key == "Science":
+            shown = [n for n in (cn._clean(chaos.strings.get(
+                (cn._first(chaos.ini["Science"], s, "DisplayName") or "").lower(), "")) for s in names) if n]
+        else:
+            continue
+        if shown:
+            reqs.append(shown)
+    return reqs
+
+
+def card_wiki(chaos, obj, index, builders, armor, guard, top_crusher):
+    """The wiki part of one card, compact for the page: "r" ranges (s sight, v reveal, a shown to all, d detect, dl
+    detect after an upgrade, au auras; zero / missing ones left out), "n" range notes, "w" weapons rows, "a" the
+    armor rows' index (`armor`: the index of armor_rows in the page's shared list), "p" production (t build time in
+    seconds, pw power, at built at, nd needs, bd builds, up upgrades, ab abilities; card links are card indexes),
+    "b" body (sp speed, cr crusher level, cb crushable level, cd can be run over, st stealth, se seats).
+    `builders`: the objects whose buttons build it (every general)."""
+    OB = chaos.ini["Object"]
+    rng, rows = ranges(chaos, obj), weapons(chaos, obj)
+    r = {k: rng[n] for k, n in (("s", "sight"), ("v", "reveal"), ("a", "all"), ("d", "detect"), ("dl", "detect_later"),
+                                ("au", "auras")) if rng.get(n)}
+    at = []
+    for b in builders:
+        x = _link(chaos, b, index)
+        if x is not None and x not in at:
+            at.append(x)
+    own = buttons(chaos, obj)
+    time, power = (_num(cn._first(OB, obj, k)) for k in ("BuildTime", "EnergyProduction"))
+    p = {"t": time or 0, "pw": int(power or 0), "at": at, "nd": needs_links(chaos, obj, index),
+         "bd": [index[o] for o in own["builds"] if o in index], "up": own["upgrades"], "ab": own["abilities"]}
+    bd = body(chaos, obj, top_crusher)
+    b = {"sp": bd["speed"], "cr": bd["crusher"], "cb": bd["crushable"], "cd": bd["crushed"], "st": bd["stealth"],
+         "se": bd["seats"]}
+    return {"r": r, "n": range_notes(rng, rows, guard), "w": rows, "a": armor, "p": p, "b": b}
+
+
+def longest(row_rows):
+    """The longest range among weapons rows that do harm (not anywhere), 0 without one."""
+    return max((r[2] for r in row_rows if r[1] and r[2] and r[2] > 0), default=0)
+
+
+def examples(cards, n=3):
+    """Ranges explained's real examples: {"range", "sight", "reveal": [[card index, value]]}, the n highest, one card
+    per name (the same unit under several generals counts once), ties by name."""
+    pick = {"range": lambda w: longest(w["w"]), "sight": lambda w: w["r"].get("s", 0),
+            "reveal": lambda w: w["r"].get("v", 0)}
+    out = {}
+    for key, value in pick.items():
+        ranked = sorted(((value(c["wiki"]), c["name"], i) for i, c in enumerate(cards)), key=lambda x: (-x[0], x[1]))
+        got, seen = [], set()
+        for v, name, i in ranked:
+            if v > 0 and name not in seen and len(got) < n:
+                seen.add(name)
+                got.append([i, v])
+        out[key] = got
+    return out
