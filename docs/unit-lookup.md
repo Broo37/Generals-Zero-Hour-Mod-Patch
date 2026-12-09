@@ -174,3 +174,9 @@ back through the address, so open the page from the home-screen icon or bookmark
 - 2026-12-06, logos remade: the 12 symbol badges came out blobby, so Codex (GPT-6.2-Astra) redrew each symbol as
   a clean drawing (`tools/badge_symbols.py`) on the rebuilt tile; the base badges and crests are unchanged.
   `dist\unit-lookup.html` 1,899,011 bytes. 709 tests pass.
+- 2026-12-09, Unit Wiki: 📖 Full details on every card (ranges with sight, reveal, stealth detection and auras,
+  range notes, every weapon, the full armor table, production with links, body), 📏 Ranges explained, 📚 Browse,
+  and `dist\unit-wiki.xlsx` (735 rows). `dist\unit-lookup.html` 2,228,118 bytes. Checked in headless Chromium at 320
+  and 360 wide (3x): search, card, Full details open/close by its button, by Back and by the phone's back button, a
+  wiki link and Back, Browse (two generals, a row and Back), Ranges explained; no sideways scrolling on any of the 735
+  cards with Full details open; no page errors. 934 tests pass. Awaiting phone checks 10-14.
