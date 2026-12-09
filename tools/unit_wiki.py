@@ -238,7 +238,8 @@ def does_nothing(chaos, weapon):
 
 def _set_rows(chaos, o, by):
     """The rows of the weapon set object o is built with (cn.now_set), slot order, also those fired only on order, but
-    not one that does nothing (does_nothing); each row ends with `by`."""
+    not one that does nothing (does_nothing) nor one that can aim at nothing (cn._can_aim: Chaos's hold-fire button
+    dummies); each row ends with `by`."""
     s = cn.now_set(chaos, o)
     rows = []
     for slot in cn.SLOTS:
@@ -248,7 +249,7 @@ def _set_rows(chaos, o, by):
             weapon, ordered = s.ordered[slot], True
         else:
             continue
-        if not does_nothing(chaos, weapon):
+        if cn._can_aim(chaos, weapon) and not does_nothing(chaos, weapon):
             rows.append(_weapon_row(chaos, slot, weapon, ordered) + [by])
     return rows
 

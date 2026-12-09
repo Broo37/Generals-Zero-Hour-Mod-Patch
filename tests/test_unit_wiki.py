@@ -56,6 +56,7 @@ RANGE_INI = (
     + _weapon("Harmless", "AttackRange = 100", "PrimaryDamage = 0.001", "DamageType = UNRESISTABLE",
               "ProjectileObject = NONE")               # the Angry Mob holder's GLAAngryMobNexusHarmlessWeapon
     + _weapon("Shell", "AttackRange = 400", "PrimaryDamage = 0", "ProjectileObject = BigShell")   # its shell hits
+    + _weapon("HoldFire", "AttackRange = 250", "PrimaryDamage = 200", "AntiGround = No", "AntiAirborneVehicle = No")
     + _weapon("Rock", "AttackRange = 100", "PrimaryDamage = 25", "DelayBetweenShots = 1000")
     + _obj("Launcher", "  VisionRange = 180\n  ShroudClearingRange = 200\n"
            + _set(("PRIMARY", "Missile"), ("SECONDARY", "AirGun")))
@@ -72,6 +73,7 @@ RANGE_INI = (
     + _obj("Seer", "  VisionRange = 220\n")
     + _obj("Decoy", _set(("PRIMARY", "Empty"), ("SECONDARY", "Missile"), ("TERTIARY", "ZeroGun")))
     + _obj("Lobber", _set(("PRIMARY", "Shell")))
+    + _obj("Holder", _set(("PRIMARY", "Mortar"), ("TERTIARY", "HoldFire")))
     + _obj("AATurret", "  VisionRange = 100\n" + _set(("PRIMARY", "AirGun")))
     + _obj("AATank", _set(("PRIMARY", "Mortar"))
            + "  Behavior = OverlordContain ModuleTag_T\n    Slots = 1\n    PayloadTemplateName = AATurret\n  End\n")
@@ -201,6 +203,9 @@ class WeaponsTests(unittest.TestCase):
 
     def test_dummy_weapons_are_left_out(self):         # no damage and nothing carried: an empty block, a 0-damage gun
         self.assertEqual([r[0] for r in uw.weapons(self.chaos, "Decoy")], ["Secondary"])
+
+    def test_weapon_that_aims_at_nothing_is_left_out(self):   # Chaos's hold-fire button dummies: every Anti... No
+        self.assertEqual([r[0] for r in uw.weapons(self.chaos, "Holder")], ["Primary"])
 
     def test_zero_damage_shell_counts(self):           # its shell does the damage
         self.assertEqual(uw.weapons(self.chaos, "Lobber")[0][:3], ["Primary", "Ground", 400])
