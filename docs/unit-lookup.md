@@ -29,7 +29,11 @@ The build stops, writing nothing, when Chaos changes something it relies on: a g
 build button that points at an object that does not exist, or a damage type the page has no word for (add it to
 `LABELS` in `tools/unit_lookup.py`, or for a weapon that does no harm to `NO_HARM_LABELS` in `tools/unit_wiki.py`;
 the wiki stops with `WikiMismatch`), an aura kind with no word (`KIND_WORDS` in `tools/unit_wiki.py`), a build
-variation that does not exist, or an AIData.ini without `GuardOuterModifierHuman`.
+variation that does not exist, an AIData.ini without `GuardOuterModifierHuman`, a weapon set or point defense that
+names a weapon the INI does not have (not `NONE`), a range field (`VisionRange`, `ShroudClearingRange`, `AttackRange`,
+`PrimaryDamageRadius`...) that is there but starts with no number (read as the game reads it, `sscanf "%f"`: Chaos's
+`AttackRange = 175.0.` is 175), or an `AutoAcquireEnemiesWhenIdle` word the game does not know. An absent field takes
+the game's default.
 
 **Rebuild after every Chaos update** and copy the new file to the phone again: an old page shows old numbers.
 
@@ -89,13 +93,15 @@ From top to bottom (the look is described in `DESIGN.md`). Each label has a smal
 Every number is read from the INI field the game reads, for the unit as built, with parents (`ObjectReskin`) followed
 as the Cameo Names reader does. A build stub the factory turns into one of several objects at random (the Black Market
 Tank: one of 43 tanks) shows only what all of them share and says so; its weapons, armor and body are left out when
-they differ. Links (outlined pills with `›`) open that
+they differ. A unit that starts with one of several riders at random (the Fundamentalist: its `InitialPayload` is a
+random build stub of three riders, each with its own weapon set) shows every weapon it may get, each marked "random 1
+of 3". Links (outlined pills with `›`) open that
 unit's or building's own card; Back returns.
 
 | Part | What it is |
 |---|---|
-| 📏 Ranges | Its longest weapon range (weapons that fire on their own), **Sight** (`VisionRange`), **Reveals** (`ShroudClearingRange`; none given = its sight, Object.cpp), **Detects stealth** (the detector's `DetectionRange`, else its sight; "later" when an upgrade turns it on), **Shown to all** (`ShroudRevealToAllRange`). Auras: a heal aura (`AutoHealBehavior` with a `Radius`: who it heals from its `KindOf` / `ForbiddenKindOf`, HP a second counted in whole logic frames), propaganda (`PropagandaTowerBehavior`: friendly units, not buildings), point defense (`PointDefenseLaserUpdate`: its weapon's range and what it shoots at, `PrimaryTargetTypes`: missiles, or aircraft for the Gazer); the same aura twice shows once with ×2. Then **range notes**, plain lines made from the numbers: "Shoots farther than it reveals (500 vs 200)…", "On its own it picks targets out to about 396 (sight 180 × 2.2)…", "Can't hit anything closer than 100…", "Reveals farther than it shoots…", "Detects stealth units within 200." The notes count only the unit's own guns (a turret or crew looks with its own sight). |
-| ⚔️ Weapons | Each weapon of the set it is built with, then its built-in turret's (row named "Turret ·", the Avenger's anti-air, the E-100's flak platform) and its crew's, the units a `SpawnBehavior` keeps replacing (row named "Stinger Soldier ×3 ·", an Angry Mob's members; harmful guns only). Dummy weapons that do nothing (a harmful type under 0.01 damage carrying no shot or OCL, like `DummyWeapon` and the E-100's 0-damage aim gun) and hold-fire button dummies that can aim at nothing (every `Anti…` field No) are left out. Per row: slot, Ground / Air tags, range ("anywhere" for a call-in), damage per shot, per second, damage type, minimum range and splash (`PrimaryDamageRadius`) when above 0; "on order only" for a weapon it never picks itself (the Patriot's assist missile). Damage stays empty where the card's quick numbers use another source (stand-in weapons of damage 1, suicide blasts). |
+| 📏 Ranges | Its longest weapon range (weapons that fire on their own), **Sight** (`VisionRange`), **Reveals** (`ShroudClearingRange`; none given = its sight, Object.cpp), **Detects stealth** (the detector's `DetectionRange`, else its sight; "later" when an upgrade turns it on), **Shown to all** (`ShroudRevealToAllRange`). Auras: a heal aura (`AutoHealBehavior` with a `Radius`: who it heals from its `KindOf` / `ForbiddenKindOf`, HP a second counted in whole logic frames), propaganda (`PropagandaTowerBehavior`: friendly units, not buildings), point defense (`PointDefenseLaserUpdate`: its weapon's range and what it shoots at, `PrimaryTargetTypes`: missiles, or aircraft for the Gazer); the same aura twice shows once with ×2. Then **range notes**, plain lines made from the numbers: "Shoots farther than it reveals (500 vs 200): to target an enemy unit past 200, another unit or a scan must reveal it. You can still order it to fire at a spot on the ground out to 500.", "On its own it picks targets out to about N (sight × 2.2)…" when that is short of its range, or for a unit whose AI has no `Yes` in `AutoAcquireEnemiesWhenIdle` (the Tomahawk: `No NotWhileAttacking`) "Doesn't attack on its own, even when an enemy is in range: it waits for your orders.", "While stealthed it doesn't attack on its own." (no `Stealthed` there), "Can't hit anything closer than 100…" only when every weapon has a minimum range, else per weapon ("Its Tertiary weapon can't hit closer than 20: air units that close are safe from it." on the Trump Tower, whose gun still hits ground units that close), "Reveals farther than it shoots…", "Detects stealth units within 200." The sight and reveal notes count only the unit's own guns (a turret or crew looks with its own sight). |
+| ⚔️ Weapons | Each weapon of the set it is built with, then its built-in turret's (row named "Turret ·", the Avenger's anti-air, the E-100's flak platform) and its crew's, the units a `SpawnBehavior` keeps replacing (row named "Stinger Soldier ×3 ·", an Angry Mob's members; harmful guns only). Dummy weapons that do nothing (a harmful type under 0.01 damage carrying no shot or OCL, like `DummyWeapon` and the E-100's 0-damage aim gun) and hold-fire button dummies that can aim at nothing (every `Anti…` field No) are left out. Per row: slot, Ground / Air tags, range ("anywhere" for a call-in), damage per shot, per second, damage type, minimum range and splash (`PrimaryDamageRadius`) when above 0, plus **Outer splash** ("25: 50 dmg") when `SecondaryDamageRadius` is wider: the hit reaches that far and targets outside the primary radius take `SecondaryDamage` (Weapon.cpp); "on order only" for a weapon it never picks itself (the Patriot's assist missile). Damage stays empty where the card's quick numbers use another source (stand-in weapons of damage 1, suicide blasts). |
 | 🛡️ Armor | Every damage type some playable unit deals, with its percent: above 100% orange, 50% or less red, the 100% ones on one line. |
 | 🏭 Production | Cost, build time, power, **Built at**, **Needs**, **Builds** (what its own build buttons make), **Upgrades** it researches (name and cost; Chaos's free taunt and build-list scroll buttons are left out), **Abilities** (its other named buttons, without Stop, Guard, Attack Move, Sell, Evacuate, Rally Point). |
 | 🚚 Body | Speed, crusher level and crushable level (it runs over an enemy whose crushable level is below its crusher level), whether anything on the field can run it over, stealth, seats / garrison / max at once. |
@@ -103,7 +109,12 @@ unit's or building's own card; Back returns.
 What the sight number means, checked in the released game source: a human player's idle unit attacks an enemy you
 can see (not in fog) only within its sight × `GuardOuterModifierHuman` (AIData.ini, 2.2) and within its weapon range
 (`AIUpdate::getNextMoodTarget`, `AI::getAdjustedVisionRangeForObject`); inside a building or transport it looks as far
-as its longest weapon plus the building's radius. The factor is read as the game reads it: `Data\INI\Default\AIData.ini`
+as its longest weapon plus the building's radius. Only when its AI module's `AutoAcquireEnemiesWhenIdle` has `Yes`
+(read like `INI::parseBitString32`: `NONE`, plain words, `+`/`-`; the default is none): without it an idle unit never
+picks a target (about 100 armed Chaos units, much of the artillery), and without `Stealthed` it doesn't while
+stealthed. Reveal limits which enemy *units* you can target (you click what you see); a weapon that hits ground units
+can still be ordered to fire at a spot on the ground beyond its own reveal (a position is a ground target,
+`CommandXlat.cpp` `canAnyForceAttack`, `WeaponSet.cpp`). The factor is read as the game reads it: `Data\INI\Default\AIData.ini`
 then `Data\INI\AIData.ini`, each from the first archive that has it (Chaos keeps its Default AIData.ini in
 `!Shw_scripts.gib`; GuardOuterModifierHuman is 2.2 there too). Not on the page: a guarding unit of yours uses
 GuardInnerModifierHuman (1.8) around the guarded spot, and enemy AI units look out to sight × GuardOuterModifierAI (2.6
@@ -114,9 +125,10 @@ propaganda does (it is set in Chaos's GameData.ini); the page says so.
 
 `dist\unit-wiki.xlsx`, one row per card (735), the header row and name column frozen, filters on. Columns: name,
 build button, side, generals, kind, cost, build time (s), power, HP, speed, sight, reveals, detects stealth, then for
-the Primary, Secondary and Tertiary weapon its range (-1 = anywhere), min range, damage, per second, type and
-ground/air (its own guns), **Other weapons** (its turret's and crew's guns as text, "Turret Primary: Air, range 370,
-damage 13, 75/s, Gattling"), then one `Armor <type> %` column per damage type (empty for a random build stub whose
+the Primary, Secondary and Tertiary weapon its range (-1 = anywhere), min range, damage, per second, type,
+ground/air, splash and outer splash ("25: 50 dmg") (its own guns; for a random rider unit only what its picks share),
+**Other weapons** (its turret's and crew's guns and each random pick as text, "Turret Primary: Air, range 370,
+damage 13, 75/s, Gattling, splash 1"), then one `Armor <type> %` column per damage type (empty for a random build stub whose
 variations wear different armor). Sort or filter it, for example "Primary range > 225" for
 every unit that outranges the Patriot's ground missile. Like the page it holds Chaos's numbers, so it stays in
 `dist\`.
