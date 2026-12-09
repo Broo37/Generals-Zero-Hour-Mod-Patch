@@ -40,8 +40,8 @@ removes archives of add-ons switched off. To remove it, delete that folder.
   (`GlobalData::parseGameDataDefinition`, checked in Vanguard's source); not yet seen in game.
 - Saves made before this fix, or in GenLauncher, won't load: Vanguard refuses a save that names an object it
   doesn't have, and the data differs anyway. Start fresh games.
-- Movies from an archive: verified in source, untested on screen (Shockwave intro at start, the Generals
-  Challenge background and the 8 Chaos general portraits).
+- Movies from an archive: the Shockwave intro plays from `V021_ChaosLooseFiles.big` (seen 2026-12-09); the
+  Generals Challenge background and the 8 Chaos general portraits are not yet seen on screen.
 - Starting a map can't be tested without a window: `-file` is a debug-build switch, and a headless LAN match
   would advertise itself on Vanguard's relay. Instead, a static check: with the fixes Vanguard defines the same
   3,801 objects as GenLauncher's game (none missing either way), so a challenge map's `map.ini` meets the same
@@ -56,7 +56,9 @@ removes archives of add-ons switched off. To remove it, delete that folder.
 
 1. Open the Vanguard launcher, pick **Shockwave Chaos** under Mod, PLAY.
 2. At start: the Shockwave intro **video** plays (before the fix: only a still picture), then the Chaos menu
-   backdrop (ShellMapSHW), not vanilla Zero Hour.
+   backdrop (ShellMapSHW), not vanilla Zero Hour. **Passed 2026-12-09.** The video starts only after the game
+   has loaded Chaos (about 8 s): the game makes the intro in `GameClient::init` and plays it from
+   `GameClient::update`, which runs after every INI file has loaded, so it waits in GenLauncher too.
 3. Generals Challenge: pick any general. The map starts (the second build said the map was unreadable). The
    challenge background movie and the Chaos general portraits show.
 4. Skirmish vs one Hard AI as Tao: the AI builds and attacks (Chaos AI scripts), Cameo Names Tactical on the
@@ -94,4 +96,7 @@ Challenge map was refused as "unreadable" (Vanguard's "the map file is damaged",
 China 01 Artillery - Warned crashed (`ReleaseCrashInfo.txt`), and an old save was refused
 (`GLAKarlGeratSuperweapon` missing). The third build adds `V022_VanguardFixes.big`; it crashed at start on
 HellStorm's number (13:34). The fourth build edits that number and moves the intro to the slot Vanguard plays.
-Not yet tested in game.
+
+In game, fourth build (2026-12-09): the intro video plays (check 2). `GLA01 Chaos Stealth ver2` (udr's GLA
+Stealth mission, started from Skirmish) played about a minute with Chaos's units fighting, 165 FPS, 60 ticks a
+second; the log has no error line and the game closed cleanly. Checks 3 to 7 are still open.
