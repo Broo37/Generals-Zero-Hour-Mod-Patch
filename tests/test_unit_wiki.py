@@ -275,6 +275,53 @@ class ButtonsAndBodyTests(unittest.TestCase):
                           "seats": {}})
 
 
+def _sheet_data():
+    wiki = {"r": {"s": 180, "v": 200, "d": 250}, "n": [], "a": 0, "b": {"sp": 60},
+            "w": [["Primary", "Ground + Air", 500, 100, "150", "20", "Explosive", 10, False],
+                  ["Tertiary", "Air", 400, 0, "5.5", "", "Guns", 0, False]],
+            "p": {"t": 20.0, "pw": -2, "at": [], "nd": [], "bd": [], "up": [], "ab": []}}
+    plain = {"r": {}, "n": [], "a": 1, "b": {"sp": None}, "w": [],
+             "p": {"t": 7.5, "pw": 0, "at": [], "nd": [], "bd": [], "up": [], "ab": []}}
+    return {"generals": [{"short": "USA", "faction": "USA"}, {"short": "Laser", "faction": "USA"}],
+            "armors": [[["Explosive", 50], ["Guns", 100]], [["Guns", 25], ["Explosive", 100]]],
+            "cards": [{"name": "Tomahawk", "alias": "", "kind": "Vehicle", "by": [[0, []], [1, []]], "cost": 1200,
+                       "stats": {"top": [["HP", "240"], ["Speed", "60"]], "guns": [], "inside": ""}, "wiki": wiki},
+                      {"name": "Fence", "alias": "Wall", "kind": "Building", "by": [[1, []]], "cost": 0,
+                       "stats": {"top": [["HP each", "50"]], "guns": [], "inside": ""}, "wiki": plain}]}
+
+
+class SheetTests(unittest.TestCase):
+    """The Excel sheet of every card: one row each, frozen header, filters on."""
+
+    def test_rows_and_columns(self):
+        import openpyxl
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "unit-wiki.xlsx")
+            self.assertEqual(uw.write_xlsx(_sheet_data(), path), 2)
+            ws = openpyxl.load_workbook(path).active
+            rows = [[c.value for c in r] for r in ws.iter_rows()]
+        head = rows[0]
+        self.assertEqual(head[:13], ["Name", "Build button", "Side", "Generals", "Kind", "Cost", "Build time (s)",
+                                     "Power", "HP", "Speed", "Sight", "Reveals", "Detects stealth"])
+        self.assertEqual(head[13:19], ["Primary range", "Primary min range", "Primary damage", "Primary per second",
+                                       "Primary type", "Primary ground/air"])
+        self.assertEqual(head[-2:], ["Armor Explosive %", "Armor Guns %"])
+        self.assertEqual(ws.freeze_panes, "B2")
+        self.assertEqual(ws.auto_filter.ref, f"A1:{openpyxl.utils.get_column_letter(len(head))}3")
+        tom = dict(zip(head, rows[1]))
+        self.assertEqual([tom[k] for k in ("Name", "Side", "Generals", "Cost", "Build time (s)", "Power", "HP", "Speed",
+                                           "Sight", "Reveals", "Detects stealth")],
+                         ["Tomahawk", "USA", "USA, Laser", 1200, 20, -2, 240, 60, 180, 200, 250])
+        self.assertEqual([tom[f"Primary {k}"] for k in ("range", "min range", "damage", "per second", "type",
+                                                        "ground/air")],
+                         [500, 100, 150, 20, "Explosive", "Ground + Air"])
+        self.assertEqual((tom["Secondary range"], tom["Tertiary damage"], tom["Tertiary per second"]), (None, 5.5, None))
+        self.assertEqual((tom["Armor Explosive %"], tom["Armor Guns %"]), (50, 100))
+        fence = dict(zip(head, rows[2]))
+        self.assertEqual((fence["Build button"], fence["HP"], fence["Speed"], fence["Build time (s)"], fence["Sight"]),
+                         ("Wall", 50, None, 7.5, 0))      # sight 0 (engine default), sorts as a number
+
+
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
 class ChaosRangesTests(unittest.TestCase):
     """The real Chaos v49 numbers (read 2026-12-09)."""
@@ -310,6 +357,28 @@ class ChaosRangesTests(unittest.TestCase):
 
     def test_guard_factor(self):                       # AIData.ini GuardOuterModifierHuman (Zero Hour: 2.2)
         self.assertEqual(uw.guard_factor(self.chaos), 2.2)
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class ChaosBuildTests(unittest.TestCase):
+    """build_unit_lookup.py writes the page and the sheet from the installed Chaos."""
+
+    def test_page_and_sheet(self):
+        import openpyxl
+        import build_unit_lookup
+        with tempfile.TemporaryDirectory() as d:
+            page, sheet = os.path.join(d, "unit-lookup.html"), os.path.join(d, "unit-wiki.xlsx")
+            counts = build_unit_lookup.build(CHAOS_DIR, GAME_DIR, page, sheet)
+            self.assertEqual(counts["rows"], counts["cards"])
+            self.assertLess(counts["bytes"], 3_000_000)
+            wb = openpyxl.load_workbook(sheet, read_only=True)
+            rows = [list(r) for r in wb.active.iter_rows(values_only=True)]
+            wb.close()                                  # read-only keeps the file open (Windows can't delete it)
+        head = rows[0]
+        self.assertEqual(len(rows) - 1, counts["cards"])
+        tom = [dict(zip(head, r)) for r in rows[1:] if r[0] == "Hummahawk"]   # Chaos names the Tomahawk so
+        self.assertTrue(tom)
+        self.assertEqual((tom[0]["Sight"], tom[0]["Reveals"], tom[0]["Primary range"]), (180, 200, 500))
 
 
 if __name__ == "__main__":

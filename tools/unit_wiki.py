@@ -369,3 +369,73 @@ def examples(cards, n=3):
                 got.append([i, v])
         out[key] = got
     return out
+
+
+# ---------------------------------------------------------------- the Excel sheet
+
+SHEET_SLOTS = ("Primary", "Secondary", "Tertiary")
+SHEET_WEAPON = ("range", "min range", "damage", "per second", "type", "ground/air")
+
+
+def _number_or_text(text):
+    """A page number text ("240", "5.5") as a number for sorting; "" or None as an empty cell."""
+    if text in ("", None):
+        return None
+    try:
+        x = float(text)
+    except (TypeError, ValueError):
+        return text
+    return int(x) if x == int(x) else x
+
+
+def sheet_rows(data):
+    """(header, rows) of the Excel sheet: one row per card (see write_xlsx)."""
+    words = list(dict.fromkeys(w for rows in data["armors"] for w, _pct in rows))
+    order = {w: i for i, w in enumerate(ul.LABELS.values())}
+    words.sort(key=lambda w: (order.get(w, len(order)), w))
+    head = (["Name", "Build button", "Side", "Generals", "Kind", "Cost", "Build time (s)", "Power", "HP", "Speed",
+             "Sight", "Reveals", "Detects stealth"]
+            + [f"{slot} {k}" for slot in SHEET_SLOTS for k in SHEET_WEAPON] + [f"Armor {w} %" for w in words])
+    out = []
+    for c in data["cards"]:
+        w, gens = c["wiki"], list(dict.fromkeys(g for g, _at in c["by"]))
+        top = {("HP" if k == "HP each" else k): v for k, v in c["stats"]["top"]}
+        row = [c["name"], c["alias"] or None,
+               ", ".join(dict.fromkeys(data["generals"][g]["faction"] for g in gens)),
+               ", ".join(data["generals"][g]["short"] for g in gens), c["kind"], c["cost"],
+               _number_or_text(w["p"]["t"]), w["p"]["pw"], _number_or_text(top.get("HP")), w["b"].get("sp"),
+               w["r"].get("s", 0), w["r"].get("v", 0), w["r"].get("d")]
+        by_slot = {r[0]: r for r in w["w"]}
+        for slot in SHEET_SLOTS:
+            r = by_slot.get(slot)
+            row += ([r[2], r[3] or None, _number_or_text(r[4]), _number_or_text(r[5]), r[6], r[1] or None]
+                    if r else [None] * len(SHEET_WEAPON))
+        armor = dict(map(tuple, data["armors"][w["a"]]))
+        row += [armor.get(x) for x in words]
+        out.append(row)
+    return head, out
+
+
+def write_xlsx(data, path):
+    """Write the Excel sheet of every card to path (openpyxl): a frozen header row and name column, filters on, one
+    row per card: name, build button, side, generals, kind, cost, build time, power, HP, speed, sight, reveals,
+    detects stealth, then per weapon slot its range / min range / damage / per second / type / ground-air (-1 range =
+    anywhere), then one column per damage type with the armor percent. Returns the number of card rows."""
+    import openpyxl
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+    head, rows = sheet_rows(data)
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Units"
+    ws.append(head)
+    for row in rows:
+        ws.append(row)
+    for cell in ws[1]:
+        cell.font = Font(bold=True)
+    ws.freeze_panes = "B2"
+    ws.auto_filter.ref = f"A1:{get_column_letter(len(head))}{len(rows) + 1}"
+    ws.column_dimensions["A"].width = 30
+    ws.column_dimensions["D"].width = 24
+    wb.save(path)
+    return len(rows)
