@@ -3351,9 +3351,12 @@ class CameoBuildTests(unittest.TestCase):
         # the Balrog (no text in Chaos, numbers only); 2026-12-03: + 135 weapon switch / fire buttons (the design's
         # scratch run said 133: it missed 7 buttons with no WeaponSlot line, which the engine reads as PRIMARY; the
         # final review took 5 off: 2 Tech Airport call-ins, Jarmen's vehicle snipe and 2 Exo Suit switches);
-        # 2026-12-08: + the Heavy Weapons Plant's 2 build buttons (always in)
+        # 2026-12-08: + the Heavy Weapons Plant's 2 build buttons (always in); 2026-12-09: + the Dragon Tank's napalm
+        # spray button, whose weapon (DragonTankNapalmPuddleWeapon, range 50) is an indented Weapon block in Chaos's
+        # Weapon.ini: the shared reader now reads it, as the game does (built before and after: the only change)
         self.assertTrue(set(PLANT_TIPS) <= set(ours))
-        self.assertEqual(len(ours), 744 + 409 + 143 + 1 + 135 + 2)
+        self.assertIn("ccn_tip:command_chinadragontankunignitednapalmspray", ours)
+        self.assertEqual(len(ours), 744 + 409 + 143 + 1 + 135 + 2 + 1)
 
     def test_load_order(self):
         # the game keeps the first copy in lower-case name order: ours over Tooltip Marks' and Chaos's Generals.str
