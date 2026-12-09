@@ -322,6 +322,29 @@ class SheetTests(unittest.TestCase):
                          ("Wall", 50, None, 7.5, 0))      # sight 0 (engine default), sorts as a number
 
 
+class PageTemplateTests(unittest.TestCase):
+    """The page's new parts are in the template (the browser check in docs/unit-lookup.md covers how they work)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.html = ul.page_html({"generals": [], "lists": [], "cards": [], "armors": [], "guard": 2.2,
+                                 "ranges": {"range": [], "sight": [], "reveal": []}})
+
+    def test_parts(self):
+        for text in ("Full details", "Ranges explained", "Browse", 'id="browse-btn"', 'id="ranges-btn"',
+                     'id="view"'):
+            self.assertIn(text, self.html)
+
+    def test_history_counts_its_own_steps(self):    # Back never leaves the page: it knows how deep it went
+        self.assertIn("history.pushState", self.html)
+        self.assertNotIn("innerHTML", self.html)
+
+    def test_range_words_match_the_engine(self):     # the help screen states the engine's rules, not guesses
+        for text in ("GuardOuterModifierHuman", "ShroudClearingRange", "VisionRange", "DetectionRange",
+                     "MinimumAttackRange", "PrimaryDamageRadius", "not verified"):
+            self.assertIn(text, self.html)
+
+
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
 class ChaosRangesTests(unittest.TestCase):
     """The real Chaos v49 numbers (read 2026-12-09)."""

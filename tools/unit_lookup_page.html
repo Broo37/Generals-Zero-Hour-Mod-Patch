@@ -32,6 +32,11 @@
 
   header { position: sticky; top: 0; z-index: 1; background: var(--ground); padding: 10px 12px 10px; }
   .bar { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 8px; }
+  .go { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0;
+        background: var(--card); border: 0; border-radius: 4px; cursor: pointer; }
+  .go .e { margin: 0; font-size: 20px; }
+  .go[aria-current="page"] { border-bottom: 2px solid var(--kill); }
   .me { position: relative; display: flex; align-items: center; height: 44px; padding-left: 12px;
         background: var(--card); border-radius: 4px; color: var(--khaki); font-size: 15px; }
   .me-lab { flex: none; }
@@ -146,11 +151,51 @@
   .says p { margin: 3px 0 0; font-size: 15px; }
   .fielded .chips { margin-top: 6px; }
 
+  /* Unit Wiki (2026-12-09): Full details fold, Ranges explained, Browse */
+  .wiki-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+                 min-height: 48px; padding: 0 12px; background: none; border: 0; border-top: 1px solid var(--line);
+                 color: var(--ink); font-weight: 700; text-align: left; cursor: pointer; }
+  .wiki-toggle .i { color: var(--khaki); transform: rotate(90deg); }
+  .wiki-toggle[aria-expanded="true"] .i { transform: rotate(-90deg); }
+  .wiki { border-top: 1px solid var(--line); scroll-margin-top: 130px; }
+  .wiki-note { margin: 0; padding: 8px 12px; color: var(--khaki); font-size: 13px; }
+  .part { border-top: 1px solid var(--line); }
+  .part-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0;
+            padding: 10px 12px 2px; font-size: 16px; line-height: 1.3; }
+  .part-link { flex: none; min-height: 32px; padding: 0 2px; background: none; border: 0; color: var(--khaki);
+               font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline; }
+  .part .cells { border-top: 0; }
+  .part .lines { display: grid; gap: 8px; padding: 8px 12px 12px; }
+  .notes { margin: 0; padding: 4px 12px 12px 30px; display: grid; gap: 6px; font-size: 15px; }
+  .aura { margin: 0; padding: 0 12px 8px; font-size: 15px; }
+  .gun-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0; padding: 9px 12px 0;
+           font-size: 14px; font-weight: 700; line-height: 1; }
+  .gun-h .slot { color: var(--khaki); font-weight: 600; }
+  .gun-h .order { color: var(--khaki); font-weight: 400; }
+  .cell .word { display: block; font-size: 16px; line-height: 1.6; }
+  .chip .cost-n { color: var(--khaki); }
+  .link { cursor: pointer; background: none; color: var(--ink); text-align: left; }
+  .link::after { content: "\203A"; color: var(--khaki); margin-left: 2px; }
+  .more-line .lab, .lines .lab { flex: none; }
+  .view-head { margin: 0 0 10px; font: 700 26px/1.1 var(--num); }
+  .help { padding: 4px 12px 12px; }
+  .help h2 { margin: 14px 0 4px; font-size: 16px; line-height: 1.3; }
+  .help p { margin: 0 0 6px; font-size: 15px; }
+  .help .field { color: var(--khaki); font-size: 13px; }
+  .ex { display: grid; gap: 0; }
+  .pickrow { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0 0 6px; }
+  .pickrow select { width: 100%; height: 44px; padding: 0 10px; background: var(--card); color: var(--ink);
+                    border: 0; border-radius: 4px; font: inherit; }
+  .group-h { display: flex; align-items: center; gap: 6px; margin: 16px 2px 2px; color: var(--khaki); font-size: 13px;
+             font-weight: 600; }
+  .group-h .num { color: var(--ink); font-size: 16px; }
+
   @media (hover: hover) {
     .clear:hover { color: var(--kill); }
     .row:hover { background: var(--card); }
     .krow:hover { background: rgba(255, 122, 26, .10); }
-    .back:hover, .kill-pick:hover { color: var(--kill); }
+    .back:hover, .kill-pick:hover, .part-link:hover, .wiki-toggle:hover { color: var(--kill); }
+    .go:hover, .link:hover { background: var(--kill-tint); }
   }
   .row:active { background: var(--card); }
   .krow:active { background: rgba(255, 122, 26, .16); }
@@ -165,6 +210,7 @@
 <body>
 <header>
   <div class="bar">
+    <div class="top">
     <label class="me"><span class="me-lab">Me</span>
       <span class="me-pick">
         <select id="me"><option value="">Pick your general</option></select>
@@ -173,6 +219,11 @@
       <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor"
         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </label>
+    <button id="browse-btn" class="go" type="button" aria-label="Browse every unit of a general"
+            title="Browse"><span class="e" aria-hidden="true">📚</span></button>
+    <button id="ranges-btn" class="go" type="button" aria-label="Ranges explained" title="Ranges explained"><span
+            class="e" aria-hidden="true">📏</span></button>
+    </div>
     <div class="find">
       <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor"
         stroke-width="2"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -188,6 +239,7 @@
 <main>
   <section id="list" aria-live="polite"></section>
   <article id="card" hidden></article>
+  <section id="view" hidden></section>
 </main>
 <div id="icons" hidden>
   <svg class="i" data-i="back" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none"
@@ -218,13 +270,20 @@
   var TOP = { HP: "HP", Speed: "Speed", Power: "Power", Build: "Build time" };
   // a small picture before each label so it is found without reading (generals and sides get badges: see badge())
   var EMOJI = { "HP": "❤️", "HP each": "❤️", "Speed": "💨", "Power": "⚡", "Build time": "⏱️", "Range": "📏",
-                "Damage": "💥", "Per second": "⏩" };
+                "Damage": "💥", "Per second": "⏩", "Sight": "👁️", "Reveals": "🗺️", "Detects stealth": "🕵️",
+                "Shown to all": "📢", "Min range": "↔️", "Splash": "💣", "Type": "🧪", "Cost": "💰",
+                "Crusher level": "🚜", "Crushable level": "🥫" };
   var SIDES = ["USA", "China", "GLA"];
   var me = document.getElementById("me"), find = document.getElementById("find"), clear = document.getElementById("clear");
   var meNow = document.getElementById("me-now");
   var listEl = document.getElementById("list"), cardEl = document.getElementById("card");
   var icons = document.getElementById("icons");
-  var byId = {}, bySide = {}, fromList = false;
+  var byId = {}, bySide = {};
+  var view = document.getElementById("view"), browseBtn = document.getElementById("browse-btn");
+  var rangesBtn = document.getElementById("ranges-btn");
+  var KINDS = [["Infantry", "Infantry"], ["Vehicle", "Vehicles"], ["Aircraft", "Aircraft"], ["Building", "Buildings"],
+               ["Other", "Other"]];
+  var shownKey = "", memo = Object.create(null);  // the last view drawn; scroll spots of views to come back to
   D.cards.forEach(function (c, i) { byId[c.id] = i; });
   D.generals.forEach(function (g, i) { bySide[g.side] = i; });
   var shortsOf = D.cards.map(function (c) {
@@ -289,15 +348,27 @@
     });
     return out;
   }
-  function hashFor(side, id) {
+  function hashOf(o) {                         // the address of a view: general, card, Full details open, view
     var p = [];
-    if (side) { p.push("g=" + encodeURIComponent(side)); }
-    if (id) { p.push("u=" + encodeURIComponent(id)); }
+    ["g", "u", "w", "v", "b"].forEach(function (k) { if (o[k]) { p.push(k + "=" + encodeURIComponent(o[k])); } });
     return "#" + p.join("&");
   }
+  function hashFor(side, id, more) { return hashOf(Object.assign({ g: side, u: id }, more || {})); }
+  // Steps this page took are counted in history.state, so Back goes back only over our own steps and never leaves
+  // the page (an address opened from a home-screen icon has depth 0: Back then goes up one level instead)
+  function depth() { return (history.state && history.state.d) || 0; }
+  function go(hash) {
+    memo[hash] = 0;                              // a view opened anew starts at its top
+    history.pushState({ d: depth() + 1 }, "", hash);
+    render();
+  }
+  function up(hash) {                            // Back: our last step, else the level above
+    if (depth() > 0) { history.back(); } else { history.replaceState(history.state, "", hash); render(); }
+  }
+  function keepHash(more) { return hashOf(Object.assign(params(), { g: me.value }, more || {})); }
   function general() { return Object.prototype.hasOwnProperty.call(bySide, me.value) ? bySide[me.value] : -1; }
   function card() { var u = params().u; return u && Object.prototype.hasOwnProperty.call(byId, u) ? byId[u] : -1; }
-  function open(i) { fromList = true; location.hash = hashFor(me.value, D.cards[i].id); }
+  function open(i) { go(hashFor(me.value, D.cards[i].id)); }
 
   SIDES.forEach(function (side) {               // the phone's own list shows text only: grouped under the side's name
     var group = el("optgroup");
@@ -321,7 +392,7 @@
   var saved = readSaved(), linked = params().g;
   var start = Object.prototype.hasOwnProperty.call(bySide, saved) ? saved : linked;
   if (Object.prototype.hasOwnProperty.call(bySide, start)) { me.value = start; writeSaved(start); }
-  if ((linked || "") !== me.value) { history.replaceState(null, "", hashFor(me.value, params().u)); }
+  if ((linked || "") !== me.value) { history.replaceState(history.state, "", keepHash()); }
 
   function byLine(c) {                          // up to two generals who build it, then "+N"
     var line = el("span", "row-by"), gens = gensOf(c), shown = gens.length > 2 ? gens.slice(0, 2) : gens;
@@ -331,6 +402,19 @@
     });
     if (gens.length > shown.length) { line.appendChild(document.createTextNode(" +" + (gens.length - shown.length))); }
     return line;
+  }
+
+  function rowFor(i, byAlias) {                // a result row: picture, name, who fields it; tap opens the card
+    var c = D.cards[i], row = el("button", "row");
+    row.type = "button";
+    row.appendChild(picture(c.pic, "row-pic"));
+    var name = el("span", "row-name", c.name), twin = keyCount[rowKey[i]] > 1;
+    if (c.alias && (twin || byAlias)) { name.appendChild(el("span", "row-alias", " (" + c.alias + ")")); }
+    if (twin && c.cost) { name.appendChild(el("span", "row-alias", " $" + c.cost)); }
+    row.appendChild(name);
+    row.appendChild(byLine(c));
+    row.addEventListener("click", function () { open(i); });
+    return row;
   }
 
   function renderList() {
@@ -355,20 +439,7 @@
       listEl.appendChild(el("p", "hint", "Nothing matches “" + find.value.trim() + "”. Try fewer letters."));
       return;
     }
-    found.slice(0, LIMIT).forEach(function (f) {
-      var i = f[2], c = D.cards[i], row = el("button", "row");
-      row.type = "button";
-      row.appendChild(picture(c.pic, "row-pic"));
-      var name = el("span", "row-name", c.name), twin = keyCount[rowKey[i]] > 1;
-      if (c.alias && (twin || (f[0] >= 500 && f[0] < 999))) {
-        name.appendChild(el("span", "row-alias", " (" + c.alias + ")"));
-      }
-      if (twin && c.cost) { name.appendChild(el("span", "row-alias", " $" + c.cost)); }
-      row.appendChild(name);
-      row.appendChild(byLine(c));
-      row.addEventListener("click", function () { open(i); });
-      listEl.appendChild(row);
-    });
+    found.slice(0, LIMIT).forEach(function (f) { listEl.appendChild(rowFor(f[2], f[0] >= 500 && f[0] < 999)); });
     if (found.length > LIMIT) {
       listEl.appendChild(el("p", "hint", "First " + LIMIT + " of " + found.length + " shown. Type more letters."));
     }
@@ -498,17 +569,19 @@
     parent.appendChild(line);
   }
 
-  function renderCard(i) {
-    var c = D.cards[i], g = general();
-    cardEl.textContent = "";
+  function backButton(parent, hash) {          // Back: our last step, else `hash` (the level above)
     var back = el("button", "back");
     back.type = "button";
     back.appendChild(icon("back"));
     back.appendChild(el("span", null, "Back"));
-    back.addEventListener("click", function () {
-      if (fromList) { history.back(); } else { history.replaceState(null, "", hashFor(me.value)); render(); }
-    });
-    cardEl.appendChild(back);
+    back.addEventListener("click", function () { up(hash); });
+    parent.appendChild(back);
+  }
+
+  function renderCard(i, full) {
+    var c = D.cards[i], g = general();
+    cardEl.textContent = "";
+    backButton(cardEl, full ? hashFor(me.value, c.id) : hashFor(me.value));
 
     var unit = el("div", "unit"), id = el("div", "id"), who = el("div");
     id.appendChild(picture(c.pic, "id-pic"));
@@ -583,26 +656,313 @@
     gensOf(c).forEach(function (g) { chips.appendChild(el("span", "chip gen")).appendChild(whoTag(g)); });
     fielded.appendChild(chips);
     unit.appendChild(fielded);
+    if (c.wiki) {
+      var toggle = el("button", "wiki-toggle");
+      toggle.type = "button";
+      toggle.id = "wiki-toggle";
+      toggle.setAttribute("aria-expanded", full ? "true" : "false");
+      toggle.appendChild(withE(el("span", null, "Full details"), "📖"));
+      toggle.appendChild(icon("next"));
+      toggle.addEventListener("click", function () {
+        if (full) { up(hashFor(me.value, c.id)); } else { go(hashFor(me.value, c.id, { w: "1" })); }
+      });
+      unit.appendChild(toggle);
+      if (full) { unit.appendChild(wikiBlock(c)); }
+    }
     cardEl.appendChild(unit);
   }
 
+  // ---------------------------------------------------------------- Unit Wiki: Full details
+  function part(parent, emoji, title, helpLink) {
+    var sec = el("section", "part"), h = el("h3", "part-h");
+    h.appendChild(withE(el("span", null, title), emoji));
+    if (helpLink) {
+      var a = el("button", "part-link", "Ranges explained");
+      a.type = "button";
+      a.addEventListener("click", function () { go(hashFor(me.value, null, { v: "ranges" })); });
+      h.appendChild(a);
+    }
+    sec.appendChild(h);
+    parent.appendChild(sec);
+    return sec;
+  }
+  function wordCell(label, word) {
+    var box = el("div", "cell");
+    box.appendChild(withE(el("small", null, label), EMOJI[label]));
+    box.appendChild(el("span", "word", word || "–"));
+    return box;
+  }
+  function cellsOf(parent, list) {               // [[label, value]]: three to a row
+    var cells = el("div", "cells");
+    list.forEach(function (x) { cells.appendChild(x[2] ? wordCell(x[0], x[1]) : cell(x[0], x[1])); });
+    parent.appendChild(cells);
+  }
+  function linkPill(target) {                    // a card's index opens it; a name without a card is a plain pill
+    if (typeof target !== "number" || !D.cards[target]) { return el("span", "pill need", String(target)); }
+    var b = el("button", "pill need link", D.cards[target].name);
+    b.type = "button";
+    b.addEventListener("click", function () { open(target); });
+    return b;
+  }
+  function pillLine(parent, emoji, label, items, make) {
+    var line = el("div", "more-line");
+    line.appendChild(withE(el("span", "lab", label), emoji));
+    items.forEach(function (x, k) { make(line, x, k); });
+    parent.appendChild(line);
+  }
+  function rangeText(n) { return n === -1 ? "anywhere" : n === null || n === undefined ? "" : String(n); }
+  function secs(t) { return t ? (t === Math.round(t) ? t : t.toFixed(1)) + "s" : ""; }
+  var AURA = {
+    heal: function (a) { return "Heals friendly units within " + a[1] + ": " + a[2] + " HP every " + secs(a[3])
+                         + (a[4] ? " (after an upgrade)" : "") + "."; },
+    propaganda: function (a) { return "Propaganda within " + a[1] + ": your units get the Enthusiastic bonus"
+                               + (a[2] ? " and heal " + a[2] + "% a second" : "") + "."; },
+    pointdefense: function (a) { return "Shoots down incoming missiles and shells within " + a[1] + "."; }
+  };
+
+  function wikiBlock(c) {
+    var w = c.wiki, box = el("section", "wiki");
+    box.id = "wiki";
+    box.appendChild(el("p", "wiki-note", "As built: no upgrades, veterancy or General's Powers."));
+
+    var r = part(box, "📏", "Ranges", true), rc = [["Sight", String(w.r.s || 0)], ["Reveals", String(w.r.v || 0)]];
+    if (w.r.d) { rc.push(["Detects stealth", w.r.d + (w.r.dl ? " later" : "")]); }
+    if (w.r.a) { rc.push(["Shown to all", String(w.r.a)]); }
+    var longest = 0;
+    w.w.forEach(function (x) { if (x[1] && x[2] > longest && !x[8]) { longest = x[2]; } });
+    if (longest) { rc.unshift(["Range", String(longest)]); }
+    cellsOf(r, rc);
+    (w.r.au || []).forEach(function (a) { if (AURA[a[0]]) { r.appendChild(el("p", "aura", AURA[a[0]](a))); } });
+    if (w.n.length) {
+      var notes = el("ul", "notes");
+      w.n.forEach(function (n) { notes.appendChild(el("li", null, n)); });
+      r.appendChild(notes);
+    }
+
+    if (w.w.length) {
+      var wp = part(box, "⚔️", "Weapons");
+      w.w.forEach(function (x) {
+        var h = el("p", "gun-h");
+        h.appendChild(el("span", "slot", x[0]));
+        x[1].split(" + ").forEach(function (t, k) {
+          if (!t) { return; }
+          if (k) { h.appendChild(el("span", "and", " + ")); }
+          h.appendChild(el("span", t === "Air" ? "air" : "ground", t));
+        });
+        if (x[8]) { h.appendChild(el("span", "order", "on order only")); }
+        wp.appendChild(h);
+        var list = [["Range", rangeText(x[2]), x[2] === -1], ["Damage", x[4]], ["Per second", x[5]],
+                    ["Type", x[6], true]];
+        if (x[3]) { list.push(["Min range", String(x[3])]); }
+        if (x[7]) { list.push(["Splash", String(x[7])]); }
+        cellsOf(wp, list);
+      });
+    }
+
+    var rows = D.armors[w.a] || [];
+    if (rows.length) {
+      var ar = part(box, "🛡️", "Armor"), chips = el("div", "chips"), lines = el("div", "lines");
+      var normal = [];                             // types at 100% go on one plain line, not a wall of chips
+      rows.forEach(function (x) {
+        if (x[1] === 100) { normal.push(x[0]); return; }
+        var chip = el("span", "chip " + (x[1] > 100 ? "weak" : x[1] <= 50 ? "shrug" : "gen"), x[0]);
+        chip.appendChild(num(x[1] + "%"));
+        chips.appendChild(chip);
+      });
+      if (chips.childNodes.length) { lines.appendChild(chips); }
+      if (normal.length) {
+        var plainLine = el("p", "plain");
+        plainLine.appendChild(num("100%"));
+        plainLine.appendChild(document.createTextNode(" " + normal.join(", ")));
+        lines.appendChild(plainLine);
+      }
+      ar.appendChild(lines);
+    }
+
+    var p = w.p, pr = part(box, "🏭", "Production"), pc = [];
+    if (c.cost) { pc.push(["Cost", "$" + c.cost]); }
+    if (p.t) { pc.push(["Build time", secs(p.t)]); }
+    if (p.pw) { pc.push(["Power", (p.pw > 0 ? "+" : "") + p.pw]); }
+    if (pc.length) { cellsOf(pr, pc); }
+    var pl = el("div", "lines");
+    if (p.at.length) { pillLine(pl, "🏗️", "Built at", p.at, function (line, x) { line.appendChild(linkPill(x)); }); }
+    if (p.nd.length) {
+      pillLine(pl, "🔒", "Needs", p.nd, function (line, req, k) {
+        if (k) { line.appendChild(el("span", "joint", "+")); }
+        req.forEach(function (x, j) {
+          if (j) { line.appendChild(el("span", "joint", "or")); }
+          line.appendChild(linkPill(x));
+        });
+      });
+    }
+    if (p.bd.length) { pillLine(pl, "🛠️", "Builds", p.bd, function (line, x) { line.appendChild(linkPill(x)); }); }
+    if (p.up.length) {
+      pillLine(pl, "⬆️", "Upgrades", p.up, function (line, x) {
+        var chip = el("span", "chip gen", x[0]);
+        if (x[1]) { chip.appendChild(num("$" + x[1], "cost-n")); }
+        line.appendChild(chip);
+      });
+    }
+    if (p.ab.length) {
+      pillLine(pl, "✨", "Abilities", p.ab, function (line, x) { line.appendChild(el("span", "chip gen", x)); });
+    }
+    if (pl.childNodes.length) { pr.appendChild(pl); }
+    if (!pc.length && !pl.childNodes.length) { box.removeChild(pr); }
+
+    var b = w.b, bo = part(box, "🚚", "Body"), bc = [];
+    if (b.sp !== null && b.sp !== undefined) { bc.push(["Speed", String(b.sp)]); }
+    bc.push(["Crusher level", String(b.cr)]);
+    bc.push(["Crushable level", String(b.cb)]);
+    cellsOf(bo, bc);
+    var bl = el("div", "lines");
+    bl.appendChild(el("p", "plain", b.cr ? "Runs over enemies whose crushable level is below " + b.cr + "."
+                                         : "Runs over nothing."));
+    bl.appendChild(el("p", "plain", b.cd ? "Something on the field can run it over." : "Nothing can run it over."));
+    var ST = { now: "from the start", later: "after an upgrade or a power" };
+    if (b.st && b.st[1] !== "off") { bl.appendChild(withE(el("p", "plain", "Stealthed " + ST[b.st[1]] + "."), "👻")); }
+    Object.keys(b.se || {}).forEach(function (k) {
+      bl.appendChild(withE(el("p", "plain", (k === "Max" ? "Max at once" : k) + ": " + b.se[k]), "🪑"));
+    });
+    bo.appendChild(bl);
+    return box;
+  }
+
+  // ---------------------------------------------------------------- Browse and Ranges explained
+  function renderBrowse(side) {
+    view.textContent = "";
+    backButton(view, hashFor(me.value));
+    view.appendChild(withE(el("h1", "view-head", "Browse"), "📚"));
+    var pick = el("label", "pickrow"), sel = el("select");
+    sel.setAttribute("aria-label", "General to browse");
+    D.generals.forEach(function (g) { var o = el("option", null, g.label); o.value = g.side; sel.appendChild(o); });
+    var gi = Object.prototype.hasOwnProperty.call(bySide, side) ? bySide[side] : general() >= 0 ? general() : 0;
+    if (!D.generals.length) { view.appendChild(el("p", "hint", "No generals in this page.")); return; }
+    sel.value = D.generals[gi].side;
+    sel.addEventListener("change", function () {
+      history.replaceState(history.state, "", hashFor(me.value, null, { v: "browse", b: sel.value }));
+      render();
+    });
+    pick.appendChild(sel);
+    view.appendChild(pick);
+    KINDS.forEach(function (k) {
+      var ids = [];
+      D.cards.forEach(function (c, i) {
+        if (c.kind === k[0] && c.by.some(function (b) { return b[0] === gi; })) { ids.push(i); }
+      });
+      if (!ids.length) { return; }
+      ids.sort(function (a, b) { var x = D.cards[a].name, y = D.cards[b].name; return x < y ? -1 : x > y ? 1 : a - b; });
+      var h = el("h2", "group-h");
+      if (k[0] !== "Other") { h.appendChild(icon(k[0])); }
+      h.appendChild(el("span", null, k[1]));
+      h.appendChild(num(String(ids.length)));
+      view.appendChild(h);
+      ids.forEach(function (i) { view.appendChild(rowFor(i, false)); });
+    });
+  }
+
+  var HELP = [
+    ["📏", "Weapon range", "AttackRange",
+     "How far a weapon fires. Each weapon has its own; Full details lists them all."],
+    ["↔️", "Minimum range", "MinimumAttackRange",
+     "Some weapons can't fire at anything closer than this (artillery, big missiles). The unit backs off to fire; "
+     + "an enemy that stays that close is safe from that weapon."],
+    ["👁️", "Sight", "VisionRange",
+     "How far it looks for enemies on its own. A unit of yours standing idle attacks an enemy you can see (not in "
+     + "fog) when it is within its sight × GUARD (AIData.ini GuardOuterModifierHuman) and within its weapon range. "
+     + "Farther targets you have to order it to attack. Inside a building or transport it looks as far as its "
+     + "longest weapon."],
+    ["🗺️", "Reveals", "ShroudClearingRange",
+     "How far it lifts the fog for you and your allies. You can only target what you can see, so a unit that "
+     + "shoots farther than it reveals needs another unit, a radar scan or a spy to show the target."],
+    ["📢", "Shown to all", "ShroudRevealToAllRange",
+     "A few things also lift the fog around themselves for every enemy, unless they are stealthed and not "
+     + "detected."],
+    ["🕵️", "Detects stealth", "DetectionRange",
+     "Stealthed enemies within it are revealed to you. It is the detector's own DetectionRange, or the unit's "
+     + "sight when the detector gives none. \"Later\" means an upgrade turns the detector on."],
+    ["💣", "Splash", "PrimaryDamageRadius",
+     "A hit also damages everything within this radius of where it lands."],
+    ["💚", "Auras", "AutoHealBehavior, PropagandaTowerBehavior, PointDefenseLaserUpdate",
+     "A heal aura heals friendly units within its radius every few seconds. Propaganda gives your units within it "
+     + "the Enthusiastic weapon bonus and heals them a little each second; what the Enthusiastic bonus does is set "
+     + "in Chaos's GameData.ini and is not verified here. A point-defense laser shoots down incoming missiles and "
+     + "shells within its laser's range."],
+    ["🚜", "Crush", "CrusherLevel, CrushableLevel",
+     "A vehicle runs over an enemy when its crusher level is above the enemy's crushable level."]
+  ];
+  var EXAMPLES = [["range", "Longest weapon range (map-wide weapons left out)"], ["sight", "Sees farthest"],
+                  ["reveal", "Reveals farthest"]];
+
+  function renderRanges() {
+    view.textContent = "";
+    backButton(view, hashFor(me.value));
+    var unit = el("div", "unit"), help = el("div", "help");
+    help.appendChild(withE(el("h1", "view-head", "Ranges explained"), "📏"));
+    help.appendChild(el("p", "plain", "Every number is the unit as built: no upgrades, veterancy or General's "
+                                      + "Powers. Each one is read from the field named under its heading."));
+    HELP.forEach(function (x) {
+      help.appendChild(withE(el("h2", null, x[1]), x[0]));
+      help.appendChild(el("p", "field", x[2]));
+      help.appendChild(el("p", null, x[3].replace("GUARD", String(D.guard))));
+    });
+    help.appendChild(withE(el("h2", null, "Why “shoots farther than it sees” matters"), "🎯"));
+    help.appendChild(el("p", null, "A long-range unit alone only fires as far as it reveals, and on its own only "
+                                   + "picks targets out to its sight × " + D.guard + ". Park a scout, a radar or "
+                                   + "any unit with a big reveal ahead of it to use its full range."));
+    unit.appendChild(help);
+    EXAMPLES.forEach(function (x) {
+      var list = (D.ranges || {})[x[0]] || [];
+      if (!list.length) { return; }
+      var h = el("h2", "group-h", x[1]);
+      unit.appendChild(h);
+      var ex = el("div", "ex");
+      list.forEach(function (pair) {
+        var row = rowFor(pair[0], false);
+        row.replaceChild(num(String(pair[1])), row.lastChild);
+        ex.appendChild(row);
+      });
+      unit.appendChild(ex);
+    });
+    view.appendChild(unit);
+  }
+
   function render() {
-    var i = card();
+    var p = params(), i = card(), was = shownKey, key = location.hash;
+    var mode = i >= 0 ? "card" : p.v === "browse" || p.v === "ranges" ? p.v : "list";
+    if (was) { memo[was] = window.scrollY; }
     showMe();
     clear.hidden = !find.value;
-    cardEl.hidden = i < 0;
-    listEl.hidden = i >= 0;
-    if (i >= 0) { renderCard(i); window.scrollTo(0, 0); } else { renderList(); }
+    cardEl.hidden = mode !== "card";
+    listEl.hidden = mode !== "list";
+    view.hidden = mode === "card" || mode === "list";
+    browseBtn.setAttribute("aria-current", mode === "browse" ? "page" : "false");
+    rangesBtn.setAttribute("aria-current", mode === "ranges" ? "page" : "false");
+    if (mode === "card") { renderCard(i, p.w === "1"); }
+    else if (mode === "browse") { renderBrowse(p.b); }
+    else if (mode === "ranges") { renderRanges(); }
+    else { renderList(); }
+    shownKey = key;
+    if (mode === "list" || key === was) { return; }
+    var wiki = document.getElementById("wiki");
+    if (memo[key]) { window.scrollTo(0, memo[key]); }        // back to a view: where you left it
+    else if (wiki && p.w === "1") { wiki.scrollIntoView(); }  // Full details opened: its first part
+    else { window.scrollTo(0, 0); }
   }
 
   me.addEventListener("change", function () {
     writeSaved(me.value);
-    history.replaceState(null, "", hashFor(me.value, params().u));
+    history.replaceState(history.state, "", keepHash());
     render();
   });
-  find.addEventListener("input", function () {
-    if (card() >= 0) { fromList = false; history.replaceState(null, "", hashFor(me.value)); }
+  find.addEventListener("input", function () {   // typing goes back to the result list, in place
+    if (card() >= 0 || params().v) { history.replaceState(history.state, "", hashFor(me.value)); }
     render();
+  });
+  browseBtn.addEventListener("click", function () {
+    if (params().v !== "browse") { go(hashFor(me.value, null, { v: "browse" })); }
+  });
+  rangesBtn.addEventListener("click", function () {
+    if (params().v !== "ranges") { go(hashFor(me.value, null, { v: "ranges" })); }
   });
   clear.addEventListener("click", function () {   // empties the search like deleting every letter, ready to type
     find.value = "";
@@ -614,7 +974,7 @@
     // with it, so a reload shows the same general. A link's general counts only while none is picked.
     var side = params().g;
     if (!me.value && Object.prototype.hasOwnProperty.call(bySide, side)) { me.value = side; writeSaved(side); }
-    else if ((side || "") !== me.value) { history.replaceState(null, "", hashFor(me.value, params().u)); }
+    else if ((side || "") !== me.value) { history.replaceState(history.state, "", keepHash()); }
     render();
   });
   render();
