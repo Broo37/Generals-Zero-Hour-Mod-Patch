@@ -117,6 +117,55 @@ RANGE_INI = (
 )
 
 
+# review fixes (2026-12-09): a rider unit that starts with one of three riders at random (Chaos's Fundamentalist,
+# its varriator's header indented like Chaos's), an outer splash ring, a minimum range on one weapon of two, units
+# that don't attack on their own when idle, and bad data that must stop the build
+REVIEW_INI = (
+    _weapon("Bomb1", "AttackRange = 120", "PrimaryDamage = 25", "PrimaryDamageRadius = 5", "DelayBetweenShots = 1000")
+    + _weapon("Bomb2", "AttackRange = 120", "PrimaryDamage = 4", "DelayBetweenShots = 1000")
+    + _weapon("Bomb3", "AttackRange = 120", "PrimaryDamage = 8", "DelayBetweenShots = 1000")
+    + _weapon("Cluster", "AttackRange = 500", "PrimaryDamage = 150", "PrimaryDamageRadius = 10", "SecondaryDamage = 50",
+              "SecondaryDamageRadius = 25", "DelayBetweenShots = 1000")
+    + _weapon("Narrow", "AttackRange = 100", "PrimaryDamage = 20", "PrimaryDamageRadius = 20", "SecondaryDamage = 5",
+              "SecondaryDamageRadius = 20", "DelayBetweenShots = 1000")
+    + _weapon("Javelin", "AttackRange = 300", "MinimumAttackRange = 20", "PrimaryDamage = 40",
+              "DelayBetweenShots = 1000", "AntiAirborneVehicle = Yes")
+    + _weapon("MG", "AttackRange = 200", "PrimaryDamage = 10", "DelayBetweenShots = 1000", "DamageType = SMALL_ARMS")
+    + _obj("Zealot", _set(("PRIMARY", "Bomb1"), cond="WEAPON_RIDER1") + _set(("PRIMARY", "Bomb2"), cond="WEAPON_RIDER2")
+           + _set(("PRIMARY", "Bomb3"), cond="WEAPON_RIDER3")
+           + "  Behavior = RiderChangeContain ModuleTag_R\n"
+           + "".join(f"    Rider{i} = Pick{i} RIDER{i} WEAPON_RIDER{i} STATUS_RIDER{i} GenericCommandSet SET_NORMAL\n"
+                     for i in (1, 2, 3))
+           + "    InitialPayload = PickAny 1\n  End\n", kind="INFANTRY")
+    + " Object PickAny\n  BuildVariations = Pick1 Pick2 Pick3\n End\n"
+    + "".join(_obj(f"Pick{i}", kind="INFANTRY") for i in (1, 2, 3))
+    + _obj("Twin", _set(("PRIMARY", "Bomb1"), cond="WEAPON_RIDER1") + _set(("PRIMARY", "Bomb1"), cond="WEAPON_RIDER2")
+           + "  Behavior = RiderChangeContain ModuleTag_R\n"
+           + "".join(f"    Rider{i} = Pick{i} RIDER{i} WEAPON_RIDER{i} STATUS_RIDER{i} GenericCommandSet SET_NORMAL\n"
+                     for i in (1, 2))
+           + "    InitialPayload = PickTwo 1\n  End\n", kind="INFANTRY")
+    + _obj("PickTwo", "  BuildVariations = Pick1 Pick2\n")
+    + _obj("Bomber", _set(("PRIMARY", "Cluster"), ("SECONDARY", "Narrow")))
+    + _obj("Tower", _set(("PRIMARY", "MG"), ("SECONDARY", "Javelin")), kind="STRUCTURE")
+    + _obj("Sloppy", _set(("PRIMARY", "MisspelledGun")))
+    + _obj("NoneGun", _set(("PRIMARY", "NONE"), ("SECONDARY", "MG")))
+    + _obj("Blind", "  VisionRange = far\n")
+    + _obj("Foggy", "  VisionRange = 100\n  ShroudClearingRange = lots\n")
+    + _obj("BadAura", "  Behavior = PointDefenseLaserUpdate ModuleTag_L\n    WeaponTemplate = NoSuchLaser\n"
+           "    PrimaryTargetTypes = AIRCRAFT\n  End\n")
+    + _obj("Lazy", "  VisionRange = 180\n  Behavior = AIUpdateInterface ModuleTag_AI\n"
+           "    AutoAcquireEnemiesWhenIdle = No NotWhileAttacking\n  End\n" + _set(("PRIMARY", "Cluster")))
+    + _obj("LazySkin", parent="Lazy")
+    + _obj("Keen", "  Behavior = AIUpdateInterface ModuleTag_AI\n    AutoAcquireEnemiesWhenIdle = Yes\n  End\n")
+    + _obj("Sneak", "  Behavior = JetAIUpdate ModuleTag_AI\n    AutoAcquireEnemiesWhenIdle = NotWhileAttacking Yes"
+           " Stealthed\n  End\n")
+    + _obj("Hider", "  Behavior = AIUpdateInterface ModuleTag_AI\n    AutoAcquireEnemiesWhenIdle = Yes\n  End\n"
+           "  Behavior = StealthUpdate ModuleTag_S\n    InnateStealth = Yes\n  End\n")
+    + _obj("Quiet", "  Behavior = AIUpdateInterface ModuleTag_AI\n  End\n")      # field absent: engine default 0
+    + _obj("Odd2", "  Behavior = AIUpdateInterface ModuleTag_AI\n    AutoAcquireEnemiesWhenIdle = Sometimes\n  End\n")
+)
+RANGE_INI += REVIEW_INI
+
 RANGE_STRINGS = {"object:trooper": "Trooper", "object:rioter": "Rioter", "object:trap": "Tank Trap"}
 
 
@@ -242,6 +291,25 @@ class WeaponsTests(unittest.TestCase):
 
     def test_no_weapons(self):
         self.assertEqual(uw.weapons(self.chaos, "Bare"), [])
+
+
+class RandomRiderTests(unittest.TestCase):
+    """Review fix 1: a rider unit whose InitialPayload is a random build stub (Chaos's Fundamentalist) starts with one
+    of its riders' weapon sets at random (ThingFactory::newObject, RiderChangeContain)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake(RANGE_INI, RANGE_STRINGS)
+
+    def test_random_starting_rider_shows_every_weapon(self):
+        self.assertEqual(uw.weapons(self.chaos, "Zealot"),
+                         [["Primary", "Ground", 120, 0, "25", "25", "Explosive", 5, False, "", [1, 3]],
+                          ["Primary", "Ground", 120, 0, "4", "4", "Explosive", 0, False, "", [2, 3]],
+                          ["Primary", "Ground", 120, 0, "8", "8", "Explosive", 0, False, "", [3, 3]]])
+
+    def test_random_riders_with_the_same_gun_are_one_set(self):
+        self.assertEqual(uw.weapons(self.chaos, "Twin"),
+                         [["Primary", "Ground", 120, 0, "25", "25", "Explosive", 5, False, ""]])
 
 
 class MobCardTests(unittest.TestCase):
@@ -484,6 +552,23 @@ class SheetTests(unittest.TestCase):
         self.assertIsNone(fence["Other weapons"])
 
 
+class RandomRiderSheetTests(unittest.TestCase):
+    """Review fix 1 in the sheet: a random rider unit's slot columns keep what its picks share, each pick is text."""
+
+    def test_random_rider_weapons(self):
+        data = _sheet_data()
+        data["cards"][1]["wiki"]["w"] = [["Primary", "Ground", 120, 0, "25", "31", "Molotov", 5, False, "", [1, 2]],
+                                         ["Primary", "Ground", 120, 0, "4", "60", "Molotov", 0, False, "", [2, 2]]]
+        head, rows = uw.sheet_rows(data)
+        fence = dict(zip(head, rows[1]))
+        self.assertEqual([fence[f"Primary {k}"] for k in ("range", "min range", "damage", "per second", "type",
+                                                          "ground/air")],
+                         [120, None, None, None, "Molotov", "Ground"])
+        self.assertEqual(fence["Other weapons"], "Random pick 1 of 2 Primary: Ground, range 120, damage 25, 31/s, "
+                                                 "Molotov; Random pick 2 of 2 Primary: Ground, range 120, damage 4, "
+                                                 "60/s, Molotov")
+
+
 class PageTemplateTests(unittest.TestCase):
     """The page's new parts are in the template (the browser check in docs/unit-lookup.md covers how they work)."""
 
@@ -513,6 +598,10 @@ class PageTemplateTests(unittest.TestCase):
 
     def test_turret_and_crew_rows_are_named(self):  # row[9]: who fires it
         self.assertIn('x[9] ? x[9] + " · " + x[0]', self.html)
+
+    def test_random_rider_picks(self):                # review fix 1: row[10] = [pick, picks]
+        self.assertIn("one of these PICKS weapon sets at random", self.html)
+        self.assertIn('" · random " + x[10][0] + " of " + x[10][1]', self.html)
 
     def test_random_variations_note(self):
         self.assertIn("variations at random", self.html)
@@ -599,6 +688,10 @@ class ChaosAuditTests(unittest.TestCase):
     def test_gazer_point_defense_shoots_aircraft(self):
         self.assertIn(["pointdefense", 370, "aircraft, boats"],
                       uw.ranges(self.chaos, "Armor_AmericaGazerTurret").get("auras", []))
+
+    def test_fundamentalist_one_of_three_bombs(self):   # review fix 1: FundamentalistDummyVarriator picks a rider
+        rows = uw.weapons(self.chaos, "Slth_GLAInfantryFundamentalist")
+        self.assertEqual([(r[4], r[7], r[10]) for r in rows], [("25", 5, [1, 3]), ("4", 0, [2, 3]), ("8.8", 0, [3, 3])])
 
     def test_field_gun_dummy_left_out(self):           # DummyWeapon (an empty block) is no "Ground" gun
         self.assertEqual([r[0] for r in uw.weapons(self.chaos, "AmericaFieldGun")], ["Secondary"])

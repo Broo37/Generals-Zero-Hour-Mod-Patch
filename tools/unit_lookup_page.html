@@ -755,9 +755,15 @@
 
     if (w.w.length) {
       var wp = part(box, "⚔️", "Weapons");
+      var picks = w.w.filter(function (x) { return x[10]; });   // a random rider: row[10] = [pick, picks]
+      if (picks.length) {
+        wp.appendChild(el("p", "aura", "Built with one of these PICKS weapon sets at random."
+                                       .replace("PICKS", String(picks[0][10][1]))));
+      }
       w.w.forEach(function (x) {
         var h = el("p", "gun-h");
-        h.appendChild(el("span", "slot", x[9] ? x[9] + " · " + x[0] : x[0]));   // its turret's or crew's
+        h.appendChild(el("span", "slot", x[9] ? x[9] + " · " + x[0]                // its turret's or crew's
+                                       : x[10] ? x[0] + " · random " + x[10][0] + " of " + x[10][1] : x[0]));
         x[1].split(" + ").forEach(function (t, k) {
           if (!t) { return; }
           if (k) { h.appendChild(el("span", "and", " + ")); }

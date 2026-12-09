@@ -237,10 +237,46 @@ def does_nothing(chaos, weapon):
 
 
 def _set_rows(chaos, o, by):
-    """The rows of the weapon set object o is built with (cn.now_set), slot order, also those fired only on order, but
-    not one that does nothing (does_nothing) nor one that can aim at nothing (cn._can_aim: Chaos's hold-fire button
-    dummies); each row ends with `by`."""
-    s = cn.now_set(chaos, o)
+    """The rows of the weapon set object o is built with (cn.now_set), see _rows_of."""
+    return _rows_of(chaos, cn.now_set(chaos, o), by)
+
+
+def _set_for(sets, flag):
+    """The weapon set a rider's weapon set flag picks, like cn.now_set: the set with just that condition, else the
+    set with none, else the first; None without sets."""
+    for want in ((frozenset({flag}),) if flag else ()) + (frozenset(),):
+        for s in sets:
+            if s.conditions == want:
+                return s
+    return sets[0] if sets else None
+
+
+def _start_sets(chaos, o):
+    """The weapon sets object o may be built with: [cn.now_set], or for a rider unit whose InitialPayload is a random
+    build stub (Chaos's Fundamentalist: FundamentalistDummyVarriator, one of three riders) the set of each rider it
+    may get, in the stub's order. ThingFactory::newObject makes one of the stub's BuildVariations at random and
+    RiderChangeContain sets that rider's weapon set flag."""
+    for name, f in cn.contains(chaos, o):
+        payload = (f.get("InitialPayload") or "").split()[:1]
+        if name.lower() != "riderchangecontain" or not payload:
+            continue
+        riders = _variations(chaos, payload[0])
+        if len(riders) < 2:
+            break
+        flags = {}
+        for k, v in f.items():
+            w = v.split()
+            if re.fullmatch(r"Rider\d+", k, re.I) and len(w) >= 3:
+                flags.setdefault(w[0].lower(), w[2].upper())
+        sets = cn.weapon_sets(chaos, o)
+        return [_set_for(sets, flags.get(r.lower())) for r in riders]
+    return [cn.now_set(chaos, o)]
+
+
+def _rows_of(chaos, s, by):
+    """The rows of weapon set s in slot order, also those fired only on order, but not one that does nothing
+    (does_nothing) nor one that can aim at nothing (cn._can_aim: Chaos's hold-fire button dummies); each row ends with
+    `by`."""
     rows = []
     for slot in cn.SLOTS:
         if s and slot in s.weapons:
@@ -262,7 +298,9 @@ def weapons(chaos, obj):
     turret's (who: "Turret"; Chaos's Avenger anti-air, the E-100's flak platform), then its crew's, the units its
     SpawnBehavior keeps replacing (cn._crew: Stinger Sites, an Angry Mob's members; who: the member's name and head
     count, same-named members with the same guns as one; only guns that do harm). A build stub whose variations' weapons differ shows none
-    (the factory picks one at random)."""
+    (the factory picks one at random). A unit that starts with one of several riders' weapon sets at random
+    (_start_sets: Chaos's Fundamentalist) shows each set's rows, each with an 11th item [pick, picks]: "random pick 1
+    of 3"."""
     if (obj or "").lower() not in chaos.ini["Object"]:
         return []
     each = [_weapons(chaos, v) for v in _variations(chaos, obj)]
@@ -270,7 +308,11 @@ def weapons(chaos, obj):
 
 
 def _weapons(chaos, o):
-    rows = _set_rows(chaos, o, "")
+    each = []                                     # the distinct sets it may start with (_start_sets), in order
+    for got in (_rows_of(chaos, x, "") for x in _start_sets(chaos, o)):
+        if got not in each:
+            each.append(got)
+    rows = each[0] if len(each) == 1 else [r + [[k, len(each)]] for k, got in enumerate(each, 1) for r in got]
     turret = cn._turret(chaos, o)
     if turret:
         rows += _set_rows(chaos, turret, "Turret")
@@ -534,9 +576,14 @@ def _number_or_text(text):
     return int(x) if x == int(x) else x
 
 
+def _picked(r):
+    """Whether a weapons row is one random pick's (weapons: an 11th item [pick, picks])."""
+    return len(r) > 10
+
+
 def _other_text(rows):
-    """The "Other weapons" cell: the turret's and crew's rows as text, "Turret Primary: Air, range 370, damage 13,
-    75/s, Gattling; ..."; None without any."""
+    """The "Other weapons" cell: the turret's and crew's rows and each random pick's as text, "Turret Primary: Air,
+    range 370, damage 13, 75/s, Gattling; Random pick 1 of 3 Primary: ..."; None without any."""
     parts = []
     for r in rows:
         bits = [r[1]] if r[1] else []
@@ -551,7 +598,8 @@ def _other_text(rows):
         bits.append(r[6])
         if r[8]:
             bits.append("on order only")
-        parts.append(f"{r[9]} {r[0]}: " + ", ".join(bits))
+        who = f"Random pick {r[10][0]} of {r[10][1]}" if _picked(r) else r[9]
+        parts.append(f"{who} {r[0]}: " + ", ".join(bits))
     return "; ".join(parts) or None
 
 
@@ -574,12 +622,13 @@ def sheet_rows(data):
                _number_or_text(w["p"]["t"]), w["p"]["pw"], _number_or_text(top.get("HP")), w["b"].get("sp"),
                w["r"].get("s", None if w["r"].get("x") else 0), w["r"].get("v", None if w["r"].get("x") else 0),
                w["r"].get("d")]
-        by_slot = {r[0]: r for r in _own(w["w"])}
-        for slot in SHEET_SLOTS:
-            r = by_slot.get(slot)
-            row += ([r[2], r[3] or None, _number_or_text(r[4]), _number_or_text(r[5]), r[6], r[1] or None]
-                    if r else [None] * len(SHEET_WEAPON))
-        row.append(_other_text([r for r in w["w"] if r not in _own(w["w"])]))
+        own = _own(w["w"])
+        for slot in SHEET_SLOTS:               # a random rider's picks: only what they all share
+            cells = [[r[2], r[3] or None, _number_or_text(r[4]), _number_or_text(r[5]), r[6], r[1] or None]
+                     for r in own if r[0] == slot]
+            row += [x if all(c[i] == x for c in cells) else None for i, x in enumerate(cells[0])] if cells \
+                else [None] * len(SHEET_WEAPON)
+        row.append(_other_text([r for r in w["w"] if r not in own or _picked(r)]))
         armor = dict(map(tuple, data["armors"][w["a"]]))
         row += [armor.get(x) for x in words]
         out.append(row)
@@ -590,8 +639,8 @@ def write_xlsx(data, path):
     """Write the Excel sheet of every card to path (openpyxl): a frozen header row and name column, filters on, one
     row per card: name, build button, side, generals, kind, cost, build time, power, HP, speed, sight, reveals,
     detects stealth (sight and reveals empty for a random build stub whose variations differ), then per weapon slot of
-    its own its range / min range / damage / per second / type / ground-air (-1 range = anywhere), its turret's and
-    crew's weapons as text ("Other weapons"), then one column per damage type with the armor percent. Returns the
+    its own its range / min range / damage / per second / type / ground-air (-1 range = anywhere; a random rider's
+    picks: what they share), its turret's and crew's weapons and each random pick as text ("Other weapons"), then one column per damage type with the armor percent. Returns the
     number of card rows."""
     import openpyxl
     from openpyxl.styles import Font
