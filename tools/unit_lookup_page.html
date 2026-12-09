@@ -898,7 +898,9 @@
      "How far it looks for enemies on its own. A unit of yours standing idle attacks an enemy you can see (not in "
      + "fog) when it is within its sight × GUARD (AIData.ini GuardOuterModifierHuman) and within its weapon range. "
      + "Farther targets you have to order it to attack. Inside a building or transport it looks as far as its "
-     + "longest weapon, counted from the building's edge."],
+     + "longest weapon, counted from the building's edge. A unit whose AI has no Yes in AutoAcquireEnemiesWhenIdle "
+     + "(much of Chaos's artillery) never attacks on its own: it waits for your orders. One without Stealthed there "
+     + "doesn't either while it is stealthed."],
     ["🗺️", "Reveals", "ShroudClearingRange",
      "How far it lifts the fog for you and your allies (a unit that gives none reveals as far as its sight). You "
      + "can only target what you can see, so a unit that shoots farther than it reveals needs another unit, a radar "

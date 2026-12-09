@@ -185,6 +185,71 @@ def guard_factor(chaos):
     raise WikiMismatch("AIData.ini sets no GuardOuterModifierHuman")
 
 
+# AutoAcquireEnemiesWhenIdle's words in bit order (AIUpdate.h TheAutoAcquireEnemiesNames, AutoAcquireStates)
+IDLE_FLAGS = ("YES", "STEALTHED", "NO", "NOTWHILEATTACKING", "ATTACK_BUILDINGS")
+_AI_MODULE = re.compile(r"^\s*Behavior\s*=\s*\w*AIUpdate(?:Interface)?(?:\s|$)", re.I)
+
+
+def _idle_values(lines):
+    """The AutoAcquireEnemiesWhenIdle values of the AI modules (AIUpdateInterface, JetAIUpdate, ...) in lines, in
+    order, nested blocks (Turret ... End) skipped over; None without an AI module."""
+    out, inside, depth = None, False, 0
+    for line in lines:
+        s = line.strip()
+        if not inside:
+            if _AI_MODULE.match(line):
+                inside, depth, out = True, 0, out or []
+        elif s.lower() == "end":
+            inside, depth = depth > 0, max(0, depth - 1)
+        elif s and "=" not in s:
+            depth += 1
+        elif depth == 0 and s.split("=", 1)[0].strip().lower() == "autoacquireenemieswhenidle":
+            out.append(s.split("=", 1)[1])
+    return out
+
+
+def _idle_bits(o, values):
+    """The AutoAcquireStates bits of the values, as INI::parseBitString32 reads each line: NONE clears; plain words
+    start from 0; +WORD / -WORD set or clear one bit of what is there. Engine default 0 (AIUpdateModuleData)."""
+    bits = 0
+    for value in values:
+        plain = False
+        for word in value.upper().split():
+            if word == "NONE":
+                bits = 0
+                break
+            name = word[1:] if word[0] in "+-" else word
+            if name not in IDLE_FLAGS:
+                raise WikiMismatch(f"{o}: AutoAcquireEnemiesWhenIdle {word} is no flag the engine knows")
+            bit = 1 << IDLE_FLAGS.index(name)
+            if word[0] == "-":
+                bits &= ~bit
+            elif word[0] == "+":
+                bits |= bit
+            else:
+                bits = (bits if plain else 0) | bit
+                plain = True
+    return bits
+
+
+def idle_attack(chaos, obj):
+    """{"idle": it attacks enemies on its own when idle, "stealthed": also while stealthed} from its AI module's
+    AutoAcquireEnemiesWhenIdle (its own or its parent's): AIUpdate.cpp getNextMoodTarget returns no target for an
+    idle unit without YES (AAS_Idle; the field's default is 0), nor for a stealthed one without STEALTHED (unless it
+    sits in a building). None without an AI module, a missing object, or a build stub whose variations differ."""
+    if (obj or "").lower() not in chaos.ini["Object"]:
+        return None
+    each = []
+    for o in _variations(chaos, obj):
+        values = cn._own_or_parent(chaos, o, _idle_values)
+        if values is None:
+            each.append(None)
+            continue
+        bits = _idle_bits(o, values)
+        each.append({"idle": bool(bits & 1), "stealthed": bool(bits & 2)})
+    return each[0] if all(e == each[0] for e in each) else None
+
+
 # ---------------------------------------------------------------- weapons
 
 def type_label(kind, harm):
@@ -338,10 +403,15 @@ def _own(rows):
     return [r for r in rows if len(r) < 10 or not r[9]]
 
 
-def range_notes(rng, rows, factor):
+WAITS = "Doesn't attack on its own, even when an enemy is in range: it waits for your orders."
+HIDDEN_WAITS = "While stealthed it doesn't attack on its own."
+
+
+def range_notes(rng, rows, factor, idle=True, hides=False):
     """Plain lines made from the numbers (the page's "range notes"): what the weapon range, minimum range, sight,
     reveal, stealth detection and shown-to-all range mean for this unit. Its range is the longest of its own weapons
-    (_own) that do harm and fire on their own (longest)."""
+    (_own) that do harm and fire on their own (longest). `idle`: whether it attacks on its own when idle
+    (idle_attack; None: no AI module, nothing said); `hides`: it can stealth and then doesn't."""
     rows = _own(rows)
     reach = longest(rows)
     low = max((r[3] for r in rows if r[1] and r[3] and not r[8]), default=0)
@@ -354,11 +424,17 @@ def range_notes(rng, rows, factor):
             notes.append(f"Shoots farther than it reveals ({reach} vs {reveal}): past {reveal} it needs another unit "
                          f"or a scan to show the target.")
         auto = _round(sight * factor)
-        if sight <= 0:
+        if idle is False:
+            notes.append(WAITS)
+        elif idle is None:
+            pass
+        elif sight <= 0:
             notes.append("Never picks targets on its own (sight 0): order it to attack.")
         elif auto < reach:
             notes.append(f"On its own it picks targets out to about {auto} (sight {sight} × {_fmt(factor)}); "
                          f"order it to attack farther ones.")
+        if idle and hides:
+            notes.append(HIDDEN_WAITS)
         if reveal >= reach + 100:
             notes.append(f"Reveals farther than it shoots ({reveal} vs {reach}): it can spot for longer-range units.")
     if low:
@@ -529,7 +605,10 @@ def card_wiki(chaos, obj, index, builders, armor, guard, top_crusher, seen=None)
         bd["seats"] = cn.capacity(chaos, obj)
     b = {"sp": bd["speed"], "cr": bd["crusher"], "cb": bd["crushable"], "cd": bd["crushed"], "st": bd["stealth"],
          "se": bd["seats"]}
-    return {"r": r, "n": range_notes(rng, rows, guard), "w": rows, "a": armor, "p": p, "b": b}
+    idle = idle_attack(chaos, seen or obj)
+    hides = bool(idle and not idle["stealthed"] and bd["stealth"] and bd["stealth"][1] != "off")
+    notes = range_notes(rng, rows, guard, None if idle is None else idle["idle"], hides)
+    return {"r": r, "n": notes, "w": rows, "a": armor, "p": p, "b": b}
 
 
 def longest(rows):

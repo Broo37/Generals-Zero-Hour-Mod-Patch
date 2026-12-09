@@ -154,13 +154,15 @@ REVIEW_INI = (
     + _obj("BadAura", "  Behavior = PointDefenseLaserUpdate ModuleTag_L\n    WeaponTemplate = NoSuchLaser\n"
            "    PrimaryTargetTypes = AIRCRAFT\n  End\n")
     + _obj("Lazy", "  VisionRange = 180\n  Behavior = AIUpdateInterface ModuleTag_AI\n"
+           "    Turret\n      TurretTurnRate = 60\n    End\n"         # a nested block before the field
            "    AutoAcquireEnemiesWhenIdle = No NotWhileAttacking\n  End\n" + _set(("PRIMARY", "Cluster")))
     + _obj("LazySkin", parent="Lazy")
-    + _obj("Keen", "  Behavior = AIUpdateInterface ModuleTag_AI\n    AutoAcquireEnemiesWhenIdle = Yes\n  End\n")
+    + _obj("Keen", "  Behavior = AIUpdateInterface ModuleTag_AI\n    AutoAcquireEnemiesWhenIdle = Yes\n  End\n"
+           + _set(("PRIMARY", "MG")))
     + _obj("Sneak", "  Behavior = JetAIUpdate ModuleTag_AI\n    AutoAcquireEnemiesWhenIdle = NotWhileAttacking Yes"
            " Stealthed\n  End\n")
     + _obj("Hider", "  Behavior = AIUpdateInterface ModuleTag_AI\n    AutoAcquireEnemiesWhenIdle = Yes\n  End\n"
-           "  Behavior = StealthUpdate ModuleTag_S\n    InnateStealth = Yes\n  End\n")
+           "  Behavior = StealthUpdate ModuleTag_S\n    InnateStealth = Yes\n  End\n" + _set(("PRIMARY", "MG")))
     + _obj("Quiet", "  Behavior = AIUpdateInterface ModuleTag_AI\n  End\n")      # field absent: engine default 0
     + _obj("Odd2", "  Behavior = AIUpdateInterface ModuleTag_AI\n    AutoAcquireEnemiesWhenIdle = Sometimes\n  End\n")
 )
@@ -310,6 +312,41 @@ class RandomRiderTests(unittest.TestCase):
     def test_random_riders_with_the_same_gun_are_one_set(self):
         self.assertEqual(uw.weapons(self.chaos, "Twin"),
                          [["Primary", "Ground", 120, 0, "25", "25", "Explosive", 5, False, ""]])
+
+
+class IdleAttackTests(unittest.TestCase):
+    """Review fix 2: AutoAcquireEnemiesWhenIdle, read like INI::parseBitString32; a unit without YES never picks a
+    target on its own when idle (AIUpdate.cpp getNextMoodTarget)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake(RANGE_INI, RANGE_STRINGS)
+
+    def test_idle_attack_flags(self):
+        idle = lambda o: uw.idle_attack(self.chaos, o)
+        self.assertEqual(idle("Lazy"), {"idle": False, "stealthed": False})
+        self.assertEqual(idle("LazySkin"), {"idle": False, "stealthed": False})     # from its parent
+        self.assertEqual(idle("Keen"), {"idle": True, "stealthed": False})
+        self.assertEqual(idle("Sneak"), {"idle": True, "stealthed": True})          # any AIUpdate module
+        self.assertEqual(idle("Quiet"), {"idle": False, "stealthed": False})        # absent: 0 (AIUpdate.cpp)
+        self.assertIsNone(idle("Bare"))                                             # no AI at all
+        with self.assertRaisesRegex(uw.WikiMismatch, "SOMETIMES"):
+            idle("Odd2")
+
+    def test_unit_that_waits_for_orders(self):
+        rows = uw.weapons(self.chaos, "Lazy")
+        notes = uw.range_notes({"sight": 180, "reveal": 200}, rows, 2.2, idle=False)
+        self.assertIn(WAITS, notes)
+        self.assertFalse([n for n in notes if "×" in n])
+        self.assertIn(WAITS, uw.card_wiki(self.chaos, "Lazy", {}, [], 0, 2.2, 3)["n"])
+
+    def test_stealthed_unit_without_the_stealthed_flag_waits_while_hidden(self):
+        self.assertIn(HIDDEN_WAITS, uw.card_wiki(self.chaos, "Hider", {}, [], 0, 2.2, 3)["n"])
+        self.assertNotIn(HIDDEN_WAITS, uw.card_wiki(self.chaos, "Keen", {}, [], 0, 2.2, 3)["n"])
+
+
+WAITS = "Doesn't attack on its own, even when an enemy is in range: it waits for your orders."
+HIDDEN_WAITS = "While stealthed it doesn't attack on its own."
 
 
 class MobCardTests(unittest.TestCase):
@@ -599,6 +636,10 @@ class PageTemplateTests(unittest.TestCase):
     def test_turret_and_crew_rows_are_named(self):  # row[9]: who fires it
         self.assertIn('x[9] ? x[9] + " · " + x[0]', self.html)
 
+    def test_idle_words(self):                       # review fix 2: units set not to attack on their own
+        self.assertIn("AutoAcquireEnemiesWhenIdle", self.html)
+        self.assertIn("waits for your orders", self.html)
+
     def test_random_rider_picks(self):                # review fix 1: row[10] = [pick, picks]
         self.assertIn("one of these PICKS weapon sets at random", self.html)
         self.assertIn('" · random " + x[10][0] + " of " + x[10][1]', self.html)
@@ -692,6 +733,12 @@ class ChaosAuditTests(unittest.TestCase):
     def test_fundamentalist_one_of_three_bombs(self):   # review fix 1: FundamentalistDummyVarriator picks a rider
         rows = uw.weapons(self.chaos, "Slth_GLAInfantryFundamentalist")
         self.assertEqual([(r[4], r[7], r[10]) for r in rows], [("25", 5, [1, 3]), ("4", 0, [2, 3]), ("8.8", 0, [3, 3])])
+
+    def test_tomahawk_waits_for_orders(self):   # review fix 2: AutoAcquireEnemiesWhenIdle = No NotWhileAttacking
+        self.assertEqual(uw.idle_attack(self.chaos, "AmericaVehicleTomahawk"), {"idle": False, "stealthed": False})
+        notes = uw.card_wiki(self.chaos, "AmericaVehicleTomahawk", {}, [], 0, 2.2, 3)["n"]
+        self.assertIn(WAITS, notes)
+        self.assertFalse([n for n in notes if "396" in n or "×" in n])
 
     def test_field_gun_dummy_left_out(self):           # DummyWeapon (an empty block) is no "Ground" gun
         self.assertEqual([r[0] for r in uw.weapons(self.chaos, "AmericaFieldGun")], ["Secondary"])
