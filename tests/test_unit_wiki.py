@@ -206,6 +206,56 @@ class ArmorRowsTests(unittest.TestCase):
         self.assertIn(["Crush", 100], uw.armor_rows(table, {"FLAME"}, crushable=True))
 
 
+BUTTONS_INI = (
+    "CommandButton Build_Tank\n  Command = UNIT_BUILD\n  Object = Tank\n  TextLabel = CONTROLBAR:Tank\n"
+    "  ButtonImage = Pic\nEnd\n"
+    "CommandButton Build_Hidden\n  Command = UNIT_BUILD\n  Object = Tank\n  TextLabel = CONTROLBAR:None\nEnd\n"
+    "CommandButton Up_Armor\n  Command = PLAYER_UPGRADE\n  Upgrade = Upgrade_Armor\n  TextLabel = UP:Armor\nEnd\n"
+    "CommandButton Up_Gun\n  Command = OBJECT_UPGRADE\n  Upgrade = Upgrade_Gun\n  TextLabel = UP:Gun\nEnd\n"
+    "CommandButton Power_Drop\n  Command = SPECIAL_POWER\n  SpecialPower = SuperDrop\n  TextLabel = P:Drop\nEnd\n"
+    "CommandButton Fire_Now\n  Command = FIRE_WEAPON\n  TextLabel = P:Fire\nEnd\n"
+    "CommandButton Command_Stop\n  Command = STOP\n  TextLabel = P:Stop\nEnd\n"
+    "CommandButton Command_Sell\n  Command = SELL\n  TextLabel = P:Sell\nEnd\n"
+    "CommandSet FactorySet\n  1 = Build_Tank\n  2 = Build_Hidden\n  3 = Up_Armor\n  4 = Up_Gun\n  5 = Power_Drop\n"
+    "  6 = Fire_Now\n  7 = Command_Stop\n  8 = Command_Sell\n  9 = Up_Armor\nEnd\n"
+    "MappedImage Pic\n  Texture = Pic.tga\nEnd\n"
+    "Upgrade Upgrade_Armor\n  BuildCost = 800\nEnd\nUpgrade Upgrade_Gun\n  BuildCost = 0\nEnd\n"
+    "Locomotor TankLoco\n  Speed = 45\nEnd\n"
+    + _obj("Factory", "  CommandSet = FactorySet\n", kind="STRUCTURE")
+    + _obj("Tank", "  CrusherLevel = 2\n  CrushableLevel = 1\n  Locomotor = SET_NORMAL TankLoco\n"
+           "  Behavior = StealthUpdate ModuleTag_S\n    InnateStealth = Yes\n  End\n"
+           "  Behavior = TransportContain ModuleTag_T\n    Slots = 5\n  End\n")
+    + _obj("Soldier", "", kind="INFANTRY"))
+BUTTONS_STRINGS = {"controlbar:tank": "Tank", "up:armor": "Composite Armor", "up:gun": "Gun", "p:drop": "Drop",
+                   "p:fire": "Fire!", "p:stop": "Stop", "p:sell": "Sell"}
+
+
+class ButtonsAndBodyTests(unittest.TestCase):
+    """Production (what its buttons build, upgrade and do) and body (speed, crush, stealth, seats)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake(BUTTONS_INI, BUTTONS_STRINGS)
+
+    def test_buttons(self):
+        self.assertEqual(uw.buttons(self.chaos, "Factory"),
+                         {"builds": ["Tank"], "upgrades": [["Composite Armor", 800], ["Gun", 0]],
+                          "abilities": ["Drop", "Fire!"]})        # shown once each; no Stop, Sell; no hidden button
+
+    def test_no_buttons(self):
+        self.assertEqual(uw.buttons(self.chaos, "Soldier"), {"builds": [], "upgrades": [], "abilities": []})
+
+    def test_body(self):
+        self.assertEqual(uw.body(self.chaos, "Tank", top_crusher=3),
+                         {"speed": 45, "crusher": 2, "crushable": 1, "crushed": True, "stealth": ["off", "now"],
+                          "seats": {"Seats": "5"}})
+
+    def test_body_engine_defaults(self):               # CrusherLevel 0, CrushableLevel 255 (ThingTemplate.cpp)
+        self.assertEqual(uw.body(self.chaos, "Soldier", top_crusher=3),
+                         {"speed": None, "crusher": 0, "crushable": 255, "crushed": False, "stealth": None,
+                          "seats": {}})
+
+
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
 class ChaosRangesTests(unittest.TestCase):
     """The real Chaos v49 numbers (read 2026-12-09)."""
@@ -228,6 +278,16 @@ class ChaosRangesTests(unittest.TestCase):
         r = uw.ranges(self.chaos, "AmericaPatriotBattery")
         self.assertEqual((r["sight"], r["reveal"]), (360, 360))
         self.assertEqual(uw.weapons(self.chaos, "AmericaPatriotBattery")[0][2], 225)
+
+    def test_war_factory_builds_vehicles(self):
+        builds = uw.buttons(self.chaos, "AmericaWarFactory")["builds"]
+        self.assertIn("AmericaVehicleTomahawk", builds)
+        self.assertNotIn("AmericaInfantryRanger", builds)
+
+    def test_overlord_body(self):
+        b = uw.body(self.chaos, "ChinaTankOverlord", top_crusher=3)
+        self.assertGreater(b["crusher"], 0)
+        self.assertGreater(b["speed"], 0)
 
     def test_guard_factor(self):                       # AIData.ini GuardOuterModifierHuman (Zero Hour: 2.2)
         self.assertEqual(uw.guard_factor(self.chaos), 2.2)

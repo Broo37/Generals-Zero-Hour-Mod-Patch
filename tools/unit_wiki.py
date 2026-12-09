@@ -220,3 +220,67 @@ def armor_rows(table, dealt, crushable):
         kinds.add("CRUSH")
     rows = [[ul.label(k), _round(ul.coefficient(table, k) * 100)] for k in kinds]
     return sorted(rows, key=lambda r: (-r[1], r[0]))
+
+
+# ---------------------------------------------------------------- production and body
+
+# buttons every unit or building has that say nothing about it (moving, guarding, selling, unloading)
+GENERIC_COMMANDS = frozenset({"STOP", "GUARD", "GUARD_WITHOUT_PURSUIT", "GUARD_FLYING_UNITS_ONLY", "ATTACK_MOVE",
+                              "SELL", "EXIT_CONTAINER", "EVACUATE", "SET_RALLY_POINT", "SELECT_ALL_UNITS_OF_TYPE",
+                              "WAYPOINTS", "PLACE_BEACON", "SCATTER", "CANCEL_UNIT_BUILD", "CANCEL_UPGRADE",
+                              "DOZER_CONSTRUCT_CANCEL", "CANCEL_DOZER_CONSTRUCT"})
+
+
+def _button_name(chaos, d):
+    return cn._clean(chaos.strings.get(cn._label(chaos, d).lower(), ""))
+
+
+def buttons(chaos, obj):
+    """{"builds": [object], "upgrades": [[name, cost]], "abilities": [name]} of the buttons in the object's command
+    sets (every CommandSet field, its own or its parent's; a build stub's first variation's when it has none), each
+    once, in button order: the objects its shown build buttons make (Unit Lookup's rule: a name and a picture), the
+    upgrades it researches (PLAYER_UPGRADE / OBJECT_UPGRADE with a name; cost = the Upgrade's BuildCost) and every
+    other named button but the ones all units have (GENERIC_COMMANDS)."""
+    OB, CB, CS = chaos.ini["Object"], chaos.ini["CommandButton"], chaos.ini["CommandSet"]
+    out = {"builds": [], "upgrades": [], "abilities": []}
+    if (obj or "").lower() not in OB:
+        return out
+    sets = ul._command_sets(chaos, obj) or ul._command_sets(chaos, ul._as_built(chaos, obj))
+    for set_name in sets:
+        for _slot, button in cn._fields((CS.get(set_name.lower()) or {"lines": []})["lines"]):
+            b = CB.get(button.split()[0].lower()) if button.split() else None
+            if not b:
+                continue
+            d = dict(cn._fields(b["lines"]))
+            command = d.get("Command")
+            if command in cn.BUILD:
+                made = OB.get(((d.get("Object") or "").split() or [""])[0].lower())
+                if made and ul._shown(chaos, d) and made["name"] not in out["builds"]:
+                    out["builds"].append(made["name"])
+                continue
+            name = _button_name(chaos, d)
+            if not name or command in GENERIC_COMMANDS:
+                continue
+            if command in cn.UPGRADES:
+                cost = int(_num(cn._first(chaos.ini["Upgrade"], d.get("Upgrade"), "BuildCost")) or 0)
+                if [name, cost] not in out["upgrades"]:
+                    out["upgrades"].append([name, cost])
+            elif name not in out["abilities"]:
+                out["abilities"].append(name)
+    return out
+
+
+def body(chaos, obj, top_crusher):
+    """{"speed": its normal locomotor's Speed or None, "crusher": CrusherLevel (default 0), "crushable":
+    CrushableLevel (default 255), "crushed": something the generals build can run it over (ul.crushable), "stealth":
+    cn.stealth_levels as a list or None, "seats": cn.capacity} of the object as built. The engine crushes when the
+    crusher's level is above the other's crushable level (Object.cpp)."""
+    OB = chaos.ini["Object"]
+    o = ul._as_built(chaos, obj)
+    loco = cn._own_or_parent(chaos, o, cn._normal_locomotor)
+    speed = _num(cn._first(chaos.ini["Locomotor"], loco, "Speed")) if loco else None
+    crusher, crushable = (_num(cn._first(OB, o, k)) for k in ("CrusherLevel", "CrushableLevel"))
+    stealth = cn.stealth_levels(chaos, obj)
+    return {"speed": None if speed is None else _round(speed), "crusher": int(crusher or 0),
+            "crushable": 255 if crushable is None else int(crushable), "crushed": ul.crushable(chaos, obj, top_crusher),
+            "stealth": list(stealth) if stealth else None, "seats": cn.capacity(chaos, obj)}
