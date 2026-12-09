@@ -43,15 +43,19 @@ STAND_INS = {
     "Tank_Command_UpgradeChinaUraniumShells": "Command_UpgradeChinaWGUraniumShells",
 }
 LEFTOVERS = {"Tank_ChinaIndustrialPlant"}  # a civilian building in China06; Tao has none
-# Kwai's rank powers whose Tao version has another name; only in the player's science lines
+# Kwai's rank powers whose Tao version has another name; only in the player's science lines. Each must be on
+# Kwai's promotion screen: udr's locks on a power Kwai can't buy (like SCIENCE_ArtilleryTraining) did nothing in his
+# missions, and the user's call (2026-12-09, "picked 2 bro") is that they do nothing for Tao either.
 SCIENCES = {
     "SCIENCE_ArtilleryBarrage1": "Nuke_SCIENCE_ArtilleryBarrage1",
     "SCIENCE_ArtilleryBarrage2": "Nuke_SCIENCE_ArtilleryBarrage2",
     "SCIENCE_ArtilleryBarrage3": "Nuke_SCIENCE_ArtilleryBarrage3",
     "SCIENCE_ChinaCarpetBomb": "Nuke_SCIENCE_ChinaCarpetBomb",
-    "SCIENCE_ArtilleryTraining": "SCIENCE_Nuke_ArtilleryTraining",
 }
 SCIENCE_ACTIONS = {"PLAYER_SCIENCE_AVAILABILITY", "PLAYER_GRANT_SCIENCE", "PLAYER_ACQUIRED_SCIENCE"}
+# For the same reason, a player lock on a power Kwai can't buy but Tao can (Cash Hack, Emergency Repair, Cluster
+# Mines, Neutron Mines) is set to this availability. Grants stay: they are udr's gifts.
+UNLOCKED = "Available"
 NAME_KINDS = ("Object", "CommandButton", "Science", "Upgrade", "CommandSet")
 # udr's scripts put the two upgrade buttons on the power plant at these slots
 POWER_PLANT = "Nuke_ChinaPowerPlant"
@@ -75,7 +79,7 @@ FIX = ("; Play as Tao (build_play_as_tao.py): the plain China Command Center los
        *(f"  RemoveModule {tag}" for tag in CC_TAGS),
        "End")
 DRAIN = {"China10 Chaos Tank"}  # copies that also get the opinion drain switched off (the user's 2026-12-07 call)
-KIND_ORDER = ("faction", "object", "team_unit", "param", "science")
+KIND_ORDER = ("faction", "object", "team_unit", "param", "science", "unlock")
 
 _STAND_INS = {k.lower(): v for k, v in STAND_INS.items()}
 _LEFTOVERS = {k.lower() for k in LEFTOVERS}
@@ -130,14 +134,50 @@ def player_side(buf):
     return kwai[0]
 
 
+def promotion_sciences(chaos, faction):
+    """The sciences on a general's promotion screen: every button of its PurchaseScienceCommandSetRank1/3/8."""
+    pt = chaos.ini["PlayerTemplate"].get(faction.lower())
+    if not pt:
+        raise TaoMismatch(f"no PlayerTemplate {faction} in the installed Chaos")
+    out = set()
+    for key, cs_name in cameo_names._fields(pt["lines"]):
+        if not key.startswith("PurchaseScienceCommandSet"):
+            continue
+        cs = chaos.ini["CommandSet"].get(cs_name.lower())
+        if not cs:
+            raise TaoMismatch(f"{faction}'s {key} {cs_name} is not in the installed Chaos")
+        for _slot, button in cameo_names._fields(cs["lines"]):
+            if button:
+                out.update((cameo_names._first(chaos.ini["CommandButton"], button.split()[0], "Science") or "").split())
+    return out
+
+
+def _unlocks(chaos, buf, player):
+    """{string offset: "Available"} for the player's locks on a power Kwai can't buy but Tao can."""
+    kwai = {s.lower() for s in promotion_sciences(chaos, KWAI)}
+    own = {s.lower() for s in promotion_sciences(chaos, TAO)}
+    out = {}
+    for s in mapfile.iter_scripts(buf):
+        for a in s.actions + s.else_actions:
+            if a.name != "PLAYER_SCIENCE_AVAILABILITY" or len(a.params) < 3 or a.params[0].str_value != player:
+                continue
+            science, avail = a.params[1].str_value.strip().lower(), a.params[2]
+            if science not in kwai and science in own and avail.str_value.strip().lower() != UNLOCKED.lower():
+                out[avail.int_offset + 8] = _respace(avail.str_value, UNLOCKED)
+    return out
+
+
 def swap_edits(chaos, buf):
     """({string offset: new value}, [(kind, old, new)]) for every Kwai string in the map. A science name in the
-    player's science lines is listed with kind "science"."""
+    player's science lines is listed with kind "science", a lock set to Available with kind "unlock"."""
     player = player_side(buf)
+    unlocks = _unlocks(chaos, buf, player)
     edits, changes = {}, []
     for r in mapswap.string_refs(buf):
         core, kind, new = r.value.strip(), r.kind, None
-        if r.kind == "faction":
+        if r.offset in unlocks:
+            kind, new = "unlock", unlocks[r.offset]
+        elif r.kind == "faction":
             if r.owner == player:
                 new = _respace(r.value, TAO)
         elif core.lower().startswith("tank_"):
@@ -164,6 +204,12 @@ def check_names(chaos):
     for name in list(STAND_INS.values()) + list(SCIENCES.values()):
         if canonical(chaos, name) != name:
             raise TaoMismatch(f"{name} is not in the installed Chaos (found {canonical(chaos, name)!r})")
+    kwai = {s.lower() for s in promotion_sciences(chaos, KWAI)}
+    own = {s.lower() for s in promotion_sciences(chaos, TAO)}
+    for old, new in SCIENCES.items():
+        if old.lower() not in kwai or new.lower() not in own:
+            raise TaoMismatch(f"{old} -> {new}: renames are only for a power on Kwai's promotion screen whose Tao "
+                              f"version is on Tao's")
     cs_name = cameo_names._first(chaos.ini["Object"], POWER_PLANT, "CommandSet")
     cs = chaos.ini["CommandSet"].get((cs_name or "").lower())
     if not cs:

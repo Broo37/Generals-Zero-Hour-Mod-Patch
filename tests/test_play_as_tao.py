@@ -6,6 +6,7 @@ import re
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import build_china10_no_drain as no_drain
 import build_lend_lease_fix as lend_lease
@@ -16,16 +17,16 @@ from tools import mapcopy, mapfile, mapswap
 # per map, how many strings the swap changes, by kind (pinned from the first green run, 2026-12-09)
 EXPECTED_CHANGES = {
     "China01 Chaos Tank": {"faction": 1, "object": 47, "param": 6},
-    "China02 Chaos Tank": {"faction": 1, "object": 13, "team_unit": 4, "param": 7, "science": 4},
-    "China03 Chaos Tank": {"faction": 1, "object": 18, "team_unit": 24, "param": 6, "science": 1},
-    "China04 Chaos Tank": {"faction": 1, "object": 7, "team_unit": 8, "param": 9, "science": 3},
-    "China05 Chaos Tank": {"faction": 1, "object": 26, "param": 6, "science": 2},
-    "China06 Chaos Tank": {"faction": 1, "object": 14, "param": 2, "science": 9},
+    "China02 Chaos Tank": {"faction": 1, "object": 13, "team_unit": 4, "param": 7, "science": 3, "unlock": 7},
+    "China03 Chaos Tank": {"faction": 1, "object": 18, "team_unit": 24, "param": 6, "science": 1, "unlock": 5},
+    "China04 Chaos Tank": {"faction": 1, "object": 7, "team_unit": 8, "param": 9, "science": 2, "unlock": 6},
+    "China05 Chaos Tank": {"faction": 1, "object": 26, "param": 6, "science": 1},
+    "China06 Chaos Tank": {"faction": 1, "object": 14, "param": 2, "science": 7, "unlock": 16},
     "China07 Chaos Tank": {"faction": 1, "object": 29, "param": 2},
-    "China08 Chaos Tank": {"faction": 1, "object": 12, "param": 6, "science": 5},
-    "China09 Chaos Tank": {"faction": 1, "object": 102, "team_unit": 3, "param": 5, "science": 3},
-    "China10 Chaos Tank": {"faction": 1, "object": 24, "param": 6, "science": 7},
-    "China11 Chaos Tank": {"faction": 1, "object": 32, "team_unit": 4, "param": 6, "science": 1},
+    "China08 Chaos Tank": {"faction": 1, "object": 12, "param": 6, "science": 5, "unlock": 10},
+    "China09 Chaos Tank": {"faction": 1, "object": 102, "team_unit": 3, "param": 5, "science": 3, "unlock": 8},
+    "China10 Chaos Tank": {"faction": 1, "object": 24, "param": 6, "science": 5, "unlock": 6},
+    "China11 Chaos Tank": {"faction": 1, "object": 32, "team_unit": 4, "param": 6, "unlock": 4},
     "China12 Chaos Tank": {"faction": 1, "object": 41},
 }
 
@@ -72,6 +73,11 @@ def team_dicts(buf):
             out[d.get("teamName", "")] = d
         return out
     return {}
+
+
+def screen(faction):
+    """Lower-case names of the sciences on a general's promotion screen."""
+    return {s.lower() for s in tao.promotion_sciences(chaos(), faction)}
 
 
 def factions(buf):
@@ -139,9 +145,23 @@ class CheckNamesTest(unittest.TestCase):
 
     def test_a_missing_science_stops_the_build(self):
         ch = self.fake()
-        del ch.ini["Science"]["science_nuke_artillerytraining"]
+        del ch.ini["Science"]["nuke_science_chinacarpetbomb"]
         with self.assertRaises(tao.TaoMismatch):
             tao.check_names(ch)
+
+    def test_renames_only_carry_kwais_own_locks(self):
+        kwai, own = screen(tao.KWAI), screen(tao.TAO)
+        for old, new in tao.SCIENCES.items():
+            with self.subTest(old):
+                self.assertIn(old.lower(), kwai)
+                self.assertIn(new.lower(), own)
+
+    def test_a_rename_kwai_never_had_stops_the_build(self):
+        # Kwai can't buy Artillery Training, so udr's locks on it did nothing; renaming them would make them bite Tao
+        with mock.patch.dict(tao.SCIENCES, {"SCIENCE_ArtilleryTraining": "SCIENCE_Nuke_ArtilleryTraining"}):
+            with self.assertRaisesRegex(tao.TaoMismatch, "SCIENCE_ArtilleryTraining"):
+                tao.check_names(chaos())
+
 
     def test_a_used_power_plant_slot_stops_the_build(self):
         ch = self.fake()
@@ -151,6 +171,19 @@ class CheckNamesTest(unittest.TestCase):
         ch.ini["CommandSet"][key] = block
         with self.assertRaisesRegex(tao.TaoMismatch, "9"):
             tao.check_names(ch)
+
+
+@unittest.skipUnless(HAVE_MAPS, SKIP)
+class PromotionScreenTest(unittest.TestCase):
+    def test_kwai(self):
+        kwai = screen(tao.KWAI)
+        self.assertTrue({"science_artillerybarrage1", "science_v4artillerydrop"} <= kwai)
+        self.assertFalse({"science_cashhack1", "science_artillerytraining", "science_clustermines"} & kwai)
+
+    def test_tao(self):
+        own = screen(tao.TAO)
+        self.assertTrue({"science_cashhack1", "science_nukestrike", "nuke_science_artillerybarrage1"} <= own)
+        self.assertNotIn("science_artillerybarrage1", own)
 
 
 @unittest.skipUnless(HAVE_MAPS, SKIP)
@@ -228,7 +261,7 @@ class SwapTest(unittest.TestCase):
         for src, _before, _after, changes in self.each():
             with self.subTest(map=src):
                 for kind, _old, new in changes:
-                    if kind != "faction":
+                    if kind not in ("faction", "unlock"):
                         self.assertEqual(tao.canonical(self.ch, new.strip()), new.strip())
 
     def test_only_planned_strings_change(self):
@@ -243,7 +276,8 @@ class SwapTest(unittest.TestCase):
                 old, new = mapswap.string_refs(before), mapswap.string_refs(after)
                 self.assertEqual([r.kind for r in new], [r.kind for r in old])
                 differ = sorted((a.kind, a.value, b.value) for a, b in zip(old, new) if a.value != b.value)
-                self.assertEqual(differ, sorted(("param" if k == "science" else k, o, n) for k, o, n in changes))
+                as_ref = {"science": "param", "unlock": "param"}
+                self.assertEqual(differ, sorted((as_ref.get(k, k), o, n) for k, o, n in changes))
 
     def test_other_sides_sciences_untouched(self):  # Review Focus 3
         before, after, _changes = self.maps["China05 Chaos Tank"]
@@ -259,6 +293,47 @@ class SwapTest(unittest.TestCase):
         named = {s for c in lines for s in c[2][1:]}
         self.assertFalse(named & set(tao.SCIENCES))
         self.assertIn("Nuke_SCIENCE_ArtilleryBarrage2", named)
+
+    def player_lines(self, src, action):
+        """[(before call, after call)] of the player's lines of one science action, in file order."""
+        before, after, _changes = self.maps[src]
+        player = tao.player_side(before)
+        return [(b, a) for b, a in zip(calls(before), calls(after)) if b[1] == action and b[2] and b[2][0] == player]
+
+    def test_locks_kwai_never_felt_stay_off(self):
+        # the user's pick (2026-12-09, option 2): a lock on a power Kwai can't buy did nothing in udr's missions, so
+        # it does nothing for Tao either; locks on Kwai's own powers carry over
+        kwai, own = screen(tao.KWAI), screen(tao.TAO)
+        for src in tao.SOURCES:
+            with self.subTest(map=src):
+                for b, a in self.player_lines(src, "PLAYER_SCIENCE_AVAILABILITY"):
+                    self.assertIn(b[2][2], ("Available", "Disabled", "Hidden"))
+                    if b[2][1].lower() not in kwai and a[2][1].lower() in own:
+                        self.assertEqual(a[2][2], "Available", b)
+                    else:
+                        self.assertEqual(a[2][2], b[2][2], b)
+
+    def test_kwai_locks_carry_over(self):
+        lines = self.player_lines("China06 Chaos Tank", "PLAYER_SCIENCE_AVAILABILITY")
+        was = [b[2][1:] for b, _a in lines if b[2][1] == "SCIENCE_ArtilleryBarrage1"]
+        now = [a[2][1:] for _b, a in lines if a[2][1] == "Nuke_SCIENCE_ArtilleryBarrage1"]
+        self.assertTrue(was)
+        self.assertEqual(now, [["Nuke_SCIENCE_ArtilleryBarrage1", av] for _s, av in was])
+
+    def test_artillery_training_lock_stays_dead(self):
+        for src in tao.SOURCES:
+            with self.subTest(map=src):
+                for b, a in self.player_lines(src, "PLAYER_SCIENCE_AVAILABILITY"):
+                    self.assertNotEqual(a[2][1], "SCIENCE_Nuke_ArtilleryTraining")
+                    if b[2][1] == "SCIENCE_ArtilleryTraining":
+                        self.assertEqual(a, b)
+
+    def test_grants_are_kept(self):  # udr's gifts: China10's and China11 Easy's Cluster Mines
+        for src in ("China10 Chaos Tank", "China11 Chaos Tank"):
+            with self.subTest(map=src):
+                lines = self.player_lines(src, "PLAYER_GRANT_SCIENCE")
+                self.assertIn("SCIENCE_ClusterMines", [a[2][1] for _b, a in lines])
+                self.assertEqual([a for _b, a in lines], [b for b, _a in lines])
 
     def test_handed_over_units_are_tao(self):
         on_team = lambda buf, team: sorted({p.template for p in mapfile.placed(buf) if p.team == team})
