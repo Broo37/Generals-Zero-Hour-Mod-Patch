@@ -14,9 +14,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tools import vanguard_mod as vm  # noqa: E402
 
 
-def warn(mod_dir, archives, loose=()):
-    """What would still stop the launcher: loose files in the mod folder, or game-folder files covering ours."""
+def warn(mod_dir, archives, loose=(), emptied=()):
+    """What would still stop the launcher or the game: loose files in the mod folder, game-folder files covering
+    ours, or a unit file that makes Vanguard skip Chaos's unit subfolders."""
     bad = 0
+    gone = {n.lower() for n in emptied}
+    triggers = [n for n in vm.top_level_only_triggers(archives, vm.OVERLAY_DIR) if n.lower() not in gone]
+    if triggers:
+        bad = 1
+        print("WARNING: Vanguard would load only the top level of Data\\INI\\Object (Chaos's units missing), because of:")
+        for rel in triggers:
+            print(f"  {rel}")
     strays = vm.stray_files(mod_dir) if os.path.isdir(mod_dir) else []
     if strays:
         bad = 1
@@ -37,6 +45,7 @@ def main(argv):
         addons = vm.selected_addons(f.read())
     paths = vm.chaos_archives(vm.GAME_DIR, addons)
     loose = vm.chaos_loose_files(vm.GAME_DIR)
+    fixes = vm.vanguard_fixes(vm.GAME_DIR, vm.OVERLAY_DIR, paths)
     mod_dir = os.path.join(vm.vanguard_mods_dir(), vm.MOD_NAME)
     print(f"add-ons on in GenLauncher: {', '.join(addons) or '(none)'}")
     print(f"mod folder: {mod_dir}")
@@ -44,12 +53,21 @@ def main(argv):
     if "--dry-run" in argv:
         for src, name in sorted(names.items(), key=lambda kv: kv[1]):
             print(f"  {name}  <- {os.path.relpath(src, vm.GAME_DIR)}")
-        packed = f"V{len(names) + 1:03d}_{vm.LOOSE_ARCHIVE}.big"
+        extra = vm.extra_names(paths, loose, fixes)
         for rel in sorted(loose):
-            print(f"  {packed}  <- {rel}")
-        return warn(mod_dir, paths, loose)
-    vm.build(mod_dir, paths, loose)
-    print(f"done: {len(names)} archives + {len(loose)} loose files packed in one more")
+            print(f"  {extra['loose']}  <- {rel}")
+        if fixes:
+            moved = [n for n in fixes if n.endswith(vm.MOVED_SUFFIX + ".ini")]
+            print(f"  {extra['fixes']}  <- {sum(1 for v in fixes.values() if not v)} files emptied, "
+                  f"{len(moved)} moved: {', '.join(os.path.basename(n) for n in sorted(moved))}")
+            if vm.GAMEDATA_FIX in fixes:
+                print(f"  {extra['fixes']}  <- {vm.GAMEDATA_FIX}:")
+                for line in fixes[vm.GAMEDATA_FIX].decode("latin-1").splitlines():
+                    if not line.startswith(";"):
+                        print(f"      {line}")
+        return warn(mod_dir, paths, loose, [n for n, v in fixes.items() if not v])
+    vm.build(mod_dir, paths, loose, fixes)
+    print(f"done: {len(names)} archives + {len(loose)} loose files packed in one more + {len(fixes)} Vanguard fixes")
     return warn(mod_dir, vm.mod_archives(mod_dir))
 
 

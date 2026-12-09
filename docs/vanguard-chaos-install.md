@@ -21,7 +21,10 @@ removes archives of add-ons switched off. To remove it, delete that folder.
 | Mod archives load in filename order and the **last** one wins a file (`loadMods`, overwrite=TRUE); GenLauncher's game folder lets the **first** win | names them `V001_...` (GenLauncher's loser) to `V020_...` (its winner, e.g. `!!!!!!ChaosTipFont`) |
 | Names starting `!`, `340_`, `500_` look like patch archives to the launcher | every name starts `V` + number |
 | A loose file beats every archive, looked up in the mod folder first, then the game folder | nothing loose goes in the mod folder (see the launcher rows) |
-| Mod archives load after Vanguard's own patch overlay (community patch, ControlBar Pro, HD models) | nothing: the mod beats them where both hold a file |
+| Mod archives load after Vanguard's own patch overlay (`GeneralsXPatch\`: community patch, ControlBar Pro, HD models), so the mod beats it where both hold a file | the HD art and UI archives stay (cosmetic); the community patch's rules archive is dealt with in the next rows |
+| Vanguard always mounts the community patch's `500_900_CommunityPatch_CoreINI.big` (the launcher calls it required). It blanks the 44 retail `Data\INI\Object\*.ini` and ships every object again in its own subfolders (`Object\Faction\...`). When a mod archive serves a **non-empty** file at one of those 44 paths, `INI::loadFileDirectory` loads **only the top level** of `Data\INI\Object` (meant for retail-layout mods). Chaos serves all 44 (34 are `;blank` stubs) and keeps 747 unit files in subfolders, so the first build lost most Chaos units: Generals Challenge maps were refused as "damaged" (`map.ini`: `Object Tank_ChinaCommandCenter`), and our China 01 Artillery copy crashed (`Object GLAVehicleTechnical`) | the last archive, `V022_VanguardFixes.big`, empties those 44. The 10 with real content (`CivilianBuilding`, `WeaponObjects`, `System` ...) move to `<name>_ChaosForVanguard.ini`, which sorts right after the old name, so the load order stays the same (the build checks this) |
+| With the subfolders loading, the patch's own split files would define 1,845 objects a second time (Vanguard stops the load at a duplicate) | the same archive empties every file of the patch archive that Chaos lacks (2,135), or puts back the base game's copy where Zero Hour has one (`AIData.ini`, `Weather.ini`), which is what GenLauncher's game reads. A simulation of the final unit files (3,798 objects): 0 duplicates |
+| `GameEngine::init` reads `Data\INI\GameData.ini` **before** it mounts a mod (stock `-mod` does the same), so the community patch's values were used: sell refund 50% (Chaos 0%), Hard AI firing 20% faster, your units at 80% health on Hard and 150% on Easy, different veterancy and frenzy bonuses, the stock menu map | `Data\INI\Weather\ChaosGameData.ini` in the same archive sets Chaos's lines again for every field that differs (Weather loads after the mod). Camera fields are left to Vanguard's own `SagePatch.ini` (the launcher's camera setting, max height 310 now), so Chaos Zoom Out's 450 doesn't apply here |
 | Launcher: a mod folder with `.big` files **and** loose files is listed as "cannot start: it holds loose files but no game" (`.txt` is fine) | Chaos's 10 own loose movies (intro, Generals Challenge background, 8 general portraits) go into `V021_ChaosLooseFiles.big`, numbered last so it wins as loose files do in GenLauncher. Its other 41 loose movies are left out: the game folder already holds the same files, and Vanguard reads them from there. Vanguard opens movies through its file system (`FFmpegVideoPlayer::open`), so an archive works |
 | Launcher, at PLAY: refuses while a loose file in the game folder would cover a mod archive's file ("Move them out of ...") | the builder prints any such file and exits 1. On this PC: `Data\Scripts\MultiplayerScripts.scb`, `Scripts.ini`, `SkirmishScripts.scb` (EA's AI scripts; `Scripts.ini` is the community patch's), which would replace Chaos's AI. Moved 2026-12-09 to `<game folder>\Data_Scripts_backup_2026-12-09\` (admin). GenLauncher hides these 3 itself on every mod start (renames them `.GLR`), so Chaos and Contra in GenLauncher don't change; plain Zero Hour in GenLauncher now uses the copies inside the game's archives. To undo, move them back |
 
@@ -31,6 +34,10 @@ removes archives of add-ons switched off. To remove it, delete that folder.
   Whether every Chaos INI timing and map-script timer (our 30 s strike warnings, the 20-minute truce) keeps
   its real-time length is not stated anywhere.
 - Vanguard's patch files that Chaos does not override stay in (e.g. HD models of vanilla objects Chaos kept).
+- The GameData fix relies on a GameData block in another file being read the way stock Zero Hour reads it
+  (`GlobalData::parseGameDataDefinition`, checked in Vanguard's source); not yet seen in game.
+- Saves made before this fix, or in GenLauncher, won't load: Vanguard refuses a save that names an object it
+  doesn't have, and the data differs anyway. Start fresh games.
 - Movies from an archive: verified in source, untested on screen (Shockwave intro at start, the Generals
   Challenge background and the 8 Chaos general portraits).
 - The launcher's messages (from 0.9.93's exe): "holds loose files but no game", "holds no .big files and no
@@ -40,17 +47,26 @@ removes archives of add-ons switched off. To remove it, delete that folder.
 ## In-game checklist
 
 1. Open the Vanguard launcher, pick **Shockwave Chaos** under Mod, PLAY.
-2. Main menu: the Shockwave intro / Chaos menu, not vanilla Zero Hour.
-3. Skirmish vs one Hard AI as Tao: AI builds and attacks (Chaos AI scripts), Cameo Names Tactical on the
-   build buttons, Ctrl Bar Pro bottom bar, the camera zooms out to 450 (Chaos Zoom Out).
-4. One Generals Challenge map: money, truce caption and a 30 s strike warning clock; time it against a watch.
-5. Report back: what looked wrong, and the FPS.
+2. Main menu: the Shockwave intro and the Chaos menu backdrop (ShellMapSHW), not vanilla Zero Hour.
+3. Generals Challenge: pick any general. The map starts (the second build said the map was unreadable). The
+   challenge background movie and the Chaos general portraits show.
+4. Skirmish vs one Hard AI as Tao: the AI builds and attacks (Chaos AI scripts), Cameo Names Tactical on the
+   build buttons, Ctrl Bar Pro bottom bar. Sell one building: Chaos gives $0 back.
+5. `China 01 Chaos Artillery General - Warned` starts (it crashed in the second build).
+6. A 30 s strike warning clock: time it against a watch (60 ticks a second).
+7. Report back: what looked wrong, and the FPS. If it fails, the reason is in
+   `Documents\GeneralsX\GeneralsZH\generals-stderr.log` (and `ReleaseCrashInfo.txt` after a crash).
 
 ## As built (2026-12-09)
 
-21 archives: 13 Chaos + Zoom Out, Tooltip Marks, Cameo Names Tactical + its tip font, Avenger Reach, Private
-Tweaks, Ctrl Bar Pro, and `V021_ChaosLooseFiles.big` (Chaos's 10 own movies, checked byte for byte against
-Chaos's loose copies). No loose files. The first build (same day) wrote 54 loose files (51 movies + Chaos's
-winning copies of the 3 AI scripts); the launcher listed it as "Shockwave Chaos (cannot start)", and moving
-those files aside made it selectable, but PLAY then named the 3 game-folder script files. A rebuild removes
-the old loose files itself (they are listed in the old note). Not yet tested in game.
+22 archives: 13 Chaos + Zoom Out, Tooltip Marks, Cameo Names Tactical + its tip font, Avenger Reach, Private
+Tweaks, Ctrl Bar Pro, `V021_ChaosLooseFiles.big` (Chaos's 10 own movies, checked byte for byte against
+Chaos's loose copies) and `V022_VanguardFixes.big` (2,192 files: 2,179 emptied, 10 unit files moved, `AIData.ini`
++ `Weather.ini` from the base game, `ChaosGameData.ini`). No loose files.
+
+History, same day: the first build wrote 54 loose files and the launcher listed "Shockwave Chaos (cannot
+start)". The second build (no loose files) started, after the 3 game-folder AI script files were moved to
+`<game folder>\Data_Scripts_backup_2026-12-09\`. In that build Chaos's units were missing: every Generals
+Challenge map was refused as "unreadable" (Vanguard's "the map file is damaged", log `generals-stderr.log`),
+China 01 Artillery - Warned crashed (`ReleaseCrashInfo.txt`), and an old save was refused
+(`GLAKarlGeratSuperweapon` missing). The third build adds `V022_VanguardFixes.big`. Not yet tested in game.
