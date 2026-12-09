@@ -165,6 +165,82 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(vm.stray_files(self.mod), [os.path.join("Data", "Scripts", "mine.scb")])
 
 
+class MapSyncTests(unittest.TestCase):
+    UF = "UF7\\UF7\\UF7 [EASY]"  # nested, square brackets: Vanguard's own import lost these .map files
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = self.tmp.name
+        self.src = os.path.join(t, "GenLauncher", "Maps")
+        self.dst = os.path.join(t, "Vanguard", "Maps")
+        self.backup = os.path.join(t, "Vanguard", "Maps_backup_x")
+        for root, rel, data in [
+            (self.src, "MapCache.ini", b"genlauncher cache"),
+            (self.src, "Same\\Same.map", b"same"),
+            (self.src, "China01 - Tao\\China01 - Tao.map", b"tao"),
+            (self.src, "China01 - Tao\\map.ini", b"ini"),
+            (self.src, self.UF + "\\UF7 [EASY].map", b"uf map"),
+            (self.src, self.UF + "\\map.str", b"uf str"),
+            (self.src, "Rebuilt\\Rebuilt.map", b"new build"),
+            (self.dst, "MapCache.ini", b"vanguard cache"),
+            (self.dst, "Same\\Same.map", b"same"),
+            (self.dst, self.UF + "\\map.str", b"uf str"),
+            (self.dst, "Rebuilt\\Rebuilt.map", b"old build"),
+            (self.dst, "Arthandir\\Arthandir.map", b"vanguard only"),
+        ]:
+            path = os.path.join(root, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(data)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _read(self, root, rel):
+        with open(os.path.join(root, rel), "rb") as f:
+            return f.read()
+
+    def _sync(self, dry_run=False):
+        return vm.sync_maps(self.src, self.dst, self.backup, dry_run=dry_run)
+
+    def test_missing_maps_and_files_are_copied(self):
+        done = self._sync()
+        self.assertEqual(done["added"], ["China01 - Tao\\China01 - Tao.map", "China01 - Tao\\map.ini",
+                                         self.UF + "\\UF7 [EASY].map"])
+        self.assertEqual(self._read(self.dst, "China01 - Tao\\China01 - Tao.map"), b"tao")
+        self.assertEqual(self._read(self.dst, self.UF + "\\UF7 [EASY].map"), b"uf map")
+
+    def test_changed_map_is_replaced_and_the_old_one_kept_in_the_backup(self):
+        done = self._sync()
+        self.assertEqual(done["replaced"], ["Rebuilt\\Rebuilt.map"])
+        self.assertEqual(self._read(self.dst, "Rebuilt\\Rebuilt.map"), b"new build")
+        self.assertEqual(self._read(self.backup, "Rebuilt\\Rebuilt.map"), b"old build")
+
+    def test_vanguard_only_maps_and_each_games_map_cache_are_left_alone(self):
+        self._sync()
+        self.assertEqual(self._read(self.dst, "Arthandir\\Arthandir.map"), b"vanguard only")
+        self.assertEqual(self._read(self.dst, "MapCache.ini"), b"vanguard cache")
+
+    def test_nothing_to_back_up_means_no_backup_folder(self):
+        os.remove(os.path.join(self.src, "Rebuilt", "Rebuilt.map"))
+        done = self._sync()
+        self.assertEqual(done["replaced"], [])
+        self.assertFalse(os.path.exists(self.backup))
+        self.assertEqual(self._sync(), {"added": [], "replaced": []})  # a second run has nothing left to do
+
+    def test_dry_run_changes_nothing(self):
+        done = self._sync(dry_run=True)
+        self.assertEqual(len(done["added"]), 3)
+        self.assertEqual(done["replaced"], ["Rebuilt\\Rebuilt.map"])
+        self.assertFalse(os.path.exists(os.path.join(self.dst, "China01 - Tao")))
+        self.assertEqual(self._read(self.dst, "Rebuilt\\Rebuilt.map"), b"old build")
+        self.assertFalse(os.path.exists(self.backup))
+
+    def test_map_folders_names_the_top_folders(self):
+        done = self._sync(dry_run=True)
+        self.assertEqual(vm.map_folders(done["added"]), {"China01 - Tao": 2, "UF7": 1})
+
+
 class VanguardFixesTests(unittest.TestCase):
     r"""Vanguard always mounts its community patch (500_900_CommunityPatch_CoreINI.big), which blanks the 44 retail
     Data\INI\Object\*.ini and ships every object again in subfolders. A mod that supplies a non-empty file at one of

@@ -55,6 +55,8 @@ INTRO_SLOTS = (("EALogoMovie", "Sizzle"), ("EALogoMovie640", "Sizzle640"))
 # Whole-number fields that retail read with sscanf("%u"), which wraps a too-long number modulo 2^32. Vanguard reads
 # whole numbers as 64 bits (std::from_chars, INIScanNumber.h) and stops loading on more.
 WRAP_UNSIGNED = {"recentertime"}  # TurretAI: Chaos's HellStorm has 32 nines = 4294967295 in retail, "never"
+GENLAUNCHER_MAPS = os.path.join(os.path.expanduser("~"), "Documents", "Command and Conquer Generals Zero Hour Data",
+                                "Maps")
 LOOSE_ARCHIVE = "ChaosLooseFiles"  # its number puts it last, so it wins, as loose files do in GenLauncher
 
 
@@ -595,3 +597,52 @@ def build(mod_dir, paths, loose, fixes=None, log=print):
                     if not line.startswith(";"):
                         f.write(f"  {line}\n")
     return names
+
+
+def vanguard_maps_dir():
+    """Vanguard's own Maps folder, next to its Mods folder."""
+    return os.path.join(os.path.dirname(vanguard_mods_dir()), "Maps")
+
+
+def sync_maps(src, dst, backup, dry_run=False):
+    """Bring GenLauncher's maps (src) into Vanguard's (dst): every file inside a map folder of src that dst lacks or
+    holds different is copied. Our changed mission copies are written into GenLauncher's Maps, so this keeps
+    Vanguard in step; it also restores files Vanguard's own first import left out (nested folders whose names
+    hold square brackets lost their .map files). Nothing in dst is deleted: a file about to be replaced is first
+    moved to the same place under `backup`, and maps only Vanguard has stay. Files directly in Maps (each game's own
+    MapCache.ini) are left alone. Returns {"added": [...], "replaced": [...]}, relative paths, sorted."""
+    done = {"added": [], "replaced": []}
+    for top in sorted(os.listdir(src), key=str.lower):
+        if not os.path.isdir(os.path.join(src, top)):
+            continue
+        for root, dirs, files in os.walk(os.path.join(src, top)):
+            dirs.sort(key=str.lower)
+            for name in sorted(files, key=str.lower):
+                rel = os.path.relpath(os.path.join(root, name), src)
+                there = os.path.join(dst, rel)
+                if not os.path.exists(there):
+                    done["added"].append(rel)
+                elif not _same(os.path.join(src, rel), there):
+                    done["replaced"].append(rel)
+    if dry_run:
+        return done
+    for rel in done["replaced"]:
+        keep = os.path.join(backup, rel)
+        os.makedirs(os.path.dirname(keep), exist_ok=True)
+        shutil.move(os.path.join(dst, rel), keep)
+    for rel in done["added"] + done["replaced"]:
+        there = os.path.join(dst, rel)
+        os.makedirs(os.path.dirname(there), exist_ok=True)
+        shutil.copy2(os.path.join(src, rel), there)
+        if not _same(os.path.join(src, rel), there):
+            raise VanguardMismatch(f"{there}: copy does not match {os.path.join(src, rel)}")
+    return done
+
+
+def map_folders(rels):
+    """{top map folder: number of files} for the paths sync_maps returns."""
+    out = {}
+    for rel in rels:
+        top = rel.split(os.sep, 1)[0]
+        out[top] = out.get(top, 0) + 1
+    return out

@@ -4,10 +4,13 @@
     python -I build_vanguard_chaos.py --dry-run  # only show what it would do
 
 Needs no admin: it reads the game folder and writes Documents\\GeneralsX\\GeneralsZH\\Mods\\Shockwave Chaos.
-Re-run after a Chaos update, after rebuilding an add-on, or after switching add-ons in GenLauncher.
+It also copies GenLauncher's maps that Vanguard lacks or holds different (our changed mission copies) into
+Vanguard's Maps folder; a map it replaces goes to Maps_backup_<date time> first, and nothing is deleted.
+Re-run after a Chaos update, after rebuilding an add-on or a mission copy, or after switching add-ons in GenLauncher.
 """
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -40,6 +43,21 @@ def warn(mod_dir, archives, loose=(), emptied=()):
     return bad
 
 
+def maps(dry_run):
+    """Copy GenLauncher's maps that Vanguard lacks or holds different; print what (would have) happened."""
+    dst = vm.vanguard_maps_dir()
+    backup = os.path.join(os.path.dirname(dst), "Maps_backup_" + time.strftime("%Y-%m-%d_%H%M%S"))
+    done = vm.sync_maps(vm.GENLAUNCHER_MAPS, dst, backup, dry_run=dry_run)
+    verb = "would copy" if dry_run else "copied"
+    print(f"maps: {verb} {len(done['added'])} new and {len(done['replaced'])} changed files into {dst}")
+    for top, n in sorted(vm.map_folders(done["added"]).items(), key=lambda kv: kv[0].lower()):
+        print(f"  add     {top} ({n} files)")
+    for top, n in sorted(vm.map_folders(done["replaced"]).items(), key=lambda kv: kv[0].lower()):
+        print(f"  update  {top} ({n} files)")
+    if done["replaced"] and not dry_run:
+        print(f"  the replaced files are in {backup}")
+
+
 def main(argv):
     with open(vm.YAML, encoding="utf-8") as f:
         addons = vm.selected_addons(f.read())
@@ -68,9 +86,11 @@ def main(argv):
                 for line in fixes[vm.GAMEDATA_FIX].decode("latin-1").splitlines():
                     if not line.startswith(";"):
                         print(f"      {line}")
+        maps(dry_run=True)
         return warn(mod_dir, paths, loose, [n for n, v in fixes.items() if not v])
     vm.build(mod_dir, paths, loose, fixes)
     print(f"done: {len(names)} archives + {len(loose)} loose files packed in one more + {len(fixes)} Vanguard fixes")
+    maps(dry_run=False)
     return warn(mod_dir, vm.mod_archives(mod_dir))
 
 
