@@ -51,6 +51,12 @@ RANGE_INI = (
     + _weapon("AirGun", "AttackRange = 320", "PrimaryDamage = 20", "DelayBetweenShots = 500", "DamageType = GATTLING",
               "AntiAirborneVehicle = Yes", "AntiGround = No")
     + _weapon("PDL", "AttackRange = 90", "PrimaryDamage = 100", "DamageType = EXPLOSION")
+    + _weapon("Empty")                                  # Chaos's DummyWeapon: an empty block, nothing to fire
+    + _weapon("ZeroGun", "AttackRange = 250", "PrimaryDamage = 0.0")          # Chaos's E100DummyWeapon
+    + _weapon("Harmless", "AttackRange = 100", "PrimaryDamage = 0.001", "DamageType = UNRESISTABLE",
+              "ProjectileObject = NONE")               # the Angry Mob holder's GLAAngryMobNexusHarmlessWeapon
+    + _weapon("Shell", "AttackRange = 400", "PrimaryDamage = 0", "ProjectileObject = BigShell")   # its shell hits
+    + _weapon("Rock", "AttackRange = 100", "PrimaryDamage = 25", "DelayBetweenShots = 1000")
     + _obj("Launcher", "  VisionRange = 180\n  ShroudClearingRange = 200\n"
            + _set(("PRIMARY", "Missile"), ("SECONDARY", "AirGun")))
     + _obj("LauncherSkin", parent="Launcher")
@@ -61,7 +67,27 @@ RANGE_INI = (
     + _obj("Odd", _set(("PRIMARY", "Zapper")))
     + _obj("StandIn", _set(("PRIMARY", "Stand")))
     + _obj("Call", _set(("PRIMARY", "Caller")))
-    + _obj("Stub", "  BuildVariations = Launcher Arty\n")
+    + _obj("Stub", "  BuildVariations = Launcher LauncherSkin\n")
+    + _obj("RandomStub", "  BuildVariations = Launcher Arty\n")     # Chaos's Black Market Tank: one of many tanks
+    + _obj("Seer", "  VisionRange = 220\n")
+    + _obj("Decoy", _set(("PRIMARY", "Empty"), ("SECONDARY", "Missile"), ("TERTIARY", "ZeroGun")))
+    + _obj("Lobber", _set(("PRIMARY", "Shell")))
+    + _obj("AATurret", "  VisionRange = 100\n" + _set(("PRIMARY", "AirGun")))
+    + _obj("AATank", _set(("PRIMARY", "Mortar"))
+           + "  Behavior = OverlordContain ModuleTag_T\n    Slots = 1\n    PayloadTemplateName = AATurret\n  End\n")
+    + _obj("Trooper", "  DisplayName = OBJECT:Trooper\n" + _set(("PRIMARY", "Missile"), ("SECONDARY", "AirGun")),
+           kind="INFANTRY")
+    + _obj("Site", "  Behavior = SpawnBehavior ModuleTag_S\n    SpawnNumber = 3\n    SpawnTemplateName = Trooper\n"
+           "  End\n", kind="STRUCTURE SPAWNS_ARE_THE_WEAPONS")
+    + _obj("Bulb", "  DisplayName = OBJECT:Trap\n" + _set(("TERTIARY", "Tagger")))    # Chaos's Gazer power dummy
+    + _obj("Spotter", "  Behavior = SpawnBehavior ModuleTag_S\n    SpawnNumber = 1\n    SpawnTemplateName = Bulb\n"
+           "  End\n", kind="STRUCTURE")
+    + _obj("Rioter1", "  DisplayName = OBJECT:Rioter\n  CrushableLevel = 0\n  VisionRange = 150\n"
+           "  ShroudClearingRange = 150\n" + _set(("PRIMARY", "Rock")), kind="INFANTRY")
+    + _obj("Rioter2", "  DisplayName = OBJECT:Rioter\n" + _set(("PRIMARY", "Rock")), kind="INFANTRY")
+    + _obj("Mob", "  VisionRange = 150\n  ShroudClearingRange = 0\n" + _set(("PRIMARY", "Harmless"))
+           + "  Behavior = SpawnBehavior ModuleTag_S\n    SpawnNumber = 5\n    SpawnTemplateName = Rioter1\n"
+           "    SpawnTemplateName = Rioter2\n  End\n", kind="INFANTRY MOB_NEXUS UNATTACKABLE")
     + _obj("Eye", "  VisionRange = 300\n"
            "  Behavior = StealthDetectorUpdate ModuleTag_D\n    DetectionRate = 500\n  End\n")
     + _obj("BigEye", "  VisionRange = 300\n"
@@ -71,16 +97,25 @@ RANGE_INI = (
            "  Behavior = StealthDetectorUpdate ModuleTag_D\n    DetectionRange = 200\n"
            "    ExtraRequiredKindOf = MINE\n  End\n")
     + _obj("Medic", "  Behavior = AutoHealBehavior ModuleTag_H\n    StartsActive = Yes\n    HealingAmount = 10\n"
-           "    HealingDelay = 1000\n    Radius = 120\n  End\n"
+           "    HealingDelay = 1000\n    Radius = 120\n    KindOf = INFANTRY\n  End\n"
            "  Behavior = AutoHealBehavior ModuleTag_Self\n    StartsActive = Yes\n    HealingAmount = 5\n"
            "    HealingDelay = 1000\n  End\n")
     + _obj("LaterMedic", "  Behavior = AutoHealBehavior ModuleTag_H\n    HealingAmount = 3\n    HealingDelay = 500\n"
-           "    Radius = 80\n  End\n")
+           "    Radius = 80\n    KindOf = VEHICLE\n    ForbiddenKindOf = AIRCRAFT\n  End\n")
+    + _obj("FastMedic", "  Behavior = AutoHealBehavior ModuleTag_H\n    StartsActive = Yes\n    HealingAmount = 5\n"
+           "    HealingDelay = 33\n    Radius = 36\n  End\n")      # 33 ms is one logic frame: 5 HP 30 times a second
+    + _obj("OddMedic", "  Behavior = AutoHealBehavior ModuleTag_H\n    StartsActive = Yes\n    HealingAmount = 5\n"
+           "    HealingDelay = 1000\n    Radius = 36\n    KindOf = NEW_KIND\n  End\n")
     + _obj("Speaker", "  Behavior = PropagandaTowerBehavior ModuleTag_P\n    Radius = 150\n"
            "    HealPercentEachSecond = 2%\n  End\n", kind="STRUCTURE")
     + _obj("Shield", "  Behavior = PointDefenseLaserUpdate ModuleTag_L\n    WeaponTemplate = PDL\n"
-           "    ScanRange = 200\n  End\n")
+           "    PrimaryTargetTypes = BALLISTIC_MISSILE SMALL_MISSILE\n    ScanRange = 200\n  End\n")
+    + _obj("SkyGun", "  Behavior = PointDefenseLaserUpdate ModuleTag_L\n    WeaponTemplate = PDL\n"
+           "    PrimaryTargetTypes = AIRCRAFT\n    SecondaryTargetTypes = BOAT\n    ScanRange = 200\n  End\n")
 )
+
+
+RANGE_STRINGS = {"object:trooper": "Trooper", "object:rioter": "Rioter", "object:trap": "Tank Trap"}
 
 
 class RangesTests(unittest.TestCase):
@@ -88,7 +123,7 @@ class RangesTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.chaos = _fake(RANGE_INI)
+        cls.chaos = _fake(RANGE_INI, RANGE_STRINGS)
 
     def test_sight_and_reveal(self):
         self.assertEqual(uw.ranges(self.chaos, "Launcher"), {"sight": 180, "reveal": 200})
@@ -96,14 +131,18 @@ class RangesTests(unittest.TestCase):
     def test_inherited_from_parent(self):              # an ObjectReskin keeps its parent's fields
         self.assertEqual(uw.ranges(self.chaos, "LauncherSkin"), {"sight": 180, "reveal": 200})
 
-    def test_engine_defaults(self):                    # no VisionRange: 0; no ShroudClearingRange (-1): reveals none
+    def test_engine_defaults(self):                    # no VisionRange: 0; no ShroudClearingRange (-1): its sight
         self.assertEqual(uw.ranges(self.chaos, "Bare"), {"sight": 0, "reveal": 0})
+        self.assertEqual(uw.ranges(self.chaos, "Seer"), {"sight": 220, "reveal": 220})   # Object.cpp: -1 = VisionRange
 
     def test_shown_to_all(self):
         self.assertEqual(uw.ranges(self.chaos, "Arty"), {"sight": 250, "reveal": 260, "all": 40})
 
     def test_build_stub_uses_its_first_variation(self):
         self.assertEqual(uw.ranges(self.chaos, "Stub"), {"sight": 180, "reveal": 200})
+
+    def test_random_build_stub_keeps_only_what_its_variations_share(self):   # the factory picks one at random
+        self.assertEqual(uw.ranges(self.chaos, "RandomStub"), {"vary": 2})
 
     def test_detector_without_range_uses_sight(self):  # StealthDetectorUpdate.cpp: DetectionRange, else VisionRange
         self.assertEqual(uw.ranges(self.chaos, "Eye")["detect"], 300)
@@ -117,14 +156,25 @@ class RangesTests(unittest.TestCase):
         self.assertNotIn("detect", uw.ranges(self.chaos, "Sweeper"))
 
     def test_heal_aura_only_with_a_radius(self):       # Radius 0 heals only itself (AutoHealBehavior.cpp)
-        self.assertEqual(uw.ranges(self.chaos, "Medic")["auras"], [["heal", 120, 10, 1.0, False]])
-        self.assertEqual(uw.ranges(self.chaos, "LaterMedic")["auras"], [["heal", 80, 3, 0.5, True]])
+        # [heal, radius, HP a second, later, who]: only its KindOf and none of its ForbiddenKindOf (AutoHealBehavior.cpp)
+        self.assertEqual(uw.ranges(self.chaos, "Medic")["auras"], [["heal", 120, 10, False, "infantry"]])
+        self.assertEqual(uw.ranges(self.chaos, "LaterMedic")["auras"], [["heal", 80, 6, True, "vehicles, not aircraft"]])
+
+    def test_heal_aura_every_frame(self):              # HealingDelay 33 ms = 1 frame: 5 HP x 30 a second
+        self.assertEqual(uw.ranges(self.chaos, "FastMedic")["auras"], [["heal", 36, 150, False, "units"]])
+
+    def test_heal_aura_unknown_kind_stops_the_build(self):
+        with self.assertRaisesRegex(uw.WikiMismatch, "NEW_KIND"):
+            uw.ranges(self.chaos, "OddMedic")
 
     def test_propaganda_aura(self):
         self.assertEqual(uw.ranges(self.chaos, "Speaker")["auras"], [["propaganda", 150, 2.0]])
 
     def test_point_defense_uses_its_weapon_range(self):   # ScanRange is only how far it looks; it fires at 90
-        self.assertEqual(uw.ranges(self.chaos, "Shield")["auras"], [["pointdefense", 90]])
+        self.assertEqual(uw.ranges(self.chaos, "Shield")["auras"], [["pointdefense", 90, "missiles"]])
+
+    def test_point_defense_at_aircraft(self):          # PrimaryTargetTypes / SecondaryTargetTypes decide (Gazer)
+        self.assertEqual(uw.ranges(self.chaos, "SkyGun")["auras"], [["pointdefense", 90, "aircraft, boats"]])
 
     def test_missing_object(self):
         self.assertEqual(uw.ranges(self.chaos, "Nothing"), {})
@@ -135,19 +185,45 @@ class WeaponsTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.chaos = _fake(RANGE_INI)
+        cls.chaos = _fake(RANGE_INI, RANGE_STRINGS)
 
     def test_attack_weapons(self):
         self.assertEqual(uw.weapons(self.chaos, "Launcher"),
-                         [["Primary", "Ground", 500, 0, "100", "50", "Explosive", 25, False],
-                          ["Secondary", "Air", 320, 0, "20", "40", "Gattling", 0, False]])
+                         [["Primary", "Ground", 500, 0, "100", "50", "Explosive", 25, False, ""],
+                          ["Secondary", "Air", 320, 0, "20", "40", "Gattling", 0, False, ""]])
 
     def test_minimum_range(self):
         self.assertEqual(uw.weapons(self.chaos, "Arty"), [["Primary", "Ground", 300, 100, "50", "50", "Explosive",
-                                                           0, False]])
+                                                           0, False, ""]])
 
     def test_weapon_that_does_no_harm(self):           # a status tagger: its type, no damage, no target tag
-        self.assertEqual(uw.weapons(self.chaos, "Tagged"), [["Primary", "", 150, 0, "", "", "Status", 0, False]])
+        self.assertEqual(uw.weapons(self.chaos, "Tagged"), [["Primary", "", 150, 0, "", "", "Status", 0, False, ""]])
+
+    def test_dummy_weapons_are_left_out(self):         # no damage and nothing carried: an empty block, a 0-damage gun
+        self.assertEqual([r[0] for r in uw.weapons(self.chaos, "Decoy")], ["Secondary"])
+
+    def test_zero_damage_shell_counts(self):           # its shell does the damage
+        self.assertEqual(uw.weapons(self.chaos, "Lobber")[0][:3], ["Primary", "Ground", 400])
+
+    def test_built_in_turret(self):                    # Chaos's Avenger / E-100: the turret fires its own guns
+        self.assertEqual(uw.weapons(self.chaos, "AATank"),
+                         [["Primary", "Ground", 300, 100, "50", "50", "Explosive", 0, False, ""],
+                          ["Primary", "Air", 320, 0, "20", "40", "Gattling", 0, False, "Turret"]])
+
+    def test_spawned_crew(self):                       # Stinger Site: the soldiers it keeps replacing are its weapons
+        self.assertEqual([r[:3] + r[9:] for r in uw.weapons(self.chaos, "Site")],
+                         [["Primary", "Ground", 500, "Trooper ×3"], ["Secondary", "Air", 320, "Trooper ×3"]])
+
+    def test_mob_fights_with_its_members(self):        # the holder's harmless weapon is left out; same-named members
+        self.assertEqual(uw.weapons(self.chaos, "Mob"),      # with the same guns are one line
+                         [["Primary", "Ground", 100, 0, "25", "25", "Explosive", 0, False, "Rioter ×5"]])
+
+    def test_crew_without_a_real_gun_is_left_out(self):   # the Gazer's power dummy (named Tank Trap) is no crew
+        self.assertEqual(uw.weapons(self.chaos, "Spotter"), [])
+
+    def test_random_build_stub_shows_no_weapons(self):   # Launcher or Arty: which guns is up to chance
+        self.assertEqual(uw.weapons(self.chaos, "RandomStub"), [])
+        self.assertEqual(len(uw.weapons(self.chaos, "Stub")), 2)
 
     def test_stand_in_shows_no_damage(self):           # damage 1: what it fires does the work (the card's numbers)
         self.assertEqual(uw.weapons(self.chaos, "StandIn")[0][4:6], ["", ""])
@@ -161,6 +237,16 @@ class WeaponsTests(unittest.TestCase):
 
     def test_no_weapons(self):
         self.assertEqual(uw.weapons(self.chaos, "Bare"), [])
+
+
+class MobCardTests(unittest.TestCase):
+    """A mob holder's card: sight, reveal and body are its members' (the holder is never hit nor run over)."""
+
+    def test_body_is_the_members(self):
+        chaos = _fake(RANGE_INI, RANGE_STRINGS)
+        w = uw.card_wiki(chaos, "Mob", {}, [], 0, 2.2, 3, "Rioter1")
+        self.assertEqual((w["r"]["s"], w["r"]["v"]), (150, 150))
+        self.assertEqual((w["b"]["cb"], w["b"]["cd"]), (0, True))
 
 
 class RangeNotesTests(unittest.TestCase):
@@ -198,10 +284,51 @@ class RangeNotesTests(unittest.TestCase):
         self.assertEqual(notes[0], "Reveals nothing itself: it needs another unit or a scan to show its targets.")
         self.assertEqual(notes[1], "Never picks targets on its own (sight 0): order it to attack.")
 
+    def test_crew_and_turret_guns_are_not_its_own(self):   # they pick targets with their own sight
+        rows = [["Primary", "Air", 400, 0, "30", "24", "Explosive", 10, False, "Stinger Soldier ×3"]]
+        self.assertEqual(uw.range_notes({"sight": 100, "reveal": 100}, rows, 2.2), [])
+
     def test_harmless_and_anywhere_weapons_are_not_its_range(self):
         rows = [["Primary", "", 900, 0, "", "", "Status", 0, False], ["Secondary", "Ground", -1, 0, "10", "", "Explosive",
                                                                       0, False]]
         self.assertEqual(uw.range_notes({"sight": 100, "reveal": 100}, rows, 2.2), [])
+
+
+class GuardFactorTests(unittest.TestCase):
+    """AIData as the game reads it: Data\\INI\\Default\\AIData.ini then Data\\INI\\AIData.ini (the later one wins),
+    each path from the first archive that has it, Chaos's before the game's (Chaos ships its own Default AIData.ini in
+    !Shw_scripts.gib, not in !Shw_ini.gib)."""
+
+    def _chaos(self, chaos_files, game_files):
+        from tools import bigfile
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d)
+        chaos_dir, game_dir = os.path.join(d, "chaos"), os.path.join(d, "game")
+        os.makedirs(chaos_dir)
+        os.makedirs(game_dir)
+        for folder, files in ((chaos_dir, chaos_files), (game_dir, game_files)):
+            for arc, entries in files.items():
+                bigfile.write_big(os.path.join(folder, arc), {k: v.encode("latin-1") for k, v in entries.items()})
+        chaos = cn.Chaos.__new__(cn.Chaos)
+        chaos._dirs, chaos.chaos_dir, chaos.ini_files = (chaos_dir, game_dir), chaos_dir, {}
+        return chaos
+
+    DEFAULT, PLAIN = "Data\\INI\\Default\\AIData.ini", "Data\\INI\\AIData.ini"
+
+    def test_chaos_default_file_beats_the_games(self):
+        chaos = self._chaos({"!Shw_scripts.gib": {self.DEFAULT: "AIData\n  GuardOuterModifierHuman = 3.0 ;2.2\nEnd\n"}},
+                            {"INIZH.big": {self.DEFAULT: "AIData\n  GuardOuterModifierHuman = 2.2\nEnd\n",
+                                           self.PLAIN: "; nothing\n"}})
+        self.assertEqual(uw.guard_factor(chaos), 3.0)
+
+    def test_plain_file_beats_the_default(self):
+        chaos = self._chaos({"!Shw_scripts.gib": {self.DEFAULT: "AIData\n  GuardOuterModifierHuman = 3.0\nEnd\n"}},
+                            {"INIZH.big": {self.PLAIN: "AIData\n  GuardOuterModifierHuman = 1.5\nEnd\n"}})
+        self.assertEqual(uw.guard_factor(chaos), 1.5)
+
+    def test_missing_stops_the_build(self):
+        with self.assertRaises(uw.WikiMismatch):
+            uw.guard_factor(self._chaos({}, {"INIZH.big": {self.PLAIN: "; nothing\n"}}))
 
 
 class ExamplesTests(unittest.TestCase):
@@ -212,6 +339,24 @@ class ExamplesTests(unittest.TestCase):
         cards = [card("A", 500, 100), card("A", 500, 100), card("B", 99999, 50), card("C", 300, 400), card("D", 200, 0)]
         self.assertEqual(uw.examples(cards, 2), {"range": [[0, 500], [3, 300]], "sight": [[3, 400], [0, 100]],
                                                  "reveal": [[3, 400], [0, 100]]})
+
+
+ARMOR_INI = ("Armor TankArmor\n  Armor = DEFAULT 100%\n  Armor = SMALL_ARMS 25%\nEnd\n"
+             "Armor TruckArmor\n  Armor = DEFAULT 100%\nEnd\n"
+             + _obj("Tank1", "  ArmorSet\n    Conditions = None\n    Armor = TankArmor\n  End\n")
+             + _obj("Tank2", "  ArmorSet\n    Conditions = None\n    Armor = TankArmor\n  End\n")
+             + _obj("Truck", "  ArmorSet\n    Conditions = None\n    Armor = TruckArmor\n  End\n")
+             + _obj("SameStub", "  BuildVariations = Tank1 Tank2\n")
+             + _obj("MixedStub", "  BuildVariations = Tank1 Truck\n"))
+
+
+class ArmorVariesTests(unittest.TestCase):
+    """A random build stub whose variations wear different armor has no one armor table to show."""
+
+    def test_armor_varies(self):
+        chaos = _fake(ARMOR_INI)
+        self.assertEqual([uw.armor_varies(chaos, o) for o in ("Tank1", "SameStub", "MixedStub")],
+                         [False, False, True])
 
 
 class ArmorRowsTests(unittest.TestCase):
@@ -240,6 +385,9 @@ BUTTONS_INI = (
     "CommandButton Up_Scroll\n  Command = OBJECT_UPGRADE\n  Upgrade = Upgrade_Scroll\n  TextLabel = UP:Scroll\nEnd\n"
     "Locomotor TankLoco\n  Speed = 45\nEnd\n"
     + _obj("Factory", "  CommandSet = FactorySet\n", kind="STRUCTURE")
+    + "CommandSet SmallSet\n  1 = Up_Armor\n  2 = Power_Drop\nEnd\n"
+    + _obj("CarA", "  CommandSet = FactorySet\n") + _obj("CarB", "  CommandSet = SmallSet\n")
+    + _obj("AnyCar", "  BuildVariations = CarA CarB\n")
     + _obj("Tank", "  CrusherLevel = 2\n  CrushableLevel = 1\n  Locomotor = SET_NORMAL TankLoco\n"
            "  Behavior = StealthUpdate ModuleTag_S\n    InnateStealth = Yes\n  End\n"
            "  Behavior = TransportContain ModuleTag_T\n    Slots = 5\n  End\n")
@@ -261,6 +409,10 @@ class ButtonsAndBodyTests(unittest.TestCase):
                           "abilities": ["Drop", "Fire!"]})        # shown once each; no Stop, Sell, hidden button
         # nor a free upgrade with no research time: Chaos's build-list scroll and taunt buttons are such tricks
 
+    def test_random_build_stub_keeps_the_buttons_all_share(self):   # Black Market Tank: any of 43 tanks
+        self.assertEqual(uw.buttons(self.chaos, "AnyCar"),
+                         {"builds": [], "upgrades": [["Composite Armor", 800]], "abilities": ["Drop"]})
+
     def test_no_buttons(self):
         self.assertEqual(uw.buttons(self.chaos, "Soldier"), {"builds": [], "upgrades": [], "abilities": []})
 
@@ -277,8 +429,10 @@ class ButtonsAndBodyTests(unittest.TestCase):
 
 def _sheet_data():
     wiki = {"r": {"s": 180, "v": 200, "d": 250}, "n": [], "a": 0, "b": {"sp": 60},
-            "w": [["Primary", "Ground + Air", 500, 100, "150", "20", "Explosive", 10, False],
-                  ["Tertiary", "Air", 400, 0, "5.5", "", "Guns", 0, False]],
+            "w": [["Primary", "Ground + Air", 500, 100, "150", "20", "Explosive", 10, False, ""],
+                  ["Tertiary", "Air", 400, 0, "5.5", "", "Guns", 0, False, ""],
+                  ["Primary", "Air", 370, 0, "13", "75", "Gattling", 1, False, "Turret"],
+                  ["Secondary", "", 300, 0, "", "", "Status", 0, True, "Trooper ×3"]],
             "p": {"t": 20.0, "pw": -2, "at": [], "nd": [], "bd": [], "up": [], "ab": []}}
     plain = {"r": {}, "n": [], "a": 1, "b": {"sp": None}, "w": [],
              "p": {"t": 7.5, "pw": 0, "at": [], "nd": [], "bd": [], "up": [], "ab": []}}
@@ -317,9 +471,12 @@ class SheetTests(unittest.TestCase):
                          [500, 100, 150, 20, "Explosive", "Ground + Air"])
         self.assertEqual((tom["Secondary range"], tom["Tertiary damage"], tom["Tertiary per second"]), (None, 5.5, None))
         self.assertEqual((tom["Armor Explosive %"], tom["Armor Guns %"]), (50, 100))
+        self.assertEqual(tom["Other weapons"], "Turret Primary: Air, range 370, damage 13, 75/s, Gattling; "
+                                               "Trooper ×3 Secondary: range 300, Status, on order only")
         fence = dict(zip(head, rows[2]))
         self.assertEqual((fence["Build button"], fence["HP"], fence["Speed"], fence["Build time (s)"], fence["Sight"]),
                          ("Wall", 50, None, 7.5, 0))      # sight 0 (engine default), sorts as a number
+        self.assertIsNone(fence["Other weapons"])
 
 
 class PageTemplateTests(unittest.TestCase):
@@ -343,6 +500,21 @@ class PageTemplateTests(unittest.TestCase):
         for text in ("GuardOuterModifierHuman", "ShroudClearingRange", "VisionRange", "DetectionRange",
                      "MinimumAttackRange", "PrimaryDamageRadius", "not verified"):
             self.assertIn(text, self.html)
+
+    def test_aura_words_follow_the_data(self):        # _auras' shapes: heal [.., HP a second, later, who], point
+        for text in ("HP a second", "Heals friendly \" + a[4]", "shoots at enemy \" + a[2]", "not buildings"):
+            self.assertIn(text, self.html)          # defense [.., range, what]; a Gazer shoots aircraft, not shells
+        self.assertNotIn("missiles and shells", self.html)
+
+    def test_turret_and_crew_rows_are_named(self):  # row[9]: who fires it
+        self.assertIn('x[9] ? x[9] + " · " + x[0]', self.html)
+
+    def test_random_variations_note(self):
+        self.assertIn("variations at random", self.html)
+        self.assertIn("box.removeChild(bo)", self.html)      # an empty Body part goes
+
+    def test_same_aura_twice_is_one_line(self):
+        self.assertIn('" (×" + seen[text] + ")."', self.html)
 
 
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
@@ -380,6 +552,56 @@ class ChaosRangesTests(unittest.TestCase):
 
     def test_guard_factor(self):                       # AIData.ini GuardOuterModifierHuman (Zero Hour: 2.2)
         self.assertEqual(uw.guard_factor(self.chaos), 2.2)
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class ChaosAuditTests(unittest.TestCase):
+    """Cards the 2026-12-09 audit found wrong, read from the real Chaos v49."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _real_chaos()
+
+    def test_e100_dummy_gun_left_out_and_flak_platform_shown(self):   # E100DummyWeapon: 0 damage at 250
+        rows = uw.weapons(self.chaos, "GLATankE100")
+        self.assertEqual(uw.longest(rows), 370)                           # the flak platform's air gun, not 250
+        self.assertNotIn(250, [r[2] for r in rows])
+        self.assertIn(["Secondary", "Air", 370, "Turret"], [r[:3] + r[9:] for r in rows])
+
+    def test_avenger_anti_air_is_its_turret(self):
+        self.assertTrue(any(r[1] == "Air" and r[9] == "Turret" and r[4] for r in uw.weapons(self.chaos,
+                                                                                           "AmericaTankAvenger")))
+
+    def test_stinger_site_fights_with_its_soldiers(self):
+        rows = uw.weapons(self.chaos, "GLAStingerSite")
+        self.assertEqual([(r[1], r[2], r[9]) for r in rows],
+                         [("Ground", 225, "Stinger Soldier \u00d73"), ("Air", 400, "Stinger Soldier \u00d73")])
+
+    def test_angry_mob_members(self):                  # members' guns, and they can be run over (Crush in armor)
+        rows = uw.weapons(self.chaos, "GLAInfantryAngryMobNexus")
+        self.assertTrue(rows and all(r[9].startswith("Angry Mob") and r[4] for r in rows))
+        member = ul.shot_at(self.chaos, "GLAInfantryAngryMobNexus")
+        w = uw.card_wiki(self.chaos, "GLAInfantryAngryMobNexus", {}, [], 0, 2.2, 3, member)
+        self.assertTrue(w["b"]["cd"])
+
+    def test_black_market_tank_is_a_random_tank(self):   # no Crusader numbers on it
+        self.assertEqual(uw.weapons(self.chaos, "GLAVehicleBlackMarketTank"), [])
+        self.assertTrue(uw.armor_varies(self.chaos, "GLAVehicleBlackMarketTank"))
+        self.assertEqual(uw.buttons(self.chaos, "GLAVehicleBlackMarketTank")["abilities"], [])
+        w = uw.card_wiki(self.chaos, "GLAVehicleBlackMarketTank", {}, [], 0, 2.2, 3)
+        self.assertGreater(w["r"]["x"], 2)
+
+    def test_gazer_point_defense_shoots_aircraft(self):
+        self.assertIn(["pointdefense", 370, "aircraft, boats"],
+                      uw.ranges(self.chaos, "Armor_AmericaGazerTurret").get("auras", []))
+
+    def test_field_gun_dummy_left_out(self):           # DummyWeapon (an empty block) is no "Ground" gun
+        self.assertEqual([r[0] for r in uw.weapons(self.chaos, "AmericaFieldGun")], ["Secondary"])
+
+    def test_guard_factor_from_chaos_scripts_archive(self):   # !Shw_scripts.gib Data\\INI\\Default\\AIData.ini
+        self.assertEqual(uw.guard_factor(self.chaos), 2.2)
+        self.assertIn("!shw_scripts.gib", [os.path.basename(a).lower() for a, e in self.chaos._game_archives
+                                           if "data\\ini\\default\\aidata.ini" in e][:1])
 
 
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")

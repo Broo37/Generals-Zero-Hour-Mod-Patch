@@ -712,12 +712,12 @@
   }
   function rangeText(n) { return n === -1 ? "anywhere" : n === null || n === undefined ? "" : String(n); }
   function secs(t) { return t ? (t === Math.round(t) ? t : t.toFixed(1)) + "s" : ""; }
-  var AURA = {
-    heal: function (a) { return "Heals friendly units within " + a[1] + ": " + a[2] + " HP every " + secs(a[3])
-                         + (a[4] ? " (after an upgrade)" : "") + "."; },
-    propaganda: function (a) { return "Propaganda within " + a[1] + ": your units get the Enthusiastic bonus"
-                               + (a[2] ? " and heal " + a[2] + "% a second" : "") + "."; },
-    pointdefense: function (a) { return "Shoots down incoming missiles and shells within " + a[1] + "."; }
+  var AURA = {                                   // the shapes tools/unit_wiki.py _auras writes
+    heal: function (a) { return "Heals friendly " + a[4] + " within " + a[1] + ": " + a[2] + " HP a second"
+                         + (a[3] ? " (after an upgrade)" : "") + "."; },
+    propaganda: function (a) { return "Propaganda within " + a[1] + ": friendly units (not buildings) get the "
+                               + "Enthusiastic bonus" + (a[2] ? " and heal " + a[2] + "% a second" : "") + "."; },
+    pointdefense: function (a) { return "Point defense: shoots at enemy " + a[2] + " within " + a[1] + "."; }
   };
 
   function wikiBlock(c) {
@@ -725,14 +725,28 @@
     box.id = "wiki";
     box.appendChild(el("p", "wiki-note", "As built: no upgrades, veterancy or General's Powers."));
 
-    var r = part(box, "📏", "Ranges", true), rc = [["Sight", String(w.r.s || 0)], ["Reveals", String(w.r.v || 0)]];
+    var r = part(box, "📏", "Ranges", true), rc = [];
+    if (w.r.x) {                                 // a build stub that makes one of several objects at random
+      r.appendChild(el("p", "aura", "Built as one of " + w.r.x + " variations at random: numbers they don't share "
+                                    + "are left out."));
+    }
+    if (!w.r.x || w.r.s !== undefined) { rc.push(["Sight", String(w.r.s || 0)]); }
+    if (!w.r.x || w.r.v !== undefined) { rc.push(["Reveals", String(w.r.v || 0)]); }
     if (w.r.d) { rc.push(["Detects stealth", w.r.d + (w.r.dl ? " later" : "")]); }
     if (w.r.a) { rc.push(["Shown to all", String(w.r.a)]); }
     var longest = 0;
     w.w.forEach(function (x) { if (x[1] && x[2] > longest && !x[8]) { longest = x[2]; } });
     if (longest) { rc.unshift(["Range", String(longest)]); }
-    cellsOf(r, rc);
-    (w.r.au || []).forEach(function (a) { if (AURA[a[0]]) { r.appendChild(el("p", "aura", AURA[a[0]](a))); } });
+    if (rc.length) { cellsOf(r, rc); }
+    var auras = [], seen = {};                   // the same aura twice (the Avenger's two lasers): one line, ×2
+    (w.r.au || []).forEach(function (a) {
+      if (!AURA[a[0]]) { return; }
+      var text = AURA[a[0]](a);
+      if (seen[text]) { seen[text] += 1; } else { seen[text] = 1; auras.push(text); }
+    });
+    auras.forEach(function (text) {
+      r.appendChild(el("p", "aura", seen[text] > 1 ? text.replace(/\.$/, " (×" + seen[text] + ").") : text));
+    });
     if (w.n.length) {
       var notes = el("ul", "notes");
       w.n.forEach(function (n) { notes.appendChild(el("li", null, n)); });
@@ -743,7 +757,7 @@
       var wp = part(box, "⚔️", "Weapons");
       w.w.forEach(function (x) {
         var h = el("p", "gun-h");
-        h.appendChild(el("span", "slot", x[0]));
+        h.appendChild(el("span", "slot", x[9] ? x[9] + " · " + x[0] : x[0]));   // its turret's or crew's
         x[1].split(" + ").forEach(function (t, k) {
           if (!t) { return; }
           if (k) { h.appendChild(el("span", "and", " + ")); }
@@ -810,20 +824,26 @@
     if (!pc.length && !pl.childNodes.length) { box.removeChild(pr); }
 
     var b = w.b, bo = part(box, "🚚", "Body"), bc = [];
-    if (b.sp !== null && b.sp !== undefined) { bc.push(["Speed", String(b.sp)]); }
-    bc.push(["Crusher level", String(b.cr)]);
-    bc.push(["Crushable level", String(b.cb)]);
-    cellsOf(bo, bc);
+    var known = function (v) { return v !== null && v !== undefined; };   // null: random variations differ
+    if (known(b.sp)) { bc.push(["Speed", String(b.sp)]); }
+    if (known(b.cr)) { bc.push(["Crusher level", String(b.cr)]); }
+    if (known(b.cb)) { bc.push(["Crushable level", String(b.cb)]); }
+    if (bc.length) { cellsOf(bo, bc); }
     var bl = el("div", "lines");
-    bl.appendChild(el("p", "plain", b.cr ? "Runs over enemies whose crushable level is below " + b.cr + "."
-                                         : "Runs over nothing."));
-    bl.appendChild(el("p", "plain", b.cd ? "Something on the field can run it over." : "Nothing can run it over."));
+    if (known(b.cr)) {
+      bl.appendChild(el("p", "plain", b.cr ? "Runs over enemies whose crushable level is below " + b.cr + "."
+                                           : "Runs over nothing."));
+    }
+    if (known(b.cd)) {
+      bl.appendChild(el("p", "plain", b.cd ? "Something on the field can run it over." : "Nothing can run it over."));
+    }
     var ST = { now: "from the start", later: "after an upgrade or a power" };
     if (b.st && b.st[1] !== "off") { bl.appendChild(withE(el("p", "plain", "Stealthed " + ST[b.st[1]] + "."), "👻")); }
     Object.keys(b.se || {}).forEach(function (k) {
       bl.appendChild(withE(el("p", "plain", (k === "Max" ? "Max at once" : k) + ": " + b.se[k]), "🪑"));
     });
-    bo.appendChild(bl);
+    if (bl.childNodes.length) { bo.appendChild(bl); }
+    if (!bc.length && !bl.childNodes.length) { box.removeChild(bo); }   // random variations share nothing here
     return box;
   }
 
@@ -862,7 +882,9 @@
 
   var HELP = [
     ["📏", "Weapon range", "AttackRange",
-     "How far a weapon fires. Each weapon has its own; Full details lists them all."],
+     "How far a weapon fires. Each weapon has its own; Full details lists them all, also its built-in turret's and "
+     + "the soldiers' of a site that keeps replacing them (Stinger Site, Angry Mob). Dummy weapons that do no "
+     + "damage are left out."],
     ["↔️", "Minimum range", "MinimumAttackRange",
      "Some weapons can't fire at anything closer than this (artillery, big missiles). The unit backs off to fire; "
      + "an enemy that stays that close is safe from that weapon."],
@@ -870,10 +892,11 @@
      "How far it looks for enemies on its own. A unit of yours standing idle attacks an enemy you can see (not in "
      + "fog) when it is within its sight × GUARD (AIData.ini GuardOuterModifierHuman) and within its weapon range. "
      + "Farther targets you have to order it to attack. Inside a building or transport it looks as far as its "
-     + "longest weapon."],
+     + "longest weapon, counted from the building's edge."],
     ["🗺️", "Reveals", "ShroudClearingRange",
-     "How far it lifts the fog for you and your allies. You can only target what you can see, so a unit that "
-     + "shoots farther than it reveals needs another unit, a radar scan or a spy to show the target."],
+     "How far it lifts the fog for you and your allies (a unit that gives none reveals as far as its sight). You "
+     + "can only target what you can see, so a unit that shoots farther than it reveals needs another unit, a radar "
+     + "scan or a spy to show the target."],
     ["📢", "Shown to all", "ShroudRevealToAllRange",
      "A few things also lift the fog around themselves for every enemy, unless they are stealthed and not "
      + "detected."],
@@ -883,10 +906,10 @@
     ["💣", "Splash", "PrimaryDamageRadius",
      "A hit also damages everything within this radius of where it lands."],
     ["💚", "Auras", "AutoHealBehavior, PropagandaTowerBehavior, PointDefenseLaserUpdate",
-     "A heal aura heals friendly units within its radius every few seconds. Propaganda gives your units within it "
-     + "the Enthusiastic weapon bonus and heals them a little each second; what the Enthusiastic bonus does is set "
-     + "in Chaos's GameData.ini and is not verified here. A point-defense laser shoots down incoming missiles and "
-     + "shells within its laser's range."],
+     "A heal aura heals the friendly units of the kinds it names (infantry, vehicles...) within its radius. "
+     + "Propaganda gives friendly units within it (not buildings) the Enthusiastic weapon bonus and heals them a "
+     + "little each second; what the Enthusiastic bonus does is set in Chaos's GameData.ini and is not verified "
+     + "here. Point defense shoots at the enemy missiles or aircraft it is made for within its weapon's range."],
     ["🚜", "Crush", "CrusherLevel, CrushableLevel",
      "A vehicle runs over an enemy when its crusher level is above the enemy's crushable level."]
   ];
