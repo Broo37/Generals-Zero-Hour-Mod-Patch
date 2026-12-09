@@ -57,9 +57,12 @@ def main(argv):
         for rel in sorted(loose):
             print(f"  {extra['loose']}  <- {rel}")
         if fixes:
-            moved = [n for n in fixes if n.endswith(vm.MOVED_SUFFIX + ".ini")]
-            print(f"  {extra['fixes']}  <- {sum(1 for v in fixes.values() if not v)} files emptied, "
-                  f"{len(moved)} moved: {', '.join(os.path.basename(n) for n in sorted(moved))}")
+            kinds = vm.describe_fixes(fixes, paths)
+            print(f"  {extra['fixes']}  <- {len(kinds['emptied'])} files emptied, {len(kinds['restored'])} restored "
+                  f"from the base game, {len(kinds['moved'])} moved: "
+                  f"{', '.join(os.path.basename(n) for n in kinds['moved'])}")
+            for n in kinds["edited"]:
+                print(f"  {extra['fixes']}  <- edited {n}")
             if vm.GAMEDATA_FIX in fixes:
                 print(f"  {extra['fixes']}  <- {vm.GAMEDATA_FIX}:")
                 for line in fixes[vm.GAMEDATA_FIX].decode("latin-1").splitlines():

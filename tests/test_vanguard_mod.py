@@ -236,6 +236,41 @@ class VanguardFixesTests(unittest.TestCase):
         self.assertNotIn("MapName", text)
         self.assertTrue(text.rstrip().endswith("End"))
 
+    def test_number_vanguard_cannot_read_gets_retails_value(self):
+        # Vanguard reads whole numbers as 64-bit (std::from_chars) and throws on more; retail's sscanf wrapped mod 2^32
+        bigfile.write_big(self.chaos, {"Data\\INI\\Object\\China\\HellStorm.ini":
+                                       b"Object Spec_ChinaHellStorm\r\n  Behavior = AIUpdateInterface M6\r\n"
+                                       b"      RecenterTime          = 99999999999999999999999999999999\r\n  End\r\nEnd\r\n"})
+        fixed = self._fixes()["Data\\INI\\Object\\China\\HellStorm.ini"]
+        self.assertIn(b"RecenterTime          = 4294967295\r\n", fixed)
+        self.assertEqual(len(fixed.splitlines()), 5)
+
+    def test_unknown_field_with_a_number_vanguard_cannot_read_is_refused(self):
+        bigfile.write_big(self.chaos, {"Data\\INI\\Weapon.ini": b"Weapon W\r\n  ClipSize = 99999999999999999999\r\nEnd\r\n"})
+        with self.assertRaises(vm.VanguardMismatch):  # an integer or a Real? decide before writing a value
+            self._fixes()
+
+    VIDEO = (b"Video Sizzle\r\n  Filename = Shw_Intro\r\n  Comment = This is the EA logo screen\r\nEnd\r\n\r\n"
+             b"Video Sizzle640\r\n  Filename = Shw_Intro\r\nEnd\r\n"
+             b"Video EALogoMovie\r\n  Filename = none\r\nEnd\r\n"
+             b"Video EALogoMovie640\r\n  Filename    = none ; no logo\r\nEnd\r\n"
+             b"Video PortraitLaserGenLeft\r\n  Filename = Comp_Shw_LaserGen_000\r\nEnd\r\n")
+
+    def test_intro_moves_to_the_ea_logo_slot_vanguard_plays(self):
+        # Vanguard's Intro.cpp plays only the EA logo movie at start; the sizzle slot needs GX_INTRO=1
+        bigfile.write_big(self.chaos, {"Data\\INI\\Video.ini": self.VIDEO})
+        fixes = self._fixes()
+        video = fixes["Data\\INI\\Video.ini"]
+        self.assertEqual(video, self.VIDEO.replace(b"Filename = Shw_Intro", b"Filename = none")
+                         .replace(b"Filename = none\r\nEnd\r\nVideo EALogoMovie640", b"Filename = Shw_Intro\r\nEnd\r\nVideo EALogoMovie640")
+                         .replace(b"Filename    = none ; no logo", b"Filename    = Shw_Intro ; no logo"))
+        self.assertEqual(vm.describe_fixes(fixes, [self.chaos])["edited"], ["Data\\INI\\Video.ini"])
+
+    def test_intro_left_alone_when_the_ea_logo_slot_already_plays_a_movie(self):
+        logo = self.VIDEO.replace(b"Filename = none", b"Filename = EA_LOGO").replace(b"Filename    = none", b"Filename = EA_LOGO")
+        bigfile.write_big(self.chaos, {"Data\\INI\\Video.ini": logo})
+        self.assertNotIn("Data\\INI\\Video.ini", self._fixes())
+
     def test_new_name_that_would_change_the_load_order_is_refused(self):
         bigfile.write_big(self.chaos, {"Data\\INI\\Object\\CivilianBuilding.ini": b"Object Civ\r\nEnd\r\n",
                                        "Data\\INI\\Object\\CivilianBuilding2.ini": b"Object Civ2\r\nEnd\r\n"})
@@ -272,6 +307,11 @@ class RealChaosTests(unittest.TestCase):
         self.assertEqual(fixes["Data\\INI\\Object\\TankGeneral.ini"], b"")
         self.assertIn("Data\\INI\\Object\\WeaponObjects_ChaosForVanguard.ini", fixes)
         self.assertIn(b"SellPercentage", fixes[vm.GAMEDATA_FIX])
+        hellstorm = fixes["Data\\INI\\Object\\China\\SpecialWeapons\\Defences\\HellStorm.ini"]  # crashed Vanguard
+        self.assertIn(b"RecenterTime          = 4294967295", hellstorm)
+        self.assertRegex(fixes["Data\\INI\\Video.ini"], rb"Video EALogoMovie\s+Filename\s*=\s*Shw_Intro\b")
+        self.assertEqual(vm.describe_fixes(fixes, paths)["edited"],
+                         ["Data\\INI\\Object\\China\\SpecialWeapons\\Defences\\HellStorm.ini", "Data\\INI\\Video.ini"])
 
 
 if __name__ == "__main__":

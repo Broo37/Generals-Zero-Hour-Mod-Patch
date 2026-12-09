@@ -26,7 +26,7 @@ Each add-on is a small `.gib` archive that GenLauncher loads next to its mod; th
 | [Chaos Heavy Weapons Plant](docs/heavy-weapons-plant-install.md) | Tank General: a new building that builds V4 Launchers (range 800) |
 | [Chaos Zoom Out](docs/zoom-out-install.md) | Test: the camera rises to 450 instead of 390 |
 | [Overlord Fix](docs/exe-patch-install.md#overlord-fix-add-on-overlordfixasi) | Fixes the Overlord drawing crash; works with GenTool |
-| [Chaos for Vanguard](docs/vanguard-chaos-install.md) | Not an add-on: copies Chaos 49 + the add-ons on in GenLauncher into Generals Vanguard's Mods folder, in Vanguard's (reversed) load order, Chaos's own movies packed in one more archive, and a last archive that stops Vanguard's built-in community patch from hiding Chaos's units and rules. Needs the 3 loose AI script files moved out of the game folder's `Data\Scripts` (done here 2026-12-09). Untested in game yet |
+| [Chaos for Vanguard](docs/vanguard-chaos-install.md) | Not an add-on: copies Chaos 49 + the add-ons on in GenLauncher into Generals Vanguard's Mods folder, in Vanguard's (reversed) load order, Chaos's own movies packed in one more archive, and a last archive that stops Vanguard's built-in community patch from hiding Chaos's units and rules, fixes the one Chaos number Vanguard can't read, and plays Chaos's intro video. `tools\vanguard_load_check.ps1` checks a build loads, with no window. Needs the 3 loose AI script files moved out of the game folder's `Data\Scripts` (done here 2026-12-09). Untested in game yet |
 | [Unit Lookup page](docs/unit-lookup.md) | An offline phone page with any unit's numbers |
 | [Contra Cameo Names](docs/contra-cameo-names-install.md) | Chaos Cameo Names on Contra, drawn on its HD Cameos pictures |
 

@@ -48,6 +48,13 @@ GAMEDATA_FIX = "Data\\INI\\Weather\\ChaosGameData.ini"  # GameEngine::init loads
 # GameData fields Vanguard's launcher sets per device in SagePatch.ini (GlobalData s_SagePatchFieldParseTable)
 SAGEPATCH_FIELDS = {"maxcameraheight", "mincameraheight", "enforcemaxcameraheight", "keyboardscrollspeedfactor",
                     "terraindrawdistancescale", "shellmapsoundvolumescale"}
+VIDEO_INI = "Data\\INI\\Video.ini"
+# (slot Vanguard plays at start, slot Chaos plays its intro in): Intro.cpp plays only the EA logo movie; the sizzle
+# movie needs the GX_INTRO=1 environment variable
+INTRO_SLOTS = (("EALogoMovie", "Sizzle"), ("EALogoMovie640", "Sizzle640"))
+# Whole-number fields that retail read with sscanf("%u"), which wraps a too-long number modulo 2^32. Vanguard reads
+# whole numbers as 64 bits (std::from_chars, INIScanNumber.h) and stops loading on more.
+WRAP_UNSIGNED = {"recentertime"}  # TurretAI: Chaos's HellStorm has 32 nines = 4294967295 in retail, "never"
 LOOSE_ARCHIVE = "ChaosLooseFiles"  # its number puts it last, so it wins, as loose files do in GenLauncher
 
 
@@ -302,13 +309,109 @@ def _gamedata_fix(before, chaos):
     return ("\r\n".join(lines) + "\r\n").encode("latin-1")
 
 
+_VIDEO_BLOCK = re.compile(rb"(?ms)^Video[ \t]+(\w+)[^\r\n]*\r?\n(.*?)^End\b")
+_FILENAME = re.compile(rb"(?mi)^([ \t]*Filename[ \t]*=[ \t]*)([^\s;]+)")
+
+
+def _intro_fix(video_ini):
+    """Video.ini with Chaos's intro moved from the sizzle slot to the EA logo slot (which Vanguard plays) and the
+    sizzle slot set to none (so GX_INTRO=1 doesn't play it twice), or None when there is nothing to move."""
+    blocks = {m.group(1).lower(): m for m in _VIDEO_BLOCK.finditer(video_ini)}
+    edits = []
+    for logo, sizzle in INTRO_SLOTS:
+        a, b = blocks.get(logo.lower().encode()), blocks.get(sizzle.lower().encode())
+        fa = a and _FILENAME.search(video_ini, a.start(2), a.end(2))
+        fb = b and _FILENAME.search(video_ini, b.start(2), b.end(2))
+        if fa and fb and fa.group(2).lower() == b"none" and fb.group(2).lower() != b"none":
+            edits += [(fa.start(2), fa.end(2), fb.group(2)), (fb.start(2), fb.end(2), b"none")]
+    if not edits:
+        return None
+    for start, end, value in sorted(edits, reverse=True):
+        video_ini = video_ini[:start] + value + video_ini[end:]
+    return video_ini
+
+
+_TOKEN = re.compile(rb"[^\s=:,;]+")
+_INT_PREFIX = re.compile(rb"-?\d+")
+_REAL_PREFIX = re.compile(rb"-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+_SUSPECT = re.compile(rb"\d{19}|[eE][-+]?\d\d")  # only lines with these can hold a number out of range
+_INT64 = (-(1 << 63), (1 << 63) - 1)
+_FLOAT_MAX = 3.4028234663852886e38
+
+
+def _number_trouble(token):
+    """'real' when Vanguard cannot read token's number even as a Real (beyond a float), 'int' when only not as a whole
+    number (beyond 64 bits), else None. INIScanNumber.h: fast_float and std::from_chars refuse out-of-range values,
+    reading the longest number at the start of the token, after dropping a leading '+'."""
+    t = token[1:] if token[:1] == b"+" else token
+    m = _REAL_PREFIX.match(t)
+    if m and (abs(float(m.group())) > _FLOAT_MAX or 0 < abs(float(m.group())) < 1e-45):
+        return "real"
+    m = _INT_PREFIX.match(t)
+    if m and not _INT64[0] <= int(m.group()) <= _INT64[1]:
+        return "int"
+    return None
+
+
+def _number_fix(name, data):
+    """data with every too-long whole number in a WRAP_UNSIGNED field written as retail read it (modulo 2^32), or
+    None when nothing needs it. Any other number Vanguard cannot read raises VanguardMismatch: decide its value first."""
+    if not _SUSPECT.search(data):
+        return None
+    out, changed = [], False
+    for no, line in enumerate(data.splitlines(keepends=True), 1):
+        code = line.split(b";", 1)[0]
+        if not _SUSPECT.search(code):
+            out.append(line)
+            continue
+        key = code.split(b"=", 1)[0].strip().lower().decode("latin-1") if b"=" in code else ""
+
+        def fix(m):
+            nonlocal changed
+            token = m.group()
+            trouble = _number_trouble(token)
+            if trouble is None:
+                return token
+            if trouble == "int" and key in WRAP_UNSIGNED:
+                t = token.lstrip(b"+")
+                digits = _INT_PREFIX.match(t).group()
+                changed = True
+                return str(int(digits) % (1 << 32)).encode() + t[len(digits):]
+            raise VanguardMismatch(f"{name} line {no}: {token.decode('latin-1')} is a number Vanguard cannot read "
+                                   f"(field '{key}'); work out what retail read and add a rule")
+        out.append(_TOKEN.sub(fix, code) + line[len(code):])
+    return b"".join(out) if changed else None
+
+
+def describe_fixes(fixes, paths):
+    """{'emptied', 'moved', 'edited' (a Chaos file, changed), 'restored' (the base game's copy of a community patch
+    file Chaos lacks), 'gamedata'}: lists of fix names, sorted."""
+    chaos = _winners(paths)
+    out = {k: [] for k in ("emptied", "moved", "edited", "restored", "gamedata")}
+    for n in sorted(fixes, key=str.lower):
+        if n == GAMEDATA_FIX:
+            kind = "gamedata"
+        elif not fixes[n]:
+            kind = "emptied"
+        elif n.lower().endswith(MOVED_SUFFIX.lower() + ".ini"):
+            kind = "moved"
+        elif n.lower().replace("/", "\\") in chaos:
+            kind = "edited"
+        else:
+            kind = "restored"
+        out[kind].append(n)
+    return out
+
+
 def vanguard_fixes(game_dir, overlay_dir, paths):
     """{name: bytes} for one last archive that makes Vanguard load Chaos the way GenLauncher's game does:
     - every top-level Data\\INI\\Object file that makes Vanguard skip the subfolders becomes empty; real content
       moves to <name>_ChaosForVanguard.ini, which sorts right after it, so the load order stays the same;
     - every file of the community patch archive that Chaos does not have becomes the base game's copy, or empty
       when the base game has none (the patch's split objects would define Chaos's objects a second time);
-    - GameData lines Chaos sets differently from what Vanguard read before the mod (GAMEDATA_FIX)."""
+    - GameData lines Chaos sets differently from what Vanguard read before the mod (GAMEDATA_FIX);
+    - Chaos's intro moved to the movie slot Vanguard plays at start (_intro_fix);
+    - numbers Vanguard cannot read, written as retail read them (_number_fix)."""
     order = sorted(paths, key=lambda p: target_names(paths)[p])  # Vanguard's load order of our copies
     chaos = _winners(order)
     fixes = {}
@@ -355,6 +458,26 @@ def vanguard_fixes(game_dir, overlay_dir, paths):
         if GAMEDATA_FIX.lower() in chaos or GAMEDATA_FIX.lower() in base or GAMEDATA_FIX.lower() in early:
             raise VanguardMismatch(f"{GAMEDATA_FIX} is already taken")
         fixes[GAMEDATA_FIX] = block
+    hit = chaos.get(VIDEO_INI.lower())
+    if hit:
+        video = _intro_fix(bigfile.read_file(hit[0], hit[1]))
+        if video is not None:
+            fixes[hit[1].replace("/", "\\")] = video
+    # numbers Vanguard cannot read, in every INI file the mod serves (map.ini files included)
+    fixed = {k.lower() for k in fixes}
+    by_archive = {}
+    for low, (archive, real, size) in chaos.items():
+        if low.endswith(".ini") and size and low not in fixed:
+            by_archive.setdefault(archive, []).append(real)
+    for archive, names in by_archive.items():
+        for real, data in bigfile.read_files(archive, names).items():
+            new = _number_fix(f"{os.path.basename(archive)}:{real}", data)
+            if new is not None:
+                fixes[real.replace("/", "\\")] = new
+    for name in list(fixes):
+        new = _number_fix(name, fixes[name]) if fixes[name] else None
+        if new is not None:
+            fixes[name] = new
     return fixes
 
 
@@ -460,16 +583,12 @@ def build(mod_dir, paths, loose, fixes=None, log=print):
         for rel, src in sorted(loose.items()):
             f.write(f"packed {rel} -> {extra['loose']} <- {src}\n")
         if fixes:
-            fixed = sorted(fixes, key=str.lower)
-            moved = [n for n in fixed if n.lower().endswith(MOVED_SUFFIX.lower() + ".ini")]
-            empty = [n for n in fixed if not fixes[n]]
-            f.write(f"fixes {extra['fixes']}: {len(empty)} files emptied, {len(moved)} moved, "
-                    f"{len(fixed) - len(empty) - len(moved) - (GAMEDATA_FIX in fixes)} restored from the base game\n")
-            for n in moved:
-                f.write(f"moved {n}\n")
-            for n in fixed:
-                if fixes[n] and n not in moved and n != GAMEDATA_FIX:
-                    f.write(f"restored {n}\n")
+            kinds = describe_fixes(fixes, paths)
+            f.write(f"fixes {extra['fixes']}: {len(kinds['emptied'])} files emptied, {len(kinds['moved'])} moved, "
+                    f"{len(kinds['edited'])} edited, {len(kinds['restored'])} restored from the base game\n")
+            for kind in ("moved", "edited", "restored"):
+                for n in kinds[kind]:
+                    f.write(f"{kind} {n}\n")
             if GAMEDATA_FIX in fixes:
                 f.write(f"gamedata {GAMEDATA_FIX}:\n")
                 for line in fixes[GAMEDATA_FIX].decode("latin-1").splitlines():
