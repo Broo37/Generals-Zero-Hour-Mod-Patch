@@ -1,0 +1,222 @@
+"""Unit Wiki: the Full details part of every Unit Lookup card, the Ranges explained examples and the Excel sheet of
+every unit (docs/superpowers/specs/2026-12-09-unit-wiki-design.md).
+
+Every number is read from the INI field the engine reads, through the shared Chaos reader in tools.cameo_names
+(inheritance as there), for the object as built (a build stub's first variation): no upgrades, veterancy or
+General's Powers. What each range does in a match was checked in the released game source (GeneralsMD / Core), see
+docs/superpowers/plans/2026-12-09-unit-wiki.md. Something the build relies on that Chaos changes stops it with
+WikiMismatch.
+"""
+import re
+
+from tools import cameo_names as cn
+from tools import unit_lookup as ul
+
+
+class WikiMismatch(ValueError):
+    """Chaos holds something the wiki has no rule for: decide one rather than show a guess."""
+
+
+SLOT_NAMES = {"PRIMARY": "Primary", "SECONDARY": "Secondary", "TERTIARY": "Tertiary"}
+# damage types of weapons that do no harm (cameo_names.NO_HARM, and every SUBDUAL_*): the page's word for each
+NO_HARM_LABELS = {"STATUS": "Status", "HAZARD_CLEANUP": "Cleanup", "HEALING": "Healing", "DEPLOY": "Deploy",
+                  "DISARM": "Disarm", "SURRENDER": "Surrender", "HACK": "Hack"}
+SUBDUAL_LABEL = "Disable"
+
+
+def _round(x):
+    return int(x + 0.5)
+
+
+def _num(value):
+    return cn._number(value)
+
+
+# ---------------------------------------------------------------- ranges
+
+def _detector(chaos, o):
+    """(range, later) of the first StealthDetectorUpdate that can reveal a unit (cn._sees_units: not the mine-only
+    ones of dozers and workers), or None. Range: its DetectionRange when above 0, else the object's VisionRange
+    (StealthDetectorUpdate.cpp). Later: it starts disabled (InitiallyDisabled), so an upgrade turns it on."""
+    for f in (dict(m) for m in cn.modules(chaos, o, "StealthDetectorUpdate")):
+        if not cn._sees_units(f):
+            continue
+        reach = _num(f.get("DetectionRange")) or 0.0
+        if reach <= 0:
+            reach = _num(cn._first(chaos.ini["Object"], o, "VisionRange")) or 0.0
+        return _round(reach), cn._yes(f, "InitiallyDisabled", False)
+    return None
+
+
+def _auras(chaos, o):
+    """The radii around the object that change a fight, in module order:
+    ["heal", radius, HP a pulse, seconds between pulses, later] for an AutoHealBehavior with a Radius above 0 (it heals
+    allies in the radius; Radius 0 only heals itself, AutoHealBehavior.cpp; later = not StartsActive, an upgrade turns
+    it on); ["propaganda", radius, heal percent a second] for a PropagandaTowerBehavior (allies within get the
+    Enthusiastic weapon bonus and heal); ["pointdefense", range] for a PointDefenseLaserUpdate, the range of its
+    WeaponTemplate (its ScanRange is only how far it looks)."""
+    out = []
+    for f in (dict(m) for m in cn.modules(chaos, o, "AutoHealBehavior")):
+        radius = _num(f.get("Radius")) or 0.0
+        if radius > 0:
+            out.append(["heal", _round(radius), int(_num(f.get("HealingAmount")) or 0),
+                        (_num(f.get("HealingDelay")) or 0.0) / 1000, not cn._yes(f, "StartsActive", False)])
+    for f in (dict(m) for m in cn.modules(chaos, o, "PropagandaTowerBehavior")):
+        pct = _num((f.get("HealPercentEachSecond") or "").replace("%", " "))
+        out.append(["propaganda", _round(_num(f.get("Radius")) or 1.0), pct or 0.0])
+    for f in (dict(m) for m in cn.modules(chaos, o, "PointDefenseLaserUpdate")):
+        weapon = (f.get("WeaponTemplate") or "").split()[:1]
+        reach = _num(cn._weapon(chaos, weapon[0], "AttackRange")) if weapon else None
+        if reach:
+            out.append(["pointdefense", _round(reach)])
+    return out
+
+
+def ranges(chaos, obj):
+    """{"sight": VisionRange (engine default 0), "reveal": ShroudClearingRange (default -1: reveals nothing, 0 here),
+    "all": ShroudRevealToAllRange when above 0, "detect" (+ "detect_later": True) when a stealth detector can reveal
+    units, "auras" when it has any (_auras)} of the object as built, rounded; {} for a missing object."""
+    OB = chaos.ini["Object"]
+    if (obj or "").lower() not in OB:
+        return {}
+    o = ul._as_built(chaos, obj)
+    if o.lower() not in OB:
+        raise WikiMismatch(f"{obj}: its build variation {o} is not in the INI")
+    read = lambda key: _num(cn._first(OB, o, key))
+    out = {"sight": max(0, _round(read("VisionRange") or 0.0)), "reveal": max(0, _round(read("ShroudClearingRange")
+                                                                                         or 0.0))}
+    if (read("ShroudRevealToAllRange") or 0) > 0:
+        out["all"] = _round(read("ShroudRevealToAllRange"))
+    detect = _detector(chaos, o)
+    if detect:
+        out["detect"] = detect[0]
+        if detect[1]:
+            out["detect_later"] = True
+    auras = _auras(chaos, o)
+    if auras:
+        out["auras"] = auras
+    return out
+
+
+def guard_factor(chaos):
+    """GuardOuterModifierHuman of AIData.ini as the game reads it (Data\\INI\\AIData.ini, else the Default one): a
+    human player's unit looks for targets on its own out to VisionRange times this (AI.cpp
+    getAdjustedVisionRangeForObject). WikiMismatch when neither file sets it."""
+    for key in ("data\\ini\\aidata.ini", "data\\ini\\default\\aidata.ini"):
+        if key not in chaos.ini_files:
+            continue
+        for line in cn.bigfile.read_file(*chaos.ini_files[key]).decode("latin-1").splitlines():
+            code = re.split(r";|//", line, maxsplit=1)[0]
+            if "=" in code and code.split("=", 1)[0].strip().lower() == "guardoutermodifierhuman":
+                got = _num(code.split("=", 1)[1])
+                if got:
+                    return got
+    raise WikiMismatch("AIData.ini sets no GuardOuterModifierHuman")
+
+
+# ---------------------------------------------------------------- weapons
+
+def type_label(kind, harm):
+    """The page's word for a weapon's damage type: the card's LABELS for a weapon that does harm, NO_HARM_LABELS (or
+    "Disable" for SUBDUAL_*) for one that does not; WikiMismatch for a type with no word."""
+    if harm and kind in ul.LABELS:
+        return ul.LABELS[kind]
+    if not harm and kind in NO_HARM_LABELS:
+        return NO_HARM_LABELS[kind]
+    if not harm and kind.startswith("SUBDUAL_"):
+        return SUBDUAL_LABEL
+    if kind in ul.LABELS:
+        return ul.LABELS[kind]
+    raise WikiMismatch(f"damage type {kind} has no word in tools/unit_lookup.py LABELS or tools/unit_wiki.py")
+
+
+def _weapon_row(chaos, slot, weapon, ordered):
+    """[slot, tag, range, min, damage, per second, type, splash, on order] of one weapon."""
+    air, ground = cn.hits(chaos, weapon)
+    harm = air or ground
+    reach = _num(cn._weapon(chaos, weapon, "AttackRange"))
+    if reach is not None and reach >= cn.ANYWHERE:
+        reach = -1
+    elif reach is not None:
+        reach = _round(reach)
+    low = _round(_num(cn._weapon(chaos, weapon, "MinimumAttackRange")) or 0.0)
+    splash = _round(_num(cn._weapon(chaos, weapon, "PrimaryDamageRadius")) or 0.0)
+    info = cn.weapon_info(chaos, weapon, True) if harm and reach != -1 else None
+    shot, per_second = (info.shot, info.per_second or "") if info and info.kind == "attack" else ("", "")
+    tag = "Ground + Air" if air and ground else "Air" if air else "Ground" if ground else ""
+    return [SLOT_NAMES[slot], tag, reach, low, shot, per_second, type_label(cn.damage_kind(chaos, weapon), harm),
+            splash, ordered]
+
+
+def weapons(chaos, obj):
+    """The weapons of the set the object is built with (cn.now_set of the object as built; without one, its built-in
+    turret's), slot order, also those it fires only on order: [slot name, "Ground" / "Air" / "Ground + Air" / "" (no
+    harm), range (-1 = anywhere, None = none given), minimum range, damage per shot, per second ("" when the card's
+    rules give none: a stand-in, a suicide blast, a jet that flies home), damage type word, splash radius (its
+    PrimaryDamageRadius), on order]."""
+    if (obj or "").lower() not in chaos.ini["Object"]:
+        return []
+    o = ul._as_built(chaos, obj)
+    s = cn.now_set(chaos, o)
+    if not s or not (s.weapons or s.ordered):
+        turret = cn._turret(chaos, o)
+        s = cn.now_set(chaos, turret) if turret else None
+    if not s:
+        return []
+    rows = []
+    for slot in cn.SLOTS:
+        if slot in s.weapons:
+            rows.append(_weapon_row(chaos, slot, s.weapons[slot], False))
+        elif slot in (s.ordered or {}):
+            rows.append(_weapon_row(chaos, slot, s.ordered[slot], True))
+    return rows
+
+
+# ---------------------------------------------------------------- range notes
+
+def _fmt(x):
+    return str(int(x)) if x == int(x) else f"{x:g}"
+
+
+def range_notes(rng, rows, factor):
+    """Plain lines made from the numbers (the page's "range notes"): what the weapon range, minimum range, sight,
+    reveal, stealth detection and shown-to-all range mean for this unit. Its range is the longest of its weapons
+    that do harm (not one that reaches anywhere)."""
+    reach = max((r[2] for r in rows if r[1] and r[2] and r[2] > 0), default=0)
+    low = max((r[3] for r in rows if r[1] and r[3]), default=0)
+    sight, reveal = rng.get("sight", 0), rng.get("reveal", 0)
+    notes = []
+    if reach:
+        if reveal <= 0:
+            notes.append("Reveals nothing itself: it needs another unit or a scan to show its targets.")
+        elif reach > reveal:
+            notes.append(f"Shoots farther than it reveals ({reach} vs {reveal}): past {reveal} it needs another unit "
+                         f"or a scan to show the target.")
+        auto = _round(sight * factor)
+        if sight <= 0:
+            notes.append("Never picks targets on its own (sight 0): order it to attack.")
+        elif auto < reach:
+            notes.append(f"On its own it picks targets out to about {auto} (sight {sight} × {_fmt(factor)}); "
+                         f"order it to attack farther ones.")
+        if reveal >= reach + 100:
+            notes.append(f"Reveals farther than it shoots ({reveal} vs {reach}): it can spot for longer-range units.")
+    if low:
+        notes.append(f"Can't hit anything closer than {low}: keep other units near it.")
+    if rng.get("detect"):
+        notes.append(f"Detects stealth units within {rng['detect']}"
+                     + (" (after an upgrade)." if rng.get("detect_later") else "."))
+    if rng.get("all"):
+        notes.append(f"Enemies see the area within {rng['all']} around it.")
+    return notes
+
+
+# ---------------------------------------------------------------- armor
+
+def armor_rows(table, dealt, crushable):
+    """[[word, percent]] of every damage type some playable unit or defense deals (`dealt`; CRUSH only when the unit
+    can be run over), highest percent first, then by word: the full table behind the card's armor chips."""
+    kinds = set(dealt) - {"CRUSH"}
+    if crushable:
+        kinds.add("CRUSH")
+    rows = [[ul.label(k), _round(ul.coefficient(table, k) * 100)] for k in kinds]
+    return sorted(rows, key=lambda r: (-r[1], r[0]))
