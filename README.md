@@ -26,6 +26,7 @@ Each add-on is a small `.gib` archive that GenLauncher loads next to its mod; th
 | [Chaos Heavy Weapons Plant](docs/heavy-weapons-plant-install.md) | Tank General: a new building that builds V4 Launchers (range 800) |
 | [Chaos Zoom Out](docs/zoom-out-install.md) | Test: the camera rises to 450 instead of 390 |
 | [Overlord Fix](docs/exe-patch-install.md#overlord-fix-add-on-overlordfixasi) | Fixes the Overlord drawing crash; works with GenTool |
+| [Chaos for Vanguard](docs/vanguard-chaos-install.md) | Not an add-on: copies Chaos 49 + the add-ons on in GenLauncher into Generals Vanguard's Mods folder, in Vanguard's (reversed) load order. Untested in game yet |
 | [Unit Lookup page](docs/unit-lookup.md) | An offline phone page with any unit's numbers |
 | [Contra Cameo Names](docs/contra-cameo-names-install.md) | Chaos Cameo Names on Contra, drawn on its HD Cameos pictures |
 
