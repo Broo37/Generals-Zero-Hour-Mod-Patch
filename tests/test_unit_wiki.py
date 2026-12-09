@@ -177,9 +177,15 @@ class RangeNotesTests(unittest.TestCase):
     def test_minimum_range_detector_and_shown_to_all(self):
         rng = {"sight": 250, "reveal": 260, "all": 40, "detect": 300, "detect_later": True}
         notes = uw.range_notes(rng, [["Primary", "Ground", 250, 100, "50", "50", "Explosive", 0, False]], 2.2)
-        self.assertEqual(notes, ["Can't hit anything closer than 100: keep other units near it.",
+        self.assertEqual(notes, ["Can't hit anything closer than 100: an enemy that gets that close is safe from it.",
                                  "Detects stealth units within 300 (after an upgrade).",
                                  "Enemies see the area within 40 around it."])
+
+    def test_weapons_fired_only_on_order_do_not_count(self):   # the Patriot's assist weapon (AutoChooseSources NONE)
+        rows = [["Primary", "Ground", 225, 0, "35", "50", "Explosive", 5, False],
+                ["Secondary", "Ground + Air", 450, 50, "35", "78", "Explosive", 5, True]]
+        self.assertEqual(uw.range_notes({"sight": 360, "reveal": 360}, rows, 2.2),
+                         ["Reveals farther than it shoots (360 vs 225): it can spot for longer-range units."])
 
     def test_spotter(self):                            # reveals well past its guns
         notes = uw.range_notes({"sight": 300, "reveal": 400}, [["Primary", "Ground", 150, 0, "5", "", "Guns", 0,
@@ -196,6 +202,16 @@ class RangeNotesTests(unittest.TestCase):
         rows = [["Primary", "", 900, 0, "", "", "Status", 0, False], ["Secondary", "Ground", -1, 0, "10", "", "Explosive",
                                                                       0, False]]
         self.assertEqual(uw.range_notes({"sight": 100, "reveal": 100}, rows, 2.2), [])
+
+
+class ExamplesTests(unittest.TestCase):
+    def test_highest_one_per_name_map_wide_left_out(self):
+        def card(name, reach, sight):
+            return {"name": name, "wiki": {"w": [["Primary", "Ground", reach, 0, "1", "", "Guns", 0, False]],
+                                           "r": {"s": sight, "v": sight}}}
+        cards = [card("A", 500, 100), card("A", 500, 100), card("B", 99999, 50), card("C", 300, 400), card("D", 200, 0)]
+        self.assertEqual(uw.examples(cards, 2), {"range": [[0, 500], [3, 300]], "sight": [[3, 400], [0, 100]],
+                                                 "reveal": [[3, 400], [0, 100]]})
 
 
 class ArmorRowsTests(unittest.TestCase):
@@ -217,9 +233,11 @@ BUTTONS_INI = (
     "CommandButton Command_Stop\n  Command = STOP\n  TextLabel = P:Stop\nEnd\n"
     "CommandButton Command_Sell\n  Command = SELL\n  TextLabel = P:Sell\nEnd\n"
     "CommandSet FactorySet\n  1 = Build_Tank\n  2 = Build_Hidden\n  3 = Up_Armor\n  4 = Up_Gun\n  5 = Power_Drop\n"
-    "  6 = Fire_Now\n  7 = Command_Stop\n  8 = Command_Sell\n  9 = Up_Armor\nEnd\n"
+    "  6 = Fire_Now\n  7 = Command_Stop\n  8 = Command_Sell\n  9 = Up_Armor\n  10 = Up_Scroll\nEnd\n"
     "MappedImage Pic\n  Texture = Pic.tga\nEnd\n"
-    "Upgrade Upgrade_Armor\n  BuildCost = 800\nEnd\nUpgrade Upgrade_Gun\n  BuildCost = 0\nEnd\n"
+    "Upgrade Upgrade_Armor\n  BuildCost = 800\nEnd\nUpgrade Upgrade_Gun\n  BuildCost = 0\n  BuildTime = 5\nEnd\n"
+    "Upgrade Upgrade_Scroll\n  BuildCost = 0\n  BuildTime = 0\nEnd\n"
+    "CommandButton Up_Scroll\n  Command = OBJECT_UPGRADE\n  Upgrade = Upgrade_Scroll\n  TextLabel = UP:Scroll\nEnd\n"
     "Locomotor TankLoco\n  Speed = 45\nEnd\n"
     + _obj("Factory", "  CommandSet = FactorySet\n", kind="STRUCTURE")
     + _obj("Tank", "  CrusherLevel = 2\n  CrushableLevel = 1\n  Locomotor = SET_NORMAL TankLoco\n"
@@ -227,7 +245,7 @@ BUTTONS_INI = (
            "  Behavior = TransportContain ModuleTag_T\n    Slots = 5\n  End\n")
     + _obj("Soldier", "", kind="INFANTRY"))
 BUTTONS_STRINGS = {"controlbar:tank": "Tank", "up:armor": "Composite Armor", "up:gun": "Gun", "p:drop": "Drop",
-                   "p:fire": "Fire!", "p:stop": "Stop", "p:sell": "Sell"}
+                   "p:fire": "Fire!", "p:stop": "Stop", "p:sell": "Sell", "up:scroll": "Scroll down"}
 
 
 class ButtonsAndBodyTests(unittest.TestCase):
@@ -240,7 +258,8 @@ class ButtonsAndBodyTests(unittest.TestCase):
     def test_buttons(self):
         self.assertEqual(uw.buttons(self.chaos, "Factory"),
                          {"builds": ["Tank"], "upgrades": [["Composite Armor", 800], ["Gun", 0]],
-                          "abilities": ["Drop", "Fire!"]})        # shown once each; no Stop, Sell; no hidden button
+                          "abilities": ["Drop", "Fire!"]})        # shown once each; no Stop, Sell, hidden button
+        # nor a free upgrade with no research time: Chaos's build-list scroll and taunt buttons are such tricks
 
     def test_no_buttons(self):
         self.assertEqual(uw.buttons(self.chaos, "Soldier"), {"builds": [], "upgrades": [], "abilities": []})

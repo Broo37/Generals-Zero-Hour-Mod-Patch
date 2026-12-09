@@ -515,7 +515,7 @@ def build_data(chaos, tooltips=None, guard=None):
                       "says": chaos_says(tooltips.get((fields[obj].get("DescriptLabel") or "").lower(), "")),
                       "best": rankings[key],
                       "wiki": uw.card_wiki(chaos, obj, index, [b.builder for m in made for b in m.get(obj, [])],
-                                           armor_id(uw.armor_rows(table, dealt, crush)), guard, top_crusher)})
+                                           armor_id(uw.armor_rows(table, dealt, crush)), guard, top_crusher, target)})
     reached = set(first) | {o for g in gens for o in starts(chaos, g)}
     hidden = {b["name"] for o in reached for b, d in _build_buttons(chaos, o) if not _shown(chaos, d)}
     return {"generals": [{"side": g.side, "label": g.label, "short": g.short, "faction": faction(g.side),

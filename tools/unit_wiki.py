@@ -181,9 +181,9 @@ def _fmt(x):
 def range_notes(rng, rows, factor):
     """Plain lines made from the numbers (the page's "range notes"): what the weapon range, minimum range, sight,
     reveal, stealth detection and shown-to-all range mean for this unit. Its range is the longest of its weapons
-    that do harm (not one that reaches anywhere)."""
-    reach = max((r[2] for r in rows if r[1] and r[2] and r[2] > 0), default=0)
-    low = max((r[3] for r in rows if r[1] and r[3]), default=0)
+    that do harm and fire on their own (longest)."""
+    reach = longest(rows)
+    low = max((r[3] for r in rows if r[1] and r[3] and not r[8]), default=0)
     sight, reveal = rng.get("sight", 0), rng.get("reveal", 0)
     notes = []
     if reach:
@@ -201,7 +201,7 @@ def range_notes(rng, rows, factor):
         if reveal >= reach + 100:
             notes.append(f"Reveals farther than it shoots ({reveal} vs {reach}): it can spot for longer-range units.")
     if low:
-        notes.append(f"Can't hit anything closer than {low}: keep other units near it.")
+        notes.append(f"Can't hit anything closer than {low}: an enemy that gets that close is safe from it.")
     if rng.get("detect"):
         notes.append(f"Detects stealth units within {rng['detect']}"
                      + (" (after an upgrade)." if rng.get("detect_later") else "."))
@@ -239,7 +239,8 @@ def buttons(chaos, obj):
     """{"builds": [object], "upgrades": [[name, cost]], "abilities": [name]} of the buttons in the object's command
     sets (every CommandSet field, its own or its parent's; a build stub's first variation's when it has none), each
     once, in button order: the objects its shown build buttons make (Unit Lookup's rule: a name and a picture), the
-    upgrades it researches (PLAYER_UPGRADE / OBJECT_UPGRADE with a name; cost = the Upgrade's BuildCost) and every
+    upgrades it researches (PLAYER_UPGRADE / OBJECT_UPGRADE with a name; cost = the Upgrade's BuildCost; one with
+    neither cost nor BuildTime is a button trick, Chaos's build-list scroll and taunt buttons, left out) and every
     other named button but the ones all units have (GENERIC_COMMANDS)."""
     OB, CB, CS = chaos.ini["Object"], chaos.ini["CommandButton"], chaos.ini["CommandSet"]
     out = {"builds": [], "upgrades": [], "abilities": []}
@@ -263,6 +264,9 @@ def buttons(chaos, obj):
                 continue
             if command in cn.UPGRADES:
                 cost = int(_num(cn._first(chaos.ini["Upgrade"], d.get("Upgrade"), "BuildCost")) or 0)
+                time = _num(cn._first(chaos.ini["Upgrade"], d.get("Upgrade"), "BuildTime")) or 0
+                if not cost and not time:          # a button trick (Chaos's build-list scroll, taunts), no research
+                    continue
                 if [name, cost] not in out["upgrades"]:
                     out["upgrades"].append([name, cost])
             elif name not in out["abilities"]:
@@ -313,15 +317,16 @@ def needs_links(chaos, obj, index):
     return reqs
 
 
-def card_wiki(chaos, obj, index, builders, armor, guard, top_crusher):
+def card_wiki(chaos, obj, index, builders, armor, guard, top_crusher, seen=None):
     """The wiki part of one card, compact for the page: "r" ranges (s sight, v reveal, a shown to all, d detect, dl
     detect after an upgrade, au auras; zero / missing ones left out), "n" range notes, "w" weapons rows, "a" the
     armor rows' index (`armor`: the index of armor_rows in the page's shared list), "p" production (t build time in
     seconds, pw power, at built at, nd needs, bd builds, up upgrades, ab abilities; card links are card indexes),
     "b" body (sp speed, cr crusher level, cb crushable level, cd can be run over, st stealth, se seats).
-    `builders`: the objects whose buttons build it (every general)."""
+    `builders`: the objects whose buttons build it (every general); `seen`: the object whose sight and reveal count,
+    when not obj (a mob holder's members: ul.shot_at; the holder itself sees and reveals nothing)."""
     OB = chaos.ini["Object"]
-    rng, rows = ranges(chaos, obj), weapons(chaos, obj)
+    rng, rows = ranges(chaos, seen or obj), weapons(chaos, obj)
     r = {k: rng[n] for k, n in (("s", "sight"), ("v", "reveal"), ("a", "all"), ("d", "detect"), ("dl", "detect_later"),
                                 ("au", "auras")) if rng.get(n)}
     at = []
@@ -339,15 +344,20 @@ def card_wiki(chaos, obj, index, builders, armor, guard, top_crusher):
     return {"r": r, "n": range_notes(rng, rows, guard), "w": rows, "a": armor, "p": p, "b": b}
 
 
-def longest(row_rows):
-    """The longest range among weapons rows that do harm (not anywhere), 0 without one."""
-    return max((r[2] for r in row_rows if r[1] and r[2] and r[2] > 0), default=0)
+def longest(rows):
+    """The longest range among weapons rows that do harm and fire on their own (not only on order, like the
+    Patriot's assist missile; not anywhere), 0 without one."""
+    return max((r[2] for r in rows if r[1] and r[2] and r[2] > 0 and not r[8]), default=0)
+
+
+MAP_WIDE = 2000       # a weapon range from here up is a map-wide one (Chaos's 9001 and 99999): no example of range
 
 
 def examples(cards, n=3):
     """Ranges explained's real examples: {"range", "sight", "reveal": [[card index, value]]}, the n highest, one card
-    per name (the same unit under several generals counts once), ties by name."""
-    pick = {"range": lambda w: longest(w["w"]), "sight": lambda w: w["r"].get("s", 0),
+    per name (the same unit under several generals counts once), ties by name; map-wide weapons (MAP_WIDE) left
+    out of "range"."""
+    pick = {"range": lambda w: longest(w["w"]) if longest(w["w"]) < MAP_WIDE else 0, "sight": lambda w: w["r"].get("s", 0),
             "reveal": lambda w: w["r"].get("v", 0)}
     out = {}
     for key, value in pick.items():
