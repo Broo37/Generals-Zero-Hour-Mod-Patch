@@ -2,27 +2,33 @@
 
 One offline web page for the phone, made from your installed Shockwave Chaos v49. Type part of a unit's or
 building's name and see its numbers, who builds it, its armor, Chaos's own Strong/Weak lines and **which of your
-units hurt it most**. It is a single file with no internet use, so it works with the phone in flight mode. Not a
+units hurt it most**. Since 2026-12-09 every card also has a **📖 Full details** part (the Unit Wiki: every range,
+weapon, armor value, production and body number), a **📏 Ranges explained** screen and a **📚 Browse** list of a
+general's units; the build also writes an **Excel sheet** of every unit. It is a single file with no internet use, so it works with the phone in flight mode. Not a
 GenLauncher add-on: nothing changes in the game.
 
-Design: `docs/superpowers/specs/2026-12-03-unit-lookup-page-design.md`. Code: `tools/unit_lookup.py`,
-`tools/unit_lookup_page.html`, `build_unit_lookup.py`; tests: `tests/test_unit_lookup.py`.
+Design: `docs/superpowers/specs/2026-12-03-unit-lookup-page-design.md`, Unit Wiki:
+`docs/superpowers/specs/2026-12-09-unit-wiki-design.md`. Code: `tools/unit_lookup.py`, `tools/unit_wiki.py`,
+`tools/unit_lookup_page.html`, `build_unit_lookup.py`; tests: `tests/test_unit_lookup.py`, `tests/test_unit_wiki.py`.
 
 ## Build
 
 ```powershell
 cd D:\PROJECTFILE\Project_AI\cnc-generals
 python -I -m unittest discover -s tests -t . -p test_unit_lookup.py
+python -I -m unittest discover -s tests -t . -p test_unit_wiki.py
 python -I build_unit_lookup.py
 ```
 
-It writes `dist\unit-lookup.html` (about 1.8 MB, mostly the game's build-button pictures) and prints what it found, for example
-`15 generals, 735 cards (0 hidden build buttons skipped)`. The file is full of Chaos's names and numbers, so it is never
+It writes `dist\unit-lookup.html` (about 2.2 MB, mostly the game's build-button pictures) and `dist\unit-wiki.xlsx`
+(the Excel sheet) and prints what it found, for example `15 generals, 735 cards (0 hidden build buttons skipped)` and
+`735 rows`. Both files are full of Chaos's names and numbers, so it is never
 committed. Chaos's archives are only read.
 
 The build stops, writing nothing, when Chaos changes something it relies on: a general without a starting building, a
 build button that points at an object that does not exist, or a damage type the page has no word for (add it to
-`LABELS` in `tools/unit_lookup.py`).
+`LABELS` in `tools/unit_lookup.py`, or for a weapon that does no harm to `NO_HARM_LABELS` in `tools/unit_wiki.py`;
+the wiki stops with `WikiMismatch`), or an AIData.ini without `GuardOuterModifierHuman`.
 
 **Rebuild after every Chaos update** and copy the new file to the phone again: an old page shows old numbers.
 
@@ -52,6 +58,14 @@ Access is put in front of it, and the page is made of the Chaos team's work, so 
   badge (`China, Tank +3`). Rows alike in name and general get the build button's name and the cost (`Worker (Assault Worker)
   $2500`). Up to 50 rows show; type more letters when the list says so. The **×** in the search box clears it. Tap a
   row to open its card; **Back** (or the phone's back button) returns to the list with your search still typed.
+- **📚 Browse** (top right): every unit and building of a general, grouped Infantry, Vehicles, Aircraft, Buildings
+  (and Other), by name. It starts on your general; the picker on the screen shows another. Tap a row to open its card;
+  Back returns to the list where you left it.
+- **📏 Ranges explained** (top right, and the link in every card's Ranges part): what each range does in a match, in
+  plain words, with the INI field it comes from, and real examples picked at build time (longest weapon range, sees
+  farthest, reveals farthest; each row opens its card).
+- **Back never leaves the page**: it goes back over the page's own steps only. Opened from a home-screen icon straight
+  onto a card, Back goes up one level instead (Full details closes, then the card goes to the list).
 
 ### What a card shows
 
@@ -67,10 +81,40 @@ From top to bottom (the look is described in `DESIGN.md`). Each label has a smal
 | Weak spot / Shrugs off | Its armor: up to 3 damage types that do more than normal (over 100%, orange) and up to 3 that do half or less (red), out of the types some playable unit deals; at equal percents, the types more units deal come first. `Crush` counts only when something can run it over. "Normal armor" when none stand out. |
 | Chaos says | Chaos's own `Strong vs.` / `Weak vs.` lines from the build tooltip, as written. |
 | Fielded by | Every general that can build it, with its badge. |
+| 📖 Full details | Closed at first. Tap to open the Unit Wiki part below (Back or the phone's back button closes it before leaving the card); see the next table. |
+
+### Full details (the Unit Wiki)
+
+Every number is read from the INI field the game reads, for the unit as built (a build stub's first variation),
+with parents (`ObjectReskin`) followed as the Cameo Names reader does. Links (outlined pills with `›`) open that
+unit's or building's own card; Back returns.
+
+| Part | What it is |
+|---|---|
+| 📏 Ranges | Its longest weapon range (weapons that fire on their own), **Sight** (`VisionRange`), **Reveals** (`ShroudClearingRange`), **Detects stealth** (the detector's `DetectionRange`, else its sight; "later" when an upgrade turns it on), **Shown to all** (`ShroudRevealToAllRange`). Auras: a heal aura (`AutoHealBehavior` with a `Radius`), propaganda (`PropagandaTowerBehavior`), a point-defense laser (its laser weapon's range). Then **range notes**, plain lines made from the numbers: "Shoots farther than it reveals (500 vs 200)…", "On its own it picks targets out to about 396 (sight 180 × 2.2)…", "Can't hit anything closer than 100…", "Reveals farther than it shoots…", "Detects stealth units within 200." |
+| ⚔️ Weapons | Each weapon of the set it is built with (or its built-in turret's): slot, Ground / Air tags, range ("anywhere" for a call-in), damage per shot, per second, damage type, minimum range and splash (`PrimaryDamageRadius`) when above 0; "on order only" for a weapon it never picks itself (the Patriot's assist missile). Damage stays empty where the card's quick numbers use another source (stand-in weapons of damage 1, suicide blasts). |
+| 🛡️ Armor | Every damage type some playable unit deals, with its percent: above 100% orange, 50% or less red, the 100% ones on one line. |
+| 🏭 Production | Cost, build time, power, **Built at**, **Needs**, **Builds** (what its own build buttons make), **Upgrades** it researches (name and cost; Chaos's free taunt and build-list scroll buttons are left out), **Abilities** (its other named buttons, without Stop, Guard, Attack Move, Sell, Evacuate, Rally Point). |
+| 🚚 Body | Speed, crusher level and crushable level (it runs over an enemy whose crushable level is below its crusher level), whether anything on the field can run it over, stealth, seats / garrison / max at once. |
+
+What the sight number means, checked in the released game source: a human player's idle unit attacks an enemy you
+can see (not in fog) only within its sight × `GuardOuterModifierHuman` (AIData.ini, 2.2) and within its weapon range
+(`AIUpdate::getNextMoodTarget`, `AI::getAdjustedVisionRangeForObject`). Not verified: what the Enthusiastic bonus of
+propaganda does (it is set in Chaos's GameData.ini); the page says so.
+
+### The Excel sheet
+
+`dist\unit-wiki.xlsx`, one row per card (735), the header row and name column frozen, filters on. Columns: name,
+build button, side, generals, kind, cost, build time (s), power, HP, speed, sight, reveals, detects stealth, then for
+the Primary, Secondary and Tertiary weapon its range (-1 = anywhere), min range, damage, per second, type and
+ground/air, then one `Armor <type> %` column per damage type. Sort or filter it, for example "Primary range > 225" for
+every unit that outranges the Patriot's ground missile. Like the page it holds Chaos's numbers, so it stays in
+`dist\`.
 
 ### What it does not know
 
-- **As built.** No upgrades, no veterancy, and only the armor a unit starts with (an armor upgrade is not counted).
+- **As built.** No upgrades, no veterancy, no General's Powers, and only the armor a unit starts with (an armor
+  upgrade is not counted). Full details and the Excel sheet follow the same rule.
 - **The order is damage only.** Splash, stealth, range, speed, and whether your unit can reach the target are not in
   the order. A slow unit may top the list against a fast one it will never catch. Read the list as "what hurts it",
   then use your head.
@@ -98,6 +142,11 @@ back through the address, so open the page from the home-screen icon or bookmark
 | 6 | In a match: look up an enemy unit you just saw; the Kill it with list makes sense | Note the unit and what you expected |
 | 7 | Pictures show on the list and the cards; numbers and colors read at a glance in your hand | Note what is hard to read |
 | 8 | Tapping a Kill it with row opens that unit's card; Back returns to the first card | — |
+| 10 | 📖 Full details opens below Fielded by and the phone's back button closes it before leaving the card | — |
+| 11 | A link in Full details (Built at, Needs, Builds) opens that card; Back returns with Full details still open | — |
+| 12 | 📚 Browse lists your general's units by kind; picking another general there works; Back returns | — |
+| 13 | 📏 Ranges explained reads well; its example rows open their cards | — |
+| 14 | `dist\unit-wiki.xlsx` opens in Excel (or the phone's sheet app) with filters on the header | — |
 | 9 | The generals' badges show on the general picker, the list rows, the kill bar and Fielded by, and the side badges on the side pills; the phone's list of generals is grouped under USA, China and GLA; the emoji before each label show as pictures, not boxes | Note which ones show as boxes |
 
 ## Results

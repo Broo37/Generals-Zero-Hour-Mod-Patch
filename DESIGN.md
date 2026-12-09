@@ -282,6 +282,16 @@ The answer to the card, the one loud object on the page.
 ### Target tags
 - **Style:** outlined tags, 3px corners, 14px bold: Ground in land green, Air in sky, each with a 50% border of its own hue; a khaki "+" between two tags.
 
+### Full details fold (Unit Wiki, 2026-12-09)
+- **Toggle:** a full-width 48px button under Fielded by, a 1px rule above, `📖 Full details` in ink bold, a khaki chevron that turns when open (`aria-expanded`). Closed by default; opening it is an address step, so Back and the phone's back button close it before leaving the card.
+- **Parts:** 📏 Ranges, ⚔️ Weapons, 🛡️ Armor, 🏭 Production, 🚚 Body, each only when it has something: a 16px bold heading with its emoji over a 1px rule, then spec cells (three to a row, the Spec grid's look; a word value such as a damage type in 16px body text, numbers in Rajdhani), range notes as a plain bulleted list at 15px, and pill lines. A khaki "As built" note opens the fold; the Ranges heading carries an underlined khaki `Ranges explained` link.
+- **Links:** outlined pills like the From pills with a khaki `›` after the name; tapping one opens that card.
+- **Armor:** chips only for types away from 100% (Weak spot orange above 100%, Shrugs off red at 50% or less, rule-green outline between); the 100% types on one khaki line after a Rajdhani `100%`.
+
+### Header buttons and views
+- **Browse / Ranges explained:** two 44x44 card-filled buttons with one emoji each (📚, 📏) beside the Me picker on the header's first row; the open one has a 2px orange bottom border (the interaction signal).
+- **Views:** Back, a 26px Rajdhani heading with its emoji, then either the help text (16px bold subheads, a 13px khaki line naming the INI field, 15px body) with example result rows that show the number in Rajdhani instead of the generals, or a general picker (44px card-filled select) and result rows grouped under khaki 13px kind heads with a kind icon and a Rajdhani count.
+
 ### Chips
 - **Weak spot:** orange text and 50% orange outline, damage type then the percentage in Rajdhani.
 - **Shrugs off:** muted-red text and 45% outline, same layout.
