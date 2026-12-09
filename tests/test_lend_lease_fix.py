@@ -129,6 +129,10 @@ class ChaosTest(unittest.TestCase):
     def test_side_bar_lists_lend_lease_first(self):
         self.assertEqual(ll.side_bar_powers(self.chaos)[0], "SuperweaponV4Paradrop")
 
+    def test_side_bar_of_another_general(self):  # Tao's, for build_play_as_tao.py
+        self.assertEqual(ll.side_bar_powers(self.chaos, side_bar="Nuke_SpecialPowerShortcutChina")[0],
+                         "SuperweaponClusterMines")
+
     def test_both_command_centers_clash_only_on_lend_lease_and_the_fix_clears_it(self):
         both = ["ChinaCommandCenter", "Tank_ChinaCommandCenter"]
         self.assertEqual(ll.side_bar_clashes(self.chaos, both),

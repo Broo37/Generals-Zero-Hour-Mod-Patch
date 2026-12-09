@@ -3,12 +3,15 @@ import collections
 import copy
 import os
 import re
+import shutil
+import tempfile
 import unittest
 
+import build_china10_no_drain as no_drain
 import build_lend_lease_fix as lend_lease
 import build_play_as_tao as tao
 from tests.paths import HAVE_CHAOS_INI
-from tools import mapfile, mapswap
+from tools import mapcopy, mapfile, mapswap
 
 # per map, how many strings the swap changes, by kind (pinned from the first green run, 2026-12-09)
 EXPECTED_CHANGES = {
@@ -282,6 +285,171 @@ class SwapTest(unittest.TestCase):
         for src, _before, _after, changes in self.each():
             with self.subTest(map=src):
                 self.assertEqual(dict(collections.Counter(kind for kind, _o, _n in changes)), EXPECTED_CHANGES.get(src))
+
+
+BLOCK_LINES = ["Object ChinaCommandCenter", "  RemoveModule ModuleTag_17", "  RemoveModule ModuleTag_22",
+               "  RemoveModule ModuleTag_28", "End"]
+
+
+class FixMapIniTest(unittest.TestCase):
+    def test_appends_the_block_after_the_untouched_original(self):
+        text = "Object GLAScudStorm\r\n  Buildable = No\r\nEnd"          # China02/03/07 end without a newline
+        out = tao.fix_map_ini(text)
+        self.assertTrue(out.startswith(text + "\r\n"))
+        self.assertTrue(out.endswith("\r\n".join(BLOCK_LINES) + "\r\n"))
+        self.assertEqual(out.count("RemoveModule"), 3)
+
+    def test_keeps_lf_files_lf(self):
+        out = tao.fix_map_ini("Object X\n  Buildable = No\nEnd\n")
+        self.assertNotIn("\r", out)
+        self.assertTrue(out.endswith("\n".join(BLOCK_LINES) + "\n"))
+
+    def test_a_map_without_map_ini_gets_only_the_block(self):   # China11 has none
+        out = tao.fix_map_ini(None)
+        self.assertEqual([line for line in out.splitlines() if line and not line.startswith(";")], BLOCK_LINES)
+        self.assertIn("build_play_as_tao.py", out.splitlines()[0])
+
+    def test_refuses_a_map_ini_that_already_changes_a_tag(self):
+        for tag in ("ModuleTag_17", "ModuleTag_22", "ModuleTag_28"):
+            with self.subTest(tag), self.assertRaises(ValueError):
+                tao.fix_map_ini(f"Object ChinaCommandCenter\r\n  RemoveModule {tag}\r\nEnd\r\n")
+        with self.assertRaises(ValueError):
+            tao.fix_map_ini(tao.fix_map_ini(None))
+
+    def test_the_same_tag_on_another_object_is_fine(self):
+        text = ("Object ChinaCommandCenter\r\n  BuildTime = 25.0\r\nEnd\r\n"         # China03's own block
+                "Object ChinaBarracks\r\n  RemoveModule ModuleTag_17\r\nEnd\r\n"
+                "; Object ChinaCommandCenter RemoveModule ModuleTag_28\r\n")
+        self.assertTrue(tao.fix_map_ini(text).startswith(text))
+
+    def test_a_map_ini_naming_kwai_stops_the_build(self):
+        with self.assertRaisesRegex(tao.TaoMismatch, "Tank_ChinaWarFactory"):
+            tao.fix_map_ini("Object Tank_ChinaWarFactory\nEnd\n")
+        tao.fix_map_ini("; Tank_ChinaWarFactory\n")
+
+
+@unittest.skipUnless(HAVE_MAPS, SKIP)
+class ChaosTest(unittest.TestCase):
+    def test_installed_chaos_passes(self):
+        tao.check_chaos(chaos())
+
+    def test_the_plain_command_centers_tags(self):
+        mods = lend_lease.power_modules(chaos(), tao.CC)
+        for tag, power in tao.CC_TAGS.items():
+            self.assertEqual([p for t, p in mods if t == tag], [power])
+
+    def test_a_moved_module_stops_the_build(self):
+        fake = copy.copy(chaos())
+        fake.ini = {k: dict(v) for k, v in chaos().ini.items()}
+        cc = dict(fake.ini["Object"][tao.CC.lower()])
+        lines, seen = [], None
+        for line in cc["lines"]:
+            if "ModuleTag_17" in line:
+                seen = True
+            elif seen and "SpecialPowerTemplate" in line:
+                line, seen = line.replace("SuperweaponArtilleryBarrage", "SuperweaponClusterMines"), False
+            lines.append(line)
+        self.assertNotEqual(lines, cc["lines"])
+        cc["lines"] = lines
+        fake.ini["Object"][tao.CC.lower()] = cc
+        with self.assertRaises(tao.TaoMismatch):
+            tao.check_chaos(fake)
+
+
+@unittest.skipUnless(HAVE_MAPS, SKIP)
+class SideBarTest(unittest.TestCase):
+    """Every power on Tao's side bar fires from a building that has it, on every copy."""
+
+    def test_no_clash_left_on_any_copy(self):
+        ch = chaos()
+        for src in tao.SOURCES:
+            with self.subTest(map=src):
+                before = load(src)
+                after, _changes = tao.play_as_tao(ch, before)
+                ini = tao.fix_map_ini(mapcopy.read_map_ini(os.path.join(tao.MAPS_DIR, src)))
+                player = tao.player_side(before)
+                owners = mapfile.team_owners(after)
+                mine = {o.template for o in mapfile.placed(after) if owners.get(o.team, o.team) == player} | {tao.TAO_CC}
+                self.assertIn(tao.CC, mine)
+                extra = lend_lease.map_ini_powers(ini)
+                self.assertTrue(lend_lease.side_bar_clashes(ch, mine, extra=extra, side_bar=tao.SIDE_BAR))
+                self.assertEqual(lend_lease.side_bar_clashes(ch, mine, removed={tao.CC: set(tao.CC_TAGS)}, extra=extra,
+                                                             side_bar=tao.SIDE_BAR), [])
+
+
+BUILT = ["China01 Chaos Tank", "China10 Chaos Tank", "China11 Chaos Tank", "China12 Chaos Tank"]
+
+
+@unittest.skipUnless(HAVE_MAPS and all(os.path.exists(map_path(s)) for s in BUILT), SKIP)
+class BuildTest(unittest.TestCase):
+    """Builds four copies into a scratch Maps folder holding copies of the real source folders: China11 has no
+    map.ini, China12 has "Map.ini" and udr's stray "China12 Chaos Tanka.map"."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ch = chaos()
+        cls.maps = tempfile.mkdtemp()
+        cls.dst = {}
+        for src in BUILT:
+            shutil.copytree(os.path.join(tao.MAPS_DIR, src), os.path.join(cls.maps, src))
+            cls.dst[src] = tao.build(cls.maps, src, src + tao.SUFFIX, cls.ch)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.maps)
+
+    def read(self, folder, fn):
+        with open(os.path.join(folder, fn), "rb") as f:
+            return f.read()
+
+    def test_the_copy_holds_the_sources_files_renamed(self):
+        for src in BUILT:
+            with self.subTest(map=src):
+                out = src + tao.SUFFIX
+                self.assertEqual(self.dst[src], os.path.join(self.maps, out))
+                mine = [f for f in os.listdir(os.path.join(self.maps, src)) if os.path.splitext(f)[0].lower() == src.lower()]
+                want = sorted([out + os.path.splitext(f)[1].lower() for f in mine] + ["map.ini"])
+                self.assertEqual(sorted(os.listdir(self.dst[src])), want)
+                for f in mine:
+                    ext = os.path.splitext(f)[1].lower()
+                    if ext in (".tga", ".wak"):
+                        self.assertEqual(self.read(self.dst[src], out + ext), self.read(os.path.join(self.maps, src), f))
+
+    def test_the_copy_is_the_swapped_map(self):
+        for src in BUILT:
+            with self.subTest(map=src):
+                source = load(src)
+                if src in tao.DRAIN:
+                    source = no_drain.stop_drain(source)[0]
+                got = mapfile.decompress_map(self.read(self.dst[src], src + tao.SUFFIX + ".map"))
+                self.assertEqual(got, tao.play_as_tao(self.ch, source)[0])
+                with self.assertRaises(tao.TaoMismatch):
+                    tao.player_side(got)
+
+    def test_china10_drain_is_off(self):
+        got = mapfile.decompress_map(self.read(self.dst["China10 Chaos Tank"], "China10 Chaos Tank - Tao.map"))
+        drain = [s.difficulties for s in mapfile.iter_scripts(got) if s.name.startswith("Score Degradation-")]
+        self.assertEqual(drain, [(0, 0, 0)] * 10)
+
+    def test_map_ini(self):
+        for src in BUILT:
+            with self.subTest(map=src):
+                text = mapcopy.read_map_ini(os.path.join(self.maps, src))
+                self.assertEqual(self.read(self.dst[src], "map.ini").decode("latin-1"), tao.fix_map_ini(text))
+        self.assertIsNone(mapcopy.read_map_ini(os.path.join(self.maps, "China11 Chaos Tank")))
+
+    def test_rebuilding_gives_the_same_files(self):  # Review Focus 5
+        src = "China01 Chaos Tank"
+        first = {f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}
+        tao.build(self.maps, src, src + tao.SUFFIX, self.ch)
+        self.assertEqual({f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}, first)
+
+
+class CopiesTest(unittest.TestCase):
+    def test_all_twelve_missions(self):
+        self.assertEqual(tao.COPIES[0], ("China01 Chaos Tank", "China01 Chaos Tank - Tao"))
+        self.assertEqual(len(tao.COPIES), 12)
+        self.assertEqual(tao.DRAIN, {"China10 Chaos Tank"})
 
 
 if __name__ == "__main__":

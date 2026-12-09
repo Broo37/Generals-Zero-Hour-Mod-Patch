@@ -7,9 +7,23 @@ Each copy "China0N Chaos Tank - Tao" in the user's Maps folder gets:
 - the rank-power names in the player's science locks and grants switched to Tao's;
 - (build part) a map.ini block that makes Tao's side-bar powers work, and on China10 the opinion drain switched off.
 
-udr's own folders are only read. See docs/play-as-tao.md."""
-import build_lend_lease_fix as lend_lease
-from tools import cameo_names, mapswap
+udr's own folders are only read. See docs/play-as-tao.md.
+
+usage: python -I build_play_as_tao.py [--maps <Maps folder>]
+For each (source, copy) in COPIES: reads Maps\\<source>\\ and writes Maps\\<copy>\\ (map, preview, wave file,
+map.ini), which the game lists under the folder's name after its next start.
+"""
+import argparse
+import collections
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import build_china10_no_drain as no_drain  # noqa: E402
+import build_lend_lease_fix as lend_lease  # noqa: E402
+from tools import cameo_names, mapcopy, mapfile, mapswap  # noqa: E402
 
 MAPS_DIR = lend_lease.MAPS_DIR
 SOURCES = tuple(f"China{n:02d} Chaos Tank" for n in range(1, 13))
@@ -42,6 +56,26 @@ NAME_KINDS = ("Object", "CommandButton", "Science", "Upgrade", "CommandSet")
 # udr's scripts put the two upgrade buttons on the power plant at these slots
 POWER_PLANT = "Nuke_ChinaPowerPlant"
 UPGRADE_SLOTS = (7, 9)
+
+# The side bar picks the building that fires a power by the power's type (docs/lend-lease-fix.md). Each map gives the
+# player a plain China Command Center whose powers at these tags share a type with Tao's side-bar powers, so the
+# copy's map.ini removes them from it.
+CC = "ChinaCommandCenter"
+TAO_CC = "Nuke_ChinaCommandCenter"
+SIDE_BAR = "Nuke_SpecialPowerShortcutChina"  # FactionChinaNukeGeneral's SpecialPowerShortcutCommandSet
+CC_TAGS = {"ModuleTag_17": "SuperweaponArtilleryBarrage",
+           "ModuleTag_22": "Early_SuperweaponChinaCarpetBomb",
+           "ModuleTag_28": "SuperweaponNapalmStrike"}
+EXPECTED_CLASHES = [("Nuke_SuperweaponArtilleryBarrage", CC, "SuperweaponArtilleryBarrage"),
+                    ("Nuke_SuperweaponChinaCarpetBomb", CC, "Early_SuperweaponChinaCarpetBomb"),
+                    ("SuperweaponNukeStrike", CC, "SuperweaponNapalmStrike")]
+FIX = ("; Play as Tao (build_play_as_tao.py): the plain China Command Center loses the powers that share a type with "
+       "Tao's side-bar Artillery Barrage, Carpet Bomb and Nuke Strike",
+       f"Object {CC}",
+       *(f"  RemoveModule {tag}" for tag in CC_TAGS),
+       "End")
+DRAIN = {"China10 Chaos Tank"}  # copies that also get the opinion drain switched off (the user's 2026-12-07 call)
+KIND_ORDER = ("faction", "object", "team_unit", "param", "science")
 
 _STAND_INS = {k.lower(): v for k, v in STAND_INS.items()}
 _LEFTOVERS = {k.lower() for k in LEFTOVERS}
@@ -138,3 +172,81 @@ def check_names(chaos):
     taken = [s for s in UPGRADE_SLOTS if str(s) in used]
     if taken:
         raise TaoMismatch(f"{cs_name} slots {taken} are taken: udr's upgrade buttons go there")
+
+
+def fix_map_ini(text):
+    """map.ini text (None: the map has none) with the side-bar block added at the end, keeping the file's line
+    endings. Raises ValueError when a ChinaCommandCenter block already names one of the tags (already fixed, or
+    changed so a RemoveModule would not find the tag and the map would fail to load), and TaoMismatch when the text
+    names a Kwai thing outside a comment."""
+    text = text or ""
+    for name, lines in lend_lease._object_blocks(text):
+        if name.lower() == CC.lower():
+            named = sorted({t for t in CC_TAGS for line in lines if re.search(rf"\b{t}\b", line, re.I)})
+            if named:
+                raise ValueError(f"map.ini already changes {CC} {named}")
+    kwai = sorted({m.group(0) for line in text.splitlines()
+                   for m in re.finditer(r"\bTank_\w+", lend_lease._code(line), re.I)})
+    if kwai:
+        raise TaoMismatch(f"map.ini names Kwai things: {kwai}")
+    nl = "\n" if "\n" in text and "\r\n" not in text else "\r\n"
+    block = nl.join(FIX) + nl
+    if not text:
+        return block
+    return text + ("" if text.endswith("\n") else nl) + nl + block
+
+
+def check_chaos(chaos):
+    """Raise TaoMismatch unless the installed Chaos still looks the way this build was written for: the names exist,
+    the plain Command Center holds the three powers at the three tags, and those are Tao's only side-bar clashes."""
+    check_names(chaos)
+    mods = lend_lease.power_modules(chaos, CC)
+    for tag, power in CC_TAGS.items():
+        held = [p for t, p in mods if (t or "").lower() == tag.lower()]
+        if held != [power]:
+            raise TaoMismatch(f"{CC} {tag} holds {held}, not [{power}]: RemoveModule would take the wrong module")
+    both = [CC, TAO_CC]
+    clashes = lend_lease.side_bar_clashes(chaos, both, side_bar=SIDE_BAR)
+    if clashes != EXPECTED_CLASHES:
+        raise TaoMismatch(f"Tao's side-bar clashes changed: {clashes}")
+    left = lend_lease.side_bar_clashes(chaos, both, removed={CC: set(CC_TAGS)}, side_bar=SIDE_BAR)
+    if left:
+        raise TaoMismatch(f"side-bar clashes left after the fix: {left}")
+
+
+def build(maps, src_name, out_name, chaos):
+    """Write Maps\\<out_name>\\ from Maps\\<src_name>\\ and return its path."""
+    src = os.path.join(maps, src_name)
+    with open(os.path.join(src, src_name + ".map"), "rb") as f:
+        buf = mapfile.decompress_map(f.read())
+    lines = []
+    if src_name in DRAIN:
+        buf, drained = no_drain.stop_drain(buf)
+        lines.append(f"opinion drain off: {len(drained)} scripts")
+    new, changes = play_as_tao(chaos, buf)
+    ini = fix_map_ini(mapcopy.read_map_ini(src))
+    dst = mapcopy.write_copy(maps, src_name, out_name, new, ini)   # uncompressed CkMp; the game reads both kinds
+    counts = collections.Counter(kind for kind, _old, _new in changes)
+    lines.append(", ".join(f"{counts[k]} {k}" for k in KIND_ORDER if counts[k]) + " strings swapped")
+    lines.append(f"map.ini: {CC} without {', '.join(CC_TAGS)}")
+    for line in lines:
+        print(" -", line)
+    print("wrote", dst)
+    return dst
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--maps", default=MAPS_DIR)
+    args = ap.parse_args(argv)
+    missing = [s for s, _o in COPIES if not os.path.exists(os.path.join(args.maps, s, s + ".map"))]
+    if missing:
+        raise SystemExit(f"source maps not found in {args.maps}: {missing}")
+    chaos = lend_lease.load_chaos()
+    check_chaos(chaos)
+    for src_name, out_name in COPIES:
+        build(args.maps, src_name, out_name, chaos)
+
+
+if __name__ == "__main__":
+    main()
