@@ -31,6 +31,7 @@ User's ask: a wiki entry for every unit, with sight and map-reveal range and eve
 
 - **📖 Full details**: a full-width 48px toggle with a chevron on a line rule; opens a fold of parts (📏 Ranges, ⚔️ Weapons, 🛡️ Armor, 🏭 Production, 🚚 Body), each a 16px bold heading with its emoji, then the same spec cells (three to a row) and outlined pills/chips as the card. Links are outlined pills with a khaki `›`. The fold is an address step (`w=1`), so Back closes it first.
 - **📏 Ranges explained** and **📚 Browse**: two 44px emoji buttons on the header's first row beside the Me picker; the current one gets a 2px orange underline (interaction signal). They open a view in the main column: Back, a 26px Rajdhani heading, then text (Ranges) or result rows grouped by kind with khaki group heads (Browse).
+- Weapon rows say who fires when it is not the unit (`Turret · Primary`, `Stinger Soldier ×3 · Secondary`); dummy 0-damage weapons are left out; a random build stub (Black Market Tank) shows one plain line instead of a variation's numbers (2026-12-09 audit, screenshots `.impeccable/review/ds-*.png`).
 - Armor in Full details: chips only for types away from 100% (orange above, red at 50% or less); the 100% types sit on one khaki line, so the part is not a wall of chips.
 - Checked 2026-12-09 at 320 and 360 wide (3x): no sideways scroll on any of the 735 cards with Full details open, no page errors. Screenshots: `.impeccable/review/wiki-*.png` (local only).
 

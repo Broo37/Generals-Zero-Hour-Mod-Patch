@@ -286,6 +286,7 @@ The answer to the card, the one loud object on the page.
 - **Toggle:** a full-width 48px button under Fielded by, a 1px rule above, `📖 Full details` in ink bold, a khaki chevron that turns when open (`aria-expanded`). Closed by default; opening it is an address step, so Back and the phone's back button close it before leaving the card.
 - **Parts:** 📏 Ranges, ⚔️ Weapons, 🛡️ Armor, 🏭 Production, 🚚 Body, each only when it has something: a 16px bold heading with its emoji over a 1px rule, then spec cells (three to a row, the Spec grid's look; a word value such as a damage type in 16px body text, numbers in Rajdhani), range notes as a plain bulleted list at 15px, and pill lines. A khaki "As built" note opens the fold; the Ranges heading carries an underlined khaki `Ranges explained` link.
 - **Links:** outlined pills like the From pills with a khaki `›` after the name; tapping one opens that card.
+- **Weapon rows:** the khaki slot label names who fires when it is not the unit itself (`Turret · Primary`, `Stinger Soldier ×3 · Secondary`); a random build stub gets one plain line ("Built as one of 43 variations at random…") instead of numbers they don't share; a part with nothing to show is left out; the same aura twice is one line with ×2.
 - **Armor:** chips only for types away from 100% (Weak spot orange above 100%, Shrugs off red at 50% or less, rule-green outline between); the 100% types on one khaki line after a Rajdhani `100%`.
 
 ### Header buttons and views
