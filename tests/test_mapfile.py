@@ -141,6 +141,13 @@ class MapFileTests(unittest.TestCase):
         self.assertEqual(owners["Commanche_Team_1"], "PlyrAmericaLaserGeneral")
         self.assertEqual(owners["teamTurretsA1"], "TurretsA1")
 
+    def test_teams(self):
+        townes = self.mapfile.decompress_map(bigfile.read_file(CHAOS_GIB, "maps\\GC_LaserGeneral\\GC_LaserGeneral.map"))
+        teams = self.mapfile.teams(townes)
+        self.assertEqual(teams["teamTurretsA1"]["teamName"], "teamTurretsA1")
+        self.assertEqual({k: d.get("teamOwner", "") or "(neutral)" for k, d in teams.items()},
+                         self.mapfile.team_owners(townes))
+
     def test_action_type_offsets(self):
         a = self.scripts["Give Money - EASY"].actions[0]
         self.assertEqual(struct.unpack_from("<ii", self.buf, a.type_offset), (a.type_value, a.key_value))

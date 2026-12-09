@@ -22,6 +22,8 @@ Design: `docs/superpowers/specs/2026-12-09-play-as-tao-design.md`; plan: `docs/s
 4. `map.ini` gets one block at the end that makes Tao's side-bar powers work (below).
 5. China10 only: its ten "Score Degradation-N" scripts are switched off, like the No Opinion Drain copy
    (`build_china10_no_drain.stop_drain`), so the opinion meter stays put.
+6. China09 only: the spy posts' carpet bomb moves to Kwai's carpet bomb (below), so it can't take over Tao's
+   side-bar Carpet Bomb.
 
 Plain China things (`ChinaPowerPlant`, `ChinaBunker`, the hidden `ChinaCommandCenter`, plain units a script makes) stay:
 any China general gets those. Mission text, briefings and voice lines still talk about Kwai's war; the preview is
@@ -96,8 +98,35 @@ End
 ```
 
 Tao can't buy the plain versions of these powers, so nobody loses one. `ModuleTag_18` (Cluster Mines) stays: Tao's side
-bar uses that same power. The tests check every power on Tao's side bar against every building the player owns, on
-every copy.
+bar uses that same power.
+
+The build checks every power on Tao's side bar against everything the player can come to own on each map: what it
+starts with, what a script hands it (`TEAM_TRANSFER_TO_PLAYER`, `NAMED_TRANSFER_OWNERSHIP_PLAYER`, with those teams'
+units) and the buildings it can capture (`KindOf CAPTURABLE`, with the `map.ini`'s changes). It stops on any clash
+Kwai did not have on udr's map. Captured enemy Command Centers clash on China05, 07 and 12 for both generals; that is
+udr's map, not the copy.
+
+### China09's spy posts
+
+udr's `map.ini` gives the three spy posts a carpet bomb (`Early_SuperweaponChinaCarpetBomb`), and his scripts hand the
+posts to the player when their guards die. The player gets that power for free and hidden from the start
+(`PLAYER_GRANT_SCIENCE Early_SCIENCE_ChinaCarpetBomb`), and the posts get its button. For Kwai this was a separate
+bomber: his own Carpet Bomb has another type. Tao's side-bar Carpet Bomb shares the spy posts' type, so once Tao owns
+a post and has bought his own Carpet Bomb, the side-bar button could pick the post and do nothing.
+
+The copy moves the gift to Kwai's carpet bomb, a type no button on Tao's side bar has. It is the same bombers, the
+same 3-minute timer and the same button picture:
+
+| udr's | becomes | where |
+|---|---|---|
+| `Early_SuperweaponChinaCarpetBomb` | `SuperweaponChinaCarpetBomb` | the spy post's power in `map.ini` (a comment names udr's) |
+| `Early_SCIENCE_ChinaCarpetBomb` | `SCIENCE_ChinaCarpetBomb` | the player's grant and its hidden lock (2 each) |
+| `Early_Command_ChinaCarpetBomb` | `Command_ChinaCarpetBomb` | the button udr's scripts put on the spy post (2) |
+
+So the spy posts call their own bombers, as they did for Kwai, and Tao's side-bar Carpet Bomb (bought at rank 5)
+stays his own. Kwai's carpet bomb science turns on nothing else for Tao: only Kwai's buildings carry that power. udr's
+"player has Carpet Bomb" check still looks for Tao's own Carpet Bomb. udr's two carpet-bomber chat lines listen for
+`SuperweaponChinaCarpetBomb` by name, which is now the spy posts' power, so they go with the spy-post bombers.
 
 ## Safety checks
 
@@ -108,7 +137,10 @@ every copy.
   - Tao's power plant slots 7 or 9 are taken;
   - the plain Command Center's tags 17, 22 and 28 no longer hold those three powers (a `RemoveModule` of a missing
     tag stops the map loading);
-  - Tao's side-bar clashes are not exactly those three before the fix, or any is left after it.
+  - Tao's side-bar clashes are not exactly those three before the fix, or any is left after it;
+  - the spy posts' power no longer shares a type with Tao's side bar, Kwai's carpet bomb does, or the science and
+    button names don't belong to the two powers.
+- It stops before writing a copy that would give the player a side-bar clash Kwai did not have (see the side-bar fix).
 - It refuses a map with no Kwai side, two Kwai sides, or a Tao side (already swapped), and a `map.ini` that already
   changes one of the three tags or names a Kwai thing.
 - A Kwai name with no Tao twin and no stand-in stops the build and names the string. So does one that isn't a Chaos
@@ -135,6 +167,9 @@ Start the game again so the new maps show in the list (Skirmish).
 5. udr's originals still play as Kwai. _pending_
 6. `China06 Chaos Tank - Tao`: Cash Hack, Emergency Repair and Cluster Mines show on the general points screen once
    you reach their rank, while Artillery Barrage and Carpet Bomb stay hidden, as udr hid them for Kwai. _pending_
+7. `China09 Chaos Tank - Tao`: take a spy post (kill its guards). Select it: its carpet-bomb button calls bombers.
+   Later buy Tao's own Carpet Bomb (rank 5): the side-bar button shows a clock and fires, also while the spy post's
+   bomb is ready. _pending_
 
 ## As built (2026-12-09)
 
@@ -155,8 +190,14 @@ Strings swapped per copy (from the build's output):
 | China11 | 1 | 32 | 4 | 6 | 0 | 4 |
 | China12 | 1 | 41 | 0 | 0 | 0 | 0 |
 
-China10 also has its 10 drain scripts off. Every `.tga` and `.wak` is byte-for-byte udr's, and every `map.ini` is
-udr's plus the block. A dry run into a scratch Maps folder came first; udr's 12 source folders (39 files) hash the
-same before and after the real build.
+China10 also has its 10 drain scripts off. China09 also has its 6 spy-post gift names moved (final review fix, below).
+Every `.tga` and `.wak` is byte-for-byte udr's, and every `map.ini` is udr's plus the block (China09's with the spy
+post's power line moved). A dry run into a scratch Maps folder came first; udr's 12 source folders (39 files) hash
+the same before and after the real build.
 
-Tests: 1068 OK on the branch (49 in `test_play_as_tao.py`, 9 in `test_mapswap.py`, 1 new in `test_lend_lease_fix.py`).
+Final review (2026-12-09, a fresh reviewer on the whole branch): it found the China09 spy-post clash, and that the
+side-bar test only looked at what the player starts with. Both are fixed above; China09's copy was rebuilt.
+
+Tests: 1083 OK on the branch (63 in `test_play_as_tao.py`, 9 in `test_mapswap.py`, 1 new in `test_lend_lease_fix.py`,
+1 new in `test_mapfile.py`). After the review fix's rebuild, only China09's copy changed (its `.map` and `map.ini`);
+udr's 39 source files and the other 11 copies hash the same.

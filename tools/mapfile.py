@@ -247,6 +247,30 @@ def _read_sides(m, ver, r):
     return names
 
 
+def teams(buf):
+    """Return {team name: the team's dict} from the SidesList team definitions (teamOwner, teamUnitType1..7, ...)."""
+    m = MapFile(buf)
+    for name, ver, ds, _de in m.chunks(m.body, len(buf)):
+        if name != "SidesList":
+            continue
+        r = Reader(buf, ds)
+        for _ in range(r.i32()):
+            m.read_dict(r)
+            for _ in range(r.i32()):
+                r.astr()
+                r.astr()
+                r.p += 16 + 1 + 4
+                if ver >= 3:
+                    r.astr()
+                    r.p += 4 + 3
+        out = {}
+        for _ in range(r.i32() if ver >= 2 else 0):
+            d = m.read_dict(r)
+            out[d.get("teamName", "")] = d
+        return out
+    return {}
+
+
 def team_owners(buf):
     """Return {team name: owning side name} from the SidesList team definitions."""
     m = MapFile(buf)

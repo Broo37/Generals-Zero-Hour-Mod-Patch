@@ -5,7 +5,9 @@ Each copy "China0N Chaos Tank - Tao" in the user's Maps folder gets:
 - every Kwai thing on the map turned into Tao's, whoever owns it: placed objects, team unit lists and script
   parameters. Tank_X becomes Nuke_X, or a stand-in where Tao has no twin;
 - the rank-power names in the player's science locks and grants switched to Tao's;
-- (build part) a map.ini block that makes Tao's side-bar powers work, and on China10 the opinion drain switched off.
+- (build part) a map.ini block that makes Tao's side-bar powers work, and on China10 the opinion drain switched off;
+- on China09, udr's spy-post carpet bomb moved to Kwai's carpet bomb, so it does not take over Tao's side-bar button.
+The build stops when a copy would give the player a side-bar clash Kwai did not have (new_clashes).
 
 udr's own folders are only read. See docs/play-as-tao.md.
 
@@ -79,7 +81,18 @@ FIX = ("; Play as Tao (build_play_as_tao.py): the plain China Command Center los
        *(f"  RemoveModule {tag}" for tag in CC_TAGS),
        "End")
 DRAIN = {"China10 Chaos Tank"}  # copies that also get the opinion drain switched off (the user's 2026-12-07 call)
-KIND_ORDER = ("faction", "object", "team_unit", "param", "science", "unlock")
+# udr's map.ini can give a building a power of its own, and his scripts can hand that building to the player (China09:
+# the spy posts' carpet bomb). A power whose type a Tao side-bar power of another name has makes that button pick the
+# building and go dead (docs/lend-lease-fix.md), so the copy moves the gift to Kwai's power of the same kind, a type no
+# button on Tao's side bar has: the gift works as it did for Kwai, apart from Tao's own power.
+# {udr's power: (Kwai's power, {udr's science and button names: Kwai's})}; the names change in the player's script
+# lines and in lines that start with the name (COMMANDBAR_ADD_BUTTON_OBJECTTYPE_SLOT).
+GIFTS = {"Early_SuperweaponChinaCarpetBomb": ("SuperweaponChinaCarpetBomb",
+                                              {"Early_SCIENCE_ChinaCarpetBomb": "SCIENCE_ChinaCarpetBomb",
+                                               "Early_Command_ChinaCarpetBomb": "Command_ChinaCarpetBomb"})}
+# script actions that hand a team or a named object to a player: (action, its params: what, to whom)
+HAND_OVERS = {"TEAM_TRANSFER_TO_PLAYER": "team", "NAMED_TRANSFER_OWNERSHIP_PLAYER": "name"}
+KIND_ORDER = ("faction", "object", "team_unit", "param", "science", "unlock", "gift")
 
 _STAND_INS = {k.lower(): v for k, v in STAND_INS.items()}
 _LEFTOVERS = {k.lower() for k in LEFTOVERS}
@@ -167,11 +180,19 @@ def _unlocks(chaos, buf, player):
     return out
 
 
-def swap_edits(chaos, buf):
+def map_gifts(text):
+    """The GIFTS powers a map.ini (None: none) gives a building, in GIFTS order."""
+    given = {p.lower() for mods in lend_lease.map_ini_powers(text).values() for _tag, p in mods}
+    return [g for g in GIFTS if g.lower() in given]
+
+
+def swap_edits(chaos, buf, gifts=()):
     """({string offset: new value}, [(kind, old, new)]) for every Kwai string in the map. A science name in the
-    player's science lines is listed with kind "science", a lock set to Available with kind "unlock"."""
+    player's science lines is listed with kind "science", a lock set to Available with kind "unlock", and a name of
+    one of `gifts` (map_gifts of the map.ini) with kind "gift"."""
     player = player_side(buf)
     unlocks = _unlocks(chaos, buf, player)
+    names = {k.lower(): v for g in gifts for k, v in GIFTS[g][1].items()}
     edits, changes = {}, []
     for r in mapswap.string_refs(buf):
         core, kind, new = r.value.strip(), r.kind, None
@@ -184,15 +205,17 @@ def swap_edits(chaos, buf):
             new = tao_name(chaos, r.value)
         elif r.kind == "param" and r.action in SCIENCE_ACTIONS and r.first == player and core.lower() in _SCIENCES:
             kind, new = "science", _respace(r.value, _SCIENCES[core.lower()])
+        elif r.kind == "param" and core.lower() in names and r.first.strip() in (player, core):
+            kind, new = "gift", _respace(r.value, names[core.lower()])
         if new is not None and new != r.value:
             edits[r.offset] = new
             changes.append((kind, r.value, new))
     return edits, changes
 
 
-def play_as_tao(chaos, buf):
-    """(the map with Kwai swapped for Tao, [(kind, old, new)])."""
-    edits, changes = swap_edits(chaos, buf)
+def play_as_tao(chaos, buf, gifts=()):
+    """(the map with Kwai swapped for Tao, [(kind, old, new)]); gifts: map_gifts of the map's map.ini."""
+    edits, changes = swap_edits(chaos, buf, gifts)
     out = mapswap.replace_strings(buf, edits)
     mapswap.check_chunks(out)
     return out, changes
@@ -220,11 +243,22 @@ def check_names(chaos):
         raise TaoMismatch(f"{cs_name} slots {taken} are taken: udr's upgrade buttons go there")
 
 
+def _move_gifts(text):
+    """text with each map_gifts power line pointing at Kwai's power instead, a comment naming udr's at its end."""
+    for gift in map_gifts(text):
+        kwai = GIFTS[gift][0]
+        text = re.sub(rf"(?im)^([ \t]*SpecialPowerTemplate[ \t]*=[ \t]*)({re.escape(gift)})(?!\w)([^\r\n]*)",
+                      lambda m: f"{m.group(1)}{kwai}{m.group(3).rstrip()} ; Play as Tao: was {m.group(2)}", text)
+        if gift in map_gifts(text):
+            raise ValueError(f"map.ini gives {gift} in a line this build cannot move")
+    return text
+
+
 def fix_map_ini(text):
-    """map.ini text (None: the map has none) with the side-bar block added at the end, keeping the file's line
-    endings. Raises ValueError when a ChinaCommandCenter block already names one of the tags (already fixed, or
-    changed so a RemoveModule would not find the tag and the map would fail to load), and TaoMismatch when the text
-    names a Kwai thing outside a comment."""
+    """map.ini text (None: the map has none) with the side-bar block added at the end and udr's gifts moved to Kwai's
+    powers (GIFTS), keeping the file's line endings. Raises ValueError when a ChinaCommandCenter block already names
+    one of the tags (already fixed, or changed so a RemoveModule would not find the tag and the map would fail to
+    load), and TaoMismatch when the text names a Kwai thing outside a comment."""
     text = text or ""
     for name, lines in lend_lease._object_blocks(text):
         if name.lower() == CC.lower():
@@ -235,6 +269,7 @@ def fix_map_ini(text):
                    for m in re.finditer(r"\bTank_\w+", lend_lease._code(line), re.I)})
     if kwai:
         raise TaoMismatch(f"map.ini names Kwai things: {kwai}")
+    text = _move_gifts(text)
     nl = "\n" if "\n" in text and "\r\n" not in text else "\r\n"
     block = nl.join(FIX) + nl
     if not text:
@@ -242,10 +277,34 @@ def fix_map_ini(text):
     return text + ("" if text.endswith("\n") else nl) + nl + block
 
 
+def check_gifts(chaos):
+    """Raise TaoMismatch unless every GIFTS move is still needed and right: udr's power shares a type with a power on
+    Tao's side bar, Kwai's power has a type none there has, and the names move udr's science and buttons to Kwai's."""
+    bar = {lend_lease.power_type(chaos, p) for p in lend_lease.side_bar_powers(chaos, SIDE_BAR)}
+    sp, cb = chaos.ini["SpecialPower"], chaos.ini["CommandButton"]
+    for old, (new, names) in GIFTS.items():
+        if lend_lease.power_type(chaos, old) not in bar:
+            raise TaoMismatch(f"{old} no longer shares a type with a power on Tao's side bar: the move is not needed")
+        if sp.get(new.lower(), {}).get("name") != new or lend_lease.power_type(chaos, new) in bar:
+            raise TaoMismatch(f"{old} -> {new}: Kwai's power must be a Chaos power whose type no Tao side-bar power has")
+        science = cameo_names._first(sp, old, "RequiredScience")
+        if names.get(science) != cameo_names._first(sp, new, "RequiredScience"):
+            raise TaoMismatch(f"{old} -> {new}: the names must move its science {science} to {new}'s")
+        buttons = {k: v for k, v in names.items() if k != science}
+        if not buttons or any(cameo_names._first(cb, k, "SpecialPower") != old
+                              or cameo_names._first(cb, v, "SpecialPower") != new for k, v in buttons.items()):
+            raise TaoMismatch(f"{old} -> {new}: the other names must be buttons of the two powers: {buttons}")
+        for name in names.values():
+            if canonical(chaos, name) != name:
+                raise TaoMismatch(f"{name} is not in the installed Chaos (found {canonical(chaos, name)!r})")
+
+
 def check_chaos(chaos):
     """Raise TaoMismatch unless the installed Chaos still looks the way this build was written for: the names exist,
-    the plain Command Center holds the three powers at the three tags, and those are Tao's only side-bar clashes."""
+    the plain Command Center holds the three powers at the three tags, those are Tao's only side-bar clashes, and the
+    GIFTS moves are right."""
     check_names(chaos)
+    check_gifts(chaos)
     mods = lend_lease.power_modules(chaos, CC)
     for tag, power in CC_TAGS.items():
         held = [p for t, p in mods if (t or "").lower() == tag.lower()]
@@ -260,6 +319,73 @@ def check_chaos(chaos):
         raise TaoMismatch(f"side-bar clashes left after the fix: {left}")
 
 
+def _ini_lines(text, key):
+    """[(object, words after "key")] of a map.ini's Object blocks (comments cut off); key is matched in any case."""
+    out = []
+    for name, lines in lend_lease._object_blocks(text):
+        for line in lines:
+            k, eq, value = line.partition("=")
+            words = (value if eq else line).split()
+            if eq and k.strip().lower() == key.lower():
+                out.append((name, words))
+            elif not eq and words and words[0].lower() == key.lower():
+                out.append((name, words[1:]))
+    return out
+
+
+def _capturable(chaos, obj, ini_kinds):
+    """Whether obj has KindOf CAPTURABLE after a map.ini's KindOf lines for it (a "+X"/"-X" line changes Chaos's
+    flags, any other line replaces them)."""
+    words = set((cameo_names._first(chaos.ini["Object"], obj, "KindOf") or "").upper().split())
+    for name, line in ini_kinds:
+        if name.lower() != obj.lower():
+            continue
+        if line and line[0][0] not in "+-":
+            words = set()
+        for w in line:
+            (words.discard if w.startswith("-") else words.add)(w.lstrip("+-").upper())
+    return "CAPTURABLE" in words
+
+
+def may_own(chaos, buf, ini, side):
+    """Templates of what a side can come to own on a map besides its own builds: objects placed on its teams, objects
+    and team units a script hands to it (HAND_OVERS), and placed objects it can capture (KindOf CAPTURABLE, with the
+    map.ini's changes)."""
+    given = {"team": set(), "name": set()}
+    for s in mapfile.iter_scripts(buf):
+        for a in s.actions + s.else_actions:
+            if a.name in HAND_OVERS and len(a.params) > 1 and a.params[1].str_value == side:
+                given[HAND_OVERS[a.name]].add(a.params[0].str_value)
+    owners, kinds = mapfile.team_owners(buf), _ini_lines(ini, "KindOf")
+    placed = mapfile.placed(buf)
+    out = {o.template for o in placed
+           if owners.get(o.team, o.team) == side or o.team in given["team"] or o.name in given["name"]}
+    out |= {t for t in {o.template for o in placed} - out if _capturable(chaos, t, kinds)}
+    teams = mapfile.teams(buf)
+    for team in given["team"]:
+        out |= {v.strip() for k, v in teams.get(team, {}).items() if k in mapswap.TEAM_UNITS and v.strip()}
+    return out
+
+
+def new_clashes(chaos, before, before_ini, after, after_ini):
+    """[(Tao's side-bar power, object, the other power it would fire)] for each side-bar clash the copy gives the player
+    that udr's map did not give Kwai (the same object with a power of the same type), over everything the player can
+    come to own (may_own) and its own Command Center."""
+    player = player_side(before)
+
+    def clashes(buf, ini, cc, side_bar):
+        removed = {}
+        for name, words in _ini_lines(ini, "RemoveModule"):
+            removed.setdefault(name, set()).update(words[:1])
+        return lend_lease.side_bar_clashes(chaos, may_own(chaos, buf, ini, player) | {cc}, removed,
+                                           lend_lease.map_ini_powers(ini), side_bar)
+
+    had = {(obj.lower(), lend_lease.power_type(chaos, other))
+           for _p, obj, other in clashes(before, before_ini, lend_lease.TANK_CC, lend_lease.SIDE_BAR)}
+    return [c for c in clashes(after, after_ini, TAO_CC, SIDE_BAR)
+            if (c[1].lower(), lend_lease.power_type(chaos, c[2])) not in had]
+
+
 def build(maps, src_name, out_name, chaos):
     """Write Maps\\<out_name>\\ from Maps\\<src_name>\\ and return its path."""
     src = os.path.join(maps, src_name)
@@ -269,12 +395,18 @@ def build(maps, src_name, out_name, chaos):
     if src_name in DRAIN:
         buf, drained = no_drain.stop_drain(buf)
         lines.append(f"opinion drain off: {len(drained)} scripts")
-    new, changes = play_as_tao(chaos, buf)
-    ini = fix_map_ini(mapcopy.read_map_ini(src))
+    src_ini = mapcopy.read_map_ini(src)
+    gifts = map_gifts(src_ini)
+    new, changes = play_as_tao(chaos, buf, gifts)
+    ini = fix_map_ini(src_ini)
+    clashes = new_clashes(chaos, buf, src_ini, new, ini)
+    if clashes:
+        raise TaoMismatch(f"{src_name}: the copy gives the player side-bar clashes Kwai did not have: {clashes}")
     dst = mapcopy.write_copy(maps, src_name, out_name, new, ini)   # uncompressed CkMp; the game reads both kinds
     counts = collections.Counter(kind for kind, _old, _new in changes)
     lines.append(", ".join(f"{counts[k]} {k}" for k in KIND_ORDER if counts[k]) + " strings swapped")
     lines.append(f"map.ini: {CC} without {', '.join(CC_TAGS)}")
+    lines += [f"map.ini: {g} moved to {GIFTS[g][0]}" for g in gifts]
     for line in lines:
         print(" -", line)
     print("wrote", dst)

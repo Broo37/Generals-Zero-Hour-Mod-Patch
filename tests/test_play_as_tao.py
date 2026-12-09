@@ -24,7 +24,8 @@ EXPECTED_CHANGES = {
     "China06 Chaos Tank": {"faction": 1, "object": 14, "param": 2, "science": 7, "unlock": 16},
     "China07 Chaos Tank": {"faction": 1, "object": 29, "param": 2},
     "China08 Chaos Tank": {"faction": 1, "object": 12, "param": 6, "science": 5, "unlock": 10},
-    "China09 Chaos Tank": {"faction": 1, "object": 102, "team_unit": 3, "param": 5, "science": 3, "unlock": 8},
+    "China09 Chaos Tank": {"faction": 1, "object": 102, "team_unit": 3, "param": 5, "science": 3, "unlock": 8,
+                           "gift": 6},
     "China10 Chaos Tank": {"faction": 1, "object": 24, "param": 6, "science": 5, "unlock": 6},
     "China11 Chaos Tank": {"faction": 1, "object": 32, "team_unit": 4, "param": 6, "unlock": 4},
     "China12 Chaos Tank": {"faction": 1, "object": 41},
@@ -40,6 +41,10 @@ def load(name):
         return mapfile.decompress_map(f.read())
 
 
+def ini_of(name):
+    return mapcopy.read_map_ini(os.path.join(tao.MAPS_DIR, name))
+
+
 HAVE_MAPS = HAVE_CHAOS_INI and os.path.exists(map_path("China01 Chaos Tank"))
 SKIP = "Chaos or udr's China Chaos Tank maps not installed"
 _CHAOS = []
@@ -53,26 +58,7 @@ def chaos():
 
 def team_dicts(buf):
     """{team name: its dict's string entries}."""
-    m = mapfile.MapFile(buf)
-    for name, ver, ds, _de in m.chunks(m.body, len(buf)):
-        if name != "SidesList":
-            continue
-        r = mapfile.Reader(buf, ds)
-        for _ in range(r.i32()):
-            m.read_dict(r)
-            for _ in range(r.i32()):
-                r.astr()
-                r.astr()
-                r.p += 16 + 1 + 4
-                if ver >= 3:
-                    r.astr()
-                    r.p += 4 + 3
-        out = {}
-        for _ in range(r.i32() if ver >= 2 else 0):
-            d = m.read_dict(r)
-            out[d.get("teamName", "")] = d
-        return out
-    return {}
+    return mapfile.teams(buf)
 
 
 def screen(faction):
@@ -215,7 +201,7 @@ class SwapTest(unittest.TestCase):
         cls.maps = {}
         for src in tao.SOURCES:
             before = load(src)
-            after, changes = tao.play_as_tao(cls.ch, before)
+            after, changes = tao.play_as_tao(cls.ch, before, tao.map_gifts(ini_of(src)))
             cls.maps[src] = (before, after, changes)
 
     def each(self):
@@ -276,7 +262,7 @@ class SwapTest(unittest.TestCase):
                 old, new = mapswap.string_refs(before), mapswap.string_refs(after)
                 self.assertEqual([r.kind for r in new], [r.kind for r in old])
                 differ = sorted((a.kind, a.value, b.value) for a, b in zip(old, new) if a.value != b.value)
-                as_ref = {"science": "param", "unlock": "param"}
+                as_ref = {"science": "param", "unlock": "param", "gift": "param"}
                 self.assertEqual(differ, sorted((as_ref.get(k, k), o, n) for k, o, n in changes))
 
     def test_other_sides_sciences_untouched(self):  # Review Focus 3
@@ -335,6 +321,34 @@ class SwapTest(unittest.TestCase):
                 self.assertIn("SCIENCE_ClusterMines", [a[2][1] for _b, a in lines])
                 self.assertEqual([a for _b, a in lines], [b for b, _a in lines])
 
+    def test_spy_posts_keep_their_own_carpet_bomb(self):
+        # China09's map.ini gives udr's spy posts the plain China carpet bomb, whose type Tao's side-bar Carpet Bomb
+        # shares (a dead side-bar button once the player owns one). The copy moves the gift to Kwai's carpet bomb,
+        # a type no button on Tao's side bar has: granted and hidden as udr wrote it, Tao's own Carpet Bomb apart
+        before, after, _changes = self.maps["China09 Chaos Tank"]
+        player = tao.player_side(before)
+        gift = sorted((a, strs) for _s, a, strs, _i in calls(after)
+                      if a in ("PLAYER_SCIENCE_AVAILABILITY", "PLAYER_GRANT_SCIENCE", "COMMANDBAR_ADD_BUTTON_OBJECTTYPE_SLOT")
+                      and any("ChinaCarpetBomb" in s for s in strs))
+        self.assertEqual(gift, sorted(
+            [("PLAYER_SCIENCE_AVAILABILITY", [player, "SCIENCE_ChinaCarpetBomb", "Hidden"])] * 2
+            + [("PLAYER_GRANT_SCIENCE", [player, "SCIENCE_ChinaCarpetBomb"])] * 2
+            + [("COMMANDBAR_ADD_BUTTON_OBJECTTYPE_SLOT", ["Command_ChinaCarpetBomb", "ChineeseSpyPost", ""])] * 2))
+        early = [r.value for r in mapswap.string_refs(after) if re.match(r"(?i)early_\w*carpetbomb", r.value.strip())]
+        self.assertEqual(early, [])
+        acquired = [strs for _s, a, strs, _i in calls(after) if a == "PLAYER_ACQUIRED_SCIENCE" and "CarpetBomb" in strs[1]]
+        self.assertEqual(acquired, [[player, "Nuke_SCIENCE_ChinaCarpetBomb"]])   # udr's "has a carpet bomb" flag
+
+    def test_gift_names_change_only_where_a_map_ini_gives_the_gift(self):
+        for src in tao.SOURCES:
+            if src == "China09 Chaos Tank":
+                continue
+            with self.subTest(map=src):
+                before, after, _changes = self.maps[src]
+                pick = lambda buf: [c for c in calls(buf) if any(s.lower().startswith("early_") for s in c[2])]
+                self.assertEqual(pick(after), pick(before))
+        self.assertTrue([c for c in calls(self.maps["China02 Chaos Tank"][1]) if "Early_SCIENCE_ChinaCarpetBomb" in c[2]])
+
     def test_handed_over_units_are_tao(self):
         on_team = lambda buf, team: sorted({p.template for p in mapfile.placed(buf) if p.team == team})
         self.assertEqual(on_team(self.maps["China01 Chaos Tank"][1], "ExtraTanks2"),
@@ -364,6 +378,12 @@ class SwapTest(unittest.TestCase):
 
 BLOCK_LINES = ["Object ChinaCommandCenter", "  RemoveModule ModuleTag_17", "  RemoveModule ModuleTag_22",
                "  RemoveModule ModuleTag_28", "End"]
+# China09's map.ini, cut down to the spy post's power
+SPY_POST = ("Object ChineeseSpyPost\r\n  KindOf = +CAPTURABLE \r\n AddModule\r\n"
+            "  Behavior           = OCLSpecialPower ModuleTag_Bombers\r\n"
+            "    SpecialPowerTemplate = Early_SuperweaponChinaCarpetBomb\r\n"
+            "    OCL                  = SUPERWEAPON_ChinaCarpetBomb\r\n  End \r\n End\r\nEND\r\n")
+MOVED = "    SpecialPowerTemplate = SuperweaponChinaCarpetBomb ; Play as Tao: was Early_SuperweaponChinaCarpetBomb\r\n"
 
 
 class FixMapIniTest(unittest.TestCase):
@@ -402,6 +422,25 @@ class FixMapIniTest(unittest.TestCase):
             tao.fix_map_ini("Object Tank_ChinaWarFactory\nEnd\n")
         tao.fix_map_ini("; Tank_ChinaWarFactory\n")
 
+    def test_map_gifts(self):
+        self.assertEqual(tao.map_gifts(SPY_POST), ["Early_SuperweaponChinaCarpetBomb"])
+        self.assertEqual(tao.map_gifts(SPY_POST.replace("Early_Superweapon", "EARLY_SUPERWEAPON")),
+                         ["Early_SuperweaponChinaCarpetBomb"])
+        self.assertEqual(tao.map_gifts(SPY_POST.replace("    SpecialPowerTemplate", "  ; SpecialPowerTemplate")), [])
+        self.assertEqual(tao.map_gifts("Object ChinaAirfield\n  SpecialPowerTemplate = SuperweaponCarpetBomb\nEnd\n"),
+                         [])   # China05's airfield: the US carpet bomb, a type not on Tao's side bar
+        self.assertEqual(tao.map_gifts(None), [])
+
+    def test_moves_a_gift_to_kwais_power(self):
+        out = tao.fix_map_ini(SPY_POST)
+        want = SPY_POST.replace("    SpecialPowerTemplate = Early_SuperweaponChinaCarpetBomb\r\n", MOVED)
+        self.assertNotEqual(want, SPY_POST)
+        self.assertTrue(out.startswith(want + "\r\n"))
+        self.assertTrue(out.endswith("\r\n".join(BLOCK_LINES) + "\r\n"))
+        self.assertEqual(tao.map_gifts(out), [])
+        lf = tao.fix_map_ini(SPY_POST.replace("\r\n", "\n"))
+        self.assertTrue(lf.startswith(want.replace("\r\n", "\n")))
+
 
 @unittest.skipUnless(HAVE_MAPS, SKIP)
 class ChaosTest(unittest.TestCase):
@@ -430,18 +469,88 @@ class ChaosTest(unittest.TestCase):
         with self.assertRaises(tao.TaoMismatch):
             tao.check_chaos(fake)
 
+    def test_a_gift_moved_onto_tao_side_bar_type_stops_the_build(self):
+        old = "Early_SuperweaponChinaCarpetBomb"
+        names = tao.GIFTS[old][1]
+        with mock.patch.dict(tao.GIFTS, {old: ("Nuke_SuperweaponChinaCarpetBomb", names)}):
+            with self.assertRaisesRegex(tao.TaoMismatch, "Nuke_SuperweaponChinaCarpetBomb"):
+                tao.check_chaos(chaos())
+
+    def test_gift_names_must_belong_to_the_two_powers(self):
+        old, (new, names) = "Early_SuperweaponChinaCarpetBomb", tao.GIFTS["Early_SuperweaponChinaCarpetBomb"]
+        for wrong in ({**names, "Early_SCIENCE_ChinaCarpetBomb": "SCIENCE_ArtilleryTraining"},
+                      {**names, "Early_Command_ChinaCarpetBomb": "Command_ChinaArtilleryBarrage"},
+                      {"Early_SCIENCE_ChinaCarpetBomb": "SCIENCE_ChinaCarpetBomb"}):
+            with self.subTest(wrong=wrong), mock.patch.dict(tao.GIFTS, {old: (new, wrong)}):
+                with self.assertRaises(tao.TaoMismatch):
+                    tao.check_chaos(chaos())
+
+
+@unittest.skipUnless(HAVE_MAPS, SKIP)
+class MayOwnTest(unittest.TestCase):
+    """What the player can come to own on a map besides its own builds: the side-bar check looks at all of it."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ch = chaos()
+        cls.buf = load("China09 Chaos Tank")
+        cls.player = tao.player_side(cls.buf)
+        cls.ini = ini_of("China09 Chaos Tank")
+        owners = mapfile.team_owners(cls.buf)
+        cls.start = {o.template for o in mapfile.placed(cls.buf) if owners.get(o.team, o.team) == cls.player}
+
+    def test_what_the_player_starts_with(self):
+        self.assertLessEqual(self.start, tao.may_own(self.ch, self.buf, None, self.player))
+        self.assertIn(tao.CC, self.start)
+
+    def test_buildings_a_script_hands_over(self):   # udr's spy posts: TEAM_TRANSFER_TO_PLAYER
+        self.assertNotIn("ChineeseSpyPost", self.start)
+        self.assertIn("ChineeseSpyPost", tao.may_own(self.ch, self.buf, None, self.player))
+        self.assertNotIn("ChineeseSpyPost", tao.may_own(self.ch, self.buf, None, "PlyrNobody"))
+
+    def test_units_of_teams_a_script_hands_over(self):   # the spy posts' defenders
+        units = {"ChinaInfantryTankHunter", "ChinaInfantryRedguard"}
+        self.assertFalse(units & self.start)
+        self.assertLessEqual(units, tao.may_own(self.ch, self.buf, None, self.player))
+        self.assertFalse(units & tao.may_own(self.ch, self.buf, None, "PlyrNobody"))
+
+    def test_map_ini_can_make_a_building_capturable(self):   # China09's map.ini: NuclearBunker +CAPTURABLE
+        self.assertNotIn("NuclearBunker", tao.may_own(self.ch, self.buf, None, "PlyrNobody"))
+        self.assertIn("NuclearBunker", tao.may_own(self.ch, self.buf, self.ini, "PlyrNobody"))
+        self.assertNotIn("NuclearBunker", tao.may_own(self.ch, self.buf, self.ini.replace("+CAPTURABLE", "-CAPTURABLE"),
+                                                      "PlyrNobody"))
+
+    def test_named_buildings_a_script_hands_over(self):   # China06 hands its stadium to TargetableCivilian
+        buf = load("China06 Chaos Tank")
+        self.assertIn("SoccerStadiumSideBleachers", tao.may_own(self.ch, buf, None, "TargetableCivilian"))
+        self.assertNotIn("SoccerStadiumSideBleachers", tao.may_own(self.ch, buf, None, "PlyrNobody"))
+
 
 @unittest.skipUnless(HAVE_MAPS, SKIP)
 class SideBarTest(unittest.TestCase):
     """Every power on Tao's side bar fires from a building that has it, on every copy."""
 
+    def copy_of(self, src):
+        """(udr's map, his map.ini, the copy's map, its map.ini), made the way build() makes them."""
+        before, ini0 = load(src), ini_of(src)
+        return before, ini0, tao.play_as_tao(chaos(), before, tao.map_gifts(ini0))[0], tao.fix_map_ini(ini0)
+
+    def test_no_clash_kwai_did_not_have(self):
+        # over everything the player can come to own: its start, what scripts hand it, what it can capture
+        for src in tao.SOURCES:
+            with self.subTest(map=src):
+                self.assertEqual(tao.new_clashes(chaos(), *self.copy_of(src)), [])
+
+    def test_new_clashes_sees_the_spy_posts(self):   # what China09 gave Tao before the gift was moved
+        with mock.patch.dict(tao.GIFTS, clear=True):
+            got = tao.new_clashes(chaos(), *self.copy_of("China09 Chaos Tank"))
+        self.assertEqual(got, [("Nuke_SuperweaponChinaCarpetBomb", "ChineeseSpyPost", "Early_SuperweaponChinaCarpetBomb")])
+
     def test_no_clash_left_on_any_copy(self):
         ch = chaos()
         for src in tao.SOURCES:
             with self.subTest(map=src):
-                before = load(src)
-                after, _changes = tao.play_as_tao(ch, before)
-                ini = tao.fix_map_ini(mapcopy.read_map_ini(os.path.join(tao.MAPS_DIR, src)))
+                before, _ini0, after, ini = self.copy_of(src)
                 player = tao.player_side(before)
                 owners = mapfile.team_owners(after)
                 mine = {o.template for o in mapfile.placed(after) if owners.get(o.team, o.team) == player} | {tao.TAO_CC}
@@ -452,13 +561,13 @@ class SideBarTest(unittest.TestCase):
                                                              side_bar=tao.SIDE_BAR), [])
 
 
-BUILT = ["China01 Chaos Tank", "China10 Chaos Tank", "China11 Chaos Tank", "China12 Chaos Tank"]
+BUILT = ["China01 Chaos Tank", "China09 Chaos Tank", "China10 Chaos Tank", "China11 Chaos Tank", "China12 Chaos Tank"]
 
 
 @unittest.skipUnless(HAVE_MAPS and all(os.path.exists(map_path(s)) for s in BUILT), SKIP)
 class BuildTest(unittest.TestCase):
-    """Builds four copies into a scratch Maps folder holding copies of the real source folders: China11 has no
-    map.ini, China12 has "Map.ini" and udr's stray "China12 Chaos Tanka.map"."""
+    """Builds five copies into a scratch Maps folder holding copies of the real source folders: China09 has the spy
+    posts' gift, China11 has no map.ini, China12 has "Map.ini" and udr's stray "China12 Chaos Tanka.map"."""
 
     @classmethod
     def setUpClass(cls):
@@ -497,7 +606,8 @@ class BuildTest(unittest.TestCase):
                 if src in tao.DRAIN:
                     source = no_drain.stop_drain(source)[0]
                 got = mapfile.decompress_map(self.read(self.dst[src], src + tao.SUFFIX + ".map"))
-                self.assertEqual(got, tao.play_as_tao(self.ch, source)[0])
+                gifts = tao.map_gifts(mapcopy.read_map_ini(os.path.join(self.maps, src)))
+                self.assertEqual(got, tao.play_as_tao(self.ch, source, gifts)[0])
                 with self.assertRaises(tao.TaoMismatch):
                     tao.player_side(got)
 
@@ -512,6 +622,14 @@ class BuildTest(unittest.TestCase):
                 text = mapcopy.read_map_ini(os.path.join(self.maps, src))
                 self.assertEqual(self.read(self.dst[src], "map.ini").decode("latin-1"), tao.fix_map_ini(text))
         self.assertIsNone(mapcopy.read_map_ini(os.path.join(self.maps, "China11 Chaos Tank")))
+        spy = self.read(self.dst["China09 Chaos Tank"], "map.ini").decode("latin-1")
+        self.assertIn("SpecialPowerTemplate = SuperweaponChinaCarpetBomb ; Play as Tao: was Early_", spy)
+
+    def test_a_new_side_bar_clash_stops_the_build_before_it_writes(self):
+        src = "China09 Chaos Tank"
+        with mock.patch.dict(tao.GIFTS, clear=True), self.assertRaisesRegex(tao.TaoMismatch, "ChineeseSpyPost"):
+            tao.build(self.maps, src, src + " - Clash", self.ch)
+        self.assertFalse(os.path.exists(os.path.join(self.maps, src + " - Clash")))
 
     def test_rebuilding_gives_the_same_files(self):  # Review Focus 5
         src = "China01 Chaos Tank"

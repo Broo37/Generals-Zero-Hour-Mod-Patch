@@ -92,6 +92,15 @@ The copy's `map.ini` gets a block at the end that removes these three modules fr
 same proven fix as the Lend Lease copies. Tao can't buy the plain versions of these powers, so nobody loses one.
 `ModuleTag_18` (Cluster Mines) stays: Tao's side bar uses that same power.
 
+**Changed after the final review (2026-12-09).** The reviewer found a fourth clash that only shows once the player
+owns a building handed over mid-mission. China09's `map.ini` gives udr's spy posts `Early_SuperweaponChinaCarpetBomb`
+(the same type as Tao's side-bar Carpet Bomb), and his scripts hand the posts to the player. The executor's ruling,
+in line with the user's "do what it did for Kwai" pick above: in the China09 copy the gift moves to Kwai's
+`SuperweaponChinaCarpetBomb` (a type not on Tao's side bar), with its science and button. udr's gameplay stays the
+same, and Tao's own Carpet Bomb stays separate. The build now checks the side bar against everything the player can
+come to own (its start, script hand-overs, capturable buildings) and stops on any clash Kwai did not have. Details:
+`docs/play-as-tao.md`, "China09's spy posts".
+
 ## Non-goals
 
 - Rebalancing. A mission may be easier or harder as Tao; the user reports back after playing.
