@@ -37,6 +37,7 @@ brackets). After it, all 1,563 GenLauncher map files are in Vanguard's Maps, byt
 | `GameEngine::init` reads `Data\INI\GameData.ini` **before** it mounts a mod (stock `-mod` does the same), so the community patch's values were used: sell refund 50% (Chaos 0%), Hard AI firing 20% faster, your units at 80% health on Hard and 150% on Easy, different veterancy and frenzy bonuses, the stock menu map | `Data\INI\Weather\ChaosGameData.ini` in the same archive sets Chaos's lines again for every field that differs (Weather loads after the mod). Camera fields are left to Vanguard's own `SagePatch.ini` (the launcher's camera setting, max height 310 now), so Chaos Zoom Out's 450 doesn't apply here |
 | Vanguard reads INI numbers with `std::from_chars` / fast_float (`INIScanNumber.h`) and stops loading on a whole number beyond 64 bits; retail's `sscanf("%u")` wrapped it modulo 2^32. With the unit subfolders loading, Chaos's HellStorm (`RecenterTime = ` 32 nines) crashed the third build at start: "Error parsing INI file '.../defences/hellstorm.ini'" | the fixes archive carries an edited copy with retail's value, `4294967295` ("never recenter"). The builder checks every INI file the mod serves (map.ini files too) and stops on any other number Vanguard can't read, so a new case gets a decision, not a guess. 1 found in Chaos + add-ons |
 | Vanguard plays only the EA logo movie at start (`Intro.cpp`; the second, "sizzle" movie needs the environment variable `GX_INTRO=1`). Chaos plays its intro, `Shw_Intro.bik`, as the sizzle movie and sets the EA logo to `none`, so on Vanguard you saw only the still loading picture | the fixes archive carries an edited `Data\INI\Video.ini`: `EALogoMovie` (and `...640`) play `Shw_Intro`, and the sizzle slots are `none`, so the intro plays once even with `GX_INTRO=1`. Skip it with Esc or a click, as before |
+| Vanguard draws the build tooltip's name, cost and description in `UnicodeFontName` from `Data\English\Language.ini` at 12 points, whatever font the tooltip box names (`ControlBar::overrideTooltipGadgetFont`, GeneralsX issue 153). Chaos sets that to Comic Sans MS, so the Tactical look's CCN Tip Mono never loaded and its icons showed as `¦ ¨ ¬ ¯ ´ ¶ ¸` (seen 2026-12-09) | when the tooltip box's three text boxes name their own font (no header template: the Tactical tip font add-on), the fixes archive carries Chaos's `Language.ini` with `UnicodeFontName` set to that font. With Ctrl Bar Pro's or Chaos's own box (LabelSmall, Comic Sans MS) nothing changes. The text is 12 points instead of the add-on's 14. Vanguard tries this name as a spare font only after Arial Unicode MS and Arial (`W3DGameFont.cpp LoadUnicodeFallbackFont`), so other text keeps its fonts |
 | Launcher: a mod folder with `.big` files **and** loose files is listed as "cannot start: it holds loose files but no game" (`.txt` is fine) | Chaos's 10 own loose movies (intro, Generals Challenge background, 8 general portraits) go into `V021_ChaosLooseFiles.big`, numbered last so it wins as loose files do in GenLauncher. Its other 41 loose movies are left out: the game folder already holds the same files, and Vanguard reads them from there. Vanguard opens movies through its file system (`FFmpegVideoPlayer::open`), so an archive works |
 | Launcher, at PLAY: refuses while a loose file in the game folder would cover a mod archive's file ("Move them out of ...") | the builder prints any such file and exits 1. On this PC: `Data\Scripts\MultiplayerScripts.scb`, `Scripts.ini`, `SkirmishScripts.scb` (EA's AI scripts; `Scripts.ini` is the community patch's), which would replace Chaos's AI. Moved 2026-12-09 to `<game folder>\Data_Scripts_backup_2026-12-09\` (admin). GenLauncher hides these 3 itself on every mod start (renames them `.GLR`), so Chaos and Contra in GenLauncher don't change; plain Zero Hour in GenLauncher now uses the copies inside the game's archives. To undo, move them back |
 
@@ -77,7 +78,9 @@ brackets). After it, all 1,563 GenLauncher map files are in Vanguard's Maps, byt
 6. A 30 s strike warning clock: time it against a watch (60 ticks a second).
 7. Skirmish map list: the 12 `China0N Chaos Tank - Tao` maps and United Factions Missions 7 and 8 show (copied
    2026-12-09).
-8. Report back: what looked wrong, and the FPS. If it fails, the reason is in
+8. Tactical look (fifth build): hover a build button. The tooltip draws CCN Tip Mono with icons (arrows,
+   heart, boot, clock, crosshair), not Comic Sans with `¦ ¨ ¬`. A bit smaller than in GenLauncher (12 points).
+9. Report back: what looked wrong, and the FPS. If it fails, the reason is in
    `Documents\GeneralsX\GeneralsZH\generals-stderr.log` (and `ReleaseCrashInfo.txt` after a crash).
 
 ## Load check without a window
@@ -112,3 +115,8 @@ HellStorm's number (13:34). The fourth build edits that number and moves the int
 In game, fourth build (2026-12-09): the intro video plays (check 2). `GLA01 Chaos Stealth ver2` (udr's GLA
 Stealth mission, started from Skirmish) played about a minute with Chaos's units fighting, 165 FPS, 60 ticks a
 second; the log has no error line and the game closed cleanly. Checks 3 to 8 are still open.
+
+Fifth build (2026-12-10): 23 archives (Heavy Weapons Plant is now on too, so the loose files and fixes are
+`V022_ChaosLooseFiles.big` and `V023_VanguardFixes.big`). The fixes archive (2,195 files) adds Chaos's
+`Language.ini` with `UnicodeFontName = "CCN Tip Mono"`, for the Tactical tooltip icons. The load check reaches
+the main menu in 7 s with no crash report. Check 8 is open.
