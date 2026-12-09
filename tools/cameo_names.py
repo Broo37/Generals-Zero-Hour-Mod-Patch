@@ -489,7 +489,9 @@ _HEADER = re.compile(r"^([A-Za-z]\w*)\s+(\S+)(?:\s+(\S+))?\s*$")
 # FundamentalistDummy1", " Object GoreExplosionBloodBits", " Weapon NapalmPuddleFireField"); no line inside a block of
 # Zero Hour or Chaos starts with one of these words then a name without "=". Other kinds stay column-0 only: indented
 # two-word lines such as "  Structure X" are fields inside blocks, and Chaos's three indented CommandButtons stay out
-# because patch_buttons (column 0) could not give them pictures (the add-ons are unchanged by this, 2026-12-09)
+# because patch_buttons (column 0) could not give them pictures. Effect on the add-ons (checked 2026-12-09 by building
+# them before and after): only the Dragon Tank's napalm button gains its Cameo Names tooltip "Range 50"
+# (DragonTankNapalmPuddleWeapon, an indented Weapon block the reader used to miss); Contra and Tooltip Marks unchanged
 _INDENTED_KINDS = frozenset({"Object", "ObjectReskin", "ChildObject", "Weapon"})
 
 

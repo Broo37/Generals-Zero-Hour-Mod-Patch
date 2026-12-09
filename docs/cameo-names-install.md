@@ -404,6 +404,7 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 40 | Select Colonel Burton or Jarmen Kell (yours or an enemy's): the big picture bottom right shows the same tiles | Tell Claude |
 | 41 | Tooltip top lines: Battle Bus ends with `· Seats 10`, China Bunker `· Garrison 5`, Air Force General's Colonel Burton `· Max 1`, Tunnel Network `· Seats 10 shared`, Helix `· Seats 5`, Internet Center `· Seats 8 · Max 1`, Summon the Balrog `· Max 1`; Barracks, Overlord and Comanche no `Seats`, Particle Cannon no `Max`; nothing wraps | Note the button and the line |
 | 42 | Tactical on, after installing the new `CCNTipMono.otf`: people icon before `Seats`, fort before `Garrison`, lock before `Max`; no `¢ ¥ §` letters | Letters: the new font is not installed (close the game, install it again) |
+| 43 | After the first rebuild from 2026-12-09 (Unit Wiki branch): the Dragon Tank's napalm spray button (`Command_ChinaDragonTankUnignitedNapalmSpray`) tooltip ends with `Range 50`. The shared INI reader now also reads Chaos's indented `Weapon` blocks, as the game does, and that is the only change in the built add-ons | Note the tooltip |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
