@@ -144,18 +144,18 @@ def power_modules(chaos, obj, removed=None, extra=None, depth=0):
     return [(t, p) for t, p in out if (t or "").lower() not in gone]
 
 
-def side_bar_powers(chaos):
-    """The powers on the Tank General's side bar, in button order."""
-    cs = chaos.ini["CommandSet"][SIDE_BAR.lower()]
+def side_bar_powers(chaos, side_bar=SIDE_BAR):
+    """The powers on a general's side bar (the Tank General's by default), in button order."""
+    cs = chaos.ini["CommandSet"][side_bar.lower()]
     buttons = [v.split()[0] for _k, v in cameo_names._fields(cs["lines"]) if v]
     return [p for p in (cameo_names._first(chaos.ini["CommandButton"], b, "SpecialPower") for b in buttons) if p]
 
 
-def side_bar_clashes(chaos, objects, removed=None, extra=None):
+def side_bar_clashes(chaos, objects, removed=None, extra=None, side_bar=SIDE_BAR):
     """[(side-bar power, object, the other power it would fire)] for each object the side bar could pick for a power
     (it owns a power of that type) whose first power of that type is a different one."""
     out = []
-    for p in side_bar_powers(chaos):
+    for p in side_bar_powers(chaos, side_bar):
         t = power_type(chaos, p)
         for obj in sorted(objects):
             first = next((q for _tag, q in power_modules(chaos, obj, removed, extra) if power_type(chaos, q) == t), None)
