@@ -89,6 +89,10 @@
   .is { background: var(--line); border-color: var(--line); font-weight: 600; }
   .from, .need { border-color: rgba(185, 173, 134, .45); }
   .need { padding: 2px 10px; }
+  .mini { flex: none; width: 25px; height: 20px; background: #000; object-fit: cover; border-radius: 2px; }
+  .pill.has-pic { padding-left: 3px; }
+  .pill .mini { border-radius: 10px 2px 2px 10px; }
+  .chip.has-pic { align-items: center; padding-left: 3px; }
   .joint { color: var(--khaki); font-size: 13px; }
   .pill-more { color: var(--khaki); }
   .pill-more .num { font-size: 16px; }
@@ -315,6 +319,23 @@
     img.decoding = "async";
     if (D.pics && D.pics[i]) { img.src = D.pics[i]; }
     return img;
+  }
+  function withPic(node, i) {                   // a name's small game picture first (its build, upgrade or ability
+    if (i === null || i === undefined || !D.pics || !D.pics[i]) { return node; }   // button); none when it has none
+    node.insertBefore(picture(i, "mini"), node.firstChild);
+    node.classList.add("has-pic");
+    return node;
+  }
+  var byName = {};                              // a building's or unit's name -> its cards
+  D.cards.forEach(function (c, i) { (byName[c.name] = byName[c.name] || []).push(i); });
+  function picOfName(name, gens) {              // the picture of the card of that name fielded by gens[0], else
+    var list = byName[name] || [];              // gens[1]...: the same name may have another picture per general
+    for (var k = 0; k < gens.length; k++) {
+      for (var j = 0; j < list.length; j++) {
+        if (D.cards[list[j]].by.some(function (b) { return b[0] === gens[k]; })) { return D.cards[list[j]].pic; }
+      }
+    }
+    return list.length ? D.cards[list[0]].pic : null;
   }
   function num(text, cls) { return el("span", "num" + (cls ? " " + cls : ""), text); }
   function withE(node, emoji) {                 // the emoji goes first, hidden from screen readers (the words say it)
@@ -602,11 +623,12 @@
     }
     var at = unique([].concat.apply([], c.by.map(function (b) { return b[1]; })));
     var shown = at.length > 3 ? at.slice(0, 2) : at;   // "+1" would take the room of the one it hides
+    var mine = [g].concat(gensOf(c));             // a name's picture: the picked general's building first
     shown.forEach(function (b) {
-      var from = el("span", "pill from");
-      from.appendChild(icon("from"));
+      var from = el("span", "pill from"), fp = picOfName(b, mine);
+      if (fp === null) { from.appendChild(icon("from")); }
       from.appendChild(el("span", null, b));
-      tags.appendChild(from);
+      tags.appendChild(withPic(from, fp));
     });
     if (at.length > shown.length) { tags.appendChild(el("span", "pill-more")).appendChild(num("+" + (at.length - shown.length))); }
     if (tags.childNodes.length) { who.appendChild(tags); }
@@ -628,7 +650,7 @@
           if (k) { needs.appendChild(el("span", "joint", "+")); }
           req.forEach(function (name, j) {
             if (j) { needs.appendChild(el("span", "joint", "or")); }
-            needs.appendChild(el("span", "pill need", name));
+            needs.appendChild(withPic(el("span", "pill need", name), picOfName(name, mine)));
           });
         });
         more.appendChild(needs);
@@ -699,7 +721,7 @@
   }
   function linkPill(target) {                    // a card's index opens it; a name without a card is a plain pill
     if (typeof target !== "number" || !D.cards[target]) { return el("span", "pill need", String(target)); }
-    var b = el("button", "pill need link", D.cards[target].name);
+    var b = withPic(el("button", "pill need link", D.cards[target].name), D.cards[target].pic);
     b.type = "button";
     b.addEventListener("click", function () { open(target); });
     return b;
@@ -821,13 +843,15 @@
     if (p.bd.length) { pillLine(pl, "🛠️", "Builds", p.bd, function (line, x) { line.appendChild(linkPill(x)); }); }
     if (p.up.length) {
       pillLine(pl, "⬆️", "Upgrades", p.up, function (line, x) {
-        var chip = el("span", "chip gen", x[0]);
+        var chip = el("span", "chip gen", x[0]);       // [name, cost, picture]
         if (x[1]) { chip.appendChild(num("$" + x[1], "cost-n")); }
-        line.appendChild(chip);
+        line.appendChild(withPic(chip, x[2]));
       });
     }
     if (p.ab.length) {
-      pillLine(pl, "✨", "Abilities", p.ab, function (line, x) { line.appendChild(el("span", "chip gen", x)); });
+      pillLine(pl, "✨", "Abilities", p.ab, function (line, x) {   // [name, picture]
+        line.appendChild(withPic(el("span", "chip gen", x[0]), x[1]));
+      });
     }
     if (pl.childNodes.length) { pr.appendChild(pl); }
     if (!pc.length && !pl.childNodes.length) { box.removeChild(pr); }

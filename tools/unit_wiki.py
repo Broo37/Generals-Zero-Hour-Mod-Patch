@@ -550,12 +550,14 @@ def _button_name(chaos, d):
 
 
 def buttons(chaos, obj):
-    """{"builds": [object], "upgrades": [[name, cost]], "abilities": [name]} of the buttons in the object's command
+    """{"builds": [object], "upgrades": [[name, cost, image]], "abilities": [[name, image]]} of the buttons in the
+    object's command
     sets (every CommandSet field, its own or its parent's; a build stub without any: the buttons all its variations'
     sets share, the factory picks one at random), each once, in button order: the objects its shown build buttons make (Unit Lookup's rule: a name and a picture), the
     upgrades it researches (PLAYER_UPGRADE / OBJECT_UPGRADE with a name; cost = the Upgrade's BuildCost; one with
     neither cost nor BuildTime is a button trick, Chaos's build-list scroll and taunt buttons, left out) and every
-    other named button but the ones all units have (GENERIC_COMMANDS)."""
+    other named button but the ones all units have (GENERIC_COMMANDS). `image`: the button's ButtonImage (its first
+    word, "" when it has none), for the picture beside its name on the page."""
     out = {"builds": [], "upgrades": [], "abilities": []}
     if (obj or "").lower() not in chaos.ini["Object"]:
         return out
@@ -584,15 +586,16 @@ def _buttons(chaos, sets):
             name = _button_name(chaos, d)
             if not name or command in GENERIC_COMMANDS:
                 continue
+            image = ((d.get("ButtonImage") or "").split() or [""])[0]
             if command in cn.UPGRADES:
                 cost = int(_num(cn._first(chaos.ini["Upgrade"], d.get("Upgrade"), "BuildCost")) or 0)
                 time = _num(cn._first(chaos.ini["Upgrade"], d.get("Upgrade"), "BuildTime")) or 0
                 if not cost and not time:          # a button trick (Chaos's build-list scroll, taunts), no research
                     continue
-                if [name, cost] not in out["upgrades"]:
-                    out["upgrades"].append([name, cost])
-            elif name not in out["abilities"]:
-                out["abilities"].append(name)
+                if all(u[:2] != [name, cost] for u in out["upgrades"]):
+                    out["upgrades"].append([name, cost, image])
+            elif all(a[0] != name for a in out["abilities"]):
+                out["abilities"].append([name, image])
     return out
 
 
@@ -644,11 +647,12 @@ def needs_links(chaos, obj, index):
     return reqs
 
 
-def card_wiki(chaos, obj, index, builders, armor, guard, top_crusher, seen=None):
+def card_wiki(chaos, obj, index, builders, armor, guard, top_crusher, seen=None, pic=None):
     """The wiki part of one card, compact for the page: "r" ranges (s sight, v reveal, a shown to all, d detect, dl
     detect after an upgrade, au auras; zero / missing ones left out), "n" range notes, "w" weapons rows, "a" the
     armor rows' index (`armor`: the index of armor_rows in the page's shared list), "p" production (t build time in
-    seconds, pw power, at built at, nd needs, bd builds, up upgrades, ab abilities; card links are card indexes),
+    seconds, pw power, at built at, nd needs, bd builds, up upgrades [name, cost, picture], ab abilities [name,
+    picture]; card links are card indexes; picture = `pic`(the button's ButtonImage), None without `pic` or a picture),
     "b" body (sp speed, cr crusher level, cb crushable level, cd can be run over, st stealth, se seats).
     `builders`: the objects whose buttons build it (every general); `seen`: the object whose sight and reveal count,
     when not obj (a mob holder's members: ul.shot_at; the holder itself sees and reveals nothing, and is never hit or
@@ -667,9 +671,12 @@ def card_wiki(chaos, obj, index, builders, armor, guard, top_crusher, seen=None)
         if x is not None and x not in at:
             at.append(x)
     own = buttons(chaos, obj)
+    look = pic or (lambda image: None)
     time, power = (_num(cn._first(OB, obj, k)) for k in ("BuildTime", "EnergyProduction"))
     p = {"t": time or 0, "pw": int(power or 0), "at": at, "nd": needs_links(chaos, obj, index),
-         "bd": [index[o] for o in own["builds"] if o in index], "up": own["upgrades"], "ab": own["abilities"]}
+         "bd": [index[o] for o in own["builds"] if o in index],
+         "up": [[n, cost, look(image)] for n, cost, image in own["upgrades"]],
+         "ab": [[n, look(image)] for n, image in own["abilities"]]}
     bd = body(chaos, seen or obj, top_crusher)
     if seen and seen != obj:
         bd["seats"] = cn.capacity(chaos, obj)

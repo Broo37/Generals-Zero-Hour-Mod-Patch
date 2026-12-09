@@ -516,6 +516,18 @@ class ChaosPageTests(unittest.TestCase):
         self.assertEqual(c["stats"], ul.stats(cn.numbers_lines(self.chaos, "Salv_GLAInfantryAngryMan")))
         self.assertEqual(c["stats"]["top"][0][0], "HP")
 
+    def test_upgrades_and_abilities_show_their_button_pictures(self):   # the mini picture beside each name
+        pics = self.data["pics"]
+        entries = [(x[0], x[-1]) for c in self.data["cards"] for x in c["wiki"]["p"]["up"] + c["wiki"]["p"]["ab"]]
+        self.assertGreater(len(entries), 500)
+        self.assertTrue(all(i is None or 0 <= i < len(pics) for _n, i in entries))
+        shown = [i for _n, i in entries if i is not None]
+        self.assertGreater(len(shown) / len(entries), 0.9)
+        tomahawk = next(c for c in self.data["cards"] if c["id"] == "AmericaVehicleTomahawk")["wiki"]["p"]
+        self.assertEqual([x[0] for x in tomahawk["ab"]], ["Ground Attack"])
+        self.assertIsNotNone(tomahawk["ab"][0][1])
+        self.assertIsNotNone(tomahawk["up"][0][2])                 # Battle Drone Package
+
     def test_executioner_needs_two_buildings(self):      # "Strategy Center + Particle Cannon": a pill each
         c = next(c for c in self.data["cards"] if c["id"] == "Mech_Executioner")
         self.assertEqual(c["needs"], [["Strategy Center"], ["Particle Cannon"]])
@@ -543,7 +555,8 @@ class ChaosPageTests(unittest.TestCase):
 
     def test_every_card_has_its_picture(self):
         self.assertTrue(all(0 <= c["pic"] < len(self.data["pics"]) for c in self.data["cards"]))
-        self.assertLess(len(self.data["pics"]), len(self.data["cards"]))     # shared pictures go in once
+        self.assertEqual(len(set(self.data["pics"])), len(self.data["pics"]))    # shared pictures go in once
+        self.assertLess(len({c["pic"] for c in self.data["cards"]}), len(self.data["cards"]))
 
     def test_every_general_has_its_badge(self):     # Chaos's lobby badges: each general its own, one per side
         badges = [g["badge"] for g in self.data["generals"]]

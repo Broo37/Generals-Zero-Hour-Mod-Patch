@@ -451,6 +451,12 @@ def build_data(chaos, tooltips=None, guard=None):
             pic_of[image] = pic_of_uri(picture_uri(chaos.picture(md)))
         return pic_of[image]
 
+    def button_pic(image):                         # an upgrade's or ability's button picture: None when it has none
+        key = (image or "").lower()
+        if key not in chaos.ini["MappedImage"]:    # no ButtonImage, or one Chaos has no MappedImage for: the game
+            return None                            # draws an empty button
+        return pic({"ButtonImage": key})
+
     # the generals' badges in HD (game_logos: redrawn at 8x), shrunk to 4x: sharp at 1.25em on a 3x phone screen
     badges = []
     for g in gens:
@@ -517,7 +523,7 @@ def build_data(chaos, tooltips=None, guard=None):
                       "wiki": uw.card_wiki(chaos, obj, index, [b.builder for m in made for b in m.get(obj, [])],
                                            armor_id([] if uw.armor_varies(chaos, target)
                                                     else uw.armor_rows(table, dealt, crush)),
-                                           guard, top_crusher, target)})
+                                           guard, top_crusher, target, button_pic)})
     reached = set(first) | {o for g in gens for o in starts(chaos, g)}
     hidden = {b["name"] for o in reached for b, d in _build_buttons(chaos, o) if not _shown(chaos, d)}
     return {"generals": [{"side": g.side, "label": g.label, "short": g.short, "faction": faction(g.side),

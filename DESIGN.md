@@ -264,9 +264,10 @@ The page's primary action, a form line on the card.
 What it is and where it comes from, under the name.
 - **Side pill:** filled with rule green, ink text at 14px semibold, the side's crest before the side (`USA`); one per side that builds it.
 - **Kind pill:** the same fill, a khaki 14px kind icon (soldier, tank, jet, building) before the kind (`Infantry`). "Other" kinds have none.
-- **From pills:** one per building it is built at (`Command Truck`, `Barracks`), transparent with a 45% khaki outline, ink text, a khaki factory icon. Up to three show; past three, two and a khaki Rajdhani `+N`.
+- **From pills:** one per building it is built at (`Command Truck`, `Barracks`), transparent with a 45% khaki outline, ink text, the building's mini picture (below; a khaki factory icon when the building has no card). Up to three show; past three, two and a khaki Rajdhani `+N`.
+- **Mini pictures:** every building or unit name in a pill, and every upgrade and ability chip, starts with the game's own button picture at 25x20 (5:4, cover, black behind): in a round pill its left corners round to 10px so it sits in the pill's round end (the pill's left padding drops to 3px); in a chip 2px corners, centred. The picture is the picked general's own building first (a War Factory's picture differs per general), then the other generals'. A name with no picture (a science, an object without a card, a button without a ButtonImage) shows none. The user asked for them on 2026-12-09.
 - **Shape:** 26px tall, fully round ends; they wrap in the identity column.
-- **Build button and Needs pills:** under the identity block, a khaki label with its emoji, then outlined pills like the From pills without an icon: the build button's own name; each thing it needs, with a khaki `or` between alternatives and `+` between requirements (`Strategy Center + Particle Cannon`, `Palace or Command Truck`).
+- **Build button and Needs pills:** under the identity block, a khaki label with its emoji, then outlined pills like the From pills without an icon: the build button's own name; each thing it needs (with its mini picture), with a khaki `or` between alternatives and `+` between requirements (`Strategy Center + Particle Cannon`, `Palace or Command Truck`).
 
 ### Kill it with block (signature)
 The answer to the card, the one loud object on the page.
@@ -285,7 +286,7 @@ The answer to the card, the one loud object on the page.
 ### Full details fold (Unit Wiki, 2026-12-09)
 - **Toggle:** a full-width 48px button under Fielded by, a 1px rule above, `📖 Full details` in ink bold, a khaki chevron that turns when open (`aria-expanded`). Closed by default; opening it is an address step, so Back and the phone's back button close it before leaving the card.
 - **Parts:** 📏 Ranges, ⚔️ Weapons, 🛡️ Armor, 🏭 Production, 🚚 Body, each only when it has something: a 16px bold heading with its emoji over a 1px rule, then spec cells (three to a row, the Spec grid's look; a word value such as a damage type in 16px body text, numbers in Rajdhani), range notes as a plain bulleted list at 15px, and pill lines. A khaki "As built" note opens the fold; the Ranges heading carries an underlined khaki `Ranges explained` link.
-- **Links:** outlined pills like the From pills with a khaki `›` after the name; tapping one opens that card.
+- **Links:** outlined pills like the From pills with the card's mini picture before the name and a khaki `›` after it; tapping one opens that card. Upgrade and ability chips carry their button's mini picture too.
 - **Weapon rows:** the khaki slot label names who fires when it is not the unit itself (`Turret · Primary`, `Stinger Soldier ×3 · Secondary`); a random build stub gets one plain line ("Built as one of 43 variations at random…") instead of numbers they don't share; a part with nothing to show is left out; the same aura twice is one line with ×2.
 - **Armor:** chips only for types away from 100% (Weak spot orange above 100%, Shrugs off red at 50% or less, rule-green outline between); the 100% types on one khaki line after a Rajdhani `100%`.
 

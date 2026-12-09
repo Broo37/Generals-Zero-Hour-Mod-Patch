@@ -552,9 +552,11 @@ BUTTONS_INI = (
     "CommandButton Build_Tank\n  Command = UNIT_BUILD\n  Object = Tank\n  TextLabel = CONTROLBAR:Tank\n"
     "  ButtonImage = Pic\nEnd\n"
     "CommandButton Build_Hidden\n  Command = UNIT_BUILD\n  Object = Tank\n  TextLabel = CONTROLBAR:None\nEnd\n"
-    "CommandButton Up_Armor\n  Command = PLAYER_UPGRADE\n  Upgrade = Upgrade_Armor\n  TextLabel = UP:Armor\nEnd\n"
+    "CommandButton Up_Armor\n  Command = PLAYER_UPGRADE\n  Upgrade = Upgrade_Armor\n  TextLabel = UP:Armor\n"
+    "  ButtonImage = ArmorPic\nEnd\n"
     "CommandButton Up_Gun\n  Command = OBJECT_UPGRADE\n  Upgrade = Upgrade_Gun\n  TextLabel = UP:Gun\nEnd\n"
-    "CommandButton Power_Drop\n  Command = SPECIAL_POWER\n  SpecialPower = SuperDrop\n  TextLabel = P:Drop\nEnd\n"
+    "CommandButton Power_Drop\n  Command = SPECIAL_POWER\n  SpecialPower = SuperDrop\n  TextLabel = P:Drop\n"
+    "  ButtonImage = DropPic\nEnd\n"
     "CommandButton Fire_Now\n  Command = FIRE_WEAPON\n  TextLabel = P:Fire\nEnd\n"
     "CommandButton Command_Stop\n  Command = STOP\n  TextLabel = P:Stop\nEnd\n"
     "CommandButton Command_Sell\n  Command = SELL\n  TextLabel = P:Sell\nEnd\n"
@@ -586,13 +588,20 @@ class ButtonsAndBodyTests(unittest.TestCase):
 
     def test_buttons(self):
         self.assertEqual(uw.buttons(self.chaos, "Factory"),
-                         {"builds": ["Tank"], "upgrades": [["Composite Armor", 800], ["Gun", 0]],
-                          "abilities": ["Drop", "Fire!"]})        # shown once each; no Stop, Sell, hidden button
-        # nor a free upgrade with no research time: Chaos's build-list scroll and taunt buttons are such tricks
+                         {"builds": ["Tank"], "upgrades": [["Composite Armor", 800, "ArmorPic"], ["Gun", 0, ""]],
+                          "abilities": [["Drop", "DropPic"], ["Fire!", ""]]})   # shown once each; no Stop, Sell,
+        # hidden button, nor a free upgrade with no research time: Chaos's build-list scroll and taunt buttons are
+        # such tricks. Each with its button's ButtonImage ("" when it has none), for its picture on the page
+
+    def test_card_wiki_gives_each_upgrade_and_ability_its_picture(self):   # pic: ButtonImage -> picture index
+        p = uw.card_wiki(self.chaos, "Factory", {}, [], 0, 2.2, 3, pic={"ArmorPic": 7, "DropPic": 9}.get)["p"]
+        self.assertEqual(p["up"], [["Composite Armor", 800, 7], ["Gun", 0, None]])
+        self.assertEqual(p["ab"], [["Drop", 9], ["Fire!", None]])
 
     def test_random_build_stub_keeps_the_buttons_all_share(self):   # Black Market Tank: any of 43 tanks
         self.assertEqual(uw.buttons(self.chaos, "AnyCar"),
-                         {"builds": [], "upgrades": [["Composite Armor", 800]], "abilities": ["Drop"]})
+                         {"builds": [], "upgrades": [["Composite Armor", 800, "ArmorPic"]],
+                          "abilities": [["Drop", "DropPic"]]})
 
     def test_no_buttons(self):
         self.assertEqual(uw.buttons(self.chaos, "Soldier"), {"builds": [], "upgrades": [], "abilities": []})
