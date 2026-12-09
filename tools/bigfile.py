@@ -22,6 +22,20 @@ def read_file(path, name):
         return f.read(hit[1])
 
 
+def read_files(path, names):
+    """{name: bytes} for several archived files, opening the archive and reading its table once."""
+    with open(path, "rb") as f:
+        index = _index(f, path)[1]
+        out = {}
+        for name in names:
+            hit = index.get(name.lower())
+            if hit is None:
+                raise KeyError(name)
+            f.seek(hit[0])
+            out[name] = f.read(hit[1])
+        return out
+
+
 def _index(f, path):
     """Read the file table in one go; parsing is cached on the table's bytes, so a rewritten archive is re-parsed."""
     head = f.read(16)
