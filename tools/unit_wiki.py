@@ -32,6 +32,33 @@ def _num(value):
     return cn._number(value)
 
 
+_SCAN_REAL = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+
+
+def _given(who, key, value):
+    """A field's number as the engine reads it: the number its first word starts with (INI::scanReal is sscanf "%f",
+    so Chaos's "AttackRange = 175.0." is 175), None when the field is absent (the caller uses the engine default);
+    WikiMismatch when the word starts with no number (the game would stop loading)."""
+    if value is None:
+        return None
+    m = _SCAN_REAL.match((value.split() or [""])[0])
+    if not m:
+        raise WikiMismatch(f"{who}: {key} = {value!r} is no number")
+    return float(m.group(0))
+
+
+def _wnum(chaos, weapon, key):
+    """_given of a Weapon field (the last line wins, cn._weapon)."""
+    return _given(weapon, key, cn._weapon(chaos, weapon, key))
+
+
+def _weapon_known(chaos, who, weapon):
+    """WikiMismatch for a weapon name (not NONE) the INI has no Weapon block for: a misspelled weapon would otherwise
+    look like no weapon at all."""
+    if weapon and weapon.upper() != "NONE" and weapon.lower() not in chaos.ini["Weapon"]:
+        raise WikiMismatch(f"{who}: weapon {weapon} is not in the INI")
+
+
 # ---------------------------------------------------------------- ranges
 
 def _detector(chaos, o):
@@ -41,9 +68,9 @@ def _detector(chaos, o):
     for f in (dict(m) for m in cn.modules(chaos, o, "StealthDetectorUpdate")):
         if not cn._sees_units(f):
             continue
-        reach = _num(f.get("DetectionRange")) or 0.0
+        reach = _given(o, "DetectionRange", f.get("DetectionRange")) or 0.0
         if reach <= 0:
-            reach = _num(cn._first(chaos.ini["Object"], o, "VisionRange")) or 0.0
+            reach = _given(o, "VisionRange", cn._first(chaos.ini["Object"], o, "VisionRange")) or 0.0
         return _round(reach), cn._yes(f, "InitiallyDisabled", False)
     return None
 
@@ -82,7 +109,7 @@ def _auras(chaos, o):
     of its PrimaryTargetTypes / SecondaryTargetTypes ("missiles", "aircraft, boats")."""
     out = []
     for f in (dict(m) for m in cn.modules(chaos, o, "AutoHealBehavior")):
-        radius = _num(f.get("Radius")) or 0.0
+        radius = _given(o, "Radius", f.get("Radius")) or 0.0
         if radius > 0:
             frames = max(1, cn._frames(_num(f.get("HealingDelay")) or 0.0))
             per_second = (_num(f.get("HealingAmount")) or 0.0) * cn.LOGIC_FPS / frames
@@ -95,10 +122,12 @@ def _auras(chaos, o):
                         not cn._yes(f, "StartsActive", False), who])
     for f in (dict(m) for m in cn.modules(chaos, o, "PropagandaTowerBehavior")):
         pct = _num((f.get("HealPercentEachSecond") or "").replace("%", " "))
-        out.append(["propaganda", _round(_num(f.get("Radius")) or 1.0), pct or 0.0])
+        out.append(["propaganda", _round(_given(o, "Radius", f.get("Radius")) or 1.0), pct or 0.0])
     for f in (dict(m) for m in cn.modules(chaos, o, "PointDefenseLaserUpdate")):
         weapon = (f.get("WeaponTemplate") or "").split()[:1]
-        reach = _num(cn._weapon(chaos, weapon[0], "AttackRange")) if weapon else None
+        if weapon:
+            _weapon_known(chaos, o, weapon[0])
+        reach = _wnum(chaos, weapon[0], "AttackRange") if weapon else None
         what = _kind_words(o, " ".join(f.get(k) or "" for k in ("PrimaryTargetTypes", "SecondaryTargetTypes")))
         if reach:
             out.append(["pointdefense", _round(reach), ", ".join(what) or "nothing"])
@@ -136,7 +165,7 @@ def ranges(chaos, obj):
 
 def _ranges(chaos, o):
     OB = chaos.ini["Object"]
-    read = lambda key: _num(cn._first(OB, o, key))
+    read = lambda key: _given(o, key, cn._first(OB, o, key))
     sight = read("VisionRange") or 0.0
     reveal = read("ShroudClearingRange")
     if reveal is None or reveal == -1:
@@ -270,13 +299,13 @@ def _weapon_row(chaos, slot, weapon, ordered):
     """[slot, tag, range, min, damage, per second, type, splash, on order] of one weapon."""
     air, ground = cn.hits(chaos, weapon)
     harm = air or ground
-    reach = _num(cn._weapon(chaos, weapon, "AttackRange"))
+    reach = _wnum(chaos, weapon, "AttackRange")
     if reach is not None and reach >= cn.ANYWHERE:
         reach = -1
     elif reach is not None:
         reach = _round(reach)
-    low = _round(_num(cn._weapon(chaos, weapon, "MinimumAttackRange")) or 0.0)
-    splash = _round(_num(cn._weapon(chaos, weapon, "PrimaryDamageRadius")) or 0.0)
+    low = _round(_wnum(chaos, weapon, "MinimumAttackRange") or 0.0)
+    splash = _round(_wnum(chaos, weapon, "PrimaryDamageRadius") or 0.0)
     info = cn.weapon_info(chaos, weapon, True) if harm and reach != -1 else None
     shot, per_second = (info.shot, info.per_second or "") if info and info.kind == "attack" else ("", "")
     tag = "Ground + Air" if air and ground else "Air" if air else "Ground" if ground else ""
@@ -303,7 +332,7 @@ def does_nothing(chaos, weapon):
 
 def _set_rows(chaos, o, by):
     """The rows of the weapon set object o is built with (cn.now_set), see _rows_of."""
-    return _rows_of(chaos, cn.now_set(chaos, o), by)
+    return _rows_of(chaos, cn.now_set(chaos, o), by, o)
 
 
 def _set_for(sets, flag):
@@ -338,10 +367,10 @@ def _start_sets(chaos, o):
     return [cn.now_set(chaos, o)]
 
 
-def _rows_of(chaos, s, by):
+def _rows_of(chaos, s, by, who):
     """The rows of weapon set s in slot order, also those fired only on order, but not one that does nothing
     (does_nothing) nor one that can aim at nothing (cn._can_aim: Chaos's hold-fire button dummies); each row ends with
-    `by`."""
+    `by`. A weapon the INI does not have stops the build (_weapon_known; `who`: the object, for the message)."""
     rows = []
     for slot in cn.SLOTS:
         if s and slot in s.weapons:
@@ -350,6 +379,7 @@ def _rows_of(chaos, s, by):
             weapon, ordered = s.ordered[slot], True
         else:
             continue
+        _weapon_known(chaos, who, weapon)
         if cn._can_aim(chaos, weapon) and not does_nothing(chaos, weapon):
             rows.append(_weapon_row(chaos, slot, weapon, ordered) + [by])
     return rows
@@ -374,7 +404,7 @@ def weapons(chaos, obj):
 
 def _weapons(chaos, o):
     each = []                                     # the distinct sets it may start with (_start_sets), in order
-    for got in (_rows_of(chaos, x, "") for x in _start_sets(chaos, o)):
+    for got in (_rows_of(chaos, x, "", o) for x in _start_sets(chaos, o)):
         if got not in each:
             each.append(got)
     rows = each[0] if len(each) == 1 else [r + [[k, len(each)]] for k, got in enumerate(each, 1) for r in got]

@@ -149,6 +149,8 @@ REVIEW_INI = (
     + _obj("Tower", _set(("PRIMARY", "MG"), ("SECONDARY", "Javelin")), kind="STRUCTURE")
     + _obj("Sloppy", _set(("PRIMARY", "MisspelledGun")))
     + _obj("NoneGun", _set(("PRIMARY", "NONE"), ("SECONDARY", "MG")))
+    + _weapon("Typo", "AttackRange = 175.0.", "PrimaryDamage = 10", "DelayBetweenShots = 1000")   # Chaos's ranger
+    + _obj("Typed", _set(("PRIMARY", "Typo")))
     + _obj("Blind", "  VisionRange = far\n")
     + _obj("Foggy", "  VisionRange = 100\n  ShroudClearingRange = lots\n")
     + _obj("BadAura", "  Behavior = PointDefenseLaserUpdate ModuleTag_L\n    WeaponTemplate = NoSuchLaser\n"
@@ -368,6 +370,33 @@ class MinimumRangeTests(unittest.TestCase):
                 ["Secondary", "Ground", 250, 60, "50", "50", "Explosive", 0, False, ""]]
         self.assertIn("Can't hit anything closer than 60: an enemy that gets that close is safe from it.",
                       uw.range_notes({"sight": 300, "reveal": 300}, rows, 2.2))
+
+
+class BadDataTests(unittest.TestCase):
+    """Review fix 5: something the wiki relies on in an unexpected form stops the build (WikiMismatch); an absent
+    field takes the engine default."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake(RANGE_INI, RANGE_STRINGS)
+
+    def test_misspelled_weapon_stops_the_build(self):
+        with self.assertRaisesRegex(uw.WikiMismatch, "MisspelledGun"):
+            uw.weapons(self.chaos, "Sloppy")
+        self.assertEqual([r[0] for r in uw.weapons(self.chaos, "NoneGun")], ["Secondary"])   # NONE is no weapon
+
+    def test_point_defense_without_its_weapon_stops_the_build(self):
+        with self.assertRaisesRegex(uw.WikiMismatch, "NoSuchLaser"):
+            uw.ranges(self.chaos, "BadAura")
+
+    def test_number_with_a_tail_reads_like_the_engine(self):   # INI::scanReal is sscanf "%f": 175.0. is 175
+        self.assertEqual(uw.weapons(self.chaos, "Typed")[0][2], 175)
+
+    def test_bad_range_numbers_stop_the_build(self):
+        with self.assertRaisesRegex(uw.WikiMismatch, "VisionRange"):
+            uw.ranges(self.chaos, "Blind")
+        with self.assertRaisesRegex(uw.WikiMismatch, "ShroudClearingRange"):
+            uw.ranges(self.chaos, "Foggy")
 
 
 class MobCardTests(unittest.TestCase):
