@@ -485,10 +485,20 @@ def _fields(lines):
 
 
 _HEADER = re.compile(r"^([A-Za-z]\w*)\s+(\S+)(?:\s+(\S+))?\s*$")
+# block kinds whose header is also read after spaces, as the game reads every header (Chaos's " Object
+# FundamentalistDummy1", " Object GoreExplosionBloodBits", " Weapon NapalmPuddleFireField"); no line inside a block of
+# Zero Hour or Chaos starts with one of these words then a name without "=". Other kinds stay column-0 only: indented
+# two-word lines such as "  Structure X" are fields inside blocks, and Chaos's three indented CommandButtons stay out
+# because patch_buttons (column 0) could not give them pictures (the add-ons are unchanged by this, 2026-12-09)
+_INDENTED_KINDS = frozenset({"Object", "ObjectReskin", "ChildObject", "Weapon"})
 
 
 def _is_header(code):
-    m = _HEADER.match(code) if code and "=" not in code else None
+    if not code or "=" in code:
+        return None
+    m = _HEADER.match(code.lstrip())
+    if m and code[:1].isspace() and m.group(1) not in _INDENTED_KINDS:
+        return None
     return m if m and m.group(1) != "End" else None
 
 

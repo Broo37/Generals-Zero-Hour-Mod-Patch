@@ -412,6 +412,17 @@ class ParseIniTests(unittest.TestCase):
         ini = cn.parse_ini(["CommandSet A\n  1 = X\nEND\n\nCommandSet B\n  1 = Y\nEnd\n"])
         self.assertEqual([fields(ini["CommandSet"][k]["lines"]) for k in ("a", "b")], [[("1", "X")], [("1", "Y")]])
 
+    def test_indented_object_and_weapon_headers(self):
+        # the game reads a header after spaces (Chaos's " Object FundamentalistDummy1", " Weapon NapalmPuddleFireField",
+        # " Object GoreExplosionBloodBits"); the object before must not swallow it
+        ini = cn.parse_ini(["Object A\n  VisionRange = 1\nEnd\n Object B\n  BuildVariations = C\n End\n"
+                            " Object C\n  VisionRange = 3\nEnd\n Weapon W\n  AttackRange = 5\n End\n"
+                            "Object D\n  WeaponSet\n    Weapon = PRIMARY W\n  End\nEnd\n"])
+        self.assertEqual(sorted(ini["Object"]), ["a", "b", "c", "d"])
+        self.assertEqual(fields(ini["Object"]["a"]["lines"]), [("VisionRange", "1")])
+        self.assertEqual(fields(ini["Object"]["c"]["lines"]), [("VisionRange", "3")])
+        self.assertEqual(fields(ini["Weapon"]["w"]["lines"]), [("AttackRange", "5")])
+
 
 FAKE_INI = """
 Weapon TGun
