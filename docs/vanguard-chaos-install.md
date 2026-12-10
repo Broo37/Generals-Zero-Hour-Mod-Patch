@@ -80,6 +80,7 @@ brackets). After it, all 1,563 GenLauncher map files are in Vanguard's Maps, byt
    2026-12-09).
 8. Tactical look (fifth build): hover a build button. The tooltip draws CCN Tip Mono with icons (arrows,
    heart, boot, clock, crosshair), not Comic Sans with `¦ ¨ ¬`. A bit smaller than in GenLauncher (12 points).
+   **Passed 2026-12-10** (the player: "icon shown").
 9. Report back: what looked wrong, and the FPS. If it fails, the reason is in
    `Documents\GeneralsX\GeneralsZH\generals-stderr.log` (and `ReleaseCrashInfo.txt` after a crash).
 
@@ -119,4 +120,4 @@ second; the log has no error line and the game closed cleanly. Checks 3 to 8 are
 Fifth build (2026-12-10): 23 archives (Heavy Weapons Plant is now on too, so the loose files and fixes are
 `V022_ChaosLooseFiles.big` and `V023_VanguardFixes.big`). The fixes archive (2,195 files) adds Chaos's
 `Language.ini` with `UnicodeFontName = "CCN Tip Mono"`, for the Tactical tooltip icons. The load check reaches
-the main menu in 7 s with no crash report. Check 8 is open.
+the main menu in 7 s with no crash report. In game the same day the Tactical tooltip shows its icons (check 8).
