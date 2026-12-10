@@ -203,7 +203,8 @@ Start the game again so the new maps show in the list (Skirmish).
    Later buy Tao's own Carpet Bomb (rank 5): the side-bar button shows a clock and fires, also while the spy post's
    bomb is ready. _pending_
 8. `China01 Chaos Tank - Tao` on Generals Vanguard: the intro plays to the end. A nuke goes off at the parade, then
-   the white flash, the ruins, the pan, and you get control at your base. _pending_
+   the white flash, the ruins, the pan, and you get control at your base. **Passed 2026-12-11** (user: "the tao 1
+   map is running well, I just finished it").
 
 ## As built (2026-12-09)
 
