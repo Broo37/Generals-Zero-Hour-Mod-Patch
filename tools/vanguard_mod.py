@@ -333,6 +333,45 @@ def _intro_fix(video_ini):
     return video_ini
 
 
+POPUP_WND = "Window\\ControlBarPopupDescription.wnd"
+LANGUAGE_INI = "Data\\English\\Language.ini"  # GlobalLanguage::init reads Data\\<registry language>\\Language
+TOOLTIP_TEXTS = ("StaticTextName", "StaticTextCost", "StaticTextDescription")  # the boxes Vanguard sets the font of
+_WND_NAME = re.compile(rb'NAME = "ControlBarPopupDescription\.wnd:(\w+)";')
+_WND_FONT = re.compile(rb'FONT = NAME: "([^"\r\n]+)", SIZE: \d+, BOLD: \d+;\s*HEADERTEMPLATE = "([^"\r\n]*)";')
+_UNICODE_FONT = re.compile(rb'(?mi)^[ \t]*UnicodeFontName[ \t]*=[ \t]*("[^"\r\n]*"|[^\s;]+)')
+
+
+def _tooltip_font_fix(wnd, language):
+    """Language.ini with UnicodeFontName set to the font the tooltip box's three text boxes name, or None when they
+    keep a header template (Ctrl Bar Pro's and Chaos's take LabelSmall's Comic Sans MS) or UnicodeFontName is that font
+    already. Vanguard draws the build tooltip's name, cost and description in UnicodeFontName at 12 points, whatever
+    their FONT says (ControlBar.cpp overrideTooltipGadgetFont, GeneralsX issue 153), so the Tactical look's CCN Tip
+    Mono, whose icons sit on Latin-1 letters, only shows through this setting."""
+    names = list(_WND_NAME.finditer(wnd))
+    found = {}
+    for i, m in enumerate(names):
+        if m.group(1).decode("latin-1") in TOOLTIP_TEXTS:
+            end = names[i + 1].start() if i + 1 < len(names) else len(wnd)
+            font = _WND_FONT.search(wnd, m.end(), end)
+            found[m.group(1).decode("latin-1")] = (font.group(1), font.group(2)) if font else None
+    if sorted(found) != sorted(TOOLTIP_TEXTS) or None in found.values():
+        raise VanguardMismatch(f"{POPUP_WND}: expected a FONT and HEADERTEMPLATE in each of {TOOLTIP_TEXTS}, "
+                               f"found {found}")
+    own = sorted({font for font, template in found.values() if template == b"[NONE]"})
+    if not own:
+        return None
+    if len(own) != 1 or len(set(found.values())) != 1:
+        raise VanguardMismatch(f"{POPUP_WND}: its text boxes draw different fonts {found}; Vanguard draws one")
+    fonts = own
+    m = _UNICODE_FONT.search(language)
+    if m is None:
+        raise VanguardMismatch(f"{LANGUAGE_INI} has no UnicodeFontName line: Vanguard would draw the tooltip in "
+                               f"Arial Unicode MS; add the line for {fonts[0].decode('latin-1')} first")
+    if m.group(1).strip(b'"') == fonts[0]:
+        return None
+    return language[:m.start(1)] + b'"' + fonts[0] + b'"' + language[m.end(1):]
+
+
 _TOKEN = re.compile(rb"[^\s=:,;]+")
 _INT_PREFIX = re.compile(rb"-?\d+")
 _REAL_PREFIX = re.compile(rb"-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
@@ -413,6 +452,7 @@ def vanguard_fixes(game_dir, overlay_dir, paths):
       when the base game has none (the patch's split objects would define Chaos's objects a second time);
     - GameData lines Chaos sets differently from what Vanguard read before the mod (GAMEDATA_FIX);
     - Chaos's intro moved to the movie slot Vanguard plays at start (_intro_fix);
+    - the tooltip font an add-on's tooltip box names, as UnicodeFontName (_tooltip_font_fix);
     - numbers Vanguard cannot read, written as retail read them (_number_fix)."""
     order = sorted(paths, key=lambda p: target_names(paths)[p])  # Vanguard's load order of our copies
     chaos = _winners(order)
@@ -465,6 +505,11 @@ def vanguard_fixes(game_dir, overlay_dir, paths):
         video = _intro_fix(bigfile.read_file(hit[0], hit[1]))
         if video is not None:
             fixes[hit[1].replace("/", "\\")] = video
+    box, lang = chaos.get(POPUP_WND.lower()), chaos.get(LANGUAGE_INI.lower())
+    if box and lang:
+        language = _tooltip_font_fix(bigfile.read_file(box[0], box[1]), bigfile.read_file(lang[0], lang[1]))
+        if language is not None:
+            fixes[lang[1].replace("/", "\\")] = language
     # numbers Vanguard cannot read, in every INI file the mod serves (map.ini files included)
     fixed = {k.lower() for k in fixes}
     by_archive = {}

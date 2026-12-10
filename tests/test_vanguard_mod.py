@@ -347,6 +347,42 @@ class VanguardFixesTests(unittest.TestCase):
         bigfile.write_big(self.chaos, {"Data\\INI\\Video.ini": logo})
         self.assertNotIn("Data\\INI\\Video.ini", self._fixes())
 
+    LANGUAGE = (b"Language\r\n  UnicodeFontName = \"Comic Sans MS\"\r\n  MilitaryCaptionSpeed = 1\r\n"
+                b"  TooltipFontName = \"Comic Sans MS\" 8 No                  ;mouse tooltips\r\nEnd\r\n")
+    BOX = (b'WINDOW\r\n  NAME = "ControlBarPopupDescription.wnd:Parent";\r\n'
+           b'  FONT = NAME: "Times New Roman", SIZE: 14, BOLD: 0;\r\n  HEADERTEMPLATE = "[NONE]";\r\n'
+           + b"".join(b'CHILD\r\nWINDOW\r\n  NAME = "ControlBarPopupDescription.wnd:' + box + b'";\r\n'
+                      b'  FONT = NAME: "%(font)s", SIZE: %(size)s, BOLD: 0;\r\n  HEADERTEMPLATE = "%(template)s";\r\nEND\r\n'
+                      for box in (b"StaticTextDescription", b"StaticTextCost", b"StaticTextName"))
+           + b"ENDALLCHILDREN\r\nEND\r\n")
+
+    def _tip_font_addon(self, font, size, template):
+        tip = os.path.join(self.tmp.name, "!!!!!!ChaosTipFont.gib")  # sorts first: wins in GenLauncher
+        bigfile.write_big(tip, {"Window\\ControlBarPopupDescription.wnd": self.BOX % {b"font": font, b"size": size, b"template": template}})
+        return tip
+
+    def test_tooltip_font_follows_the_tooltip_box(self):
+        # Vanguard draws the build tooltip in UnicodeFontName, whatever the box's FONT says (overrideTooltipGadgetFont)
+        bigfile.write_big(self.chaos, {"Data\\English\\Language.ini": self.LANGUAGE,
+                                       "Window\\ControlBarPopupDescription.wnd": self.BOX % {b"font": b"Arial", b"size": b"8", b"template": b"LabelSmall"}})
+        paths = [self.chaos, self._tip_font_addon(b"CCN Tip Mono", b"14", b"[NONE]")]
+        fixes = vm.vanguard_fixes(self.game, self.overlay, paths)
+        self.assertEqual(fixes["Data\\English\\Language.ini"],
+                         self.LANGUAGE.replace(b'UnicodeFontName = "Comic Sans MS"', b'UnicodeFontName = "CCN Tip Mono"'))
+        self.assertEqual(vm.describe_fixes(fixes, paths)["edited"], ["Data\\English\\Language.ini"])
+
+    def test_tooltip_font_left_alone_when_the_box_keeps_its_header_template(self):
+        # Ctrl Bar Pro's and Chaos's boxes take LabelSmall's font (Comic Sans MS): nothing to follow
+        bigfile.write_big(self.chaos, {"Data\\English\\Language.ini": self.LANGUAGE})
+        paths = [self.chaos, self._tip_font_addon(b"Arial", b"8", b"LabelSmall")]
+        self.assertNotIn("Data\\English\\Language.ini", vm.vanguard_fixes(self.game, self.overlay, paths))
+
+    def test_tooltip_font_without_a_unicode_font_line_is_refused(self):
+        bigfile.write_big(self.chaos, {"Data\\English\\Language.ini": b"Language\r\n  MilitaryCaptionSpeed = 1\r\nEnd\r\n"})
+        paths = [self.chaos, self._tip_font_addon(b"CCN Tip Mono", b"14", b"[NONE]")]
+        with self.assertRaises(vm.VanguardMismatch):  # Vanguard would use Arial Unicode MS: add the line by hand first
+            vm.vanguard_fixes(self.game, self.overlay, paths)
+
     def test_new_name_that_would_change_the_load_order_is_refused(self):
         bigfile.write_big(self.chaos, {"Data\\INI\\Object\\CivilianBuilding.ini": b"Object Civ\r\nEnd\r\n",
                                        "Data\\INI\\Object\\CivilianBuilding2.ini": b"Object Civ2\r\nEnd\r\n"})
@@ -388,6 +424,15 @@ class RealChaosTests(unittest.TestCase):
         self.assertRegex(fixes["Data\\INI\\Video.ini"], rb"Video EALogoMovie\s+Filename\s*=\s*Shw_Intro\b")
         self.assertEqual(vm.describe_fixes(fixes, paths)["edited"],
                          ["Data\\INI\\Object\\China\\SpecialWeapons\\Defences\\HellStorm.ini", "Data\\INI\\Video.ini"])
+        self.assertNotIn("Data\\English\\Language.ini", fixes)  # no tooltip font add-on: Chaos's Comic Sans MS stays
+
+    @unittest.skipUnless(os.path.isdir(vm.OVERLAY_DIR), "Generals Vanguard not installed")
+    def test_real_tactical_tooltip_font(self):
+        # the Tactical look's tooltip box names CCN Tip Mono, whose icons sit on Latin-1 letters
+        paths = vm.chaos_archives(GAME_DIR, ["Ctrl Bar Pro", "Chaos Cameo Names Tactical"])
+        language = vm.vanguard_fixes(GAME_DIR, vm.OVERLAY_DIR, paths)["Data\\English\\Language.ini"]
+        self.assertRegex(language, rb'(?m)^\s*UnicodeFontName\s*=\s*"CCN Tip Mono"')
+        self.assertRegex(language, rb'(?m)^\s*TooltipFontName\s*=\s*"Comic Sans MS" 8')  # the rest stays Chaos's
 
 
 if __name__ == "__main__":
