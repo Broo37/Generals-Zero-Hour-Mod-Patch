@@ -128,6 +128,38 @@ stays his own. Kwai's carpet bomb science turns on nothing else for Tao: only Kw
 "player has Carpet Bomb" check still looks for Tao's own Carpet Bomb. udr's two carpet-bomber chat lines listen for
 `SuperweaponChinaCarpetBomb` by name, which is now the spy posts' power, so they go with the spy-post bombers.
 
+## China01's nuke truck
+
+udr's China01 intro waits for the GLA nuke truck (`INTROGLANukeTruck01`, a `CINE_ConvoyNuke` with 100 HP) to drive
+into its blast area (`INTRONukeArea`). Only that (`INTRODetonation`) starts the nuke, the white flash, the ruins and the
+pan back to the base. The truck drives through the parade fight. If it dies on the way, it only leaves wreckage, the
+flash never comes, and the intro stops for good on its last shot (the close-up on the parade stand). Input stays off.
+
+That is what happened on Generals Vanguard (2026-12-10), every time, with `China01 Chaos Tank - Tao` and with a test
+copy holding all three groups of swaps (infantry, buildings, tanks); any two of the groups played through, and so does
+udr's original. Vanguard starts every match with the same random seed, so a copy plays its parade fight out the same way
+each time. How it was found, with probe copies of the map:
+
+1. The scripts keep running: a "win at 2.5 minutes" probe ended the match on time. The pan timer never ran out, and
+   the log shows no ruins shot (no roads in view after about 59 s).
+2. A probe giving DEFEAT when the truck dies before it is in the blast area gave DEFEAT.
+
+What kills the truck is not known; the fix does not depend on it. The copy gets four once-only scripts, first on the
+neutral side (`truck_fallback`, `TRUCK_SCRIPTS`):
+
+| Script | When | Does |
+|---|---|---|
+| `PlayAsTao_TruckArrived` | udr's trigger: the truck enters the blast area | flag `PlayAsTao_TruckArrived` on |
+| `PlayAsTao_TruckLateClock` | udr's last camera move starts (`INTROLookAtFrankAgainDelay` runs out) | 20 s timer `PlayAsTao_TruckLate` |
+| `PlayAsTao_TruckLate` | that timer runs out and the truck never arrived | deletes the truck |
+| `PlayAsTao_SpareTruck` | the truck is gone, never arrived, and the last camera move has started | a spare `CINE_ConvoyNuke` (`PlayAsTao_SpareNukeTruck`) at `INTROGLANukeTruckPathEnd` (inside the blast area) on the truck's team; udr's two lines making that team the enemy of the player and the civilians; the spare attacks the blast area; then udr's detonation lines byte for byte: panic sound off, the flash and end-of-parade timers, the music |
+
+When the truck gets there, nothing new happens: udr's script runs as before. The flash and end-of-parade timers come
+from the spare-truck script itself, so the scene plays to the end even if the spare dies too. The build stops
+(`TaoMismatch`) unless udr's detonation, the lines that send the truck off, the last camera move's timer, the truck,
+the waypoint inside the area, and the condition and action numbers are exactly as he wrote them. Only China01 gets
+this (`TRUCK_MAPS`).
+
 ## Safety checks
 
 - The build stops (`TaoMismatch`) when the installed Chaos changed what it relies on:
@@ -170,6 +202,9 @@ Start the game again so the new maps show in the list (Skirmish).
 7. `China09 Chaos Tank - Tao`: take a spy post (kill its guards). Select it: its carpet-bomb button calls bombers.
    Later buy Tao's own Carpet Bomb (rank 5): the side-bar button shows a clock and fires, also while the spy post's
    bomb is ready. _pending_
+8. `China01 Chaos Tank - Tao` on Generals Vanguard: the intro plays to the end. A nuke goes off at the parade, then
+   the white flash, the ruins, the pan, and you get control at your base. **Passed 2026-12-11** (user: "the tao 1
+   map is running well, I just finished it").
 
 ## As built (2026-12-09)
 

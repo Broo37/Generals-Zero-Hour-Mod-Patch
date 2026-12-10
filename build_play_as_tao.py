@@ -6,7 +6,8 @@ Each copy "China0N Chaos Tank - Tao" in the user's Maps folder gets:
   parameters. Tank_X becomes Nuke_X, or a stand-in where Tao has no twin;
 - the rank-power names in the player's science locks and grants switched to Tao's;
 - (build part) a map.ini block that makes Tao's side-bar powers work, and on China10 the opinion drain switched off;
-- on China09, udr's spy-post carpet bomb moved to Kwai's carpet bomb, so it does not take over Tao's side-bar button.
+- on China09, udr's spy-post carpet bomb moved to Kwai's carpet bomb, so it does not take over Tao's side-bar button;
+- on China01, a spare nuke truck for the intro when udr's truck dies before its blast area (truck_fallback).
 The build stops when a copy would give the player a side-bar clash Kwai did not have (new_clashes).
 
 udr's own folders are only read. See docs/play-as-tao.md.
@@ -19,13 +20,14 @@ import argparse
 import collections
 import os
 import re
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import build_china10_no_drain as no_drain  # noqa: E402
 import build_lend_lease_fix as lend_lease  # noqa: E402
-from tools import cameo_names, mapcopy, mapfile, mapswap  # noqa: E402
+from tools import cameo_names, mapcopy, mapfile, mapswap, mapwrite  # noqa: E402
 
 MAPS_DIR = lend_lease.MAPS_DIR
 SOURCES = tuple(f"China{n:02d} Chaos Tank" for n in range(1, 13))
@@ -92,6 +94,31 @@ GIFTS = {"Early_SuperweaponChinaCarpetBomb": ("SuperweaponChinaCarpetBomb",
                                                "Early_Command_ChinaCarpetBomb": "Command_ChinaCarpetBomb"})}
 # script actions that hand a team or a named object to a player: (action, its params: what, to whom)
 HAND_OVERS = {"TEAM_TRANSFER_TO_PLAYER": "team", "NAMED_TRANSFER_OWNERSHIP_PLAYER": "name"}
+
+# China01's intro (docs/play-as-tao.md, "China01's nuke truck"): only the GLA nuke truck driving into its blast area
+# starts the nuke, the white flash, the ruins and the pan (udr's INTRODetonation). The truck has 100 HP and drives
+# through the parade fight; on Vanguard, whose seed never changes, the Tao copy's truck dies on the way every time and
+# the intro stops on its last shot. The copy adds four once-only scripts (truck_fallback): when the truck is gone
+# before it got there, a spare truck appears in the blast area once udr's last camera move has started, and udr's own
+# detonation lines run; a truck still not there 20 s into that move is deleted, which brings the spare too.
+TRUCK_MAPS = {"China01 Chaos Tank"}
+TRUCK, TRUCK_TEMPLATE, TRUCK_TEAM = "INTROGLANukeTruck01", "CINE_ConvoyNuke", "INTROGLANukeTruck"
+BLAST, SPARE_SPOT = "INTRONukeArea", "INTROGLANukeTruckPathEnd"    # the waypoint lies inside the area
+DETONATION, TRUCK_GO = "INTRODetonation", "INTROSpawningRunningCivillians"   # the latter sends the truck off
+DETONATION_ACTIONS = ["NAMED_ATTACK_AREA", "SOUND_DISABLE_TYPE", "SET_MILLISECOND_TIMER", "SET_MILLISECOND_TIMER",
+                      "MUSIC_SET_TRACK"]
+SCENE_TIMERS = ["INTROGoToWhite", "INTROKillAllDelay"]   # the flash and the parade's end: they start everything after
+LAST_SHOT = "INTROLookAtFrankAgainDelay"   # runs out when the intro's last camera move (to the parade stand) starts
+LATE_SECONDS = 20.0
+SPARE = "PlayAsTao_SpareNukeTruck"
+ARRIVED, LATE = "PlayAsTao_TruckArrived", "PlayAsTao_TruckLate"   # a flag and a timer
+TRUCK_SCRIPTS = ("PlayAsTao_TruckArrived", "PlayAsTao_TruckLateClock", "PlayAsTao_TruckLate", "PlayAsTao_SpareTruck")
+# numbers and param types as udr's China01 scripts carry them (truck_fallback checks they still do)
+TRUCK_SPEC = {"NAMED_ENTERED_AREA": (37, [14, 9]), "NAMED_DESTROYED": (15, [14]), "FLAG": (2, [5, 8]),
+              "SET_FLAG": (1, [5, 8]), "NAMED_ATTACK_AREA": (47, [14, 9])}
+for _name, _spec in TRUCK_SPEC.items():
+    if mapwrite.SPEC.setdefault(_name, _spec) != _spec:
+        raise ImportError(f"tools.mapwrite has {_name} as {mapwrite.SPEC[_name]}, not {_spec}")
 KIND_ORDER = ("faction", "object", "team_unit", "param", "science", "unlock", "gift")
 
 _STAND_INS = {k.lower(): v for k, v in STAND_INS.items()}
@@ -219,6 +246,102 @@ def play_as_tao(chaos, buf, gifts=()):
     out = mapswap.replace_strings(buf, edits)
     mapswap.check_chunks(out)
     return out, changes
+
+
+def _one_script(scripts, name):
+    found = [s for s in scripts if s.name == name]
+    if len(found) != 1:
+        raise TaoMismatch(f"expected one script {name}, found {len(found)}")
+    return found[0]
+
+
+def _raw_action(buf, action):
+    """The whole ScriptAction chunk of a parsed action, header included, as the map holds it."""
+    size = struct.unpack_from("<i", buf, action.type_offset - 4)[0]
+    return buf[action.type_offset - 10:action.type_offset + size]
+
+
+def _inside(point, poly):
+    """Whether (x, y) lies inside the polygon (even-odd rule)."""
+    x, y = point
+    hit = False
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            hit = not hit
+    return hit
+
+
+def _truck_parts(buf):
+    """(INTRODetonation, the two lines that make the truck's team the player's and civilians' enemy) of China01, after
+    checking every name and number truck_fallback relies on is still the way udr wrote it."""
+    scripts = list(mapfile.iter_scripts(buf))
+    if any(s.name in TRUCK_SCRIPTS for s in scripts):
+        raise TaoMismatch("the map already has the spare-truck scripts")
+    if not scripts or scripts[0].side != "(neutral)":
+        raise TaoMismatch("the first script list is not the neutral side's: the new scripts would run for a player")
+    for s in scripts:
+        for a in [c for clause in s.conditions for c in clause] + s.actions + s.else_actions:
+            if a.name in TRUCK_SPEC and (a.type_value, [p.ptype for p in a.params]) != tuple(TRUCK_SPEC[a.name]):
+                raise TaoMismatch(f"{s.name}: {a.name} is {a.type_value} {[p.ptype for p in a.params]} on this map")
+    det = _one_script(scripts, DETONATION)
+    trigger = [[(c.name, [p.str_value for p in c.params]) for c in clause] for clause in det.conditions]
+    if ((det.side, det.group, det.active, det.oneshot, det.subroutine, det.difficulties, det.else_actions)
+            != ("(neutral)", "INTRO", 1, 1, 0, (1, 1, 1), [])
+            or trigger != [[("NAMED_ENTERED_AREA", [TRUCK, BLAST])]]
+            or [a.name for a in det.actions] != DETONATION_ACTIONS
+            or [p.str_value for p in det.actions[0].params] != [TRUCK, BLAST]
+            or [a.params[0].str_value for a in det.actions[2:4]] != SCENE_TIMERS):
+        raise TaoMismatch(f"{DETONATION} is not udr's: {trigger} {[a.name for a in det.actions]}")
+    go = _one_script(scripts, TRUCK_GO)
+    enemies = [a for a in go.actions if a.name == "TEAM_SET_OVERRIDE_RELATION_TO_PLAYER"]
+    if [[p.str_value or p.int_value for p in a.params] for a in enemies] != [[TRUCK_TEAM, "Player", 0],
+                                                                             [TRUCK_TEAM, "PlyrCivilian", 0]]:
+        raise TaoMismatch(f"{TRUCK_GO} no longer makes {TRUCK_TEAM} the enemy of Player and PlyrCivilian")
+    setters = [s.name for s in scripts for a in s.actions + s.else_actions
+               if a.name.startswith("SET_") and a.name.endswith("TIMER") and a.params[0].str_value == LAST_SHOT]
+    if setters != ["INTROCameraMove10"]:
+        raise TaoMismatch(f"{LAST_SHOT} is set by {setters}, not only by udr's last camera move")
+    placed = [p for p in mapfile.placed(buf) if p.name in (TRUCK, SPARE)]
+    if [(p.name, p.template, p.team) for p in placed] != [(TRUCK, TRUCK_TEMPLATE, TRUCK_TEAM)]:
+        raise TaoMismatch(f"expected one {TRUCK} ({TRUCK_TEMPLATE} on {TRUCK_TEAM}) and no {SPARE}: {placed}")
+    if any(SPARE in [p.str_value for p in a.params] for s in scripts for a in s.actions + s.else_actions):
+        raise TaoMismatch(f"udr's scripts already use the name {SPARE}")
+    spot = mapfile.waypoints(buf).get(SPARE_SPOT, [])
+    area = [p for p in mapfile._polygon_triggers(buf) if p.name == BLAST]
+    if len(spot) != 1 or len(area) != 1 or not _inside(spot[0][:2], [pt[:2] for pt in area[0].points]):
+        raise TaoMismatch(f"waypoint {SPARE_SPOT} is not one point inside the one area {BLAST}")
+    return det, enemies
+
+
+def truck_fallback(buf):
+    """China01 with TRUCK_SCRIPTS added first on the neutral side (see TRUCK_MAPS); udr's scripts stay as they are."""
+    _truck_parts(buf)
+    buf, m = mapwrite.ensure_names(buf, ["Script", "OrCondition", "Condition", "ScriptAction",
+                                         "TIMER_EXPIRED", "SET_MILLISECOND_TIMER", "NAMED_DELETE",
+                                         "CREATE_NAMED_ON_TEAM_AT_WAYPOINT", *TRUCK_SPEC])
+    det, enemies = _truck_parts(buf)   # read again: the name table grew, so every offset moved
+    script = mapwrite.encode_script
+    arrived = script(m, TRUCK_SCRIPTS[0], [("NAMED_ENTERED_AREA", [TRUCK, BLAST])], [("SET_FLAG", [ARRIVED, 1])],
+                     oneshot=True, delay=0)
+    clock = script(m, TRUCK_SCRIPTS[1], [("TIMER_EXPIRED", [LAST_SHOT])],
+                   [("SET_MILLISECOND_TIMER", [LATE, LATE_SECONDS])], oneshot=True, delay=0)
+    late = script(m, TRUCK_SCRIPTS[2], [("TIMER_EXPIRED", [LATE]), ("FLAG", [ARRIVED, 0])],
+                  [("NAMED_DELETE", [TRUCK])], oneshot=True, delay=0)
+    spare = script(m, TRUCK_SCRIPTS[3],
+                   [("NAMED_DESTROYED", [TRUCK]), ("FLAG", [ARRIVED, 0]), ("TIMER_EXPIRED", [LAST_SHOT])],
+                   [("CREATE_NAMED_ON_TEAM_AT_WAYPOINT", [SPARE, TRUCK_TEMPLATE, TRUCK_TEAM, SPARE_SPOT])],
+                   oneshot=True, delay=0)
+    # then udr's own lines: the truck's team the enemy of the parade, the attack (on the spare), the rest of his
+    # detonation (panic sound off, the flash and end-of-parade timers, the music)
+    tail = ([_raw_action(buf, a) for a in enemies]
+            + [mapwrite.encode_call(m, "ScriptAction", "NAMED_ATTACK_AREA", [SPARE, BLAST])]
+            + [_raw_action(buf, a) for a in det.actions[1:]])
+    cid, ver, size = struct.unpack_from("<IHi", spare)
+    body = spare[10:] + b"".join(tail)
+    spare = struct.pack("<IHi", cid, ver, len(body)) + body
+    out = mapwrite.insert_scripts(buf, [arrived, clock, late, spare])
+    mapswap.check_chunks(out)
+    return out
 
 
 def check_names(chaos):
@@ -398,6 +521,8 @@ def build(maps, src_name, out_name, chaos):
     src_ini = mapcopy.read_map_ini(src)
     gifts = map_gifts(src_ini)
     new, changes = play_as_tao(chaos, buf, gifts)
+    if src_name in TRUCK_MAPS:
+        new = truck_fallback(new)
     ini = fix_map_ini(src_ini)
     clashes = new_clashes(chaos, buf, src_ini, new, ini)
     if clashes:
@@ -405,6 +530,8 @@ def build(maps, src_name, out_name, chaos):
     dst = mapcopy.write_copy(maps, src_name, out_name, new, ini)   # uncompressed CkMp; the game reads both kinds
     counts = collections.Counter(kind for kind, _old, _new in changes)
     lines.append(", ".join(f"{counts[k]} {k}" for k in KIND_ORDER if counts[k]) + " strings swapped")
+    if src_name in TRUCK_MAPS:
+        lines.append(f"intro: spare nuke truck ({len(TRUCK_SCRIPTS)} scripts)")
     lines.append(f"map.ini: {CC} without {', '.join(CC_TAGS)}")
     lines += [f"map.ini: {g} moved to {GIFTS[g][0]}" for g in gifts]
     for line in lines:

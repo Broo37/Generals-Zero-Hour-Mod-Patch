@@ -4,6 +4,7 @@ import copy
 import os
 import re
 import shutil
+import struct
 import tempfile
 import unittest
 from unittest import mock
@@ -376,6 +377,220 @@ class SwapTest(unittest.TestCase):
                 self.assertEqual(dict(collections.Counter(kind for kind, _o, _n in changes)), EXPECTED_CHANGES.get(src))
 
 
+def shape_of(a):
+    """(name, type number, [(param type, int, real, string)]) of a condition or action."""
+    return (a.name, a.type_value, [(p.ptype, p.int_value, round(p.real_value, 4), p.str_value) for p in a.params])
+
+
+def inside(point, poly):
+    """Whether (x, y) lies inside the polygon (even-odd rule)."""
+    x, y = point
+    hit = False
+    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            hit = not hit
+    return hit
+
+
+class TruckSim:
+    """A frame model of the spare-truck scripts and udr's INTRODetonation, the way ScriptEngine::update runs them:
+    timers count down one per frame first, then the scripts run in file order (the neutral side's loose scripts, then
+    its INTRO group); a once-only script stops after it fires. The truck is driving, entered (this frame only), dead,
+    or deleted (gone from the next frame). Only the conditions and actions these scripts use are modelled."""
+
+    FPS = 30
+
+    def __init__(self, buf):
+        self.scripts = [s for s in mapfile.iter_scripts(buf) if s.name in tao.TRUCK_SCRIPTS + (tao.DETONATION,)]
+        self.done, self.timers, self.flags, self.fired = set(), {}, {}, []
+        self.frame, self.truck, self.entering, self.gone_at = 0, "driving", False, None
+
+    def start_timer(self, name, seconds):   # what udr's camera script does with the last-shot timer
+        self.timers[name] = round(seconds * self.FPS)
+
+    def _gone(self):
+        return self.truck == "dead" or (self.gone_at is not None and self.frame > self.gone_at)
+
+    def _holds(self, c):
+        v = [p.str_value or p.int_value for p in c.params]
+        if c.name == "NAMED_ENTERED_AREA":
+            return v == [tao.TRUCK, tao.BLAST] and self.entering
+        if c.name == "NAMED_DESTROYED":
+            return v == [tao.TRUCK] and self._gone()
+        if c.name == "FLAG":
+            return self.flags.get(v[0], 0) == c.params[1].int_value
+        if c.name == "TIMER_EXPIRED":
+            return v[0] in self.timers and self.timers[v[0]] < 1
+        raise NotImplementedError(c.name)
+
+    def _do(self, a):
+        if a.name == "SET_FLAG":
+            self.flags[a.params[0].str_value] = a.params[1].int_value
+        elif a.name == "SET_MILLISECOND_TIMER":
+            self.start_timer(a.params[0].str_value, a.params[1].real_value)
+        elif a.name == "NAMED_DELETE" and a.params[0].str_value == tao.TRUCK and self.truck == "driving":
+            self.gone_at = self.frame
+
+    def step(self):
+        self.frame += 1
+        self.timers = {k: v - 1 if v >= 0 else v for k, v in self.timers.items()}
+        for s in self.scripts:
+            if s.name in self.done or not all(self._holds(c) for c in s.conditions[0]):
+                continue
+            self.fired.append((self.frame, s.name))
+            self.done.add(s.name)
+            for a in s.actions:
+                self._do(a)
+        self.entering = False
+
+    def run(self, seconds):
+        for _ in range(round(seconds * self.FPS)):
+            self.step()
+
+    def when(self, name):
+        return [f for f, n in self.fired if n == name]
+
+
+@unittest.skipUnless(HAVE_MAPS, SKIP)
+class TruckFallbackTest(unittest.TestCase):
+    """China01's intro waits for the GLA nuke truck to drive into its blast area; on Vanguard the Tao copy's truck dies
+    on the way, and the intro stops on its last shot (docs/play-as-tao.md, "China01's nuke truck")."""
+
+    @classmethod
+    def setUpClass(cls):
+        src = "China01 Chaos Tank"
+        cls.udr = load(src)
+        cls.before = tao.play_as_tao(chaos(), cls.udr, tao.map_gifts(ini_of(src)))[0]
+        cls.after = tao.truck_fallback(cls.before)
+        cls.scripts = {s.name: s for s in mapfile.iter_scripts(cls.after)}
+
+    def test_only_china01(self):
+        self.assertEqual(tao.TRUCK_MAPS, {"China01 Chaos Tank"})
+
+    def test_four_once_only_scripts_first_on_the_neutral_side(self):
+        new = list(mapfile.iter_scripts(self.after))[:4]
+        self.assertEqual(tuple(s.name for s in new), tao.TRUCK_SCRIPTS)
+        for s in new:
+            with self.subTest(script=s.name):
+                self.assertEqual((s.side, s.group, s.active, s.oneshot, s.subroutine, s.delay, s.difficulties),
+                                 ("(neutral)", "", 1, 1, 0, 0, (1, 1, 1)))
+                self.assertEqual((len(s.conditions), s.else_actions), (1, []))
+
+    def test_nothing_else_changes(self):
+        self.assertEqual(script_shape(self.after)[4:], script_shape(self.before))
+        self.assertEqual(calls(self.after)[-len(calls(self.before)):], calls(self.before))
+        self.assertEqual(mapfile.placed(self.after), mapfile.placed(self.before))
+        self.assertEqual(mapfile.teams(self.after), mapfile.teams(self.before))
+        self.assertEqual(mapfile.waypoints(self.after), mapfile.waypoints(self.before))
+        self.assertEqual(mapfile.polygons(self.after), mapfile.polygons(self.before))
+        mapswap.check_chunks(self.after)
+
+    def test_arrival_uses_udrs_own_trigger(self):
+        det = self.scripts[tao.DETONATION]
+        got = self.scripts[tao.TRUCK_SCRIPTS[0]]
+        self.assertEqual([shape_of(c) for c in got.conditions[0]], [shape_of(c) for c in det.conditions[0]])
+        self.assertEqual([shape_of(a) for a in got.actions], [("SET_FLAG", 1, [(5, 0, 0.0, tao.ARRIVED), (8, 1, 0.0, "")])])
+
+    def test_late_clock_and_late_delete(self):
+        clock, late = self.scripts[tao.TRUCK_SCRIPTS[1]], self.scripts[tao.TRUCK_SCRIPTS[2]]
+        self.assertEqual([shape_of(c) for c in clock.conditions[0]], [("TIMER_EXPIRED", 4, [(4, 0, 0.0, tao.LAST_SHOT)])])
+        self.assertEqual([shape_of(a) for a in clock.actions],
+                         [("SET_MILLISECOND_TIMER", 20, [(4, 0, 0.0, tao.LATE), (1, 0, 20.0, "")])])
+        self.assertEqual([shape_of(c) for c in late.conditions[0]],
+                         [("TIMER_EXPIRED", 4, [(4, 0, 0.0, tao.LATE)]), ("FLAG", 2, [(5, 0, 0.0, tao.ARRIVED), (8, 0, 0.0, "")])])
+        self.assertEqual([shape_of(a) for a in late.actions], [("NAMED_DELETE", 71, [(14, 0, 0.0, tao.TRUCK)])])
+
+    def test_spare_truck_replays_udrs_detonation(self):
+        spare, det = self.scripts[tao.TRUCK_SCRIPTS[3]], self.scripts[tao.DETONATION]
+        go = self.scripts["INTROSpawningRunningCivillians"]
+        self.assertEqual([shape_of(c) for c in spare.conditions[0]],
+                         [("NAMED_DESTROYED", 15, [(14, 0, 0.0, tao.TRUCK)]),
+                          ("FLAG", 2, [(5, 0, 0.0, tao.ARRIVED), (8, 0, 0.0, "")]),
+                          ("TIMER_EXPIRED", 4, [(4, 0, 0.0, tao.LAST_SHOT)])])
+        relations = [a for a in go.actions if a.name == "TEAM_SET_OVERRIDE_RELATION_TO_PLAYER"]
+        self.assertEqual([a.params[1].str_value for a in relations], ["Player", "PlyrCivilian"])
+        attack = ("NAMED_ATTACK_AREA", 47, [(14, 0, 0.0, tao.SPARE), (9, 0, 0.0, tao.BLAST)])
+        self.assertEqual(shape_of(det.actions[0])[2][1:], attack[2][1:])
+        want = ([("CREATE_NAMED_ON_TEAM_AT_WAYPOINT", 40, [(14, 0, 0.0, tao.SPARE), (15, 0, 0.0, "CINE_ConvoyNuke"),
+                                                          (3, 0, 0.0, "INTROGLANukeTruck"),
+                                                          (7, 0, 0.0, "INTROGLANukeTruckPathEnd")])]
+                + [shape_of(a) for a in relations] + [attack] + [shape_of(a) for a in det.actions[1:]])
+        self.assertEqual([shape_of(a) for a in spare.actions], want)
+        self.assertEqual([a.params[0].str_value for a in det.actions[2:4]], ["INTROGoToWhite", "INTROKillAllDelay"])
+        # udr's lines are copied byte for byte, name keys included
+        raw = lambda buf, a: buf[a.type_offset - 10:a.type_offset + struct.unpack_from("<i", buf, a.type_offset - 4)[0]]
+        self.assertEqual([raw(self.after, a) for a in spare.actions[1:3] + spare.actions[4:]],
+                         [raw(self.after, a) for a in relations + det.actions[1:]])
+
+    def test_the_names_are_the_maps(self):
+        placed = {p.name: p for p in mapfile.placed(self.after) if p.name}
+        truck = placed[tao.TRUCK]
+        self.assertEqual((truck.template, truck.team), ("CINE_ConvoyNuke", "INTROGLANukeTruck"))
+        self.assertEqual(tao.canonical(chaos(), "CINE_ConvoyNuke"), "CINE_ConvoyNuke")
+        self.assertNotIn(tao.SPARE, placed)
+        self.assertNotIn(tao.SPARE, {v for _side, _a, strs, _ints in calls(self.before) for v in strs})
+        spot = mapfile.waypoints(self.after)["INTROGLANukeTruckPathEnd"]
+        area = [p for p in mapfile._polygon_triggers(self.after) if p.name == tao.BLAST]
+        self.assertEqual(len(spot), 1)
+        self.assertEqual(len(area), 1)
+        self.assertTrue(inside(spot[0][:2], [pt[:2] for pt in area[0].points]))
+        setters = [s.name for s in mapfile.iter_scripts(self.before) for a in s.actions
+                   if a.name.startswith("SET_") and a.name.endswith("TIMER") and a.params[0].str_value == tao.LAST_SHOT]
+        self.assertEqual(setters, ["INTROCameraMove10"])
+
+    def test_refuses_its_own_output_and_other_maps(self):
+        with self.assertRaisesRegex(tao.TaoMismatch, "already"):
+            tao.truck_fallback(self.after)
+        with self.assertRaises(tao.TaoMismatch):
+            tao.truck_fallback(load("China02 Chaos Tank"))
+
+    def test_refuses_a_changed_detonation(self):
+        det = [s for s in mapfile.iter_scripts(self.before) if s.name == tao.DETONATION][0]
+        timer = det.actions[2].params[0]   # INTROGoToWhite -> INTROGoToBlack, same length
+        changed = mapswap.replace_strings(self.before, {timer.int_offset + 8: "INTROGoToBlack"})
+        with self.assertRaisesRegex(tao.TaoMismatch, tao.DETONATION):
+            tao.truck_fallback(changed)
+
+    # the frame model: udr's last camera move starts at t=0 (the last-shot timer runs 8 s from there)
+    def sim(self):
+        s = TruckSim(self.after)
+        s.start_timer(tao.LAST_SHOT, 8.0)
+        return s
+
+    def test_truck_arrives_udr_runs_the_scene(self):
+        s = self.sim()
+        s.run(6)
+        s.entering = True
+        s.step()
+        s.truck = "dead"   # its own nuke
+        s.run(60)
+        self.assertEqual(s.when(tao.DETONATION), [6 * 30 + 1])
+        self.assertEqual(s.when(tao.TRUCK_SCRIPTS[0]), [6 * 30 + 1])
+        self.assertEqual(s.when(tao.TRUCK_SCRIPTS[2]) + s.when(tao.TRUCK_SCRIPTS[3]), [])
+
+    def test_truck_dies_early_spare_waits_for_the_last_shot(self):
+        s = self.sim()
+        s.truck = "dead"
+        s.run(30)
+        self.assertEqual(s.when(tao.TRUCK_SCRIPTS[3]), [8 * 30])   # the frame the last-shot timer runs out
+        self.assertEqual(s.when(tao.DETONATION), [])   # (the late delete still fires 20 s on: on a gone truck, a no-op)
+
+    def test_truck_dies_late_spare_comes_at_once(self):
+        s = self.sim()
+        s.run(12)
+        s.truck = "dead"
+        s.run(30)
+        self.assertEqual(s.when(tao.TRUCK_SCRIPTS[3]), [12 * 30 + 1])
+
+    def test_truck_stuck_is_removed_and_replaced(self):
+        s = self.sim()
+        s.run(60)
+        late = s.when(tao.TRUCK_SCRIPTS[2])
+        self.assertEqual(late, [(8 + 20) * 30])
+        self.assertEqual(s.when(tao.TRUCK_SCRIPTS[3]), [late[0] + 1])   # a deleted truck is gone from the next frame
+        self.assertEqual(s.when(tao.DETONATION), [])
+
+
 BLOCK_LINES = ["Object ChinaCommandCenter", "  RemoveModule ModuleTag_17", "  RemoveModule ModuleTag_22",
                "  RemoveModule ModuleTag_28", "End"]
 # China09's map.ini, cut down to the spy post's power
@@ -607,7 +822,12 @@ class BuildTest(unittest.TestCase):
                     source = no_drain.stop_drain(source)[0]
                 got = mapfile.decompress_map(self.read(self.dst[src], src + tao.SUFFIX + ".map"))
                 gifts = tao.map_gifts(mapcopy.read_map_ini(os.path.join(self.maps, src)))
-                self.assertEqual(got, tao.play_as_tao(self.ch, source, gifts)[0])
+                want = tao.play_as_tao(self.ch, source, gifts)[0]
+                if src in tao.TRUCK_MAPS:
+                    want = tao.truck_fallback(want)
+                self.assertEqual(got, want)
+                self.assertEqual(tao.TRUCK_SCRIPTS[0] in {s.name for s in mapfile.iter_scripts(got)},
+                                 src == "China01 Chaos Tank")
                 with self.assertRaises(tao.TaoMismatch):
                     tao.player_side(got)
 
