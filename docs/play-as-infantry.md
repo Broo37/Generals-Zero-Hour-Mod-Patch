@@ -69,7 +69,7 @@ is udr's. No rebalancing beyond the stand-ins.
 Only in the player's `PLAYER_SCIENCE_AVAILABILITY`, `PLAYER_GRANT_SCIENCE` and `PLAYER_ACQUIRED_SCIENCE` lines.
 `SCIENCE_ArtilleryBarrage1-3` and `SCIENCE_EMPPulse` have the same name on both promotion screens and stay.
 
-- **udr's locks on Kwai's own powers carry over**: Carpet Bomb (China06), Frenzy 2 and 3 (02 03 08 09), and Tank
+- **udr's locks on Kwai's own powers carry over**: Carpet Bomb (China06), Frenzy 2 and 3 (02 08 09) and Frenzy 3 (03), and Tank
   Paradrop, which becomes the Infantry Paradrop: hidden on China06, 08 and 10, as udr hid Kwai's.
 - **Locks that did nothing for Kwai do nothing for him** (the user's option 2 from the Tao copies): a player lock on a
   power not on Kwai's promotion screen but on his is set to `Available`. That opens Cluster Mines, Neutron Mines,
