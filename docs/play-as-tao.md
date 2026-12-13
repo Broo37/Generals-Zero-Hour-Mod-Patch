@@ -6,6 +6,8 @@ left as they are, and still play as Kwai.
 
 Build: `python -I build_play_as_tao.py` writes twelve folders `China01 Chaos Tank - Tao` ... `China12 Chaos Tank - Tao`
 into `Documents\Command and Conquer Generals Zero Hour Data\Maps`. `--maps <folder>` builds somewhere else.
+Since 2026-12-13 the logic lives in `tools/play_as.py`, shared with `build_play_as_infantry.py` (`docs/play-as-infantry.md`);
+`build_play_as_tao.py` is Tao's table, and it still writes the same files byte for byte.
 Tests: `tests/test_play_as_tao.py`, `tests/test_mapswap.py`.
 Design: `docs/superpowers/specs/2026-12-09-play-as-tao-design.md`; plan: `docs/superpowers/plans/2026-12-09-play-as-tao.md`.
 

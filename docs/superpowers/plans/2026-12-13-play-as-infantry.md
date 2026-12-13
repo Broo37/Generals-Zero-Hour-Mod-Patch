@@ -123,7 +123,7 @@ and skip when either is missing.
       `main(argv=None)`
     - `canonical`, `promotion_sciences`, `map_gifts` and `may_own` re-exported.
 
-- [ ] **Step 1: Write the failing tests** in `tests/test_play_as.py`:
+- [x] **Step 1: Write the failing tests** in `tests/test_play_as.py`:
 
 ```python
 import build_play_as_tao as tao
@@ -152,25 +152,25 @@ class TaoTableTest(unittest.TestCase):
 Also add a test, skipped without Chaos (`tests.paths.HAVE_CHAOS_INI`), checking that
 `play_as.new_name(chaos, tao.TAO_GENERAL, "Tank_ChinaTankDragon") == "Nuke_ChinaTankDragon"`.
 
-- [ ] **Step 2: Run it**
+- [x] **Step 2: Run it**
 
 Run: `python -I -m unittest discover -s tests -t . -p "test_play_as.py"`
 Expected: ERROR, `cannot import name 'play_as' from 'tools'`.
 
-- [ ] **Step 3: Implement** `tools/play_as.py` and the new `build_play_as_tao.py` as in Interfaces.
+- [x] **Step 3: Implement** `tools/play_as.py` and the new `build_play_as_tao.py` as in Interfaces.
   - `tools/play_as.py` imports `build_china10_no_drain` and `build_lend_lease_fix`. The repo root is on `sys.path` in
     every entry point: the build scripts insert it, and tests run with `-t .`.
   - Lowercase lookups (`_STAND_INS`, `_SCIENCES`) are made inside the functions from the table's dicts, never at
     import (Review Focus 1).
   - Keep every docstring that says what a function does, now in the core.
 
-- [ ] **Step 4: Run the new and the old tests**
+- [x] **Step 4: Run the new and the old tests**
 
 Run: `python -I -m unittest discover -s tests -t . -p "test_play_as*.py"`, then the same with
 `-p "test_lend_lease_fix.py"`.
 Expected: all OK. `git diff --stat tests/` shows only `tests/test_play_as.py`.
 
-- [ ] **Step 5: Byte proof.** Build the Tao copies into a scratch Maps folder with the moved builder and compare them
+- [x] **Step 5: Byte proof.** Build the Tao copies into a scratch Maps folder with the moved builder and compare them
   with the user's (bash, from the worktree root):
 
 ```bash
@@ -182,7 +182,7 @@ for n in 01 02 03 04 05 06 07 08 09 10 11 12; do d="China$n Chaos Tank - Tao"; d
 
 Expected: `build=0` and `01 same` … `12 same`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add tools/play_as.py build_play_as_tao.py tests/test_play_as.py
@@ -204,7 +204,7 @@ git commit -m "Play as: move the Tao builder into tools/play_as.py with a table 
     `tests.test_play_as_tao`: `load`, `ini_of`, `chaos`, `map_path`, `factions`, `script_shape`, `team_dicts`,
     `shape_of`, `HAVE_MAPS`, `SKIP`.
 
-- [ ] **Step 1: Write the failing tests** (Chaos needed; skip without it):
+- [x] **Step 1: Write the failing tests** (Chaos needed; skip without it):
   - `test_twins`: `new_name(ch, INFANTRY, "Tank_ChinaTankDragon") == "Infa_ChinaTankDragon"`, and the same for
     `Tank_ChinaInfantryRedguard` → `Infa_ChinaInfantryRedguard`.
   - `test_stand_ins`: each of the eight stand-ins in Global Constraints maps to its value.
@@ -225,21 +225,21 @@ git commit -m "Play as: move the Tao builder into tools/play_as.py with a table 
   - `test_refuses_a_map_ini_that_already_changes_tag_20`: `fix_map_ini(INFANTRY, ...)` raises `ValueError` on a map.ini
     whose `Object ChinaCommandCenter` block names `ModuleTag_20`. A `ModuleTag_17` line there is fine for Infantry.
 
-- [ ] **Step 2: Run them**
+- [x] **Step 2: Run them**
 
 Run: `python -I -m unittest discover -s tests -t . -p "test_play_as_infantry.py"`
 Expected: ERROR, `No module named 'build_play_as_infantry'`.
 
-- [ ] **Step 3: Implement `build_play_as_infantry.py`.** Use the Global Constraints values. The module docstring
+- [x] **Step 3: Implement `build_play_as_infantry.py`.** Use the Global Constraints values. The module docstring
   says what the copies get, like the Tao one, and names `docs/play-as-infantry.md`. `main` calls
   `play_as.main(INFANTRY, argv, __doc__.splitlines()[0])`.
 
-- [ ] **Step 4: Run them**
+- [x] **Step 4: Run them**
 
 Run: the command from Step 2.
 Expected: OK.
 
-- [ ] **Step 5: Commit** `build_play_as_infantry.py` and `tests/test_play_as_infantry.py`, message
+- [x] **Step 5: Commit** `build_play_as_infantry.py` and `tests/test_play_as_infantry.py`, message
   "Play as Infantry: the Infantry General's table".
 
 ### Task 3: The swap on udr's 12 maps, and the gift-lock rule
@@ -253,7 +253,7 @@ Expected: OK.
 - Produces: `play_as._unlocks(chaos, gen, buf, player, gifts=())`. It skips a lock whose science is a key of
   `GIFTS[g][1]` for a `g` in `gifts`.
 
-- [ ] **Step 1: Write the failing tests** in a `SwapTest` class. `setUpClass` swaps all 12 maps once with their
+- [x] **Step 1: Write the failing tests** in a `SwapTest` class. `setUpClass` swaps all 12 maps once with their
   `map_gifts`.
   - `test_change_counts_are_pinned`, with this table (from the 2026-12-13 dry run; China09's unlocks are 0 under the
     new rule):
@@ -301,20 +301,20 @@ EXPECTED_CHANGES = {
     - the `PLAYER_ACQUIRED_SCIENCE` check names `Early_SCIENCE_ChinaCarpetBomb`.
   - `test_other_sides_sciences_untouched`: China05's grants to its GLA sides are byte-equal to udr's.
 
-- [ ] **Step 2: Run them**
+- [x] **Step 2: Run them**
 
 Run: `python -I -m unittest discover -s tests -t . -p "test_play_as_infantry.py"`
 Expected: FAIL in `test_change_counts_are_pinned` (China09 `unlock: 2`) and in `test_spy_post_gift_keeps_udrs_lock`
 (`Available`). Any other failure is a finding: rule on it before Step 3.
 
-- [ ] **Step 3: Implement the gift-lock rule** in `play_as._unlocks`, and pass `gifts` from `swap_edits`.
+- [x] **Step 3: Implement the gift-lock rule** in `play_as._unlocks`, and pass `gifts` from `swap_edits`.
 
-- [ ] **Step 4: Run them, then the Tao tests**
+- [x] **Step 4: Run them, then the Tao tests**
 
 Run: the command from Step 2, then `-p "test_play_as_tao.py"`.
 Expected: both OK (Tao's pinned China09 `unlock: 8` still holds).
 
-- [ ] **Step 5: Commit** `tools/play_as.py` and `tests/test_play_as_infantry.py`, message
+- [x] **Step 5: Commit** `tools/play_as.py` and `tests/test_play_as_infantry.py`, message
   "Play as Infantry: the swap on udr's 12 maps; a gift's lock keeps udr's value".
 
 ### Task 4: Side bar, accepted clashes, China01's truck, the build
@@ -331,7 +331,7 @@ Expected: both OK (Tao's pinned China09 `unlock: 8` still holds).
 
   When there are accepted clashes, it prints one line listing them.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - `test_new_clashes_are_exactly_the_accepted_ones`: for each of the 12 maps, `new_clashes` on the swapped copy and
     its fixed map.ini equals `INFANTRY.accepted_clashes.get(src, [])`.
   - `test_an_unaccepted_clash_stops_the_build` (scratch Maps holding China05):
@@ -354,19 +354,19 @@ Expected: both OK (Tao's pinned China09 `unlock: 8` still holds).
     - China10's ten `Score Degradation-N` scripts read `(0, 0, 0)`;
     - building China01 again gives the same files.
 
-- [ ] **Step 2: Run them**
+- [x] **Step 2: Run them**
 
 Run: `python -I -m unittest discover -s tests -t . -p "test_play_as_infantry.py"`
 Expected: `test_an_accepted_clash_that_stops_happening_stops_the_build` fails (nothing raised), and the China05 and
 China12 builds fail with "side-bar clashes Kwai did not have".
 
-- [ ] **Step 3: Implement the accepted-clash check** in `play_as.build`. The message keeps the clash list, so Tao's
+- [x] **Step 3: Implement the accepted-clash check** in `play_as.build`. The message keeps the clash list, so Tao's
   `assertRaisesRegex(..., "ChineeseSpyPost")` still matches.
 
-- [ ] **Step 4: Run** the Infantry, Tao and `test_play_as.py` files.
+- [x] **Step 4: Run** the Infantry, Tao and `test_play_as.py` files.
 Expected: all OK.
 
-- [ ] **Step 5: Commit** `tools/play_as.py` and `tests/test_play_as_infantry.py`, message
+- [x] **Step 5: Commit** `tools/play_as.py` and `tests/test_play_as_infantry.py`, message
   "Play as Infantry: accepted captured-CC clashes, China01 truck, build".
 
 ### Task 5: Docs, the full suite, and the real build
@@ -381,7 +381,7 @@ Expected: all OK.
 **Interfaces:**
 - Consumes: everything above.
 
-- [ ] **Step 1: Write `docs/play-as-infantry.md`** with the shape of `docs/play-as-tao.md`:
+- [x] **Step 1: Write `docs/play-as-infantry.md`** with the shape of `docs/play-as-tao.md`:
   - build and test commands, links to the spec and plan;
   - what changes in each copy;
   - the stand-ins (with the Battle Fortress note), the rank-power renames and the lock rules;
@@ -392,15 +392,15 @@ Expected: all OK.
   - Also say: Vanguard has its own Maps folder, filled by the Chaos-for-Vanguard build
     (`docs/vanguard-chaos-install.md`). The new copies reach Vanguard on its next build, or by copying the 12 folders.
 
-- [ ] **Step 2: Run the full suite** into a log; read its tail.
+- [x] **Step 2: Run the full suite** into a log; read its tail.
 
 Run: `python -I -m unittest discover -s tests -t . > <scratchpad>/suite.log 2>&1; tail -5 <scratchpad>/suite.log`
 Expected: `OK` (skips allowed). Report the test count.
 
-- [ ] **Step 3: Byte proof again** (Task 1 Step 5's commands, into a fresh scratch folder).
+- [x] **Step 3: Byte proof again** (Task 1 Step 5's commands, into a fresh scratch folder).
 Expected: `01 same` … `12 same`.
 
-- [ ] **Step 4: Dry run, then the real build**
+- [x] **Step 4: Dry run, then the real build**
   1. Build the Infantry copies into a scratch Maps folder that holds copies of udr's 12 sources:
      `python -I build_play_as_infantry.py --maps <scratch>`. Every map prints its counts.
   2. Hash udr's 12 source folders in the user's Maps (SHA-256 of every file) into `<scratchpad>/udr-before.sha`.
@@ -410,7 +410,7 @@ Expected: `01 same` … `12 same`.
 Expected: the two hash lists are identical. The twelve `China0N Chaos Tank - Infantry` folders exist, and each copy
 matches the dry run's byte for byte.
 
-- [ ] **Step 5: Commit** `docs/play-as-infantry.md`, `docs/play-as-tao.md` and the plan's ticks, message
+- [x] **Step 5: Commit** `docs/play-as-infantry.md`, `docs/play-as-tao.md` and the plan's ticks, message
   "Play as Infantry: doc, built into Maps".
 
 After the merge, outside the worktree (the guard blocks those files from inside it):
