@@ -1,12 +1,19 @@
 """Copies of udr's China Chaos Tank missions played as the Infantry General (build_play_as_infantry.py)."""
 import collections
+import dataclasses
+import os
+import shutil
+import tempfile
 import unittest
 
+import build_china10_no_drain as no_drain
 import build_play_as_infantry as infantry
+import build_play_as_tao as tao
 from build_play_as_infantry import INFANTRY
 from tests.paths import HAVE_CHAOS_INI
-from tests.test_play_as_tao import HAVE_MAPS, SKIP, calls, chaos, factions, ini_of, load, script_shape
-from tools import mapfile, mapswap, play_as
+from tests.test_play_as_tao import (HAVE_MAPS, SKIP, calls, chaos, factions, ini_of, load, map_path, script_shape,
+                                    shape_of)
+from tools import mapcopy, mapfile, mapswap, play_as
 
 INFA = "FactionChinaInfantryGeneral"
 STAND_INS = {
@@ -245,6 +252,132 @@ class SwapTest(unittest.TestCase):
         pick = lambda buf: [c for c in calls(buf) if c[1] in play_as.SCIENCE_ACTIONS and c[2] and c[2][0] in others]
         self.assertTrue(pick(before))
         self.assertEqual(pick(after), pick(before))
+
+
+@unittest.skipUnless(HAVE_MAPS, SKIP)
+class SideBarTest(unittest.TestCase):
+    def test_new_clashes_are_exactly_the_accepted_ones(self):
+        ch = chaos()
+        for src in play_as.SOURCES:
+            with self.subTest(map=src):
+                before, ini0 = load(src), ini_of(src)
+                after = play_as.play_as(ch, INFANTRY, before, play_as.map_gifts(ini0))[0]
+                got = play_as.new_clashes(ch, INFANTRY, before, ini0, after, play_as.fix_map_ini(INFANTRY, ini0))
+                self.assertEqual(got, INFANTRY.accepted_clashes.get(src, []))
+        self.assertEqual(sorted(INFANTRY.accepted_clashes),
+                         ["China05 Chaos Tank", "China07 Chaos Tank", "China12 Chaos Tank"])
+
+
+@unittest.skipUnless(HAVE_MAPS, SKIP)
+class TruckTest(unittest.TestCase):
+    def test_truck_scripts_are_taos_renamed(self):
+        src, ch = "China01 Chaos Tank", chaos()
+        gifts = play_as.map_gifts(ini_of(src))
+        mine = play_as.truck_fallback(INFANTRY, play_as.play_as(ch, INFANTRY, load(src), gifts)[0])
+        taos = tao.truck_fallback(tao.play_as_tao(ch, load(src), gifts)[0])
+        scripts = list(mapfile.iter_scripts(mine))
+        self.assertEqual([(s.side, s.name) for s in scripts[:4]], [("(neutral)", n) for n in INFANTRY.truck_scripts])
+        self.assertFalse({s.name for s in scripts} & set(tao.TRUCK_SCRIPTS))
+        rename = lambda shape: (shape[0], shape[1], [(t, i, r, s.replace("PlayAsTao_", "PlayAsInfantry_"))
+                                                     for t, i, r, s in shape[2]])
+        theirs = {s.name.replace("PlayAsTao_", "PlayAsInfantry_"): s for s in mapfile.iter_scripts(taos)
+                  if s.name in tao.TRUCK_SCRIPTS}
+        for s in scripts[:4]:
+            with self.subTest(script=s.name):
+                t = theirs[s.name]
+                self.assertEqual([[shape_of(c) for c in cl] for cl in s.conditions],
+                                 [[rename(shape_of(c)) for c in cl] for cl in t.conditions])
+                self.assertEqual([shape_of(a) for a in s.actions], [rename(shape_of(a)) for a in t.actions])
+                self.assertEqual((s.oneshot, s.active, s.difficulties), (t.oneshot, t.active, t.difficulties))
+
+
+BUILT = ["China01 Chaos Tank", "China05 Chaos Tank", "China09 Chaos Tank", "China10 Chaos Tank", "China11 Chaos Tank",
+         "China12 Chaos Tank"]
+SCRATCH = BUILT + ["China07 Chaos Tank"]
+
+
+@unittest.skipUnless(HAVE_MAPS and all(os.path.exists(map_path(s)) for s in SCRATCH), SKIP)
+class BuildTest(unittest.TestCase):
+    """Builds six copies into a scratch Maps folder holding copies of the real source folders: China05 and China12
+    have accepted clashes, China09 the spy posts' gift, China10 the drain, China11 no map.ini."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ch = chaos()
+        cls.maps = tempfile.mkdtemp()
+        cls.dst = {}
+        for src in SCRATCH:
+            shutil.copytree(os.path.join(play_as.MAPS_DIR, src), os.path.join(cls.maps, src))
+        for src in BUILT:
+            cls.dst[src] = play_as.build(INFANTRY, cls.maps, src, src + INFANTRY.suffix, cls.ch)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.maps)
+
+    def read(self, folder, fn):
+        with open(os.path.join(folder, fn), "rb") as f:
+            return f.read()
+
+    def test_the_copy_holds_the_sources_files_renamed(self):
+        for src in BUILT:
+            with self.subTest(map=src):
+                out = src + INFANTRY.suffix
+                self.assertEqual(self.dst[src], os.path.join(self.maps, out))
+                mine = [f for f in os.listdir(os.path.join(self.maps, src)) if os.path.splitext(f)[0].lower() == src.lower()]
+                want = sorted([out + os.path.splitext(f)[1].lower() for f in mine] + ["map.ini"])
+                self.assertEqual(sorted(os.listdir(self.dst[src])), want)
+                for f in mine:
+                    ext = os.path.splitext(f)[1].lower()
+                    if ext in (".tga", ".wak"):
+                        self.assertEqual(self.read(self.dst[src], out + ext), self.read(os.path.join(self.maps, src), f))
+
+    def test_the_copy_is_the_swapped_map(self):
+        for src in BUILT:
+            with self.subTest(map=src):
+                source = load(src)
+                if src in play_as.DRAIN:
+                    source = no_drain.stop_drain(source)[0]
+                got = mapfile.decompress_map(self.read(self.dst[src], src + INFANTRY.suffix + ".map"))
+                want = play_as.play_as(self.ch, INFANTRY, source, play_as.map_gifts(ini_of(src)))[0]
+                if src in play_as.TRUCK_MAPS:
+                    want = play_as.truck_fallback(INFANTRY, want)
+                self.assertEqual(got, want)
+
+    def test_map_ini(self):
+        for src in BUILT:
+            with self.subTest(map=src):
+                text = mapcopy.read_map_ini(os.path.join(self.maps, src))
+                self.assertEqual(self.read(self.dst[src], "map.ini").decode("latin-1"), play_as.fix_map_ini(INFANTRY, text))
+        spy = self.read(self.dst["China09 Chaos Tank"], "map.ini").decode("latin-1")
+        self.assertIn("SpecialPowerTemplate = SuperweaponChinaCarpetBomb ; Play as Infantry: was "
+                      "Early_SuperweaponChinaCarpetBomb", spy)
+
+    def test_china10_drain_is_off(self):
+        got = mapfile.decompress_map(self.read(self.dst["China10 Chaos Tank"], "China10 Chaos Tank - Infantry.map"))
+        drain = [s.difficulties for s in mapfile.iter_scripts(got) if s.name.startswith("Score Degradation-")]
+        self.assertEqual(drain, [(0, 0, 0)] * 10)
+
+    def test_an_unaccepted_clash_stops_the_build(self):
+        src = "China05 Chaos Tank"
+        with self.assertRaisesRegex(play_as.PlayAsMismatch, "MineTrap"):
+            play_as.build(dataclasses.replace(INFANTRY, accepted_clashes={}), self.maps, src, src + " - X", self.ch)
+        self.assertFalse(os.path.exists(os.path.join(self.maps, src + " - X")))
+
+    def test_an_accepted_clash_that_stops_happening_stops_the_build(self):   # Review Focus 3
+        gla = [("Early_SuperweaponFrenzy", "GLACommandCenter", "SuperweaponMineTrap")]
+        for src, accepted in (("China01 Chaos Tank", {"China01 Chaos Tank": gla}),
+                              ("China07 Chaos Tank", {"China05 Chaos Tank": gla})):
+            with self.subTest(map=src), self.assertRaises(play_as.PlayAsMismatch):
+                play_as.build(dataclasses.replace(INFANTRY, accepted_clashes=accepted), self.maps, src, src + " - X",
+                              self.ch)
+            self.assertFalse(os.path.exists(os.path.join(self.maps, src + " - X")))
+
+    def test_rebuilding_gives_the_same_files(self):
+        src = "China01 Chaos Tank"
+        first = {f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}
+        play_as.build(INFANTRY, self.maps, src, src + INFANTRY.suffix, self.ch)
+        self.assertEqual({f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}, first)
 
 
 @unittest.skipUnless(HAVE_MAPS, SKIP)

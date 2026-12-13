@@ -537,8 +537,14 @@ def build(gen, maps, src_name, out_name, chaos):
         new = truck_fallback(gen, new)
     ini = fix_map_ini(gen, src_ini)
     clashes = new_clashes(chaos, gen, buf, src_ini, new, ini)
-    if clashes:
-        raise PlayAsMismatch(f"{src_name}: the copy gives the player side-bar clashes Kwai did not have: {clashes}")
+    accepted = gen.accepted_clashes.get(src_name, [])
+    extra = [c for c in clashes if c not in accepted]
+    if extra:
+        raise PlayAsMismatch(f"{src_name}: the copy gives the player side-bar clashes Kwai did not have: {extra}")
+    gone = [c for c in accepted if c not in clashes]
+    if gone:
+        raise PlayAsMismatch(f"{src_name}: accepted side-bar clashes no longer happen (Chaos or the map changed): "
+                             f"{gone}")
     dst = mapcopy.write_copy(maps, src_name, out_name, new, ini)   # uncompressed CkMp; the game reads both kinds
     counts = collections.Counter(kind for kind, _old, _new in changes)
     lines.append(", ".join(f"{counts[k]} {k}" for k in KIND_ORDER if counts[k]) + " strings swapped")
@@ -546,6 +552,7 @@ def build(gen, maps, src_name, out_name, chaos):
         lines.append(f"intro: spare nuke truck ({len(gen.truck_scripts)} scripts)")
     lines.append(f"map.ini: {CC} without {', '.join(gen.cc_tags)}")
     lines += [f"map.ini: {g} moved to {GIFTS[g][0]}" for g in gifts]
+    lines += [f"side bar: accepted after a capture: {power} vs {obj}'s {other}" for power, obj, other in accepted]
     for line in lines:
         print(" -", line)
     print("wrote", dst)
