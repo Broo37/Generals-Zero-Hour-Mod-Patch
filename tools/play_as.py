@@ -193,10 +193,13 @@ def promotion_sciences(chaos, faction):
     return out
 
 
-def _unlocks(chaos, gen, buf, player):
-    """{string offset: "Available"} for the player's locks on a power Kwai can't buy but the general can."""
+def _unlocks(chaos, gen, buf, player, gifts=()):
+    """{string offset: "Available"} for the player's locks on a power Kwai can't buy but the general can. A lock on a
+    science that one of `gifts` renames (GIFTS) belongs to the gift and keeps udr's value: on China09 it hides the
+    spy posts' science, which the Infantry General's own Carpet Bomb has the name of."""
     kwai = {s.lower() for s in promotion_sciences(chaos, KWAI)}
     own = {s.lower() for s in promotion_sciences(chaos, gen.faction)}
+    own -= {k.lower() for g in gifts for k in GIFTS[g][1]}
     out = {}
     for s in mapfile.iter_scripts(buf):
         for a in s.actions + s.else_actions:
@@ -219,7 +222,7 @@ def swap_edits(chaos, gen, buf, gifts=()):
     player's science lines is listed with kind "science", a lock set to Available with kind "unlock", and a name of
     one of `gifts` (map_gifts of the map.ini) with kind "gift"."""
     player = player_side(gen, buf)
-    unlocks = _unlocks(chaos, gen, buf, player)
+    unlocks = _unlocks(chaos, gen, buf, player, gifts)
     sciences = {k.lower(): v for k, v in gen.sciences.items()}
     names = {k.lower(): v for g in gifts for k, v in GIFTS[g][1].items()}
     edits, changes = {}, []
