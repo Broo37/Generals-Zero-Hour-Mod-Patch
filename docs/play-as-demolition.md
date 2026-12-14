@@ -101,7 +101,10 @@ pick A; the user can say "karl open" for B, leaving it open):
 
 11 lines on 9 maps; the build stops if a map's count changes. Other lines that name the Scud Storm are udr's mission
 logic, not locks, and get no Karl Gerat line: GLA12's object lists ("GLA Structure List", "Superweapon List", "GLA
-Dead Criteria") and its "player built a superweapon" check named Kassad's Scud Storm and now name Juhziz's.
+Dead Criteria") and its "player built a superweapon" check named Kassad's Scud Storm and now name Juhziz's. So on
+GLA12 (Normal and Hard) building the Karl Gerat does not start udr's "superweapon built" timer, one of the triggers
+that wake the US enemy and bring it 3 backup dozers; building the Scud Storm still does, and the enemy still wakes on
+the others (destroying its buildings, entering its inner perimeter, losing its second US base, the POW rescue).
 
 ## The side-bar fix
 
