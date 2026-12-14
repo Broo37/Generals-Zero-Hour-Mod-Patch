@@ -3,6 +3,8 @@ import unittest
 
 from tests.paths import CHAOS_GIB, HAVE_CHAOS
 from tests.test_mapwrite import MAPS
+from tests.test_play_as_tao import HAVE_MAPS, SKIP
+from tests.test_play_as_tao import load as load_china
 from tools import bigfile, mapfile
 
 
@@ -135,6 +137,79 @@ class MapSwapTests(unittest.TestCase):
         struct.pack_into("<i", bad, ds + 6, size + 1)
         with self.assertRaises(ValueError):
             self.ms.check_chunks(bytes(bad))
+
+
+def _first_with_string(actions):
+    """(action, index of its first non-empty string param) of the first such action, or None."""
+    for a in actions:
+        for i, p in enumerate(a.params):
+            if p.int_offset >= 0 and p.str_value:
+                return a, i
+    return None
+
+
+def _values(a, skip=None):
+    return [(p.ptype, p.int_value, p.real_value, p.str_value, p.coord) for k, p in enumerate(a.params) if k != skip]
+
+
+@unittest.skipUnless(HAVE_MAPS, SKIP)
+class InsertAfterTest(unittest.TestCase):
+    """mapswap.action_bytes and insert_after, on udr's China01 (China03 for an else-action)."""
+
+    @classmethod
+    def setUpClass(cls):
+        from tools import mapswap
+        cls.ms = mapswap
+        cls.buf = load_china("China01 Chaos Tank")
+        scripts = list(mapfile.iter_scripts(cls.buf))
+        cls.at = next(n for n, sc in enumerate(scripts) if len(sc.actions) >= 2 and _first_with_string(sc.actions[:1]))
+        cls.script = scripts[cls.at]
+        cls.a, cls.i = _first_with_string(cls.script.actions[:1])
+
+    def test_action_bytes_is_the_chunk(self):
+        b = self.ms.action_bytes(self.buf, self.a)
+        start = self.a.type_offset - 10
+        self.assertEqual(b, self.buf[start:start + len(b)])
+        self.assertEqual(struct.unpack_from("<i", b, 6)[0], len(b) - 10)
+        self.assertEqual(struct.unpack_from("<i", self.buf, start + 6)[0], len(b) - 10)
+
+    def test_a_twin_lands_right_after_its_line(self):   # Review Focus 2
+        twin = self.ms.action_bytes(self.buf, self.a, {self.i: "TwinValue"})
+        self.assertEqual(struct.unpack_from("<i", twin, 6)[0], len(twin) - 10)
+        out = self.ms.insert_after(self.buf, {self.a.type_offset: [twin]})
+        self.ms.check_chunks(out)
+        scripts = list(mapfile.iter_scripts(out))
+        s = scripts[self.at]
+        self.assertEqual([x.name for x in s.actions], [self.a.name] + [x.name for x in self.script.actions])
+        self.assertEqual(_values(s.actions[0]), _values(self.a))
+        self.assertEqual(s.actions[1].params[self.i].str_value, "TwinValue")
+        self.assertEqual(_values(s.actions[1], self.i), _values(self.a, self.i))
+        self.assertEqual([_values(x) for x in s.actions[2:]], [_values(x) for x in self.script.actions[1:]])
+        self.assertEqual([_values(x) for x in s.else_actions], [_values(x) for x in self.script.else_actions])
+        views = script_views(out)
+        old = script_views(self.buf)
+        self.assertEqual(views[:self.at] + views[self.at + 1:], old[:self.at] + old[self.at + 1:])
+
+    def test_an_else_twin_stays_in_the_else_list(self):   # Review Focus 2
+        buf = load_china("China03 Chaos Tank")
+        scripts = list(mapfile.iter_scripts(buf))
+        at = next(n for n, sc in enumerate(scripts) if _first_with_string(sc.else_actions))
+        a, i = _first_with_string(scripts[at].else_actions)
+        out = self.ms.insert_after(buf, {a.type_offset: [self.ms.action_bytes(buf, a, {i: "TwinValue"})]})
+        self.ms.check_chunks(out)
+        s, old = list(mapfile.iter_scripts(out))[at], scripts[at]
+        self.assertEqual([_values(x) for x in s.actions], [_values(x) for x in old.actions])
+        k = old.else_actions.index(a)
+        self.assertEqual(len(s.else_actions), len(old.else_actions) + 1)
+        self.assertEqual(s.else_actions[k + 1].params[i].str_value, "TwinValue")
+        self.assertEqual(_values(s.else_actions[k + 1], i), _values(a, i))
+
+    def test_nothing_to_insert_gives_the_same_bytes(self):
+        self.assertEqual(self.ms.insert_after(self.buf, {}), bytes(self.buf))
+
+    def test_only_after_an_action(self):
+        with self.assertRaises(ValueError):
+            self.ms.insert_after(self.buf, {self.a.type_offset + 1: [b""]})
 
 
 if __name__ == "__main__":

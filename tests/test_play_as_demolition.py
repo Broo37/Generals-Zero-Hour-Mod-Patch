@@ -350,5 +350,104 @@ class SwapTest(unittest.TestCase):
                               for v in b[2]])
 
 
+def stripped(value):
+    return (value or "").strip()
+
+
+@unittest.skipUnless(HAVE_GLA, SKIP_GLA)
+class TwinTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ch = chaos()
+        cls.maps = {}
+        for src in GLA:
+            swapped, _changes = play_as.play_as(cls.ch, DEMOLITION, load_gla(src), kept=kept_of(src))
+            out, twins = play_as.add_twins(cls.ch, DEMOLITION, swapped, kept_of(src))
+            cls.maps[src] = (swapped, out, twins)
+
+    def test_karl_twins_per_map(self):
+        counts = {src: sum(1 for kind, _o, _n in twins if kind == "twin") for src, (_s, _o, twins) in self.maps.items()}
+        self.assertEqual(counts, {src: DEMOLITION.twin_lines.get(src, 0) for src in GLA})
+        self.assertEqual(sum(counts.values()), 11)
+
+    def test_twins_sit_after_their_lines(self):   # Review Focus 2
+        karl = {v: k for k, v in DEMOLITION.twins.items()}
+        for src, (_swapped, out, _twins) in self.maps.items():
+            with self.subTest(map=src):
+                mapswap.check_chunks(out)
+                found = 0
+                for s in mapfile.iter_scripts(out):
+                    for line in (s.actions, s.else_actions):
+                        for n, a in enumerate(line):
+                            at = play_as.TWIN_ACTIONS.get(a.name)
+                            if at is None or stripped(a.params[at].str_value) not in karl:
+                                continue
+                            found += 1
+                            prev = line[n - 1]
+                            self.assertGreater(n, 0)
+                            self.assertEqual(prev.name, a.name)
+                            self.assertEqual(stripped(prev.params[at].str_value),
+                                             karl[stripped(a.params[at].str_value)])
+                            self.assertEqual([(p.ptype, p.int_value, p.str_value) for k, p in enumerate(a.params) if k != at],
+                                             [(p.ptype, p.int_value, p.str_value) for k, p in enumerate(prev.params) if k != at])
+                self.assertEqual(found, DEMOLITION.twin_lines.get(src, 0))
+
+    def test_gla09_lock_twins(self):
+        swapped, out, twins = self.maps[GLA[8]]
+        locks = sorted((stripped(o), stripped(n)) for kind, o, n in twins if kind == "lock")
+        self.assertEqual(locks, [("Slth_GLABuildingAirpad", "Demo_GLABuildingAirpad"),
+                                 ("Slth_GLAScudStorm", "Demo_GLAScudStorm"), ("Slth_GLAScudStorm", "Demo_GLAScudStorm")])
+        after = []
+        for s in mapfile.iter_scripts(out):
+            for line in (s.actions, s.else_actions):
+                for n, a in enumerate(line):
+                    if a.name != "TECHTREE_MODIFY_BUILDABILITY_OBJECT" or n == 0:
+                        continue
+                    prev = line[n - 1]
+                    if (prev.name == a.name and stripped(prev.params[0].str_value).startswith("Slth_")
+                            and stripped(a.params[0].str_value).startswith("Demo_")):
+                        self.assertEqual(stripped(a.params[0].str_value),
+                                         "Demo_" + stripped(prev.params[0].str_value)[len("Slth_"):])
+                        self.assertEqual(a.params[1].int_value, prev.params[1].int_value)
+                        after.append((stripped(a.params[0].str_value), a.params[1].int_value))
+        self.assertEqual(sorted(after), [("Demo_GLABuildingAirpad", 2), ("Demo_GLAScudStorm", 0),
+                                         ("Demo_GLAScudStorm", 2)])
+        names = [stripped(a.params[0].str_value) for s in mapfile.iter_scripts(out) for a in s.actions + s.else_actions
+                 if a.name == "TECHTREE_MODIFY_BUILDABILITY_OBJECT"]
+        before = [stripped(a.params[0].str_value) for s in mapfile.iter_scripts(swapped)
+                  for a in s.actions + s.else_actions if a.name == "TECHTREE_MODIFY_BUILDABILITY_OBJECT"]
+        self.assertEqual(len(names), len(before) + 5)
+        self.assertEqual(names.count("Slth_GLAVehicleUnderminer"), before.count("Slth_GLAVehicleUnderminer"))
+        self.assertFalse([n for n in names if "underminer" in n.lower() and not n.startswith("Slth_")])
+
+    def test_a_stray_scud_storm_line_stops_the_build(self):
+        # a lock or button line naming the Scud Storm where add_twins does not twin it: here the worker whose bar
+        # loses the button
+        swapped = self.maps[GLA[0]][0]
+        a = next(a for s in mapfile.iter_scripts(swapped) for a in s.actions + s.else_actions
+                 if a.name == "COMMANDBAR_REMOVE_BUTTON_OBJECTTYPE")
+        stray = mapswap.replace_strings(swapped, {a.params[1].int_offset + 8: "Demo_GLAScudStorm"})
+        with self.assertRaisesRegex(play_as.PlayAsMismatch, "Demo_GLAScudStorm"):
+            play_as.add_twins(self.ch, DEMOLITION, stray)
+
+    def test_gla12_lists_get_no_karl(self):
+        # udr's GLA12 object lists and "player built a superweapon" check name Kassad's Scud Storm: they name Juhziz's
+        # after the swap, and the Karl Gerat (buildable there) stays out of udr's mission logic
+        swapped, out, twins = self.maps[GLA[11]]
+        self.assertEqual(twins, [])
+        self.assertEqual(out, swapped)
+        lines = [(a.name, stripped(a.params[1].str_value)) for s in mapfile.iter_scripts(out)
+                 for a in [c for cl in s.conditions for c in cl] + s.actions
+                 if any(stripped(p.str_value) == "Demo_GLAScudStorm" for p in a.params)]
+        self.assertEqual(sorted(lines), [("BUILT_BY_PLAYER", "ThePlayer")] + [("OBJECTLIST_ADDOBJECTTYPE",
+                                                                               "Demo_GLAScudStorm")] * 3)
+
+    def test_china_maps_get_no_twins(self):
+        import build_play_as_infantry as infantry
+        from tests.test_play_as_tao import load
+        swapped, _changes = play_as.play_as(self.ch, infantry.INFANTRY, load("China01 Chaos Tank"))
+        self.assertEqual(play_as.add_twins(self.ch, infantry.INFANTRY, swapped), (swapped, []))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -79,7 +79,13 @@ TRUCK_SPEC = {"NAMED_ENTERED_AREA": (37, [14, 9]), "NAMED_DESTROYED": (15, [14])
 for _name, _spec in TRUCK_SPEC.items():
     if mapwrite.SPEC.setdefault(_name, _spec) != _spec:
         raise ImportError(f"tools.mapwrite has {_name} as {mapwrite.SPEC[_name]}, not {_spec}")
-KIND_ORDER = ("faction", "object", "team_unit", "param", "science", "unlock", "gift")
+# a script action whose param names the thing it is about: {action: that param's index} (add_twins)
+TWIN_ACTIONS = {"TECHTREE_MODIFY_BUILDABILITY_OBJECT": 0, "COMMANDBAR_REMOVE_BUTTON_OBJECTTYPE": 0}
+# the lock and button families: a twins key in one of their lines that add_twins does not twin stops the build (the
+# twin would be locked or open when the key is not). Other lines that name a key (object lists, attack priorities,
+# conditions) are udr's mission logic and get no twin: GLA12's lists name the Scud Storm, not the Karl Gerat.
+LOCK_FAMILIES = ("TECHTREE_", "COMMANDBAR_")
+KIND_ORDER = ("faction", "object", "team_unit", "param", "science", "unlock", "gift", "lock", "twin")
 
 
 class PlayAsMismatch(Exception):
@@ -362,10 +368,43 @@ def _one_script(scripts, name):
     return found[0]
 
 
-def _raw_action(buf, action):
-    """The whole ScriptAction chunk of a parsed action, header included, as the map holds it."""
-    size = struct.unpack_from("<i", buf, action.type_offset - 4)[0]
-    return buf[action.type_offset - 10:action.type_offset + size]
+def add_twins(chaos, gen, buf, kept=frozenset()):
+    """(the swapped map with copies of some script lines right after them, [(kind, old, new)]):
+    - with kept sides, each GLOBAL_ACTIONS line naming a source thing the general has a version of (kind "lock"): the
+      line stays the source's (swap_edits), so the kept sides stay locked, and the copy locks the general's;
+    - each TWIN_ACTIONS line naming a General.twins key, the copies above included (kind "twin"): the twin's line
+      follows the key's, so it is locked and unlocked exactly when the key is.
+    Raises PlayAsMismatch when a twins key sits in any other lock or button line (LOCK_FAMILIES)."""
+    prefix = gen.source.prefix.lower()
+    twins = {k.lower(): v for k, v in gen.twins.items()}
+    inserts, changes = {}, []
+    for s in mapfile.iter_scripts(buf):
+        for a in s.actions + s.else_actions:
+            at = TWIN_ACTIONS.get(a.name)
+            for i, p in enumerate(a.params):
+                if (p.int_offset >= 0 and p.str_value.strip().lower() in twins and i != at
+                        and a.name.startswith(LOCK_FAMILIES)):
+                    raise PlayAsMismatch(f"{s.name}: {a.name} names {p.str_value.strip()}: add_twins does not know it")
+            if at is None or len(a.params) <= at or a.params[at].int_offset < 0:
+                continue
+            names = [a.params[at].str_value]
+            if kept and a.name in GLOBAL_ACTIONS and names[0].strip().lower().startswith(prefix):
+                lock = new_name(chaos, gen, names[0])
+                if lock is not None:
+                    changes.append(("lock", names[0], lock))
+                    names.append(lock)
+            copies = names[1:]
+            for name in names:
+                twin = twins.get(name.strip().lower())
+                if twin is not None:
+                    new = _respace(name, twin)
+                    changes.append(("twin", name, new))
+                    copies.append(new)
+            if copies:
+                inserts[a.type_offset] = [mapswap.action_bytes(buf, a, {at: new}) for new in copies]
+    out = mapswap.insert_after(buf, inserts)
+    mapswap.check_chunks(out)
+    return out, changes
 
 
 def _inside(point, poly):
@@ -442,9 +481,9 @@ def truck_fallback(gen, buf):
                    oneshot=True, delay=0)
     # then udr's own lines: the truck's team the enemy of the parade, the attack (on the spare), the rest of his
     # detonation (panic sound off, the flash and end-of-parade timers, the music)
-    tail = ([_raw_action(buf, a) for a in enemies]
+    tail = ([mapswap.action_bytes(buf, a) for a in enemies]
             + [mapwrite.encode_call(m, "ScriptAction", "NAMED_ATTACK_AREA", [gen.spare, BLAST])]
-            + [_raw_action(buf, a) for a in det.actions[1:]])
+            + [mapswap.action_bytes(buf, a) for a in det.actions[1:]])
     cid, ver, size = struct.unpack_from("<IHi", spare)
     body = spare[10:] + b"".join(tail)
     spare = struct.pack("<IHi", cid, ver, len(body)) + body

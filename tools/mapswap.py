@@ -1,9 +1,11 @@
-"""Find and replace strings in a decompressed map (the CkMp bytes of a .map), whatever the new string's length.
+"""Find and replace strings in a decompressed map (the CkMp bytes of a .map), whatever the new string's length, and
+copy a script action in right after itself.
 
 Four kinds of string can change: a side's faction (`playerFaction`), a team's unit types (`teamUnitType1..7`), a
-placed object's template and a script parameter. Every chunk that holds a changed string gets its size fixed, so the
-game reads the map exactly as before except for those strings. Only values change: no new names go into the map's
-name table."""
+placed object's template and a script parameter. A script action can be copied with other parameter strings
+(action_bytes) and put right after the original, in the same list (insert_after). Every chunk that holds a change gets
+its size fixed, so the game reads the map exactly as before except for those strings and lines. Only values change:
+no new names go into the map's name table."""
 import bisect
 import struct
 from dataclasses import dataclass
@@ -185,4 +187,47 @@ def replace_strings(buf, edits):
             struct.pack_into("<i", out, header + 6, de - ds + d)
     for o in reversed(offsets):
         out[o:o + 2 + len(known[o])] = struct.pack("<H", len(new[o])) + new[o]
+    return bytes(out)
+
+
+def action_bytes(buf, action, values=None):
+    """The whole ScriptAction chunk of a parsed action (mapfile.Action), header included, as the map holds it; with
+    each {param index: new string} of values put in and the chunk's size fixed."""
+    start = action.type_offset - 10
+    size = struct.unpack_from("<i", buf, action.type_offset - 4)[0]
+    out = bytearray(buf[start:action.type_offset + size])
+    for i in sorted(values or {}, reverse=True):
+        p = action.params[i]
+        if p.int_offset < 0:
+            raise ValueError(f"{action.name} param {i} holds no string")
+        at = p.int_offset + 8 - start
+        old = struct.unpack_from("<H", out, at)[0]
+        new = values[i].encode("latin-1")
+        if len(new) > 0xFFFF:
+            raise ValueError("a new string is longer than 65535 bytes")
+        out[at:at + 2 + old] = struct.pack("<H", len(new)) + new
+    struct.pack_into("<i", out, 6, len(out) - 10)
+    return bytes(out)
+
+
+def insert_after(buf, inserts):
+    """Return buf with the chunks of each {action type offset: [chunk bytes, ...]} put right after that script action
+    (or else-action), in order. Every chunk that holds the whole action grows by the inserted length."""
+    if not inserts:
+        return bytes(buf)
+    known = {a.type_offset for s in mapfile.iter_scripts(buf) for a in s.actions + s.else_actions}
+    bad = sorted(set(inserts) - known)
+    if bad:
+        raise ValueError(f"not a script action's type offset: {bad[:5]}")
+    spots = []
+    for t, chunks in inserts.items():
+        size = struct.unpack_from("<i", buf, t - 4)[0]
+        spots.append((t - 10, t + size, b"".join(chunks)))
+    out = bytearray(buf)
+    for header, ds, de in _all_chunks(MapFile(buf)):
+        grow = sum(len(blob) for start, end, blob in spots if ds <= start and end <= de)
+        if grow:
+            struct.pack_into("<i", out, header + 6, de - ds + grow)
+    for _start, end, blob in sorted(spots, key=lambda spot: spot[1], reverse=True):
+        out[end:end] = blob
     return bytes(out)
