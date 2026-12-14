@@ -3,11 +3,13 @@ import collections
 import copy
 import dataclasses
 import os
+import shutil
+import tempfile
 import unittest
 
 import build_lend_lease_fix as lend_lease
 import build_play_as_demolition as demo
-from build_play_as_demolition import COPIES, DEMO, DEMOLITION, SCIENCES
+from build_play_as_demolition import ACCEPTED_CLASHES, COPIES, DEMO, DEMOLITION, NO_FIX, SCIENCES
 from tests.paths import HAVE_CHAOS_INI
 from tests.test_play_as_tao import calls, factions, script_shape
 from tools import mapcopy, mapfile, mapswap, play_as
@@ -447,6 +449,162 @@ class TwinTest(unittest.TestCase):
         from tests.test_play_as_tao import load
         swapped, _changes = play_as.play_as(self.ch, infantry.INFANTRY, load("China01 Chaos Tank"))
         self.assertEqual(play_as.add_twins(self.ch, infantry.INFANTRY, swapped), (swapped, []))
+
+
+def templates_of(buf, side):
+    """Templates of the objects placed on a side's teams."""
+    owners = mapfile.team_owners(buf)
+    return {o.template for o in mapfile.placed(buf) if owners.get(o.team, o.team) == side}
+
+
+@unittest.skipUnless(HAVE_GLA, SKIP_GLA)
+class MayOwnTest(unittest.TestCase):
+    def test_sides_handed_over_whole(self):   # Review Focus 4
+        ch = chaos()
+        buf, ini = load_gla(GLA[7]), gla_ini(GLA[7])
+        base = templates_of(buf, "GLABase")
+        nobody = play_as.may_own(ch, buf, ini, "PlyrNobody")
+        self.assertTrue(base - nobody)
+        self.assertLessEqual(base, play_as.may_own(ch, buf, ini, "PlyrGLA"))
+        buf, ini = load_gla(GLA[0]), gla_ini(GLA[0])
+        east = templates_of(buf, "EastSideForces")
+        self.assertEqual(east, {"GLAVehicleTechnicalChassisTwo", "GLAVehicleTechnicalChassisThree"})
+        self.assertLessEqual(east, play_as.may_own(ch, buf, ini, "Player"))
+        self.assertFalse(east & play_as.may_own(ch, buf, ini, "PlyrNobody"))
+
+
+class FixMapIniTest(unittest.TestCase):
+    def test_refuses_a_map_ini_that_already_changes_the_tag(self):
+        with self.assertRaises(ValueError):
+            play_as.fix_map_ini(DEMOLITION, "Object GLACommandCenter\r\n  RemoveModule ModuleTag_11\r\nEnd\r\n")
+
+    def test_refuses_a_map_ini_naming_kassad_things(self):
+        with self.assertRaisesRegex(play_as.PlayAsMismatch, "Slth_GLABarracks"):
+            play_as.fix_map_ini(DEMOLITION, "; Slth_GLAPalace in a comment is fine\r\nObject Slth_GLABarracks\r\nEnd\r\n")
+
+    def test_without_the_block(self):
+        text = "Object GLAInfantryRebel\r\n  VisionRange = 300 ; Slth_ in a comment\r\nEnd\r\n"
+        self.assertEqual(play_as.fix_map_ini(DEMOLITION, text, add_block=False), text)
+        self.assertIsNone(play_as.fix_map_ini(DEMOLITION, None, add_block=False))
+        with self.assertRaises(ValueError):
+            play_as.fix_map_ini(DEMOLITION, "Object GLACommandCenter\r\n  RemoveModule ModuleTag_11\r\nEnd\r\n",
+                                add_block=False)
+
+
+@unittest.skipUnless(HAVE_GLA, SKIP_GLA)
+class SideBarTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ch = chaos()
+        cls.maps = {}
+        for src in GLA:
+            before, ini = load_gla(src), gla_ini(src)
+            swapped, _changes = play_as.play_as(cls.ch, DEMOLITION, before, kept=kept_of(src))
+            after = play_as.add_twins(cls.ch, DEMOLITION, swapped, kept_of(src))[0]
+            cls.maps[src] = (before, ini, after)
+
+    def clashes(self, src, add_block):
+        before, ini, after = self.maps[src]
+        fixed = play_as.fix_map_ini(DEMOLITION, ini, add_block=add_block)
+        return play_as.new_clashes(self.ch, DEMOLITION, before, ini, after, fixed, kept_of(src))
+
+    def test_new_clashes_are_exactly_the_accepted_ones(self):
+        for src in GLA:
+            with self.subTest(map=src):
+                self.assertEqual(self.clashes(src, src not in NO_FIX), ACCEPTED_CLASHES.get(src, []))
+        self.assertEqual(sorted(ACCEPTED_CLASHES), [GLA[5], GLA[7], GLA[8], GLA[9], GLA[11]])
+
+    def test_gla06_clash_is_only_the_missing_block(self):   # Review Focus 5
+        self.assertEqual(self.clashes(GLA[5], True), [])
+
+
+BUILT = [GLA[0], GLA[5], GLA[7], GLA[8], GLA[11]]
+SCRATCH = BUILT + [GLA[6]]
+
+
+@unittest.skipUnless(HAVE_GLA and all(os.path.exists(gla_path(s)) for s in SCRATCH), SKIP_GLA)
+class BuildTest(unittest.TestCase):
+    """Builds five copies into a scratch Maps folder holding copies of udr's folders: GLA01 a whole side handed over
+    and a Karl Gerat line, GLA06 no side-bar block, GLA08 and GLA12 accepted US Command Center clashes, GLA09 the kept
+    enemy and its lock twins."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ch = chaos()
+        cls.maps = tempfile.mkdtemp()
+        cls.dst = {}
+        for src in SCRATCH:
+            shutil.copytree(os.path.join(play_as.MAPS_DIR, src), os.path.join(cls.maps, src))
+        for src in BUILT:
+            cls.dst[src] = play_as.build(DEMOLITION, cls.maps, src, src + DEMOLITION.suffix, cls.ch)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.maps)
+
+    def read(self, folder, fn):
+        with open(os.path.join(folder, fn), "rb") as f:
+            return f.read()
+
+    def test_the_copy_holds_the_sources_files_renamed(self):
+        for src in BUILT:
+            with self.subTest(map=src):
+                out = src + DEMOLITION.suffix
+                self.assertEqual(self.dst[src], os.path.join(self.maps, out))
+                mine = [f for f in os.listdir(os.path.join(self.maps, src)) if os.path.splitext(f)[0].lower() == src.lower()]
+                want = sorted([out + os.path.splitext(f)[1].lower() for f in mine] + ["map.ini"])
+                self.assertEqual(sorted(os.listdir(self.dst[src])), want)
+                for f in mine:
+                    ext = os.path.splitext(f)[1].lower()
+                    if ext in (".tga", ".wak"):
+                        self.assertEqual(self.read(self.dst[src], out + ext), self.read(os.path.join(self.maps, src), f))
+
+    def test_the_copy_is_the_swapped_map(self):
+        for src in BUILT:
+            with self.subTest(map=src):
+                got = mapfile.decompress_map(self.read(self.dst[src], src + DEMOLITION.suffix + ".map"))
+                swapped = play_as.play_as(self.ch, DEMOLITION, load_gla(src), kept=kept_of(src))[0]
+                self.assertEqual(got, play_as.add_twins(self.ch, DEMOLITION, swapped, kept_of(src))[0])
+
+    def test_map_ini(self):
+        for src in BUILT:
+            if src in NO_FIX:
+                continue
+            with self.subTest(map=src):
+                text = mapcopy.read_map_ini(os.path.join(self.maps, src))
+                self.assertEqual(self.read(self.dst[src], "map.ini").decode("latin-1"),
+                                 play_as.fix_map_ini(DEMOLITION, text))
+
+    def test_gla06_keeps_udrs_map_ini(self):   # Review Focus 5
+        src = GLA[5]
+        with open(mapcopy.map_ini_path(os.path.join(self.maps, src)), "rb") as f:
+            self.assertEqual(self.read(self.dst[src], "map.ini"), f.read())
+
+    def test_a_wrong_twin_count_stops_the_build(self):
+        src = GLA[0]
+        with self.assertRaisesRegex(play_as.PlayAsMismatch, "twin"):
+            play_as.build(dataclasses.replace(DEMOLITION, twin_lines={}), self.maps, src, src + " - X", self.ch)
+        self.assertFalse(os.path.exists(os.path.join(self.maps, src + " - X")))
+
+    def test_an_unaccepted_clash_stops_the_build(self):
+        src = GLA[7]
+        with self.assertRaisesRegex(play_as.PlayAsMismatch, "AmericaCommandCenter"):
+            play_as.build(dataclasses.replace(DEMOLITION, accepted_clashes={}), self.maps, src, src + " - X", self.ch)
+        self.assertFalse(os.path.exists(os.path.join(self.maps, src + " - X")))
+
+    def test_an_accepted_clash_that_stops_happening_stops_the_build(self):
+        src = GLA[6]
+        accepted = {src: list(ACCEPTED_CLASHES[GLA[7]])}
+        with self.assertRaises(play_as.PlayAsMismatch):
+            play_as.build(dataclasses.replace(DEMOLITION, accepted_clashes=accepted), self.maps, src, src + " - X",
+                          self.ch)
+        self.assertFalse(os.path.exists(os.path.join(self.maps, src + " - X")))
+
+    def test_rebuilding_gives_the_same_files(self):
+        src = GLA[8]
+        first = {f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}
+        play_as.build(DEMOLITION, self.maps, src, src + DEMOLITION.suffix, self.ch)
+        self.assertEqual({f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}, first)
 
 
 if __name__ == "__main__":

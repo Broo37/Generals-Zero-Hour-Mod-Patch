@@ -1,18 +1,25 @@
-"""Copies of udr's China Chaos Tank missions where the player is another China general instead of Kwai (Tank General).
+"""Copies of udr's campaign missions where the player is another general than the one udr made them for.
 
-One table per general (`General`): build_play_as_tao.py (Tao, the Nuke General) and build_play_as_infantry.py (the
-Infantry General). Each copy "China0N Chaos Tank - <label>" in the user's Maps folder gets:
-- the player's side switched to the general's faction (his rank tree, side bar and general powers);
-- every Kwai thing on the map turned into his, whoever owns it: placed objects, team unit lists and script
-  parameters. Tank_X becomes <prefix>X, or a stand-in where he has no twin;
+The "from" general is a `Source` table: KWAI_SOURCE (udr's China Chaos Tank missions, Kwai the Tank General) or
+KASSAD_SOURCE (udr's GLA Chaos Stealth Ver2 missions, Kassad the Stealth General). The general the player becomes is a
+`General` table: build_play_as_tao.py (Tao, the Nuke General), build_play_as_infantry.py (the Infantry General), both
+on Kwai's maps, and build_play_as_demolition.py (Juhziz, the Demolition General) on Kassad's. Each copy
+"<source map> - <label>" in the user's Maps folder gets:
+- every side with the source general's faction switched to the general's (his rank tree, side bar and general powers),
+  apart from the map's kept sides (General.kept_sides: GLA09's enemy is Kassad himself);
+- every source thing on the map turned into his, whoever owns it (apart from what kept sides own): placed objects,
+  team unit lists and script parameters. Tank_X / Slth_X becomes <prefix>X, or a stand-in where he has no twin;
 - the rank-power names in the player's science locks and grants switched to his;
-- (build part) a map.ini block that makes his side-bar powers work, and on China10 the opinion drain switched off;
+- copies of some script lines right after udr's (add_twins): his build locks next to the kept sides' on a map with
+  kept sides, and the lines of a thing of his that follows another (Juhziz's Karl Gerat follows the Scud Storm);
+- (build part) a map.ini block that makes his side-bar powers work (not on General.no_fix maps), and on China10 the
+  opinion drain switched off;
 - on China09, udr's spy-post carpet bomb moved to Kwai's carpet bomb, so it stays the spy posts' own power;
 - on China01, a spare nuke truck for the intro when udr's truck dies before its blast area (truck_fallback).
-The build stops when a copy would give the player a side-bar clash Kwai did not have (new_clashes), unless the
-general's table accepts that clash on that map.
+The build stops when a copy would give the player a side-bar clash the source general did not have (new_clashes),
+unless the general's table accepts that clash on that map.
 
-udr's own folders are only read. See docs/play-as-tao.md and docs/play-as-infantry.md.
+udr's own folders are only read. See docs/play-as-tao.md, docs/play-as-infantry.md and docs/play-as-demolition.md.
 """
 import argparse
 import collections
@@ -53,6 +60,8 @@ GIFTS = {"Early_SuperweaponChinaCarpetBomb": ("SuperweaponChinaCarpetBomb",
                                                "Early_Command_ChinaCarpetBomb": "Command_ChinaCarpetBomb"})}
 # script actions that hand a team or a named object to a player: (action, its params: what, to whom)
 HAND_OVERS = {"TEAM_TRANSFER_TO_PLAYER": "team", "NAMED_TRANSFER_OWNERSHIP_PLAYER": "name"}
+# a script action that hands a whole side to a player: params (the side handed over, the side that gets it)
+TRANSFER_SIDE = "PLAYER_TRANSFER_OWNERSHIP_PLAYER"
 # script actions that name no player but bind every player: the engine sets a build lock on the building type itself
 # (ScriptActions::doModifyBuildableStatus -> GameLogic::setBuildableStatusOverride). On a map with kept sides their
 # source names stay, so the kept sides stay locked, and add_twins adds the general's line after each.
@@ -532,12 +541,14 @@ def _move_gifts(gen, text):
     return text
 
 
-def fix_map_ini(gen, text):
-    """map.ini text (None: the map has none) with the side-bar block added at the end and udr's gifts moved to the
-    source's powers (Source.gifts), keeping the file's line endings. Raises ValueError when a block of the plain
-    Command Center already names one of the tags (already fixed, or changed so a RemoveModule would not find the tag
-    and the map would fail to load), and PlayAsMismatch when the text names a source thing outside a comment."""
+def fix_map_ini(gen, text, add_block=True):
+    """map.ini text (None: the map has none) with the side-bar block added at the end (unless add_block is False:
+    General.no_fix) and udr's gifts moved to the source's powers (Source.gifts), keeping the file's line endings.
+    Without the block, None stays None. Raises ValueError when a block of the plain Command Center already names one
+    of the tags (already fixed, or changed so a RemoveModule would not find the tag and the map would fail to load),
+    and PlayAsMismatch when the text names a source thing outside a comment."""
     src = gen.source
+    had = text is not None
     text = text or ""
     for name, lines in lend_lease._object_blocks(text):
         if name.lower() == src.plain_cc.lower():
@@ -549,6 +560,8 @@ def fix_map_ini(gen, text):
     if kwai:
         raise PlayAsMismatch(f"map.ini names {src.label} things: {kwai}")
     text = _move_gifts(gen, text)
+    if not add_block:
+        return text if had else None
     nl = "\n" if "\n" in text and "\r\n" not in text else "\r\n"
     block = nl.join(gen.fix) + nl
     if not text:
@@ -659,18 +672,20 @@ def _capturable(chaos, obj, ini_kinds):
 
 
 def may_own(chaos, buf, ini, side):
-    """Templates of what a side can come to own on a map besides its own builds: objects placed on its teams, objects
-    and team units a script hands to it (HAND_OVERS), and placed objects it can capture (KindOf CAPTURABLE, with the
-    map.ini's changes)."""
-    given = {"team": set(), "name": set()}
+    """Templates of what a side can come to own on a map besides its own builds: objects placed on its teams or on the
+    teams of a side handed to it whole (TRANSFER_SIDE), objects and team units a script hands to it (HAND_OVERS), and
+    placed objects it can capture (KindOf CAPTURABLE, with the map.ini's changes)."""
+    given, sides = {"team": set(), "name": set()}, {side}
     for s in mapfile.iter_scripts(buf):
         for a in s.actions + s.else_actions:
             if a.name in HAND_OVERS and len(a.params) > 1 and a.params[1].str_value == side:
                 given[HAND_OVERS[a.name]].add(a.params[0].str_value)
+            elif a.name == TRANSFER_SIDE and len(a.params) > 1 and a.params[1].str_value == side:
+                sides.add(a.params[0].str_value)
     owners, kinds = mapfile.team_owners(buf), _ini_lines(ini, "KindOf")
     placed = mapfile.placed(buf)
     out = {o.template for o in placed
-           if owners.get(o.team, o.team) == side or o.team in given["team"] or o.name in given["name"]}
+           if owners.get(o.team, o.team) in sides or o.team in given["team"] or o.name in given["name"]}
     out |= {t for t in {o.template for o in placed} - out if _capturable(chaos, t, kinds)}
     teams = mapfile.teams(buf)
     for team in given["team"]:
@@ -678,12 +693,12 @@ def may_own(chaos, buf, ini, side):
     return out
 
 
-def new_clashes(chaos, gen, before, before_ini, after, after_ini):
+def new_clashes(chaos, gen, before, before_ini, after, after_ini, kept=frozenset()):
     """[(the general's side-bar power, object, the other power it would fire)] for each side-bar clash the copy gives
     the player that udr's map did not give the source general (the same object with a power of the same type), over
     everything the
-    player can come to own (may_own) and its own Command Center."""
-    player = player_side(gen, before)
+    player can come to own (may_own) and its own Command Center. kept: the map's General.kept_sides."""
+    player = player_side(gen, before, kept)
 
     def clashes(buf, ini, cc, side_bar):
         removed = {}
@@ -710,11 +725,18 @@ def build(gen, maps, src_name, out_name, chaos):
         lines.append(f"opinion drain off: {len(drained)} scripts")
     src_ini = mapcopy.read_map_ini(src)
     gifts = map_gifts(src_ini, source.gifts)
-    new, changes = play_as(chaos, gen, buf, gifts)
+    kept = gen.kept_sides.get(src_name, frozenset())
+    new, changes = play_as(chaos, gen, buf, gifts, kept)
+    new, added = add_twins(chaos, gen, new, kept)
+    twins = sum(1 for kind, _old, _new in added if kind == "twin")
+    if twins != gen.twin_lines.get(src_name, 0):
+        raise PlayAsMismatch(f"{src_name}: {twins} twin lines, the table expects {gen.twin_lines.get(src_name, 0)} "
+                             f"(udr's lines for {', '.join(gen.twins)} are not where they were)")
     if src_name in source.truck_maps:
         new = truck_fallback(gen, new)
-    ini = fix_map_ini(gen, src_ini)
-    clashes = new_clashes(chaos, gen, buf, src_ini, new, ini)
+    add_block = src_name not in gen.no_fix
+    ini = fix_map_ini(gen, src_ini, add_block)
+    clashes = new_clashes(chaos, gen, buf, src_ini, new, ini, kept)
     accepted = gen.accepted_clashes.get(src_name, [])
     extra = [c for c in clashes if c not in accepted]
     if extra:
@@ -725,11 +747,21 @@ def build(gen, maps, src_name, out_name, chaos):
         raise PlayAsMismatch(f"{src_name}: accepted side-bar clashes no longer happen (Chaos or the map changed): "
                              f"{gone}")
     dst = mapcopy.write_copy(maps, src_name, out_name, new, ini)   # uncompressed CkMp; the game reads both kinds
-    counts = collections.Counter(kind for kind, _old, _new in changes)
-    lines.append(", ".join(f"{counts[k]} {k}" for k in KIND_ORDER if counts[k]) + " strings swapped")
+    counts = collections.Counter(kind for kind, _old, _new in changes + added)
+    lines.append(", ".join(f"{counts[k]} {k}" for k in KIND_ORDER if counts[k] and k not in ("lock", "twin"))
+                 + " strings swapped")
+    if added:
+        lines.append(f"lines added after udr's: {counts['lock']} lock, {counts['twin']} twin "
+                     f"({', '.join(sorted({new.strip() for _k, _old, new in added}))})")
+    if kept:
+        lines.append(f"kept {source.label}'s: {', '.join(sorted(kept))}")
     if src_name in source.truck_maps:
         lines.append(f"intro: spare nuke truck ({len(gen.truck_scripts)} scripts)")
-    lines.append(f"map.ini: {source.plain_cc} without {', '.join(gen.cc_tags)}")
+    if add_block:
+        lines.append(f"map.ini: {source.plain_cc} without {', '.join(gen.cc_tags)}")
+    else:
+        lines.append(f"map.ini: no side-bar block ({source.plain_cc} keeps "
+                     f"{', '.join(f'{t} {p}' for t, p in gen.cc_tags.items())})")
     lines += [f"map.ini: {g} moved to {source.gifts[g][0]}" for g in gifts]
     lines += [f"side bar: accepted after a capture: {power} vs {obj}'s {other}" for power, obj, other in accepted]
     for line in lines:
