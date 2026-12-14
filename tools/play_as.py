@@ -232,6 +232,16 @@ def promotion_sciences(chaos, faction):
     return out
 
 
+def renamable_sciences(chaos, faction):
+    """The sciences a rename may start from: those on a general's promotion screen and their PrerequisiteSciences (a
+    step between two levels of one power can be off the screen, like Kassad's Rebel Ambush 2)."""
+    screen = promotion_sciences(chaos, faction)
+    out = set(screen)
+    for science in screen:
+        out.update((cameo_names._first(chaos.ini["Science"], science, "PrerequisiteSciences") or "").split())
+    return out
+
+
 def _unlocks(chaos, gen, buf, player, gifts=()):
     """{string offset: "Available"} for the player's locks on a power the source general can't buy but the general
     can. A lock on a science that one of `gifts` renames (Source.gifts) belongs to the gift and keeps udr's value: on
@@ -394,18 +404,18 @@ def truck_fallback(gen, buf):
 
 def check_names(chaos, gen):
     """Raise PlayAsMismatch unless every stand-in and science of the general is a Chaos name spelled exactly, each
-    rename goes from the source's promotion screen to his, and the slots udr's scripts put the upgrade buttons in are
-    free on his power plant."""
+    rename goes from the source's promotion screen (or a prerequisite of a science on it) to his, and the slots udr's
+    scripts put the upgrade buttons in are free on his power plant."""
     src = gen.source
     for name in list(gen.stand_ins.values()) + list(gen.sciences.values()):
         if canonical(chaos, name) != name:
             raise PlayAsMismatch(f"{name} is not in the installed Chaos (found {canonical(chaos, name)!r})")
-    kwai = {s.lower() for s in promotion_sciences(chaos, src.faction)}
+    kwai = {s.lower() for s in renamable_sciences(chaos, src.faction)}
     own = {s.lower() for s in promotion_sciences(chaos, gen.faction)}
     for old, new in gen.sciences.items():
         if old.lower() not in kwai or new.lower() not in own:
-            raise PlayAsMismatch(f"{old} -> {new}: renames are only for a power on {src.label}'s promotion screen "
-                                 f"whose {gen.label} version is on {gen.label}'s")
+            raise PlayAsMismatch(f"{old} -> {new}: renames are only for a power on {src.label}'s promotion screen (or "
+                                 f"a step to one) whose {gen.label} version is on {gen.label}'s")
     if not (src.upgrade_slots and gen.power_plant):
         return
     cs_name = cameo_names._first(chaos.ini["Object"], gen.power_plant, "CommandSet")
@@ -482,12 +492,39 @@ def check_gifts(chaos, gen):
                 raise PlayAsMismatch(f"{name} is not in the installed Chaos (found {canonical(chaos, name)!r})")
 
 
+def check_twins(chaos, gen):
+    """Raise PlayAsMismatch unless every General.twins pair is two Chaos names spelled exactly, of one kind: two
+    objects, or two buttons on the twin builder's CommandSet whose objects are a twins pair."""
+    obj, cb = chaos.ini["Object"], chaos.ini["CommandButton"]
+    for name in [n for pair in gen.twins.items() for n in pair]:
+        if canonical(chaos, name) != name:
+            raise PlayAsMismatch(f"twin name {name} is not in the installed Chaos (found {canonical(chaos, name)!r})")
+    cs_name = cameo_names._first(obj, gen.twin_builder, "CommandSet")
+    cs = chaos.ini["CommandSet"].get((cs_name or "").lower())
+    if not cs:
+        raise PlayAsMismatch(f"{gen.twin_builder} has no CommandSet ({cs_name!r})")
+    on_set = {v.split()[0].lower() for _k, v in cameo_names._fields(cs["lines"]) if v}
+    for old, new in gen.twins.items():
+        if old.lower() in obj and new.lower() in obj:
+            continue
+        if not (old.lower() in cb and new.lower() in cb):
+            raise PlayAsMismatch(f"twins {old} -> {new}: not two objects or two buttons")
+        for button in (old, new):
+            if button.lower() not in on_set:
+                raise PlayAsMismatch(f"{button} is not on {gen.twin_builder}'s {cs_name}")
+        built = [cameo_names._first(cb, b, "Object") for b in (old, new)]
+        if gen.twins.get(built[0]) != built[1]:
+            raise PlayAsMismatch(f"twins {old} -> {new} build {built}, not a twins pair of objects")
+
+
 def check_chaos(chaos, gen):
     """Raise PlayAsMismatch unless the installed Chaos still looks the way the general's table was written for: the
     names exist, the plain Command Center holds the table's powers at its tags, those are his only side-bar clashes,
     and the Source.gifts moves are right."""
     check_names(chaos, gen)
     check_gifts(chaos, gen)
+    if gen.twins:
+        check_twins(chaos, gen)
     cc = gen.source.plain_cc
     mods = lend_lease.power_modules(chaos, cc)
     for tag, power in gen.cc_tags.items():
