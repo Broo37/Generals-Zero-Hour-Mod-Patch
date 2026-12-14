@@ -2,6 +2,7 @@
 import unittest
 
 import build_lend_lease_fix as lend_lease
+import build_play_as_infantry as infantry
 import build_play_as_tao as tao
 from tests.paths import HAVE_CHAOS_INI
 from tools import play_as
@@ -34,6 +35,32 @@ class TaoTableTest(unittest.TestCase):
                          (g.faction, g.own_cc, g.side_bar, g.power_plant, g.cc_tags, g.expected_clashes, g.fix))
         self.assertEqual((tao.TRUCK_SCRIPTS, tao.SPARE, tao.ARRIVED, tao.LATE),
                          (g.truck_scripts, g.spare, g.arrived, g.late))
+
+
+class SourceTest(unittest.TestCase):
+    def test_kwai_source_is_the_module_facts(self):
+        k = play_as.KWAI_SOURCE
+        self.assertEqual((k.label, k.faction, k.prefix, k.own_cc, k.side_bar, k.plain_cc),
+                         ("Kwai", "FactionChinaTankGeneral", "Tank_", "Tank_ChinaCommandCenter",
+                          "Tank_SpecialPowerShortcutChina", "ChinaCommandCenter"))
+        self.assertIs(k.maps, play_as.SOURCES)
+        self.assertIs(k.gifts, play_as.GIFTS)
+        self.assertEqual((k.drain, k.truck_maps, k.upgrade_slots),
+                         ({"China10 Chaos Tank"}, {"China01 Chaos Tank"}, (7, 9)))
+
+    def test_kassad_source(self):
+        s = play_as.KASSAD_SOURCE
+        self.assertEqual((s.label, s.faction, s.prefix, s.own_cc, s.side_bar, s.plain_cc),
+                         ("Kassad", "FactionGLAStealthGeneral", "Slth_", "Slth_GLACommandCenter",
+                          "Slth_SpecialPowerShortcutGLA", "GLACommandCenter"))
+        self.assertEqual(s.maps, tuple(f"GLA{n:02d} Chaos Stealth Ver2" for n in range(1, 13)))
+        self.assertEqual((s.gifts, set(s.drain), set(s.truck_maps), s.upgrade_slots), ({}, set(), set(), ()))
+
+    def test_china_tables_point_at_kwai(self):
+        for gen in (tao.TAO_GENERAL, infantry.INFANTRY):
+            with self.subTest(gen=gen.label):
+                self.assertIs(gen.source, play_as.KWAI_SOURCE)
+                self.assertEqual(gen.leftovers, {"Tank_ChinaIndustrialPlant"})
 
 
 @unittest.skipUnless(HAVE_CHAOS_INI, "Chaos not installed")

@@ -65,7 +65,8 @@ EXPECTED_CLASHES = [("Nuke_SuperweaponArtilleryBarrage", CC, "SuperweaponArtille
                     ("SuperweaponNukeStrike", CC, "SuperweaponNapalmStrike")]
 
 TAO_GENERAL = play_as.General(
-    label="Tao", faction=TAO, prefix="Nuke_", stand_ins=STAND_INS, sciences=SCIENCES, power_plant=POWER_PLANT,
+    label="Tao", faction=TAO, prefix="Nuke_", source=play_as.KWAI_SOURCE, stand_ins=STAND_INS,
+    leftovers=play_as.LEFTOVERS, sciences=SCIENCES, power_plant=POWER_PLANT,
     own_cc=TAO_CC, side_bar=SIDE_BAR, cc_tags=CC_TAGS, expected_clashes=EXPECTED_CLASHES,
     fix_comment=("; Play as Tao (build_play_as_tao.py): the plain China Command Center loses the powers that share a "
                  "type with Tao's side-bar Artillery Barrage, Carpet Bomb and Nuke Strike"),

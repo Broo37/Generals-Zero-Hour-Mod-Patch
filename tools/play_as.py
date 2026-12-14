@@ -82,23 +82,58 @@ class PlayAsMismatch(Exception):
     """The map or the installed Chaos is not what this build was written for."""
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True, kw_only=True)
+class Source:
+    """The general udr's missions were made for (the "from" general). Names are Chaos's exact spelling."""
+    label: str              # "Kwai": in messages
+    faction: str            # his PlayerTemplate: the player's side has it on udr's maps
+    prefix: str             # his object prefix ("Tank_"): every name with it is his
+    maps: tuple             # udr's source folders in the user's Maps folder
+    own_cc: str             # his Command Center and side bar: the clashes udr's maps already give him
+    side_bar: str
+    plain_cc: str           # the plain Command Center udr's maps hide for the player; the map.ini block names it
+    gifts: dict             # GIFTS: map.ini powers moved to his power of the same kind
+    drain: set              # maps whose copies also get the opinion drain switched off
+    truck_maps: set         # maps whose copies get the spare intro nuke truck
+    upgrade_slots: tuple    # the power plant slots udr's scripts put upgrade buttons in; () for none
+
+
+# Kwai's facts are the module's own objects: the China tests patch GIFTS in place.
+KWAI_SOURCE = Source(label="Kwai", faction=KWAI, prefix="Tank_", maps=SOURCES, own_cc=lend_lease.TANK_CC,
+                     side_bar=lend_lease.SIDE_BAR, plain_cc=CC, gifts=GIFTS, drain=DRAIN, truck_maps=TRUCK_MAPS,
+                     upgrade_slots=UPGRADE_SLOTS)
+KASSAD_SOURCE = Source(label="Kassad", faction="FactionGLAStealthGeneral", prefix="Slth_",
+                       maps=tuple(f"GLA{n:02d} Chaos Stealth Ver2" for n in range(1, 13)),
+                       own_cc="Slth_GLACommandCenter", side_bar="Slth_SpecialPowerShortcutGLA",
+                       plain_cc="GLACommandCenter", gifts={}, drain=frozenset(), truck_maps=frozenset(),
+                       upgrade_slots=())
+
+
+@dataclasses.dataclass(frozen=True, kw_only=True)
 class General:
-    """One general's table. Names are Chaos's exact spelling."""
+    """One general's table. Names are Chaos's exact spelling. "Source" below is the general udr's missions were made
+    for (Source: Kwai on the China maps, Kassad on the GLA maps)."""
     label: str              # "Tao": the copy is "<source> - Tao"; also in messages and map.ini comments
     faction: str            # his PlayerTemplate
-    prefix: str             # his object prefix: Tank_X becomes prefix + X when Chaos has it
-    stand_ins: dict         # {Kwai name: his stand-in} for Kwai things with no twin
-    sciences: dict          # {Kwai science: his}, only in the player's science lines; each from Kwai's promotion
-                            # screen to his
-    power_plant: str        # where udr's scripts put the two upgrade buttons (UPGRADE_SLOTS)
+    prefix: str             # his object prefix: <source prefix>X becomes prefix + X when Chaos has it
+    source: Source          # the general udr's missions were made for
+    stand_ins: dict         # {source name: his stand-in} for source things with no twin
+    leftovers: set          # source names he has no version of, left as they are (they only sit in lists or locks)
+    sciences: dict          # {source science: his}, only in the player's science lines; each from the source's
+                            # promotion screen (or a prerequisite of one) to his
     own_cc: str             # his Command Center
     side_bar: str           # his SpecialPowerShortcutCommandSet
     cc_tags: dict           # {plain CC module tag: the power it holds} the map.ini removes
-    expected_clashes: list  # [(his side-bar power, CC, the plain CC power)] before the fix
+    expected_clashes: list  # [(his side-bar power, plain CC, the plain CC power)] before the fix
     fix_comment: str        # the first line of the map.ini block
     script_prefix: str      # names of the China01 truck scripts, flag, timer and spare truck
+    power_plant: str | None = None  # where udr's scripts put the two upgrade buttons (Source.upgrade_slots)
     accepted_clashes: dict = dataclasses.field(default_factory=dict)  # {source map: [(power, object, other power)]}
+    kept_sides: dict = dataclasses.field(default_factory=dict)  # {source map: {sides whose strings stay the source's}}
+    twins: dict = dataclasses.field(default_factory=dict)       # {his name: a name whose lines follow it (add_twins)}
+    twin_builder: str = ""  # the unit whose CommandSet holds the twinned buttons
+    twin_lines: dict = dataclasses.field(default_factory=dict)  # {source map: how many twin lines its copy gets}
+    no_fix: frozenset = frozenset()  # source maps whose copies get no side-bar block in map.ini
 
     @property
     def suffix(self):
@@ -106,7 +141,7 @@ class General:
 
     @property
     def copies(self):
-        return tuple((src, src + self.suffix) for src in SOURCES)
+        return tuple((src, src + self.suffix) for src in self.source.maps)
 
     @property
     def truck_scripts(self):
@@ -127,7 +162,8 @@ class General:
 
     @property
     def fix(self):
-        return (self.fix_comment, f"Object {CC}", *(f"  RemoveModule {tag}" for tag in self.cc_tags), "End")
+        return (self.fix_comment, f"Object {self.source.plain_cc}", *(f"  RemoveModule {tag}" for tag in self.cc_tags),
+                "End")
 
 
 def canonical(chaos, name):
@@ -148,31 +184,34 @@ def _respace(raw, name):
 
 
 def new_name(chaos, gen, raw):
-    """The general's name for a Kwai string (Tank_...), whitespace kept; None for a leftover he has no version of."""
+    """The general's name for a source string (Tank_..., Slth_...), whitespace kept; None for a leftover he has no
+    version of."""
+    src = gen.source
     core = raw.strip()
-    if not core.lower().startswith("tank_"):
-        raise ValueError(f"not a Kwai name: {raw!r}")
+    if not core.lower().startswith(src.prefix.lower()):
+        raise ValueError(f"not a {src.label} name: {raw!r}")
     name = canonical(chaos, core)
     if name is None:
         raise PlayAsMismatch(f"{core!r} is not a name in the installed Chaos")
-    if name.lower() in {k.lower() for k in LEFTOVERS}:
+    if name.lower() in {k.lower() for k in gen.leftovers}:
         return None
     stand_ins = {k.lower(): v for k, v in gen.stand_ins.items()}
-    target = stand_ins.get(name.lower()) or canonical(chaos, gen.prefix + name[len("Tank_"):])
+    target = stand_ins.get(name.lower()) or canonical(chaos, gen.prefix + name[len(src.prefix):])
     if target is None:
         raise PlayAsMismatch(f"{name} has no {gen.prefix} twin and no stand-in")
     return _respace(raw, target)
 
 
 def player_side(gen, buf):
-    """The name of the one side whose faction is Kwai's."""
+    """The name of the one side whose faction is the source's."""
     refs = [r for r in mapswap.string_refs(buf) if r.kind == "faction"]
     if any(r.value.strip().lower() == gen.faction.lower() for r in refs):
         raise PlayAsMismatch(f"the map already has a {gen.faction} side: already swapped")
-    kwai = [r.owner for r in refs if r.value.strip().lower() == KWAI.lower()]
-    if len(kwai) != 1:
-        raise PlayAsMismatch(f"expected one {KWAI} side, found {len(kwai) or 'none'}: {kwai}")
-    return kwai[0]
+    faction = gen.source.faction
+    found = [r.owner for r in refs if r.value.strip().lower() == faction.lower()]
+    if len(found) != 1:
+        raise PlayAsMismatch(f"expected one {faction} side, found {len(found) or 'none'}: {found}")
+    return found[0]
 
 
 def promotion_sciences(chaos, faction):
@@ -194,12 +233,12 @@ def promotion_sciences(chaos, faction):
 
 
 def _unlocks(chaos, gen, buf, player, gifts=()):
-    """{string offset: "Available"} for the player's locks on a power Kwai can't buy but the general can. A lock on a
-    science that one of `gifts` renames (GIFTS) belongs to the gift and keeps udr's value: on China09 it hides the
-    spy posts' science, which the Infantry General's own Carpet Bomb has the name of."""
-    kwai = {s.lower() for s in promotion_sciences(chaos, KWAI)}
+    """{string offset: "Available"} for the player's locks on a power the source general can't buy but the general
+    can. A lock on a science that one of `gifts` renames (Source.gifts) belongs to the gift and keeps udr's value: on
+    China09 it hides the spy posts' science, which the Infantry General's own Carpet Bomb has the name of."""
+    kwai = {s.lower() for s in promotion_sciences(chaos, gen.source.faction)}
     own = {s.lower() for s in promotion_sciences(chaos, gen.faction)}
-    own -= {k.lower() for g in gifts for k in GIFTS[g][1]}
+    own -= {k.lower() for g in gifts for k in gen.source.gifts[g][1]}
     out = {}
     for s in mapfile.iter_scripts(buf):
         for a in s.actions + s.else_actions:
@@ -211,20 +250,21 @@ def _unlocks(chaos, gen, buf, player, gifts=()):
     return out
 
 
-def map_gifts(text):
-    """The GIFTS powers a map.ini (None: none) gives a building, in GIFTS order."""
+def map_gifts(text, gifts=GIFTS):
+    """The `gifts` powers (Source.gifts) a map.ini (None: none) gives a building, in their order."""
     given = {p.lower() for mods in lend_lease.map_ini_powers(text).values() for _tag, p in mods}
-    return [g for g in GIFTS if g.lower() in given]
+    return [g for g in gifts if g.lower() in given]
 
 
 def swap_edits(chaos, gen, buf, gifts=()):
-    """({string offset: new value}, [(kind, old, new)]) for every Kwai string in the map. A science name in the
+    """({string offset: new value}, [(kind, old, new)]) for every source string in the map. A science name in the
     player's science lines is listed with kind "science", a lock set to Available with kind "unlock", and a name of
     one of `gifts` (map_gifts of the map.ini) with kind "gift"."""
     player = player_side(gen, buf)
     unlocks = _unlocks(chaos, gen, buf, player, gifts)
     sciences = {k.lower(): v for k, v in gen.sciences.items()}
-    names = {k.lower(): v for g in gifts for k, v in GIFTS[g][1].items()}
+    names = {k.lower(): v for g in gifts for k, v in gen.source.gifts[g][1].items()}
+    prefix = gen.source.prefix.lower()
     edits, changes = {}, []
     for r in mapswap.string_refs(buf):
         core, kind, new = r.value.strip(), r.kind, None
@@ -233,7 +273,7 @@ def swap_edits(chaos, gen, buf, gifts=()):
         elif r.kind == "faction":
             if r.owner == player:
                 new = _respace(r.value, gen.faction)
-        elif core.lower().startswith("tank_"):
+        elif core.lower().startswith(prefix):
             new = new_name(chaos, gen, r.value)
         elif r.kind == "param" and r.action in SCIENCE_ACTIONS and r.first == player and core.lower() in sciences:
             kind, new = "science", _respace(r.value, sciences[core.lower()])
@@ -246,7 +286,8 @@ def swap_edits(chaos, gen, buf, gifts=()):
 
 
 def play_as(chaos, gen, buf, gifts=()):
-    """(the map with Kwai swapped for the general, [(kind, old, new)]); gifts: map_gifts of the map's map.ini."""
+    """(the map with the source general swapped for the general, [(kind, old, new)]); gifts: map_gifts of the map's
+    map.ini."""
     edits, changes = swap_edits(chaos, gen, buf, gifts)
     out = mapswap.replace_strings(buf, edits)
     mapswap.check_chunks(out)
@@ -353,54 +394,60 @@ def truck_fallback(gen, buf):
 
 def check_names(chaos, gen):
     """Raise PlayAsMismatch unless every stand-in and science of the general is a Chaos name spelled exactly, each
-    rename goes from Kwai's promotion screen to his, and the slots udr's scripts put the upgrade buttons in are free on
-    his power plant."""
+    rename goes from the source's promotion screen to his, and the slots udr's scripts put the upgrade buttons in are
+    free on his power plant."""
+    src = gen.source
     for name in list(gen.stand_ins.values()) + list(gen.sciences.values()):
         if canonical(chaos, name) != name:
             raise PlayAsMismatch(f"{name} is not in the installed Chaos (found {canonical(chaos, name)!r})")
-    kwai = {s.lower() for s in promotion_sciences(chaos, KWAI)}
+    kwai = {s.lower() for s in promotion_sciences(chaos, src.faction)}
     own = {s.lower() for s in promotion_sciences(chaos, gen.faction)}
     for old, new in gen.sciences.items():
         if old.lower() not in kwai or new.lower() not in own:
-            raise PlayAsMismatch(f"{old} -> {new}: renames are only for a power on Kwai's promotion screen whose "
-                                 f"{gen.label} version is on {gen.label}'s")
+            raise PlayAsMismatch(f"{old} -> {new}: renames are only for a power on {src.label}'s promotion screen "
+                                 f"whose {gen.label} version is on {gen.label}'s")
+    if not (src.upgrade_slots and gen.power_plant):
+        return
     cs_name = cameo_names._first(chaos.ini["Object"], gen.power_plant, "CommandSet")
     cs = chaos.ini["CommandSet"].get((cs_name or "").lower())
     if not cs:
         raise PlayAsMismatch(f"{gen.power_plant} has no CommandSet ({cs_name!r})")
     used = {k.strip() for k, v in cameo_names._fields(cs["lines"]) if v}
-    taken = [s for s in UPGRADE_SLOTS if str(s) in used]
+    taken = [s for s in src.upgrade_slots if str(s) in used]
     if taken:
         raise PlayAsMismatch(f"{cs_name} slots {taken} are taken: udr's upgrade buttons go there")
 
 
 def _move_gifts(gen, text):
-    """text with each map_gifts power line pointing at Kwai's power instead, a comment naming udr's at its end."""
-    for gift in map_gifts(text):
-        kwai = GIFTS[gift][0]
+    """text with each map_gifts power line pointing at the source's power instead, a comment naming udr's at its
+    end."""
+    gifts = gen.source.gifts
+    for gift in map_gifts(text, gifts):
+        kwai = gifts[gift][0]
         text = re.sub(rf"(?im)^([ \t]*SpecialPowerTemplate[ \t]*=[ \t]*)({re.escape(gift)})(?!\w)([^\r\n]*)",
                       lambda m: f"{m.group(1)}{kwai}{m.group(3).rstrip()} ; Play as {gen.label}: was {m.group(2)}",
                       text)
-        if gift in map_gifts(text):
+        if gift in map_gifts(text, gifts):
             raise ValueError(f"map.ini gives {gift} in a line this build cannot move")
     return text
 
 
 def fix_map_ini(gen, text):
-    """map.ini text (None: the map has none) with the side-bar block added at the end and udr's gifts moved to Kwai's
-    powers (GIFTS), keeping the file's line endings. Raises ValueError when a ChinaCommandCenter block already names
-    one of the tags (already fixed, or changed so a RemoveModule would not find the tag and the map would fail to
-    load), and PlayAsMismatch when the text names a Kwai thing outside a comment."""
+    """map.ini text (None: the map has none) with the side-bar block added at the end and udr's gifts moved to the
+    source's powers (Source.gifts), keeping the file's line endings. Raises ValueError when a block of the plain
+    Command Center already names one of the tags (already fixed, or changed so a RemoveModule would not find the tag
+    and the map would fail to load), and PlayAsMismatch when the text names a source thing outside a comment."""
+    src = gen.source
     text = text or ""
     for name, lines in lend_lease._object_blocks(text):
-        if name.lower() == CC.lower():
+        if name.lower() == src.plain_cc.lower():
             named = sorted({t for t in gen.cc_tags for line in lines if re.search(rf"\b{t}\b", line, re.I)})
             if named:
-                raise ValueError(f"map.ini already changes {CC} {named}")
+                raise ValueError(f"map.ini already changes {src.plain_cc} {named}")
     kwai = sorted({m.group(0) for line in text.splitlines()
-                   for m in re.finditer(r"\bTank_\w+", lend_lease._code(line), re.I)})
+                   for m in re.finditer(rf"\b{re.escape(src.prefix)}\w+", lend_lease._code(line), re.I)})
     if kwai:
-        raise PlayAsMismatch(f"map.ini names Kwai things: {kwai}")
+        raise PlayAsMismatch(f"map.ini names {src.label} things: {kwai}")
     text = _move_gifts(gen, text)
     nl = "\n" if "\n" in text and "\r\n" not in text else "\r\n"
     block = nl.join(gen.fix) + nl
@@ -410,18 +457,19 @@ def fix_map_ini(gen, text):
 
 
 def check_gifts(chaos, gen):
-    """Raise PlayAsMismatch unless every GIFTS move is still needed and right: udr's power shares a type with a power
-    on the general's side bar, Kwai's power has a type none there has, and the names move udr's science and buttons to
-    Kwai's."""
+    """Raise PlayAsMismatch unless every Source.gifts move is still needed and right: udr's power shares a type with a
+    power on the general's side bar, the source's power has a type none there has, and the names move udr's science
+    and buttons to the source's."""
+    src = gen.source
     bar = {lend_lease.power_type(chaos, p) for p in lend_lease.side_bar_powers(chaos, gen.side_bar)}
     sp, cb = chaos.ini["SpecialPower"], chaos.ini["CommandButton"]
-    for old, (new, names) in GIFTS.items():
+    for old, (new, names) in src.gifts.items():
         if lend_lease.power_type(chaos, old) not in bar:
             raise PlayAsMismatch(f"{old} no longer shares a type with a power on {gen.label}'s side bar: the move is "
                                  f"not needed")
         if sp.get(new.lower(), {}).get("name") != new or lend_lease.power_type(chaos, new) in bar:
-            raise PlayAsMismatch(f"{old} -> {new}: Kwai's power must be a Chaos power whose type no {gen.label} "
-                                 f"side-bar power has")
+            raise PlayAsMismatch(f"{old} -> {new}: {src.label}'s power must be a Chaos power whose type no "
+                                 f"{gen.label} side-bar power has")
         science = cameo_names._first(sp, old, "RequiredScience")
         if names.get(science) != cameo_names._first(sp, new, "RequiredScience"):
             raise PlayAsMismatch(f"{old} -> {new}: the names must move its science {science} to {new}'s")
@@ -437,19 +485,20 @@ def check_gifts(chaos, gen):
 def check_chaos(chaos, gen):
     """Raise PlayAsMismatch unless the installed Chaos still looks the way the general's table was written for: the
     names exist, the plain Command Center holds the table's powers at its tags, those are his only side-bar clashes,
-    and the GIFTS moves are right."""
+    and the Source.gifts moves are right."""
     check_names(chaos, gen)
     check_gifts(chaos, gen)
-    mods = lend_lease.power_modules(chaos, CC)
+    cc = gen.source.plain_cc
+    mods = lend_lease.power_modules(chaos, cc)
     for tag, power in gen.cc_tags.items():
         held = [p for t, p in mods if (t or "").lower() == tag.lower()]
         if held != [power]:
-            raise PlayAsMismatch(f"{CC} {tag} holds {held}, not [{power}]: RemoveModule would take the wrong module")
-    both = [CC, gen.own_cc]
+            raise PlayAsMismatch(f"{cc} {tag} holds {held}, not [{power}]: RemoveModule would take the wrong module")
+    both = [cc, gen.own_cc]
     clashes = lend_lease.side_bar_clashes(chaos, both, side_bar=gen.side_bar)
     if clashes != gen.expected_clashes:
         raise PlayAsMismatch(f"{gen.label}'s side-bar clashes changed: {clashes}")
-    left = lend_lease.side_bar_clashes(chaos, both, removed={CC: set(gen.cc_tags)}, side_bar=gen.side_bar)
+    left = lend_lease.side_bar_clashes(chaos, both, removed={cc: set(gen.cc_tags)}, side_bar=gen.side_bar)
     if left:
         raise PlayAsMismatch(f"side-bar clashes left after the fix: {left}")
 
@@ -504,7 +553,8 @@ def may_own(chaos, buf, ini, side):
 
 def new_clashes(chaos, gen, before, before_ini, after, after_ini):
     """[(the general's side-bar power, object, the other power it would fire)] for each side-bar clash the copy gives
-    the player that udr's map did not give Kwai (the same object with a power of the same type), over everything the
+    the player that udr's map did not give the source general (the same object with a power of the same type), over
+    everything the
     player can come to own (may_own) and its own Command Center."""
     player = player_side(gen, before)
 
@@ -516,31 +566,33 @@ def new_clashes(chaos, gen, before, before_ini, after, after_ini):
                                            lend_lease.map_ini_powers(ini), side_bar)
 
     had = {(obj.lower(), lend_lease.power_type(chaos, other))
-           for _p, obj, other in clashes(before, before_ini, lend_lease.TANK_CC, lend_lease.SIDE_BAR)}
+           for _p, obj, other in clashes(before, before_ini, gen.source.own_cc, gen.source.side_bar)}
     return [c for c in clashes(after, after_ini, gen.own_cc, gen.side_bar)
             if (c[1].lower(), lend_lease.power_type(chaos, c[2])) not in had]
 
 
 def build(gen, maps, src_name, out_name, chaos):
     """Write Maps\\<out_name>\\ from Maps\\<src_name>\\ and return its path."""
+    source = gen.source
     src = os.path.join(maps, src_name)
     with open(os.path.join(src, src_name + ".map"), "rb") as f:
         buf = mapfile.decompress_map(f.read())
     lines = []
-    if src_name in DRAIN:
+    if src_name in source.drain:
         buf, drained = no_drain.stop_drain(buf)
         lines.append(f"opinion drain off: {len(drained)} scripts")
     src_ini = mapcopy.read_map_ini(src)
-    gifts = map_gifts(src_ini)
+    gifts = map_gifts(src_ini, source.gifts)
     new, changes = play_as(chaos, gen, buf, gifts)
-    if src_name in TRUCK_MAPS:
+    if src_name in source.truck_maps:
         new = truck_fallback(gen, new)
     ini = fix_map_ini(gen, src_ini)
     clashes = new_clashes(chaos, gen, buf, src_ini, new, ini)
     accepted = gen.accepted_clashes.get(src_name, [])
     extra = [c for c in clashes if c not in accepted]
     if extra:
-        raise PlayAsMismatch(f"{src_name}: the copy gives the player side-bar clashes Kwai did not have: {extra}")
+        raise PlayAsMismatch(f"{src_name}: the copy gives the player side-bar clashes {source.label} did not have: "
+                             f"{extra}")
     gone = [c for c in accepted if c not in clashes]
     if gone:
         raise PlayAsMismatch(f"{src_name}: accepted side-bar clashes no longer happen (Chaos or the map changed): "
@@ -548,10 +600,10 @@ def build(gen, maps, src_name, out_name, chaos):
     dst = mapcopy.write_copy(maps, src_name, out_name, new, ini)   # uncompressed CkMp; the game reads both kinds
     counts = collections.Counter(kind for kind, _old, _new in changes)
     lines.append(", ".join(f"{counts[k]} {k}" for k in KIND_ORDER if counts[k]) + " strings swapped")
-    if src_name in TRUCK_MAPS:
+    if src_name in source.truck_maps:
         lines.append(f"intro: spare nuke truck ({len(gen.truck_scripts)} scripts)")
-    lines.append(f"map.ini: {CC} without {', '.join(gen.cc_tags)}")
-    lines += [f"map.ini: {g} moved to {GIFTS[g][0]}" for g in gifts]
+    lines.append(f"map.ini: {source.plain_cc} without {', '.join(gen.cc_tags)}")
+    lines += [f"map.ini: {g} moved to {source.gifts[g][0]}" for g in gifts]
     lines += [f"side bar: accepted after a capture: {power} vs {obj}'s {other}" for power, obj, other in accepted]
     for line in lines:
         print(" -", line)

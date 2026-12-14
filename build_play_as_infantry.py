@@ -64,7 +64,8 @@ ACCEPTED_CLASHES = {
 }
 
 INFANTRY = play_as.General(
-    label="Infantry", faction=INFA, prefix="Infa_", stand_ins=STAND_INS, sciences=SCIENCES,
+    label="Infantry", faction=INFA, prefix="Infa_", source=play_as.KWAI_SOURCE, stand_ins=STAND_INS,
+    leftovers=play_as.LEFTOVERS, sciences=SCIENCES,
     power_plant="Infa_ChinaPowerPlant", own_cc="Infa_ChinaCommandCenter", side_bar="Infa_SpecialPowerShortcutChina",
     cc_tags=CC_TAGS, expected_clashes=EXPECTED_CLASHES,
     fix_comment=("; Play as Infantry (build_play_as_infantry.py): the plain China Command Center loses the power that "
