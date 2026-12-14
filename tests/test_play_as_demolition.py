@@ -1,4 +1,5 @@
 """Copies of udr's GLA Chaos Stealth missions played as Juhziz, the Demolition General (build_play_as_demolition.py)."""
+import collections
 import copy
 import dataclasses
 import os
@@ -8,11 +9,34 @@ import build_lend_lease_fix as lend_lease
 import build_play_as_demolition as demo
 from build_play_as_demolition import COPIES, DEMO, DEMOLITION, SCIENCES
 from tests.paths import HAVE_CHAOS_INI
-from tools import mapcopy, mapfile, play_as
+from tests.test_play_as_tao import calls, factions, script_shape
+from tools import mapcopy, mapfile, mapswap, play_as
 
 COMMENT = ("; Play as Demolition (build_play_as_demolition.py): the plain GLA Command Center loses the power that "
            "shares a type with Juhziz's side-bar Terrorist Ambush")
 GLA = tuple(f"GLA{n:02d} Chaos Stealth Ver2" for n in range(1, 13))
+KASSAD = "FactionGLAStealthGeneral"
+# per map, how many strings the swap changes, by kind (pinned from the first green run, 2026-12-14)
+EXPECTED_CHANGES = {
+    "GLA01 Chaos Stealth Ver2": {"faction": 1, "object": 31, "param": 3, "science": 3, "unlock": 1},
+    "GLA02 Chaos Stealth Ver2": {"faction": 1, "object": 25, "team_unit": 1, "param": 3, "science": 2},
+    "GLA03 Chaos Stealth Ver2": {"faction": 1, "object": 8, "param": 9, "science": 3, "unlock": 1},
+    "GLA04 Chaos Stealth Ver2": {"faction": 1, "object": 17, "param": 3, "science": 2},
+    "GLA05 Chaos Stealth Ver2": {"faction": 1, "object": 23, "param": 95, "science": 2},
+    "GLA06 Chaos Stealth Ver2": {"faction": 1, "object": 67, "param": 43},
+    "GLA07 Chaos Stealth Ver2": {"faction": 1, "object": 30},
+    "GLA08 Chaos Stealth Ver2": {"faction": 2, "object": 19, "param": 4, "science": 3},
+    "GLA09 Chaos Stealth Ver2": {"faction": 1, "object": 11, "science": 4},
+    "GLA10 Chaos Stealth Ver2": {"faction": 1, "object": 48, "param": 44, "science": 6},
+    "GLA11 Chaos Stealth Ver2": {"faction": 3, "object": 24, "science": 3, "unlock": 2},
+    "GLA12 Chaos Stealth Ver2": {"faction": 1, "object": 11, "team_unit": 15, "param": 62},
+}
+# the human side of each map (the engine's rule), which is also its first Kassad side
+PLAYERS = dict(zip(GLA, ["Player", "Player", "PlyrGLAChooseAGeneral", "PLAYER", "Player", "Player", "PLAYER", "PlyrGLA",
+                         "ThePlayer", "ThePlayer", "PlyrGLA", "ThePlayer"]))
+# udr's player locks the copies open (option 2): {map: sciences set to Available}
+OPENED = {GLA[0]: {"SCIENCE_MarauderTank"}, GLA[2]: {"SCIENCE_MarauderTank"},
+          GLA[10]: {"SCIENCE_MarauderTank", "SCIENCE_BlackMarketNuke"}}
 
 
 def gla_path(name):
@@ -167,6 +191,163 @@ class NamesTest(unittest.TestCase):
                                                      "Demo_GLAScudStorm": "demo_glakarlgeratsuperweapon"})
         with self.assertRaisesRegex(play_as.PlayAsMismatch, "demo_glakarlgeratsuperweapon"):
             play_as.check_twins(chaos(), gen)
+
+
+def is_kassad(value):
+    return value.strip().lower().startswith("slth_")
+
+
+@unittest.skipUnless(HAVE_GLA, SKIP_GLA)
+class SwapTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ch = chaos()
+        cls.maps = {}
+        for src in GLA:
+            before = load_gla(src)
+            after, changes = play_as.play_as(cls.ch, DEMOLITION, before, kept=kept_of(src))
+            cls.maps[src] = (before, after, changes)
+
+    def each(self):
+        return [(src,) + triple for src, triple in self.maps.items()]
+
+    def test_player_side_is_the_human_side(self):
+        for src, before, _after, _changes in self.each():
+            with self.subTest(map=src):
+                self.assertEqual(play_as.player_side(DEMOLITION, before, kept_of(src)), PLAYERS[src])
+
+    def test_refuses_a_missing_kept_side(self):
+        before = self.maps[GLA[8]][0]
+        with self.assertRaisesRegex(play_as.PlayAsMismatch, "NoSuchSide"):
+            play_as.player_side(DEMOLITION, before, kept_of(GLA[8]) | {"NoSuchSide"})
+
+    def test_refuses_a_player_that_is_not_human(self):
+        with self.assertRaisesRegex(play_as.PlayAsMismatch, "human"):
+            play_as.player_side(DEMOLITION, self.maps[GLA[7]][0], frozenset({"PlyrGLA"}))
+
+    def test_refuses_its_own_output(self):
+        for src, _before, after, _changes in self.each():
+            with self.subTest(map=src), self.assertRaisesRegex(play_as.PlayAsMismatch, "already swapped"):
+                play_as.player_side(DEMOLITION, after, kept_of(src))
+
+    def test_kept_rule(self):
+        k = kept_of(GLA[8])
+        self.assertTrue(play_as.is_kept(frozenset({"TheEnemy"}), k))
+        self.assertFalse(play_as.is_kept(frozenset({"ThePlayer"}), k))
+        with self.assertRaises(play_as.PlayAsMismatch):
+            play_as.is_kept(frozenset({"TheEnemy", "ThePlayer"}), k)
+
+    def test_change_counts_are_pinned(self):
+        counts = {src: dict(collections.Counter(kind for kind, _o, _n in changes))
+                  for src, _b, _a, changes in self.each()}
+        total = collections.Counter()
+        for c in counts.values():
+            total.update(c)
+        self.assertEqual(total["faction"], 15)
+        self.assertEqual(total["object"] + total["team_unit"] + total["param"], 596)
+        self.assertEqual({src: c["unlock"] for src, c in counts.items() if "unlock" in c},
+                         {GLA[0]: 1, GLA[2]: 1, GLA[10]: 2})
+        self.assertEqual(counts, EXPECTED_CHANGES)
+
+    def test_sides_that_become_yours(self):
+        extra = {GLA[7]: ["GLABase"], GLA[10]: ["POWs", "Late_Reinforcements"]}
+        for src, _before, after, _changes in self.each():
+            with self.subTest(map=src):
+                mine = [o for o, f in factions(after) if f.strip() == DEMO]
+                self.assertEqual(sorted(mine), sorted([PLAYERS[src]] + extra.get(src, [])))
+        enemy = [o for o, f in factions(self.maps[GLA[8]][1]) if f.strip() == KASSAD]
+        self.assertEqual(sorted(enemy), ["TheEnemy", "TheEnemySub1", "TheEnemySub2"])
+
+    def test_gla09_enemy_untouched(self):   # Review Focus 1
+        before, after, _changes = self.maps[GLA[8]]
+        kept, owners = kept_of(GLA[8]), play_as.string_owners(before)
+        old, new = mapswap.string_refs(before), mapswap.string_refs(after)
+        mine = [(a, b) for a, b in zip(old, new) if owners[a.offset] and owners[a.offset] <= kept]
+        self.assertEqual([b.value for _a, b in mine], [a.value for a, _b in mine])
+        self.assertEqual(sum(1 for a, _b in mine if is_kassad(a.value)), 318)
+        self.assertEqual(sum(1 for a, _b in mine if a.kind == "faction" and a.value.strip() == KASSAD), 3)
+        locks = [a.params[0].str_value for s in mapfile.iter_scripts(after)
+                 if s.side == "ThePlayer" and s.name in ("Byebye scuddy", "grant sneak attack (H)")
+                 for a in s.actions + s.else_actions if a.name == "TECHTREE_MODIFY_BUILDABILITY_OBJECT"]
+        self.assertEqual(len(locks), 5)
+        self.assertTrue(all(is_kassad(v) for v in locks), locks)
+
+    def test_no_kassad_left(self):
+        leftovers = {n.lower() for n in DEMOLITION.leftovers}
+        for src, _before, after, _changes in self.each():
+            with self.subTest(map=src):
+                kept, owners = kept_of(src), play_as.string_owners(after)
+                left = [r for r in mapswap.string_refs(after) if is_kassad(r.value)
+                        and r.value.strip().lower() not in leftovers
+                        and not (kept and owners[r.offset] <= kept)
+                        and not (kept and r.kind == "param" and r.action in play_as.GLOBAL_ACTIONS)]
+                self.assertEqual(left, [])
+
+    def test_only_planned_strings_change(self):
+        for src, before, after, changes in self.each():
+            with self.subTest(map=src):
+                strip = lambda ps: [p._replace(template="") for p in ps]
+                self.assertEqual(strip(mapfile.placed(after)), strip(mapfile.placed(before)))
+                self.assertEqual(mapfile.team_owners(after), mapfile.team_owners(before))
+                self.assertEqual(mapfile.waypoints(after), mapfile.waypoints(before))
+                self.assertEqual(mapfile.polygons(after), mapfile.polygons(before))
+                self.assertEqual(script_shape(after), script_shape(before))
+                old, new = mapswap.string_refs(before), mapswap.string_refs(after)
+                self.assertEqual([r.kind for r in new], [r.kind for r in old])
+                differ = sorted((a.kind, a.value, b.value) for a, b in zip(old, new) if a.value != b.value)
+                as_ref = {"science": "param", "unlock": "param"}
+                self.assertEqual(differ, sorted((as_ref.get(k, k), o, n) for k, o, n in changes))
+
+    def science_lines(self, src, sides, action="PLAYER_SCIENCE_AVAILABILITY"):
+        """[(before call, after call)] of the lines of one science action whose first param is one of sides."""
+        before, after, _changes = self.maps[src]
+        return [(b, a) for b, a in zip(calls(before), calls(after)) if b[1] == action and b[2] and b[2][0] in sides]
+
+    def test_rank_powers(self):
+        opened = set()
+        for src in GLA:
+            with self.subTest(map=src):
+                for b, a in self.science_lines(src, {PLAYERS[src]}):
+                    old, new = [v.strip() for v in b[2][1:3]], [v.strip() for v in a[2][1:3]]
+                    if old[0] in SCIENCES:
+                        self.assertEqual(new, [SCIENCES[old[0]], old[1]])
+                    elif old[0] in OPENED.get(src, ()):
+                        self.assertEqual(new, [old[0], "Available"])
+                        self.assertNotEqual(old[1], "Available")
+                        opened.add((src, old[0]))
+                    else:
+                        self.assertEqual(new, old)
+                    self.assertNotIn(new[0], SCIENCES)
+        self.assertEqual(opened, {(src, s) for src, names in OPENED.items() for s in names})
+
+    def test_grants_are_renamed_too(self):
+        for src in GLA:
+            for action in ("PLAYER_GRANT_SCIENCE", "PLAYER_ACQUIRED_SCIENCE"):
+                for b, a in self.science_lines(src, {PLAYERS[src]}, action):
+                    with self.subTest(map=src, line=b):
+                        old = b[2][1].strip()
+                        self.assertEqual(a[2][1].strip(), SCIENCES.get(old, old))
+
+    def test_other_sides_sciences_untouched(self):
+        kept = kept_of(GLA[8])
+        for action in play_as.SCIENCE_ACTIONS:
+            lines = self.science_lines(GLA[8], kept, action)
+            self.assertEqual([a for _b, a in lines], [b for b, _a in lines])
+
+    def test_stand_ins_where_udr_counts_them(self):
+        _before, after, _changes = self.maps[GLA[9]]
+        owners = mapfile.team_owners(after)
+        mine = collections.Counter(p.template for p in mapfile.placed(after)
+                                   if owners.get(p.team, p.team) == PLAYERS[GLA[9]])
+        self.assertEqual((mine["GLAInfantryHijacker"], mine["Slth_GLAInfantryHijacker"]), (3, 0))
+        before, after, _changes = self.maps[GLA[4]]
+        named = [(b, a) for b, a in zip(calls(before), calls(after))
+                 if any(v.strip() == "Slth_GLAInfantryFundamentalist" for v in b[2])]
+        self.assertTrue(named)
+        for b, a in named:
+            self.assertEqual([v.strip() for v in a[2]],
+                             ["Demo_GLAInfantryFanatic" if v.strip() == "Slth_GLAInfantryFundamentalist" else v.strip()
+                              for v in b[2]])
 
 
 if __name__ == "__main__":

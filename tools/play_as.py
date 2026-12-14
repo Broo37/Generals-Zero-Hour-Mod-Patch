@@ -23,7 +23,7 @@ import struct
 
 import build_china10_no_drain as no_drain
 import build_lend_lease_fix as lend_lease
-from tools import cameo_names, mapcopy, mapfile, mapswap, mapwrite
+from tools import cameo_names, mapcopy, mapfile, mapswap, mapwrite, scout_mission
 
 MAPS_DIR = lend_lease.MAPS_DIR
 SOURCES = tuple(f"China{n:02d} Chaos Tank" for n in range(1, 13))
@@ -53,6 +53,10 @@ GIFTS = {"Early_SuperweaponChinaCarpetBomb": ("SuperweaponChinaCarpetBomb",
                                                "Early_Command_ChinaCarpetBomb": "Command_ChinaCarpetBomb"})}
 # script actions that hand a team or a named object to a player: (action, its params: what, to whom)
 HAND_OVERS = {"TEAM_TRANSFER_TO_PLAYER": "team", "NAMED_TRANSFER_OWNERSHIP_PLAYER": "name"}
+# script actions that name no player but bind every player: the engine sets a build lock on the building type itself
+# (ScriptActions::doModifyBuildableStatus -> GameLogic::setBuildableStatusOverride). On a map with kept sides their
+# source names stay, so the kept sides stay locked, and add_twins adds the general's line after each.
+GLOBAL_ACTIONS = {"TECHTREE_MODIFY_BUILDABILITY_OBJECT"}
 
 # China01's intro (docs/play-as-tao.md, "China01's nuke truck"): only the GLA nuke truck driving into its blast area
 # starts the nuke, the white flash, the ruins and the pan (udr's INTRODetonation). The truck has 100 HP and drives
@@ -202,16 +206,55 @@ def new_name(chaos, gen, raw):
     return _respace(raw, target)
 
 
-def player_side(gen, buf):
-    """The name of the one side whose faction is the source's."""
+def player_side(gen, buf, kept=frozenset()):
+    """The player's side: the first side in file order whose faction is the source general's and that is not kept
+    (General.kept_sides). It must be the map's human side, the engine's rule (scout_mission.player_side)."""
     refs = [r for r in mapswap.string_refs(buf) if r.kind == "faction"]
     if any(r.value.strip().lower() == gen.faction.lower() for r in refs):
         raise PlayAsMismatch(f"the map already has a {gen.faction} side: already swapped")
+    sides = scout_mission.sides_and_teams(mapfile.MapFile(buf))[0]
+    missing = sorted(set(kept) - {s.name for s in sides})
+    if missing:
+        raise PlayAsMismatch(f"kept sides {missing} are not on the map")
     faction = gen.source.faction
-    found = [r.owner for r in refs if r.value.strip().lower() == faction.lower()]
-    if len(found) != 1:
-        raise PlayAsMismatch(f"expected one {faction} side, found {len(found) or 'none'}: {found}")
+    found = [r.owner for r in refs if r.value.strip().lower() == faction.lower() and r.owner not in kept]
+    if not found:
+        raise PlayAsMismatch(f"expected a {faction} side that is not kept, found none")
+    human = scout_mission.player_side(sides, None).name
+    if found[0] != human:
+        raise PlayAsMismatch(f"the first {faction} side {found[0]} is not the map's human side ({human})")
     return found[0]
+
+
+def string_owners(buf):
+    """{string offset (mapswap.string_refs): the sides that own the string}: a side's faction, that side; a team's unit
+    type, the team's owner; a placed object, its team's owner; a script parameter, the sides its line names (a side's
+    name, or a team's whose owner counts; compared exactly), else the script's side."""
+    sides = {s.name for s in scout_mission.sides_and_teams(mapfile.MapFile(buf))[0]}
+    teams = {t: o or "(neutral)" for t, o in mapfile.team_owners(buf).items()}
+    out = {}
+    for r in mapswap.string_refs(buf):
+        if r.kind == "object":
+            out[r.offset] = frozenset({teams.get(r.owner, r.owner)})
+        elif r.kind != "param":
+            out[r.offset] = frozenset({r.owner})
+    for s in mapfile.iter_scripts(buf):
+        for a in [c for clause in s.conditions for c in clause] + s.actions + s.else_actions:
+            named = {v if v in sides else teams[v] for v in (p.str_value for p in a.params) if v in sides or v in teams}
+            owners = frozenset(named or {s.side})
+            for p in a.params:
+                if p.int_offset >= 0:
+                    out[p.int_offset + 8] = owners
+    return out
+
+
+def is_kept(owners, kept):
+    """Whether a string with these owners (string_owners) belongs to the kept sides; PlayAsMismatch when its line names
+    a kept side and another side, so neither swapping nor keeping it would be right."""
+    hit, rest = set(owners) & set(kept), set(owners) - set(kept)
+    if hit and rest:
+        raise PlayAsMismatch(f"one line names kept sides {sorted(hit)} and other sides {sorted(rest)}")
+    return bool(hit)
 
 
 def promotion_sciences(chaos, faction):
@@ -266,11 +309,15 @@ def map_gifts(text, gifts=GIFTS):
     return [g for g in gifts if g.lower() in given]
 
 
-def swap_edits(chaos, gen, buf, gifts=()):
+def swap_edits(chaos, gen, buf, gifts=(), kept=frozenset()):
     """({string offset: new value}, [(kind, old, new)]) for every source string in the map. A science name in the
     player's science lines is listed with kind "science", a lock set to Available with kind "unlock", and a name of
-    one of `gifts` (map_gifts of the map.ini) with kind "gift"."""
-    player = player_side(gen, buf)
+    one of `gifts` (map_gifts of the map.ini) with kind "gift". Every side with the source's faction gets the
+    general's, apart from the kept sides; with kept sides, a faction or source name they own stays, and so does a
+    source name in a GLOBAL_ACTIONS line (add_twins adds the general's line after it)."""
+    player = player_side(gen, buf, kept)
+    owners = string_owners(buf) if kept else {}
+    faction = gen.source.faction.lower()
     unlocks = _unlocks(chaos, gen, buf, player, gifts)
     sciences = {k.lower(): v for k, v in gen.sciences.items()}
     names = {k.lower(): v for g in gifts for k, v in gen.source.gifts[g][1].items()}
@@ -278,12 +325,16 @@ def swap_edits(chaos, gen, buf, gifts=()):
     edits, changes = {}, []
     for r in mapswap.string_refs(buf):
         core, kind, new = r.value.strip(), r.kind, None
+        source = core.lower().startswith(prefix)
+        if kept and (r.kind == "faction" or source) and (
+                is_kept(owners[r.offset], kept) or (source and r.kind == "param" and r.action in GLOBAL_ACTIONS)):
+            continue
         if r.offset in unlocks:
             kind, new = "unlock", unlocks[r.offset]
         elif r.kind == "faction":
-            if r.owner == player:
+            if core.lower() == faction and r.owner not in kept:
                 new = _respace(r.value, gen.faction)
-        elif core.lower().startswith(prefix):
+        elif source:
             new = new_name(chaos, gen, r.value)
         elif r.kind == "param" and r.action in SCIENCE_ACTIONS and r.first == player and core.lower() in sciences:
             kind, new = "science", _respace(r.value, sciences[core.lower()])
@@ -295,10 +346,10 @@ def swap_edits(chaos, gen, buf, gifts=()):
     return edits, changes
 
 
-def play_as(chaos, gen, buf, gifts=()):
+def play_as(chaos, gen, buf, gifts=(), kept=frozenset()):
     """(the map with the source general swapped for the general, [(kind, old, new)]); gifts: map_gifts of the map's
-    map.ini."""
-    edits, changes = swap_edits(chaos, gen, buf, gifts)
+    map.ini; kept: the map's General.kept_sides."""
+    edits, changes = swap_edits(chaos, gen, buf, gifts, kept)
     out = mapswap.replace_strings(buf, edits)
     mapswap.check_chunks(out)
     return out, changes
