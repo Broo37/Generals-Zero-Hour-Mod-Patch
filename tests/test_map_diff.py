@@ -39,6 +39,12 @@ class ReportTest(unittest.TestCase):
         self.assertIn("!fuck em ! | *x* #1 é", r)
         self.assertIn("; café | *", r)
 
+    def test_changed_lines_starting_with_dashes_stay(self):  # only the ---/+++ header and @@ lines are dropped
+        c = map_diff.compare({"map_ini": {"map.ini": ["--x", "keep"]}}, {"map_ini": {"map.ini": ["++y", "keep"]}})
+        r = map_diff.report(c, "a", "b")
+        self.assertIn("---x", r)
+        self.assertIn("+++y", r)
+
 
 if __name__ == "__main__":
     unittest.main()
