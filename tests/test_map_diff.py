@@ -1,7 +1,22 @@
 """tools/map_diff.py: what changed between two maps, section by section (the udr diff, 2026-12-15)."""
+import os
 import unittest
 
-from tools import map_diff
+from tools import map_diff, mapcopy, mapfile
+
+DATA = os.path.join(os.path.expanduser("~"), "Documents", "Command and Conquer Generals Zero Hour Data")
+MAPS = os.path.join(DATA, "Maps")
+MD = os.path.join(DATA, "Maps_backup_2026-12-15_md_pack")
+HAVE_MAPS = os.path.isdir(os.path.join(MAPS, "China01 Chaos Tank")) and os.path.isdir(os.path.join(MD, "MD_CHI01"))
+
+
+def load_buf(maps, name):
+    with open(os.path.join(maps, name, name + ".map"), "rb") as f:
+        return mapfile.decompress_map(f.read())
+
+
+def dump_folder(maps, name):
+    return map_diff.dump(load_buf(maps, name), mapcopy.read_map_ini(os.path.join(maps, name)))
 
 A = {"sides": {"Player": ["faction=FactionChinaChooseAGeneral", "human=True"]},
      "scripts": {"Player: Intro": ["flags x", "THEN A()"], "Player: Gone": ["flags x"]}}
@@ -44,6 +59,33 @@ class ReportTest(unittest.TestCase):
         r = map_diff.report(c, "a", "b")
         self.assertIn("---x", r)
         self.assertIn("+++y", r)
+
+
+
+@unittest.skipUnless(HAVE_MAPS, "udr's China01 or the MD_ backup not in the user's folders")
+class DumpTest(unittest.TestCase):
+    def test_map_against_itself_is_empty(self):
+        d = dump_folder(MAPS, "China01 Chaos Tank")
+        self.assertEqual(set(d), set(map_diff.SECTIONS))
+        c = map_diff.compare(d, d)
+        self.assertFalse(any(x.added or x.removed or x.changed for x in c.values()))
+
+    def test_china01_against_its_base(self):
+        c = map_diff.compare(dump_folder(MD, "MD_CHI01"), dump_folder(MAPS, "China01 Chaos Tank"))
+        self.assertEqual(c["scripts"].added, ["(neutral): MapInit/TechSetup C"])
+        self.assertEqual(c["scripts"].removed, [])
+        old, new = c["sides"].changed["Player"]
+        self.assertIn("faction=FactionChinaChooseAGeneral", old)
+        self.assertIn("faction=FactionChinaTankGeneral", new)
+
+    def test_every_script_gets_a_key(self):  # Review Focus 1
+        buf = load_buf(MAPS, "GLA12 Chaos Stealth Ver2")
+        self.assertEqual(len(map_diff.dump(buf, None)["scripts"]), len(mapfile.iter_scripts(buf)))
+
+    def test_no_map_ini_is_an_empty_section(self):  # Review Focus 2
+        self.assertEqual(dump_folder(MD, "MD_CHI05 Reborn")["map_ini"], {})
+        c = map_diff.compare(dump_folder(MD, "MD_CHI05 Reborn"), dump_folder(MD, "MD_CHI05"))
+        self.assertEqual(c["map_ini"].added, ["map.ini"])
 
 
 if __name__ == "__main__":
