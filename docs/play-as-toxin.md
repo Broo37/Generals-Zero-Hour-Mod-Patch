@@ -141,3 +141,15 @@ still works. The build stops on any other new clash, and when an accepted one st
    Sneak Attack Command Center). _pending_
 7. GLA10: your starting hijackers are plain GLA Hijackers and can steal vehicles. _pending_
 8. `GLA01 Chaos Toxin` loads and plays on Generals Vanguard. _pending_
+
+## As built (2026-12-15)
+
+- Built with `python -I build_play_as_toxin.py` into GenLauncher's Maps folder: 12 copies; GLA06's block removes only
+  `ModuleTag_12`, GLA09 keeps Kassad's 4 sides and gets 3 lock lines, every copy prints Chaos's own Acid Strike /
+  Sturmtiger clash.
+- Copied to Vanguard's Maps folder (`Documents\GeneralsX\GeneralsZH\Maps`); SHA-256 of every file equal in both.
+- `python -I build_udr_diff.py --a "GLA01 Chaos Stealth Ver2" --b "GLA01 Chaos Toxin"` shows only the planned changes:
+  the faction, 31 objects and 3 script parameters `Slth_` -> `Chem_` (the Underminer button removal stays Kassad's), the
+  3 Ambush renames, the Marauder lock opened and the map.ini block.
+- The Tao, Infantry and Demolition copies rebuild byte-identical with the changed builder (36 folders compared with
+  the user's Maps).
