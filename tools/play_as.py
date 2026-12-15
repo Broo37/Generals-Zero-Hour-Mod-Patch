@@ -3,7 +3,8 @@
 The "from" general is a `Source` table: KWAI_SOURCE (udr's China Chaos Tank missions, Kwai the Tank General) or
 KASSAD_SOURCE (udr's GLA Chaos Stealth Ver2 missions, Kassad the Stealth General). The general the player becomes is a
 `General` table: build_play_as_tao.py (Tao, the Nuke General), build_play_as_infantry.py (the Infantry General), both
-on Kwai's maps, and build_play_as_demolition.py (Juhziz, the Demolition General) on Kassad's. Each copy is named
+on Kwai's maps, build_play_as_demolition.py (Juhziz, the Demolition General) and build_play_as_toxin.py (Dr. Thrax,
+the Toxin General) on Kassad's. Each copy is named
 like udr's maps, after the general you play ("China01 Chaos Tank" -> "China01 Chaos Nuke", "GLA01 Chaos Stealth
 Ver2" -> "GLA01 Chaos Demolition"; the user's 2026-12-15 call), and in the user's Maps folder it gets:
 - every side with the source general's faction switched to the general's (his rank tree, side bar and general powers),
@@ -157,6 +158,12 @@ class General:
     twin_builder: str = ""  # the unit whose CommandSet holds the twinned buttons
     twin_lines: dict = dataclasses.field(default_factory=dict)  # {source map: how many twin lines its copy gets}
     no_fix: frozenset = frozenset()  # source maps whose copies get no side-bar block in map.ini
+    # [(his side-bar power, his own building, its other power)]: clashes Chaos itself gives him in every game (Thrax's
+    # Command Center holds Acid Strike and the Sturmtiger, one type); left after the fix and accepted on every map
+    own_clashes: list = dataclasses.field(default_factory=list)
+    # {source map: {plain CC tag: power}}: the tags that map's block removes instead of cc_tags (a non-empty part of
+    # cc_tags; GLA06's Thrax copy keeps the Rebel Ambush its enemy fires)
+    map_cc_tags: dict = dataclasses.field(default_factory=dict)
 
     def copy_name(self, src):
         """The copy's folder (and file) name: udr's map name with the source general's word swapped for his."""
@@ -509,14 +516,15 @@ def truck_fallback(gen, buf):
 
 def check_names(chaos, gen):
     """Raise PlayAsMismatch unless every stand-in and science of the general is a Chaos name spelled exactly, each
-    rename goes from the source's promotion screen (or a prerequisite of a science on it) to his, and the slots udr's
-    scripts put the upgrade buttons in are free on his power plant."""
+    rename goes from the source's promotion screen (or a prerequisite of a science on it) to his (the same: Thrax's
+    Ambush 2 is a step off his screen, like Kassad's), and the slots udr's scripts put the upgrade buttons in are free
+    on his power plant."""
     src = gen.source
     for name in list(gen.stand_ins.values()) + list(gen.sciences.values()):
         if canonical(chaos, name) != name:
             raise PlayAsMismatch(f"{name} is not in the installed Chaos (found {canonical(chaos, name)!r})")
     kwai = {s.lower() for s in renamable_sciences(chaos, src.faction)}
-    own = {s.lower() for s in promotion_sciences(chaos, gen.faction)}
+    own = {s.lower() for s in renamable_sciences(chaos, gen.faction)}
     for old, new in gen.sciences.items():
         if old.lower() not in kwai or new.lower() not in own:
             raise PlayAsMismatch(f"{old} -> {new}: renames are only for a power on {src.label}'s promotion screen (or "
@@ -628,12 +636,19 @@ def check_twins(chaos, gen):
 
 def check_chaos(chaos, gen):
     """Raise PlayAsMismatch unless the installed Chaos still looks the way the general's table was written for: the
-    names exist, the plain Command Center holds the table's powers at its tags, those are his only side-bar clashes,
-    and the Source.gifts moves are right."""
+    names exist, the plain Command Center holds the table's powers at its tags, those are his only side-bar clashes
+    (apart from General.own_clashes, which stay), each map's own tags are some of them, and the Source.gifts moves are
+    right."""
     check_names(chaos, gen)
     check_gifts(chaos, gen)
     if gen.twins:
         check_twins(chaos, gen)
+    for src_name, tags in gen.map_cc_tags.items():
+        if src_name not in gen.source.maps or src_name in gen.no_fix:
+            raise PlayAsMismatch(f"map_cc_tags names {src_name!r}: not one of {gen.source.label}'s maps, or no_fix")
+        wrong = [(t, p) for t, p in tags.items() if gen.cc_tags.get(t) != p]
+        if not tags or wrong:
+            raise PlayAsMismatch(f"{src_name}: map_cc_tags {tags} must be some of cc_tags {gen.cc_tags}; wrong: {wrong}")
     cc = gen.source.plain_cc
     mods = lend_lease.power_modules(chaos, cc)
     for tag, power in gen.cc_tags.items():
@@ -645,8 +660,8 @@ def check_chaos(chaos, gen):
     if clashes != gen.expected_clashes:
         raise PlayAsMismatch(f"{gen.label}'s side-bar clashes changed: {clashes}")
     left = lend_lease.side_bar_clashes(chaos, both, removed={cc: set(gen.cc_tags)}, side_bar=gen.side_bar)
-    if left:
-        raise PlayAsMismatch(f"side-bar clashes left after the fix: {left}")
+    if left != list(gen.own_clashes):
+        raise PlayAsMismatch(f"side-bar clashes left after the fix: {left} (the table's own: {gen.own_clashes})")
 
 
 def _ini_lines(text, key):
