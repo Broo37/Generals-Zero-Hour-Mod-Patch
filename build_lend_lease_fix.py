@@ -180,7 +180,7 @@ def check_chaos(chaos):
 
 
 def build(maps, src_name, out_name):
-    src = os.path.join(maps, src_name)
+    src = mapcopy.source_folder(maps, src_name)
     dst = mapcopy.write_copy(maps, src_name, out_name, None, fix_map_ini(mapcopy.read_map_ini(src)))
     print(f" - map.ini: {CC} without {TAG} (Cluster Mines)")
     print("wrote", dst)

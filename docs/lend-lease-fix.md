@@ -83,3 +83,17 @@ Start the game again so the new maps show in the list (Skirmish).
   on main (with the Heavy Weapons Plant merged) plus only this fix's files.
 - Shared copy helper `tools/mapcopy.py`: copies `<map>.map`, `.tga` and `.wak` under the new name and writes
   `map.ini` with its own line endings kept. It leaves backups and udr's stray `China12 Chaos Tanka.map` behind.
+
+## One map per mission (2026-12-15)
+
+The user's call ("can we have the fixed lend lease only so there is only one map each"; picked "move + update
+tools", and "keep No Drain only" for China10): udr's originals `China01`, `02`, `03`, `05`, `07`, `09`, `10`, `11`
+and `China12 Chaos Tank` moved out of the game's list into `Maps_backup_2026-12-15_china_tank_originals`, next to
+each Maps folder (GenLauncher's `Documents\Command and Conquer Generals Zero Hour Data` and Vanguard's
+`Documents\GeneralsX\GeneralsZH`). The game now lists one China Chaos Tank map per mission: the Lend Lease Fix copy,
+China10's No Opinion Drain copy, and udr's own China04, 06 and 08 (no Lend Lease clash there, no copy).
+
+The builds still read udr's originals: `tools/mapcopy.source_folder(maps, name)` gives `Maps\<name>`, else the same
+folder in a backup next to Maps (`mapcopy.BACKUPS`). The Lend Lease Fix, No Opinion Drain, play-as (Nuke, Infantry),
+Scout Report and udr diff builds and their tests read through it (`tests/test_mapcopy.py`); copies are still written
+into Maps. To put an original back in the game, move its folder from the backup into Maps.

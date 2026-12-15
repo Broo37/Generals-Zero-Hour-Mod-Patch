@@ -14,7 +14,7 @@ BLOCK = "Object ChinaCommandCenter\r\n  RemoveModule ModuleTag_18\r\nEnd\r\n"
 
 
 def map_path(name):
-    return os.path.join(ll.MAPS_DIR, name, name + ".map")
+    return os.path.join(mapcopy.source_folder(ll.MAPS_DIR, name), name + ".map")
 
 
 class FixMapIniTest(unittest.TestCase):
@@ -163,7 +163,7 @@ class MapsTest(unittest.TestCase):
     def check(self, name):
         with open(map_path(name), "rb") as f:
             buf = mapfile.decompress_map(f.read())
-        ini = mapcopy.read_map_ini(os.path.join(ll.MAPS_DIR, name))
+        ini = mapcopy.read_map_ini(mapcopy.source_folder(ll.MAPS_DIR, name))
         extra = ll.map_ini_powers(ini or "")
         owners = mapfile.team_owners(buf)
         objs = mapfile.placed(buf)

@@ -750,7 +750,7 @@ def new_clashes(chaos, gen, before, before_ini, after, after_ini, kept=frozenset
 def build(gen, maps, src_name, out_name, chaos):
     """Write Maps\\<out_name>\\ from Maps\\<src_name>\\ and return its path."""
     source = gen.source
-    src = os.path.join(maps, src_name)
+    src = mapcopy.source_folder(maps, src_name)
     with open(os.path.join(src, src_name + ".map"), "rb") as f:
         buf = mapfile.decompress_map(f.read())
     lines = []
@@ -807,11 +807,16 @@ def build(gen, maps, src_name, out_name, chaos):
     return dst
 
 
+def missing_sources(gen, maps):
+    """The general's source maps found neither in Maps nor in a backup next to it (mapcopy.source_folder)."""
+    return [s for s, _o in gen.copies if not os.path.exists(os.path.join(mapcopy.source_folder(maps, s), s + ".map"))]
+
+
 def main(gen, argv=None, description=None):
     ap = argparse.ArgumentParser(description=description)
     ap.add_argument("--maps", default=MAPS_DIR)
     args = ap.parse_args(argv)
-    missing = [s for s, _o in gen.copies if not os.path.exists(os.path.join(args.maps, s, s + ".map"))]
+    missing = missing_sources(gen, args.maps)
     if missing:
         raise SystemExit(f"source maps not found in {args.maps}: {missing}")
     chaos = lend_lease.load_chaos()

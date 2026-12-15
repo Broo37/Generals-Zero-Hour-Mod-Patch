@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_cameo_names import CHAOS_DIR, GAME_DIR  # noqa: E402
 from tools import bigfile  # noqa: E402
 from tools import cameo_names as cn  # noqa: E402
+from tools import mapcopy  # noqa: E402
 from tools import scout_hard  # noqa: E402
 from tools import scout_notes  # noqa: E402
 from tools import scout_picture  # noqa: E402
@@ -184,8 +185,9 @@ def _find(folder, *names):
 
 def load_map(maps_dir, name):
     """(Mission, map.ini text or "", preview picture path or None) of the map folder name in the Maps folder; the map
-    file is the one named after its folder (China 12's folder also holds a stray map of another pack)."""
-    folder = os.path.join(maps_dir, name)
+    file is the one named after its folder (China 12's folder also holds a stray map of another pack). A map the
+    user moved to a backup next to Maps is read there (mapcopy.source_folder)."""
+    folder = mapcopy.source_folder(maps_dir, name)
     map_path = _find(folder, name + ".map")
     if not map_path:
         raise FileNotFoundError(f"{os.path.join(folder, name + '.map')} not found")
@@ -240,9 +242,10 @@ def artillery_maps(n):
 
 def missing_maps(maps_dir, missions=(), artillery=(), stealth=()):
     """The map files (paths) of the named Tank missions, Artillery mission numbers (main and version maps) and GLA
-    Chaos Stealth mission numbers that are not in the Maps folder."""
+    Chaos Stealth mission numbers that are neither in the Maps folder nor in a backup next to it."""
     names = list(missions) + [m for n in artillery for m in artillery_maps(n)] + [stealth_folder(n) for n in stealth]
-    return [os.path.join(maps_dir, m, m + ".map") for m in names if not _find(os.path.join(maps_dir, m), m + ".map")]
+    return [os.path.join(maps_dir, m, m + ".map") for m in names
+            if not _find(mapcopy.source_folder(maps_dir, m), m + ".map")]
 
 
 def challenge_path(folder):

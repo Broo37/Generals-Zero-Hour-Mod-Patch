@@ -34,7 +34,7 @@ EXPECTED_CHANGES = {
 
 
 def map_path(name):
-    return os.path.join(tao.MAPS_DIR, name, name + ".map")
+    return os.path.join(mapcopy.source_folder(tao.MAPS_DIR, name), name + ".map")
 
 
 def load(name):
@@ -43,7 +43,7 @@ def load(name):
 
 
 def ini_of(name):
-    return mapcopy.read_map_ini(os.path.join(tao.MAPS_DIR, name))
+    return mapcopy.read_map_ini(mapcopy.source_folder(tao.MAPS_DIR, name))
 
 
 HAVE_MAPS = HAVE_CHAOS_INI and os.path.exists(map_path("China01 Chaos Tank"))
@@ -790,7 +790,7 @@ class BuildTest(unittest.TestCase):
         cls.maps = tempfile.mkdtemp()
         cls.dst = {}
         for src in BUILT:
-            shutil.copytree(os.path.join(tao.MAPS_DIR, src), os.path.join(cls.maps, src))
+            shutil.copytree(mapcopy.source_folder(tao.MAPS_DIR, src), os.path.join(cls.maps, src))
             cls.dst[src] = tao.build(cls.maps, src, tao.TAO_GENERAL.copy_name(src), cls.ch)
 
     @classmethod

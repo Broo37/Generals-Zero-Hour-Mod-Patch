@@ -56,7 +56,7 @@ def stop_drain(buf):
 
 
 def build(maps, src_name, out_name):
-    src = os.path.join(maps, src_name)
+    src = mapcopy.source_folder(maps, src_name)
     with open(os.path.join(src, src_name + ".map"), "rb") as f:
         buf = mapfile.decompress_map(f.read())
     new, changes = stop_drain(buf)
