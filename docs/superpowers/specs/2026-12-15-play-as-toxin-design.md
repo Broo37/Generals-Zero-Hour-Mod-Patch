@@ -25,7 +25,7 @@ mission text, a fix for Chaos's own Toxin quirks. Anti-goals: any change to the 
 
 ## Toxin's table (Claude's calls, from the installed Chaos v49)
 
-- Twins: 31 of the 37 Kassad names are `Chem_` + the same name (Toxin's own Scud Storm included, so udr's Scud Storm
+- Twins: 34 of the 42 Kassad names (corrected in Task 2; a byte scan had missed 5) are `Chem_` + the same name (Toxin's own Scud Storm included, so udr's Scud Storm
   locks need no twin lines, unlike Juhziz's Karl Gerat).
 - Stand-ins: `Slth_GLAInfantryHijacker` -> `GLAInfantryHijacker` (plain Hijacker, as for Juhziz: GLA10 hands you
   hijackers); `Slth_GLAInfantryRocketSniper` -> `Chem_GLAInfantryTunnelDefender` (Toxin RPG Trooper);

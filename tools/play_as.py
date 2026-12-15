@@ -192,10 +192,20 @@ class General:
     def late(self):      # a timer
         return self.script_prefix + "TruckLate"
 
+    def tags_for(self, src):
+        """The plain Command Center tags the map.ini block of src's copy removes (map_cc_tags, else cc_tags)."""
+        return self.map_cc_tags.get(src, self.cc_tags)
+
+    def _block(self, tags):
+        return (self.fix_comment, f"Object {self.source.plain_cc}", *(f"  RemoveModule {tag}" for tag in tags), "End")
+
+    def fix_for(self, src):
+        """The lines of the map.ini block of src's copy."""
+        return self._block(self.tags_for(src))
+
     @property
     def fix(self):
-        return (self.fix_comment, f"Object {self.source.plain_cc}", *(f"  RemoveModule {tag}" for tag in self.cc_tags),
-                "End")
+        return self._block(self.cc_tags)
 
 
 def canonical(chaos, name):
@@ -555,18 +565,20 @@ def _move_gifts(gen, text):
     return text
 
 
-def fix_map_ini(gen, text, add_block=True):
+def fix_map_ini(gen, text, add_block=True, tags=None):
     """map.ini text (None: the map has none) with the side-bar block added at the end (unless add_block is False:
     General.no_fix) and udr's gifts moved to the source's powers (Source.gifts), keeping the file's line endings.
-    Without the block, None stays None. Raises ValueError when a block of the plain Command Center already names one
-    of the tags (already fixed, or changed so a RemoveModule would not find the tag and the map would fail to load),
-    and PlayAsMismatch when the text names a source thing outside a comment."""
+    The block removes tags (None: General.cc_tags; build passes General.tags_for(map)). Without the block, None stays
+    None. Raises ValueError when a block of the plain Command Center already names one of the tags (already fixed, or
+    changed so a RemoveModule would not find the tag and the map would fail to load), and PlayAsMismatch when the text
+    names a source thing outside a comment."""
     src = gen.source
+    tags = gen.cc_tags if tags is None else tags
     had = text is not None
     text = text or ""
     for name, lines in lend_lease._object_blocks(text):
         if name.lower() == src.plain_cc.lower():
-            named = sorted({t for t in gen.cc_tags for line in lines if re.search(rf"\b{t}\b", line, re.I)})
+            named = sorted({t for t in tags for line in lines if re.search(rf"\b{t}\b", line, re.I)})
             if named:
                 raise ValueError(f"map.ini already changes {src.plain_cc} {named}")
     kwai = sorted({m.group(0) for line in text.splitlines()
@@ -577,7 +589,7 @@ def fix_map_ini(gen, text, add_block=True):
     if not add_block:
         return text if had else None
     nl = "\n" if "\n" in text and "\r\n" not in text else "\r\n"
-    block = nl.join(gen.fix) + nl
+    block = nl.join(gen._block(tags)) + nl
     if not text:
         return block
     return text + ("" if text.endswith("\n") else nl) + nl + block
@@ -648,7 +660,7 @@ def check_chaos(chaos, gen):
             raise PlayAsMismatch(f"map_cc_tags names {src_name!r}: not one of {gen.source.label}'s maps, or no_fix")
         wrong = [(t, p) for t, p in tags.items() if gen.cc_tags.get(t) != p]
         if not tags or wrong:
-            raise PlayAsMismatch(f"{src_name}: map_cc_tags {tags} must be some of cc_tags {gen.cc_tags}; wrong: {wrong}")
+            raise PlayAsMismatch(f"{src_name}: map_cc_tags {tags} must be some of cc_tags {gen.cc_tags} ({wrong})")
     cc = gen.source.plain_cc
     mods = lend_lease.power_modules(chaos, cc)
     for tag, power in gen.cc_tags.items():
@@ -718,7 +730,8 @@ def new_clashes(chaos, gen, before, before_ini, after, after_ini, kept=frozenset
     """[(the general's side-bar power, object, the other power it would fire)] for each side-bar clash the copy gives
     the player that udr's map did not give the source general (the same object with a power of the same type), over
     everything the
-    player can come to own (may_own) and its own Command Center. kept: the map's General.kept_sides."""
+    player can come to own (may_own) and its own Command Center, apart from General.own_clashes (Chaos's own, in every
+    game of his). kept: the map's General.kept_sides."""
     player = player_side(gen, before, kept)
 
     def clashes(buf, ini, cc, side_bar):
@@ -731,7 +744,7 @@ def new_clashes(chaos, gen, before, before_ini, after, after_ini, kept=frozenset
     had = {(obj.lower(), lend_lease.power_type(chaos, other))
            for _p, obj, other in clashes(before, before_ini, gen.source.own_cc, gen.source.side_bar)}
     return [c for c in clashes(after, after_ini, gen.own_cc, gen.side_bar)
-            if (c[1].lower(), lend_lease.power_type(chaos, c[2])) not in had]
+            if (c[1].lower(), lend_lease.power_type(chaos, c[2])) not in had and c not in gen.own_clashes]
 
 
 def build(gen, maps, src_name, out_name, chaos):
@@ -756,7 +769,8 @@ def build(gen, maps, src_name, out_name, chaos):
     if src_name in source.truck_maps:
         new = truck_fallback(gen, new)
     add_block = src_name not in gen.no_fix
-    ini = fix_map_ini(gen, src_ini, add_block)
+    tags = gen.tags_for(src_name)
+    ini = fix_map_ini(gen, src_ini, add_block, tags)
     clashes = new_clashes(chaos, gen, buf, src_ini, new, ini, kept)
     accepted = gen.accepted_clashes.get(src_name, [])
     extra = [c for c in clashes if c not in accepted]
@@ -779,12 +793,14 @@ def build(gen, maps, src_name, out_name, chaos):
     if src_name in source.truck_maps:
         lines.append(f"intro: spare nuke truck ({len(gen.truck_scripts)} scripts)")
     if add_block:
-        lines.append(f"map.ini: {source.plain_cc} without {', '.join(gen.cc_tags)}")
+        lines.append(f"map.ini: {source.plain_cc} without {', '.join(tags)}")
     else:
         lines.append(f"map.ini: no side-bar block ({source.plain_cc} keeps "
                      f"{', '.join(f'{t} {p}' for t, p in gen.cc_tags.items())})")
     lines += [f"map.ini: {g} moved to {source.gifts[g][0]}" for g in gifts]
     lines += [f"side bar: accepted after a capture: {power} vs {obj}'s {other}" for power, obj, other in accepted]
+    lines += [f"side bar: Chaos's own clash (every {gen.label} game): {power} vs {obj}'s {other}"
+              for power, obj, other in gen.own_clashes]
     for line in lines:
         print(" -", line)
     print("wrote", dst)
