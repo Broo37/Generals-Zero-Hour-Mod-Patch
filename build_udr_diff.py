@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tools import map_diff, mapcopy, mapfile  # noqa: E402
 
 DATA = os.path.join(os.path.expanduser("~"), "Documents", "Command and Conquer Generals Zero Hour Data")
-SEARCH = ("Maps", "Maps_backup_2026-12-15_md_pack", "Maps_backup_2026-11-25_old_udr_USA01-07")
+SEARCH = ("Maps",) + mapcopy.BACKUPS + ("Maps_backup_2026-12-15_md_pack", "Maps_backup_2026-11-25_old_udr_USA01-07")
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dist", "udr-diff")
 MIN_OVERLAP = 0.9  # waypoint names two maps of the same mission share (udr's: 98-100% of his base's)
 
@@ -46,8 +46,11 @@ def is_ours(name):
 
 
 def pairs(maps_dir):
-    """[(udr map, its MD_ base)] for every udr map folder in maps_dir, sorted by name."""
-    names = (n for n in os.listdir(maps_dir) if os.path.isdir(os.path.join(maps_dir, n)))
+    """[(udr map, its MD_ base)] for every udr map folder in maps_dir or in a backup next to it the user moved udr's
+    originals to (mapcopy.BACKUPS), sorted by name."""
+    top = os.path.dirname(os.path.normpath(os.path.abspath(maps_dir)))
+    roots = [maps_dir] + [os.path.join(top, b) for b in mapcopy.BACKUPS]
+    names = {n for r in roots if os.path.isdir(r) for n in os.listdir(r) if os.path.isdir(os.path.join(r, n))}
     return sorted(((n, base_name(n)) for n in names if _UDR.match(n) and not is_ours(n)), key=lambda p: p[0].lower())
 
 

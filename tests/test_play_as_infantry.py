@@ -307,7 +307,7 @@ class BuildTest(unittest.TestCase):
         cls.maps = tempfile.mkdtemp()
         cls.dst = {}
         for src in SCRATCH:
-            shutil.copytree(os.path.join(play_as.MAPS_DIR, src), os.path.join(cls.maps, src))
+            shutil.copytree(mapcopy.source_folder(play_as.MAPS_DIR, src), os.path.join(cls.maps, src))
         for src in BUILT:
             cls.dst[src] = play_as.build(INFANTRY, cls.maps, src, INFANTRY.copy_name(src), cls.ch)
 

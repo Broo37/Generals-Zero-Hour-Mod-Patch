@@ -7,11 +7,11 @@ import unittest
 
 import build_china10_no_drain as nd
 import build_lend_lease_fix as ll
-from tools import mapfile
+from tools import mapcopy, mapfile
 
 
 def map_path(name):
-    return os.path.join(nd.MAPS_DIR, name, name + ".map")
+    return os.path.join(mapcopy.source_folder(nd.MAPS_DIR, name), name + ".map")
 
 
 def scripts(buf):
@@ -93,7 +93,7 @@ class BuildCase:
     @classmethod
     def setUpClass(cls):
         cls.maps = tempfile.mkdtemp()
-        shutil.copytree(os.path.join(nd.MAPS_DIR, cls.SRC_NAME), os.path.join(cls.maps, cls.SRC_NAME))
+        shutil.copytree(mapcopy.source_folder(nd.MAPS_DIR, cls.SRC_NAME), os.path.join(cls.maps, cls.SRC_NAME))
         cls.out = cls.SRC_NAME + nd.SUFFIX
         cls.dst = nd.build(cls.maps, cls.SRC_NAME, cls.out)
 

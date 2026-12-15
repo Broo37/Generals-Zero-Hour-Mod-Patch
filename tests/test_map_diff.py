@@ -8,12 +8,13 @@ from tools import map_diff, mapcopy, mapfile
 DATA = os.path.join(os.path.expanduser("~"), "Documents", "Command and Conquer Generals Zero Hour Data")
 MAPS = os.path.join(DATA, "Maps")
 MD = os.path.join(DATA, "Maps_backup_2026-12-15_md_pack")
-HAVE_MAPS = os.path.isdir(os.path.join(MAPS, "China01 Chaos Tank")) and os.path.isdir(os.path.join(MD, "MD_CHI01"))
+HAVE_MAPS = (os.path.isdir(mapcopy.source_folder(MAPS, "China01 Chaos Tank"))
+             and os.path.isdir(os.path.join(MD, "MD_CHI01")))
 
 
 def load_buf(maps, name):
     """The folder's map, decompressed: <name>.map, else its only .map; skips the test when the folder is missing."""
-    folder = os.path.join(maps, name)
+    folder = mapcopy.source_folder(maps, name)
     if not os.path.isdir(folder):
         raise unittest.SkipTest(f"no map folder {name!r} in the user's folders")
     files = [f for f in os.listdir(folder) if f.lower().endswith(".map")]
@@ -23,7 +24,7 @@ def load_buf(maps, name):
 
 
 def dump_folder(maps, name):
-    return map_diff.dump(load_buf(maps, name), mapcopy.read_map_ini(os.path.join(maps, name)))
+    return map_diff.dump(load_buf(maps, name), mapcopy.read_map_ini(mapcopy.source_folder(maps, name)))
 
 
 def named(keys, name):
