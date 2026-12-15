@@ -1,13 +1,17 @@
-# China Chaos Tank - Tao
+# China Chaos Nuke (Tao)
 
 Copies of udr's twelve China Chaos Tank missions where **the player is Tao, the Nuke General**, instead of Kwai
 (2026-12-09, the user's pick: "i just want fresh new general experience bro", "lets go tao bro"). udr's own maps are
 left as they are, and still play as Kwai.
 
-Build: `python -I build_play_as_tao.py` writes twelve folders `China01 Chaos Tank - Tao` ... `China12 Chaos Tank - Tao`
+Build: `python -I build_play_as_tao.py` writes twelve folders `China01 Chaos Nuke` ... `China12 Chaos Nuke`
 into `Documents\Command and Conquer Generals Zero Hour Data\Maps`. `--maps <folder>` builds somewhere else.
 Since 2026-12-13 the logic lives in `tools/play_as.py`, shared with `build_play_as_infantry.py` (`docs/play-as-infantry.md`);
 `build_play_as_tao.py` is Tao's table, and it still writes the same files byte for byte.
+Names: since 2026-12-15 the copies are named like udr's maps, after the general you play (the user: "the naming is
+confusing ... gla01 chaos demolition, please correct the other map too"; Tao's word is "Nuke", the user's pick). Until
+then they were `China0N Chaos Tank - Tao`; those folders were moved to `Maps_backup_2026-12-15_old_names` (in both
+Maps folders). Saves made on the old names don't need the old folders: each save file carries its own copy of the map.
 Tests: `tests/test_play_as_tao.py`, `tests/test_mapswap.py`.
 Design: `docs/superpowers/specs/2026-12-09-play-as-tao-design.md`; plan: `docs/superpowers/plans/2026-12-09-play-as-tao.md`.
 
@@ -137,7 +141,7 @@ into its blast area (`INTRONukeArea`). Only that (`INTRODetonation`) starts the 
 pan back to the base. The truck drives through the parade fight. If it dies on the way, it only leaves wreckage, the
 flash never comes, and the intro stops for good on its last shot (the close-up on the parade stand). Input stays off.
 
-That is what happened on Generals Vanguard (2026-12-10), every time, with `China01 Chaos Tank - Tao` and with a test
+That is what happened on Generals Vanguard (2026-12-10), every time, with `China01 Chaos Nuke` and with a test
 copy holding all three groups of swaps (infantry, buildings, tanks); any two of the groups played through, and so does
 udr's original. Vanguard starts every match with the same random seed, so a copy plays its parade fight out the same way
 each time. How it was found, with probe copies of the map:
@@ -190,21 +194,21 @@ this (`TRUCK_MAPS`).
 
 Start the game again so the new maps show in the list (Skirmish).
 
-1. `China01 Chaos Tank - Tao`, any difficulty: the starting army is Tao's (R.A.D. Tanks where Kwai had Dragons), the
+1. `China01 Chaos Nuke`, any difficulty: the starting army is Tao's (R.A.D. Tanks where Kwai had Dragons), the
    dozer builds Tao's buildings, and the power plant sells Fusion Reactors and Weapons Grade Uranium Shells.
    _pending_
 2. Rank 3 or later, on any copy: buy Artillery Barrage, Carpet Bomb or Nuke Strike. The side-bar button shows a clock
    and fires. _pending_
 3. China01's extra tanks and China09's riders join as Tao's units. China03's spare dozer builds Tao's buildings.
    _pending_
-4. `China10 Chaos Tank - Tao`: the opinion meter stays put. _pending_
+4. `China10 Chaos Nuke`: the opinion meter stays put. _pending_
 5. udr's originals still play as Kwai. _pending_
-6. `China06 Chaos Tank - Tao`: Cash Hack, Emergency Repair and Cluster Mines show on the general points screen once
+6. `China06 Chaos Nuke`: Cash Hack, Emergency Repair and Cluster Mines show on the general points screen once
    you reach their rank, while Artillery Barrage and Carpet Bomb stay hidden, as udr hid them for Kwai. _pending_
-7. `China09 Chaos Tank - Tao`: take a spy post (kill its guards). Select it: its carpet-bomb button calls bombers.
+7. `China09 Chaos Nuke`: take a spy post (kill its guards). Select it: its carpet-bomb button calls bombers.
    Later buy Tao's own Carpet Bomb (rank 5): the side-bar button shows a clock and fires, also while the spy post's
    bomb is ready. _pending_
-8. `China01 Chaos Tank - Tao` on Generals Vanguard: the intro plays to the end. A nuke goes off at the parade, then
+8. `China01 Chaos Nuke` on Generals Vanguard: the intro plays to the end. A nuke goes off at the parade, then
    the white flash, the ruins, the pan, and you get control at your base. **Passed 2026-12-11** (user: "the tao 1
    map is running well, I just finished it").
 

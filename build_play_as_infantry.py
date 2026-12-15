@@ -1,6 +1,6 @@
 """Copies of udr's China Chaos Tank missions where the player is the Infantry General instead of Kwai (Tank General).
 
-Each copy "China0N Chaos Tank - Infantry" in the user's Maps folder gets:
+Each copy "China0N Chaos Infantry" in the user's Maps folder gets:
 - the player's side switched to FactionChinaInfantryGeneral (Chaos's "China Man-Spam": his rank tree, side bar and
   general powers);
 - every Kwai thing on the map turned into his, whoever owns it: placed objects, team unit lists and script
@@ -64,7 +64,8 @@ ACCEPTED_CLASHES = {
 }
 
 INFANTRY = play_as.General(
-    label="Infantry", faction=INFA, prefix="Infa_", source=play_as.KWAI_SOURCE, stand_ins=STAND_INS,
+    label="Infantry", map_word="Infantry", faction=INFA, prefix="Infa_", source=play_as.KWAI_SOURCE,
+    stand_ins=STAND_INS,
     leftovers=play_as.LEFTOVERS, sciences=SCIENCES,
     power_plant="Infa_ChinaPowerPlant", own_cc="Infa_ChinaCommandCenter", side_bar="Infa_SpecialPowerShortcutChina",
     cc_tags=CC_TAGS, expected_clashes=EXPECTED_CLASHES,

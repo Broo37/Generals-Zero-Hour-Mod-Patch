@@ -1,4 +1,4 @@
-# GLA Chaos Stealth Ver2 - Demolition
+# GLA Chaos Demolition (Juhziz)
 
 Copies of udr's twelve GLA Chaos Stealth Ver2 missions where **the player is Juhziz**, Chaos's Demolition General
 (`FactionGLADemolitionGeneral`), instead of Kassad, the Stealth General (2026-12-13/14, the user's pick: "next we do
@@ -6,10 +6,15 @@ gla map for general juhziz explosion bro"). It is the third "pick your general" 
 of udr's China missions (`docs/play-as-tao.md`, `docs/play-as-infantry.md`). udr's own maps are left as they are and
 still play as Kassad.
 
-Build: `python -I build_play_as_demolition.py` writes twelve folders `GLA01 Chaos Stealth Ver2 - Demolition` ...
-`GLA12 Chaos Stealth Ver2 - Demolition` into `Documents\Command and Conquer Generals Zero Hour Data\Maps`. `--maps
+Build: `python -I build_play_as_demolition.py` writes twelve folders `GLA01 Chaos Demolition` ...
+`GLA12 Chaos Demolition` into `Documents\Command and Conquer Generals Zero Hour Data\Maps`. `--maps
 <folder>` builds somewhere else. The logic is shared with the Tao and Infantry copies in `tools/play_as.py`, which
 now holds a table for the "from" general too (Kwai or Kassad); `build_play_as_demolition.py` is Juhziz's table.
+Names: since 2026-12-15 the copies are named like udr's maps, after the general you play (the user: "the naming is
+confusing ... gla01 chaos demolition, please correct the other map too"; Tao's word is "Nuke", the user's pick). Until
+then they were `GLA0N Chaos Stealth Ver2 - Demolition`; those folders were moved to `Maps_backup_2026-12-15_old_names`
+(in both Maps folders). Saves made on the old names don't need the old folders: each save file carries its own copy of
+the map.
 Tests: `tests/test_play_as_demolition.py`, `tests/test_play_as.py`, `tests/test_mapswap.py` (and the Tao and Infantry
 tests, unchanged).
 Design: `docs/superpowers/specs/2026-12-14-play-as-demolition-design.md`; plan:
@@ -170,7 +175,7 @@ the enemy can do. The build stops on any other new clash, and when an accepted o
 
 Start the game again so the new maps show in the list (Skirmish).
 
-1. `GLA01 Chaos Stealth Ver2 - Demolition`, any difficulty: your base and units are Juhziz's (Demo workers, his
+1. `GLA01 Chaos Demolition`, any difficulty: your base and units are Juhziz's (Demo workers, his
    Command Center and build menus); the allied opening force fights with his units. _pending_
 2. Rank 3, any copy where udr allows it except GLA06: buy Terrorist Ambush. The side-bar button shows a clock and
    fires. Same for the Demo Trap bombing run and, at rank 8, the Black Market Nuke. (On GLA06 the Ambush button may do

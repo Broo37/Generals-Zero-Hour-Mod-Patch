@@ -3,8 +3,9 @@
 The "from" general is a `Source` table: KWAI_SOURCE (udr's China Chaos Tank missions, Kwai the Tank General) or
 KASSAD_SOURCE (udr's GLA Chaos Stealth Ver2 missions, Kassad the Stealth General). The general the player becomes is a
 `General` table: build_play_as_tao.py (Tao, the Nuke General), build_play_as_infantry.py (the Infantry General), both
-on Kwai's maps, and build_play_as_demolition.py (Juhziz, the Demolition General) on Kassad's. Each copy
-"<source map> - <label>" in the user's Maps folder gets:
+on Kwai's maps, and build_play_as_demolition.py (Juhziz, the Demolition General) on Kassad's. Each copy is named
+like udr's maps, after the general you play ("China01 Chaos Tank" -> "China01 Chaos Nuke", "GLA01 Chaos Stealth
+Ver2" -> "GLA01 Chaos Demolition"; the user's 2026-12-15 call), and in the user's Maps folder it gets:
 - every side with the source general's faction switched to the general's (his rank tree, side bar and general powers),
   apart from the map's kept sides (General.kept_sides: GLA09's enemy is Kassad himself);
 - every source thing on the map turned into his, whoever owns it (apart from what kept sides own): placed objects,
@@ -105,6 +106,7 @@ class PlayAsMismatch(Exception):
 class Source:
     """The general udr's missions were made for (the "from" general). Names are Chaos's exact spelling."""
     label: str              # "Kwai": in messages
+    map_word: str           # "Tank": the end of udr's map names ("China01 Chaos Tank"), swapped for General.map_word
     faction: str            # his PlayerTemplate: the player's side has it on udr's maps
     prefix: str             # his object prefix ("Tank_"): every name with it is his
     maps: tuple             # udr's source folders in the user's Maps folder
@@ -118,10 +120,11 @@ class Source:
 
 
 # Kwai's facts are the module's own objects: the China tests patch GIFTS in place.
-KWAI_SOURCE = Source(label="Kwai", faction=KWAI, prefix="Tank_", maps=SOURCES, own_cc=lend_lease.TANK_CC,
+KWAI_SOURCE = Source(label="Kwai", map_word="Tank", faction=KWAI, prefix="Tank_", maps=SOURCES,
+                     own_cc=lend_lease.TANK_CC,
                      side_bar=lend_lease.SIDE_BAR, plain_cc=CC, gifts=GIFTS, drain=DRAIN, truck_maps=TRUCK_MAPS,
                      upgrade_slots=UPGRADE_SLOTS)
-KASSAD_SOURCE = Source(label="Kassad", faction="FactionGLAStealthGeneral", prefix="Slth_",
+KASSAD_SOURCE = Source(label="Kassad", map_word="Stealth Ver2", faction="FactionGLAStealthGeneral", prefix="Slth_",
                        maps=tuple(f"GLA{n:02d} Chaos Stealth Ver2" for n in range(1, 13)),
                        own_cc="Slth_GLACommandCenter", side_bar="Slth_SpecialPowerShortcutGLA",
                        plain_cc="GLACommandCenter", gifts={}, drain=frozenset(), truck_maps=frozenset(),
@@ -132,7 +135,8 @@ KASSAD_SOURCE = Source(label="Kassad", faction="FactionGLAStealthGeneral", prefi
 class General:
     """One general's table. Names are Chaos's exact spelling. "Source" below is the general udr's missions were made
     for (Source: Kwai on the China maps, Kassad on the GLA maps)."""
-    label: str              # "Tao": the copy is "<source> - Tao"; also in messages and map.ini comments
+    label: str              # "Tao": in messages and map.ini comments
+    map_word: str           # "Nuke": the copy of "China01 Chaos Tank" is "China01 Chaos Nuke" (copy_name)
     faction: str            # his PlayerTemplate
     prefix: str             # his object prefix: <source prefix>X becomes prefix + X when Chaos has it
     source: Source          # the general udr's missions were made for
@@ -154,13 +158,15 @@ class General:
     twin_lines: dict = dataclasses.field(default_factory=dict)  # {source map: how many twin lines its copy gets}
     no_fix: frozenset = frozenset()  # source maps whose copies get no side-bar block in map.ini
 
-    @property
-    def suffix(self):
-        return " - " + self.label
+    def copy_name(self, src):
+        """The copy's folder (and file) name: udr's map name with the source general's word swapped for his."""
+        if src not in self.source.maps or not src.endswith(" Chaos " + self.source.map_word):
+            raise PlayAsMismatch(f"{src!r} is not one of {self.source.label}'s maps")
+        return src[:-len(self.source.map_word)] + self.map_word
 
     @property
     def copies(self):
-        return tuple((src, src + self.suffix) for src in self.source.maps)
+        return tuple((src, self.copy_name(src)) for src in self.source.maps)
 
     @property
     def truck_scripts(self):

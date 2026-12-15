@@ -84,7 +84,7 @@ class TableTest(unittest.TestCase):
                           "Demo_SpecialPowerShortcutGLA", "PlayAsDemolition_"))
         self.assertIs(g.source, play_as.KASSAD_SOURCE)
         self.assertIsNone(g.power_plant)
-        self.assertEqual(g.copies[0], ("GLA01 Chaos Stealth Ver2", "GLA01 Chaos Stealth Ver2 - Demolition"))
+        self.assertEqual(g.copies[0], ("GLA01 Chaos Stealth Ver2", "GLA01 Chaos Demolition"))
         self.assertEqual(len(g.copies), 12)
         self.assertEqual(COPIES, g.copies)
         self.assertEqual(g.fix_comment, COMMENT)
@@ -536,7 +536,7 @@ class BuildTest(unittest.TestCase):
         for src in SCRATCH:
             shutil.copytree(os.path.join(play_as.MAPS_DIR, src), os.path.join(cls.maps, src))
         for src in BUILT:
-            cls.dst[src] = play_as.build(DEMOLITION, cls.maps, src, src + DEMOLITION.suffix, cls.ch)
+            cls.dst[src] = play_as.build(DEMOLITION, cls.maps, src, DEMOLITION.copy_name(src), cls.ch)
 
     @classmethod
     def tearDownClass(cls):
@@ -549,7 +549,7 @@ class BuildTest(unittest.TestCase):
     def test_the_copy_holds_the_sources_files_renamed(self):
         for src in BUILT:
             with self.subTest(map=src):
-                out = src + DEMOLITION.suffix
+                out = DEMOLITION.copy_name(src)
                 self.assertEqual(self.dst[src], os.path.join(self.maps, out))
                 mine = [f for f in os.listdir(os.path.join(self.maps, src)) if os.path.splitext(f)[0].lower() == src.lower()]
                 want = sorted([out + os.path.splitext(f)[1].lower() for f in mine] + ["map.ini"])
@@ -562,7 +562,7 @@ class BuildTest(unittest.TestCase):
     def test_the_copy_is_the_swapped_map(self):
         for src in BUILT:
             with self.subTest(map=src):
-                got = mapfile.decompress_map(self.read(self.dst[src], src + DEMOLITION.suffix + ".map"))
+                got = mapfile.decompress_map(self.read(self.dst[src], DEMOLITION.copy_name(src) + ".map"))
                 swapped = play_as.play_as(self.ch, DEMOLITION, load_gla(src), kept=kept_of(src))[0]
                 self.assertEqual(got, play_as.add_twins(self.ch, DEMOLITION, swapped, kept_of(src))[0])
 
@@ -603,7 +603,7 @@ class BuildTest(unittest.TestCase):
     def test_rebuilding_gives_the_same_files(self):
         src = GLA[8]
         first = {f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}
-        play_as.build(DEMOLITION, self.maps, src, src + DEMOLITION.suffix, self.ch)
+        play_as.build(DEMOLITION, self.maps, src, DEMOLITION.copy_name(src), self.ch)
         self.assertEqual({f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}, first)
 
 

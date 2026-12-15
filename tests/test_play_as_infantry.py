@@ -34,7 +34,7 @@ class TableTest(unittest.TestCase):
     def test_table(self):
         self.assertEqual((INFANTRY.label, INFANTRY.faction, INFANTRY.prefix, infantry.INFA),
                          ("Infantry", INFA, "Infa_", INFA))
-        self.assertEqual(INFANTRY.copies[0], ("China01 Chaos Tank", "China01 Chaos Tank - Infantry"))
+        self.assertEqual(INFANTRY.copies[0], ("China01 Chaos Tank", "China01 Chaos Infantry"))
         self.assertEqual(len(INFANTRY.copies), 12)
         self.assertEqual(infantry.COPIES, INFANTRY.copies)
         self.assertEqual(INFANTRY.truck_scripts[0], "PlayAsInfantry_TruckArrived")
@@ -309,7 +309,7 @@ class BuildTest(unittest.TestCase):
         for src in SCRATCH:
             shutil.copytree(os.path.join(play_as.MAPS_DIR, src), os.path.join(cls.maps, src))
         for src in BUILT:
-            cls.dst[src] = play_as.build(INFANTRY, cls.maps, src, src + INFANTRY.suffix, cls.ch)
+            cls.dst[src] = play_as.build(INFANTRY, cls.maps, src, INFANTRY.copy_name(src), cls.ch)
 
     @classmethod
     def tearDownClass(cls):
@@ -322,7 +322,7 @@ class BuildTest(unittest.TestCase):
     def test_the_copy_holds_the_sources_files_renamed(self):
         for src in BUILT:
             with self.subTest(map=src):
-                out = src + INFANTRY.suffix
+                out = INFANTRY.copy_name(src)
                 self.assertEqual(self.dst[src], os.path.join(self.maps, out))
                 mine = [f for f in os.listdir(os.path.join(self.maps, src)) if os.path.splitext(f)[0].lower() == src.lower()]
                 want = sorted([out + os.path.splitext(f)[1].lower() for f in mine] + ["map.ini"])
@@ -338,7 +338,7 @@ class BuildTest(unittest.TestCase):
                 source = load(src)
                 if src in play_as.DRAIN:
                     source = no_drain.stop_drain(source)[0]
-                got = mapfile.decompress_map(self.read(self.dst[src], src + INFANTRY.suffix + ".map"))
+                got = mapfile.decompress_map(self.read(self.dst[src], INFANTRY.copy_name(src) + ".map"))
                 want = play_as.play_as(self.ch, INFANTRY, source, play_as.map_gifts(ini_of(src)))[0]
                 if src in play_as.TRUCK_MAPS:
                     want = play_as.truck_fallback(INFANTRY, want)
@@ -354,7 +354,7 @@ class BuildTest(unittest.TestCase):
                       "Early_SuperweaponChinaCarpetBomb", spy)
 
     def test_china10_drain_is_off(self):
-        got = mapfile.decompress_map(self.read(self.dst["China10 Chaos Tank"], "China10 Chaos Tank - Infantry.map"))
+        got = mapfile.decompress_map(self.read(self.dst["China10 Chaos Tank"], "China10 Chaos Infantry.map"))
         drain = [s.difficulties for s in mapfile.iter_scripts(got) if s.name.startswith("Score Degradation-")]
         self.assertEqual(drain, [(0, 0, 0)] * 10)
 
@@ -376,7 +376,7 @@ class BuildTest(unittest.TestCase):
     def test_rebuilding_gives_the_same_files(self):
         src = "China01 Chaos Tank"
         first = {f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}
-        play_as.build(INFANTRY, self.maps, src, src + INFANTRY.suffix, self.ch)
+        play_as.build(INFANTRY, self.maps, src, INFANTRY.copy_name(src), self.ch)
         self.assertEqual({f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}, first)
 
 

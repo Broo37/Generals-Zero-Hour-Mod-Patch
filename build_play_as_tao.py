@@ -1,6 +1,6 @@
 """Copies of udr's China Chaos Tank missions where the player is Tao, the Nuke General, instead of Kwai (Tank General).
 
-Each copy "China0N Chaos Tank - Tao" in the user's Maps folder gets:
+Each copy "China0N Chaos Nuke" in the user's Maps folder gets:
 - the player's side switched to FactionChinaNukeGeneral (Tao's rank tree, side bar and general powers);
 - every Kwai thing on the map turned into Tao's, whoever owns it: placed objects, team unit lists and script
   parameters. Tank_X becomes Nuke_X, or a stand-in where Tao has no twin;
@@ -65,14 +65,13 @@ EXPECTED_CLASHES = [("Nuke_SuperweaponArtilleryBarrage", CC, "SuperweaponArtille
                     ("SuperweaponNukeStrike", CC, "SuperweaponNapalmStrike")]
 
 TAO_GENERAL = play_as.General(
-    label="Tao", faction=TAO, prefix="Nuke_", source=play_as.KWAI_SOURCE, stand_ins=STAND_INS,
+    label="Tao", map_word="Nuke", faction=TAO, prefix="Nuke_", source=play_as.KWAI_SOURCE, stand_ins=STAND_INS,
     leftovers=play_as.LEFTOVERS, sciences=SCIENCES, power_plant=POWER_PLANT,
     own_cc=TAO_CC, side_bar=SIDE_BAR, cc_tags=CC_TAGS, expected_clashes=EXPECTED_CLASHES,
     fix_comment=("; Play as Tao (build_play_as_tao.py): the plain China Command Center loses the powers that share a "
                  "type with Tao's side-bar Artillery Barrage, Carpet Bomb and Nuke Strike"),
     script_prefix="PlayAsTao_")
 
-SUFFIX = TAO_GENERAL.suffix
 COPIES = TAO_GENERAL.copies
 FIX = TAO_GENERAL.fix
 TRUCK_SCRIPTS = TAO_GENERAL.truck_scripts

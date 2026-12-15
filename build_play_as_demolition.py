@@ -1,6 +1,6 @@
 """Copies of udr's GLA Chaos Stealth missions where the player is Juhziz, the Demolition General, instead of Kassad.
 
-Each copy "GLA0N Chaos Stealth Ver2 - Demolition" in the user's Maps folder gets:
+Each copy "GLA0N Chaos Demolition" in the user's Maps folder gets:
 - every Kassad side (FactionGLAStealthGeneral) switched to FactionGLADemolitionGeneral (Juhziz's rank tree, side bar
   and general powers): the player's, and the sides that become his (GLA08's GLA base, GLA11's POWs and late
   reinforcements);
@@ -79,7 +79,8 @@ ACCEPTED_CLASHES = {
 }
 
 DEMOLITION = play_as.General(
-    label="Demolition", faction=DEMO, prefix="Demo_", source=play_as.KASSAD_SOURCE, stand_ins=STAND_INS,
+    label="Demolition", map_word="Demolition", faction=DEMO, prefix="Demo_", source=play_as.KASSAD_SOURCE,
+    stand_ins=STAND_INS,
     leftovers=LEFTOVERS, sciences=SCIENCES, own_cc="Demo_GLACommandCenter", side_bar="Demo_SpecialPowerShortcutGLA",
     cc_tags=CC_TAGS, expected_clashes=EXPECTED_CLASHES, fix_comment=COMMENT, script_prefix="PlayAsDemolition_",
     accepted_clashes=ACCEPTED_CLASHES, kept_sides=KEPT_SIDES, twins=TWINS, twin_builder=TWIN_BUILDER,

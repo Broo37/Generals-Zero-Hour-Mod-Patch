@@ -1,14 +1,19 @@
-# China Chaos Tank - Infantry
+# China Chaos Infantry
 
 Copies of udr's twelve China Chaos Tank missions where **the player is the Infantry General** (Chaos's "China
 Man-Spam", `FactionChinaInfantryGeneral`) instead of Kwai (2026-12-12/13, the user's pick: "infantry bro i mean"). Same
 idea as the Tao copies (`docs/play-as-tao.md`): a fresh general in a campaign the user likes. udr's own maps are left
 as they are, and still play as Kwai.
 
-Build: `python -I build_play_as_infantry.py` writes twelve folders `China01 Chaos Tank - Infantry` ...
-`China12 Chaos Tank - Infantry` into `Documents\Command and Conquer Generals Zero Hour Data\Maps`. `--maps <folder>`
+Build: `python -I build_play_as_infantry.py` writes twelve folders `China01 Chaos Infantry` ...
+`China12 Chaos Infantry` into `Documents\Command and Conquer Generals Zero Hour Data\Maps`. `--maps <folder>`
 builds somewhere else. The logic is shared with the Tao copies in `tools/play_as.py`; `build_play_as_infantry.py` is
 the Infantry General's table.
+Names: since 2026-12-15 the copies are named like udr's maps, after the general you play (the user: "the naming is
+confusing ... gla01 chaos demolition, please correct the other map too"; Tao's word is "Nuke", the user's pick). Until
+then they were `China0N Chaos Tank - Infantry`; those folders were moved to `Maps_backup_2026-12-15_old_names` (in
+both Maps folders). Saves made on the old names don't need the old folders: each save file carries its own copy of the
+map.
 Tests: `tests/test_play_as_infantry.py`, `tests/test_play_as.py` (and the Tao tests, unchanged).
 Design: `docs/superpowers/specs/2026-12-13-play-as-infantry-design.md`; plan:
 `docs/superpowers/plans/2026-12-13-play-as-infantry.md`.
@@ -154,7 +159,7 @@ The spy posts call their own bombers; his own Carpet Bomb is bought by rank and 
 
 Start the game again so the new maps show in the list (Skirmish).
 
-1. `China01 Chaos Tank - Infantry`, any difficulty: the starting army is his (his Dragon Tanks, a Battle Fortress where
+1. `China01 Chaos Infantry`, any difficulty: the starting army is his (his Dragon Tanks, a Battle Fortress where
    Kwai had the War Master), the dozer builds his buildings, the power plant sells Chain Guns and Black Napalm.
    _pending_
 2. Rank high enough, on any copy: buy Cash Hack. The side-bar button shows a clock and fires. Same for Frenzy and
