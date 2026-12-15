@@ -28,7 +28,7 @@ Folders are looked up under `Documents\Command and Conquer Generals Zero Hour Da
 on 2026-12-15) and `Maps_backup_2026-11-25_old_udr_USA01-07` (MD_USA01-07). Leave those backups where they are.
 
 Pairs: every folder in `Maps` named `ChinaNN`, `China NN`, `GLANN` or `USANN` + " Chaos ", apart from our copies
-(`... Chaos Nuke / Infantry / Demolition`, `- Tao`, `- Infantry`, `- Demolition`, `- Lend Lease Fix`,
+(`... Chaos Nuke / Infantry / Demolition / Toxin`, `- Tao`, `- Infantry`, `- Demolition`, `- Lend Lease Fix`,
 `- No Opinion Drain`, `- Soft`, `- Warned`), goes with `MD_CHI` / `MD_GLA` / `MD_USA` + its number: 12 China Chaos Tank,
 20 China Chaos Artillery (with udr's Easy / Hard / Unlocked variants), 12 GLA Chaos Stealth Ver2, 12 USA Chaos Laser = 56.
 Two maps whose waypoint names overlap less than 90% are refused (`UdrDiffMismatch`): not the same mission.

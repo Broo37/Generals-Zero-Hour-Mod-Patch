@@ -132,8 +132,9 @@ still works. The build stops on any other new clash, and when an accepted one st
 ## In-game checklist
 
 1. `GLA01 Chaos Toxin`, any difficulty: you are Thrax (Toxin workers, Toxin Rebels, his promotion screen). _pending_
-2. GLA01: Acid Strike, Sturmtiger Deployment and Ambush fire from the side bar (Acid Strike's side-bar clock may show
-   the Sturmtiger's). _pending_
+2. GLA07 or GLA12 (udr locks none of the Ambush levels there; GLA01-05 and 08-11 hide some): once your rank allows,
+   buy Ambush and Acid Strike; Acid Strike, Sturmtiger Deployment and Ambush fire from the side bar (Acid Strike's
+   side-bar clock may show the Sturmtiger's). _pending_
 3. GLA05: you can build Toxin Grenadiers; the US infantry hunters come once you have 6. _pending_
 4. GLA06: the enemy's scripted ambush still happens; your side-bar Acid Strike works. _pending_
 5. GLA08: when you reach the GLA base it becomes yours, with Thrax's buildings. _pending_

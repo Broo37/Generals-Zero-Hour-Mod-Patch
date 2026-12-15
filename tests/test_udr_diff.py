@@ -23,6 +23,17 @@ class NameTest(unittest.TestCase):
             self.assertTrue(udr.is_ours(n), n)
         self.assertFalse(udr.is_ours("China 02 Chaos Artillery General - Fully Unlocked HARD"))
 
+    def test_every_play_as_copy_is_ours(self):
+        # a new play-as set must not be read as a udr map (the Toxin copies were, 2026-12-15)
+        import build_play_as_demolition
+        import build_play_as_infantry
+        import build_play_as_tao
+        import build_play_as_toxin
+        for gen in (build_play_as_tao.TAO_GENERAL, build_play_as_infantry.INFANTRY,
+                    build_play_as_demolition.DEMOLITION, build_play_as_toxin.TOXIN):
+            for _src, out in gen.copies:
+                self.assertTrue(udr.is_ours(out), out)
+
 
 @skip_without_maps
 class PairTest(unittest.TestCase):
