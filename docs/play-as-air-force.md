@@ -51,7 +51,8 @@ Drone, both Aegis PDL Towers and the Advanced Laser Turret.
 
 **One side effect:** udr's "the player built a superweapon" scripts (the enemy's Scud Storm or Karl Gerat countdowns
 on USA04, 06, 07, 09, 11 and 12; USA06's MiG raid; USA07's base build speed; USA11's hunt) look for the ICBM or the
-Particle Cannon. Granger has no ICBM, so only his Particle Cannon sets them off.
+Particle Cannon. Granger has no ICBM, so only his Particle Cannon sets them off. On USA09 ("UDR/Turn On") that means
+two Particle Cannons: udr's trigger is an ICBM and a cannon, or two cannons.
 
 ### Rank powers
 
@@ -131,3 +132,15 @@ The build stops on any other new clash, and when an accepted one stops happening
 6. USA09: your Command Center builds in about 20 s, and the War Factory gives the Sentry Drone Gun upgrade. _pending_
 7. `USA12 Chaos Air Force` loads and plays (the unused Air Force side is harmless). _pending_
 8. `USA01 Chaos Air Force` loads and plays on Generals Vanguard. _pending_
+
+## As built (2026-12-16)
+
+- Built with `python -I build_play_as_air_force.py` into GenLauncher's Maps folder: 11 copies; every copy prints "no
+  side-bar block needed"; USA09 moves its two Object blocks; USA12 leaves its idle Air Force side; USA01, 02, 04, 06,
+  08, 09, 11 and 12 print their accepted capture clashes.
+- Copied to Vanguard's Maps folder (`Documents\GeneralsX\GeneralsZH\Maps`); SHA-256 of all 34 files equal in both.
+- `python -I build_udr_diff.py --a "USA09 Chaos Laser - Unlocked" --b "USA09 Chaos Air Force"` shows only the planned
+  changes: the faction, 12 objects, 13 teams and 2 scripts `Lazr_` -> `AirF_` (the ICBM stays Townes's), and the two
+  map.ini Object names.
+- The Tao, Infantry, Demolition and Toxin copies rebuild byte-identical with the changed builder (48 folders compared
+  with the user's Maps).
