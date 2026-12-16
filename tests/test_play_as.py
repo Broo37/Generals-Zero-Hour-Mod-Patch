@@ -5,6 +5,7 @@ import build_lend_lease_fix as lend_lease
 import build_play_as_air_force as air_force
 import build_play_as_demolition as demolition
 import build_play_as_infantry as infantry
+import build_play_as_super_weapon as super_weapon
 import build_play_as_tao as tao
 import build_play_as_toxin as toxin
 from tests.paths import HAVE_CHAOS_INI
@@ -82,18 +83,19 @@ class SourceTest(unittest.TestCase):
 class CopyNameTest(unittest.TestCase):
     """The user's 2026-12-15 call: a copy is named like udr's maps, after the general you play ("GLA01 Chaos
     Demolition"), not "<udr's map> - <general>"."""
-    GENERALS = (tao.TAO_GENERAL, infantry.INFANTRY, demolition.DEMOLITION, toxin.TOXIN, air_force.AIR_FORCE)
+    GENERALS = (tao.TAO_GENERAL, infantry.INFANTRY, demolition.DEMOLITION, toxin.TOXIN, air_force.AIR_FORCE,
+                super_weapon.SUPER_WEAPON)
 
     def test_names_say_the_general_you_play(self):
         self.assertEqual([g.copy_name(g.source.maps[0]) for g in self.GENERALS],
                          ["China01 Chaos Nuke", "China01 Chaos Infantry", "GLA01 Chaos Demolition",
-                          "GLA01 Chaos Toxin", "USA01 Chaos Air Force"])
+                          "GLA01 Chaos Toxin", "USA01 Chaos Air Force", "USA01 Chaos Super Weapon"])
         self.assertEqual(demolition.DEMOLITION.copies[11], ("GLA12 Chaos Stealth Ver2", "GLA12 Chaos Demolition"))
 
-    def test_59_names_none_a_source_name(self):
+    def test_70_names_none_a_source_name(self):
         names = [c for g in self.GENERALS for _s, c in g.copies]
         sources = {s for g in self.GENERALS for s in g.source.maps}
-        self.assertEqual(len(set(names)), 59)
+        self.assertEqual(len(set(names)), 70)
         self.assertFalse(set(names) & sources)
 
     def test_a_map_of_another_general_is_refused(self):
