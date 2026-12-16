@@ -252,6 +252,12 @@ class ContraInstalledTests(unittest.TestCase):
             self.assertEqual(cn.capacity(self.contra, obj), want, obj)
         self.assertRegex(self.contra.game_data("MaxTunnelCapacity"), r"^\d+$")
 
+    def test_low_power_on_contra(self):                   # 2026-12-16 low-power design (80 buttons, 38 names)
+        for obj, want in (("Infa_ChinaPropagandaCenter", True), ("Boss_ChinaGattlingCannon", True),
+                          ("Boss_ChinaParticleCannonUplink_GC_Limit_Hard", True),     # a build stub
+                          ("SupW_AmericaFireBase", False)):
+            self.assertIs(cn.low_power(self.contra, obj), want, obj)
+
     def test_select_all_entries(self):
         got = {e.button: e for e in cn.collect(self.contra)[0]}
         aurora, powers = got["AirF_SelectAurorasFromShortcut"], got["AirF_SelectSpecialPowersFromShortcut"]
