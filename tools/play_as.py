@@ -19,6 +19,7 @@ Ver2" -> "GLA01 Chaos Demolition"; the user's 2026-12-15 call), and in the user'
   kept sides, and the lines of a thing of his that follows another (Juhziz's Karl Gerat follows the Scud Storm);
 - (build part) a map.ini block that makes his side-bar powers work (not on General.no_fix maps), and on China10 the
   opinion drain switched off;
+- (build part) udr's map.ini Object blocks for source buildings moved to his (rename_ini_objects: USA09);
 - on China09, udr's spy-post carpet bomb moved to Kwai's carpet bomb, so it stays the spy posts' own power;
 - on China01, a spare nuke truck for the intro when udr's truck dies before its blast area (truck_fallback).
 The build stops when a copy would give the player a side-bar clash the source general did not have (new_clashes),
@@ -607,6 +608,37 @@ def _move_gifts(gen, text):
     return text
 
 
+# a map.ini Object block's first line: "Object <name>" at a line's start, "Object" in any case (comments start ";")
+_INI_OBJECT = re.compile(r"(?im)^([ \t]*Object[ \t]+)([^\s;]+)")
+
+
+def rename_ini_objects(chaos, gen, text):
+    """(map.ini text with each Object block of a source thing moved to the general's version, [(old, new)]): udr's
+    map.ini can change a source building (USA09: Townes's Command Center builds in 20 s, his War Factory hands out a
+    free upgrade), and the copy gives the same to the general's. Every other byte stays; None stays None. Raises
+    PlayAsMismatch when he has no version of the thing (a leftover), when his version is not his own (a stand-in
+    like the plain Paladin: the block would change it for every side), or when his version already has a block."""
+    if text is None:
+        return None, []
+    prefix = gen.source.prefix.lower()
+    have = {m.group(2).lower() for m in _INI_OBJECT.finditer(text)}
+    moved = []
+
+    def move(m):
+        name = m.group(2)
+        if not name.lower().startswith(prefix):
+            return m.group(0)
+        new = new_name(chaos, gen, name)
+        if new is None or not new.lower().startswith(gen.prefix.lower()):
+            raise PlayAsMismatch(f"map.ini changes {name}: {gen.label} has no {gen.prefix} version of it ({new})")
+        if new.lower() in have:
+            raise PlayAsMismatch(f"map.ini already has an Object {new} block next to {name}'s")
+        moved.append((name, new))
+        return m.group(1) + new
+
+    return _INI_OBJECT.sub(move, text), moved
+
+
 def fix_map_ini(gen, text, add_block=True, tags=None):
     """map.ini text (None: the map has none) with the side-bar block added at the end (unless add_block is False:
     General.no_fix) and udr's gifts moved to the source's powers (Source.gifts), keeping the file's line endings.
@@ -816,7 +848,8 @@ def build(gen, maps, src_name, out_name, chaos):
         new = truck_fallback(gen, new)
     add_block = src_name not in gen.no_fix
     tags = gen.tags_for(src_name)
-    ini = fix_map_ini(gen, src_ini, add_block, tags)
+    moved_ini, moved = rename_ini_objects(chaos, gen, src_ini)
+    ini = fix_map_ini(gen, moved_ini, add_block, tags)
     clashes = new_clashes(chaos, gen, buf, src_ini, new, ini, kept, idle)
     accepted = gen.accepted_clashes.get(src_name, [])
     extra = [c for c in clashes if c not in accepted]
@@ -840,8 +873,13 @@ def build(gen, maps, src_name, out_name, chaos):
         lines.append(f"idle {gen.label} sides udr never uses, left as they are: {', '.join(sorted(idle))}")
     if src_name in source.truck_maps:
         lines.append(f"intro: spare nuke truck ({len(gen.truck_scripts)} scripts)")
+    if moved:
+        lines.append(f"map.ini: Object blocks moved to {gen.label}'s: "
+                     + ", ".join(f"{old} -> {new}" for old, new in moved))
     if add_block:
         lines.append(f"map.ini: {source.plain_cc} without {', '.join(tags)}")
+    elif not gen.cc_tags:
+        lines.append("map.ini: no side-bar block needed")
     else:
         lines.append(f"map.ini: no side-bar block ({source.plain_cc} keeps "
                      f"{', '.join(f'{t} {p}' for t, p in gen.cc_tags.items())})")
