@@ -1,21 +1,25 @@
 """Copies of udr's campaign missions where the player is another general than the one udr made them for.
 
-The "from" general is a `Source` table: KWAI_SOURCE (udr's China Chaos Tank missions, Kwai the Tank General) or
-KASSAD_SOURCE (udr's GLA Chaos Stealth Ver2 missions, Kassad the Stealth General). The general the player becomes is a
-`General` table: build_play_as_tao.py (Tao, the Nuke General), build_play_as_infantry.py (the Infantry General), both
-on Kwai's maps, build_play_as_demolition.py (Juhziz, the Demolition General) and build_play_as_toxin.py (Dr. Thrax,
-the Toxin General) on Kassad's. Each copy is named
+The "from" general is a `Source` table: KWAI_SOURCE (udr's China Chaos Tank missions, Kwai the Tank General),
+KASSAD_SOURCE (udr's GLA Chaos Stealth Ver2 missions, Kassad the Stealth General) or TOWNES_SOURCE (udr's USA Chaos
+Laser missions, Townes the Laser General). The general the player becomes is a `General` table:
+build_play_as_tao.py (Tao, the Nuke General), build_play_as_infantry.py (the Infantry General), both on Kwai's maps,
+build_play_as_demolition.py (Juhziz, the Demolition General) and build_play_as_toxin.py (Dr. Thrax, the Toxin General)
+on Kassad's, build_play_as_air_force.py (Granger, the Air Force General) on Townes's. Each copy is named
 like udr's maps, after the general you play ("China01 Chaos Tank" -> "China01 Chaos Nuke", "GLA01 Chaos Stealth
 Ver2" -> "GLA01 Chaos Demolition"; the user's 2026-12-15 call), and in the user's Maps folder it gets:
 - every side with the source general's faction switched to the general's (his rank tree, side bar and general powers),
-  apart from the map's kept sides (General.kept_sides: GLA09's enemy is Kassad himself);
+  apart from the map's kept sides (General.kept_sides: GLA09's enemy is Kassad himself); a side udr left with his
+  faction and nothing on it stays as it is (General.idle_sides: USA12);
 - every source thing on the map turned into his, whoever owns it (apart from what kept sides own): placed objects,
-  team unit lists and script parameters. Tank_X / Slth_X becomes <prefix>X, or a stand-in where he has no twin;
+  team unit lists and script parameters. Tank_X / Slth_X / Lazr_X becomes <prefix>X, or a stand-in where he has no
+  twin;
 - the rank-power names in the player's science locks and grants switched to his;
 - copies of some script lines right after udr's (add_twins): his build locks next to the kept sides' on a map with
   kept sides, and the lines of a thing of his that follows another (Juhziz's Karl Gerat follows the Scud Storm);
 - (build part) a map.ini block that makes his side-bar powers work (not on General.no_fix maps), and on China10 the
   opinion drain switched off;
+- (build part) udr's map.ini Object blocks for source buildings moved to his (rename_ini_objects: USA09);
 - on China09, udr's spy-post carpet bomb moved to Kwai's carpet bomb, so it stays the spy posts' own power;
 - on China01, a spare nuke truck for the intro when udr's truck dies before its blast area (truck_fallback).
 The build stops when a copy would give the player a side-bar clash the source general did not have (new_clashes),
@@ -130,6 +134,13 @@ KASSAD_SOURCE = Source(label="Kassad", map_word="Stealth Ver2", faction="Faction
                        own_cc="Slth_GLACommandCenter", side_bar="Slth_SpecialPowerShortcutGLA",
                        plain_cc="GLACommandCenter", gifts={}, drain=frozenset(), truck_maps=frozenset(),
                        upgrade_slots=())
+# udr's USA Chaos Laser missions. USA10's player is plain USA (the Burton mission), not Townes: not a source.
+TOWNES_SOURCE = Source(label="Townes", map_word="Laser - Unlocked", faction="FactionAmericaLaserGeneral",
+                       prefix="Lazr_",
+                       maps=tuple(f"USA{n:02d} Chaos Laser - Unlocked" for n in range(1, 13) if n != 10),
+                       own_cc="Lazr_AmericaCommandCenter", side_bar="Lazr_SpecialPowerShortcutUSA",
+                       plain_cc="AmericaCommandCenter", gifts={}, drain=frozenset(), truck_maps=frozenset(),
+                       upgrade_slots=())
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True)
@@ -164,6 +175,9 @@ class General:
     # {source map: {plain CC tag: power}}: the tags that map's block removes instead of cc_tags (a non-empty part of
     # cc_tags; GLA06's Thrax copy keeps the Rebel Ambush its enemy fires)
     map_cc_tags: dict = dataclasses.field(default_factory=dict)
+    # {source map: {sides}}: sides that already have his faction on udr's map and nothing on them (USA12's unused Air
+    # Force side); the "already swapped" check skips them once check_idle finds them still idle
+    idle_sides: dict = dataclasses.field(default_factory=dict)
 
     def copy_name(self, src):
         """The copy's folder (and file) name: udr's map name with the source general's word swapped for his."""
@@ -244,11 +258,39 @@ def new_name(chaos, gen, raw):
     return _respace(raw, target)
 
 
-def player_side(gen, buf, kept=frozenset()):
+def check_idle(gen, buf, idle):
+    """Raise PlayAsMismatch unless each of the idle sides (General.idle_sides) is on the map, has the general's faction
+    and nothing on it: no placed object on its teams, no scripts, and no script line naming it or one of its teams."""
+    sides = {s.name for s in scout_mission.sides_and_teams(mapfile.MapFile(buf))[0]}
+    missing = sorted(set(idle) - sides)
+    if missing:
+        raise PlayAsMismatch(f"idle sides {missing} are not on the map")
+    factions = {r.owner: r.value.strip() for r in mapswap.string_refs(buf) if r.kind == "faction"}
+    owners = mapfile.team_owners(buf)
+    scripts = list(mapfile.iter_scripts(buf))
+    for side in sorted(idle):
+        if factions.get(side, "").lower() != gen.faction.lower():
+            raise PlayAsMismatch(f"idle side {side} is not a {gen.faction} side ({factions.get(side)!r})")
+        names = {t for t, o in owners.items() if o == side} | {side}
+        placed = sum(1 for p in mapfile.placed(buf) if p.team in names)
+        own = [s.name for s in scripts if s.side == side]
+        named = sorted({s.name for s in scripts
+                        for a in [c for clause in s.conditions for c in clause] + s.actions + s.else_actions
+                        if any((p.str_value or "").strip() in names for p in a.params)})
+        if placed or own or named:
+            raise PlayAsMismatch(f"idle side {side} is not idle: {placed} placed objects, scripts {own}, "
+                                 f"named in {named}")
+
+
+def player_side(gen, buf, kept=frozenset(), idle=frozenset()):
     """The player's side: the first side in file order whose faction is the source general's and that is not kept
-    (General.kept_sides). It must be the map's human side, the engine's rule (scout_mission.player_side)."""
+    (General.kept_sides). It must be the map's human side, the engine's rule (scout_mission.player_side). A side
+    that already has the general's faction stops the build (already swapped) unless it is one of the map's idle
+    sides (General.idle_sides) and check_idle finds it still idle."""
     refs = [r for r in mapswap.string_refs(buf) if r.kind == "faction"]
-    if any(r.value.strip().lower() == gen.faction.lower() for r in refs):
+    if idle:
+        check_idle(gen, buf, idle)
+    if any(r.value.strip().lower() == gen.faction.lower() and r.owner not in idle for r in refs):
         raise PlayAsMismatch(f"the map already has a {gen.faction} side: already swapped")
     sides = scout_mission.sides_and_teams(mapfile.MapFile(buf))[0]
     missing = sorted(set(kept) - {s.name for s in sides})
@@ -347,13 +389,14 @@ def map_gifts(text, gifts=GIFTS):
     return [g for g in gifts if g.lower() in given]
 
 
-def swap_edits(chaos, gen, buf, gifts=(), kept=frozenset()):
+def swap_edits(chaos, gen, buf, gifts=(), kept=frozenset(), idle=frozenset()):
     """({string offset: new value}, [(kind, old, new)]) for every source string in the map. A science name in the
     player's science lines is listed with kind "science", a lock set to Available with kind "unlock", and a name of
     one of `gifts` (map_gifts of the map.ini) with kind "gift". Every side with the source's faction gets the
     general's, apart from the kept sides; with kept sides, a faction or source name they own stays, and so does a
-    source name in a GLOBAL_ACTIONS line (add_twins adds the general's line after it)."""
-    player = player_side(gen, buf, kept)
+    source name in a GLOBAL_ACTIONS line (add_twins adds the general's line after it). idle: the map's
+    General.idle_sides (player_side)."""
+    player = player_side(gen, buf, kept, idle)
     owners = string_owners(buf) if kept else {}
     faction = gen.source.faction.lower()
     unlocks = _unlocks(chaos, gen, buf, player, gifts)
@@ -384,10 +427,10 @@ def swap_edits(chaos, gen, buf, gifts=(), kept=frozenset()):
     return edits, changes
 
 
-def play_as(chaos, gen, buf, gifts=(), kept=frozenset()):
+def play_as(chaos, gen, buf, gifts=(), kept=frozenset(), idle=frozenset()):
     """(the map with the source general swapped for the general, [(kind, old, new)]); gifts: map_gifts of the map's
-    map.ini; kept: the map's General.kept_sides."""
-    edits, changes = swap_edits(chaos, gen, buf, gifts, kept)
+    map.ini; kept: the map's General.kept_sides; idle: its General.idle_sides."""
+    edits, changes = swap_edits(chaos, gen, buf, gifts, kept, idle)
     out = mapswap.replace_strings(buf, edits)
     mapswap.check_chunks(out)
     return out, changes
@@ -565,6 +608,37 @@ def _move_gifts(gen, text):
     return text
 
 
+# a map.ini Object block's first line: "Object <name>" at a line's start, "Object" in any case (comments start ";")
+_INI_OBJECT = re.compile(r"(?im)^([ \t]*Object[ \t]+)([^\s;]+)")
+
+
+def rename_ini_objects(chaos, gen, text):
+    """(map.ini text with each Object block of a source thing moved to the general's version, [(old, new)]): udr's
+    map.ini can change a source building (USA09: Townes's Command Center builds in 20 s, his War Factory hands out a
+    free upgrade), and the copy gives the same to the general's. Every other byte stays; None stays None. Raises
+    PlayAsMismatch when he has no version of the thing (a leftover), when his version is not his own (a stand-in
+    like the plain Paladin: the block would change it for every side), or when his version already has a block."""
+    if text is None:
+        return None, []
+    prefix = gen.source.prefix.lower()
+    have = {m.group(2).lower() for m in _INI_OBJECT.finditer(text)}
+    moved = []
+
+    def move(m):
+        name = m.group(2)
+        if not name.lower().startswith(prefix):
+            return m.group(0)
+        new = new_name(chaos, gen, name)
+        if new is None or not new.lower().startswith(gen.prefix.lower()):
+            raise PlayAsMismatch(f"map.ini changes {name}: {gen.label} has no {gen.prefix} version of it ({new})")
+        if new.lower() in have:
+            raise PlayAsMismatch(f"map.ini already has an Object {new} block next to {name}'s")
+        moved.append((name, new))
+        return m.group(1) + new
+
+    return _INI_OBJECT.sub(move, text), moved
+
+
 def fix_map_ini(gen, text, add_block=True, tags=None):
     """map.ini text (None: the map has none) with the side-bar block added at the end (unless add_block is False:
     General.no_fix) and udr's gifts moved to the source's powers (Source.gifts), keeping the file's line endings.
@@ -655,6 +729,9 @@ def check_chaos(chaos, gen):
     check_gifts(chaos, gen)
     if gen.twins:
         check_twins(chaos, gen)
+    for src_name in gen.idle_sides:
+        if src_name not in gen.source.maps:
+            raise PlayAsMismatch(f"idle_sides names {src_name!r}: not one of {gen.source.label}'s maps")
     for src_name, tags in gen.map_cc_tags.items():
         if src_name not in gen.source.maps or src_name in gen.no_fix:
             raise PlayAsMismatch(f"map_cc_tags names {src_name!r}: not one of {gen.source.label}'s maps, or no_fix")
@@ -726,13 +803,13 @@ def may_own(chaos, buf, ini, side):
     return out
 
 
-def new_clashes(chaos, gen, before, before_ini, after, after_ini, kept=frozenset()):
+def new_clashes(chaos, gen, before, before_ini, after, after_ini, kept=frozenset(), idle=frozenset()):
     """[(the general's side-bar power, object, the other power it would fire)] for each side-bar clash the copy gives
     the player that udr's map did not give the source general (the same object with a power of the same type), over
     everything the
     player can come to own (may_own) and its own Command Center, apart from General.own_clashes (Chaos's own, in every
-    game of his). kept: the map's General.kept_sides."""
-    player = player_side(gen, before, kept)
+    game of his). kept: the map's General.kept_sides; idle: its General.idle_sides."""
+    player = player_side(gen, before, kept, idle)
 
     def clashes(buf, ini, cc, side_bar):
         removed = {}
@@ -760,7 +837,8 @@ def build(gen, maps, src_name, out_name, chaos):
     src_ini = mapcopy.read_map_ini(src)
     gifts = map_gifts(src_ini, source.gifts)
     kept = gen.kept_sides.get(src_name, frozenset())
-    new, changes = play_as(chaos, gen, buf, gifts, kept)
+    idle = gen.idle_sides.get(src_name, frozenset())
+    new, changes = play_as(chaos, gen, buf, gifts, kept, idle)
     new, added = add_twins(chaos, gen, new, kept)
     twins = sum(1 for kind, _old, _new in added if kind == "twin")
     if twins != gen.twin_lines.get(src_name, 0):
@@ -770,8 +848,9 @@ def build(gen, maps, src_name, out_name, chaos):
         new = truck_fallback(gen, new)
     add_block = src_name not in gen.no_fix
     tags = gen.tags_for(src_name)
-    ini = fix_map_ini(gen, src_ini, add_block, tags)
-    clashes = new_clashes(chaos, gen, buf, src_ini, new, ini, kept)
+    moved_ini, moved = rename_ini_objects(chaos, gen, src_ini)
+    ini = fix_map_ini(gen, moved_ini, add_block, tags)
+    clashes = new_clashes(chaos, gen, buf, src_ini, new, ini, kept, idle)
     accepted = gen.accepted_clashes.get(src_name, [])
     extra = [c for c in clashes if c not in accepted]
     if extra:
@@ -790,10 +869,17 @@ def build(gen, maps, src_name, out_name, chaos):
                      f"({', '.join(sorted({new.strip() for _k, _old, new in added}))})")
     if kept:
         lines.append(f"kept {source.label}'s: {', '.join(sorted(kept))}")
+    if idle:
+        lines.append(f"idle {gen.label} sides udr never uses, left as they are: {', '.join(sorted(idle))}")
     if src_name in source.truck_maps:
         lines.append(f"intro: spare nuke truck ({len(gen.truck_scripts)} scripts)")
+    if moved:
+        lines.append(f"map.ini: Object blocks moved to {gen.label}'s: "
+                     + ", ".join(f"{old} -> {new}" for old, new in moved))
     if add_block:
         lines.append(f"map.ini: {source.plain_cc} without {', '.join(tags)}")
+    elif not gen.cc_tags:
+        lines.append("map.ini: no side-bar block needed")
     else:
         lines.append(f"map.ini: no side-bar block ({source.plain_cc} keeps "
                      f"{', '.join(f'{t} {p}' for t, p in gen.cc_tags.items())})")
