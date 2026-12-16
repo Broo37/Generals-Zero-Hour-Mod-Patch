@@ -77,7 +77,8 @@ class TableTest(unittest.TestCase):
         self.assertIs(SUPER_WEAPON.leftovers, LEFTOVERS)
         self.assertEqual(SCIENCES, {"SCIENCE_SpectreGunshipSolo": "SCIENCE_SpectreGunship1",
                                     "SCIENCE_SpectreGunshipSolo2": "SCIENCE_SpectreGunship2",
-                                    "SCIENCE_SpectreGunshipSolo3": "SCIENCE_SpectreGunship3"})
+                                    "SCIENCE_SpectreGunshipSolo3": "SCIENCE_SpectreGunship3",
+                                    "SCIENCE_LeafletDrop": "Early_SCIENCE_LeafletDrop"})
         self.assertIs(SUPER_WEAPON.sciences, SCIENCES)
 
     def test_side_bar_table(self):
@@ -128,13 +129,21 @@ class NamesTest(unittest.TestCase):
         self.assertEqual(lend_lease.side_bar_clashes(chaos(), both, removed={"AmericaCommandCenter": set(CC_TAGS)},
                                                      side_bar="SupW_SpecialPowerShortcutUSA"), [OWN])
 
+    def test_own_clash_clock_follows_the_carpet_bomb(self):
+        # the side bar takes a power's readiness from the building's first module of its type: on his Command Center
+        # that is the Carpet Bomb he can't buy, so the side-bar Cruise Missile's clock may show it (the doc's
+        # checklist says so)
+        mods = [p for _t, p in lend_lease.power_modules(chaos(), "SupW_AmericaCommandCenter")
+                if lend_lease.power_type(chaos(), p) == "SPECIAL_CARPET_BOMB"]
+        self.assertEqual(mods, ["SuperweaponCarpetBomb", "SuperweaponHyperSonicCruiseMissile"])
+
 
 # per map, how many strings the swap changes, by kind (the 2026-12-16 dry run)
 EXPECTED_CHANGES = {
-    USA[0]: {"faction": 1, "object": 72, "param": 33, "science": 3},
+    USA[0]: {"faction": 1, "object": 72, "param": 33, "science": 4},
     USA[1]: {"faction": 1, "object": 44},
     USA[2]: {"faction": 1, "object": 38, "param": 3},
-    USA[3]: {"faction": 1, "object": 43, "team_unit": 45, "param": 34, "science": 2},
+    USA[3]: {"faction": 1, "object": 43, "team_unit": 45, "param": 34, "science": 3},
     USA[4]: {"faction": 1, "object": 56, "team_unit": 14, "param": 40},
     USA[5]: {"faction": 1, "object": 58, "team_unit": 3, "param": 19, "science": 1},
     USA[6]: {"faction": 1, "object": 39, "param": 58},
@@ -184,7 +193,7 @@ class SwapTest(unittest.TestCase):
             total.update(c)
         self.assertEqual(total["faction"], 11)
         self.assertEqual(total["object"] + total["team_unit"] + total["param"], 853)
-        self.assertEqual((total["science"], total["unlock"]), (6, 0))
+        self.assertEqual((total["science"], total["unlock"]), (8, 0))
         self.assertEqual(counts, EXPECTED_CHANGES)
 
     def test_sides_that_become_yours(self):
@@ -244,7 +253,22 @@ class SwapTest(unittest.TestCase):
                         want = old[0]
                     self.assertEqual(new, [want, old[1]])
                     renamed[want != old[0]] += 1
-        self.assertEqual(renamed[True], 12)   # 6 science renames, 3 Paradrop stand-ins, 3 A-10 twins (USA01)
+        self.assertEqual(renamed[True], 14)   # 8 science renames, 3 Paradrop stand-ins, 3 A-10 twins (USA01)
+
+    def test_no_townes_science_left_where_he_has_his_own(self):
+        # a power on Townes's promotion screen that isn't on Alexander's stays in the player's lines only when
+        # Alexander has nothing like it (the final review found Leaflet Drop: Townes's SCIENCE_LeafletDrop is his
+        # Early_SCIENCE_LeafletDrop)
+        townes = {s.lower() for s in play_as.renamable_sciences(self.ch, TOWNES)}
+        his = {s.lower() for s in play_as.renamable_sciences(self.ch, SUPER_WEAPON_FACTION)}
+        left = set()
+        for src in USA:
+            for action in play_as.SCIENCE_ACTIONS:
+                for _b, a in self.science_lines(src, action):
+                    name = a[2][1].strip()
+                    if name.lower() in townes and name.lower() not in his:
+                        left.add(name)
+        self.assertEqual(left, {"SCIENCE_AmericaMechAmbush", "SCIENCE_USALaserArtillary"})
 
     def test_grants_are_renamed_too(self):
         for src in USA:

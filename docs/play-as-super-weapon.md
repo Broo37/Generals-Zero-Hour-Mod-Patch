@@ -31,7 +31,7 @@ nothing to swap: play udr's own `USA10 Chaos Laser - Unlocked`.
    Crusader** ($800, where Townes's was $900: your starting tanks on 02-08 and 11, USA05's reinforcements, the intro
    tanks of USA01 and USA06)), otherwise the stand-in below, or stays where Alexander has nothing like it. Every twin
    is something he can build.
-3. Townes's Spectre Gunship lines aimed at the player use Alexander's names (below).
+3. Townes's Spectre Gunship and Leaflet Drop lines aimed at the player use Alexander's names (below).
 4. **USA09's map.ini** changes for Townes's buildings move to Alexander's (below).
 5. **No side-bar block** in any map.ini (below): every plain USA Command Center keeps all its powers.
 
@@ -74,6 +74,7 @@ So USA06, 07, 11 and 12 are a little easier for Alexander than for Townes.
 | udr's script names | becomes |
 |---|---|
 | `SCIENCE_SpectreGunshipSolo`, `...Solo2`, `...Solo3` | `SCIENCE_SpectreGunship1/2/3` (Alexander's Spectre) |
+| `SCIENCE_LeafletDrop` | `Early_SCIENCE_LeafletDrop` (Alexander's Leaflet Drop; added after the final review) |
 | `Lazr_SCIENCE_A10ThunderboltMissileStrike1/2/3` | `SupW_SCIENCE_A10ThunderboltMissileStrike1/2/3` (twin) |
 | `Lazr_SCIENCE_Paradrop1/2/3` | `SCIENCE_TurretParadrop1/2/3` (stand-in, above) |
 
@@ -81,7 +82,10 @@ Only in the player's science lines. **These lines never run:** every one sits in
 script switches on (USA01 `Limit Player Rank`, USA04 `TechTree_Setup`, USA05 `Setup_CommandBar`, USA06
 `Setup_CommandBars` and `Give_FAE_Science`; these are udr's "Unlocked" maps), so nothing is hidden at the start, for
 Townes or for Alexander. The renames keep the lines pointing at his powers should udr switch them on. Emergency
-Repair, Daisy Cutter, Leaflet Drop, MOAB and Pathfinder have the same names on both screens and stay. **Alexander's own
+Repair, Daisy Cutter, MOAB and Pathfinder have the same names on both screens and stay; Townes's Mech Ambush and Laser
+Artillery stay too, as udr wrote them (neither is on Alexander's promotion screen;
+`test_no_townes_science_left_where_he_has_his_own` fails if any other Townes-only science is left in the player's
+lines). **Alexander's own
 extras** (Hypersonic Cruise Missile, Spy Drone, Shatterer, Enforcer...) carry no udr lock and open with rank. No lock
 was opened (no udr lock names a power only Alexander can buy).
 
@@ -122,7 +126,9 @@ keeps ...)".
 
 **Chaos's own clash:** Alexander's Command Center holds both the Carpet Bomb and the Hypersonic Cruise Missile, one
 type, in every Super Weapon game (`OWN_CLASHES`, like Thrax's Acid Strike and Sturmtiger); the engine fires the
-button's own power on it.
+button's own power on it. Its side-bar clock can follow the Carpet Bomb's (which he can't buy): the readiness comes
+from the building's first module of that type, and the Carpet Bomb comes first
+(`test_own_clash_clock_follows_the_carpet_bomb`).
 
 No captured-GLA clash this time (Granger's HALO Drop had one).
 
@@ -136,7 +142,7 @@ No captured-GLA clash this time (Granger's HALO Drop had one).
 - It refuses a map whose first Townes side is not the human side, a map already swapped, and a `map.ini` that names a
   Townes thing it cannot move.
 - Only the planned strings change: the tests compare each copy with udr's map and pin per map how many strings change
-  and of which kind (faction 11, objects / team units / script parameters 853, science names 6).
+  and of which kind (faction 11, objects / team units / script parameters 853, science names 8).
 - **After a Chaos update, rebuild.**
 
 ## In-game checklist
@@ -144,7 +150,8 @@ No captured-GLA clash this time (Granger's HALO Drop had one).
 1. `USA01 Chaos Super Weapon`, any difficulty: you are Alexander (his buildings, units and promotion screen).
    _pending_
 2. Any map: once your rank allows, Turret Paradrop, A-10, Spectre, Hypersonic Cruise Missile, Daisy Cutter and the
-   Particle Cannon fire from the side bar. _pending_
+   Particle Cannon fire from the side bar (the Cruise Missile's side-bar clock may show the Carpet Bomb's, Chaos's
+   own). _pending_
 3. USA02: your starting tanks are his Crusaders; USA04: your two gift tanks are plain Paladins. _pending_
 4. USA04: building a Particle Cannon starts the two enemy Scud Storms' countdowns, as udr scripted. _pending_
 5. USA08: udr's scripted A-10 strikes (fired from the endgame side's Command Center) still come. _pending_
@@ -162,3 +169,7 @@ No captured-GLA clash this time (Granger's HALO Drop had one).
   planned changes: the faction, 12 objects, 13 teams and 2 scripts `Lazr_` -> `SupW_` (the ICBM stays Townes's), and
   the two map.ini Object names.
 - `tools/` unchanged, so the 59 older copies are untouched; full suite 1359 tests OK.
+- Final review (one fresh Opus reviewer): the doc said Leaflet Drop has the same name on both screens, but Alexander's
+  is `Early_SCIENCE_LeafletDrop`. Added to `SCIENCES` (science renames 6 -> 8: USA01 4, USA04 3), rebuilt; only the
+  USA01 and USA04 `.map` files changed, copied to Vanguard again (34 files equal). Also added the side-bar clock note
+  to the own clash and checklist item 2. Full suite 1361 tests OK.

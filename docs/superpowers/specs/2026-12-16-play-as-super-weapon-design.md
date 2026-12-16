@@ -44,6 +44,8 @@ byte-identical); any change to udr's folders or Chaos's files.
   Granger.
 - Sciences, only in the player's science lines: `SCIENCE_SpectreGunshipSolo`, `...Solo2`, `...Solo3` ->
   `SCIENCE_SpectreGunship1/2/3`. Emergency Repair 1-3 keep their names: Alexander's promotion screen uses Townes's.
+  Corrected after the final review: `SCIENCE_LeafletDrop` -> `Early_SCIENCE_LeafletDrop` too (his Leaflet Drop has
+  the other name; USA01/USA04's switched-off locks name it).
 - No unlocks, no idle sides (USA12's unused side is an Air Force side, not his), no kept sides.
 - USA09's map.ini blocks move to `SupW_AmericaCommandCenter` / `SupW_AmericaWarFactory` (the Air Force set's
   `rename_ini_objects`). The drone gun grant shows nothing for him either (his Sentry Drone doesn't use it).

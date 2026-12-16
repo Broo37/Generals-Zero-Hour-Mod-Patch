@@ -7,8 +7,8 @@ Burton mission, so there is nothing to swap) gets:
   tree, side bar and general powers);
 - every Townes thing on the map turned into Alexander's, whoever owns it: placed objects, team unit lists and script
   parameters. Lazr_X becomes SupW_X, or a stand-in where Alexander has no twin;
-- the Spectre Gunship names in the player's science lines switched to his (udr switched those lock scripts off; the
-  names follow anyway);
+- the Spectre Gunship and Leaflet Drop names in the player's science lines switched to his (udr switched those lock
+  scripts off; the names follow anyway);
 - (build part) udr's map.ini blocks for Townes's buildings moved to Alexander's (USA09: the Command Center's 20 s
   build time, the War Factory's drone gun grant).
 No side-bar block: three of his side-bar powers share a type with the plain USA Command Center's (CC_TAGS), but
@@ -45,12 +45,13 @@ STAND_INS = {
 # the ICBM never fires for Alexander; lines that also count the Particle Cannon still do: docs/play-as-super-weapon.md)
 LEFTOVERS = {"Lazr_AmericaParticleBombLauncher", "Lazr_AmericaTankBigLaserTank", "Lazr_AmericaVehicleIxDrone",
              "Lazr_AmericaVehicleBattleDrone", "Lazr_AmericaPDLTower", "Lazr_AmericaPDLTowerReal", "Lazr_CelebrusTurret"}
-# Townes's Spectre Gunship levels become Alexander's; only in the player's science lines (Emergency Repair has the
-# same names on both screens)
+# Townes's Spectre Gunship levels and Leaflet Drop become Alexander's; only in the player's science lines (Emergency
+# Repair, Daisy Cutter, MOAB and Pathfinder have the same names on both screens)
 SCIENCES = {
     "SCIENCE_SpectreGunshipSolo": "SCIENCE_SpectreGunship1",
     "SCIENCE_SpectreGunshipSolo2": "SCIENCE_SpectreGunship2",
     "SCIENCE_SpectreGunshipSolo3": "SCIENCE_SpectreGunship3",
+    "SCIENCE_LeafletDrop": "Early_SCIENCE_LeafletDrop",
 }
 # the plain USA Command Center's powers that share a type with his side bar: pinned by check_chaos, never removed
 # (no_fix on every map)
