@@ -97,6 +97,20 @@ Chaos Cameo Names' 2026-12-06 round, on Contra too (same code, Contra's own obje
 - **Tactical:** people / fort / lock icons before the three words; **install the new `CCNTipCode.ttf` again** with
   the Tactical archive, or they show as `¢ ¥ §`.
 
+## Low-power badge (2026-12-16)
+
+Chaos Cameo Names' 2026-12-16 round, on Contra too (same code, Contra's own objects decide). Design:
+`docs/superpowers/specs/2026-12-16-cameo-names-low-power-design.md`; details in
+[cameo-names-install.md](cameo-names-install.md#low-power-badge-2026-12-16).
+
+- The **top-right icon badge** turns **yellow with a dark icon** on everything that switches off when your power
+  runs low (`KindOf` `POWERED`): Gatling Cannon, Patriot, Particle Cannon, Nuclear Missile, and in Contra also
+  the Propaganda Center, Scientific Laboratory, Cloning Vats and ECM Tower. Everything else keeps the dark badge.
+- As built 2026-12-16: 1469 buttons -> 983 named pictures, **41 with a low-power badge** (38 names). Compared with
+  a build of main: Generals.str, CommandButton.ini and CCN_CameoNames.ini the same; every changed picture (127
+  button and redraw entries) differs only inside the top-right badge box. Modern 64,623,848 bytes (`2B071367...`),
+  Classic 64,623,848 (`F872CA60...`), Tactical 64,643,519 (`EDF8411B...`); `CCNTipCode.ttf` unchanged.
+
 ## Rebuild (for example after a Contra update)
 
 ```powershell
@@ -170,6 +184,7 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 | 15 | Stealth badge: the Air Force General's Colonel Burton shows a filled violet ghost beside the can-hit tiles and no eye; the Strategy Center an outlined eye alone in the corner; the F-35 and the Stealth General's Rebel a filled ghost | Note the button and what shows |
 | 16 | Tooltip top lines: the Air Force General's Chinook ends with `· Seats 8`, its APC `· Seats 4`, Colonel Burton `· Max 1`, a Tunnel Network `· Seats 16 shared`; nothing wraps | Note the button and the line |
 | 17 | Tactical on, after installing the new `CCNTipCode.ttf`: people / fort / lock icons before `Seats` / `Garrison` / `Max`; no `¢ ¥ §` letters | Letters: the new font is not installed (close the game, install it again) |
+| 18 | Low-power badge: a China general's Propaganda Center and Gatling Cannon build buttons have a **yellow** house top right; the Super Weapon General's Fire Base keeps the dark one | Note the button and its colour |
 
 ## Results
 

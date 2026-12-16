@@ -308,6 +308,33 @@ the 2x2 block place, "Badge only" and Tactical icons. Design:
   `MaxSimultaneousOfType`. A contain kind with no rule stops the build, so a Chaos update gets a decision instead
   of a wrong number.
 
+## Low-power badge (2026-12-16)
+
+User: "what cameo mod that can we do more bro?", picked the low-power badge (plus an upgrade "Affects" line and
+power level numbers, planned separately); "on low power lets plan and do preview first bro"; their own idea "house
+icon on top-right give the color ... for low power" and the pick **Yellow** (sky blue is already the "can hit
+aircraft" tile). Design: `docs/superpowers/specs/2026-12-16-cameo-names-low-power-design.md`; preview
+`previews/cameo-names-low-power.png`.
+
+- The **top-right icon badge** (house, soldier, tank, jet) turns **yellow with a dark icon** on everything that
+  **switches off when your power runs low**: Gattling Cannons, Patriots, Laser Turrets, Flame Tower, Gun Battery,
+  Particle Cannon, Nuke Site, ICBM, Listening Post, Speaker Tower, even the Chrono Soldier. Everything else keeps
+  the dark badge with the white icon (Fire Base, Bunker, power plants...). No new tile, no tooltip words.
+- The rule, checked in the game's source: when your power is short, `Player::onPowerBrownOutChange` disables every
+  object whose `KindOf` has `POWERED` (`DISABLED_UNDERPOWERED`): defenses stop, superweapon timers pause, and the
+  game draws its "disabled" sign over them. Nothing else switches off, and no upgrade changes it, so there is no
+  "later" version.
+- Like the other badges: on build buttons and on the redrawn pictures (selected unit, build queue); a build stub
+  follows the units its factory really makes, and a picture whose users disagree stays dark (the Missile Silo unit
+  picture: 561 new redraw cells became 562).
+- How it is decided: `low_power` in `tools/cameo_names.py`; painted by `_badge(..., power=True)`.
+- As built 2026-12-16 (worktree `cameo-low-power`, commit 28876fe; 1371 tests pass): 1781 buttons -> 1153 named
+  pictures, **38 with a low-power badge** (37 names). Compared picture by picture with a build of main: Generals.str,
+  CommandButton.ini and CCN_CameoNames.ini byte for byte the same; zz_CCN_Redraw.ini only moves cells after the one
+  new Missile Silo cell; every changed picture (91 button and redraw entries) differs only inside the top-right
+  badge box. Modern 71,599,774 bytes (sha256 `01EBCECE...`), Classic 71,599,774 (`484BD01F...`), Tactical
+  71,608,088 (`AD477767...`); the tooltip fonts are unchanged (no reinstall needed).
+
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
 - `Art\Textures\CCN_Cameos_00.tga` ... `_21.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
@@ -405,6 +432,9 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 41 | Tooltip top lines: Battle Bus ends with `· Seats 10`, China Bunker `· Garrison 5`, Air Force General's Colonel Burton `· Max 1`, Tunnel Network `· Seats 10 shared`, Helix `· Seats 5`, Internet Center `· Seats 8 · Max 1`, Summon the Balrog `· Max 1`; Barracks, Overlord and Comanche no `Seats`, Particle Cannon no `Max`; nothing wraps | Note the button and the line |
 | 42 | Tactical on, after installing the new `CCNTipMono.otf`: people icon before `Seats`, fort before `Garrison`, lock before `Max`; no `¢ ¥ §` letters | Letters: the new font is not installed (close the game, install it again) |
 | 43 | After the first rebuild from 2026-12-09 (Unit Wiki branch): the Dragon Tank's napalm spray button (`Command_ChinaDragonTankUnignitedNapalmSpray`) tooltip ends with `Range 50`. The shared INI reader now also reads Chaos's indented `Weapon` blocks, as the game does, and that is the only change in the built add-ons | Note the tooltip |
+| 44 | Low-power badge: the China Gattling Cannon, Patriot Missile System and Particle Cannon build buttons have a **yellow** house top right with a dark house; the Fire Base, China Bunker and every power plant keep the dark badge with the white house | Note the button and its colour |
+| 45 | The Chrono Soldier's build button has a yellow soldier badge; other soldiers stay dark | Note the button |
+| 46 | Select your own Gattling Cannon: its big picture bottom right has the same yellow badge. With power short (sell a power plant), the yellow ones are the ones that stop | Tell Claude |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
