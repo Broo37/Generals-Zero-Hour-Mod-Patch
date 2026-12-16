@@ -48,12 +48,16 @@ byte-identical); any change to udr's folders or Chaos's files.
     `AmericaTankPaladin` (plain Paladin, $1200; Granger has none, so the gift stays as strong; the precedent is Toxin's
     plain Hijacker).
   - `Lazr_SCIENCE_Paradrop1/2/3` -> `SCIENCE_HALOdrop1/2/3` (USA01's player locks keep locking Granger's drop).
+    Corrected after the final review: every player science lock on udr's maps sits in a script udr switched off, so
+    nothing is locked for Townes or Granger; the renames only keep the lines pointing at his powers.
 - Leftovers (kept as Townes's names: they sit only in conditions, lists and locks): `Lazr_AmericaParticleBombLauncher`
   (the ICBM), `Lazr_AmericaTankBigLaserTank`, `Lazr_AmericaVehicleIxDrone`, `Lazr_AmericaVehicleBattleDrone`,
   `Lazr_AmericaPDLTower`, `Lazr_AmericaPDLTowerReal`, `Lazr_CelebrusTurret`.
   - Side effect: udr's "the player built a superweapon" scripts (enemy Scud Storm / Karl Gerat countdowns on USA04,
     06, 07, 09, 11, 12; USA06's MiG raid; USA07's build speed; USA11's hunt) check the ICBM or the Particle Cannon.
-    With Granger only the Particle Cannon (`AirF_` twin) sets them off.
+    With Granger only the Particle Cannon (`AirF_` twin) sets them off. Corrected after the final review: some of
+    those lines check only the ICBM (USA06's Scud Storms, USA07's build speed, USA11's hunt, USA12's Karl Gerat and
+    second Scud Storm), so building never sets them off for Granger; see docs/play-as-air-force.md.
 - Sciences, only in the player's science lines: `SCIENCE_SpectreGunshipSolo`, `...Solo2`, `...Solo3` ->
   `SCIENCE_SpectreGunship1/2/3`; `SCIENCE_EmergencyRepair1/2/3` -> `Early_SCIENCE_EmergencyRepair1/2/3`. All are on the
   two promotion screens (`renamable_sciences`).

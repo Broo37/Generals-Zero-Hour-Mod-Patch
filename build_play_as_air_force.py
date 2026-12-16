@@ -7,9 +7,10 @@ Burton mission, so there is nothing to swap) gets:
   tree, side bar and general powers). USA12's unused Air Force side stays as it is (IDLE_SIDES);
 - every Townes thing on the map turned into Granger's, whoever owns it: placed objects, team unit lists and script
   parameters. Lazr_X becomes AirF_X, or a stand-in where Granger has no twin;
-- the Spectre Gunship and Emergency Repair names in the player's science locks and grants switched to Granger's;
+- the Spectre Gunship and Emergency Repair names in the player's science locks and grants switched to Granger's (udr
+  switched those lock scripts off; the names follow anyway);
 - (build part) udr's map.ini blocks for Townes's buildings moved to Granger's (USA09: the Command Center's 20 s build
-  time, the War Factory's free Sentry Drone Gun).
+  time, the War Factory's drone gun grant).
 No side-bar block: Granger's side-bar powers share no type with the plain USA Command Center's. The build stops when
 a copy would give the player a side-bar clash Townes did not have, apart from the accepted ones (ACCEPTED_CLASHES:
 Granger's HALO Drop has the GLA Rebel Ambush's type, so a captured GLA Command Center can take the side-bar button).
@@ -35,12 +36,12 @@ TOWNES_MAPS = play_as.TOWNES_SOURCE.maps
 STAND_INS = {
     "Lazr_AmericaTankCrusader": "AirForce_AmericaTankCrusader",   # his Sheridan, in the War Factory's Crusader slot
     "Lazr_AmericaTankPaladin": "AmericaTankPaladin",              # plain: udr's gift tanks stay as strong
-    "Lazr_SCIENCE_Paradrop1": "SCIENCE_HALOdrop1",                # USA01's locks keep locking his drop
+    "Lazr_SCIENCE_Paradrop1": "SCIENCE_HALOdrop1",                # USA01's (switched-off) locks name his drop
     "Lazr_SCIENCE_Paradrop2": "SCIENCE_HALOdrop2",
     "Lazr_SCIENCE_Paradrop3": "SCIENCE_HALOdrop3",
 }
-# ...and those that only sit in conditions, lists and locks: left as they are (udr's "the player built a superweapon"
-# scripts then react to the Particle Cannon only, not to the ICBM Granger has no version of)
+# ...and those that only sit in conditions, lists and locks: left as they are (a udr trigger line that looks only for
+# the ICBM never fires for Granger; lines that also count the Particle Cannon still do: docs/play-as-air-force.md)
 LEFTOVERS = {"Lazr_AmericaParticleBombLauncher", "Lazr_AmericaTankBigLaserTank", "Lazr_AmericaVehicleIxDrone",
              "Lazr_AmericaVehicleBattleDrone", "Lazr_AmericaPDLTower", "Lazr_AmericaPDLTowerReal", "Lazr_CelebrusTurret"}
 # Townes's Spectre Gunship and Emergency Repair levels become Granger's; only in the player's science lines

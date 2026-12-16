@@ -276,6 +276,40 @@ class SwapTest(unittest.TestCase):
                         want = play_as.new_name(self.ch, AIR_FORCE, old) if is_townes(old) else SCIENCES.get(old, old)
                         self.assertEqual(a[2][1].strip(), want)
 
+    def test_udrs_science_locks_are_switched_off(self):
+        # every script with a science line aimed at the player is one udr switched off and no script switches on
+        # (udr's "Unlocked" maps), apart from USA12's grant of GLA sciences: the renames change no game today
+        found = {}
+        for src, before, _after, _changes in self.each():
+            scripts = list(mapfile.iter_scripts(before))
+            switched = {(p.str_value or "").strip() for s in scripts for a in s.actions + s.else_actions
+                        if a.name in ("ENABLE_SCRIPT", "CALL_SUBROUTINE") for p in a.params}
+            for s in scripts:
+                if any(a.name in play_as.SCIENCE_ACTIONS and a.params and a.params[0].str_value == PLAYERS[src]
+                       for a in s.actions + s.else_actions):
+                    found[(src[:5], s.name)] = (s.active, s.name in switched)
+        self.assertEqual(found, {("USA01", "Limit Player Rank"): (0, False), ("USA04", "TechTree_Setup"): (0, False),
+                                 ("USA05", "Setup_CommandBar"): (0, False), ("USA06", "Setup_CommandBars"): (0, False),
+                                 ("USA06", "Give_FAE_Science"): (0, False),
+                                 ("USA12", "Grant player GLA Tech/Science"): (1, False)})
+
+    def test_superweapon_triggers(self):
+        # udr's lines that wake the enemy when the player builds a superweapon: those with a clause that counts the
+        # Particle Cannon without the ICBM still fire for Granger; the others look only for the ICBM he has no version
+        # of (docs/play-as-air-force.md, "udr's ICBM triggers")
+        icbm, cannon = "Lazr_AmericaParticleBombLauncher", "AirF_AmericaParticleCannonUplink"
+        fires, never = set(), set()
+        for src, _before, after, _changes in self.each():
+            for s in mapfile.iter_scripts(after):
+                clauses = [{(p.str_value or "").strip() for c in cl for p in c.params} for cl in s.conditions]
+                if any(icbm in cl for cl in clauses):
+                    (fires if any(cannon in cl and icbm not in cl for cl in clauses) else never).add((src[:5], s.name))
+        self.assertEqual(fires, {("USA04", "Script 8398"), ("USA05", "Super weapon Condition"), ("USA06", "If_Has_PC"),
+                                 *{("USA06", f"pca{n}") for n in range(1, 7)}, ("USA07", "Script 5564"),
+                                 ("USA09", "Turn On"), ("USA11", "karl on  !")})
+        self.assertEqual(never, {("USA06", "!Activate scuds"), ("USA06", "!kill em boi!"), ("USA07", "Script 1249"),
+                                 ("USA11", "ALL OUT !"), ("USA12", "turn on karl"), ("USA12", "turn on Scud 2")})
+
     def test_no_added_lines(self):
         for src, _before, after, _changes in self.each():
             with self.subTest(map=src):

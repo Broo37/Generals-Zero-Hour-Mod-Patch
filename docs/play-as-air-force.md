@@ -43,16 +43,31 @@ war. No rebalancing beyond the stand-ins.
 |---|---|---|---|---|
 | `Lazr_AmericaTankCrusader` | Laser Crusader ($900) | your starting tanks on 02-08 and 11, USA05's reinforcements; the intro tanks of USA01 and USA06; USA04/05 checks and lists | `AirForce_AmericaTankCrusader` | Granger's Sheridan ($850), his tank in the War Factory's Crusader slot |
 | `Lazr_AmericaTankPaladin` | Laser Paladin ($1100) | USA04's two gift tanks; your starting tanks on 08, 11 and 12 | `AmericaTankPaladin` | plain Paladin ($1200): Granger has none, so udr's gift tanks stay as strong |
-| `Lazr_SCIENCE_Paradrop1/2/3` | Paradrop 1-3 | USA01's player locks | `SCIENCE_HALOdrop1/2/3` | Granger's HALO Drop: udr's USA01 locks keep locking his drop |
+| `Lazr_SCIENCE_Paradrop1/2/3` | Paradrop 1-3 | USA01's player locks (in a switched-off script, below) | `SCIENCE_HALOdrop1/2/3` | Granger's HALO Drop: the lock lines name his drop, should udr ever switch them on |
 
 Leftovers stay Townes's names: they only sit in conditions, attack priorities, object lists and USA01's build locks,
 never placed or created: the ICBM (`Lazr_AmericaParticleBombLauncher`), the B.L.T., the Ixian Infiltrator, the Battle
 Drone, both Aegis PDL Towers and the Advanced Laser Turret.
 
-**One side effect:** udr's "the player built a superweapon" scripts (the enemy's Scud Storm or Karl Gerat countdowns
-on USA04, 06, 07, 09, 11 and 12; USA06's MiG raid; USA07's base build speed; USA11's hunt) look for the ICBM or the
-Particle Cannon. Granger has no ICBM, so only his Particle Cannon sets them off. On USA09 ("UDR/Turn On") that means
-two Particle Cannons: udr's trigger is an ICBM and a cannon, or two cannons.
+**One side effect: udr's ICBM triggers.** Some of udr's scripts wake the enemy when the player builds a superweapon.
+Granger has no ICBM, so a line that looks only for the ICBM never fires for him; a line that also counts the
+Particle Cannon still does (corrected after the final review, checked on udr's maps; `test_superweapon_triggers`):
+
+| Map | udr's script | What wakes it for Townes | For Granger |
+|---|---|---|---|
+| USA04 | Script 8398: the two Scud Storms | attacking them, an ICBM or a Particle Cannon | the same, without the ICBM |
+| USA05 | Super weapon Condition | an ICBM or a Particle Cannon (phase two) | a Particle Cannon |
+| USA06 | If_Has_PC: the MiG raid | a Particle Cannon or an ICBM | a Particle Cannon |
+| USA06 | !Activate scuds: the three Scud Storms | the Chinese Command Center and missile silo gone, or 3 ICBMs | only the Chinese base targets gone |
+| USA07 | Script 5564: Scud Storm 2 | attacking the Scud Storms, or 3 ICBMs / Particle Cannons / China nukes | the same, without the ICBMs |
+| USA07 | Script 1249: enemy base BG01 builds faster | 2 ICBMs (or 2 China nukes) | never by building (a China nuke only) |
+| USA09 | Turn On | an ICBM and a cannon, or 2 Particle Cannons | 2 Particle Cannons |
+| USA11 | karl on  !: the Karl Gerat | attacking it or the Scud Storm, or 2 Particle Cannons / ICBMs | the same, without the ICBMs |
+| USA11 | ALL OUT !: the final hunt | 3 ICBMs, with the Karl Gerat and Scud Storm destroyed | never |
+| USA12 | turn on karl, turn on Scud 2 | attacking or destroying the GLA superweapons, ICBMs, captured GLA superweapons | the same, without the ICBMs |
+
+So USA06, 07, 11 and 12 are a little easier for Granger than for Townes (USA06's `!kill em boi!` also names only the
+ICBM but does nothing).
 
 ### Rank powers
 
@@ -63,8 +78,11 @@ two Particle Cannons: udr's trigger is an ICBM and a cannon, or two cannons.
 | `Lazr_SCIENCE_A10ThunderboltMissileStrike1/2/3` | `AirF_SCIENCE_A10ThunderboltMissileStrike1/2/3` (twin) |
 | `Lazr_SCIENCE_Paradrop1/2/3` | `SCIENCE_HALOdrop1/2/3` (stand-in, above) |
 
-Only in the player's science lines. udr hides some levels at the start: USA01 (A-10, Paradrop, Spectre, Daisy Cutter,
-Leaflet Drop, Pathfinder...), USA04, USA05 and USA06; those carry over to Granger's versions. Daisy Cutter, Leaflet
+Only in the player's science lines. **These lines never run:** every one sits in a script udr switched off and no
+script switches on (USA01 `Limit Player Rank`, USA04 `TechTree_Setup`, USA05 `Setup_CommandBar`, USA06
+`Setup_CommandBars` and `Give_FAE_Science`; these are udr's "Unlocked" maps), so nothing is hidden at the start, for
+Townes or for Granger (corrected after the final review; `test_udrs_science_locks_are_switched_off`). The renames keep
+the lines pointing at Granger's powers should udr switch them on. Daisy Cutter, Leaflet
 Drop, MOAB and Pathfinder have the same names on both screens and stay. Some of udr's lines name plain USA powers
 (`SCIENCE_A10ThunderboltMissileStrike2/3`, `SCIENCE_Paradrop2/3`) that neither general has: they did nothing for
 Townes and do nothing for Granger. **Granger's own extras** (Carpet Bomb, B-1 Lancer, Spy Drone, Pilot Training) carry
@@ -82,7 +100,9 @@ Object AirF_AmericaWarFactory        ; was Lazr_AmericaWarFactory: hands out the
 ```
 
 (`rename_ini_objects`; the build stops if a block names a leftover, a stand-in that is not Granger's own, or a
-building that already has a block.) The other maps' map.ini files name no Townes thing and are copied as they are;
+building that already has a block.) The drone gun upgrade udr hands out (`Upgrade_AmericaSentryDroneGun`) is the plain
+USA Sentry Drone's: Townes's and Granger's Sentry Drones don't use it, so it shows nothing for either; the copy keeps
+udr's grant as it is. The other maps' map.ini files name no Townes thing and are copied as they are;
 USA04 and USA12 have none.
 
 ## USA12's unused Air Force side
@@ -124,12 +144,13 @@ The build stops on any other new clash, and when an accepted one stops happening
 
 1. `USA01 Chaos Air Force`, any difficulty: you are Granger (Air Force buildings and units, his promotion screen).
    _pending_
-2. USA01: the promotion screen hides HALO Drop, A-10 and Spectre Gunship at the start, as udr hid Townes's. _pending_
-3. A map with no locks (USA02, 03 or 07): once your rank allows, HALO Drop, A-10, Spectre, Carpet Bomb and the
-   Particle Cannon fire from the side bar. _pending_
+2. USA01: the promotion screen offers Granger's powers (HALO Drop, A-10, Spectre, Carpet Bomb, B-1 Lancer...) as your
+   rank allows; udr's lock lines are switched off, so nothing is hidden. _pending_
+3. Any map: once your rank allows, HALO Drop, A-10, Spectre, Carpet Bomb and the Particle Cannon fire from the side
+   bar. _pending_
 4. USA04: your two gift tanks are plain Paladins; USA02: your starting tanks are Sheridans. _pending_
-5. USA06 (or USA04): building a Particle Cannon wakes the enemy's superweapon as udr scripted. _pending_
-6. USA09: your Command Center builds in about 20 s, and the War Factory gives the Sentry Drone Gun upgrade. _pending_
+5. USA04: building a Particle Cannon starts the two enemy Scud Storms' countdowns, as udr scripted. _pending_
+6. USA09: your Command Center builds in about 20 s (udr's drone gun grant shows nothing, for Townes too). _pending_
 7. `USA12 Chaos Air Force` loads and plays (the unused Air Force side is harmless). _pending_
 8. `USA01 Chaos Air Force` loads and plays on Generals Vanguard. _pending_
 
