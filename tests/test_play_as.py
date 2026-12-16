@@ -2,6 +2,7 @@
 import unittest
 
 import build_lend_lease_fix as lend_lease
+import build_play_as_air_force as air_force
 import build_play_as_demolition as demolition
 import build_play_as_infantry as infantry
 import build_play_as_tao as tao
@@ -61,6 +62,16 @@ class SourceTest(unittest.TestCase):
         self.assertEqual(s.maps, tuple(f"GLA{n:02d} Chaos Stealth Ver2" for n in range(1, 13)))
         self.assertEqual((s.gifts, set(s.drain), set(s.truck_maps), s.upgrade_slots), ({}, set(), set(), ()))
 
+    def test_townes_source(self):
+        s = play_as.TOWNES_SOURCE
+        self.assertEqual((s.label, s.faction, s.prefix, s.own_cc, s.side_bar, s.plain_cc),
+                         ("Townes", "FactionAmericaLaserGeneral", "Lazr_", "Lazr_AmericaCommandCenter",
+                          "Lazr_SpecialPowerShortcutUSA", "AmericaCommandCenter"))
+        self.assertEqual(s.map_word, "Laser - Unlocked")
+        # USA10's player is plain USA (the Burton mission), not Townes: not a source
+        self.assertEqual(s.maps, tuple(f"USA{n:02d} Chaos Laser - Unlocked" for n in range(1, 13) if n != 10))
+        self.assertEqual((s.gifts, set(s.drain), set(s.truck_maps), s.upgrade_slots), ({}, set(), set(), ()))
+
     def test_china_tables_point_at_kwai(self):
         for gen in (tao.TAO_GENERAL, infantry.INFANTRY):
             with self.subTest(gen=gen.label):
@@ -71,18 +82,18 @@ class SourceTest(unittest.TestCase):
 class CopyNameTest(unittest.TestCase):
     """The user's 2026-12-15 call: a copy is named like udr's maps, after the general you play ("GLA01 Chaos
     Demolition"), not "<udr's map> - <general>"."""
-    GENERALS = (tao.TAO_GENERAL, infantry.INFANTRY, demolition.DEMOLITION, toxin.TOXIN)
+    GENERALS = (tao.TAO_GENERAL, infantry.INFANTRY, demolition.DEMOLITION, toxin.TOXIN, air_force.AIR_FORCE)
 
     def test_names_say_the_general_you_play(self):
         self.assertEqual([g.copy_name(g.source.maps[0]) for g in self.GENERALS],
                          ["China01 Chaos Nuke", "China01 Chaos Infantry", "GLA01 Chaos Demolition",
-                          "GLA01 Chaos Toxin"])
+                          "GLA01 Chaos Toxin", "USA01 Chaos Air Force"])
         self.assertEqual(demolition.DEMOLITION.copies[11], ("GLA12 Chaos Stealth Ver2", "GLA12 Chaos Demolition"))
 
-    def test_48_names_none_a_source_name(self):
+    def test_59_names_none_a_source_name(self):
         names = [c for g in self.GENERALS for _s, c in g.copies]
         sources = {s for g in self.GENERALS for s in g.source.maps}
-        self.assertEqual(len(set(names)), 48)
+        self.assertEqual(len(set(names)), 59)
         self.assertFalse(set(names) & sources)
 
     def test_a_map_of_another_general_is_refused(self):
