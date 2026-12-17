@@ -15,9 +15,11 @@ PREFIX = "Affects: "
 # a names line's most characters: one tooltip line (cn.TIP_LINE_MAX) less Tactical's icon + space and the 1-space
 # indent the tooltip gives our lines, so it fits the box in Contra's wider Tactical font too (build review 2026-12-17)
 LINE_MAX = cn.TIP_LINE_MAX - 3
-# modules whose TriggeredBy does not change what a unit does: looks only, or a menu swap (the Barracks losing its
-# Capture Building button once bought)
-SKIPPED_MODULES = frozenset({"subobjectsupgrade", "modelconditionupgrade", "commandsetupgrade"})
+# modules whose TriggeredBy does not change what a unit does: looks only, a menu swap (the Barracks losing its
+# Capture Building button once bought), or a science handed out by the building that carries the upgrade (the
+# Command Center for Neutron Bomb; final review 2026-12-17, user: "Leave them out")
+SKIPPED_MODULES = frozenset({"subobjectsupgrade", "modelconditionupgrade", "commandsetupgrade",
+                             "grantscienceupgrade"})
 _MODULE = re.compile(r"^\s*(?:Behavior|Draw|Body|ClientUpdate)\s*=\s*(\w+)", re.I)
 _TRIGGER = re.compile(r"^\s*TriggeredBy\s*=\s*([^;]*)", re.I)
 _PANEL = re.compile(r"UpgradeCameo[1-5]")

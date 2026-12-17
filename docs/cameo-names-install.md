@@ -351,18 +351,21 @@ icon** in Tactical. Design: `docs/superpowers/specs/2026-12-17-cameo-names-affec
   `Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings`. In Tactical the line starts with a bullseye icon.
 - Only upgrades bought once for your whole side (`PLAYER_UPGRADE`); per-unit upgrades (a drone on one Humvee) get
   no line. The units: everything a general that shows the button can have whose module has `TriggeredBy` naming
-  the upgrade (looks-only and menu-swap modules left out); if no unit has one, the units whose panel shows the
-  upgrade's icon (`UpgradeCameo`: Nationalism, Supply Lines, Bunker Busters, Cobalt Bomb...). A button several
-  generals share lists all of them. No line where nothing is found (Battle Drone Laser Point Defense).
+  the upgrade (looks-only and menu-swap modules left out, and a building that only hands out the upgrade's science,
+  like the Command Center for Neutron Bomb: user "Leave them out" after the final review); if no unit has one, the
+  units whose panel shows the upgrade's icon (`UpgradeCameo`: Nationalism, Supply Lines, Bunker Busters, Cobalt
+  Bomb...). A button several generals share lists all of them. No line where nothing is found (Battle Drone Laser
+  Point Defense, Neutron Bomb).
 - How it is decided: `tools/affects.py` (`upgrade_reach`, `affects_line`), added in `tooltip_texts`; read from
   Chaos without the Heavy Weapons Plant overlay, so the tooltips are the same with the plant on or off.
 - As built 2026-12-17 (worktree `cameo-affects-line`; 1381 tests, the one failure is `test_udr_diff`'s pair count,
-  which counts the Armor copies main's `build_play_as_armor.py` knows and this branch does not): **110** upgrade
-  tooltips gained the line (53 names, 57 counts). Compared with the installed low-power builds: every picture and
-  image INI byte for byte the same; in `Generals.str` only those 110 tooltips changed, each the old text plus the
-  Affects line; `CommandButton.ini` the same. Modern 71,603,282 bytes (sha256 `32A0D6D4...`), Classic 71,603,282
-  (`EA8DEE60...`), Tactical 71,611,816 (`6F0716E6...`); `!!!!!!ChaosTipFont.gib` unchanged.
-- **The Tactical font changed** (the bullseye): `CCNTipMono.otf` 125,512 bytes (`FF246D4E...`) must be installed
+  which counts the Armor copies main's `build_play_as_armor.py` knows and this branch does not): **109** upgrade
+  tooltips gained the line (53 names, 56 counts). Compared with the installed low-power builds: every picture and
+  image INI byte for byte the same; in `Generals.str` only those 109 tooltips changed, each the old text plus the
+  Affects line; `CommandButton.ini` the same. Modern 71,603,264 bytes (sha256 `5AC366FA...`), Classic 71,603,264
+  (`E1192E07...`), Tactical 71,611,796 (`4106CD7C...`); `!!!!!!ChaosTipFont.gib` unchanged. A fresh Opus review
+  found no Critical issue; its one Important point (the Chaos length checks did not look at the new line) is fixed.
+- **The Tactical font changed** (the bullseye): `CCNTipMono.otf` 125,512 bytes (`3AF8F042...`) must be installed
   again (close the game first), or the icon shows as `ª`.
 
 ## What is inside `dist\!!ChaosCameoNames.gib`

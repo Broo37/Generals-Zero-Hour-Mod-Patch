@@ -3466,7 +3466,7 @@ class CameoBuildTests(unittest.TestCase):
         self.assertGreater(checked, 1300)
         # 2026-12-17 final review: the Affects line is checked too (its counts form has no cap of its own; Junk Repair's
         # "Affects: 39 vehicles, 8 aircraft, 1 soldier, 22 buildings" is 57 characters)
-        self.assertEqual(affects, 110)
+        self.assertEqual(affects, 109)       # 111 buttons less Laser Point Defense and Neutron Bomb (no units found)
 
     def test_plain_labels_unchanged(self):
         # every text except our CCN_TIP texts and the edited science texts is the marked text, byte for byte; an
@@ -3757,7 +3757,7 @@ class CameoBuildTests(unittest.TestCase):
                     affects += _no_icons(line).strip().startswith("Affects: ")
                     self.assertLessEqual(tip_font.text_px(font, line), tip_font.BOX_PX, (label, line))
         self.assertGreater(checked, 1300)
-        self.assertEqual(affects, 110)       # 2026-12-17 final review: the Affects lines are measured too
+        self.assertEqual(affects, 109)       # 2026-12-17 final review: the Affects lines are measured too
 
     def test_tip_font_archive(self):
         arc = os.path.join(self.tmp.name, tip_font.ARCHIVE)

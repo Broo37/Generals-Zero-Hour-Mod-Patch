@@ -70,8 +70,12 @@ upgrades by rule 1, 15 by rule 2, 1 none, 54 fit as names; Contra 66 / 18 / 5, 5
 
 - Names lines stop at **55** characters (`affects.LINE_MAX` = `TIP_LINE_MAX` - 3), not 58: with the bullseye and the
   tooltip's 1-space indent, Contra's Upgrade ECM Power names line (58 characters) measured 678 px against the
-  box's 672 in Contra's Tactical font. One rule for all looks. Result: Chaos 110 lines (53 names, 57 counts),
+  box's 672 in Contra's Tactical font. One rule for all looks. Result: Chaos 109 lines (53 names, 56 counts),
   Contra 84 (51 names, 33 counts).
+- Final review (user: "Leave them out"): `GrantScienceUpgrade` is skipped too. A building that only hands out
+  the upgrade's science (Command Center, Command Truck / Bus, Factory) is not a unit the upgrade improves. Chaos
+  Neutron Bomb now has no line; MOAB "2 vehicles, 1 building"; Anthrax Beta "Bomb Truck, Leech, Toxin Tractor";
+  Contra Recycling "Karkadann"; Anthrax Beta "Temple, Toxin Tractor".
 - The reach is read from Chaos **without** the Heavy Weapons Plant overlay (`Chaos.without_overlay()`), so Chaos's
   own tooltips stay the same whether the plant add-on is on or off (rule of 2026-12-08). Cost: with the plant on,
   Subliminal Messaging and Tank AutoLoader do not count the plant / V4 Launcher.

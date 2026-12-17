@@ -125,9 +125,10 @@ Chaos Cameo Names' 2026-12-17 round, on Contra too (same code, Contra's own obje
   choices (they only switch menus).
 - As built 2026-12-17: **84** upgrade tooltips gained the line (51 names, 33 counts). Compared with the installed
   low-power builds: pictures and image INI the same, `CommandButton.ini` the same, in `Generals.str` only those 84
-  tooltips, each the old text plus the line. Modern 64,626,744 bytes (`4398B7D8...`), Classic 64,626,744
-  (`6D1C2193...`), Tactical 64,646,583 (`EF8CF995...`).
-- **The Tactical font changed**: `CCNTipCode.ttf` 19,388 bytes (`75CBD77D...`) must be installed again (close the
+  tooltips, each the old text plus the line. Modern 64,626,716 bytes (`28BA784F...`), Classic 64,626,716
+  (`0AAF4D57...`), Tactical 64,646,555 (`B667F1BA...`). A Command Truck or Factory that only hands out the
+  upgrade's science is left out (Recycling: `Affects: Karkadann`; Anthrax Beta: `Temple, Toxin Tractor`).
+- **The Tactical font changed**: `CCNTipCode.ttf` 19,388 bytes (`B77AE378...`) must be installed again (close the
   game first), or the icon shows as `ª`.
 
 ## Rebuild (for example after a Contra update)

@@ -42,7 +42,11 @@ REACH_INI = (
     + _set("SetCCA", "Up_Armor", "Up_Panel", "Up_Menu", "Up_Drone") + _set("SetCCB", "Up_Armor")
     + _set("SetDozerA", "Build_Tank", "Build_Jet", "Build_Soldier", "Build_Stub", "Build_Skin")
     + _set("SetDozerB", "Build_Bike")
-    + _object("CCA", "  CommandSet = SetCCA\n", "STRUCTURE") + _object("CCB", "  CommandSet = SetCCB\n", "STRUCTURE")
+    # CCA only hands out sciences for Up_Armor and Up_Panel (2026-12-17 final review, user: "Leave them out"): a carrier,
+    # not a unit the upgrade improves, so it never counts, and Up_Panel still falls back to the panel icon
+    + _named("CCA", "  CommandSet = SetCCA\n" + _module("GrantScienceUpgrade", "Upgrade_Armor", 1)
+             + _module("GrantScienceUpgrade", "Upgrade_Panel", 2), "STRUCTURE")
+    + _object("CCB", "  CommandSet = SetCCB\n", "STRUCTURE")
     + _object("DozerA", "  CommandSet = SetDozerA\n") + _object("DozerB", "  CommandSet = SetDozerB\n")
     + _named("Tank", _module("ArmorUpgrade", "Upgrade_Armor", 1))
     + _named("Jet", _module("ModelConditionUpgrade", "Upgrade_Armor", 1) + "  UpgradeCameo1 = Upgrade_Armor\n",
@@ -56,7 +60,7 @@ REACH_INI = (
     + _named("Shell", _module("ArmorUpgrade", "Upgrade_Armor", 1)))
 REACH_STRINGS = {"gui:a": "General A", "gui:b": "General B", "object:tank": "Tank", "object:jet": "Jet",
                  "object:soldier": "Soldier", "object:stub": "Stub Tank", "object:skin": "Tank Skin",
-                 "object:bike": "Bike", "object:shell": "Shell",
+                 "object:bike": "Bike", "object:shell": "Shell", "object:cca": "Command Center",
                  **{f"controlbar:{b.lower()}": b for b in ("Up_Armor", "Up_Panel", "Up_Menu", "Up_Drone", "Tank",
                                                           "Jet", "Soldier", "Stub", "Skin", "Bike")}}
 
@@ -100,8 +104,8 @@ class UpgradeReachTests(unittest.TestCase):
     def test_reach(self):
         r = affects.upgrade_reach(self.chaos)
         self.assertEqual(r["up_armor"], {"Tank": "vehicle", "Tank Skin": "vehicle", "Stub Tank": "vehicle",
-                                         "Bike": "vehicle"})      # GenB's Bike joins; Jet (looks only) and Shell do not
-        self.assertEqual(r["up_panel"], {"Soldier": "soldier"})   # no trigger anywhere: the panel icon counts
+                                         "Bike": "vehicle"})      # GenB's Bike joins; Jet (looks only), Shell, CCA do not
+        self.assertEqual(r["up_panel"], {"Soldier": "soldier"})   # no trigger but CCA's science: the panel icon counts
         self.assertEqual(r["up_menu"], {})                        # a menu swap only
         self.assertNotIn("up_drone", r)                           # per-unit upgrade
 
@@ -133,13 +137,17 @@ class UpgradeReachChaosTests(unittest.TestCase):
     def test_chaos(self):
         r, line = self.reach, lambda b: affects.affects_line(self.reach[b.lower()])
         self.assertEqual(len(r), 111)
-        self.assertEqual(sum(1 for v in r.values() if not v), 1)
+        self.assertEqual(sum(1 for v in r.values() if not v), 2)     # + Neutron Bomb (its Command Center only carries it)
         self.assertEqual(line("Command_UpgradeAmericaSupplyLines"), "Affects: Oil Derrick, Supply Center")   # panel
         self.assertEqual(line("Command_UpgradeAmericaCompositeArmor"), "Affects: 7 vehicles")
         self.assertEqual(line("Command_UpgradeChinaChainGuns"),
                          "Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings")
         self.assertEqual(line("Command_UpgradeChinaNationalism"), "Affects: 26 vehicles, 9 soldiers")
         self.assertEqual(r["command_upgradeamericadronepointdefence"], {})
+        # 2026-12-17 final review: buildings that only hand out the upgrade's science (GrantScienceUpgrade) are left out
+        self.assertEqual(r["command_upgradechinaneutronbomb"], {})
+        self.assertEqual(line("Command_UpgradeAmericaMOAB"), "Affects: 2 vehicles, 1 building")
+        self.assertEqual(line("Command_UpgradeGLAAnthraxBeta"), "Affects: Bomb Truck, Leech, Toxin Tractor")
         self.assertNotIn("command_constructamericavehiclebattledrone", r)            # OBJECT_UPGRADE
 
 

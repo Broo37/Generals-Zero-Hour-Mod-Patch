@@ -247,6 +247,9 @@ class ContraInstalledTests(unittest.TestCase):
         self.assertEqual(line("Command_UpgradeAmericaSupplyLines"), "Affects: Chinook, Supply Drop Zone, Vorta")
         self.assertEqual(line("SupW_Command_UpgradeAmericaCompositeArmor"), "Affects: Crusader, Tomahawk")
         self.assertEqual(line("Tank_Command_UpgradeChinaNationalism"), "Affects: 3 vehicles, 2 soldiers")
+        # 2026-12-17 final review (user: "Leave them out"): Command Truck / Factory only hand out the science
+        self.assertEqual(line("Command_UpgradeGLARecycling"), "Affects: Karkadann")
+        self.assertEqual(line("Command_UpgradeGLAAnthraxBeta"), "Affects: Temple, Toxin Tractor")
 
     def test_stealth_levels_on_contra(self):             # 2026-12-06 stealth + seats design
         for obj, want in (("AirF_AmericaInfantryColonelBurton", ("off", "now")),   # detector: mines + traps only
