@@ -8,6 +8,7 @@ import re
 import tempfile
 import unittest
 
+from tools import mapcopy
 from tools import scout_report as sr
 from tools.scout_mission import (Route, Side, Spawn, Team, Thing, Waypoint, enemy_sides, from_build_list, player_side,
                                  route)
@@ -15,7 +16,7 @@ from tools.scout_mission import (Route, Side, Spawn, Team, Thing, Waypoint, enem
 GAME_DIR = r"C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
 CHAOS_DIR = os.path.join(GAME_DIR, "GLM", "Shockwave Chaos Mod", "49")
 MAPS_DIR = os.path.join(os.path.expanduser("~"), "Documents", "Command and Conquer Generals Zero Hour Data", "Maps")
-CHINA06 = os.path.join(MAPS_DIR, "China06 Chaos Tank", "China06 Chaos Tank.map")
+CHINA06 = os.path.join(mapcopy.source_folder(MAPS_DIR, "China06 Chaos Tank"), "China06 Chaos Tank.map")
 HAVE_REAL = os.path.exists(os.path.join(CHAOS_DIR, "!Shw_ini.gib")) and os.path.exists(CHINA06)
 
 
@@ -581,7 +582,7 @@ class RealChallenge(unittest.TestCase):
                 mission = _challenge(key).mission
             else:
                 name = f"{key} Chaos Tank"
-                if not os.path.isdir(os.path.join(MAPS_DIR, name)):
+                if not os.path.isdir(mapcopy.source_folder(MAPS_DIR, name)):
                     continue
                 mission = bsr.china_job(MAPS_DIR, name).mission
             polys = mapfile.polygons(mission.buf)

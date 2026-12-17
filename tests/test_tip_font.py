@@ -38,6 +38,13 @@ class IconizeTests(unittest.TestCase):
                              ("Cooldown 7.5s", "\xfe Cooldown 7.5s"), ("Power +10", "\xd0 Power +10")):
             self.assertEqual(tf.iconize(plain), icons)
 
+    def test_affects(self):              # 2026-12-17 affects line design: a bullseye, with or without a number
+        self.assertEqual(tf.ICONS["Affects"], ("\xaa", 0xF140))
+        self.assertEqual(tf.iconize("Affects: Oil Derrick, Supply Center"), "\xaa Affects: Oil Derrick, Supply Center")
+        self.assertEqual(tf.iconize("Affects: 7 vehicles"), "\xaa Affects: 7 vehicles")
+        self.assertEqual(tf.iconize(" Affects: 7 vehicles"), " \xaa Affects: 7 vehicles")
+        self.assertEqual(tf.iconize("It affects: all units"), "It affects: all units")
+
     def test_words_without_a_number_stay(self):
         for line in ("Inside: Missile Defender \xd72", "Power Required: 1", "Research ramjet-assisted shells.",
                      "Build concrete walls."):

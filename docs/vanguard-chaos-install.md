@@ -13,14 +13,14 @@ Output: `Documents\GeneralsX\GeneralsZH\Mods\Shockwave Chaos\` (about 1.03 GB: 2
 after rebuilding one of our add-ons, or after switching add-ons in GenLauncher; it copies only what changed and
 removes archives of add-ons switched off. To remove it, delete that folder.
 
-**Maps.** Vanguard has its own Maps folder (`Documents\GeneralsX\GeneralsZH\Maps`); it copied GenLauncher's
-maps once, when it was installed. The build also copies every file of GenLauncher's map folders that Vanguard
-lacks or holds different, so our changed mission copies (`- Warned`, `- Tao`, `- Lend Lease Fix`, ...) reach
-Vanguard too. A file it replaces is first moved to `Documents\GeneralsX\GeneralsZH\Maps_backup_<date time>\`;
-nothing is deleted, maps only Vanguard has (Battle for Arthandir) stay, and each game keeps its own
-`MapCache.ini`. Re-run after building a mission copy. First run (2026-12-09): 50 files, the 12
-`China0N Chaos Tank - Tao` copies (made after Vanguard's import) and 12 files Vanguard's own import had left out:
-the `.map` and `.tga` of United Factions Missions 7 and 8 (folders nested one level deeper, names with square
+**Maps.** Vanguard has its own Maps folder (`Documents\GeneralsX\GeneralsZH\Maps`); it copied GenLauncher's maps
+once, when it was installed. The build also copies every file of GenLauncher's map folders that Vanguard lacks or
+holds different, so our changed mission copies (`- Warned`, `- Lend Lease Fix`, `Chaos Nuke`, ...) reach Vanguard
+too. A file it replaces is first moved to `Documents\GeneralsX\GeneralsZH\Maps_backup_<date time>\`; nothing is
+deleted, maps only Vanguard has (Battle for Arthandir) stay, and each game keeps its own `MapCache.ini`. Re-run
+after building a mission copy. First run (2026-12-09): 50 files, the 12 `China0N Chaos Tank - Tao` copies (made
+after Vanguard's import; named `China0N Chaos Nuke` since 2026-12-15) and 12 files Vanguard's own import had left
+out: the `.map` and `.tga` of United Factions Missions 7 and 8 (folders nested one level deeper, names with square
 brackets). After it, all 1,563 GenLauncher map files are in Vanguard's Maps, byte for byte.
 
 ## Why it is not a plain copy (verified in Vanguard's source, commit 083c673)
@@ -78,8 +78,8 @@ brackets). After it, all 1,563 GenLauncher map files are in Vanguard's Maps, byt
    build buttons, Ctrl Bar Pro bottom bar. Sell one building: Chaos gives $0 back.
 5. `China 01 Chaos Artillery General - Warned` starts (it crashed in the second build).
 6. A 30 s strike warning clock: time it against a watch (60 ticks a second).
-7. Skirmish map list: the 12 `China0N Chaos Tank - Tao` maps and United Factions Missions 7 and 8 show (copied
-   2026-12-09).
+7. Skirmish map list: the 12 `China0N Chaos Nuke` maps (`China0N Chaos Tank - Tao` until 2026-12-15) and United
+   Factions Missions 7 and 8 show (copied 2026-12-09).
 8. Tactical look (fifth build): hover a build button. The tooltip draws CCN Tip Mono with icons (arrows,
    heart, boot, clock, crosshair), not Comic Sans with `¦ ¨ ¬`. A bit smaller than in GenLauncher (12 points).
    **Passed 2026-12-10** (the player: "icon shown").

@@ -406,6 +406,57 @@ class AttackBadgeTests(unittest.TestCase):
             self.assertTrue(bb and bb[0] >= 18 and bb[2] <= 37 and bb[3] <= 37, (style, bb))
 
 
+class LowPowerBadgeTests(unittest.TestCase):
+    """The top-right icon badge turns yellow on what switches off when power runs low (2026-12-16 low-power design,
+    user's idea "house icon on top-right give the color", user's pick "Yellow")."""
+    GRAY = (128, 128, 128, 255)
+    FINGERPRINTS = {   # sha256(_badge(gray CELL, kind).tobytes())[:16], recorded 2026-12-16 before this round
+        "Building": "eb3020936c630e69", "Infantry": "d0d1940a1603cf2e", "Vehicle": "a4439c72d36fd3fc",
+        "Aircraft": "f52e96bbdf874248", "Upgrade": "7e9a531da47cbf20", "General": "623c7346f3cdc8d5",
+        "Superweapon": "c244fa0160f8a34e"}
+
+    def base(self):
+        return Image.new("RGBA", cn.CELL, self.GRAY)
+
+    def corner(self, img):                  # inside the icon badge box, top right (18 px wide at CELL 120 x 96)
+        w = cn.CELL[0]
+        return [img.getpixel((x, y))[:3] for x in range(w - 18, w - 1) for y in range(2, 19)]
+
+    @staticmethod
+    def yellow(px):
+        return sum(1 for r, g, b in px if r > 220 and g > 180 and b < 120)
+
+    def test_unpowered_badges_unchanged(self):
+        for kind, digest in self.FINGERPRINTS.items():
+            for power in ((), (False,), (None,)):
+                out = cn._badge(self.base(), kind, *power)
+                self.assertEqual(hashlib.sha256(out.tobytes()).hexdigest()[:16], digest, (kind, power))
+
+    def test_powered_badge_yellow_with_dark_icon(self):
+        for kind in ("Building", "Infantry", "Vehicle", "Aircraft"):
+            px = self.corner(cn._badge(self.base(), kind, True))
+            self.assertGreater(self.yellow(px), 100, kind)                          # yellow box
+            self.assertGreater(sum(1 for p in px if max(p) < 40), 15, kind)          # dark icon (tank: 24)
+            self.assertEqual(self.yellow(self.corner(cn._badge(self.base(), kind))), 0, kind)
+
+    def test_powered_badge_stays_in_its_box(self):
+        out = cn._badge(self.base(), "Building", True)
+        bb = ImageChops.difference(out.convert("RGB"), self.base().convert("RGB")).getbbox()
+        self.assertTrue(bb[0] >= cn.CELL[0] - 20 and bb[1] >= 1 and bb[3] <= 20, bb)
+
+    def test_no_icon_no_badge(self):
+        self.assertEqual(cn._badge(self.base(), "", True).tobytes(), self.base().tobytes())
+
+    def test_painters_colour_only_the_badge(self):
+        img = Image.new("RGB", (60, 48), (128, 128, 128))
+        for style, painter in cn.PAINTERS.items():
+            plain = painter(img, "Gattling Cannon", "Building", ("now", "now"), ("now", "off"))
+            powered = painter(img, "Gattling Cannon", "Building", ("now", "now"), ("now", "off"), True)
+            bb = ImageChops.difference(plain, powered).getbbox()
+            self.assertTrue(bb and bb[0] >= cn.CELL[0] - 20 and bb[3] <= 20, (style, bb))
+            self.assertGreater(self.yellow(self.corner(powered)), 100, style)
+
+
 class ParseIniTests(unittest.TestCase):
     def test_end_in_capitals_closes_block(self):
         # Chaos ends 60 command sets with END; the game stops there, so must we (else the next set is swallowed)
@@ -576,6 +627,17 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(self.entries["Cmd_BuildTank"].stealth, ("now", "off"))      # the tank sees stealth
         self.assertIsNone(self.entries["Cmd_Stop"].stealth)                          # not a build button
         self.assertEqual(cn.cell_key(self.entries["Cmd_BuildTank"])[4], ("now", "off"))
+
+    def test_entry_carries_power(self):                    # 2026-12-16 low-power design
+        self.assertIs(self.entries["Cmd_BuildTank"].power, False)
+        self.assertIsNone(self.entries["Cmd_Stop"].power)                            # not a build button
+        chaos = cn.Chaos.__new__(cn.Chaos)
+        chaos.ini = cn.parse_ini([FAKE_INI.replace("KindOf = VEHICLE SELECTABLE\n",
+                                                   "KindOf = VEHICLE SELECTABLE POWERED\n", 1)])
+        chaos.strings = FAKE_STRINGS
+        tank = next(e for e in cn.collect(chaos)[0] if e.button == "Cmd_BuildTank")
+        self.assertIs(tank.power, True)
+        self.assertIs(cn.cell_key(tank)[5], True)
 
     def test_build_button_carries_what_it_can_hit(self):
         self.assertEqual(self.hits["Cmd_BuildTank"], ("off", "now"))
@@ -2261,6 +2323,71 @@ class StealthChaosTests(unittest.TestCase):
             self.assertEqual(cn.stealth_levels(self.chaos, obj), want, obj)
 
 
+LOW_POWER_INI = """
+Object Turret
+  KindOf = STRUCTURE POWERED
+End
+Object Shack
+  KindOf = STRUCTURE
+End
+ObjectReskin TurretSkin Turret
+  DisplayName = OBJECT:Skin
+End
+Object TurretB
+  KindOf = IMMOBILE STRUCTURE POWERED
+End
+Object TurretStub
+  KindOf = STRUCTURE
+  BuildVariations = Turret TurretB
+End
+Object MixedPowerStub
+  KindOf = STRUCTURE POWERED
+  BuildVariations = Turret Shack
+End
+Object GhostStub
+  KindOf = STRUCTURE POWERED
+  BuildVariations = Turret NoSuchTurret
+End
+"""
+
+
+class LowPowerTests(unittest.TestCase):
+    """KindOf POWERED = switches off when its player's power runs low: Player::onPowerBrownOutChange ->
+    iterateObjects(doPowerDisable) sets DISABLED_UNDERPOWERED on every POWERED object (2026-12-16 low-power design)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake_units(LOW_POWER_INI)
+
+    def test_rules(self):
+        lp = lambda o: cn.low_power(self.chaos, o)
+        self.assertIs(lp("Turret"), True)
+        self.assertIs(lp("Shack"), False)
+        self.assertIs(lp("TurretSkin"), True)          # a reskin keeps its parent's KindOf
+        self.assertIs(lp("TurretStub"), True)          # the factory builds a variation: both powered
+        self.assertIsNone(lp("MixedPowerStub"))        # variations disagree (the stub's own KindOf does not count)
+        self.assertIsNone(lp("GhostStub"))             # a variation is missing
+        self.assertIsNone(lp("NoSuchObject"))
+        self.assertIs(lp("Tank"), False)               # FAKE_UNITS_INI's tank
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class LowPowerChaosTests(unittest.TestCase):
+    """Low power on the real Chaos v49 objects (2026-12-16 survey: 61 build buttons, 37 names)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+
+    def test_chaos_anchors(self):
+        for obj, want in (("ChinaGattlingCannon", True), ("AmericaPatriotBattery", True),
+                          ("AmericaParticleCannonUplink", True), ("AmericaInfantryChronoSoldier", True),
+                          ("AirF_AmericaInfantryChronoSoldier", True),     # a build stub of the Chrono Soldier
+                          ("AmericaFireBase", False), ("AmericaPowerPlant", False),
+                          ("ChinaPropagandaCenter", False)):              # Contra's is powered, Chaos's is not
+            self.assertIs(cn.low_power(self.chaos, obj), want, obj)
+
+
 CAPACITY_INI = """
 Locomotor BigLoco
   Speed = 120
@@ -2850,6 +2977,22 @@ class RedrawCollectTests(unittest.TestCase):
         self.assertIsNone(self.by_pic["PicTwin_L"].stealth)                          # Twin1 sees, Twin2 not
         self.assertIsNone(self.by_pic["PicArmor"].stealth)                           # upgrade picture
 
+    def test_redraw_power_needs_agreement(self):          # 2026-12-16 low-power design
+        self.assertIs(self.by_pic["PicTank_L"].power, False)
+        self.assertIsNone(self.by_pic["PicArmor"].power)                             # upgrade picture
+        ini = (FAKE_REDRAW_INI
+               .replace("KindOf = VEHICLE SELECTABLE\n  DisplayName = OBJECT:Tank\n",
+                        "KindOf = VEHICLE SELECTABLE POWERED\n  DisplayName = OBJECT:Tank\n", 1)
+               .replace("KindOf = INFANTRY\n  DisplayName = OBJECT:Twin\n",
+                        "KindOf = INFANTRY POWERED\n  DisplayName = OBJECT:Twin\n", 1))
+        chaos = cn.Chaos.__new__(cn.Chaos)
+        chaos.ini, chaos.strings = cn.parse_ini([ini]), FAKE_REDRAW_STRINGS
+        by_pic = {r.picture: r for r in cn.collect_redraws(chaos)[0]}
+        self.assertIs(by_pic["PicTank_L"].power, True)
+        self.assertIs(by_pic["PicTank"].power, True)
+        self.assertIsNone(by_pic["PicTwin_L"].power)                                 # Twin1 powered, Twin2 not
+        self.assertEqual(by_pic["PicTwin_L"][1:3], ("Twin", "Infantry"))             # name and icon stay
+
     def test_shared_with_different_names_left(self):
         self.assertIn("PicHummer_L", self.left)
         self.assertNotIn("PicHummer_L", self.by_pic)
@@ -3269,10 +3412,13 @@ class CameoBuildTests(unittest.TestCase):
                              ("Command_GPSScramblerFromShortcut", "Cooldown 4:00"),
                              # 2026-12-03 weapon-button design
                              ("Command_AmericaMRLSEmpRockets", "Ground: Range 350 \xb7 Dmg 35 \xbb 53 [30 \xbb 45/s]"),
-                             ("Command_AmericaRangerSwitchToFlagBangGrenades", "Range 175"),
-                             ("Command_UpgradeAmericaBunkerBusters", "Research 40s"),
-                             ("Command_UpgradeCobaltBomb", "Research 120s")):
+                             ("Command_AmericaRangerSwitchToFlagBangGrenades", "Range 175")):
             self.assertEqual(tip(button, 1), [last], button)
+        # 2026-12-17 affects line: an upgrade's Research line is followed by the units it reaches
+        self.assertEqual(tip("Command_UpgradeAmericaBunkerBusters", 2), ["Research 40s", "Affects: 3 aircraft"])
+        self.assertEqual(tip("Command_UpgradeCobaltBomb", 2), ["Research 120s", "Affects: Newclear Missile"])
+        self.assertEqual(tip("Command_UpgradeAmericaSupplyLines", 2),
+                         ["Research 30s", "Affects: Oil Derrick, Supply Center"])
         # Chaos gave Summon the Balrog no text: its numbers alone (MaxHealth 5000, BalrogLocomotor 50, BuildTime 100;
         # sword 4500, range 45, 2 s reload + 1.3 s swing = 99 frames, so 1364/s); MordorBalrog's MaxSimultaneousOfType = 1
         # (2026-12-06 seats design)
@@ -3308,14 +3454,19 @@ class CameoBuildTests(unittest.TestCase):
     def test_no_tip_line_too_long(self):
         # the lines we add (numbers, Cooldown, Research) fit one tooltip line at the user's 2560x1600 (2026-12-02)
         ours = re.compile(r"^(HP \d|Speed \d|Power [+-]\d|Build \d|Ground:|Ground \+ Air:|Air:|Inside:|Dmg \d"
-                          r"|Cooldown \d|Research \d|Range \d)")     # ours only, not Chaos's "Build concrete wall..."
-        checked = 0
+                          r"|Cooldown \d|Research \d|Range \d"
+                          r"|Affects: )")     # ours only, not Chaos's "Build concrete wall..."
+        checked = affects = 0
         for label, text in self.tips.items():
             for line in text.split("\\n")[-5:]:
                 if ours.match(line.strip()) and (label.startswith("ccn_tip:") or "Cooldown" in line):
                     checked += 1
+                    affects += line.strip().startswith("Affects: ")
                     self.assertLessEqual(len(line.strip()), cn.TIP_LINE_MAX, (label, line))
         self.assertGreater(checked, 1300)
+        # 2026-12-17 final review: the Affects line is checked too (its counts form has no cap of its own; Junk Repair's
+        # "Affects: 39 vehicles, 8 aircraft, 1 soldier, 22 buildings" is 57 characters)
+        self.assertEqual(affects, 109)       # 111 buttons less Laser Point Defense and Neutron Bomb (no units found)
 
     def test_plain_labels_unchanged(self):
         # every text except our CCN_TIP texts and the edited science texts is the marked text, byte for byte; an
@@ -3474,11 +3625,14 @@ class CameoBuildTests(unittest.TestCase):
         # Tunnel Network, Spectre Gunship) keep name and icon without it and no longer match their button cell.
         # 2026-12-08 Heavy Weapons Plant (always in): 917 redraws, the plant's unit picture (sharing its dozer button's
         # cell) and its portrait (1 new cell)
+        # 2026-12-16 low-power badge: 562. The low-power flag joins the cell key the same way; the Missile Silo unit
+        # picture (SAClusterMissileSilo) has users that disagree on it, so it keeps name and icon without the yellow
+        # and no longer matches the (yellow) Armor General's Missile Silo button cell
         cells = {cn.cell_key(e) for e in self.all_entries}
         new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (917, 101, {"portrait": 447, "unit": 434, "upgrade": 102}, 561))
+                         (917, 101, {"portrait": 447, "unit": 434, "upgrade": 102}, 562))
 
     def test_badge_pixels(self):
         ranger = self._cut("Command_ConstructAmericaInfantryRanger")
@@ -3489,6 +3643,14 @@ class CameoBuildTests(unittest.TestCase):
         van = self._cut("Command_ConstructGLAVehicleRadarVan")     # no can-hit, sees stealth: eye in column 1
         eye = [van.getpixel((x, y)) for x in range(3, 18) for y in range(3, 18)]
         self.assertGreater(sum(1 for r, g, b in eye if g > r + 60 and g > b + 60), 100)
+        # low-power badge (2026-12-16): the Gattling Cannon's house badge is yellow, the Fire Base's stays dark
+        for button, lit in (("Command_ConstructChinaGattlingCannon", True),
+                            ("Command_ConstructAmericaFireBase", False)):
+            cut = self._cut(button)
+            w = cut.size[0]
+            corner = [cut.getpixel((x, y))[:3] for x in range(w - 18, w - 1) for y in range(2, 19)]
+            yellow = sum(1 for r, g, b in corner if r > 220 and g > 180 and b < 120)
+            self.assertTrue(yellow > 100 if lit else yellow == 0, (button, yellow))
         chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
         # no badge at all: the Dozer's detectors see only mines and demo traps (final review 2026-12-06)
         for button in ("Command_ConstructAmericaDozer", "Command_ConstructAmericaPowerPlant"):
@@ -3569,7 +3731,8 @@ class CameoBuildTests(unittest.TestCase):
         self.assertIn("\xa6 STRONG vs.", tip("Command_ConstructAmericaTankCrusader"))
         self.assertIn("\xa8 WEAK vs.", tip("Command_ConstructAmericaTankCrusader"))
         self.assertIn("\xac HP 500 \xb7 \xaf Speed 40 \xb7 \xb4 Build 10s", tip("Command_ConstructAmericaTankCrusader"))
-        self.assertTrue(tip("Command_UpgradeAmericaBunkerBusters").endswith("\xde Research 40s"))
+        self.assertTrue(tip("Command_UpgradeAmericaBunkerBusters").endswith(       # 2026-12-17 affects line
+            "\xde Research 40s\\n \xaa Affects: 3 aircraft"))
         self.assertTrue(tip("Command_ShortcutNapalmStrike").endswith("\xfe Cooldown 3:00"))
         self.assertIn("Power Required: 1", tip("Command_ConstructAmericaAirfield"))
         self.assertTrue(tip("Command_ConstructAmericaAirfield").endswith(
@@ -3585,14 +3748,16 @@ class CameoBuildTests(unittest.TestCase):
         # every line we add still fits one line of Ctrl Bar Pro's tooltip box in CCN Tip Mono 7 at 2560 wide
         font = TTFont(os.path.join(self.tmp.name, tip_font.FONT_FILE))
         ours = re.compile(r"^(HP \d|Speed \d|Power [+-]\d|Build \d|Ground:|Ground \+ Air:|Air:|Inside:|Dmg \d"
-                          r"|Cooldown \d|Research \d|Range \d)")
-        checked = 0
+                          r"|Cooldown \d|Research \d|Range \d|Affects: )")
+        checked = affects = 0
         for label, text in self.tactical_tips.items():
             for line in text.split("\\n")[-5:]:
                 if ours.match(_no_icons(line).strip()) and (label.startswith("ccn_tip:") or "Cooldown" in line):
                     checked += 1
+                    affects += _no_icons(line).strip().startswith("Affects: ")
                     self.assertLessEqual(tip_font.text_px(font, line), tip_font.BOX_PX, (label, line))
         self.assertGreater(checked, 1300)
+        self.assertEqual(affects, 109)       # 2026-12-17 final review: the Affects lines are measured too
 
     def test_tip_font_archive(self):
         arc = os.path.join(self.tmp.name, tip_font.ARCHIVE)

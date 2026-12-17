@@ -2,7 +2,7 @@
 docs/superpowers/specs/2026-12-04-contra-tip-font-design.md).
 
 Generals.str is read one byte per character (GameText.cpp translateCopy), so a tooltip can only name the 256 Latin-1
-characters. Each font is a cut-down, renamed copy of a Nerd Font in which 11 Latin-1 characters the mod's text never
+characters. Each font is a cut-down, renamed copy of a Nerd Font in which 15 Latin-1 characters the mod's text never
 uses draw icons: the Tactical look writes them before our own words (iconize, mark_icons) and names the font in its
 copy of the tooltip box (popup_wnd). Chaos's is "CCN Tip Mono", from Comic Shanns Mono Nerd Font Propo (MIT, fonts/);
 Contra's is "CCN Tip Code", from Google Sans Code Nerd Font Propo (SIL OFL, fonts/), the same icons on the same
@@ -54,6 +54,7 @@ ICONS = {
     "Seats": ("\xa2", 0xF0C0),      # fa-users (2026-12-06 seats design)
     "Garrison": ("\xa5", 0xF286),   # fa-fort-awesome
     "Max": ("\xa7", 0xF023),        # fa-lock
+    "Affects": ("\xaa", 0xF140),    # fa-bullseye (2026-12-17 affects line design)
 }
 # characters Tactical's text uses that Comic Shanns lacks, drawn with another of its glyphs (else they draw nothing)
 EXTRA = {"\xb7": 0x2022,            # the middle dot between fields: bullet
@@ -61,6 +62,7 @@ EXTRA = {"\xb7": 0x2022,            # the middle dot between fields: bullet
 
 _WORDS = ("HP", "Speed", "Power", "Build", "Range", "Dmg", "Research", "Cooldown", "Seats", "Garrison", "Max")
 _FIELD = re.compile(r"(^ *|: |\xb7 )(" + "|".join(_WORDS) + r")(?= [-+]?\d)")
+_AFFECTS = re.compile(r"^( *)(?=Affects: )")      # the Affects line names units, so no number need follow
 _ARIAL = 'FONT = NAME: "Arial", SIZE: 8, BOLD: 0;'
 _LABEL = 'HEADERTEMPLATE = "LabelSmall";'
 _BOX = re.compile(re.escape(_ARIAL) + r"(\s*)" + re.escape(_LABEL))
@@ -69,8 +71,10 @@ _BOX = re.compile(re.escape(_ARIAL) + r"(\s*)" + re.escape(_LABEL))
 def iconize(line):
     """One of our tooltip lines with its icons: a field word that starts the line, follows ": " or the middle dot and
     is followed by a number gets its icon in front ("\xac HP 500"); the upgrade arrow " \xbb " becomes " \xa4 ".
-    Words without a number after them ("Power Required: 1") stay as they are."""
+    Words without a number after them ("Power Required: 1") stay as they are, but for a line that starts with
+    "Affects: " (names or counts), which gets the bullseye."""
     line = _FIELD.sub(lambda m: m.group(1) + ICONS[m.group(2)][0] + " " + m.group(2), line)
+    line = _AFFECTS.sub(lambda m: m.group(1) + ICONS["Affects"][0] + " ", line, count=1)
     return line.replace(" \xbb ", " " + ICONS["arrow"][0] + " ")
 
 

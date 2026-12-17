@@ -62,6 +62,10 @@ Details: [cameo-names-install.md](docs/cameo-names-install.md)
 - **Stealth badge and Seats:** beside it, a green eye = sees stealthed units, a violet ghost = can hide (filled = now,
   outlined = later); tooltips end with `Seats 10` (transports), `Garrison 5` (buildings) or `Max 1` (heroes and other
   limited units).
+- **Low-power badge:** the top-right icon badge turns yellow on what switches off when your power runs low (Gattling
+  Cannon, Patriot, Particle Cannon...).
+- **Affects line:** upgrade tooltips end with the units they improve, `Affects: Oil Derrick, Supply Center`, or
+  counts when the names are too long (`Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings`).
 
 ### Chaos Tooltip Marks
 
@@ -149,6 +153,9 @@ Details: [contra-cameo-names-install.md](docs/contra-cameo-names-install.md)
   Tactical (heart HP, clock Build, crosshair Range, bomb Dmg, a real `→` arrow; installed for your user).
 - **Stealth badge and Seats:** the same eye / ghost tiles and `Seats` / `Garrison` / `Max` as Chaos's, from Contra's
   own units (`Seats 8 · Max 1` and so on).
+- **Low-power badge:** the same yellow top-right badge on what switches off at low power, from Contra's own units
+  (also the Propaganda Center, Scientific Laboratory and Cloning Vats).
+- **Affects line:** the same `Affects:` line on upgrade tooltips, from Contra's own units.
 
 </details>
 

@@ -238,6 +238,19 @@ class ContraInstalledTests(unittest.TestCase):
     def test_contra_text(self):
         self.assertIn("Countdown Timer: 5:45", self.contra.strings["controlbar:tooltipa10strike"])
 
+    def test_upgrade_reach_on_contra(self):              # 2026-12-17 affects line design (survey: 89 buttons, 5 none)
+        from tools import affects
+        r = affects.upgrade_reach(self.contra)
+        line = lambda b: affects.affects_line(r[b.lower()])
+        self.assertEqual(len(r), 89)
+        self.assertEqual(sum(1 for v in r.values() if not v), 5)
+        self.assertEqual(line("Command_UpgradeAmericaSupplyLines"), "Affects: Chinook, Supply Drop Zone, Vorta")
+        self.assertEqual(line("SupW_Command_UpgradeAmericaCompositeArmor"), "Affects: Crusader, Tomahawk")
+        self.assertEqual(line("Tank_Command_UpgradeChinaNationalism"), "Affects: 3 vehicles, 2 soldiers")
+        # 2026-12-17 final review (user: "Leave them out"): Command Truck / Factory only hand out the science
+        self.assertEqual(line("Command_UpgradeGLARecycling"), "Affects: Karkadann")
+        self.assertEqual(line("Command_UpgradeGLAAnthraxBeta"), "Affects: Temple, Toxin Tractor")
+
     def test_stealth_levels_on_contra(self):             # 2026-12-06 stealth + seats design
         for obj, want in (("AirF_AmericaInfantryColonelBurton", ("off", "now")),   # detector: mines + traps only
                           ("AirF_AmericaStrategyCenter", ("later", "off")), ("AirF_AmericaJetF35", ("off", "now")),
@@ -251,6 +264,12 @@ class ContraInstalledTests(unittest.TestCase):
                           ("AirF_AmericaInfantryColonelBurton", {"Max": "1"}), ("AirF_AmericaFireBase", {})):
             self.assertEqual(cn.capacity(self.contra, obj), want, obj)
         self.assertRegex(self.contra.game_data("MaxTunnelCapacity"), r"^\d+$")
+
+    def test_low_power_on_contra(self):                   # 2026-12-16 low-power design (80 buttons, 38 names)
+        for obj, want in (("Infa_ChinaPropagandaCenter", True), ("Boss_ChinaGattlingCannon", True),
+                          ("Boss_ChinaParticleCannonUplink_GC_Limit_Hard", True),     # a build stub
+                          ("SupW_AmericaFireBase", False)):
+            self.assertIs(cn.low_power(self.contra, obj), want, obj)
 
     def test_select_all_entries(self):
         got = {e.button: e for e in cn.collect(self.contra)[0]}

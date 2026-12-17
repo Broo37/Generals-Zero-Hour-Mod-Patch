@@ -34,7 +34,7 @@ EXPECTED_CHANGES = {
 
 
 def map_path(name):
-    return os.path.join(tao.MAPS_DIR, name, name + ".map")
+    return os.path.join(mapcopy.source_folder(tao.MAPS_DIR, name), name + ".map")
 
 
 def load(name):
@@ -43,7 +43,7 @@ def load(name):
 
 
 def ini_of(name):
-    return mapcopy.read_map_ini(os.path.join(tao.MAPS_DIR, name))
+    return mapcopy.read_map_ini(mapcopy.source_folder(tao.MAPS_DIR, name))
 
 
 HAVE_MAPS = HAVE_CHAOS_INI and os.path.exists(map_path("China01 Chaos Tank"))
@@ -790,8 +790,8 @@ class BuildTest(unittest.TestCase):
         cls.maps = tempfile.mkdtemp()
         cls.dst = {}
         for src in BUILT:
-            shutil.copytree(os.path.join(tao.MAPS_DIR, src), os.path.join(cls.maps, src))
-            cls.dst[src] = tao.build(cls.maps, src, src + tao.SUFFIX, cls.ch)
+            shutil.copytree(mapcopy.source_folder(tao.MAPS_DIR, src), os.path.join(cls.maps, src))
+            cls.dst[src] = tao.build(cls.maps, src, tao.TAO_GENERAL.copy_name(src), cls.ch)
 
     @classmethod
     def tearDownClass(cls):
@@ -804,7 +804,7 @@ class BuildTest(unittest.TestCase):
     def test_the_copy_holds_the_sources_files_renamed(self):
         for src in BUILT:
             with self.subTest(map=src):
-                out = src + tao.SUFFIX
+                out = tao.TAO_GENERAL.copy_name(src)
                 self.assertEqual(self.dst[src], os.path.join(self.maps, out))
                 mine = [f for f in os.listdir(os.path.join(self.maps, src)) if os.path.splitext(f)[0].lower() == src.lower()]
                 want = sorted([out + os.path.splitext(f)[1].lower() for f in mine] + ["map.ini"])
@@ -820,7 +820,7 @@ class BuildTest(unittest.TestCase):
                 source = load(src)
                 if src in tao.DRAIN:
                     source = no_drain.stop_drain(source)[0]
-                got = mapfile.decompress_map(self.read(self.dst[src], src + tao.SUFFIX + ".map"))
+                got = mapfile.decompress_map(self.read(self.dst[src], tao.TAO_GENERAL.copy_name(src) + ".map"))
                 gifts = tao.map_gifts(mapcopy.read_map_ini(os.path.join(self.maps, src)))
                 want = tao.play_as_tao(self.ch, source, gifts)[0]
                 if src in tao.TRUCK_MAPS:
@@ -832,7 +832,7 @@ class BuildTest(unittest.TestCase):
                     tao.player_side(got)
 
     def test_china10_drain_is_off(self):
-        got = mapfile.decompress_map(self.read(self.dst["China10 Chaos Tank"], "China10 Chaos Tank - Tao.map"))
+        got = mapfile.decompress_map(self.read(self.dst["China10 Chaos Tank"], "China10 Chaos Nuke.map"))
         drain = [s.difficulties for s in mapfile.iter_scripts(got) if s.name.startswith("Score Degradation-")]
         self.assertEqual(drain, [(0, 0, 0)] * 10)
 
@@ -854,13 +854,13 @@ class BuildTest(unittest.TestCase):
     def test_rebuilding_gives_the_same_files(self):  # Review Focus 5
         src = "China01 Chaos Tank"
         first = {f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}
-        tao.build(self.maps, src, src + tao.SUFFIX, self.ch)
+        tao.build(self.maps, src, tao.TAO_GENERAL.copy_name(src), self.ch)
         self.assertEqual({f: self.read(self.dst[src], f) for f in os.listdir(self.dst[src])}, first)
 
 
 class CopiesTest(unittest.TestCase):
     def test_all_twelve_missions(self):
-        self.assertEqual(tao.COPIES[0], ("China01 Chaos Tank", "China01 Chaos Tank - Tao"))
+        self.assertEqual(tao.COPIES[0], ("China01 Chaos Tank", "China01 Chaos Nuke"))
         self.assertEqual(len(tao.COPIES), 12)
         self.assertEqual(tao.DRAIN, {"China10 Chaos Tank"})
 

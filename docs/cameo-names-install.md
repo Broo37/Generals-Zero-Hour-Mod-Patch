@@ -308,6 +308,72 @@ the 2x2 block place, "Badge only" and Tactical icons. Design:
   `MaxSimultaneousOfType`. A contain kind with no rule stops the build, so a Chaos update gets a decision instead
   of a wrong number.
 
+## Low-power badge (2026-12-16)
+
+User: "what cameo mod that can we do more bro?", picked the low-power badge (plus an upgrade "Affects" line and
+power level numbers, planned separately); "on low power lets plan and do preview first bro"; their own idea "house
+icon on top-right give the color ... for low power" and the pick **Yellow** (sky blue is already the "can hit
+aircraft" tile). Design: `docs/superpowers/specs/2026-12-16-cameo-names-low-power-design.md`; preview
+`previews/cameo-names-low-power.png`.
+
+- The **top-right icon badge** (house, soldier, tank, jet) turns **yellow with a dark icon** on everything that
+  **switches off when your power runs low**: Gattling Cannons, Patriots, Laser Turrets, Flame Tower, Gun Battery,
+  Particle Cannon, Nuke Site, ICBM, Listening Post, Speaker Tower, even the Chrono Soldier. Everything else keeps
+  the dark badge with the white icon (Fire Base, Bunker, power plants...). No new tile, no tooltip words.
+- The rule, checked in the game's source: when your power is short, `Player::onPowerBrownOutChange` disables every
+  object whose `KindOf` has `POWERED` (`DISABLED_UNDERPOWERED`): defenses stop, superweapon timers pause, and the
+  game draws its "disabled" sign over them. Nothing else switches off, and no upgrade changes it, so there is no
+  "later" version.
+- Like the other badges: on build buttons and on the redrawn pictures (selected unit, build queue); a build stub
+  follows the units its factory really makes, and a picture whose users disagree stays dark (the Missile Silo unit
+  picture: 561 new redraw cells became 562).
+- How it is decided: `low_power` in `tools/cameo_names.py`; painted by `_badge(..., power=True)`.
+- As built 2026-12-16 (worktree `cameo-low-power`, commit 28876fe; 1371 tests pass): 1781 buttons -> 1153 named
+  pictures, **38 with a low-power badge** (37 names). Compared picture by picture with a build of main: Generals.str,
+  CommandButton.ini and CCN_CameoNames.ini byte for byte the same; zz_CCN_Redraw.ini only moves cells after the one
+  new Missile Silo cell; every changed picture (91 button and redraw entries) differs only inside the top-right
+  badge box. Modern 71,599,774 bytes (sha256 `01EBCECE...`), Classic 71,599,774 (`484BD01F...`), Tactical
+  71,608,088 (`AD477767...`); the tooltip fonts are unchanged (no reinstall needed).
+- Installed 2026-12-17 (user: "Merge + install"): merged into main as d9faa07 (its tree is the tested one), all
+  three looks copied into their `1\` folders with one UAC (hashes checked), and Vanguard's
+  `V017_!!ChaosCameoNamesTactical.big` (Tactical is the look on in GenLauncher) replaced by the new Tactical, only
+  that file. Backups: `dist\backup\*.2026-12-17-before-lowpower.gib`. The installed Chaos archives dated from
+  2026-12-08, so this install also brings check 43's napalm `Range 50`. Checks 44-46 pending.
+
+## Affects line (2026-12-17)
+
+User: "continue" after the low-power push = the second idea of the round; picks **B: names, or counts** and **an
+icon** in Tactical. Design: `docs/superpowers/specs/2026-12-17-cameo-names-affects-line-design.md`; plan
+`docs/superpowers/plans/2026-12-17-cameo-names-affects-line.md`; preview `previews/cameo-names-affects-line.png`.
+
+- An upgrade's tooltip ends with one more line saying **which of your units it improves**:
+  `Affects: Oil Derrick, Supply Center` (all names A to Z when they fit 55 characters), else counts by kind:
+  `Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings`. In Tactical the line starts with a bullseye icon.
+- Only upgrades bought once for your whole side (`PLAYER_UPGRADE`); per-unit upgrades (a drone on one Humvee) get
+  no line. The units: everything a general that shows the button can have whose module has `TriggeredBy` naming
+  the upgrade (looks-only and menu-swap modules left out, and a building that only hands out the upgrade's science,
+  like the Command Center for Neutron Bomb: user "Leave them out" after the final review); if no unit has one, the
+  units whose panel shows the upgrade's icon (`UpgradeCameo`: Nationalism, Supply Lines, Bunker Busters, Cobalt
+  Bomb...). A button several generals share lists all of them. No line where nothing is found (Battle Drone Laser
+  Point Defense, Neutron Bomb).
+- How it is decided: `tools/affects.py` (`upgrade_reach`, `affects_line`), added in `tooltip_texts`; read from
+  Chaos without the Heavy Weapons Plant overlay, so the tooltips are the same with the plant on or off.
+- As built 2026-12-17 (worktree `cameo-affects-line`; 1381 tests, the one failure is `test_udr_diff`'s pair count,
+  which counts the Armor copies main's `build_play_as_armor.py` knows and this branch does not): **109** upgrade
+  tooltips gained the line (53 names, 56 counts). Compared with the installed low-power builds: every picture and
+  image INI byte for byte the same; in `Generals.str` only those 109 tooltips changed, each the old text plus the
+  Affects line; `CommandButton.ini` the same. Modern 71,603,264 bytes (sha256 `5AC366FA...`), Classic 71,603,264
+  (`E1192E07...`), Tactical 71,611,796 (`4106CD7C...`); `!!!!!!ChaosTipFont.gib` unchanged. A fresh Opus review
+  found no Critical issue; its one Important point (the Chaos length checks did not look at the new line) is fixed.
+- **The Tactical font changed** (the bullseye): `CCNTipMono.otf` 125,512 bytes (`3AF8F042...`) must be installed
+  again (close the game first), or the icon shows as `ª`.
+- Installed 2026-12-17 (user: "Install + push"): merged into main as 3d53cd2; the three looks copied into their
+  `1\` folders with one UAC (hashes checked), Vanguard's `V017_!!ChaosCameoNamesTactical.big` replaced by the new
+  Tactical (only that file), and `CCNTipMono.otf` reinstalled for the user (old copy unloaded first; the installed
+  file draws fa-bullseye at `ª`). Backups: `dist\backup\*.2026-12-17-before-affects.*`. Suite on the merged main:
+  1422 tests, 1 failure, `test_udr_diff`'s pair count (68): another chat's 12 new "GLA0N Chaos Salvage" copies,
+  which its `play-as-salvage` branch adds to the udr filter. Checks 47-48 pending.
+
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
 - `Art\Textures\CCN_Cameos_00.tga` ... `_21.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
@@ -405,6 +471,11 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 41 | Tooltip top lines: Battle Bus ends with `· Seats 10`, China Bunker `· Garrison 5`, Air Force General's Colonel Burton `· Max 1`, Tunnel Network `· Seats 10 shared`, Helix `· Seats 5`, Internet Center `· Seats 8 · Max 1`, Summon the Balrog `· Max 1`; Barracks, Overlord and Comanche no `Seats`, Particle Cannon no `Max`; nothing wraps | Note the button and the line |
 | 42 | Tactical on, after installing the new `CCNTipMono.otf`: people icon before `Seats`, fort before `Garrison`, lock before `Max`; no `¢ ¥ §` letters | Letters: the new font is not installed (close the game, install it again) |
 | 43 | After the first rebuild from 2026-12-09 (Unit Wiki branch): the Dragon Tank's napalm spray button (`Command_ChinaDragonTankUnignitedNapalmSpray`) tooltip ends with `Range 50`. The shared INI reader now also reads Chaos's indented `Weapon` blocks, as the game does, and that is the only change in the built add-ons | Note the tooltip |
+| 44 | Low-power badge: the China Gattling Cannon, Patriot Missile System and Particle Cannon build buttons have a **yellow** house top right with a dark house; the Fire Base, China Bunker and every power plant keep the dark badge with the white house | Note the button and its colour |
+| 45 | The Chrono Soldier's build button has a yellow soldier badge; other soldiers stay dark | Note the button |
+| 46 | Select your own Gattling Cannon: its big picture bottom right has the same yellow badge. With power short (sell a power plant), the yellow ones are the ones that stop | Tell Claude |
+| 47 | Affects line: as any USA general, hover the Strategy Center's Supply Lines upgrade: the tooltip ends `Research 30s` then `Affects: Oil Derrick, Supply Center`; nothing wraps | Note the button and the last lines |
+| 48 | Tactical on, after installing the new `CCNTipMono.otf`: China's Chain Guns tooltip (War Factory or Industrial Plant) ends with a bullseye then `Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings` | An `ª` letter: the new font is not installed (close the game, install it again) |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
