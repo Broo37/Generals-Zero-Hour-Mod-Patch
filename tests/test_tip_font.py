@@ -189,5 +189,22 @@ class CodeFontTests(unittest.TestCase):
         self.assertNotEqual(tf.CODE_FILE, tf.FONT_FILE)
 
 
+class CaptionFontTests(unittest.TestCase):
+    """Vanguard's "Building: 65%" font: CCN Tip Mono's letters under the name Vanguard hardcodes."""
+
+    def test_caption_font(self):
+        import io
+        from fontTools.ttLib import TTFont
+        font = TTFont(io.BytesIO(tf.build_caption_font()))
+        source = TTFont(tf.SOURCE)
+        self.assertEqual({str(r) for r in font["name"].names if r.nameID in (1, 4, 16)}, {"Arial Unicode MS"})
+        cmap, theirs = font.getBestCmap(), source.getBestCmap()
+        for ch in "Building: 0123456789%\xa4\xa6\xac\u2014\u2026":       # no icons on the Latin-1 signs
+            self.assertEqual(cmap[ord(ch)], theirs[ord(ch)], ch)
+        self.assertFalse([c for c in cmap if c >= 0xE000])
+        for ch in "\u0416\u044f\u0451\u03a9\u03bb\xdf\xf8":     # Vanguard draws foreign names with this font too
+            self.assertTrue(ord(ch) in cmap, hex(ord(ch)))
+
+
 if __name__ == "__main__":
     unittest.main()

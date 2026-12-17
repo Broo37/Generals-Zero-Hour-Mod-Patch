@@ -367,8 +367,8 @@ class VanguardFixesTests(unittest.TestCase):
                                        "Window\\ControlBarPopupDescription.wnd": self.BOX % {b"font": b"Arial", b"size": b"8", b"template": b"LabelSmall"}})
         paths = [self.chaos, self._tip_font_addon(b"CCN Tip Mono", b"14", b"[NONE]")]
         fixes = vm.vanguard_fixes(self.game, self.overlay, paths)
-        self.assertEqual(fixes["Data\\English\\Language.ini"],
-                         self.LANGUAGE.replace(b'UnicodeFontName = "Comic Sans MS"', b'UnicodeFontName = "CCN Tip Mono"'))
+        ours = self.LANGUAGE.replace(b'UnicodeFontName = "Comic Sans MS"', b'UnicodeFontName = "CCN Tip Mono"')
+        self.assertEqual(fixes["Data\\English\\Language.ini"], vm._caption_font_fix(ours, vm.caption_font_path()))
         self.assertEqual(vm.describe_fixes(fixes, paths)["edited"], ["Data\\English\\Language.ini"])
 
     def test_tooltip_font_left_alone_when_the_box_keeps_its_header_template(self):
@@ -570,6 +570,22 @@ class RealChaosTests(unittest.TestCase):
         language = vm.vanguard_fixes(GAME_DIR, vm.OVERLAY_DIR, paths)["Data\\English\\Language.ini"]
         self.assertRegex(language, rb'(?m)^\s*UnicodeFontName\s*=\s*"CCN Tip Mono"')
         self.assertRegex(language, rb'(?m)^\s*TooltipFontName\s*=\s*"Comic Sans MS" 8')  # the rest stays Chaos's
+        # "Building: 65%": Vanguard hardcodes Arial Unicode MS, so the game loads our font under that name
+        self.assertIn(b"\n  LocalFontFile = " + vm.caption_font_path().encode(), language)
+        self.assertLess(language.index(b"Language"), language.index(b"LocalFontFile"))
+
+
+class CaptionFontTests(unittest.TestCase):
+    def test_line_goes_inside_the_language_block(self):
+        self.assertEqual(vm._caption_font_fix(b"; c\r\nLanguage\r\n  A = 1\r\nEnd\r\n", "C:\\x\\f.otf"),
+                         b"; c\r\nLanguage\r\n  LocalFontFile = C:\\x\\f.otf\r\n  A = 1\r\nEnd\r\n")
+
+    def test_refuses_what_the_ini_reader_would_split(self):
+        for path in ("C:\\a b\\f.otf", "C:\\a=b\\f.otf", "C:\\\u00e9\\f.otf"):
+            with self.assertRaises(vm.VanguardMismatch):
+                vm._caption_font_fix(b"Language\r\nEnd\r\n", path)
+        with self.assertRaises(vm.VanguardMismatch):
+            vm._caption_font_fix(b"; nothing\r\n", "C:\\f.otf")
 
 
 if __name__ == "__main__":

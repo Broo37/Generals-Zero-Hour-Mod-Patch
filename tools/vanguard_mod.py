@@ -31,7 +31,7 @@ import os
 import re
 import shutil
 
-from tools import bigfile
+from tools import bigfile, tip_font
 
 GAME_DIR = r"C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
 CHAOS = "Shockwave Chaos Mod"
@@ -373,6 +373,42 @@ def _tooltip_font_fix(wnd, language):
     return language[:m.start(1)] + b'"' + fonts[0] + b'"' + language[m.end(1):]
 
 
+_LANGUAGE_OPEN = re.compile(rb"(?mi)^[ \t]*Language\b[^\r\n]*(\r?\n)")
+
+
+def caption_font_path():
+    """Where the caption font file lives: next to Mods, because the launcher refuses a mod folder with loose files."""
+    return os.path.join(os.path.dirname(vanguard_mods_dir()), "Fonts", tip_font.CAPTION_FILE)
+
+
+def _caption_font_fix(language, path):
+    """Language.ini that also loads the font file at `path` (LocalFontFile: GlobalLanguage::init hands it to Windows'
+    AddFontResource while the game runs). Vanguard draws "Building: 65%" in a hardcoded "Arial Unicode MS", then Arial,
+    and never looks at DrawableCaptionFont (Drawable.cpp ResolveDrawableCaptionFont), so the only way in is a font
+    with that name."""
+    if re.search(r'[\s="]', path) or not path.isascii():
+        raise VanguardMismatch(f"{path}: LocalFontFile cannot name a path with spaces, '=', quotes or accents")
+    m = _LANGUAGE_OPEN.search(language)
+    if m is None:
+        raise VanguardMismatch(f"{LANGUAGE_INI} has no Language block to add the caption font to")
+    return language[:m.end()] + b"  LocalFontFile = " + path.encode("ascii") + m.group(1) + language[m.end():]
+
+
+def write_caption_font(log=print):
+    """Write the caption font file (only when it changed)."""
+    path, data = caption_font_path(), tip_font.build_caption_font()
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            if f.read() == data:
+                log(f"same   {path}")
+                return path
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+    log(f"write  {path}")
+    return path
+
+
 _TOKEN = re.compile(rb"[^\s=:,;]+")
 _INT_PREFIX = re.compile(rb"-?\d+")
 _REAL_PREFIX = re.compile(rb"-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
@@ -662,7 +698,8 @@ def vanguard_fixes(game_dir, overlay_dir, paths):
       when the base game has none (the patch's split objects would define Chaos's objects a second time);
     - GameData lines Chaos sets differently from what Vanguard read before the mod (GAMEDATA_FIX);
     - Chaos's intro moved to the movie slot Vanguard plays at start (_intro_fix);
-    - the tooltip font an add-on's tooltip box names, as UnicodeFontName (_tooltip_font_fix);
+    - the tooltip font an add-on's tooltip box names, as UnicodeFontName (_tooltip_font_fix), and with the Tactical look's
+      font the same letters for "Building: 65%" (_caption_font_fix);
     - bullet lobs Vanguard's 60 ticks would draw in the sky, flattened (flat_bullet_fix);
     - numbers Vanguard cannot read, written as retail read them (_number_fix)."""
     order = sorted(paths, key=lambda p: target_names(paths)[p])  # Vanguard's load order of our copies
@@ -720,6 +757,8 @@ def vanguard_fixes(game_dir, overlay_dir, paths):
     if box and lang:
         language = _tooltip_font_fix(bigfile.read_file(box[0], box[1]), bigfile.read_file(lang[0], lang[1]))
         if language is not None:
+            if tip_font.FAMILY.encode() in language:
+                language = _caption_font_fix(language, caption_font_path())
             fixes[lang[1].replace("/", "\\")] = language
     # every INI file the mod serves (map.ini files included)
     served = {}

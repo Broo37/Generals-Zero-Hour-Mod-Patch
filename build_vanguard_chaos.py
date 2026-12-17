@@ -90,6 +90,8 @@ def main(argv):
                         print(f"      {line}")
         maps(dry_run=True)
         return warn(mod_dir, paths, loose, [n for n, v in fixes.items() if not v])
+    if b"LocalFontFile" in fixes.get(vm.LANGUAGE_INI, b""):
+        vm.write_caption_font()      # first: the Language.ini in the fixes archive names this file
     vm.build(mod_dir, paths, loose, fixes)
     print(f"done: {len(names)} archives + {len(loose)} loose files packed in one more + {len(fixes)} Vanguard fixes "
           f"({len(vm.flat_bullets_in(fixes))} flat bullets)")
