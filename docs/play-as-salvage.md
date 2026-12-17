@@ -24,9 +24,10 @@ too.
 2. **Every Kassad thing on the map becomes his, whoever owns it**: placed objects, team unit lists and every script
    parameter naming a Kassad object or button. `Slth_X` becomes `Salv_X` (26 of the 40 Kassad names udr's maps use
    have one), otherwise the stand-in below, or stays where he has nothing like it.
-3. **His Mega Man Cannon** (his Karl Gerat) is locked, and its build button removed, wherever udr does that to the Scud
+3. Kassad's Recon Vehicle Training locks aimed at the player use his Armored Vehicle Training (below).
+4. **His Mega Man Cannon** (his Karl Gerat) is locked, and its build button removed, wherever udr does that to the Scud
    Storm (below).
-4. `map.ini` gets one block at the end that makes his side-bar Scavenged Salvage work (below).
+5. `map.ini` gets one block at the end that makes his side-bar Scavenged Salvage work (below).
 
 The player is the first Kassad side in the map, and the build checks it is the map's human side. Plain GLA things stay
 as udr placed them. Mission text, briefings, voice lines and previews still talk about Kassad's war. No rebalancing
@@ -68,11 +69,15 @@ start udr's superweapon response.
 
 ### Rank powers
 
-No changes. None of his rank powers has a name of its own where udr's player lines name Kassad's, and no lock opens:
-Anthrax Bomb, Cash Bounty, Emergency Aid and Sneak Attack have the same names on both screens, so udr's locks on them
-hold for him too. Kassad's Rebel Ambush 1-3 and Recon Vehicle Training (`SCIENCE_TechnicalTraining`) stay in the
-player's lines: he has nothing like them. His Stalins Organ needs his `SCIENCE_Katyusha`, not Kassad's
-`SCIENCE_ScudTruck`; no udr line names either.
+| udr's script names | becomes |
+|---|---|
+| `SCIENCE_TechnicalTraining` (Recon Vehicle Training: Technicals and Rocket Buggies built Veteran) | `SCIENCE_GLAArmoredVehicleTraining` (his Armored Vehicle Training: Badgers and Kraits built Veteran) |
+
+Only in the player's `PLAYER_SCIENCE_AVAILABILITY`, `PLAYER_GRANT_SCIENCE` and `PLAYER_ACQUIRED_SCIENCE` lines. Both are
+the rank-1 vehicle training on their general's screen, so udr's locks on it (GLA03 and GLA11 hide it) hide his. No lock
+opens. Anthrax Bomb, Cash Bounty, Emergency Aid and Sneak Attack have the same names on both screens, so udr's locks
+on them hold for him too. Kassad's Rebel Ambush 1-3 stay in the player's lines: he has no ambush. His Stalins Organ
+needs his `SCIENCE_Katyusha`, not Kassad's `SCIENCE_ScudTruck`; no udr line names either.
 
 udr hides the plain `SCIENCE_MarauderTank` on GLA01, 03 and 11. Thrax's Marauder needs it (the Toxin copies open that
 lock); his Marauder Tank needs no rank power at all, so the lock stays as udr wrote it and you can build Marauders on
@@ -140,8 +145,8 @@ still works. The build stops on any other new clash, and when an accepted one st
   `HIS_SIDES` does not name), a `HIS_SIDES` side missing or without his faction, a missing kept side, and a `map.ini`
   that already changes its tag or names a Kassad thing.
 - Only the planned strings and lines change: the tests compare each copy with udr's map and pin per map how many
-  strings change and of which kind (the Toxin copies' counts without their Ambush renames and unlocks, and one fewer on
-  GLA12).
+  strings change and of which kind (the Toxin copies' counts without their Ambush renames and unlocks, one fewer on
+  GLA12, and the Recon Vehicle Training rename on GLA03 and GLA11).
 - **After a Chaos update, rebuild.**
 
 ## In-game checklist
@@ -152,17 +157,19 @@ still works. The build stops on any other new clash, and when an accepted one st
    (the block), and so do his other side-bar powers. _pending_
 3. GLA02: the base you are handed is his, the Quad reinforcements are Quad Cannon Tanks, and your Cobras are Marauder
    Tanks. _pending_
-4. GLA03: neither the Soyuz Missile nor the Mega Man Cannon can be built until udr's script opens the Scud Storm.
-   _pending_
+4. GLA03: neither the Soyuz Missile nor the Mega Man Cannon can be built all mission (udr locks the Scud Storm there
+   for good), and Armored Vehicle Training stays hidden on your promotion screen (also on GLA11). _pending_
 5. GLA09: the enemy is still Kassad (stealth units, his Scud Storm). _pending_
-6. GLA08: the GLA base you reach becomes yours, with his buildings; GLA11: the POWs you free are his. _pending_
-7. GLA12: your starting army has Marauder Tanks and War Trucks; the mission loads and plays. _pending_
-8. `GLA01 Chaos Salvage` loads and plays on Generals Vanguard. _pending_
+6. GLA09 on Normal or Hard: the Soyuz Missile and the Mega Man Cannon are locked at the start and both open when udr's
+   "grant sneak attack" script fires (after the enemy's Sneak Attack Command Center falls). _pending_
+7. GLA08: the GLA base you reach becomes yours, with his buildings; GLA11: the POWs you free are his. _pending_
+8. GLA12: your starting army has Marauder Tanks and War Trucks; the mission loads and plays. _pending_
+9. `GLA01 Chaos Salvage` loads and plays on Generals Vanguard. _pending_
 
 ## As built (2026-12-17)
 
 - Built with `python -I build_play_as_salvage.py` into GenLauncher's Maps folder: 12 copies, 15 factions and 595
-  object/team/parameter strings swapped, 11 Mega Man Cannon lines, GLA09 keeps Kassad's 4 sides and gets 3 lock
+  object/team/parameter strings swapped, 2 science renames (GLA03, GLA11), 11 Mega Man Cannon lines, GLA09 keeps Kassad's 4 sides and gets 3 lock
   lines, GLA02 prints "Salvage sides udr made, kept as they are: FTWSTH, FauxPlayer", the accepted clashes print on
   GLA01, 08, 10 and 12.
 - Copied to Vanguard's Maps folder (`Documents\GeneralsX\GeneralsZH\Maps`); SHA-256 of all 37 files equal in both.

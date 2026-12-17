@@ -60,6 +60,9 @@ The copies are named after the general you play: `GLA01 Chaos Salvage` ... `GLA1
 - **Sciences:** `sciences = {}`; no unlocks. Kassad's Rebel Ambush 1-3 and Recon Vehicle Training stay in the
   player's lines (he has no version). The one twin whose science differs (Scud Launcher: `SCIENCE_ScudTruck` ->
   Stalins Organ's `SCIENCE_Katyusha`) is in no udr line.
+  - **Correction (final review, 2026-12-17):** he does have a version of Recon Vehicle Training: his rank-1 Armored
+    Vehicle Training (`SCIENCE_GLAArmoredVehicleTraining`, Badgers and Kraits Veteran) sits in its slot. So
+    `sciences = {"SCIENCE_TechnicalTraining": "SCIENCE_GLAArmoredVehicleTraining"}`: udr's GLA03 and GLA11 locks hide his.
 - **Kept sides:** GLA09's enemy stays Kassad (as on the Toxin set).
 
 ## Side bar

@@ -7,6 +7,7 @@ Each copy "GLA0N Chaos Salvage" in the user's Maps folder gets:
 - every Kassad thing on the map turned into his, whoever owns it: placed objects, team unit lists and script
   parameters. Slth_X becomes Salv_X, or a stand-in where he has no twin (his Scud Storm button builds the Soyuz
   Missile, so udr's Scud Storm lines name that);
+- udr's locks on Kassad's Recon Vehicle Training (GLA03, GLA11) moved to his Armored Vehicle Training;
 - on GLA09, whose enemy is Kassad himself, the enemy's sides keep everything (KEPT_SIDES). udr's build locks there bind
   every player, so they keep Kassad's names and get the same line with his name right after them;
 - his Mega Man Cannon (the Karl Gerat) locked and its button removed wherever udr does that to the Scud Storm (TWINS);
@@ -47,8 +48,9 @@ STAND_INS = {
 # ...and those that only sit in lists, locks and button removals he can't meet anyway (or on GLA09's kept enemy)
 LEFTOVERS = {"Slth_GLAVehicleUnderminer", "Slth_Command_ConstructGLATankUnderminer", "Slth_GLAMachineGunSite",
              "Slth_GLAVehicleAdvancedBiplane", "Slth_GLAMissileStation"}
-# no rank power of his has another name than Kassad's in udr's lines; Rebel Ambush and Recon Vehicle Training stay
-SCIENCES = {}
+# Kassad's rank-1 Recon Vehicle Training (Technicals, Rocket Buggies Veteran) sits where his Armored Vehicle Training
+# (Badgers, Kraits Veteran) does, so udr's GLA03 and GLA11 locks hide his; Rebel Ambush stays (he has no ambush)
+SCIENCES = {"SCIENCE_TechnicalTraining": "SCIENCE_GLAArmoredVehicleTraining"}
 # The hidden plain GLA Command Center's Mine Trap shares its type (EARLY_SPECIAL_FRENZY) with his side-bar Scavenged
 # Salvage.
 CC_TAGS = {"ModuleTag_MineTrap01": "SuperweaponMineTrap"}

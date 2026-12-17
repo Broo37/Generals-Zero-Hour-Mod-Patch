@@ -21,11 +21,12 @@ V1 = ("SuperweaponV1Strike", "ChinaCommandCenter", "SuperweaponNapalmStrike")
 PHOS = ("SuperweaponGlaPhosphorBombingRun", "AmericaCommandCenter", "SuperweaponCarrierAirstrike")
 SCAV = ("SuperweaponGlaSalvageScavenging", "AmericaCommandCenter", "SuperweaponSuperSpectreGunship")
 # per map, how many strings the swap changes, by kind (the 2026-12-17 dry run): the Toxin copies' counts without their
-# Rebel Ambush renames and unlocks, and one string fewer on GLA12 (the Flak Emplacement in an object list is a leftover)
+# Rebel Ambush renames and unlocks, and one string fewer on GLA12 (the Flak Emplacement in an object list is a leftover);
+# GLA03 and GLA11 hide Recon Vehicle Training, which becomes his Armored Vehicle Training (final review)
 EXPECTED_CHANGES = {
     GLA[0]: {"faction": 1, "object": 31, "param": 3},
     GLA[1]: {"faction": 1, "object": 25, "team_unit": 1, "param": 3},
-    GLA[2]: {"faction": 1, "object": 8, "param": 9},
+    GLA[2]: {"faction": 1, "object": 8, "param": 9, "science": 1},
     GLA[3]: {"faction": 1, "object": 17, "param": 3},
     GLA[4]: {"faction": 1, "object": 23, "param": 95},
     GLA[5]: {"faction": 1, "object": 67, "param": 43},
@@ -33,7 +34,7 @@ EXPECTED_CHANGES = {
     GLA[7]: {"faction": 2, "object": 19, "param": 4},
     GLA[8]: {"faction": 1, "object": 11},
     GLA[9]: {"faction": 1, "object": 48, "param": 44},
-    GLA[10]: {"faction": 3, "object": 24},
+    GLA[10]: {"faction": 3, "object": 24, "science": 1},
     GLA[11]: {"faction": 1, "object": 11, "team_unit": 15, "param": 61},
 }
 # the human side of each map (the engine's rule), which is also its first Kassad side
@@ -124,7 +125,7 @@ class TableTest(unittest.TestCase):
                                      "Slth_GLAMachineGunSite", "Slth_GLAVehicleAdvancedBiplane",
                                      "Slth_GLAMissileStation"})
         self.assertIs(SALVAGE.leftovers, LEFTOVERS)
-        self.assertEqual(SCIENCES, {})
+        self.assertEqual(SCIENCES, {"SCIENCE_TechnicalTraining": "SCIENCE_GLAArmoredVehicleTraining"})
         self.assertIs(SALVAGE.sciences, SCIENCES)
         self.assertEqual(KEPT_SIDES, {GLA[8]: {"TheEnemy", "TheEnemySub1", "TheEnemySub2", "example"}})
         self.assertIs(SALVAGE.kept_sides, KEPT_SIDES)
@@ -280,7 +281,7 @@ class SwapTest(unittest.TestCase):
             total.update(c)
         self.assertEqual(total["faction"], 15)
         self.assertEqual(total["object"] + total["team_unit"] + total["param"], 595)
-        self.assertEqual((total["science"], total["unlock"]), (0, 0))
+        self.assertEqual((total["science"], total["unlock"]), (2, 0))
         self.assertEqual(counts, EXPECTED_CHANGES)
 
     def test_sides_that_become_yours(self):
@@ -324,7 +325,8 @@ class SwapTest(unittest.TestCase):
                 old, new = mapswap.string_refs(before), mapswap.string_refs(after)
                 self.assertEqual([r.kind for r in new], [r.kind for r in old])
                 differ = sorted((a.kind, a.value, b.value) for a, b in zip(old, new) if a.value != b.value)
-                self.assertEqual(differ, sorted(changes))
+                as_ref = {"science": "param", "unlock": "param"}
+                self.assertEqual(differ, sorted((as_ref.get(k, k), o, n) for k, o, n in changes))
 
     def science_lines(self, src, action):
         """[(before call, after call)] of the player's lines of one science action."""
@@ -333,19 +335,27 @@ class SwapTest(unittest.TestCase):
                 if b[1] == action and b[2] and b[2][0] == PLAYERS[src]]
 
     def test_rank_powers(self):
-        # no science of his has another name, and no lock opens: every player science line stays udr's
-        seen = 0
+        # Recon Vehicle Training (Kassad's rank-1 vehicle training) becomes his Armored Vehicle Training, the same slot
+        # on his screen, so udr's GLA03 and GLA11 locks hold for him; no lock opens, every other line stays udr's
+        seen, renamed = 0, []
         for src in GLA:
             for action in play_as.SCIENCE_ACTIONS:
                 for b, a in self.science_lines(src, action):
                     with self.subTest(map=src, line=b):
-                        self.assertEqual(a, b)
+                        if b[2][1].strip() == "SCIENCE_TechnicalTraining":
+                            self.assertEqual((a[0], a[1], a[2][0], a[2][1].strip(), a[2][2:]),
+                                             (b[0], b[1], b[2][0], "SCIENCE_GLAArmoredVehicleTraining", b[2][2:]))
+                            renamed.append((src, action, b[2][2:]))
+                        else:
+                            self.assertEqual(a, b)
                         seen += 1
         self.assertGreater(seen, 100)
+        self.assertEqual(renamed, [(GLA[2], "PLAYER_SCIENCE_AVAILABILITY", ["Hidden"]),
+                                   (GLA[10], "PLAYER_SCIENCE_AVAILABILITY", ["Hidden"])])
 
     def test_no_kassad_science_left_where_he_has_his_own(self):
         # a power on Kassad's promotion screen that isn't on his stays in the player's lines only when he has nothing
-        # like it: Rebel Ambush (he has no ambush) and Recon Vehicle Training
+        # like it: Rebel Ambush (he has no ambush)
         kassad = {s.lower() for s in play_as.renamable_sciences(self.ch, KASSAD)}
         his = {s.lower() for s in play_as.renamable_sciences(self.ch, SALVAGE_FACTION)}
         left = set()
@@ -355,8 +365,7 @@ class SwapTest(unittest.TestCase):
                     name = a[2][1].strip()
                     if name.lower() in kassad and name.lower() not in his:
                         left.add(name)
-        self.assertEqual(left, {"SCIENCE_RebelAmbush1", "SCIENCE_RebelAmbush2", "SCIENCE_RebelAmbush3",
-                                "SCIENCE_TechnicalTraining"})
+        self.assertEqual(left, {"SCIENCE_RebelAmbush1", "SCIENCE_RebelAmbush2", "SCIENCE_RebelAmbush3"})
 
     def test_stand_ins_where_udr_counts_them(self):
         def mine(src):
