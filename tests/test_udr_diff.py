@@ -26,6 +26,7 @@ class NameTest(unittest.TestCase):
     def test_every_play_as_copy_is_ours(self):
         # a new play-as set must not be read as a udr map (the Toxin copies were, 2026-12-15)
         import build_play_as_air_force
+        import build_play_as_armor
         import build_play_as_demolition
         import build_play_as_infantry
         import build_play_as_super_weapon
@@ -33,7 +34,7 @@ class NameTest(unittest.TestCase):
         import build_play_as_toxin
         for gen in (build_play_as_tao.TAO_GENERAL, build_play_as_infantry.INFANTRY,
                     build_play_as_demolition.DEMOLITION, build_play_as_toxin.TOXIN, build_play_as_air_force.AIR_FORCE,
-                    build_play_as_super_weapon.SUPER_WEAPON):
+                    build_play_as_super_weapon.SUPER_WEAPON, build_play_as_armor.ARMOR):
             for _src, out in gen.copies:
                 self.assertTrue(udr.is_ours(out), out)
 

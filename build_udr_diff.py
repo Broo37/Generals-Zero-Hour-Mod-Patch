@@ -24,7 +24,7 @@ MIN_OVERLAP = 0.9  # waypoint names two maps of the same mission share (udr's: 9
 
 _UDR = re.compile(r"^(China|GLA|USA) ?(\d\d) Chaos ")
 _BASE = {"China": "MD_CHI", "GLA": "MD_GLA", "USA": "MD_USA"}
-_OURS = re.compile(r" Chaos (Nuke|Infantry|Demolition|Toxin|Air Force|Super Weapon)$"
+_OURS = re.compile(r" Chaos (Nuke|Infantry|Demolition|Toxin|Air Force|Super Weapon|Armor)$"
                    r"| - (Tao|Infantry|Demolition|Lend Lease Fix|No Opinion Drain|Soft|Warned)$")
 
 
