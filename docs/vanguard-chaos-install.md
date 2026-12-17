@@ -138,4 +138,7 @@ Check 9 is not yet played.
 
 Seventh build (2026-12-17): the `Building: 65%` font. Only `Language.ini` inside `V023_VanguardFixes.big` changed
 (one `LocalFontFile` line), plus the font file in `Fonts`. The previous fixes archive is kept in
-`dist\backup\2026-12-17-vanguard-before-caption-font\`. Check 10 is not yet played.
+`dist\backup\2026-12-17-vanguard-before-caption-font\`. Installed 2026-12-17 22:45; load check passed (menu
+after 7-8 s, no crash). Proof that the game loads the font: unloaded from Windows, the name gave Arial; after a
+headless run it gave ours. A stopped run leaves the font loaded in Windows until sign-out, so unload it
+(`RemoveFontResource`) before repeating that check. Check 10 is not yet played.
