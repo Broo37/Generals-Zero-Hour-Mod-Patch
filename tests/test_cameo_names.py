@@ -3412,10 +3412,13 @@ class CameoBuildTests(unittest.TestCase):
                              ("Command_GPSScramblerFromShortcut", "Cooldown 4:00"),
                              # 2026-12-03 weapon-button design
                              ("Command_AmericaMRLSEmpRockets", "Ground: Range 350 \xb7 Dmg 35 \xbb 53 [30 \xbb 45/s]"),
-                             ("Command_AmericaRangerSwitchToFlagBangGrenades", "Range 175"),
-                             ("Command_UpgradeAmericaBunkerBusters", "Research 40s"),
-                             ("Command_UpgradeCobaltBomb", "Research 120s")):
+                             ("Command_AmericaRangerSwitchToFlagBangGrenades", "Range 175")):
             self.assertEqual(tip(button, 1), [last], button)
+        # 2026-12-17 affects line: an upgrade's Research line is followed by the units it reaches
+        self.assertEqual(tip("Command_UpgradeAmericaBunkerBusters", 2), ["Research 40s", "Affects: 3 aircraft"])
+        self.assertEqual(tip("Command_UpgradeCobaltBomb", 2), ["Research 120s", "Affects: Newclear Missile"])
+        self.assertEqual(tip("Command_UpgradeAmericaSupplyLines", 2),
+                         ["Research 30s", "Affects: Oil Derrick, Supply Center"])
         # Chaos gave Summon the Balrog no text: its numbers alone (MaxHealth 5000, BalrogLocomotor 50, BuildTime 100;
         # sword 4500, range 45, 2 s reload + 1.3 s swing = 99 frames, so 1364/s); MordorBalrog's MaxSimultaneousOfType = 1
         # (2026-12-06 seats design)
@@ -3451,14 +3454,19 @@ class CameoBuildTests(unittest.TestCase):
     def test_no_tip_line_too_long(self):
         # the lines we add (numbers, Cooldown, Research) fit one tooltip line at the user's 2560x1600 (2026-12-02)
         ours = re.compile(r"^(HP \d|Speed \d|Power [+-]\d|Build \d|Ground:|Ground \+ Air:|Air:|Inside:|Dmg \d"
-                          r"|Cooldown \d|Research \d|Range \d)")     # ours only, not Chaos's "Build concrete wall..."
-        checked = 0
+                          r"|Cooldown \d|Research \d|Range \d"
+                          r"|Affects: )")     # ours only, not Chaos's "Build concrete wall..."
+        checked = affects = 0
         for label, text in self.tips.items():
             for line in text.split("\\n")[-5:]:
                 if ours.match(line.strip()) and (label.startswith("ccn_tip:") or "Cooldown" in line):
                     checked += 1
+                    affects += line.strip().startswith("Affects: ")
                     self.assertLessEqual(len(line.strip()), cn.TIP_LINE_MAX, (label, line))
         self.assertGreater(checked, 1300)
+        # 2026-12-17 final review: the Affects line is checked too (its counts form has no cap of its own; Junk Repair's
+        # "Affects: 39 vehicles, 8 aircraft, 1 soldier, 22 buildings" is 57 characters)
+        self.assertEqual(affects, 109)       # 111 buttons less Laser Point Defense and Neutron Bomb (no units found)
 
     def test_plain_labels_unchanged(self):
         # every text except our CCN_TIP texts and the edited science texts is the marked text, byte for byte; an
@@ -3723,7 +3731,8 @@ class CameoBuildTests(unittest.TestCase):
         self.assertIn("\xa6 STRONG vs.", tip("Command_ConstructAmericaTankCrusader"))
         self.assertIn("\xa8 WEAK vs.", tip("Command_ConstructAmericaTankCrusader"))
         self.assertIn("\xac HP 500 \xb7 \xaf Speed 40 \xb7 \xb4 Build 10s", tip("Command_ConstructAmericaTankCrusader"))
-        self.assertTrue(tip("Command_UpgradeAmericaBunkerBusters").endswith("\xde Research 40s"))
+        self.assertTrue(tip("Command_UpgradeAmericaBunkerBusters").endswith(       # 2026-12-17 affects line
+            "\xde Research 40s\\n \xaa Affects: 3 aircraft"))
         self.assertTrue(tip("Command_ShortcutNapalmStrike").endswith("\xfe Cooldown 3:00"))
         self.assertIn("Power Required: 1", tip("Command_ConstructAmericaAirfield"))
         self.assertTrue(tip("Command_ConstructAmericaAirfield").endswith(
@@ -3739,14 +3748,16 @@ class CameoBuildTests(unittest.TestCase):
         # every line we add still fits one line of Ctrl Bar Pro's tooltip box in CCN Tip Mono 7 at 2560 wide
         font = TTFont(os.path.join(self.tmp.name, tip_font.FONT_FILE))
         ours = re.compile(r"^(HP \d|Speed \d|Power [+-]\d|Build \d|Ground:|Ground \+ Air:|Air:|Inside:|Dmg \d"
-                          r"|Cooldown \d|Research \d|Range \d)")
-        checked = 0
+                          r"|Cooldown \d|Research \d|Range \d|Affects: )")
+        checked = affects = 0
         for label, text in self.tactical_tips.items():
             for line in text.split("\\n")[-5:]:
                 if ours.match(_no_icons(line).strip()) and (label.startswith("ccn_tip:") or "Cooldown" in line):
                     checked += 1
+                    affects += _no_icons(line).strip().startswith("Affects: ")
                     self.assertLessEqual(tip_font.text_px(font, line), tip_font.BOX_PX, (label, line))
         self.assertGreater(checked, 1300)
+        self.assertEqual(affects, 109)       # 2026-12-17 final review: the Affects lines are measured too
 
     def test_tip_font_archive(self):
         arc = os.path.join(self.tmp.name, tip_font.ARCHIVE)

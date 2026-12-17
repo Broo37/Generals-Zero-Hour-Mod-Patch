@@ -340,6 +340,34 @@ aircraft" tile). Design: `docs/superpowers/specs/2026-12-16-cameo-names-low-powe
   that file. Backups: `dist\backup\*.2026-12-17-before-lowpower.gib`. The installed Chaos archives dated from
   2026-12-08, so this install also brings check 43's napalm `Range 50`. Checks 44-46 pending.
 
+## Affects line (2026-12-17)
+
+User: "continue" after the low-power push = the second idea of the round; picks **B: names, or counts** and **an
+icon** in Tactical. Design: `docs/superpowers/specs/2026-12-17-cameo-names-affects-line-design.md`; plan
+`docs/superpowers/plans/2026-12-17-cameo-names-affects-line.md`; preview `previews/cameo-names-affects-line.png`.
+
+- An upgrade's tooltip ends with one more line saying **which of your units it improves**:
+  `Affects: Oil Derrick, Supply Center` (all names A to Z when they fit 55 characters), else counts by kind:
+  `Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings`. In Tactical the line starts with a bullseye icon.
+- Only upgrades bought once for your whole side (`PLAYER_UPGRADE`); per-unit upgrades (a drone on one Humvee) get
+  no line. The units: everything a general that shows the button can have whose module has `TriggeredBy` naming
+  the upgrade (looks-only and menu-swap modules left out, and a building that only hands out the upgrade's science,
+  like the Command Center for Neutron Bomb: user "Leave them out" after the final review); if no unit has one, the
+  units whose panel shows the upgrade's icon (`UpgradeCameo`: Nationalism, Supply Lines, Bunker Busters, Cobalt
+  Bomb...). A button several generals share lists all of them. No line where nothing is found (Battle Drone Laser
+  Point Defense, Neutron Bomb).
+- How it is decided: `tools/affects.py` (`upgrade_reach`, `affects_line`), added in `tooltip_texts`; read from
+  Chaos without the Heavy Weapons Plant overlay, so the tooltips are the same with the plant on or off.
+- As built 2026-12-17 (worktree `cameo-affects-line`; 1381 tests, the one failure is `test_udr_diff`'s pair count,
+  which counts the Armor copies main's `build_play_as_armor.py` knows and this branch does not): **109** upgrade
+  tooltips gained the line (53 names, 56 counts). Compared with the installed low-power builds: every picture and
+  image INI byte for byte the same; in `Generals.str` only those 109 tooltips changed, each the old text plus the
+  Affects line; `CommandButton.ini` the same. Modern 71,603,264 bytes (sha256 `5AC366FA...`), Classic 71,603,264
+  (`E1192E07...`), Tactical 71,611,796 (`4106CD7C...`); `!!!!!!ChaosTipFont.gib` unchanged. A fresh Opus review
+  found no Critical issue; its one Important point (the Chaos length checks did not look at the new line) is fixed.
+- **The Tactical font changed** (the bullseye): `CCNTipMono.otf` 125,512 bytes (`3AF8F042...`) must be installed
+  again (close the game first), or the icon shows as `ª`.
+
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
 - `Art\Textures\CCN_Cameos_00.tga` ... `_21.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
@@ -440,6 +468,8 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 44 | Low-power badge: the China Gattling Cannon, Patriot Missile System and Particle Cannon build buttons have a **yellow** house top right with a dark house; the Fire Base, China Bunker and every power plant keep the dark badge with the white house | Note the button and its colour |
 | 45 | The Chrono Soldier's build button has a yellow soldier badge; other soldiers stay dark | Note the button |
 | 46 | Select your own Gattling Cannon: its big picture bottom right has the same yellow badge. With power short (sell a power plant), the yellow ones are the ones that stop | Tell Claude |
+| 47 | Affects line: as any USA general, hover the Strategy Center's Supply Lines upgrade: the tooltip ends `Research 30s` then `Affects: Oil Derrick, Supply Center`; nothing wraps | Note the button and the last lines |
+| 48 | Tactical on, after installing the new `CCNTipMono.otf`: China's Chain Guns tooltip (War Factory or Industrial Plant) ends with a bullseye then `Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings` | An `ª` letter: the new font is not installed (close the game, install it again) |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
