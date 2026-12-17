@@ -13,6 +13,7 @@ pointing at named cells on our sheets, only where every use agrees on one name a
 (docs/superpowers/specs/2026-11-28-cameo-names-panel-design.md). Chaos's files are still never written.
 """
 import collections
+import copy
 import functools
 import io
 import math
@@ -605,7 +606,9 @@ class Chaos:
         """Layer an add-on over the reader: its INI files ({archive path: bytes}) replace Chaos's file of the same path
         or come in as new ones, and all INI is parsed again in the same path order; its {label: text} join the
         strings. ini_files stays Chaos's (GameData reads). Sets overlay_strings (as given) and overlay_files ({lower-case
-        path: bytes}) and drops the cached built / starting objects."""
+        path: bytes}) and drops the cached built / starting objects. The INI and strings from before the first overlay
+        stay for without_overlay."""
+        self.__dict__.setdefault("_before_overlay", (self.ini, self.strings))
         self.overlay_files = {p.lower(): data for p, data in files.items()}
         texts = dict(self.ini_files)                # path -> (archive, name) to read, or our text
         texts.update({p: data.decode("latin-1") for p, data in self.overlay_files.items() if p.endswith(".ini")})
@@ -615,6 +618,19 @@ class Chaos:
         self.overlay_strings = dict(strings)
         for cache in ("_ccn_built", "_ccn_starting"):
             self.__dict__.pop(cache, None)
+
+    def without_overlay(self):
+        """The reader as it was before add_overlay (a shallow copy with Chaos's own INI and strings, no overlay, no
+        cached built / starting objects), or itself when it has none. The Affects line reads Chaos through it, so
+        Chaos's own tooltips stay as without the Heavy Weapons Plant (2026-12-17 affects line)."""
+        if "_before_overlay" not in self.__dict__:
+            return self
+        plain = copy.copy(self)
+        plain.ini, plain.strings = self._before_overlay
+        plain.overlay_files, plain.overlay_strings = {}, {}
+        for key in ("_before_overlay", "_ccn_built", "_ccn_starting"):
+            plain.__dict__.pop(key, None)
+        return plain
 
     def command_button_ini(self):
         """The CommandButton.ini the game would read: an overlay's copy, else Chaos's."""
@@ -1923,9 +1939,13 @@ def tooltip_texts(chaos, entries, marked, iconize=None):
     lines alone. Other buttons keep Chaos's label, so no tooltip ever shows the engine's MISSING text. A reader with
     adjust_tip (Contra, 2026-12-03) may change the text and the lines first: a button whose text it changed gets its
     own text even with no lines. `iconize` (the Tactical look's tip_font.iconize, 2026-12-03) then rewrites each of the
-    button's own lines, never the mod's text."""
+    button's own lines, never the mod's text. An upgrade bought for the whole side (PLAYER_UPGRADE) gets its
+    "Affects:" line after the others when it reaches any unit (tools/affects.py, 2026-12-17 affects line design)."""
+    from tools import affects          # here, not at the top: affects imports unit_lookup, which imports this module
     CB = chaos.ini["CommandButton"]
     users = button_users(chaos)
+    plain = getattr(chaos, "without_overlay", None)      # Chaos's own units only: the plant add-on may be off
+    reach = affects.upgrade_reach(plain() if plain else chaos)
     adjust = getattr(chaos, "adjust_tip", None)
     out = {}
     for e in entries:
@@ -1936,6 +1956,8 @@ def tooltip_texts(chaos, entries, marked, iconize=None):
             continue
         text = marked[label.lower()] if label is not None else None
         lines = button_lines(chaos, d, users.get(e.button.lower(), ()))
+        if d.get("Command") == "PLAYER_UPGRADE":
+            lines = lines + [line for line in [affects.affects_line(reach.get(e.button.lower(), {}))] if line]
         new, lines = adjust(d, text, lines) if adjust else (text, lines)
         if iconize:
             lines = [iconize(line) for line in lines]

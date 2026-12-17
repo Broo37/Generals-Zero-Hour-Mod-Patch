@@ -3412,10 +3412,13 @@ class CameoBuildTests(unittest.TestCase):
                              ("Command_GPSScramblerFromShortcut", "Cooldown 4:00"),
                              # 2026-12-03 weapon-button design
                              ("Command_AmericaMRLSEmpRockets", "Ground: Range 350 \xb7 Dmg 35 \xbb 53 [30 \xbb 45/s]"),
-                             ("Command_AmericaRangerSwitchToFlagBangGrenades", "Range 175"),
-                             ("Command_UpgradeAmericaBunkerBusters", "Research 40s"),
-                             ("Command_UpgradeCobaltBomb", "Research 120s")):
+                             ("Command_AmericaRangerSwitchToFlagBangGrenades", "Range 175")):
             self.assertEqual(tip(button, 1), [last], button)
+        # 2026-12-17 affects line: an upgrade's Research line is followed by the units it reaches
+        self.assertEqual(tip("Command_UpgradeAmericaBunkerBusters", 2), ["Research 40s", "Affects: 3 aircraft"])
+        self.assertEqual(tip("Command_UpgradeCobaltBomb", 2), ["Research 120s", "Affects: Newclear Missile"])
+        self.assertEqual(tip("Command_UpgradeAmericaSupplyLines", 2),
+                         ["Research 30s", "Affects: Oil Derrick, Supply Center"])
         # Chaos gave Summon the Balrog no text: its numbers alone (MaxHealth 5000, BalrogLocomotor 50, BuildTime 100;
         # sword 4500, range 45, 2 s reload + 1.3 s swing = 99 frames, so 1364/s); MordorBalrog's MaxSimultaneousOfType = 1
         # (2026-12-06 seats design)
@@ -3723,7 +3726,8 @@ class CameoBuildTests(unittest.TestCase):
         self.assertIn("\xa6 STRONG vs.", tip("Command_ConstructAmericaTankCrusader"))
         self.assertIn("\xa8 WEAK vs.", tip("Command_ConstructAmericaTankCrusader"))
         self.assertIn("\xac HP 500 \xb7 \xaf Speed 40 \xb7 \xb4 Build 10s", tip("Command_ConstructAmericaTankCrusader"))
-        self.assertTrue(tip("Command_UpgradeAmericaBunkerBusters").endswith("\xde Research 40s"))
+        self.assertTrue(tip("Command_UpgradeAmericaBunkerBusters").endswith(       # 2026-12-17 affects line
+            "\xde Research 40s\\n Affects: 3 aircraft"))
         self.assertTrue(tip("Command_ShortcutNapalmStrike").endswith("\xfe Cooldown 3:00"))
         self.assertIn("Power Required: 1", tip("Command_ConstructAmericaAirfield"))
         self.assertTrue(tip("Command_ConstructAmericaAirfield").endswith(

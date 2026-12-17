@@ -103,6 +103,22 @@ class UpgradeReachTests(unittest.TestCase):
         self.assertNotIn("up_drone", r)                           # per-unit upgrade
 
 
+class TooltipTests(unittest.TestCase):
+    """The line goes under the upgrade's Research line, or alone when there is no research time."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = _fake(REACH_INI, REACH_STRINGS)
+
+    def test_tooltips(self):
+        e = lambda b: cn.Entry(b, b, "Upgrade", "Pic", {}, "")
+        marked = {"tip:armor": "Armor.", "tip:panel": "Panel.", "tip:menu": "Menu."}
+        tips = cn.tooltip_texts(self.chaos, [e("Up_Armor"), e("Up_Panel"), e("Up_Menu")], marked)
+        self.assertEqual(tips["Up_Armor"][1], "Armor.\\nResearch 20s\\nAffects: Bike, Stub Tank, Tank, Tank Skin")
+        self.assertEqual(tips["Up_Panel"][1], "Panel.\\nAffects: Soldier")     # no research time: the line alone
+        self.assertNotIn("Up_Menu", tips)                                       # nothing to add
+
+
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
 class UpgradeReachChaosTests(unittest.TestCase):
     """The real Chaos v49 (survey 2026-12-17: 111 PLAYER upgrade buttons, 1 with nothing found)."""
