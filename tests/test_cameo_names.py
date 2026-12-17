@@ -3454,14 +3454,19 @@ class CameoBuildTests(unittest.TestCase):
     def test_no_tip_line_too_long(self):
         # the lines we add (numbers, Cooldown, Research) fit one tooltip line at the user's 2560x1600 (2026-12-02)
         ours = re.compile(r"^(HP \d|Speed \d|Power [+-]\d|Build \d|Ground:|Ground \+ Air:|Air:|Inside:|Dmg \d"
-                          r"|Cooldown \d|Research \d|Range \d)")     # ours only, not Chaos's "Build concrete wall..."
-        checked = 0
+                          r"|Cooldown \d|Research \d|Range \d"
+                          r"|Affects: )")     # ours only, not Chaos's "Build concrete wall..."
+        checked = affects = 0
         for label, text in self.tips.items():
             for line in text.split("\\n")[-5:]:
                 if ours.match(line.strip()) and (label.startswith("ccn_tip:") or "Cooldown" in line):
                     checked += 1
+                    affects += line.strip().startswith("Affects: ")
                     self.assertLessEqual(len(line.strip()), cn.TIP_LINE_MAX, (label, line))
         self.assertGreater(checked, 1300)
+        # 2026-12-17 final review: the Affects line is checked too (its counts form has no cap of its own; Junk Repair's
+        # "Affects: 39 vehicles, 8 aircraft, 1 soldier, 22 buildings" is 57 characters)
+        self.assertEqual(affects, 110)
 
     def test_plain_labels_unchanged(self):
         # every text except our CCN_TIP texts and the edited science texts is the marked text, byte for byte; an
@@ -3743,14 +3748,16 @@ class CameoBuildTests(unittest.TestCase):
         # every line we add still fits one line of Ctrl Bar Pro's tooltip box in CCN Tip Mono 7 at 2560 wide
         font = TTFont(os.path.join(self.tmp.name, tip_font.FONT_FILE))
         ours = re.compile(r"^(HP \d|Speed \d|Power [+-]\d|Build \d|Ground:|Ground \+ Air:|Air:|Inside:|Dmg \d"
-                          r"|Cooldown \d|Research \d|Range \d)")
-        checked = 0
+                          r"|Cooldown \d|Research \d|Range \d|Affects: )")
+        checked = affects = 0
         for label, text in self.tactical_tips.items():
             for line in text.split("\\n")[-5:]:
                 if ours.match(_no_icons(line).strip()) and (label.startswith("ccn_tip:") or "Cooldown" in line):
                     checked += 1
+                    affects += _no_icons(line).strip().startswith("Affects: ")
                     self.assertLessEqual(tip_font.text_px(font, line), tip_font.BOX_PX, (label, line))
         self.assertGreater(checked, 1300)
+        self.assertEqual(affects, 110)       # 2026-12-17 final review: the Affects lines are measured too
 
     def test_tip_font_archive(self):
         arc = os.path.join(self.tmp.name, tip_font.ARCHIVE)
