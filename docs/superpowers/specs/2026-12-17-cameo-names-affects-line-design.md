@@ -53,9 +53,11 @@ upgrades by rule 1, 15 by rule 2, 1 none, 54 fit as names; Contra 66 / 18 / 5, 5
 
 ## Build notes (Claude's calls)
 
-- `upgrade_reach(chaos)` → {button lower-case: {name: kind word}}, computed once per build; `affects_line(names)`
-  → the text or "". `button_lines` adds it for PLAYER upgrades (it gets the map through `tooltip_texts`).
-- The trigger scan reads each object's lines once (with its parent's, depth 5).
+- A new module `tools/affects.py` (it needs `tools/unit_lookup.py`, which imports `tools/cameo_names.py`):
+  `upgrade_reach(chaos)` → {button lower-case: {name: kind word}}, computed once per build; `affects_line(names)`
+  → the text or "". `tooltip_texts` imports it inside the function and appends the line after `button_lines`'
+  lines (which do not know the button's name), before Contra's `adjust_tip` and Tactical's `iconize`.
+- The trigger scan reads each object's lines once (its own plus its parent's, depth 5).
 - Icon: Latin-1 `\xaa` (unused in Chaos's and Contra's text, checked 2026-12-17) draws fa-bullseye (U+F140) in
   both Tactical fonts. `iconize` puts it before "Affects" at the start of a line (the word has no number after
   it, so the existing field rule does not catch it). The fonts change, so they are reinstalled per user.
