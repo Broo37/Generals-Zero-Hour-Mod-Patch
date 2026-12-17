@@ -334,6 +334,11 @@ aircraft" tile). Design: `docs/superpowers/specs/2026-12-16-cameo-names-low-powe
   new Missile Silo cell; every changed picture (91 button and redraw entries) differs only inside the top-right
   badge box. Modern 71,599,774 bytes (sha256 `01EBCECE...`), Classic 71,599,774 (`484BD01F...`), Tactical
   71,608,088 (`AD477767...`); the tooltip fonts are unchanged (no reinstall needed).
+- Installed 2026-12-17 (user: "Merge + install"): merged into main as d9faa07 (its tree is the tested one), all
+  three looks copied into their `1\` folders with one UAC (hashes checked), and Vanguard's
+  `V017_!!ChaosCameoNamesTactical.big` (Tactical is the look on in GenLauncher) replaced by the new Tactical, only
+  that file. Backups: `dist\backup\*.2026-12-17-before-lowpower.gib`. The installed Chaos archives dated from
+  2026-12-08, so this install also brings check 43's napalm `Range 50`. Checks 44-46 pending.
 
 ## What is inside `dist\!!ChaosCameoNames.gib`
 

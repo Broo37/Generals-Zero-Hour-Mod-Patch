@@ -110,6 +110,8 @@ Chaos Cameo Names' 2026-12-16 round, on Contra too (same code, Contra's own obje
   a build of main: Generals.str, CommandButton.ini and CCN_CameoNames.ini the same; every changed picture (127
   button and redraw entries) differs only inside the top-right badge box. Modern 64,623,848 bytes (`2B071367...`),
   Classic 64,623,848 (`F872CA60...`), Tactical 64,643,519 (`EDF8411B...`); `CCNTipCode.ttf` unchanged.
+  Installed 2026-12-17 with Chaos's (one UAC, hashes checked); backups `dist\backup\*.2026-12-17-before-lowpower.gib`.
+  Check 18 pending.
 
 ## Rebuild (for example after a Contra update)
 
