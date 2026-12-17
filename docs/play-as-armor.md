@@ -38,14 +38,16 @@ to swap. Play udr's own `USA10 Chaos Laser - Unlocked`.
      - **his Wraith** replaces the Laser Crusader ($1000, where Townes's was $900). You get it as your starting tanks
        on 02-08 and 11, in USA05's reinforcements, and as the intro tanks of USA01 and USA06.
      - **his Mammoth** replaces the Laser Paladin ($2000, where Townes's was $1100). You get it as USA04's two gift
-       tanks and as your starting tanks on 08, 11 and 12. The user's call: "keep mammoth". The plain Paladin would have
-       kept udr's balance closer.
+       tanks, as your starting tanks on 08, 11 and 12, in USA08's Phase 3 team, and in USA11's Pathfinder
+       reinforcement team (below). The user's call: "keep mammoth". The plain Paladin would have kept udr's balance
+       closer.
      - **his superweapon, the Missile Silo** ($5000, the `Armor_` version of the Particle Cannon), replaces Townes's
        Laser Uplink Cannon.
      - **his Phalanx** replaces the Patriot.
    - Otherwise the name becomes the stand-in below, or stays where he has nothing like it. No copy names one of the two
      twins he can't build.
-3. **5 of udr's hidden A-10 lock lines** turn to Available (rank powers, below).
+3. **Rank-power lock lines** (rank powers, below): Townes's Railgun Artillery science becomes his Mammoth Mattress
+   science, and 5 of udr's hidden A-10 lock lines turn to Available.
 4. **USA09's map.ini** changes for Townes's buildings move to his (below).
 5. **No side-bar block** in any map.ini (below): every Command Center keeps all its powers.
 
@@ -78,6 +80,12 @@ locks, never placed or created:
   ambush comes once you have a Phalanx (`test_usa11_ambush_keeps_its_patriot_route`).
 - **USA04's HillBase AI** counts your Comanches and Railgun Artillery. On the copy it counts your Missile Birds and
   Mammoth Mattresses, which he can build, so its logic still works.
+- **USA11's Pathfinder reinforcements:** udr sends a C-130 with `DZ_Airport_PathfindersReinforce_Team` while you have
+  2 or fewer Pathfinders. That team is plain Pathfinders, a Missile Defender, a Ranger, an Avenger, and a Paladin that
+  is now his Mammoth. The copy counts the plain Pathfinder, which he can't build, so he always counts as lacking
+  Pathfinders, and that team is the one he gets whenever udr's reinforcement chain reaches that check. Townes stops
+  getting it once he has 3 (`test_usa11_pathfinder_reinforcements_count_plain_pathfinders`, found by the final
+  review).
 
 **udr's ICBM triggers** behave as they do for Granger and Alexander (`test_superweapon_triggers`). Some of udr's
 scripts wake the enemy when the player builds a superweapon. He has no ICBM, so a line that looks only for the ICBM
@@ -101,12 +109,14 @@ So USA06, 07, 11 and 12 are a little easier for him than for Townes.
 
 ### Rank powers
 
-- **No science renames** (`SCIENCES` is empty). The only renamed science names are the Para Drop and UCAV Air Strike
-  stand-ins above (6 names, USA01).
+- **One science rename** (`SCIENCES`): Townes's `SCIENCE_USALaserArtillary` (Railgun Artillery) becomes his
+  `SCIENCE_Howitzer` (Mammoth Mattress), the science the Railgun's stand-in needs. It is in USA01's `Limit Player
+  Rank` only. Added after the final review; `test_railgun_science_follows_the_stand_in` pins the pairing in Chaos.
+- With the Para Drop and UCAV Air Strike stand-ins above, 7 science names are renamed, all on USA01.
 - **Leaflet Drop, Fuel Air Bomb (Daisy Cutter) and Emergency Aid** have the same names on both promotion screens and
   stay.
-- **Townes's Spectre Gunship (Solo 1-3), Pathfinder, Mega Mech (Mech Ambush) and Railgun Artillery** are not on his
-  promotion screen. Their names stay as udr wrote them. `test_no_townes_science_left_where_he_has_his_own` fails if any
+- **Townes's Spectre Gunship (Solo 1-3), Pathfinder and Mega Mech (Mech Ambush)** are not on his promotion screen,
+  and he has nothing like them. Their names stay as udr wrote them. `test_no_townes_science_left_where_he_has_his_own` fails if any
   other Townes-only science is left in the player's lines.
 - **5 lines opened** (the Tao-set rule: a player lock on a power the source general can't buy but this general can goes
   to Available). These are udr's hidden plain A-10 levels 2 and 3, which are his Freedom Strike 2 and 3:
@@ -176,7 +186,7 @@ powers share a type with powers on buildings he could capture:
   - faction 11;
   - objects, team units and script parameters 848;
   - unlocks 5;
-  - science renames 0.
+  - science renames 1.
 - **After a Chaos update, rebuild.**
 
 ## In-game checklist
@@ -210,3 +220,10 @@ powers share a type with powers on buildings he could capture:
 - **USA05's udr diff:** the faction, 10 Missile Birds among 56 objects, 10 teams and 26 scripts. Its one change that
   is not a name is the planned unlock: `SCIENCE_A10ThunderboltMissileStrike3` Hidden -> Available.
 - **Tests:** `tools/` is unchanged, so the 70 older copies are untouched. The full suite ran 1410 tests OK.
+- **Final review** (one fresh Opus reviewer): ready to merge, nothing Critical or Important. Two of its Minors were
+  re-graded Important and fixed:
+  - Townes's Railgun Artillery science was left in USA01's player locks, although its stand-in needs his
+    `SCIENCE_Howitzer`. Added to `SCIENCES` (science renames 0 -> 1) and rebuilt. Only `USA01 Chaos Armor.map`
+    changed; copied to Vanguard again (34 files equal).
+  - USA11's Pathfinder reinforcements were missing from this doc. Added to the side effects, and the Mammoth list
+    now names USA08's Phase 3 team and USA11's reinforcement team.

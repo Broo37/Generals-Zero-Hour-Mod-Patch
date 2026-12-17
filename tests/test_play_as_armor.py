@@ -12,7 +12,7 @@ from build_play_as_armor import (ACCEPTED_CLASHES, ARMOR, ARMOR_FACTION, CC_TAGS
                                  SCIENCES, STAND_INS, TOWNES_MAPS)
 from tests.paths import HAVE_CHAOS_INI
 from tests.test_play_as_tao import calls, factions, script_shape
-from tools import mapcopy, mapfile, mapswap, play_as, unit_lookup
+from tools import cameo_names, mapcopy, mapfile, mapswap, play_as, unit_lookup
 
 USA = tuple(f"USA{n:02d} Chaos Laser - Unlocked" for n in range(1, 13) if n != 10)
 TOWNES = "FactionAmericaLaserGeneral"
@@ -88,7 +88,7 @@ class TableTest(unittest.TestCase):
                                      "Lazr_AmericaPDLTower", "Lazr_AmericaPDLTowerReal", "Lazr_CelebrusTurret",
                                      "Lazr_AmericaVehicleDualM198", "Lazr_AmericaJetStealthFighter"})
         self.assertIs(ARMOR.leftovers, LEFTOVERS)
-        self.assertEqual(SCIENCES, {})
+        self.assertEqual(SCIENCES, {"SCIENCE_USALaserArtillary": "SCIENCE_Howitzer"})
         self.assertIs(ARMOR.sciences, SCIENCES)
 
     def test_side_bar_table(self):
@@ -133,6 +133,16 @@ class NamesTest(unittest.TestCase):
         play_as.check_names(chaos(), ARMOR)
         play_as.check_chaos(chaos(), ARMOR)
 
+    def test_railgun_science_follows_the_stand_in(self):
+        # the Railgun Artillery needs Townes's SCIENCE_USALaserArtillary; its stand-in, the Mammoth Mattress, needs his
+        # SCIENCE_Howitzer, so a lock on the one becomes a lock on the other (the final review)
+        objects = chaos().ini["Object"]
+        science = lambda obj: (cameo_names._first(objects, obj, "Science") or "").strip()
+        self.assertEqual(science("Lazr_AmericaVehicleTomahawk"), "SCIENCE_USALaserArtillary")
+        self.assertEqual(science(STAND_INS["Lazr_AmericaVehicleTomahawk"]), "SCIENCE_Howitzer")
+        self.assertEqual(SCIENCES[science("Lazr_AmericaVehicleTomahawk")],
+                         science(STAND_INS["Lazr_AmericaVehicleTomahawk"]))
+
     def test_no_own_clash(self):   # Review Focus 1
         both = ["AmericaCommandCenter", "Armor_AmericaCommandCenter"]
         self.assertEqual(lend_lease.side_bar_clashes(chaos(), both, removed={"AmericaCommandCenter": set(CC_TAGS)},
@@ -141,7 +151,7 @@ class NamesTest(unittest.TestCase):
 
 # per map, how many strings the swap changes, by kind (the 2026-12-17 dry run)
 EXPECTED_CHANGES = {
-    USA[0]: {"faction": 1, "object": 72, "param": 32, "unlock": 2},
+    USA[0]: {"faction": 1, "object": 72, "param": 32, "science": 1, "unlock": 2},
     USA[1]: {"faction": 1, "object": 44},
     USA[2]: {"faction": 1, "object": 38, "param": 3},
     USA[3]: {"faction": 1, "object": 43, "team_unit": 45, "param": 34, "unlock": 2},
@@ -201,7 +211,7 @@ class SwapTest(unittest.TestCase):
             total.update(c)
         self.assertEqual(total["faction"], 11)
         self.assertEqual(total["object"] + total["team_unit"] + total["param"], 848)
-        self.assertEqual((total["science"], total["unlock"]), (0, 5))
+        self.assertEqual((total["science"], total["unlock"]), (1, 5))
         self.assertEqual(counts, EXPECTED_CHANGES)
 
     def test_sides_that_become_yours(self):
@@ -262,13 +272,13 @@ class SwapTest(unittest.TestCase):
             with self.subTest(map=src):
                 for b, a in self.science_lines(src):
                     old, new = [v.strip() for v in b[2][1:3]], [v.strip() for v in a[2][1:3]]
-                    want = play_as.new_name(self.ch, ARMOR, old[0]) if is_townes(old[0]) else old[0]
+                    want = play_as.new_name(self.ch, ARMOR, old[0]) if is_townes(old[0]) else SCIENCES.get(old[0], old[0])
                     self.assertEqual(new[0], want)
                     if new[1] != old[1]:
                         self.assertEqual(new[1], play_as.UNLOCKED)
                         opened[src[:5]] += 1
                     renamed[want != old[0]] += 1
-        self.assertEqual(renamed[True], 6)   # 3 Crusader Paradrop + 3 A-10 stand-ins (USA01)
+        self.assertEqual(renamed[True], 7)   # 3 Crusader Paradrop + 3 A-10 stand-ins + the Railgun science (USA01)
         self.assertEqual(opened, {"USA01": 2, "USA04": 2, "USA05": 1})
 
     def test_unlocks_are_the_plain_a10_in_switched_off_scripts(self):
@@ -286,7 +296,8 @@ class SwapTest(unittest.TestCase):
 
     def test_no_townes_science_left_where_he_has_his_own(self):
         # a power on Townes's promotion screen that isn't on his stays in the player's lines only when he has nothing
-        # like it (the Super Weapon set's final review found Leaflet Drop under another name)
+        # like it (the Super Weapon set's final review found Leaflet Drop under another name; this set's found the
+        # Railgun Artillery science, whose stand-in needs his SCIENCE_Howitzer)
         townes = {s.lower() for s in play_as.renamable_sciences(self.ch, TOWNES)}
         his = {s.lower() for s in play_as.renamable_sciences(self.ch, ARMOR_FACTION)}
         left = set()
@@ -297,8 +308,7 @@ class SwapTest(unittest.TestCase):
                     if name.lower() in townes and name.lower() not in his:
                         left.add(name)
         self.assertEqual(left, {"SCIENCE_AmericaMechAmbush", "SCIENCE_Pathfinder", "SCIENCE_SpectreGunshipSolo",
-                                "SCIENCE_SpectreGunshipSolo2", "SCIENCE_SpectreGunshipSolo3",
-                                "SCIENCE_USALaserArtillary"})
+                                "SCIENCE_SpectreGunshipSolo2", "SCIENCE_SpectreGunshipSolo3"})
 
     def test_grants_are_renamed_too(self):
         for src in USA:
@@ -306,7 +316,7 @@ class SwapTest(unittest.TestCase):
                 for b, a in self.science_lines(src, action):
                     with self.subTest(map=src, line=b):
                         old = b[2][1].strip()
-                        want = play_as.new_name(self.ch, ARMOR, old) if is_townes(old) else old
+                        want = play_as.new_name(self.ch, ARMOR, old) if is_townes(old) else SCIENCES.get(old, old)
                         self.assertEqual(a[2][1].strip(), want)
 
     def test_superweapon_triggers(self):
@@ -340,6 +350,21 @@ class SwapTest(unittest.TestCase):
                     self.assertLessEqual({"Armor_AmericaWarFactory", "Armor_AmericaBarracks"}, cl)
                 self.assertEqual(sorted(("AmericaFireBase" in cl, "Armor_AmericaPatriotBattery" in cl)
                                         for cl in clauses), [(False, True), (True, False)])
+
+    def test_usa11_pathfinder_reinforcements_count_plain_pathfinders(self):
+        # udr's USA11 sends the Pathfinder team by C-130 while the player has 2 or fewer Pathfinders: the copy counts the
+        # plain Pathfinder, which he can't build, so he always counts as lacking them (the final review; doc note)
+        _before, after, _changes = self.maps[USA[9]]
+        conds = {s.name: [(c.name, [(p.str_value or "").strip() or p.int_value for p in c.params])
+                          for cl in s.conditions for c in cl] for s in mapfile.iter_scripts(after)
+                 if s.name in ("PLAYER_Monitor_Pathfinders_Lacking", "PLAYER_Monitor_Pathfinders_Sufficient")}
+        self.assertEqual(sorted(conds), ["PLAYER_Monitor_Pathfinders_Lacking", "PLAYER_Monitor_Pathfinders_Sufficient"])
+        for name, cs in conds.items():
+            with self.subTest(script=name):
+                self.assertEqual([(c, p[-1]) for c, p in cs],
+                                 [("PLAYER_HAS_OBJECT_COMPARISON", "AmericaInfantryPathfinder")])
+        build = {k.lower() for k in unit_lookup.buildable(self.ch, types.SimpleNamespace(template=ARMOR_FACTION))}
+        self.assertNotIn("americainfantrypathfinder", build)
 
     def test_no_added_lines(self):
         for src, _before, after, _changes in self.each():

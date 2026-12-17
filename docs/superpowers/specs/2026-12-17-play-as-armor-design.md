@@ -66,6 +66,8 @@ maps stay as they are.
   - These stay in the player's lines: `SCIENCE_AmericaMechAmbush`, `SCIENCE_Pathfinder`, `SCIENCE_SpectreGunshipSolo`,
     `...Solo2`, `...Solo3`, `SCIENCE_USALaserArtillary`.
   - Leaflet Drop, Daisy Cutter and Emergency Repair have the same names on both promotion screens.
+  - Corrected after the final review: `SCIENCE_USALaserArtillary` -> `SCIENCE_Howitzer`. The Railgun Artillery's
+    stand-in, the Mammoth Mattress, needs that science; USA01's switched-off locks name it.
 - **Unlocks:** 5, from the Tao-set rule: a player lock on a power the source can't buy but the general can goes to
   Available.
   - The lines are udr's hidden plain A-10 levels 2/3: USA01 `Limit Player Rank` 2, USA04 `TechTree_Setup` 2, USA05

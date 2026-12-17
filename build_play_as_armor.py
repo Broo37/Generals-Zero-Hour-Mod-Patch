@@ -8,6 +8,8 @@ mission, so there is nothing to swap) gets:
 - every Townes thing on the map turned into his, whoever owns it: placed objects, team unit lists and script
   parameters. Lazr_X becomes Armor_X (the Laser Paladin his Mammoth, the Laser Crusader his Wraith), or a stand-in
   where he has no twin he can build;
+- Townes's Railgun Artillery science in the player's lock lines switched to his Mammoth Mattress science (udr switched
+  those lock scripts off; the names follow anyway);
 - udr's hidden plain A-10 levels in the player's lock lines set to Available (on his promotion screen, not Townes's:
   the Tao-set rule). Every one sits in a script udr switched off;
 - (build part) udr's map.ini blocks for Townes's buildings moved to his (USA09: the Command Center's 20 s build time,
@@ -55,9 +57,10 @@ STAND_INS = {
 LEFTOVERS = {"Lazr_AmericaParticleBombLauncher", "Lazr_AmericaTankBigLaserTank", "Lazr_AmericaVehicleIxDrone",
              "Lazr_AmericaVehicleBattleDrone", "Lazr_AmericaPDLTower", "Lazr_AmericaPDLTowerReal", "Lazr_CelebrusTurret",
              "Lazr_AmericaVehicleDualM198", "Lazr_AmericaJetStealthFighter"}
-# no science renames: he has no Spectre Gunship, Pathfinder, Mech Ambush or Laser Artillery, and Leaflet Drop, Daisy
-# Cutter and Emergency Repair have the same names on both promotion screens
-SCIENCES = {}
+# Townes's Railgun Artillery science becomes his Mammoth Mattress science: the stand-in above needs it (only in
+# USA01's switched-off locks; added after the final review). He has no Spectre Gunship, Pathfinder or Mech Ambush, and
+# Leaflet Drop, Daisy Cutter and Emergency Repair have the same names on both promotion screens
+SCIENCES = {"SCIENCE_USALaserArtillary": "SCIENCE_Howitzer"}
 # the plain USA Command Center's power that shares a type with his side bar: pinned by check_chaos, never removed
 # (no_fix on every map)
 CC_TAGS = {"ModuleTag_Hornet01": "SuperweaponCarrierAirstrike"}
