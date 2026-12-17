@@ -29,12 +29,14 @@ class NameTest(unittest.TestCase):
         import build_play_as_armor
         import build_play_as_demolition
         import build_play_as_infantry
+        import build_play_as_salvage
         import build_play_as_super_weapon
         import build_play_as_tao
         import build_play_as_toxin
         for gen in (build_play_as_tao.TAO_GENERAL, build_play_as_infantry.INFANTRY,
                     build_play_as_demolition.DEMOLITION, build_play_as_toxin.TOXIN, build_play_as_air_force.AIR_FORCE,
-                    build_play_as_super_weapon.SUPER_WEAPON, build_play_as_armor.ARMOR):
+                    build_play_as_super_weapon.SUPER_WEAPON, build_play_as_armor.ARMOR,
+                    build_play_as_salvage.SALVAGE):
             for _src, out in gen.copies:
                 self.assertTrue(udr.is_ours(out), out)
 

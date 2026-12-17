@@ -5,12 +5,14 @@ KASSAD_SOURCE (udr's GLA Chaos Stealth Ver2 missions, Kassad the Stealth General
 Laser missions, Townes the Laser General). The general the player becomes is a `General` table:
 build_play_as_tao.py (Tao, the Nuke General), build_play_as_infantry.py (the Infantry General), both on Kwai's maps,
 build_play_as_demolition.py (Juhziz, the Demolition General) and build_play_as_toxin.py (Dr. Thrax, the Toxin General)
-on Kassad's, build_play_as_air_force.py (Granger, the Air Force General) on Townes's. Each copy is named
+on Kassad's, build_play_as_air_force.py (Granger, the Air Force General) on Townes's, build_play_as_salvage.py (the
+Salvage General) on Kassad's, and the others in docs/play-as-*.md. Each copy is named
 like udr's maps, after the general you play ("China01 Chaos Tank" -> "China01 Chaos Nuke", "GLA01 Chaos Stealth
 Ver2" -> "GLA01 Chaos Demolition"; the user's 2026-12-15 call), and in the user's Maps folder it gets:
 - every side with the source general's faction switched to the general's (his rank tree, side bar and general powers),
   apart from the map's kept sides (General.kept_sides: GLA09's enemy is Kassad himself); a side udr left with his
-  faction and nothing on it stays as it is (General.idle_sides: USA12);
+  faction and nothing on it stays as it is (General.idle_sides: USA12), and so does a side udr already gave the
+  general's faction (General.his_sides: GLA02's helper sides on the Salvage copies);
 - every source thing on the map turned into his, whoever owns it (apart from what kept sides own): placed objects,
   team unit lists and script parameters. Tank_X / Slth_X / Lazr_X becomes <prefix>X, or a stand-in where he has no
   twin;
@@ -178,6 +180,10 @@ class General:
     # {source map: {sides}}: sides that already have his faction on udr's map and nothing on them (USA12's unused Air
     # Force side); the "already swapped" check skips them once check_idle finds them still idle
     idle_sides: dict = dataclasses.field(default_factory=dict)
+    # {source map: {sides}}: sides udr's map already gives his faction, in use (GLA02's FTWSTH holds the intro base
+    # handed to the player, FauxPlayer the Quad reinforcements: both Salvage sides); the "already swapped" check skips
+    # them once check_his finds each on the map with his faction
+    his_sides: dict = dataclasses.field(default_factory=dict)
 
     def copy_name(self, src):
         """The copy's folder (and file) name: udr's map name with the source general's word swapped for his."""
@@ -282,15 +288,30 @@ def check_idle(gen, buf, idle):
                                  f"named in {named}")
 
 
-def player_side(gen, buf, kept=frozenset(), idle=frozenset()):
+def check_his(gen, buf, his):
+    """Raise PlayAsMismatch unless each of the sides udr already gave the general's faction (General.his_sides) is on
+    the map with that faction."""
+    factions = {r.owner: r.value.strip() for r in mapswap.string_refs(buf) if r.kind == "faction"}
+    for side in sorted(his):
+        if side not in factions:
+            raise PlayAsMismatch(f"his side {side} is not on the map")
+        if factions[side].lower() != gen.faction.lower():
+            raise PlayAsMismatch(f"his side {side} is not a {gen.faction} side ({factions[side]!r})")
+
+
+def player_side(gen, buf, kept=frozenset(), idle=frozenset(), his=frozenset()):
     """The player's side: the first side in file order whose faction is the source general's and that is not kept
     (General.kept_sides). It must be the map's human side, the engine's rule (scout_mission.player_side). A side
     that already has the general's faction stops the build (already swapped) unless it is one of the map's idle
-    sides (General.idle_sides) and check_idle finds it still idle."""
+    sides (General.idle_sides) and check_idle finds it still idle, or one of the sides udr already gave his faction
+    (General.his_sides) and check_his finds it so."""
     refs = [r for r in mapswap.string_refs(buf) if r.kind == "faction"]
     if idle:
         check_idle(gen, buf, idle)
-    if any(r.value.strip().lower() == gen.faction.lower() and r.owner not in idle for r in refs):
+    if his:
+        check_his(gen, buf, his)
+    if any(r.value.strip().lower() == gen.faction.lower() and r.owner not in idle and r.owner not in his
+           for r in refs):
         raise PlayAsMismatch(f"the map already has a {gen.faction} side: already swapped")
     sides = scout_mission.sides_and_teams(mapfile.MapFile(buf))[0]
     missing = sorted(set(kept) - {s.name for s in sides})
@@ -389,14 +410,14 @@ def map_gifts(text, gifts=GIFTS):
     return [g for g in gifts if g.lower() in given]
 
 
-def swap_edits(chaos, gen, buf, gifts=(), kept=frozenset(), idle=frozenset()):
+def swap_edits(chaos, gen, buf, gifts=(), kept=frozenset(), idle=frozenset(), his=frozenset()):
     """({string offset: new value}, [(kind, old, new)]) for every source string in the map. A science name in the
     player's science lines is listed with kind "science", a lock set to Available with kind "unlock", and a name of
     one of `gifts` (map_gifts of the map.ini) with kind "gift". Every side with the source's faction gets the
     general's, apart from the kept sides; with kept sides, a faction or source name they own stays, and so does a
-    source name in a GLOBAL_ACTIONS line (add_twins adds the general's line after it). idle: the map's
-    General.idle_sides (player_side)."""
-    player = player_side(gen, buf, kept, idle)
+    source name in a GLOBAL_ACTIONS line (add_twins adds the general's line after it). idle and his: the map's
+    General.idle_sides and General.his_sides (player_side)."""
+    player = player_side(gen, buf, kept, idle, his)
     owners = string_owners(buf) if kept else {}
     faction = gen.source.faction.lower()
     unlocks = _unlocks(chaos, gen, buf, player, gifts)
@@ -427,10 +448,10 @@ def swap_edits(chaos, gen, buf, gifts=(), kept=frozenset(), idle=frozenset()):
     return edits, changes
 
 
-def play_as(chaos, gen, buf, gifts=(), kept=frozenset(), idle=frozenset()):
+def play_as(chaos, gen, buf, gifts=(), kept=frozenset(), idle=frozenset(), his=frozenset()):
     """(the map with the source general swapped for the general, [(kind, old, new)]); gifts: map_gifts of the map's
-    map.ini; kept: the map's General.kept_sides; idle: its General.idle_sides."""
-    edits, changes = swap_edits(chaos, gen, buf, gifts, kept, idle)
+    map.ini; kept: the map's General.kept_sides; idle: its General.idle_sides; his: its General.his_sides."""
+    edits, changes = swap_edits(chaos, gen, buf, gifts, kept, idle, his)
     out = mapswap.replace_strings(buf, edits)
     mapswap.check_chunks(out)
     return out, changes
@@ -732,6 +753,9 @@ def check_chaos(chaos, gen):
     for src_name in gen.idle_sides:
         if src_name not in gen.source.maps:
             raise PlayAsMismatch(f"idle_sides names {src_name!r}: not one of {gen.source.label}'s maps")
+    for src_name in gen.his_sides:
+        if src_name not in gen.source.maps:
+            raise PlayAsMismatch(f"his_sides names {src_name!r}: not one of {gen.source.label}'s maps")
     for src_name, tags in gen.map_cc_tags.items():
         if src_name not in gen.source.maps or src_name in gen.no_fix:
             raise PlayAsMismatch(f"map_cc_tags names {src_name!r}: not one of {gen.source.label}'s maps, or no_fix")
@@ -803,13 +827,14 @@ def may_own(chaos, buf, ini, side):
     return out
 
 
-def new_clashes(chaos, gen, before, before_ini, after, after_ini, kept=frozenset(), idle=frozenset()):
+def new_clashes(chaos, gen, before, before_ini, after, after_ini, kept=frozenset(), idle=frozenset(),
+                his=frozenset()):
     """[(the general's side-bar power, object, the other power it would fire)] for each side-bar clash the copy gives
     the player that udr's map did not give the source general (the same object with a power of the same type), over
     everything the
     player can come to own (may_own) and its own Command Center, apart from General.own_clashes (Chaos's own, in every
-    game of his). kept: the map's General.kept_sides; idle: its General.idle_sides."""
-    player = player_side(gen, before, kept, idle)
+    game of his). kept: the map's General.kept_sides; idle: its General.idle_sides; his: its General.his_sides."""
+    player = player_side(gen, before, kept, idle, his)
 
     def clashes(buf, ini, cc, side_bar):
         removed = {}
@@ -838,7 +863,8 @@ def build(gen, maps, src_name, out_name, chaos):
     gifts = map_gifts(src_ini, source.gifts)
     kept = gen.kept_sides.get(src_name, frozenset())
     idle = gen.idle_sides.get(src_name, frozenset())
-    new, changes = play_as(chaos, gen, buf, gifts, kept, idle)
+    his = gen.his_sides.get(src_name, frozenset())
+    new, changes = play_as(chaos, gen, buf, gifts, kept, idle, his)
     new, added = add_twins(chaos, gen, new, kept)
     twins = sum(1 for kind, _old, _new in added if kind == "twin")
     if twins != gen.twin_lines.get(src_name, 0):
@@ -850,7 +876,7 @@ def build(gen, maps, src_name, out_name, chaos):
     tags = gen.tags_for(src_name)
     moved_ini, moved = rename_ini_objects(chaos, gen, src_ini)
     ini = fix_map_ini(gen, moved_ini, add_block, tags)
-    clashes = new_clashes(chaos, gen, buf, src_ini, new, ini, kept, idle)
+    clashes = new_clashes(chaos, gen, buf, src_ini, new, ini, kept, idle, his)
     accepted = gen.accepted_clashes.get(src_name, [])
     extra = [c for c in clashes if c not in accepted]
     if extra:
@@ -871,6 +897,8 @@ def build(gen, maps, src_name, out_name, chaos):
         lines.append(f"kept {source.label}'s: {', '.join(sorted(kept))}")
     if idle:
         lines.append(f"idle {gen.label} sides udr never uses, left as they are: {', '.join(sorted(idle))}")
+    if his:
+        lines.append(f"{gen.label} sides udr made, kept as they are: {', '.join(sorted(his))}")
     if src_name in source.truck_maps:
         lines.append(f"intro: spare nuke truck ({len(gen.truck_scripts)} scripts)")
     if moved:
