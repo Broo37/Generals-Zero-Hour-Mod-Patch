@@ -65,3 +65,13 @@ upgrades by rule 1, 15 by rule 2, 1 none, 54 fit as names; Contra 66 / 18 / 5, 5
 - Tests: rule fixtures (trigger, cosmetic and menu modules skipped, parent, variations, panel fallback only when
   no trigger anywhere, none), the line text (fits, counts, singular, aircraft), real Chaos anchors (Supply Lines
   = "Oil Derrick, Supply Center"; Composite Armor = "7 vehicles"; Chain Guns counts) and a Contra anchor.
+
+## As built (2026-12-17, branch worktree-cameo-affects-line)
+
+- Names lines stop at **55** characters (`affects.LINE_MAX` = `TIP_LINE_MAX` - 3), not 58: with the bullseye and the
+  tooltip's 1-space indent, Contra's Upgrade ECM Power names line (58 characters) measured 678 px against the
+  box's 672 in Contra's Tactical font. One rule for all looks. Result: Chaos 110 lines (53 names, 57 counts),
+  Contra 84 (51 names, 33 counts).
+- The reach is read from Chaos **without** the Heavy Weapons Plant overlay (`Chaos.without_overlay()`), so Chaos's
+  own tooltips stay the same whether the plant add-on is on or off (rule of 2026-12-08). Cost: with the plant on,
+  Subliminal Messaging and Tank AutoLoader do not count the plant / V4 Launcher.

@@ -113,6 +113,23 @@ Chaos Cameo Names' 2026-12-16 round, on Contra too (same code, Contra's own obje
   Installed 2026-12-17 with Chaos's (one UAC, hashes checked); backups `dist\backup\*.2026-12-17-before-lowpower.gib`.
   Check 18 pending.
 
+## Affects line (2026-12-17)
+
+Chaos Cameo Names' 2026-12-17 round, on Contra too (same code, Contra's own objects decide). Design:
+`docs/superpowers/specs/2026-12-17-cameo-names-affects-line-design.md`; details in
+[cameo-names-install.md](cameo-names-install.md#affects-line-2026-12-17).
+
+- An upgrade's tooltip ends with `Affects:` and the units it improves: names A to Z when they fit 55 characters
+  (`Affects: Chinook, Supply Drop Zone, Vorta`), else counts by kind (`Affects: 3 vehicles, 2 soldiers`); a
+  bullseye icon before it in Tactical. No line on Inflammable Acids and the four "Select ... Path / Robots"
+  choices (they only switch menus).
+- As built 2026-12-17: **84** upgrade tooltips gained the line (51 names, 33 counts). Compared with the installed
+  low-power builds: pictures and image INI the same, `CommandButton.ini` the same, in `Generals.str` only those 84
+  tooltips, each the old text plus the line. Modern 64,626,744 bytes (`4398B7D8...`), Classic 64,626,744
+  (`6D1C2193...`), Tactical 64,646,583 (`EF8CF995...`).
+- **The Tactical font changed**: `CCNTipCode.ttf` 19,388 bytes (`75CBD77D...`) must be installed again (close the
+  game first), or the icon shows as `ª`.
+
 ## Rebuild (for example after a Contra update)
 
 ```powershell
@@ -187,6 +204,7 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 | 16 | Tooltip top lines: the Air Force General's Chinook ends with `· Seats 8`, its APC `· Seats 4`, Colonel Burton `· Max 1`, a Tunnel Network `· Seats 16 shared`; nothing wraps | Note the button and the line |
 | 17 | Tactical on, after installing the new `CCNTipCode.ttf`: people / fort / lock icons before `Seats` / `Garrison` / `Max`; no `¢ ¥ §` letters | Letters: the new font is not installed (close the game, install it again) |
 | 18 | Low-power badge: a China general's Propaganda Center and Gatling Cannon build buttons have a **yellow** house top right; the Super Weapon General's Fire Base keeps the dark one | Note the button and its colour |
+| 19 | Affects line: the Tank General's Nationalism tooltip ends with `Affects: 3 vehicles, 2 soldiers` (a bullseye before it in Tactical, after installing the new `CCNTipCode.ttf`); nothing wraps | Note the button and the last lines |
 
 ## Results
 
