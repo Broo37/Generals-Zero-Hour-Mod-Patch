@@ -2140,7 +2140,7 @@ def build_files(chaos, style="modern"):
     if chaos.overlay_strings:          # an overlay's own labels (add_overlay), before Tactical's icon step checks the text
         marked = append_tips(marked, chaos.overlay_strings)
     iconize = None
-    if style == "tactical":   # its own tooltip font draws icons on 11 Latin-1 characters (2026-12-03 tip font design)
+    if style == "tactical":   # its own tooltip font draws icons on Latin-1 characters (tip_font.ICONS, 2026-12-03)
         tip_font.check_unused(marked)
         marked, iconize = tip_font.mark_icons(marked), tip_font.iconize
     texts = str_entries(marked)

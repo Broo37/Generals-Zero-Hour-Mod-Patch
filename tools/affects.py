@@ -1,7 +1,8 @@
-"""Cameo Names: the "Affects:" line on upgrade tooltips (docs/superpowers/specs/2026-12-17-cameo-names-affects-line-design.md).
+"""Cameo Names: the "Affects:" line on upgrade tooltips
+(docs/superpowers/specs/2026-12-17-cameo-names-affects-line-design.md).
 
 An upgrade bought once for the whole side (button PLAYER_UPGRADE, Upgrade Type PLAYER) names the units it changes:
-their names A to Z when the whole line fits one tooltip line (cn.TIP_LINE_MAX), else counts by kind (the user's
+their names A to Z when the whole line fits (LINE_MAX, 55 characters), else counts by kind (the user's
 pick B, 2026-12-17): "Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings".
 """
 import collections
@@ -11,6 +12,9 @@ from tools import cameo_names as cn
 from tools import unit_lookup as ul
 
 PREFIX = "Affects: "
+# a names line's most characters: one tooltip line (cn.TIP_LINE_MAX) less Tactical's icon + space and the 1-space
+# indent the tooltip gives our lines, so it fits the box in Contra's wider Tactical font too (build review 2026-12-17)
+LINE_MAX = cn.TIP_LINE_MAX - 3
 # modules whose TriggeredBy does not change what a unit does: looks only, or a menu swap (the Barracks losing its
 # Capture Building button once bought)
 SKIPPED_MODULES = frozenset({"subobjectsupgrade", "modelconditionupgrade", "commandsetupgrade"})
@@ -25,12 +29,12 @@ KIND_ORDER = (("vehicle", "vehicles"), ("aircraft", "aircraft"), ("soldier", "so
 
 def affects_line(names):
     """The line for {shown name: kind word} ("vehicle", "aircraft", "soldier", "building", "other"), or "" for none:
-    every name A to Z when the line is at most cn.TIP_LINE_MAX characters, else the count of each kind in
-    KIND_ORDER, singular for 1."""
+    every name A to Z when the line is at most LINE_MAX characters, else the count of each kind in KIND_ORDER,
+    singular for 1."""
     if not names:
         return ""
     line = PREFIX + ", ".join(sorted(names))
-    if len(line) <= cn.TIP_LINE_MAX:
+    if len(line) <= LINE_MAX:
         return line
     count = collections.Counter(names.values())
     return PREFIX + ", ".join(f"{count[one]} {one if count[one] == 1 else many}"

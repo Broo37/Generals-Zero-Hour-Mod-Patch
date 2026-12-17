@@ -72,8 +72,11 @@ class AffectsLineTests(unittest.TestCase):
                          "Affects: Oil Derrick, Supply Center")
 
     def test_boundary(self):                      # "Affects: " is 9 characters
-        self.assertEqual(affects.affects_line({"x" * 49: "vehicle"}), "Affects: " + "x" * 49)     # 58: names
-        self.assertEqual(affects.affects_line({"x" * 50: "vehicle"}), "Affects: 1 vehicle")       # 59: count
+        # 55 = cn.TIP_LINE_MAX less 3: Tactical's icon + space and the tooltip's 1-space indent must still fit the
+        # box in Contra's wider font (test_contra test_build_tactical measured a 58-character line at 678 px > 672)
+        self.assertEqual(affects.LINE_MAX, cn.TIP_LINE_MAX - 3)
+        self.assertEqual(affects.affects_line({"x" * 46: "vehicle"}), "Affects: " + "x" * 46)     # 55: names
+        self.assertEqual(affects.affects_line({"x" * 47: "vehicle"}), "Affects: 1 vehicle")       # 56: count
 
     def test_counts(self):
         names = {"Alpha Tank Destroyer": "vehicle", "Bravo Heavy Tank": "vehicle", "Charlie Gunship": "aircraft",

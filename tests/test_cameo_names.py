@@ -3727,7 +3727,7 @@ class CameoBuildTests(unittest.TestCase):
         self.assertIn("\xa8 WEAK vs.", tip("Command_ConstructAmericaTankCrusader"))
         self.assertIn("\xac HP 500 \xb7 \xaf Speed 40 \xb7 \xb4 Build 10s", tip("Command_ConstructAmericaTankCrusader"))
         self.assertTrue(tip("Command_UpgradeAmericaBunkerBusters").endswith(       # 2026-12-17 affects line
-            "\xde Research 40s\\n Affects: 3 aircraft"))
+            "\xde Research 40s\\n \xaa Affects: 3 aircraft"))
         self.assertTrue(tip("Command_ShortcutNapalmStrike").endswith("\xfe Cooldown 3:00"))
         self.assertIn("Power Required: 1", tip("Command_ConstructAmericaAirfield"))
         self.assertTrue(tip("Command_ConstructAmericaAirfield").endswith(
