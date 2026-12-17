@@ -130,6 +130,8 @@ Chaos Cameo Names' 2026-12-17 round, on Contra too (same code, Contra's own obje
   upgrade's science is left out (Recycling: `Affects: Karkadann`; Anthrax Beta: `Temple, Toxin Tractor`).
 - **The Tactical font changed**: `CCNTipCode.ttf` 19,388 bytes (`B77AE378...`) must be installed again (close the
   game first), or the icon shows as `ª`.
+- Installed 2026-12-17 with Chaos's (one UAC, hashes checked) and `CCNTipCode.ttf` reinstalled for the user;
+  backups `dist\backup\*.2026-12-17-before-affects.*`. Check 19 pending.
 
 ## Rebuild (for example after a Contra update)
 

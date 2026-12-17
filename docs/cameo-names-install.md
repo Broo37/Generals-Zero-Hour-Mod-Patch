@@ -367,6 +367,12 @@ icon** in Tactical. Design: `docs/superpowers/specs/2026-12-17-cameo-names-affec
   found no Critical issue; its one Important point (the Chaos length checks did not look at the new line) is fixed.
 - **The Tactical font changed** (the bullseye): `CCNTipMono.otf` 125,512 bytes (`3AF8F042...`) must be installed
   again (close the game first), or the icon shows as `ª`.
+- Installed 2026-12-17 (user: "Install + push"): merged into main as 3d53cd2; the three looks copied into their
+  `1\` folders with one UAC (hashes checked), Vanguard's `V017_!!ChaosCameoNamesTactical.big` replaced by the new
+  Tactical (only that file), and `CCNTipMono.otf` reinstalled for the user (old copy unloaded first; the installed
+  file draws fa-bullseye at `ª`). Backups: `dist\backup\*.2026-12-17-before-affects.*`. Suite on the merged main:
+  1422 tests, 1 failure, `test_udr_diff`'s pair count (68): another chat's 12 new "GLA0N Chaos Salvage" copies,
+  which its `play-as-salvage` branch adds to the udr filter. Checks 47-48 pending.
 
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
