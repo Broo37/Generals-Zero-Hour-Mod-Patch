@@ -81,11 +81,12 @@ def main():
     args.out = args.out or OUTS[args.style]
     entries, skipped, redraws, left, corrections = build(args.contra, args.hd or None, args.game, args.out, args.style)
     pictures = {cell_key(e) for e in entries}
-    kinds = collections.Counter(k or "no icon" for _p, _n, k, _h, _s in pictures)
+    kinds = collections.Counter(k or "no icon" for _p, _n, k, _h, _s, _w in pictures)
     sheets = sum(1 for e in bigfile.read_entries(args.out) if e[0].startswith("Art\\"))
     print(f"  {len(entries)} buttons -> {len(pictures)} named pictures on {sheets} sheets; "
           f"{sum(1 for k in pictures if k[3])} with a can-hit badge, "
-          f"{sum(1 for k in pictures if k[4])} with a stealth badge")
+          f"{sum(1 for k in pictures if k[4])} with a stealth badge, "
+          f"{sum(1 for k in pictures if k[5] is True and k[2])} with a low-power badge")
     print("  " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))
     print(f"  {len(redraws)} Contra pictures named in place; {len(left)} shared left as is")
     tips = str_entries(bigfile.read_file(args.out, "Data\\Generals.str").decode("latin-1"))

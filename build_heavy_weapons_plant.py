@@ -61,7 +61,7 @@ def preview(chaos_dir, game_dir, png_path):
         y = top + row * (h + gap)
         draw.text((gap, y + h // 2 - 10), look.capitalize(), font=font, fill=(220, 220, 220))
         for col, e in enumerate(own):
-            cell = cn.PAINTERS[look](chaos.picture(e.md), e.name, e.kind, e.hit, e.stealth)
+            cell = cn.PAINTERS[look](chaos.picture(e.md), e.name, e.kind, e.hit, e.stealth, e.power)
             img.paste(cell.resize((w, h), Image.NEAREST), (left + col * (w + gap), y))
     os.makedirs(os.path.dirname(os.path.abspath(png_path)), exist_ok=True)
     img.save(png_path)

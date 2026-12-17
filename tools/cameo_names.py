@@ -104,18 +104,35 @@ def fit(draw, name, width, target):
     return ImageFont.truetype(FONT, max(5, target // 2)), _two_lines(name)
 
 
-def _badge(base, kind):
-    """The kind icon, white on a dark rounded badge, top right of an RGBA CELL picture (unchanged if no icon)."""
+# low-power badge (2026-12-16 low-power design; the user's idea "house icon on top-right give the color", their pick
+# "Yellow"): the icon badge of something that switches off when its player's power runs low is filled yellow with a
+# dark icon, like a "now" tile
+POWERED_BADGE = (255, 214, 64)
+
+
+def _badge(base, kind, power=None):
+    """The kind icon, white on a dark rounded badge, top right of an RGBA CELL picture (unchanged if no icon); with
+    power True, a dark icon on a yellow badge (low_power)."""
     w, h = CELL
     mask = icon_mask(kind, round(h * ICON))
     if not mask:
         return base
     pad = max(2, round(h * .03))
     bw = mask.width + 2 * pad
-    over = Image.new("RGBA", CELL, (0, 0, 0, 0))
-    ImageDraw.Draw(over).rounded_rectangle((w - bw - 1, 1, w - 1, bw + 1), radius=pad * 1.5, fill=(0, 0, 0, 150))
-    base = Image.alpha_composite(base, over)
-    base.paste(Image.new("RGBA", mask.size, (255, 255, 255, 255)), (w - bw - 1 + pad, 1 + pad), mask)
+    if power is True:
+        s = 4                                      # opaque, so drawn 4x and scaled down for smooth corners
+        layer = Image.new("RGBA", ((bw + 1) * s, (bw + 1) * s), (0, 0, 0, 0))
+        ImageDraw.Draw(layer).rounded_rectangle((0, 0, (bw + 1) * s - 1, (bw + 1) * s - 1), radius=pad * 1.5 * s,
+                                                fill=POWERED_BADGE + (255,))
+        base = base.copy()
+        base.alpha_composite(layer.resize((bw + 1, bw + 1), Image.LANCZOS), (w - bw - 1, 1))
+        icon = ON_TILE
+    else:
+        over = Image.new("RGBA", CELL, (0, 0, 0, 0))
+        ImageDraw.Draw(over).rounded_rectangle((w - bw - 1, 1, w - 1, bw + 1), radius=pad * 1.5, fill=(0, 0, 0, 150))
+        base = Image.alpha_composite(base, over)
+        icon = (255, 255, 255)
+    base.paste(Image.new("RGBA", mask.size, icon + (255,)), (w - bw - 1 + pad, 1 + pad), mask)
     return base
 
 
@@ -197,7 +214,7 @@ def attack_badge(base, hit, stealth=None):
     return base
 
 
-def paint(img, name, kind, hit=None, stealth=None):
+def paint(img, name, kind, hit=None, stealth=None, power=None):
     """The picture scaled to CELL with the name on a dark bottom strip and the kind icon top right (RGB)."""
     base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
     w, h = CELL
@@ -207,7 +224,7 @@ def paint(img, name, kind, hit=None, stealth=None):
     strip = lh * len(lines) + 4
     over = Image.new("RGBA", CELL, (0, 0, 0, 0))
     ImageDraw.Draw(over).rectangle((0, h - strip, w, h), fill=(0, 0, 0, 165))
-    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit, stealth)
+    base = attack_badge(_badge(Image.alpha_composite(base, over), kind, power), hit, stealth)
     d = ImageDraw.Draw(base)
     y = h - strip + 2
     for line in lines:
@@ -297,7 +314,7 @@ def classic_lines(name):
     return lines
 
 
-def paint_classic(img, name, kind, hit=None, stealth=None):
+def paint_classic(img, name, kind, hit=None, stealth=None, power=None):
     """The picture scaled to CELL, the name in Tiny5 capitals with a 1 px right shadow on a dark band along the
     bottom (last line ends on grid row 46), drawn at 2x; the same icon badge as paint() (RGB)."""
     base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
@@ -306,7 +323,7 @@ def paint_classic(img, name, kind, hit=None, stealth=None):
     top = GRID[1] - LINE_STEP * len(lines)
     over = Image.new("RGBA", CELL, (0, 0, 0, 0))
     ImageDraw.Draw(over).rectangle((0, (top - 1) * s, CELL[0], CELL[1]), fill=(0, 0, 0, BAND_ALPHA))
-    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit, stealth)
+    base = attack_badge(_badge(Image.alpha_composite(base, over), kind, power), hit, stealth)
     white = set()
     for i, line in enumerate(lines):
         x0, y0 = (GRID[0] - classic_width(line)) // 2, top + LINE_STEP * i
@@ -343,7 +360,7 @@ def tactical_fit(name):
     return 8, lines
 
 
-def paint_tactical(img, name, kind, hit=None, stealth=None):
+def paint_tactical(img, name, kind, hit=None, stealth=None, power=None):
     """The picture scaled to CELL with the name in Rajdhani Bold on Modern's dark bottom strip and the kind icon top
     right (RGB)."""
     base = img.convert("RGBA").resize(CELL, Image.LANCZOS)
@@ -356,7 +373,7 @@ def paint_tactical(img, name, kind, hit=None, stealth=None):
     strip = step * len(lines) + 4
     over = Image.new("RGBA", CELL, (0, 0, 0, 0))
     ImageDraw.Draw(over).rectangle((0, h - strip, w, h), fill=(0, 0, 0, 165))
-    base = attack_badge(_badge(Image.alpha_composite(base, over), kind), hit, stealth)
+    base = attack_badge(_badge(Image.alpha_composite(base, over), kind, power), hit, stealth)
     d = ImageDraw.Draw(base)
     for i, line in enumerate(lines):
         d.text(((w - font.getlength(line)) / 2, h - strip + 3 + i * step - top), line, font=font,
@@ -660,7 +677,9 @@ class Chaos:
 
 # hit: what a build button's object can hit, (air, ground) or None (can_hit, 2026-11-29); None on other buttons
 # stealth: its (detect, hide) stealth tiles or None (stealth_levels, 2026-12-06); None on other buttons
-Entry = collections.namedtuple("Entry", "button name kind picture md side hit stealth", defaults=(None, None))
+# power: True when it switches off on low power, False when not, None when unknown (low_power, 2026-12-16)
+Entry = collections.namedtuple("Entry", "button name kind picture md side hit stealth power",
+                               defaults=(None, None, None))
 
 
 def _label(chaos, d):
@@ -794,7 +813,8 @@ def collect(chaos):
         kind = chaos.kind(obj) if obj else _icon_kind(chaos, d, sw_powers)
         e = Entry(b["name"], _clean(raw), kind, mi["name"] if mi else "",
                   dict(_fields(mi["lines"])) if mi else {}, _first(OB, obj, "Side") or "",
-                  can_hit(chaos, obj) if obj else None, stealth_levels(chaos, obj) if obj else None)
+                  can_hit(chaos, obj) if obj else None, stealth_levels(chaos, obj) if obj else None,
+                  low_power(chaos, obj) if obj else None)
         (entries if e.name and mi else skipped).append(e)
     return entries, skipped
 
@@ -1593,6 +1613,24 @@ def stealth_levels(chaos, obj, rider_depth=1):
     return None if pair == "missing" else pair
 
 
+def low_power(chaos, obj):
+    """True when the object switches off as its player's power runs low: KindOf POWERED (Player::onPowerBrownOutChange
+    -> iterateObjects(doPowerDisable) sets DISABLED_UNDERPOWERED; superweapon timers pause), else False. None when the
+    object is missing or a build stub's variations disagree (like stealth_levels; 2026-12-16 low-power design)."""
+    OB = chaos.ini["Object"]
+    if (obj or "").lower() not in OB:
+        return None
+
+    def one(o):
+        if o.lower() not in OB:
+            return "missing"
+        return "POWERED" in (_first(OB, o, "KindOf") or "").upper().split()
+    variations = (_first(OB, obj, "BuildVariations") or "").split()
+    got = {one(v) for v in variations} if variations else {one(obj)}
+    power = got.pop() if len(got) == 1 else None
+    return None if power == "missing" else power
+
+
 POWER_COMMANDS = ("SPECIAL_POWER", "SPECIAL_POWER_FROM_SHORTCUT", "SPECIAL_POWER_CONSTRUCT",
                   "SPECIAL_POWER_CONSTRUCT_FROM_SHORTCUT")
 
@@ -1915,7 +1953,8 @@ def tooltip_texts(chaos, entries, marked, iconize=None):
 # use: buttons get their own named pictures.
 # hit: the can-hit badge every portrait / unit use agrees on, else None (name and icon keep their own rule)
 # stealth: the stealth tiles every portrait / unit use agrees on, else None (2026-12-06)
-Redraw = collections.namedtuple("Redraw", "picture name kind md where hit stealth", defaults=(None, None))
+# power: the low-power flag every portrait / unit use agrees on, else None (2026-12-16)
+Redraw = collections.namedtuple("Redraw", "picture name kind md where hit stealth power", defaults=(None, None, None))
 _REDRAW_USES = {("Object", "SelectPortrait"): "portrait", ("Object", "ButtonImage"): "unit",
                 ("Upgrade", "ButtonImage"): "upgrade"}
 _KNOWN_PICTURE_FIELDS = set(_REDRAW_USES) | {("CommandButton", "ButtonImage")}
@@ -1969,9 +2008,9 @@ def collect_redraws(chaos, skipped=()):
     buttons = [dict(_fields(b["lines"])) for key, b in CB.items() if key in in_sets]
     built = {d.get("Object", "").lower() for d in buttons if d.get("Command") in BUILD}
     uses, where, hit_of = collections.defaultdict(set), collections.defaultdict(set), collections.defaultdict(set)
-    stealth_of = collections.defaultdict(set)
+    stealth_of, power_of = collections.defaultdict(set), collections.defaultdict(set)
 
-    def add(picture, name, kind, use=None, hit=None, stealth=None):
+    def add(picture, name, kind, use=None, hit=None, stealth=None, power=None):
         p = (picture or "").lower()
         if p in MI:
             uses[p].add((name, kind))
@@ -1980,6 +2019,7 @@ def collect_redraws(chaos, skipped=()):
             if use in ("portrait", "unit"):
                 hit_of[p].add(hit)
                 stealth_of[p].add(stealth)
+                power_of[p].add(power)
 
     upgrades = {d.get("Upgrade", "").lower() for d in buttons if d.get("Command") in UPGRADES}
     for k in sorted(OB):
@@ -1990,9 +2030,9 @@ def collect_redraws(chaos, skipped=()):
         if k not in built and not _first(OB, k, "CommandSet") and not selectable:
             continue
         name, kind, hit = _object_name(chaos, k), chaos.kind(k), can_hit(chaos, k)
-        stealth = stealth_levels(chaos, k)
-        add(_first(OB, k, "SelectPortrait"), name, kind, "portrait", hit, stealth)
-        add(_first(OB, k, "ButtonImage"), name, kind, "unit", hit, stealth)
+        stealth, power = stealth_levels(chaos, k), low_power(chaos, k)
+        add(_first(OB, k, "SelectPortrait"), name, kind, "portrait", hit, stealth, power)
+        add(_first(OB, k, "ButtonImage"), name, kind, "unit", hit, stealth, power)
         upgrades |= {(_first(OB, k, f"UpgradeCameo{i}") or "").lower() for i in range(1, 6)}
     for u in sorted(upgrades & set(UP)):
         add(_first(UP, u, "ButtonImage"),
@@ -2009,8 +2049,9 @@ def collect_redraws(chaos, skipped=()):
             (name, kind), = pairs
             hit = next(iter(hit_of[p])) if len(hit_of[p]) == 1 else None
             stealth = next(iter(stealth_of[p])) if len(stealth_of[p]) == 1 else None
+            power = next(iter(power_of[p])) if len(power_of[p]) == 1 else None
             redraws.append(Redraw(MI[p]["name"], name, kind, dict(_fields(MI[p]["lines"])), tuple(sorted(where[p])),
-                                  hit, stealth))
+                                  hit, stealth, power))
         else:
             left.append(MI[p]["name"])
     return redraws, left
@@ -2030,8 +2071,9 @@ PAINTERS = {"modern": paint, "classic": paint_classic, "tactical": paint_tactica
 
 
 def cell_key(x):
-    """One painted cell per (picture, name, icon kind, can-hit badge, stealth tiles) of an Entry or Redraw."""
-    return x.picture.lower(), x.name, x.kind, x.hit, x.stealth
+    """One painted cell per (picture, name, icon kind, can-hit badge, stealth tiles, low-power flag) of an Entry or
+    Redraw."""
+    return x.picture.lower(), x.name, x.kind, x.hit, x.stealth, x.power
 
 
 def build_files(chaos, style="modern"):
@@ -2058,7 +2100,7 @@ def build_files(chaos, style="modern"):
     for k in keys:
         s, x, y = pos[k]
         e = first[k]
-        sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind, e.hit, e.stealth), (x, y))
+        sheets[s].paste(painter(chaos.picture(e.md), e.name, e.kind, e.hit, e.stealth, e.power), (x, y))
     files = {"Art\\Textures\\" + sheet_name(i): tga_bytes(img) for i, img in enumerate(sheets)}
     title = getattr(chaos, "TITLE", None)          # Contra's add-on names itself; Chaos's titles stay byte for byte
     buttons_title = f"; {title}: button pictures with their name (generated, do not edit)" if title else BUTTONS_TITLE
