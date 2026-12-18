@@ -177,6 +177,15 @@ Skirmish as Kwai, fresh game, Cameo Names Classic on:
   `V024_StartingBaseTest.big`); old ones in `dist\backup\2026-12-18-vanguard-before-crazy-tanks\`; load check reached the
   menu in 8 s, no crash report. Suite on merged main: 1529/1530 (only `test_real_layout`, from the Starting Base test
   add-on). Checks 9-13 pending.
+- 2026-12-18 no build limit + no hero tag (the user's two asks the same afternoon; branch `crazy-tanks-no-max`, merged
+  into local main): the Object file differs from the build above in exactly 4 lines (2 `MaxSimultaneousOfType` lines
+  commented, `HERO` gone from 2 `KindOf` lines); both Crazy tooltips lost their `Build Limit: 1` line and Cameo Names'
+  numbers line its `Max 1`. INSTALLED: plant 4,997,718 bytes `31DB6548...AEC482B8`, Cameo Names Modern 71,605,837
+  `7B7D749B...DFB14B5F`, Classic 71,605,837 `42ABF79A...00A00B0F`, Tactical 71,614,389 `4509A9EF...F9BB5D3F`, Tooltip
+  Marks 810,756 `32EB166C...E61F70F7`; all match by sha256; old ones in `dist\backup\2026-12-18-before-no-limit\`.
+  Vanguard: `V015`/`V016`/`V017` swapped again (old ones in `dist\backup\2026-12-18-vanguard-before-no-limit\`), load
+  check menu in 8 s, no crash report. Suite on the branch: 1512/1513 (only `test_real_layout`). Check 12 now reads "no
+  limit, no crosshair".
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names
