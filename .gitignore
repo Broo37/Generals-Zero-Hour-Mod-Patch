@@ -6,3 +6,5 @@ dist/
 .superpowers/
 __pycache__/
 *.pyc
+# third-party mod archives used as build sources (private use only, never commit)
+sources/

@@ -10,11 +10,18 @@ import unittest
 from tests.paths import CHAOS_INI_GIB, GAME_DIR, HAVE_CHAOS_INI
 from tools import bigfile
 from tools import cameo_names as cn
+from tools import crazy_mod
 from tools import heavy_weapons_plant as hwp
 
 CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
 ADDONS_DIR = os.path.join(GAME_DIR, "GLM", "Shockwave Chaos Mod", "Addons")
 MODDED_EXE = os.path.join(GAME_DIR, "modded.exe")      # the exe GenLauncher starts (ModdedExe: true): retail 1.04 code
+
+CRAZY_SETS = ["CommandSet ChinaTankLeadBeamCommandSet", "CommandSet Tank_ChinaTankUberGattDefaultCommandSet"]
+CRAZY_LABELS = ("OBJECT:LeadBeam", "OBJECT:Gattlinglord", "CONTROLBAR:ConstructChinaTankLeadBeam",
+                "CONTROLBAR:ToolTipChinaBuildLeadBeam", "CONTROLBAR:ConstructChinaTankGattlinglord",
+                "CONTROLBAR:ToolTipChinaBuildGattlinglord")
+SOUNDS_FOLDER = "data\\audio\\sounds"
 
 SETS = ("CommandSet Tank_ChinaBarracksCommandSet\r\n"
         "  1  = Tank_Command_ConstructChinaInfantryRedguard\r\n"
@@ -159,13 +166,15 @@ def _tail(files, path, chaos_text):
 
 def retail_reads(exe_path):
     """Lower-case Data\\INI paths named in the retail exe: single files (.ini) and folders it loads whole; plus
-    art\\textures, the folder it finds pictures in by file name (the exe writes it "Art/Textures/")."""
+    art\\textures and art\\w3d, the folders it finds pictures and models in by file name (written "Art/Textures/")."""
     with open(exe_path, "rb") as f:
         data = f.read()
     reads = {m.group(0).decode("latin-1").lower().replace("%d", "512")
              for m in re.finditer(rb"Data\\INI\\[A-Za-z0-9_\\.%]+", data)}
     if re.search(rb"Art[\\/]Textures[\\/]", data):
         reads.add("art\\textures")
+    if re.search(rb"Art[\\/]W3D[\\/]", data):            # models, found by file name (Crazy super tanks)
+        reads.add("art\\w3d")
     return reads
 
 
@@ -191,9 +200,13 @@ class ChaosPlantTests(unittest.TestCase):
         cls.merged = cn.parse_ini(texts[k] for k in sorted(texts))
 
     def test_paths(self):
-        self.assertEqual(sorted(self.files),
-                         sorted([hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI, hwp.PLANT_INI, hwp.IMAGES_INI,
-                                 hwp.TEXTURE_PATH]))
+        plant = [hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI, hwp.PLANT_INI, hwp.IMAGES_INI, hwp.TEXTURE_PATH,
+                 crazy_mod.OBJECT_INI]
+        self.assertEqual(sorted(set(self.files) - set(plant)),
+                         sorted(p for p in self.files if p.lower().startswith(("art\\w3d\\", "art\\textures\\",
+                                                                              "data\\audio\\sounds\\"))
+                                and p not in plant))
+        self.assertTrue(set(plant) <= set(self.files))
         self.assertEqual(hwp.TEXTURE_PATH, "Art\\Textures\\PRIVHWP_Plant.tga")
 
     @unittest.skipUnless(os.path.exists(MODDED_EXE), "modded.exe not found")
@@ -204,6 +217,7 @@ class ChaosPlantTests(unittest.TestCase):
         self.assertIn("data\\ini\\commandset.ini", reads)
         self.assertNotIn("data\\ini\\commandset", reads)
         folders = {r for r in reads if not r.endswith(".ini")}
+        folders.add(SOUNDS_FOLDER)          # AudioSettings.ini: AudioRoot Data\Audio + SoundsFolder Sounds
         for path in self.files:
             p = path.lower()
             self.assertTrue(p in reads or any(p.startswith(f + "\\") for f in folders), path)
@@ -229,14 +243,14 @@ class ChaosPlantTests(unittest.TestCase):
         self.assertEqual(new[cut - 1], "")                                # our blank separator line
         diff = [d for d in difflib.ndiff(old, new[:cut - 1]) if d[:1] in "+-"]
         self.assertEqual(diff, ["+  12  = PRIV_Command_ConstructHeavyWeaponsPlant"])
-        self.assertEqual([line for line in new[cut:] if line.startswith("CommandSet")],
-                         ["CommandSet " + hwp.PLANT_SET, "CommandSet " + hwp.PLANT_SET_UPGRADE])
+        self.assertEqual([line.strip() for line in new[cut:] if line.startswith("CommandSet")],
+                         ["CommandSet " + hwp.PLANT_SET, "CommandSet " + hwp.PLANT_SET_UPGRADE] + CRAZY_SETS)
 
     def test_command_button_file_is_chaos_plus_buttons(self):
         tail = _tail(self.files, hwp.COMMAND_BUTTON_INI, self.chaos_buttons)
         self.assertTrue(_text(self.files, hwp.COMMAND_BUTTON_INI).startswith(self.chaos_buttons))
         self.assertEqual(sorted(cn.parse_ini([tail])["CommandButton"]),
-                         sorted(b.lower() for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS]))
+                         sorted(b.lower() for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS + hwp.CRAZY_UNITS]))
 
     def test_plant_diff(self):
         old = _chaos_text(self.chaos, hwp.WAR_FACTORY_INI).splitlines()
@@ -262,16 +276,19 @@ class ChaosPlantTests(unittest.TestCase):
     def test_other_sets_unchanged(self):
         chaos = cn.parse_ini([self.chaos_sets])["CommandSet"]
         ours = self.ours["CommandSet"]
-        self.assertEqual(set(ours) - set(chaos), {hwp.PLANT_SET.lower(), hwp.PLANT_SET_UPGRADE.lower()})
+        self.assertEqual(set(ours) - set(chaos), {hwp.PLANT_SET.lower(), hwp.PLANT_SET_UPGRADE.lower(),
+                                                  "chinatankleadbeamcommandset", "tank_chinatankubergattdefaultcommandset"})
         for name, block in chaos.items():
             if name != hwp.CHAOS_DOZER_SET.lower():
                 self.assertEqual(ours[name]["lines"], block["lines"], name)
 
     def test_plant_sets(self):
         self.assertEqual(_slots(self.ours["CommandSet"][hwp.PLANT_SET.lower()]),
-                         {1: "PRIV_Command_ConstructV4Launcher", 13: "Command_UpgradeChinaMines", 14: "Command_Sell"})
+                         {1: "PRIV_Command_ConstructV4Launcher", 2: "PRIV_Command_ConstructLeadBeam",
+                          3: "PRIV_Command_ConstructGattlinglord", 13: "Command_UpgradeChinaMines", 14: "Command_Sell"})
         self.assertEqual(_slots(self.ours["CommandSet"][hwp.PLANT_SET_UPGRADE.lower()]),
-                         {1: "PRIV_Command_ConstructV4Launcher", 13: "Command_UpgradeEMPMines", 14: "Command_Sell"})
+                         {1: "PRIV_Command_ConstructV4Launcher", 2: "PRIV_Command_ConstructLeadBeam",
+                          3: "PRIV_Command_ConstructGattlinglord", 13: "Command_UpgradeEMPMines", 14: "Command_Sell"})
 
     def test_buttons(self):
         CB = cn.parse_ini([_tail(self.files, hwp.COMMAND_BUTTON_INI, self.chaos_buttons)])["CommandButton"]
@@ -400,7 +417,9 @@ class ChaosPlantTests(unittest.TestCase):
             "OBJECT:PRIVHeavyWeaponsPlant": "Heavy Weapons Plant",
             "CONTROLBAR:PRIVConstructHeavyWeaponsPlant": "Hea&vy Weapons Plant",
             "CONTROLBAR:PRIVTooltipHeavyWeaponsPlant": "Builds heavy long-range weapons. \\n \\n Power Required: 1",
-            "CONTROLBAR:PRIVTooltipV4Launcher": self.chaos.strings["controlbar:tooltipchinabuildv4"]})
+            "CONTROLBAR:PRIVTooltipV4Launcher": self.chaos.strings["controlbar:tooltipchinabuildv4"],
+            **{k: v for k, v in self.labels.items() if k in CRAZY_LABELS}})
+        self.assertEqual(set(self.labels) & set(CRAZY_LABELS), set(CRAZY_LABELS))
         text = self.chaos.generals_str().decode("latin-1")
         before, after = cn.str_entries(text), cn.str_entries(hwp.append_labels(text))
         self.assertEqual({k: v for k, v in after.items() if k not in before},
@@ -505,10 +524,113 @@ class ChaosPlantTests(unittest.TestCase):
         text = printed.getvalue()
         for path in self.files:
             self.assertIn(path, text)
-        self.assertIn("Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's 2 lists", text)
-        self.assertIn("Chaos's CommandButton.ini + the plant's 2 buttons", text)
+        self.assertIn("Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's and tanks' lists", text)
+        self.assertIn("Chaos's CommandButton.ini + the plant's buttons", text)
+        self.assertIn("Data\\INI\\Object\\PRIVCrazyTanks.ini (", text)
         self.assertIn("the plant's picture, from tools\\pictures\\heavy_weapons_plant.png", text)
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+from tests.paths import CRAZY_DIR, HAVE_CRAZY  # noqa: E402
+from tools import crazy_mod  # noqa: E402
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI and HAVE_CRAZY, "Chaos v49 or Crazy Mod sources not found")
+class CrazyTanksPlantTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        cls.crazy = crazy_mod.Crazy(CRAZY_DIR)
+        cls.files = hwp.build_files(cls.chaos, crazy=cls.crazy)
+        cls.sets = retail_parse([_text(cls.files, hwp.COMMAND_SET_INI)])["CommandSet"]
+        default = cls.chaos.ini_files.get("data\\ini\\default\\commandbutton.ini")
+        cls.buttons = retail_parse(([bigfile.read_file(*default).decode("latin-1")] if default else []) +
+                                   [_text(cls.files, hwp.COMMAND_BUTTON_INI)])["CommandButton"]
+
+    def test_both_plant_lists_have_the_tanks(self):
+        for name, mines in ((hwp.PLANT_SET, "Command_UpgradeChinaMines"),
+                            (hwp.PLANT_SET_UPGRADE, "Command_UpgradeEMPMines")):
+            slots = {int(k): v for k, v in cn._fields(self.sets[name.lower()]["lines"])}
+            self.assertEqual(slots, {1: "PRIV_Command_ConstructV4Launcher", 2: "PRIV_Command_ConstructLeadBeam",
+                                     3: "PRIV_Command_ConstructGattlinglord", 13: mines, 14: "Command_Sell"})
+
+    def test_tank_buttons(self):
+        for u in hwp.CRAZY_UNITS:
+            d = dict(cn._fields(self.buttons[u.button.lower()]["lines"]))
+            self.assertEqual((d["Command"], d["Object"], d["TextLabel"], d["DescriptLabel"], d["ButtonImage"]),
+                             ("UNIT_BUILD", u.object, u.text_label, u.tip_label, u.picture))
+
+    def test_unit_lists_copied(self):
+        text = _text(self.files, hwp.COMMAND_SET_INI)
+        for name in ("ChinaTankLeadBeamCommandSet", "Tank_ChinaTankUberGattDefaultCommandSet"):
+            self.assertEqual(len(re.findall(r"(?im)^\s*CommandSet\s+" + name + r"\s*$", text)), 1, name)
+        for s in self.sets.values():
+            for _slot, b in cn._fields(s["lines"]):
+                self.assertIn(b.lower(), self.buttons, f"{s['name']} names missing button {b}")
+
+    def test_labels(self):
+        labels = hwp.labels(self.chaos.strings, crazy=self.crazy)
+        self.assertEqual(labels["OBJECT:LeadBeam"], "Lead Beam")
+        self.assertEqual(labels["CONTROLBAR:ConstructChinaTankGattlinglord"], "Gattlinglord")
+        self.assertIn("Build Limit: 1", labels["CONTROLBAR:ToolTipChinaBuildLeadBeam"])
+
+    def test_check_names_refuses_a_name_chaos_has(self):
+        taken = _with_ini(self.chaos, "Object", "ChinaTankUberGattling", {"name": "ChinaTankUberGattling",
+                                                                         "lines": [], "parent": None})
+        with self.assertRaises(hwp.PlantMismatch):
+            hwp.build_files(taken, crazy=self.crazy)
+
+    def test_archive_has_object_file_and_models(self):
+        keys = {k.lower() for k in self.files}
+        self.assertIn(crazy_mod.OBJECT_INI.lower(), keys)
+        self.assertIn("art\\w3d\\nvleadbeam.w3d", keys)
+        self.assertIn("art\\textures\\leadbeam.tga", keys)
+        objs = cn.parse_ini([_text(self.files, crazy_mod.OBJECT_INI)])["Object"]
+        self.assertEqual(cn._first(objs, "ChinaTankUberGattling", "MaxSimultaneousOfType"), "1")
+
+    def test_lead_beam_picture(self):
+        images = cn.parse_ini([_text(self.files, hwp.IMAGES_INI)])["MappedImage"]
+        self.assertEqual(dict(cn._fields(images["leadbeam"]["lines"]))["Texture"], "LeadBeam.tga")
+        # the Gattlinglord's picture is our own name on Zero Hour's Emperor picture (like PRIVHWP_V4): a shared name
+        # would make Cameo Names rename Chaos's Original Emperor cell (CCN_SNEmpTank_2)
+        self.assertEqual(cn._fields(images["privhwp_gattlinglord"]["lines"]),
+                         cn._fields(self.chaos.ini["MappedImage"]["snemptank"]["lines"]))
+
+    def test_tank_objects_name_our_pictures(self):
+        # final-run fix: the Gattlinglord's Object named SNEmpTank / SNEmpTank_L (Chaos's Original Emperor's), so Cameo
+        # Names saw two units on one picture and dropped its labelled redraw of the Emperor's; the Lead Beam's portrait
+        # LeadBeam_L exists nowhere (Crazy's bug: a blank portrait), so it shows its button picture, like the plant
+        objects = cn.parse_ini([_text(self.files, crazy_mod.OBJECT_INI)])["Object"]
+        images = cn.parse_ini([_text(self.files, hwp.IMAGES_INI)])["MappedImage"]
+        lead, lord = (dict(cn._fields(objects[n]["lines"])) for n in ("chinatankubergattling",
+                                                                         "tank_chinatankubergattling"))
+        self.assertEqual((lead["SelectPortrait"], lead["ButtonImage"]), ("LeadBeam", "LeadBeam"))
+        self.assertEqual((lord["SelectPortrait"], lord["ButtonImage"]), ("PRIVHWP_Gattlinglord_L", "PRIVHWP_Gattlinglord"))
+        self.assertEqual(cn._fields(images["privhwp_gattlinglord_l"]["lines"]),
+                         cn._fields(self.chaos.ini["MappedImage"]["snemptank_l"]["lines"]))
+
+    def test_tanks_need_only_kwai_buildings(self):
+        # final review (Critical): Crazy's Lead Beam needed ChinaWarFactory + ChinaPropagandaCenter, generic China
+        # buildings a Kwai player never has, so its button stayed greyed all game. Every Prerequisites Object of both
+        # tanks must be a building Kwai's dozer builds (Tank_ ...), and exist in Chaos
+        text = _text(self.files, crazy_mod.OBJECT_INI)
+        chaos_objects = self.chaos.ini["Object"]
+        for name in ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling"):
+            body = re.search(r"(?ms)^Object\s+" + name + r"\b.*?^End\b", text).group(0)
+            pre = re.search(r"(?ms)^\s*Prerequisites\s*$(.*?)^\s*End\b", body).group(1)
+            needs = [w for line in pre.splitlines() for w in re.findall(r"^\s*Object\s*=\s*([^;]+)", line)]
+            names = [n for group in needs for n in group.split()]
+            self.assertEqual(sorted(names), ["Tank_ChinaPropagandaCenter", "Tank_ChinaWarFactory"], name)
+            for n in names:
+                self.assertIn(n.lower(), chaos_objects, name)
+
+    def test_missing_sources_stop_the_build(self):
+        import build_heavy_weapons_plant as build
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "x.gib")
+            with self.assertRaises(crazy_mod.CrazyMismatch):
+                build.build(CHAOS_DIR, GAME_DIR, out, crazy_dir=d)
+            self.assertFalse(os.path.exists(out))

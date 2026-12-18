@@ -16,3 +16,7 @@ CONTRA_DIR = os.path.join(GAME_DIR, "GLM", "Contra", "10.0.2 Beta 2 Patch 1")
 HD_CAMEOS_GIB = os.path.join(GAME_DIR, "GLM", "Contra", "Addons", "HD Cameos", "10.0.2 Beta 2 Patch 1",
                              "!!ContraXBeta2_CameosHD.gib")
 HAVE_CONTRA = os.path.exists(os.path.join(CONTRA_DIR, "!ContraXBeta2_INI.gib")) and os.path.exists(HD_CAMEOS_GIB)
+# Crazy Mod 0.5 + 0.55 patch archives (private build source, git-ignored; 2026-12-18 Crazy super tanks)
+CRAZY_DIR = r"D:\PROJECTFILE\Project_AI\cnc-generals\sources\crazy-mod"
+HAVE_CRAZY = os.path.exists(os.path.join(CRAZY_DIR, "00CrazyMod55.big")) and os.path.exists(
+    os.path.join(CRAZY_DIR, "CrazyMod.big"))

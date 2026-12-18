@@ -23,7 +23,7 @@ Each add-on is a small `.gib` archive that GenLauncher loads next to its mod; th
 | [Chaos Tooltip Marks](docs/tooltip-marks-install.md) | `+ STRONG vs.` / `- WEAK vs.` so those tooltip lines stand out |
 | [Chaos Private Tweaks](docs/private-tweaks-install.md) | Generals Challenge missions only: money, a truce, strike warnings, a defense checklist |
 | [Chaos Avenger Reach](docs/avenger-reach-install.md) | Avengers shoot down missiles out to 180 instead of 100 |
-| [Chaos Heavy Weapons Plant](docs/heavy-weapons-plant-install.md) | Tank General: a new building that builds V4 Launchers (range 800) |
+| [Chaos Heavy Weapons Plant](docs/heavy-weapons-plant-install.md) | Tank General: a new building that builds V4 Launchers (range 800), plus Crazy Mod's Lead Beam and Gattlinglord (range 290; private Crazy Mod source needed to build) |
 | [Chaos Zoom Out](docs/zoom-out-install.md) | Test: the camera rises to 450 instead of 390 |
 | [Overlord Fix](docs/exe-patch-install.md#overlord-fix-add-on-overlordfixasi) | Fixes the Overlord drawing crash; works with GenTool |
 | [Chaos for Vanguard](docs/vanguard-chaos-install.md) | Not an add-on: copies Chaos 49 + the add-ons on in GenLauncher into Generals Vanguard's Mods folder, in Vanguard's (reversed) load order, Chaos's own movies packed in one more archive, and a last archive that stops Vanguard's built-in community patch from hiding Chaos's units and rules, fixes the one Chaos number Vanguard can't read, plays Chaos's intro video, and flattens the 36 bullet lobs Vanguard's 60 ticks would draw flying into the sky (the Railgun Artillery keeps its arc). It also copies GenLauncher's maps Vanguard lacks or holds different (our mission copies) into Vanguard's Maps, backing up anything it replaces. `tools\vanguard_load_check.ps1` checks a build loads, with no window. Needs the 3 loose AI script files moved out of the game folder's `Data\Scripts` (done here 2026-12-09). In game 2026-12-09: intro video and a GLA Stealth mission played; more checks open |
@@ -94,7 +94,9 @@ circle under it is drawn to match. Every game mode, enemy AI Avengers included.
 Details: [heavy-weapons-plant-install.md](docs/heavy-weapons-plant-install.md)
 
 The Tank General's (Kwai's) dozer can build a Heavy Weapons Plant ($2000, 30 s, needs the Industrial Plant, one per
-player) that builds V4 Launchers, which outrange the GLA SCUD Launchers. The plant has its own button picture (drawn
+player) that builds V4 Launchers, which outrange the GLA SCUD Launchers, and two super tanks from Crazy Mod (Lead Beam,
+Gattlinglord: $3000, 1750 HP, range 290, one of each at a time; built from Crazy's archives in the git-ignored
+`sources\crazy-mod\`, private use only). The plant has its own button picture (drawn
 with Codex). Its text lives in Cameo Names and Tooltip
 Marks, so turn one of those on too. It carries copies of Chaos's whole button-list files, so install it together
 with the Cameo Names built with it (an older Cameo Names and this add-on together stop the game from starting).

@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tools import bigfile  # noqa: E402
 from tools import cameo_names as cn  # noqa: E402
+from tools import crazy_mod  # noqa: E402
 from tools import heavy_weapons_plant as hwp  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,9 +30,10 @@ CHAOS_DIR = os.path.join(GAME_DIR, "GLM", "Shockwave Chaos Mod", "49")
 DEFAULT_OUT = os.path.join(HERE, "dist", "!!ChaosHeavyWeaponsPlant.gib")
 
 
-def build(chaos_dir, game_dir, out_path):
-    """Write the add-on archive; returns its {archive path: bytes}. Raises PlantMismatch before writing anything."""
-    files = hwp.build_files(cn.Chaos(chaos_dir, game_dir))
+def build(chaos_dir, game_dir, out_path, crazy_dir=hwp.CRAZY_DIR):
+    """Write the add-on archive; returns its {archive path: bytes}. Raises PlantMismatch / CrazyMismatch before
+    writing anything."""
+    files = hwp.build_files(cn.Chaos(chaos_dir, game_dir), crazy=crazy_mod.Crazy(crazy_dir))
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     bigfile.write_big(out_path, files)
     return files
@@ -48,7 +50,7 @@ def preview(chaos_dir, game_dir, png_path):
     chaos = cn.Chaos(chaos_dir, game_dir)
     chaos.add_overlay(*hwp.overlay(chaos))
     by_button = {e.button: e for e in cn.collect(chaos)[0]}
-    own = [by_button[b] for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS]]
+    own = [by_button[b] for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS + hwp.CRAZY_UNITS]]
     w, h = cn.CELL[0] * SCALE, cn.CELL[1] * SCALE
     left, top, gap = 110, 34, 12
     img = Image.new("RGB", (left + len(own) * (w + gap) + gap, top + len(LOOKS) * (h + gap) + gap), (24, 24, 24))
@@ -72,17 +74,20 @@ def main():
     ap.add_argument("--chaos", default=CHAOS_DIR)
     ap.add_argument("--game", default=GAME_DIR)
     ap.add_argument("--out", default=DEFAULT_OUT)
+    ap.add_argument("--crazy", default=hwp.CRAZY_DIR, help="folder with Crazy Mod's two archives (private source)")
     ap.add_argument("--preview", help="write only this PNG of the plant's buttons in the 3 Cameo Names looks")
     args = ap.parse_args()
     if args.preview:
         preview(args.chaos, args.game, args.preview)
         print(f"Wrote {args.preview}")
         return 0
-    for path, data in build(args.chaos, args.game, args.out).items():
-        source = {hwp.COMMAND_SET_INI: "Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's 2 lists",
-                  hwp.COMMAND_BUTTON_INI: "Chaos's CommandButton.ini + the plant's 2 buttons",
+    for path, data in build(args.chaos, args.game, args.out, args.crazy).items():
+        source = {hwp.COMMAND_SET_INI: "Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's and tanks' lists",
+                  hwp.COMMAND_BUTTON_INI: "Chaos's CommandButton.ini + the plant's buttons",
                   hwp.PLANT_INI: "from Chaos's " + hwp.WAR_FACTORY_INI,
-                  hwp.TEXTURE_PATH: "the plant's picture, from tools\\pictures\\heavy_weapons_plant.png"}.get(path, "new")
+                  hwp.TEXTURE_PATH: "the plant's picture, from tools\\pictures\\heavy_weapons_plant.png",
+                  crazy_mod.OBJECT_INI: "the Crazy tanks' blocks, from Crazy Mod"}.get(
+                      path, "from Crazy Mod" if not path.lower().endswith(".ini") else "new")
         print(f"  {path} ({len(data)} bytes, {source})")
     print(f"Wrote {args.out}")
     return 0

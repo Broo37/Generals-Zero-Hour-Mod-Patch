@@ -21,6 +21,7 @@ from PIL import Image
 
 from tools import bigfile
 from tools import cameo_names as cn
+from tools import crazy_mod
 from tools import tooltip_marks
 
 COMMAND_SET_INI = "Data\\INI\\CommandSet.ini"
@@ -58,6 +59,71 @@ UNITS = (
     Unit(1, "PRIV_Command_ConstructV4Launcher", "Spec_ChinaVehicleV4Launcher", "CONTROLBAR:ConstructChinaVehicleV4",
          "CONTROLBAR:TooltipChinaBuildV4", "CONTROLBAR:PRIVTooltipV4Launcher", "PRIVHWP_V4", "SACTomahawk"),
 )
+
+# Crazy super tanks (2026-12-18, docs/superpowers/specs/2026-12-18-crazy-super-tanks-design.md): two units from Crazy
+# Mod, read from its archives in the git-ignored sources folder (private use only). The unit, its button's text and
+# tooltip labels and its picture are Crazy's own names; tools/crazy_mod.py copies the blocks and files they need.
+CRAZY_DIR = r"D:\PROJECTFILE\Project_AI\cnc-generals\sources\crazy-mod"
+# picture_from: the Chaos/Zero Hour picture ours copies (like the V4's), or None when the picture is Crazy's own
+CrazyUnit = collections.namedtuple("CrazyUnit", "slot button object text_label tip_label picture picture_from")
+CRAZY_UNITS = (
+    CrazyUnit(2, "PRIV_Command_ConstructLeadBeam", "ChinaTankUberGattling", "CONTROLBAR:ConstructChinaTankLeadBeam",
+              "CONTROLBAR:ToolTipChinaBuildLeadBeam", "LeadBeam", None),
+    CrazyUnit(3, "PRIV_Command_ConstructGattlinglord", "Tank_ChinaTankUberGattling",
+              "CONTROLBAR:ConstructChinaTankGattlinglord", "CONTROLBAR:ToolTipChinaBuildGattlinglord",
+              "PRIVHWP_Gattlinglord", "SNEmpTank"),      # Crazy used SNEmpTank; a name of our own keeps Chaos's cells
+)
+_CRAZY = []
+
+
+def _crazy(crazy=None):
+    """The given Crazy reader, else one for CRAZY_DIR (read once); CrazyMismatch when its archives are missing."""
+    if crazy is not None:
+        return crazy
+    if not _CRAZY:
+        _CRAZY.append(crazy_mod.Crazy(CRAZY_DIR))
+    return _CRAZY[0]
+
+
+def _crazy_fields(block):
+    """[(field, value)] of a Crazy block's own lines (between its header and its End)."""
+    out = []
+    for line in block.text.splitlines()[1:-1]:
+        code = _code(line)
+        if "=" in code:
+            k, v = code.split("=", 1)
+            out.append((k.strip(), v.strip()))
+    return out
+
+
+def _crazy_sets(chaos, crazy):
+    """Crazy's own button lists the two tanks name (CommandSet fields of their objects) that Chaos lacks."""
+    out = []
+    for u in CRAZY_UNITS:
+        text = crazy.blocks[("object", u.object.lower())].text
+        for name in re.findall(r"^\s*CommandSet\s*=\s*(\S+)", text, re.M):
+            key = ("commandset", name.lower())
+            if name.lower() not in chaos.ini["CommandSet"] and key in crazy.blocks and crazy.blocks[key] not in out:
+                out.append(crazy.blocks[key])
+    for b in out:
+        for _slot, button in _crazy_fields(b):
+            if button.lower() not in chaos.ini["CommandButton"]:
+                raise PlantMismatch(f"Crazy's {b.name} names {button}, which Chaos lacks")
+    return out
+
+
+def _crazy_pictures(chaos, crazy):
+    """Crazy's MappedImage blocks of the tanks' pictures that Chaos lacks."""
+    out = []
+    for u in CRAZY_UNITS:
+        if u.picture_from:
+            continue
+        b = crazy.blocks.get(("mappedimage", u.picture.lower()))
+        if b is None:
+            raise PlantMismatch(f"picture {u.picture} is in neither Chaos nor Crazy Mod")
+        out.append(b)
+    return out
+
 
 FACTORY_BUTTON = "Tank_Command_ConstructChinaWarFactory"   # the plant's dozer button copies this one's fields
 # (Chaos's War Factory set, our plant set, the slots both must have): the plant keeps the factory's Mines and Sell
@@ -186,9 +252,10 @@ def _file(blocks):
 def plant_sets(chaos):
     """Our comment and the plant's two button lists (units + the War Factory's Mines and Sell)."""
     blocks = []
-    units = {u.slot: u.button for u in UNITS}
-    if len(units) != len(UNITS) or not all(1 <= s <= 12 for s in units):
-        raise PlantMismatch(f"unit slots must be distinct and 1-12: {[u.slot for u in UNITS]}")
+    every = UNITS + CRAZY_UNITS
+    units = {u.slot: u.button for u in every}
+    if len(units) != len(every) or not all(1 <= s <= 12 for s in units):
+        raise PlantMismatch(f"unit slots must be distinct and 1-12: {[u.slot for u in every]}")
     for chaos_set, ours, kept in FACTORY_SETS:
         theirs = _slots(chaos, chaos_set)
         if {s: theirs.get(s) for s in kept} != kept:
@@ -198,9 +265,11 @@ def plant_sets(chaos):
     return _file(blocks)
 
 
-def command_set_ini(chaos):
-    """Chaos's CommandSet.ini with the plant on slot 12 of Kwai's dozer list, then the plant's two lists."""
-    return append_blocks(dozer_slot(_raw(chaos, COMMAND_SET_INI)), plant_sets(chaos))
+def command_set_ini(chaos, crazy=None):
+    """Chaos's CommandSet.ini with the plant on slot 12 of Kwai's dozer list, then the plant's two lists and the Crazy
+    tanks' own lists (Crazy's blocks as written)."""
+    extra = "".join(EOL + b.text for b in _crazy_sets(chaos, _crazy(crazy)))
+    return append_blocks(dozer_slot(_raw(chaos, COMMAND_SET_INI)), plant_sets(chaos) + extra)
 
 
 def command_buttons(chaos):
@@ -218,6 +287,11 @@ def command_buttons(chaos):
             ("Command", "UNIT_BUILD"), ("UnitSpecificSound", "MoneyWithdraw"), ("Object", u.object),
             ("TextLabel", u.text_label), ("ButtonImage", u.picture), ("ButtonBorderType", "BUILD"),
             ("DescriptLabel", u.tip_label)]))
+    for u in CRAZY_UNITS:
+        blocks.append(("CommandButton", u.button, [
+            ("Command", "UNIT_BUILD"), ("UnitSpecificSound", "MoneyWithdraw"), ("Object", u.object),
+            ("TextLabel", u.text_label), ("ButtonImage", u.picture), ("ButtonBorderType", "BUILD"),
+            ("DescriptLabel", u.tip_label)]))
     return _file(blocks)
 
 
@@ -226,11 +300,15 @@ def command_button_ini(chaos):
     return append_blocks(_raw(chaos, COMMAND_BUTTON_INI), command_buttons(chaos))
 
 
+# (our picture, the Chaos/Zero Hour picture it copies): the Gattlinglord's portrait (crazy_mod.PICTURE_FIELDS)
+CRAZY_PORTRAITS = (("PRIVHWP_Gattlinglord_L", "SNEmpTank_L"),)
+
+
 def _pictures():
-    return [PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS]
+    return [PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS + CRAZY_UNITS] + [p for p, _ in CRAZY_PORTRAITS]
 
 
-def mapped_images(chaos):
+def mapped_images(chaos, crazy=None):
     """Our picture names: the plant's two on our own sheet, each unit's a plain copy of a Chaos picture (Cameo Names
     redraws them all with names)."""
     w, h = cn.CELL
@@ -238,7 +316,9 @@ def mapped_images(chaos):
             ("Coords", f"Left:0 Top:0 Right:{w} Bottom:{h}"), ("Status", "NONE")]
     return _file([("MappedImage", p, ours) for p in (PIC_PLANT, PIC_PLANT_PORTRAIT)] +
                  [("MappedImage", u.picture, cn._fields(_block(chaos, "MappedImage", u.picture_from)["lines"]))
-                  for u in UNITS])
+                  for u in UNITS + tuple(u for u in CRAZY_UNITS if u.picture_from)] +
+                 [("MappedImage", p, cn._fields(_block(chaos, "MappedImage", src)["lines"])) for p, src in CRAZY_PORTRAITS] +
+                 [("MappedImage", b.name, _crazy_fields(b)) for b in _crazy_pictures(chaos, _crazy(crazy))])
 
 
 def plant_picture():
@@ -255,7 +335,7 @@ def texture():
     return cn.tga_bytes(sheet)
 
 
-def labels(strings):
+def labels(strings, crazy=None):
     """{label as written: text}: the plant's 3 texts and, per unit, Chaos's tooltip text under our tooltip label
     (Chaos's words kept). `strings`: {label lower-case: text} of a Generals.str."""
     out = {NAME_LABEL: NAME_TEXT, BUTTON_LABEL: BUTTON_TEXT, TIP_LABEL: TIP_TEXT}
@@ -263,26 +343,33 @@ def labels(strings):
         if u.tip_from.lower() not in strings:
             raise PlantMismatch(f"Generals.str has no {u.tip_from}")
         out[u.tip_label] = strings[u.tip_from.lower()]
+    crazy = _crazy(crazy)
+    for u in CRAZY_UNITS:
+        name = re.search(r"^\s*DisplayName\s*=\s*(\S+)", crazy.blocks[("object", u.object.lower())].text, re.M)
+        for label in ([name.group(1)] if name else []) + [u.text_label, u.tip_label]:
+            if label.lower() not in crazy.strings:
+                raise PlantMismatch(f"Crazy Mod's Generals.str has no {label}")
+            out[label] = crazy.strings[label.lower()]
     return out
 
 
-def append_labels(text):
+def append_labels(text, crazy=None):
     """A Generals.str text with our labels appended (texts read from that same text, so Tooltip Marks' marks stay)."""
     entries = cn.str_entries(text)
-    ours = labels(entries)
+    ours = labels(entries, crazy)
     there = [label for label in ours if label.lower() in entries]
     if there:
         raise PlantMismatch(f"Generals.str already has {there}")
     return cn.append_tips(text, ours)
 
 
-def _check_names(chaos):
-    ours = {"Object": [PLANT], "CommandSet": [PLANT_SET, PLANT_SET_UPGRADE],
-            "CommandButton": [PLANT_BUTTON] + [u.button for u in UNITS],
+def _check_names(chaos, crazy):
+    ours = {"Object": [PLANT] + [u.object for u in CRAZY_UNITS], "CommandSet": [PLANT_SET, PLANT_SET_UPGRADE],
+            "CommandButton": [PLANT_BUTTON] + [u.button for u in UNITS + CRAZY_UNITS],
             "MappedImage": _pictures()}
     taken = [f"{kind} {n}" for kind, names in ours.items() for n in names if n.lower() in chaos.ini[kind]]
-    taken += [label for label in labels(chaos.strings) if label.lower() in chaos.strings]
-    taken += [p for p in (PLANT_INI, IMAGES_INI) if p.lower() in chaos.ini_files]
+    taken += [label for label in labels(chaos.strings, crazy) if label.lower() in chaos.strings]
+    taken += [p for p in (PLANT_INI, IMAGES_INI, crazy_mod.OBJECT_INI) if p.lower() in chaos.ini_files]
     try:                                    # a sheet of that name in Chaos or the game: the picture reader finds it
         chaos.picture({"Texture": TEXTURE})
         taken.append(TEXTURE_PATH)
@@ -303,20 +390,24 @@ def _raw(chaos, path):
     return bigfile.read_file(*chaos.ini_files[path.lower()]).decode("latin-1")
 
 
-def build_files(chaos):
+def build_files(chaos, crazy=None):
     """{archive path: bytes}: the button lists and buttons (Chaos's files + ours), the plant object and its pictures
-    (INI in Latin-1), and the plant's picture sheet."""
-    _check_names(chaos)
-    texts = {COMMAND_SET_INI: command_set_ini(chaos),
+    (INI in Latin-1), the plant's picture sheet, and the Crazy tanks (their INI file, models, textures, sounds)."""
+    crazy = _crazy(crazy)
+    _check_names(chaos, crazy)
+    texts = {COMMAND_SET_INI: command_set_ini(chaos, crazy),
              COMMAND_BUTTON_INI: command_button_ini(chaos),
              PLANT_INI: COMMENT + EOL + plant_object(_raw(chaos, WAR_FACTORY_INI)),
-             IMAGES_INI: mapped_images(chaos)}
-    return {**{p: t.encode("latin-1") for p, t in texts.items()}, TEXTURE_PATH: texture()}
+             IMAGES_INI: mapped_images(chaos, crazy)}
+    blocks = crazy_mod.for_kwai(crazy_mod.repicture(crazy_mod.toughen(crazy_mod.closure(crazy, chaos))))
+    art = crazy_mod.assets(crazy, blocks, crazy_mod.game_paths(chaos), pictures=_crazy_pictures(chaos, crazy))
+    return {**{p: t.encode("latin-1") for p, t in texts.items()}, TEXTURE_PATH: texture(),
+            crazy_mod.OBJECT_INI: crazy_mod.object_ini(blocks), **art}
 
 
-def overlay(chaos):
+def overlay(chaos, crazy=None):
     """(files, labels) for Cameo Names' reader (Chaos.add_overlay): the plant's INI files and text labels, the texts
     copied from Tooltip Marks' marked Generals.str (Chaos's V4 tooltip has Strong/Weak lines), as its own copy has."""
     str_files, _counts = tooltip_marks.build_files(chaos.generals_str(),
                                                    inline_ok=getattr(chaos, "INLINE_STRONG_WEAK_OK", False))
-    return build_files(chaos), labels(cn.str_entries(str_files[tooltip_marks.STR_NAME].decode("latin-1")))
+    return build_files(chaos, crazy), labels(cn.str_entries(str_files[tooltip_marks.STR_NAME].decode("latin-1")), crazy)
