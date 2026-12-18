@@ -161,7 +161,15 @@ Skirmish as Kwai, fresh game, Cameo Names Classic on:
 
 ## Results
 
-- 2026-12-18 Crazy super tanks built (branch `worktree-crazy-super-tanks`). Not installed yet; checks 9-13 pending.
+- 2026-12-18 Crazy super tanks built (branch `worktree-crazy-super-tanks`), merged into local main, rebuilt there
+  (byte-identical to the branch builds) and INSTALLED: `!!ChaosHeavyWeaponsPlant.gib` 4,997,656 bytes `FF35AEF0...22B4ED7E`,
+  Cameo Names Modern 71,605,925 `650FDA75...E1ACB28A`, Classic 71,605,925 `039D81F0...7F550812`, Tactical 71,614,481
+  `4EE47FEF...7EE3DA36`, Tooltip Marks 810,792 `4CE7DC61...A863F79C`; every installed file matches its build by sha256.
+  The old 5 are in `dist\backup\2026-12-18-before-crazy-tanks\`; the tip font was unchanged. Generals Vanguard: only
+  `V015`/`V016`/`V017` swapped in place (not a `build_vanguard_chaos.py` refresh, which would have moved the hand-placed
+  `V024_StartingBaseTest.big`); old ones in `dist\backup\2026-12-18-vanguard-before-crazy-tanks\`; load check reached the
+  menu in 8 s, no crash report. Suite on merged main: 1529/1530 (only `test_real_layout`, from the Starting Base test
+  add-on). Checks 9-13 pending.
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names
