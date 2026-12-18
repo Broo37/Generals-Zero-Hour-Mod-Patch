@@ -106,22 +106,26 @@ def popup_wnd(text, family=FAMILY):
     return _BOX.sub(lambda m: ours + m.group(1) + 'HEADERTEMPLATE = "[NONE]";', text)
 
 
+CAPTION_EXTRA = {"\xa0": 0x20, "\xb7": 0x2022}   # the source lacks them: no-break space, middle dot
+
+
 def build_font(src=SOURCE, family=FAMILY, postscript=POSTSCRIPT, extra=EXTRA,
-               origin="Comic Shanns Mono Nerd Font Propo"):
+               origin="Comic Shanns Mono Nerd Font Propo", icons=ICONS, keep=None):
     """The font file bytes of `family` (default CCN Tip Mono, .otf; Contra's CCN Tip Code from CODE_SOURCE, .ttf):
     src cut down to ASCII, its Latin-1 and the glyphs ICONS and `extra` ({Latin-1 character: code point} for
-    characters the source lacks) draw, each of those characters mapped to its glyph, every family / full / unique /
+    characters the source lacks) draw (`icons` in place of ICONS, `keep` in place of ASCII + Latin-1), each of those characters mapped to its glyph, every family / full / unique /
     PostScript / typographic family name renamed (`origin` named in the unique name; the copyright and license records
     kept)."""
     from fontTools import subset
     from fontTools.ttLib import TTFont
     font = TTFont(src)
     best = font.getBestCmap()
-    drawn = {ord(ch): cp for ch, cp in list(ICONS.values()) + list(extra.items())}
+    drawn = {ord(ch): cp for ch, cp in list(icons.values()) + list(extra.items())}
     missing = [hex(cp) for cp in drawn.values() if cp not in best]
     if missing:
         raise ValueError(f"source font lacks {missing}")
-    keep = list(range(0x20, 0x7F)) + [c for c in range(0xA0, 0x100) if c in best and c not in drawn]
+    if keep is None:
+        keep = list(range(0x20, 0x7F)) + [c for c in range(0xA0, 0x100) if c in best and c not in drawn]
     opts = subset.Options()
     opts.name_IDs = ["*"]
     opts.name_languages = ["*"]
@@ -151,6 +155,53 @@ def build_font(src=SOURCE, family=FAMILY, postscript=POSTSCRIPT, extra=EXTRA,
     out = io.BytesIO()
     font.save(out)
     return out.getvalue()
+
+
+CAPTION_FAMILY = "Arial Unicode MS"      # the name Vanguard hardcodes for "Building: 65%" (vanguard_mod.py)
+CAPTION_FILE = "CCNCaption.otf"
+CAPTION_DONOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts", "ComicRelief-Regular.ttf")  # SIL OFL
+
+
+def build_caption_font():
+    """The same letters as CCN Tip Mono, named CAPTION_FAMILY so Vanguard's object captions draw them. No icons: every
+    character keeps its own glyph, and the characters above Latin-1 the source has stay in, because Vanguard also
+    tries this name first for those (W3DGameFont.cpp LoadUnicodeFallbackFont)."""
+    from fontTools.ttLib import TTFont
+    keep = [c for c in TTFont(SOURCE).getBestCmap() if 0x20 <= c < 0xE000]
+    font = TTFont(io.BytesIO(build_font(family=CAPTION_FAMILY, postscript="CCNCaption-Regular", extra=CAPTION_EXTRA,
+                                        icons={}, keep=keep)))
+    _borrow(font, TTFont(CAPTION_DONOR))
+    out = io.BytesIO()
+    font.save(out)
+    return out.getvalue()
+
+
+def _borrow(font, donor):
+    """Add to `font` (PostScript outlines) the Latin-1 and higher letters only `donor` has (Russian, Greek...), scaled
+    to its size: Windows draws a box for them in this font, where Arial had them."""
+    from fontTools.pens.t2CharStringPen import T2CharStringPen
+    from fontTools.pens.transformPen import TransformPen
+    have, theirs, glyphs = font.getBestCmap(), donor.getBestCmap(), donor.getGlyphSet()
+    scale = font["head"].unitsPerEm / donor["head"].unitsPerEm
+    top = font["CFF "].cff.topDictIndex[0]
+    strings, private = top.CharStrings, top.Private
+    order, added = list(font.getGlyphOrder()), {}
+    for c, name in sorted(theirs.items()):
+        if not 0xA0 <= c < 0xE000 or c in have:
+            continue
+        new, width = f"uni{c:04X}", round(donor["hmtx"][name][0] * scale)
+        pen = T2CharStringPen(width - private.nominalWidthX, glyphs)
+        glyphs[name].draw(TransformPen(pen, (scale, 0, 0, scale, 0, 0)))
+        strings.charStringsIndex.append(pen.getCharString(private=private, globalSubrs=top.GlobalSubrs))
+        strings.charStrings[new] = len(strings.charStringsIndex) - 1
+        font["hmtx"][new] = (width, round(donor["hmtx"][name][1] * scale))
+        order.append(new)
+        added[c] = new
+    top.charset = order
+    font.setGlyphOrder(order)
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            table.cmap.update(added)
 
 
 def text_px(font, text):

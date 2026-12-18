@@ -367,8 +367,8 @@ class VanguardFixesTests(unittest.TestCase):
                                        "Window\\ControlBarPopupDescription.wnd": self.BOX % {b"font": b"Arial", b"size": b"8", b"template": b"LabelSmall"}})
         paths = [self.chaos, self._tip_font_addon(b"CCN Tip Mono", b"14", b"[NONE]")]
         fixes = vm.vanguard_fixes(self.game, self.overlay, paths)
-        self.assertEqual(fixes["Data\\English\\Language.ini"],
-                         self.LANGUAGE.replace(b'UnicodeFontName = "Comic Sans MS"', b'UnicodeFontName = "CCN Tip Mono"'))
+        ours = self.LANGUAGE.replace(b'UnicodeFontName = "Comic Sans MS"', b'UnicodeFontName = "CCN Tip Mono"')
+        self.assertEqual(fixes["Data\\English\\Language.ini"], vm._caption_font_fix(ours, vm.caption_font_path()))
         self.assertEqual(vm.describe_fixes(fixes, paths)["edited"], ["Data\\English\\Language.ini"])
 
     def test_tooltip_font_left_alone_when_the_box_keeps_its_header_template(self):
@@ -399,6 +399,111 @@ class VanguardFixesTests(unittest.TestCase):
                          ["Data\\INI\\Object\\CivilianBuilding.ini", "Data\\INI\\Object\\TankGeneral.ini"])
 
 
+class FlatBulletTests(unittest.TestCase):
+    """Vanguard runs 60 logic ticks a second, retail 30. Chaos fires most bullets as invisible projectiles lobbed 300
+    above both ends at WeaponSpeed 9999: at 30 ticks a shot is drawn at 2 points (gun, target), at 60 at 3 or 4, so on
+    Vanguard the bullet flies into the sky and back down (seen 2026-12-11, a Rebel shooting a Battlemaster)."""
+    setUp = VanguardFixesTests.setUp
+    tearDown = VanguardFixesTests.tearDown
+    _fixes = VanguardFixesTests._fixes
+
+    # Chaos's WeaponTracerObjects.ini has Unix line ends
+    TRACERS = (b"Object GenericMachinegunProjectile\n"
+               b"  Draw = W3DModelDraw ModuleTag_Art01\n    DefaultConditionState\n      Model = NONE\n    End\n  End\n"
+               b"  KindOf = PROJECTILE NO_COLLIDE\n"
+               b"  Behavior = DumbProjectileBehavior ModuleTag_04\n    DetonateCallsKill = Yes\n"
+               b"    FirstHeight = 300\n    SecondHeight = 300 ; up high\n"
+               b"    FirstPercentIndent = 0%\n    SecondPercentIndent = 100%\n"
+               b"    FlightPathAdjustDistPerSecond = 9999\n  End\nEnd\n\n"
+               b"Object Lazr_RailGunBeam\n  Behavior = DumbProjectileBehavior ModuleTag_04\n"
+               b"    FirstHeight = 100\n    SecondHeight = 300\n    FirstPercentIndent = 0%\n    SecondPercentIndent = 100%\n"
+               b"  End\nEnd\n\n"
+               b"Object MortarShell\n  Behavior = DumbProjectileBehavior ModuleTag_04\n"
+               b"    FirstHeight = 50\n    SecondHeight = 180\n    FirstPercentIndent = 30%\n    SecondPercentIndent = 70%\n"
+               b"  End\nEnd\n")
+    WEAPONS = (b"Weapon GLARebelRPDMachineGun\r\n  AttackRange = 175.0\r\n  WeaponSpeed = 9999\r\n"
+               b"  ProjectileObject = GenericMachinegunProjectile\r\nEnd\r\n"
+               b"Weapon Lazr_ArtillaryRailgun\r\n  AttackRange = 600\r\n  WeaponSpeed = 9999\r\n"
+               b"  ProjectileObject = Lazr_RailGunBeam\r\nEnd\r\n"
+               b"Weapon Infa_MortarGun\r\n  AttackRange = 400\r\n  WeaponSpeed = 250\r\n"
+               b"  ProjectileObject = MortarShell\r\nEnd\r\n")
+
+    def test_lob_model(self):
+        # DumbProjectileBehavior::calcFlightPath: ceil(length / speed per tick) points, the first at the gun
+        rebel = (300, 300, 0.0, 1.0)
+        self.assertEqual(len(vm.lob_heights(175, rebel, 9999 / 30)), 2)  # GenLauncher: gun, target
+        at60 = vm.lob_heights(175, rebel, 9999 / 60)
+        self.assertEqual(len(at60), 4)  # Vanguard: gun, 2 points in the sky, target
+        self.assertGreater(max(at60), 200)
+        self.assertEqual(len(vm.lob_heights(175, (0, 0, 0.0, 1.0), 9999 / 60)), 2)  # flat: gun, target again
+        self.assertGreater(len(vm.lob_heights(600, (100, 300, 0.0, 1.0), 9999 / 30)), 2)  # railgun: GenLauncher shows it
+
+    def test_bullet_lob_is_flattened(self):
+        bigfile.write_big(self.chaos, {"Data\\INI\\Object\\WeaponTracerObjects.ini": self.TRACERS,
+                                       "Data\\INI\\Weapon.ini": self.WEAPONS})
+        fixes = self._fixes()
+        self.assertEqual(fixes["Data\\INI\\Object\\WeaponTracerObjects.ini"], self.TRACERS.replace(
+            b"    FirstHeight = 300\n", b"    FirstHeight = 0 ; Chaos for Vanguard: flat bullet, was 300\n").replace(
+            b"    SecondHeight = 300 ; up high\n",
+            b"    SecondHeight = 0 ; Chaos for Vanguard: flat bullet, was 300 ; up high\n"))  # railgun, mortar as they were
+        self.assertEqual(vm.flat_bullets_in(fixes), ["GenericMachinegunProjectile"])
+        self.assertNotIn("Data\\INI\\Weapon.ini", fixes)
+
+    def test_flattened_in_a_moved_unit_file(self):
+        # Chaos's WeaponObjects.ini is one of the 44 files the community patch blanks: its content already moved
+        bigfile.write_big(os.path.join(self.overlay, "500_900_CommunityPatch_CoreINI.big"),
+                          {"Data\\INI\\Object\\WeaponObjects.ini": b""})
+        bigfile.write_big(self.chaos, {"Data\\INI\\Object\\WeaponObjects.ini": self.TRACERS,
+                                       "Data\\INI\\Weapon.ini": self.WEAPONS})
+        fixes = self._fixes()
+        self.assertEqual(fixes["Data\\INI\\Object\\WeaponObjects.ini"], b"")  # stays empty
+        moved = fixes["Data\\INI\\Object\\WeaponObjects_ChaosForVanguard.ini"]
+        self.assertIn(b"    FirstHeight = 0 ; Chaos for Vanguard: flat bullet, was 300\n", moved)
+        self.assertEqual(vm.flat_bullets_in(fixes), ["GenericMachinegunProjectile"])
+
+    def test_a_lob_that_retail_shows_is_kept(self):
+        # a second, slow weapon fires the same projectile: 30 ticks draw its arc, so the arc is Chaos's design
+        slow = b"Weapon SlowGun\r\n  AttackRange = 300\r\n  WeaponSpeed = 400\r\n  ProjectileObject = GenericMachinegunProjectile\r\nEnd\r\n"
+        bigfile.write_big(self.chaos, {"Data\\INI\\Object\\WeaponTracerObjects.ini": self.TRACERS,
+                                       "Data\\INI\\Weapon.ini": self.WEAPONS + slow})
+        self.assertNotIn("Data\\INI\\Object\\WeaponTracerObjects.ini", self._fixes())
+
+    def test_inherited_lob_is_refused(self):
+        # flattening the parent would change every object built on it: decide by hand first
+        child = self.TRACERS + b"\nChildObject RebelTracer GenericMachinegunProjectile\nEnd\n"
+        bigfile.write_big(self.chaos, {"Data\\INI\\Object\\WeaponTracerObjects.ini": child,
+                                       "Data\\INI\\Weapon.ini": self.WEAPONS.replace(
+                                           b"= GenericMachinegunProjectile", b"= RebelTracer")})
+        with self.assertRaises(vm.VanguardMismatch):
+            self._fixes()
+
+    def test_bullet_defined_twice_is_refused(self):
+        bigfile.write_big(self.chaos, {"Data\\INI\\Object\\WeaponTracerObjects.ini": self.TRACERS,
+                                       "Data\\INI\\Object\\Shared\\Weapon\\Tracers.ini": self.TRACERS.split(b"\n\n")[0],
+                                       "Data\\INI\\Weapon.ini": self.WEAPONS})
+        with self.assertRaises(vm.VanguardMismatch):  # which one does the game keep? decide by hand
+            self._fixes()
+
+    def test_manifest_names_the_flat_bullets(self):
+        bigfile.write_big(self.chaos, {"Data\\INI\\Object\\WeaponTracerObjects.ini": self.TRACERS,
+                                       "Data\\INI\\Weapon.ini": self.WEAPONS})
+        mod = os.path.join(self.tmp.name, "Mods", "Shockwave Chaos")
+        vm.build(mod, [self.chaos], {}, self._fixes(), log=lambda *_: None)
+        with open(os.path.join(mod, vm.MANIFEST), encoding="utf-8") as f:
+            self.assertIn("flat bullets (1): GenericMachinegunProjectile\n", f.read())
+
+
+_REAL = {}
+
+
+def _real_fixes(addons=("Chaos Private Tweaks",)):
+    """vanguard_fixes for the installed Chaos with `addons`, worked out once (it reads every INI file)."""
+    if addons not in _REAL:
+        paths = vm.chaos_archives(GAME_DIR, list(addons))
+        _REAL[addons] = (paths, vm.vanguard_fixes(GAME_DIR, vm.OVERLAY_DIR, paths))
+    return _REAL[addons]
+
+
 @unittest.skipUnless(HAVE_CHAOS, "Chaos not installed")
 class RealChaosTests(unittest.TestCase):
     def test_real_layout(self):
@@ -413,9 +518,8 @@ class RealChaosTests(unittest.TestCase):
 
     @unittest.skipUnless(os.path.isdir(vm.OVERLAY_DIR), "Generals Vanguard not installed")
     def test_real_vanguard_fixes(self):
-        paths = vm.chaos_archives(GAME_DIR, ["Chaos Private Tweaks"])
+        paths, fixes = _real_fixes()
         self.assertTrue(vm.top_level_only_triggers(paths, vm.OVERLAY_DIR))  # what made Chaos's units vanish
-        fixes = vm.vanguard_fixes(GAME_DIR, vm.OVERLAY_DIR, paths)
         self.assertEqual(fixes["Data\\INI\\Object\\TankGeneral.ini"], b"")
         self.assertIn("Data\\INI\\Object\\WeaponObjects_ChaosForVanguard.ini", fixes)
         self.assertIn(b"SellPercentage", fixes[vm.GAMEDATA_FIX])
@@ -423,8 +527,41 @@ class RealChaosTests(unittest.TestCase):
         self.assertIn(b"RecenterTime          = 4294967295", hellstorm)
         self.assertRegex(fixes["Data\\INI\\Video.ini"], rb"Video EALogoMovie\s+Filename\s*=\s*Shw_Intro\b")
         self.assertEqual(vm.describe_fixes(fixes, paths)["edited"],
-                         ["Data\\INI\\Object\\China\\SpecialWeapons\\Defences\\HellStorm.ini", "Data\\INI\\Video.ini"])
+                         ["Data\\INI\\Object\\China\\SpecialWeapons\\Defences\\HellStorm.ini",
+                          "Data\\INI\\Object\\WeaponTracerObjects.ini",  # flat bullets
+                          "Data\\INI\\Video.ini"])
         self.assertNotIn("Data\\English\\Language.ini", fixes)  # no tooltip font add-on: Chaos's Comic Sans MS stays
+
+    @unittest.skipUnless(os.path.isdir(vm.OVERLAY_DIR), "Generals Vanguard not installed")
+    def test_real_flat_bullets(self):
+        paths, fixes = _real_fixes()
+        flat = vm.flat_bullets_in(fixes)
+        for name in ("GenericMachinegunProjectile",  # the Rebel's RPD, 65 weapons
+                     "GenericMachinegunHeroicProjectile", "GenericAutoCannonCannonProjectile",
+                     "GenericHeavyMachinegunAirProjectile", "ZSU57CannonProjectileGround", "AmericaA10Projectile",
+                     "SpectreGattlingCannonProjectile", "TestLeechShell"):
+            self.assertIn(name, flat)
+        self.assertNotIn("Lazr_RailGunBeam", flat)  # Railgun Artillery keeps its arc (the player likes it)
+        self.assertNotIn("MortarShell", flat)  # a visible lob in GenLauncher too
+        self.assertEqual(len(flat), 36)
+        self.assertEqual(fixes["Data\\INI\\Object\\WeaponObjects.ini"], b"")  # the blanked file stays empty
+        # each edited file differs from what Chaos serves only in FirstHeight / SecondHeight lines of those objects
+        served = vm._winners(sorted(paths, key=lambda p: vm.target_names(paths)[p]))
+        notes = 0
+        for name, data in fixes.items():
+            if vm.FLAT_NOTE.encode() not in data:
+                continue
+            low = name.lower()
+            if low.endswith(vm.MOVED_SUFFIX.lower() + ".ini"):
+                low = low[:-len(vm.MOVED_SUFFIX) - 4] + ".ini"
+            archive, real, _size = served[low]
+            old, new = bigfile.read_file(archive, real).splitlines(), data.splitlines()
+            self.assertEqual(len(old), len(new), name)
+            for a, b in zip(old, new):
+                if a != b:
+                    self.assertRegex(b, rb"^\s*(First|Second)Height\s*= 0 ; Chaos for Vanguard: flat bullet, was \d")
+                    notes += 1
+        self.assertGreaterEqual(notes, 36)
 
     @unittest.skipUnless(os.path.isdir(vm.OVERLAY_DIR), "Generals Vanguard not installed")
     def test_real_tactical_tooltip_font(self):
@@ -433,6 +570,22 @@ class RealChaosTests(unittest.TestCase):
         language = vm.vanguard_fixes(GAME_DIR, vm.OVERLAY_DIR, paths)["Data\\English\\Language.ini"]
         self.assertRegex(language, rb'(?m)^\s*UnicodeFontName\s*=\s*"CCN Tip Mono"')
         self.assertRegex(language, rb'(?m)^\s*TooltipFontName\s*=\s*"Comic Sans MS" 8')  # the rest stays Chaos's
+        # "Building: 65%": Vanguard hardcodes Arial Unicode MS, so the game loads our font under that name
+        self.assertIn(b"\n  LocalFontFile = " + vm.caption_font_path().encode(), language)
+        self.assertLess(language.index(b"Language"), language.index(b"LocalFontFile"))
+
+
+class CaptionFontTests(unittest.TestCase):
+    def test_line_goes_inside_the_language_block(self):
+        self.assertEqual(vm._caption_font_fix(b"; c\r\nLanguage\r\n  A = 1\r\nEnd\r\n", "C:\\x\\f.otf"),
+                         b"; c\r\nLanguage\r\n  LocalFontFile = C:\\x\\f.otf\r\n  A = 1\r\nEnd\r\n")
+
+    def test_refuses_what_the_ini_reader_would_split(self):
+        for path in ("C:\\a b\\f.otf", "C:\\a=b\\f.otf", "C:\\\u00e9\\f.otf"):
+            with self.assertRaises(vm.VanguardMismatch):
+                vm._caption_font_fix(b"Language\r\nEnd\r\n", path)
+        with self.assertRaises(vm.VanguardMismatch):
+            vm._caption_font_fix(b"; nothing\r\n", "C:\\f.otf")
 
 
 if __name__ == "__main__":

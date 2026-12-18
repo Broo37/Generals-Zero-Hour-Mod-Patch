@@ -81,6 +81,8 @@ def main(argv):
                   f"{', '.join(os.path.basename(n) for n in kinds['moved'])}")
             for n in kinds["edited"]:
                 print(f"  {extra['fixes']}  <- edited {n}")
+            flat = vm.flat_bullets_in(fixes)
+            print(f"  {extra['fixes']}  <- flat bullets ({len(flat)}): {', '.join(flat)}")
             if vm.GAMEDATA_FIX in fixes:
                 print(f"  {extra['fixes']}  <- {vm.GAMEDATA_FIX}:")
                 for line in fixes[vm.GAMEDATA_FIX].decode("latin-1").splitlines():
@@ -88,8 +90,11 @@ def main(argv):
                         print(f"      {line}")
         maps(dry_run=True)
         return warn(mod_dir, paths, loose, [n for n, v in fixes.items() if not v])
+    if b"LocalFontFile" in fixes.get(vm.LANGUAGE_INI, b""):
+        vm.write_caption_font()      # first: the Language.ini in the fixes archive names this file
     vm.build(mod_dir, paths, loose, fixes)
-    print(f"done: {len(names)} archives + {len(loose)} loose files packed in one more + {len(fixes)} Vanguard fixes")
+    print(f"done: {len(names)} archives + {len(loose)} loose files packed in one more + {len(fixes)} Vanguard fixes "
+          f"({len(vm.flat_bullets_in(fixes))} flat bullets)")
     maps(dry_run=False)
     return warn(mod_dir, vm.mod_archives(mod_dir))
 

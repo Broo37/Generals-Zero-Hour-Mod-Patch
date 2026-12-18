@@ -26,11 +26,12 @@ How Vanguard reads a mod folder (verified in its source, GeneralsVanguard 083c67
   '!', '340_' or '500_' as patch archives: our names start with 'V' + a number.
 """
 import hashlib
+import math
 import os
 import re
 import shutil
 
-from tools import bigfile
+from tools import bigfile, tip_font
 
 GAME_DIR = r"C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
 CHAOS = "Shockwave Chaos Mod"
@@ -372,6 +373,42 @@ def _tooltip_font_fix(wnd, language):
     return language[:m.start(1)] + b'"' + fonts[0] + b'"' + language[m.end(1):]
 
 
+_LANGUAGE_OPEN = re.compile(rb"(?mi)^[ \t]*Language\b[^\r\n]*(\r?\n)")
+
+
+def caption_font_path():
+    """Where the caption font file lives: next to Mods, because the launcher refuses a mod folder with loose files."""
+    return os.path.join(os.path.dirname(vanguard_mods_dir()), "Fonts", tip_font.CAPTION_FILE)
+
+
+def _caption_font_fix(language, path):
+    """Language.ini that also loads the font file at `path` (LocalFontFile: GlobalLanguage::init hands it to Windows'
+    AddFontResource while the game runs). Vanguard draws "Building: 65%" in a hardcoded "Arial Unicode MS", then Arial,
+    and never looks at DrawableCaptionFont (Drawable.cpp ResolveDrawableCaptionFont), so the only way in is a font
+    with that name."""
+    if re.search(r'[\s="]', path) or not path.isascii():
+        raise VanguardMismatch(f"{path}: LocalFontFile cannot name a path with spaces, '=', quotes or accents")
+    m = _LANGUAGE_OPEN.search(language)
+    if m is None:
+        raise VanguardMismatch(f"{LANGUAGE_INI} has no Language block to add the caption font to")
+    return language[:m.end()] + b"  LocalFontFile = " + path.encode("ascii") + m.group(1) + language[m.end():]
+
+
+def write_caption_font(log=print):
+    """Write the caption font file (only when it changed)."""
+    path, data = caption_font_path(), tip_font.build_caption_font()
+    if os.path.exists(path):
+        with open(path, "rb") as f:
+            if f.read() == data:
+                log(f"same   {path}")
+                return path
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+    log(f"write  {path}")
+    return path
+
+
 _TOKEN = re.compile(rb"[^\s=:,;]+")
 _INT_PREFIX = re.compile(rb"-?\d+")
 _REAL_PREFIX = re.compile(rb"-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
@@ -424,6 +461,215 @@ def _number_fix(name, data):
     return b"".join(out) if changed else None
 
 
+# Flat bullets. Vanguard runs 60 logic ticks a second (generals-stderr.log "[GXFPS] ... tick=60"), retail 30. INI speeds
+# are per second and become per tick (INI::parseVelocityReal), so at 60 a projectile covers half as much per tick.
+# DumbProjectileBehavior::calcFlightPath cuts its flight, a Bezier curve whose two middle control points stand
+# FirstHeight and SecondHeight above the higher end (or the highest ground between), into ceil(length / speed per
+# tick) points (BezierSegment::getSegmentPoints, t = i/(n-1)) and moves one point per tick. Chaos fires most bullets
+# as invisible projectiles lobbed 300 above both ends at WeaponSpeed 9999: at 30 ticks a shot is 2 points, the gun and
+# the target, so the lob never shows; at 60 it is 3 or 4, one or two of them about 200 up, and Vanguard draws the
+# bullet flying into the sky and back down (seen 2026-12-11: a Rebel shooting a Battlemaster). The damage is not
+# affected. Such projectiles get FirstHeight and SecondHeight 0, so they fly straight, as GenLauncher draws them.
+TICKS_GENLAUNCHER, TICKS_VANGUARD = 30, 60
+SHORT_SHOT = 60.0  # distance of the test shot (or the weapon's range, if shorter)
+SHOT_STEP = 25.0  # longer test shots, up to the weapon's range
+MUZZLE_Z, TARGET_Z = 10.0, 5.0  # flat ground: a gun barrel's height, a tank's middle
+SKY = 40.0  # a drawn point this far above the higher end is "in the sky"
+# lobs that are bullets by the rule but stay: Railgun Artillery's beam, whose arc GenLauncher draws too at its 600
+# range, and the player likes it (2026-12-11)
+KEEP_ARCS = {"lazr_railgunbeam"}
+FLAT_NOTE = "; Chaos for Vanguard: flat bullet, was "
+_OBJ_HEADER = re.compile(r"^[ \t]*(Object|ChildObject|ObjectReskin)[ \t]+([^\s;]+)(?:[ \t]+([^\s;]+))?", re.I)
+_WEAPON_HEADER = re.compile(r"^[ \t]*Weapon[ \t]+([^\s;=]+)[ \t]*(?:;.*)?$", re.I)
+_DUMB = re.compile(r"^[ \t]*Behavior[ \t]*=[ \t]*DumbProjectileBehavior\b", re.I)
+_HEIGHT = re.compile(r"^([ \t]*(?:First|Second)Height[ \t]*=[ \t]*)([^\s;]+)", re.I)
+_NUMBER = re.compile(r"[-+]?\d*\.?\d+")
+
+
+def lob_heights(distance, lob, speed_per_tick):
+    """Heights of the points a DumbProjectile is drawn at, one per logic tick, for a shot `distance` long over flat
+    ground: the first at the gun, the last at the target. lob = (FirstHeight, SecondHeight, FirstPercentIndent,
+    SecondPercentIndent as a fraction)."""
+    first, second, in1, in2 = lob
+    top = max(MUZZLE_Z, TARGET_Z)
+    ctrl = ((0.0, MUZZLE_Z), (distance * in1, top + first), (distance * in2, top + second), (distance, TARGET_Z))
+
+    def at(t):
+        u = 1 - t
+        return tuple(u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * d for a, b, c, d in zip(*ctrl))
+
+    curve = [at(i / 256) for i in range(257)]
+    length = sum(math.dist(a, b) for a, b in zip(curve, curve[1:]))
+    n = max(1, math.ceil(length / speed_per_tick)) if speed_per_tick > 0 else 1
+    return [at(i / (n - 1))[1] for i in range(n)] if n > 1 else [MUZZLE_Z]
+
+
+def _code(line):
+    return line.split(";")[0].split("//")[0].strip()
+
+
+def _number(value, default):
+    m = _NUMBER.match(value.strip()) if value else None
+    return float(m.group()) if m else default
+
+
+def _weapons(texts):
+    """[{field lower: value}] of every Weapon block in `texts` ({name: latin-1 text})."""
+    out = []
+    for text in texts.values():
+        fields = None
+        for line in text.splitlines():
+            code = _code(line)
+            if fields is None:
+                if code and _WEAPON_HEADER.match(line.split(";")[0]):
+                    fields = {}
+            elif code.lower() == "end":
+                out.append(fields)
+                fields = None
+            elif "=" in code:
+                key, value = code.split("=", 1)
+                fields[key.strip().lower()] = value.strip()
+    return out
+
+
+def _projectile_defs(texts):
+    """{object name lower: [(file, name, parent, (start, end) of its DumbProjectileBehavior block or None,
+    {field lower: value} of that block)]}: every Object / ChildObject / ObjectReskin in `texts` ({name: latin-1 text}).
+    An object runs to the next object header (some Chaos files put a nested End in column 0)."""
+    out = {}
+    for file, text in texts.items():
+        heads = []
+        pos = 0
+        for line in text.splitlines(keepends=True):
+            m = _OBJ_HEADER.match(line.split(";")[0])
+            if m and "=" not in line.split(";")[0]:
+                heads.append((pos, m))
+            pos += len(line)
+        for i, (start, m) in enumerate(heads):
+            end = heads[i + 1][0] if i + 1 < len(heads) else len(text)
+            block, fields, pos, inside = None, {}, start, None
+            for line in text[start:end].splitlines(keepends=True):
+                if inside is None and block is None and _DUMB.match(line):
+                    inside = pos
+                elif inside is not None:
+                    code = _code(line)
+                    if code.lower() == "end":
+                        block, inside = (inside, pos + len(line)), None
+                    elif "=" in code:
+                        key, value = code.split("=", 1)
+                        fields[key.strip().lower()] = value.strip()
+                pos += len(line)
+            name, parent = m.group(2), m.group(3) if m.group(1).lower() != "object" else None
+            out.setdefault(name.lower(), []).append((file, name, parent, block, fields))
+    return out
+
+
+def _lob(fields):
+    pct = lambda v: _number((v or "0").rstrip("%"), 0.0) / 100  # noqa: E731
+    return (_number(fields.get("firstheight"), 0.0), _number(fields.get("secondheight"), 0.0),
+            pct(fields.get("firstpercentindent")), pct(fields.get("secondpercentindent")))
+
+
+def _bullet_lob(weapon, lob):
+    """(hidden, sky) for `weapon` firing `lob`: hidden = 30 ticks draw a short shot (SHORT_SHOT, or the weapon's range
+    if shorter) at the gun and the target only; sky = at some distance up to the weapon's range (every SHOT_STEP) 30
+    ticks hide the lob but 60 draw a point in the sky."""
+    rng = _number(weapon.get("attackrange"), 0.0)
+    short = min(SHORT_SHOT, rng) if rng > 0 else SHORT_SHOT
+    top = _number(weapon.get("weaponspeed"), 999999.0 * TICKS_GENLAUNCHER)
+    scaled = (weapon.get("scaleweaponspeed") or "no").lower().startswith("y")
+    low, slow = _number(weapon.get("minimumattackrange"), 0.0), _number(weapon.get("minweaponspeed"), 0.0)
+
+    def speed(distance):  # DumbProjectileBehavior::projectileFireAtObjectOrPosition, ScaleWeaponSpeed
+        if scaled and rng > low:
+            return (distance - low) / (rng - low) * (top - slow) + slow
+        return top
+
+    def hidden_at(distance):
+        return len(lob_heights(distance, lob, speed(distance) / TICKS_GENLAUNCHER)) <= 2
+
+    def sky_at(distance):
+        middle = lob_heights(distance, lob, speed(distance) / TICKS_VANGUARD)[1:-1]
+        return max(middle, default=0.0) > max(MUZZLE_Z, TARGET_Z) + SKY
+
+    if not hidden_at(short):
+        return False, False
+    distance = short
+    while distance <= max(rng, short) and hidden_at(distance):
+        if sky_at(distance):
+            return True, True
+        distance += SHOT_STEP
+    return True, False
+
+
+def flat_bullet_fix(files):
+    """{file name: new bytes} that flatten every bullet lob 30 ticks never draw but 60 draw in the sky.
+    files = {name lower: (name, bytes)}: every INI file as Vanguard will read it (the fixes included). A projectile is
+    a bullet when every weapon firing it hides its lob at 30 ticks on a short shot, and it is flattened when a weapon
+    shows it in the sky at 60 on a shot 30 still draw flat (_bullet_lob), unless KEEP_ARCS names it. Objects are looked
+    for under Data\\INI only (a map.ini can't be changed here); weapons everywhere."""
+    texts = {name: data.decode("latin-1") for name, data in files.values() if data}
+    data_ini = {n: t for n, t in texts.items() if n.lower().startswith("data\\ini\\")}
+    defs = _projectile_defs(data_ini)
+    fired = {}
+    for weapon in _weapons(texts):
+        proj = (weapon.get("projectileobject") or "").split()[0:1]
+        if proj and proj[0].lower() in defs:
+            fired.setdefault(proj[0].lower(), []).append(weapon)
+    edits = {}  # file: [(start, end) of a DumbProjectileBehavior block]
+    for low, weapons in sorted(fired.items()):
+        if low in KEEP_ARCS:
+            continue
+        file, name, parent, block, fields = defs[low][-1]
+        own = block is not None
+        seen = {low}
+        while block is None and parent and parent.lower() in defs and parent.lower() not in seen:
+            seen.add(parent.lower())
+            _f, _n, parent, block, fields = defs[parent.lower()][-1]
+        if block is None:
+            continue
+        lob = _lob(fields)
+        if lob[0] == 0 and lob[1] == 0:
+            continue
+        checks = [_bullet_lob(w, lob) for w in weapons]
+        if not (all(h for h, _s in checks) and any(s for _h, s in checks)):
+            continue
+        if len(defs[low]) != 1:
+            raise VanguardMismatch(f"{name} is defined {len(defs[low])} times ({[d[0] for d in defs[low]]}): "
+                                   f"decide which to flatten first")
+        if not own:
+            raise VanguardMismatch(f"{name} inherits its lob from {sorted(seen - {low})}: flattening that would change "
+                                   f"every object built on it; decide by hand first")
+        edits.setdefault(file, []).append(block)
+    out = {}
+    for file, blocks in edits.items():
+        text = texts[file]
+        for start, end in sorted(blocks, reverse=True):
+            lines = text[start:end].splitlines(keepends=True)
+            for i, line in enumerate(lines):
+                m = _HEIGHT.match(line)
+                if m and _number(m.group(2), 0.0) != 0:
+                    lines[i] = line[:m.end(1)] + "0 " + FLAT_NOTE + m.group(2) + line[m.end(2):]
+            text = text[:start] + "".join(lines) + text[end:]
+        out[file] = text.encode("latin-1")
+    return out
+
+
+def flat_bullets_in(fixes):
+    """Names of the projectiles flat_bullet_fix flattened in `fixes`, sorted."""
+    out = set()
+    note = FLAT_NOTE.encode("latin-1")
+    for data in fixes.values():
+        if note not in data:
+            continue
+        text = data.decode("latin-1")
+        for found in _projectile_defs({"": text}).values():
+            for _f, name, _p, block, _fields in found:
+                if block and FLAT_NOTE in text[block[0]:block[1]]:
+                    out.add(name)
+    return sorted(out, key=str.lower)
+
+
 def describe_fixes(fixes, paths):
     """{'emptied', 'moved', 'edited' (a Chaos file, changed), 'restored' (the base game's copy of a community patch
     file Chaos lacks), 'gamedata'}: lists of fix names, sorted."""
@@ -452,7 +698,9 @@ def vanguard_fixes(game_dir, overlay_dir, paths):
       when the base game has none (the patch's split objects would define Chaos's objects a second time);
     - GameData lines Chaos sets differently from what Vanguard read before the mod (GAMEDATA_FIX);
     - Chaos's intro moved to the movie slot Vanguard plays at start (_intro_fix);
-    - the tooltip font an add-on's tooltip box names, as UnicodeFontName (_tooltip_font_fix);
+    - the tooltip font an add-on's tooltip box names, as UnicodeFontName (_tooltip_font_fix), and with the Tactical look's
+      font the same letters for "Building: 65%" (_caption_font_fix);
+    - bullet lobs Vanguard's 60 ticks would draw in the sky, flattened (flat_bullet_fix);
     - numbers Vanguard cannot read, written as retail read them (_number_fix)."""
     order = sorted(paths, key=lambda p: target_names(paths)[p])  # Vanguard's load order of our copies
     chaos = _winners(order)
@@ -509,18 +757,29 @@ def vanguard_fixes(game_dir, overlay_dir, paths):
     if box and lang:
         language = _tooltip_font_fix(bigfile.read_file(box[0], box[1]), bigfile.read_file(lang[0], lang[1]))
         if language is not None:
+            if tip_font.FAMILY.encode() in language:
+                language = _caption_font_fix(language, caption_font_path())
             fixes[lang[1].replace("/", "\\")] = language
-    # numbers Vanguard cannot read, in every INI file the mod serves (map.ini files included)
-    fixed = {k.lower() for k in fixes}
+    # every INI file the mod serves (map.ini files included)
+    served = {}
     by_archive = {}
     for low, (archive, real, size) in chaos.items():
-        if low.endswith(".ini") and size and low not in fixed:
+        if low.endswith(".ini") and size:
             by_archive.setdefault(archive, []).append(real)
     for archive, names in by_archive.items():
         for real, data in bigfile.read_files(archive, names).items():
+            served[real.replace("/", "\\")] = (archive, data)
+    # bullets Vanguard's 60 ticks would draw in the sky, in the files as Vanguard will read them
+    current = {name.lower(): (name, data) for name, (_archive, data) in served.items()}
+    current.update((name.lower(), (name, data)) for name, data in fixes.items() if name.lower().endswith(".ini"))
+    fixes.update(flat_bullet_fix(current))
+    # numbers Vanguard cannot read
+    fixed = {k.lower() for k in fixes}
+    for real, (archive, data) in served.items():
+        if real.lower() not in fixed:
             new = _number_fix(f"{os.path.basename(archive)}:{real}", data)
             if new is not None:
-                fixes[real.replace("/", "\\")] = new
+                fixes[real] = new
     for name in list(fixes):
         new = _number_fix(name, fixes[name]) if fixes[name] else None
         if new is not None:
@@ -636,6 +895,9 @@ def build(mod_dir, paths, loose, fixes=None, log=print):
             for kind in ("moved", "edited", "restored"):
                 for n in kinds[kind]:
                     f.write(f"{kind} {n}\n")
+            flat = flat_bullets_in(fixes)
+            if flat:
+                f.write(f"flat bullets ({len(flat)}): {', '.join(flat)}\n")
             if GAMEDATA_FIX in fixes:
                 f.write(f"gamedata {GAMEDATA_FIX}:\n")
                 for line in fixes[GAMEDATA_FIX].decode("latin-1").splitlines():
