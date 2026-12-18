@@ -24,6 +24,35 @@ Design: `docs/superpowers/specs/2026-12-08-heavy-weapons-plant-design.md`; plan:
 `build_heavy_weapons_plant.py`; tests: `tests/test_heavy_weapons_plant.py` (+ overlay tests in
 `tests/test_cameo_names.py`, `tests/test_tooltip_marks.py`). Preview: `previews/heavy-weapons-plant.png`.
 
+## Crazy super tanks (2026-12-18)
+
+The plant also builds two units from the abandoned 2008-2010 **Crazy Mod** (by Jordan, v0.5 + 0.55 patch), asked for
+by the user for Kwai "tougher like Chaos":
+
+| Slot | Unit | Cost / time | Health | Weapon | Range | Limit |
+|---|---|---|---|---|---|---|
+| 2 | **Lead Beam** (`ChinaTankUberGattling`): huge gatling tank | $3000 / 20 s | 1750 | 13.5 per 75 ms vs vehicles, 18.5 vs infantry | 290 (Crazy: 200) | 1 at a time |
+| 3 | **Gattlinglord** (`Tank_ChinaTankUberGattling`): Overlord body with twin gatlings, takes Chaos's bunker, gatling and speaker add-ons | $3000 / 20 s | 1750 | 80 armor-piercing per 0.5 s | 290 (Crazy: 225) | 1 at a time |
+
+- Both see 290 too (Crazy: 150). Everything else is Crazy's, except one Crazy bug: both named an engine sound
+  (`MassiveTankMovingLoop`) that exists nowhere, so that line is commented out (they drove silently in Crazy too).
+- **Private use only** (Crazy Mod's readme). The build reads Crazy's two archives from the git-ignored folder
+  `D:\PROJECTFILE\Project_AI\cnc-generals\sources\crazy-mod\` (`00CrazyMod55.big`, `CrazyMod.big`, plus its
+  Readme). Nothing from them is committed; the preview with their pictures goes to `dist\` only. Without that folder
+  the plant, Cameo Names and Tooltip Marks builds stop (`CrazyMismatch`).
+- How: the retail exe reads Weapon, Locomotor, FXList, OCL, ParticleSystem and audio from single files, but parses any
+  block kind in any INI file (EA `INI.cpp` `theTypeTable`), and loads `Data\INI\Object\` whole. So
+  `tools/crazy_mod.py` walks every block the two tanks need, skips what Chaos already has, and writes the rest (12
+  blocks: 1 AudioEvent, 1 ParticleSystem, 2 FXList, 1 OCL, 1 Locomotor, 4 Weapon, 2 Object) into ONE new file,
+  `Data\INI\Object\PRIVCrazyTanks.ini`, in that order (weapons before the objects that name them). Chaos's own Weapon.ini
+  etc. are not copied. Also shipped from Crazy: 5 models (`Art\W3D\NVLeadBeam*`, `NVGattLrd*`), 4 textures (incl.
+  the Lead Beam picture sheet `LeadBeam.tga`) and 3 sounds (`Data\Audio\Sounds\LeadBeam1-3.wav`). The Gattlinglord's
+  picture is Zero Hour's `SNEmpTank`. The tanks' own button lists (`ChinaTankLeadBeamCommandSet`,
+  `Tank_ChinaTankUberGattDefaultCommandSet`) are appended to the plant's CommandSet.ini copy.
+- Design: `docs/superpowers/specs/2026-12-18-crazy-super-tanks-design.md`; plan:
+  `docs/superpowers/plans/2026-12-18-crazy-super-tanks.md`; tests: `tests/test_crazy_mod.py` and
+  `CrazyTanksPlantTests` in `tests/test_heavy_weapons_plant.py`.
+
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
@@ -72,7 +101,7 @@ python -I -m unittest discover -s tests -t . -p test_heavy_weapons_plant.py
 python -I build_heavy_weapons_plant.py
 python -I build_cameo_names.py --style classic      # and modern / tactical, whichever look is installed
 python -I build_tooltip_marks.py
-python -I build_heavy_weapons_plant.py --preview previews\heavy-weapons-plant.png   # the buttons in the 3 looks
+python -I build_heavy_weapons_plant.py --preview dist\heavy-weapons-plant-crazy-tanks.png   # buttons, 3 looks (Crazy art: never commit)
 ```
 
 The two whole-file copies freeze **every** button list and button at Chaos v49 while the add-on is on: after a Chaos
@@ -121,8 +150,15 @@ Skirmish as Kwai, fresh game, Cameo Names Classic on:
 | 6 | A V4 fires at a SCUD Launcher your units can see (Listening Outpost as spotter) from 800 | Note the distance |
 | 7 | Lend Lease Artillery still drops V4s; a computer Kwai never builds the plant | Note what happens |
 | 8 | China01 Chaos Tank: the plant shows there too | Note the map |
+| 9 | The plant shows **Lead Beam** (slot 2) and **Gattlinglord** (slot 3), $3000 each, named pictures; also after the plant's mines upgrade | Game didn't start or white buttons: tell Claude |
+| 10 | Each tank drives out, looks right (not invisible, not white) and the Lead Beam's gun sound plays | Note which one |
+| 11 | Both open fire at about 290 (the Emperor's range): put one next to an Emperor and attack the same target | Note the distance |
+| 12 | While one Lead Beam lives, a second can't be started; same for the Gattlinglord | Note what happens |
+| 13 | The Gattlinglord takes the bunker, gatling and speaker add-ons (buttons on its panel) | Note which fails |
 
 ## Results
+
+- 2026-12-18 Crazy super tanks built (branch `worktree-crazy-super-tanks`). Not installed yet; checks 9-13 pending.
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names

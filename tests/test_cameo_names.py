@@ -3123,6 +3123,15 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual((v4.name, v4.kind, v4.picture), ("V4 Launcher", "Vehicle", "PRIVHWP_V4"))
         self.assertEqual(v4.hit, ("off", "now"))                 # ground only
 
+    def test_crazy_tanks_get_cameo_names(self):
+        # Crazy super tanks (2026-12-18): both build buttons collected, named, with their pictures; Lead Beam's picture
+        # is cut from Crazy's own sheet, which the overlay carries
+        lead = self.by_button["PRIV_Command_ConstructLeadBeam"]
+        lord = self.by_button["PRIV_Command_ConstructGattlinglord"]
+        self.assertEqual((lead.name, lead.kind, lead.picture), ("Lead Beam", "Vehicle", "LeadBeam"))
+        self.assertEqual((lord.name, lord.kind, lord.picture), ("Gattlinglord", "Vehicle", "SNEmpTank"))
+        self.assertEqual(self.chaos.picture(lead.md).size, (60, 48))
+
     def test_overlay_files_and_strings(self):
         self.assertEqual(self.chaos.overlay_files, {p.lower(): d for p, d in self.files.items()})
         self.assertEqual(self.chaos.overlay_strings, self.labels)

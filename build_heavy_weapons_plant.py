@@ -50,7 +50,7 @@ def preview(chaos_dir, game_dir, png_path):
     chaos = cn.Chaos(chaos_dir, game_dir)
     chaos.add_overlay(*hwp.overlay(chaos))
     by_button = {e.button: e for e in cn.collect(chaos)[0]}
-    own = [by_button[b] for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS]]
+    own = [by_button[b] for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS + hwp.CRAZY_UNITS]]
     w, h = cn.CELL[0] * SCALE, cn.CELL[1] * SCALE
     left, top, gap = 110, 34, 12
     img = Image.new("RGB", (left + len(own) * (w + gap) + gap, top + len(LOOKS) * (h + gap) + gap), (24, 24, 24))
@@ -82,8 +82,8 @@ def main():
         print(f"Wrote {args.preview}")
         return 0
     for path, data in build(args.chaos, args.game, args.out, args.crazy).items():
-        source = {hwp.COMMAND_SET_INI: "Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's 2 lists",
-                  hwp.COMMAND_BUTTON_INI: "Chaos's CommandButton.ini + the plant's 2 buttons",
+        source = {hwp.COMMAND_SET_INI: "Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's and tanks' lists",
+                  hwp.COMMAND_BUTTON_INI: "Chaos's CommandButton.ini + the plant's buttons",
                   hwp.PLANT_INI: "from Chaos's " + hwp.WAR_FACTORY_INI,
                   hwp.TEXTURE_PATH: "the plant's picture, from tools\\pictures\\heavy_weapons_plant.png",
                   crazy_mod.OBJECT_INI: "the Crazy tanks' blocks, from Crazy Mod"}.get(
