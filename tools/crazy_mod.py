@@ -75,3 +75,134 @@ class Crazy:
         if hit is None:
             raise CrazyMismatch(f"Crazy Mod has no {path}")
         return bigfile.read_file(*hit)
+
+
+# ---------------------------------------------------------------- what the two tanks need
+
+ORDER = ("audioevent", "particlesystem", "fxlist", "objectcreationlist", "locomotor", "weapon", "armor", "damagefx",
+         "object")
+ROOTS = ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling")
+AUDIO_KINDS = ("audioevent", "dialogevent", "musictrack")
+
+
+def chaos_names(chaos):
+    """{kind lower: set of lower names} that Chaos (over Zero Hour) defines."""
+    return {k.lower(): set(v) for k, v in chaos.ini.items()}
+
+
+def _tokens(text):
+    for line in text.splitlines():
+        for t in re.split(r"[\s=:]+", _code(line)):
+            if t:
+                yield t.lower()
+
+
+def _value_kind(key):
+    """The block kind a field's value names, by the field's name, or None."""
+    k = key.lower()
+    if k == "weapon":
+        return "weapon"
+    if k == "locomotor":
+        return "locomotor"
+    if k == "armor":
+        return "armor"
+    if k == "damagefx":
+        return "damagefx"
+    if k.endswith("fx") or k.endswith("fxlist"):
+        return "fxlist"
+    if k == "ocl" or k.endswith("ocl") or k.endswith("creationlist"):
+        return "objectcreationlist"
+    if k in ("particlesystem", "particlesysbone"):
+        return "particlesystem"
+    if k in ("projectileobject", "projectiletemplate"):
+        return "object"
+    if k.startswith("sound") or k.endswith("sound") or k.endswith("soundloop") or k.startswith("voice"):
+        return "audio"
+    return None
+
+
+def _field_refs(block):
+    """(kind, name) pairs a block names through known fields (value names, never module tags)."""
+    for line in block.text.splitlines():
+        code = _code(line)
+        if "=" not in code:
+            continue
+        key, value = code.split("=", 1)
+        kind = _value_kind(key.strip())
+        if block.kind.lower() == "audioevent" and key.strip().lower() == "sounds":
+            kind = None                          # sound file names (Data\Audio\Sounds\*.wav), not events
+        words = value.split()
+        if not kind or not words or ":" in value:
+            continue
+        if kind == "weapon":
+            names = words[1:2]
+        elif kind == "locomotor":
+            names = words[1:]
+        elif kind in ("fxlist", "particlesystem", "objectcreationlist"):
+            names = words[-1:]
+        else:
+            names = words[:1]
+        for n in names:
+            if n.upper() != "NONE":
+                yield kind, n.lower()
+
+
+def missing_refs(crazy, chaos, blocks):
+    """'<kind> <name> (from <block>)' for each name a block's known fields name that neither Chaos nor `blocks`
+    define."""
+    have = chaos_names(chaos)
+    ours = {(b.kind.lower(), b.name.lower()) for b in blocks}
+    out = []
+    for b in blocks:
+        for kind, name in _field_refs(b):
+            kinds = AUDIO_KINDS if kind == "audio" else (kind,)
+            if not any(name in have.get(k, ()) or (k, name) in ours for k in kinds):
+                out.append(f"{kinds[0]} {name} (from {b.name})")
+    return sorted(set(out))
+
+
+# Crazy's own bugs fixed on the copies: (field, value) lines turned into comments. MassiveTankMovingLoop is defined
+# nowhere (not in Crazy, Chaos or Zero Hour): both tanks drove silently in Crazy too (2026-12-18 ruling)
+DROP_LINES = (("SoundMoveLoop", "MassiveTankMovingLoop"),)
+
+
+def _drop_lines(block):
+    lines = block.text.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        code = _code(line)
+        if "=" in code and any(code.split("=", 1)[0].strip().lower() == f.lower() and
+                               code.split("=", 1)[1].strip().lower() == v.lower() for f, v in DROP_LINES):
+            lines[i] = "; (Crazy super tanks: dropped, defined nowhere) " + line.lstrip()
+    return block._replace(text="".join(lines))
+
+
+def closure(crazy, chaos, roots=ROOTS):
+    """The Crazy-only blocks the roots need (roots included), ordered by ORDER then first seen: every token of a kept
+    block that names a Crazy block of an ORDER kind which Chaos lacks joins. CrazyMismatch when a root is missing or a
+    known field names something defined nowhere."""
+    have = chaos_names(chaos)
+    by_name = collections.defaultdict(list)
+    for (kind, name) in crazy.blocks:
+        if kind in ORDER and name not in have.get(kind, ()):
+            by_name[name].append(kind)
+    queue, seen, out = [], set(), []
+    for r in roots:
+        if ("object", r.lower()) not in crazy.blocks:
+            raise CrazyMismatch(f"Crazy Mod has no Object {r}")
+        queue.append(("object", r.lower()))
+    while queue:
+        key = queue.pop(0)
+        if key in seen:
+            continue
+        seen.add(key)
+        block = _drop_lines(crazy.blocks[key])
+        out.append(block)
+        for t in _tokens(block.text):
+            for kind in by_name.get(t, ()):
+                if (kind, t) not in seen:
+                    queue.append((kind, t))
+    out.sort(key=lambda b: ORDER.index(b.kind.lower()))      # stable: first seen kept within a kind
+    missing = missing_refs(crazy, chaos, out)
+    if missing:
+        raise CrazyMismatch(f"Crazy blocks name things defined nowhere: {missing}")
+    return out
