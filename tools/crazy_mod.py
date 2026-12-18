@@ -252,3 +252,77 @@ def toughen(blocks):
 def object_ini(blocks):
     """Our INI file for Data\\INI\\Object: the comment, then every block (blank line between), CRLF, Latin-1."""
     return (COMMENT + EOL + EOL + EOL.join(b.text for b in blocks)).encode("latin-1")
+
+
+# ---------------------------------------------------------------- art and sound files
+
+ART_EXTS = (".w3d", ".tga", ".dds", ".wav")
+
+
+def game_paths(chaos):
+    """Lower-case paths of every file in Chaos's, Zero Hour's and Generals' archives (what the game already has)."""
+    return {p for _arc, entries in cn._archives(chaos._dirs) for p in entries}
+
+
+def _base(path):
+    return path.rsplit("\\", 1)[-1].lower()
+
+
+def w3d_names(data):
+    """Lower-case names inside a W3D file that may be other files: texture file names and model/skeleton names."""
+    return {s.decode("latin-1").lower() for s in re.findall(rb"[A-Za-z0-9_\-]{2,}(?:\.[A-Za-z0-9_\-]{1,12})?", data)}
+
+
+def assets(crazy, blocks, have, pictures=()):
+    """{Crazy's real path: bytes} of the art and sound files the blocks and pictures need that the game lacks: W3D models
+    a token names (and those named inside them), their textures, the wav files of AudioEvent 'Sounds =' and the
+    pictures' sheets. A file the game has (same file name) is never shipped; a needed file found nowhere stops."""
+    mine = {}
+    for low, (_arc, real) in crazy.files.items():
+        if low.endswith(ART_EXTS):
+            mine.setdefault(_base(low), real)
+    have_base = {_base(p) for p in have}
+    out, missing = {}, []
+
+    def need(name, required):
+        """Ship Crazy's file of this base name unless the game has it; True when it is somewhere."""
+        name = name.lower()
+        stem, ext = os.path.splitext(name)
+        alts = [name] + ([stem + ".tga", stem + ".dds"] if ext in (".tga", ".dds") else [])
+        if any(a in have_base for a in alts):
+            return True
+        hit = next((mine[a] for a in alts if a in mine), None)
+        if hit is None:
+            if required:
+                missing.append(name)
+            return False
+        if hit not in out:
+            out[hit] = crazy.read(hit)
+            if hit.lower().endswith(".w3d"):
+                for n in w3d_names(out[hit]):
+                    if n.endswith((".tga", ".dds")):
+                        need(n, True)
+                    elif n.split(".")[0] + ".w3d" in mine:
+                        need(n.split(".")[0] + ".w3d", False)
+        return True
+
+    for b in blocks:
+        for t in _tokens(b.text):
+            for part in {t, *t.split(".")}:
+                if part + ".w3d" in mine:
+                    need(part + ".w3d", False)
+            if t.endswith((".tga", ".dds")):
+                need(t, False)
+        if b.kind.lower() == "audioevent":
+            for line in b.text.splitlines():
+                code = _code(line)
+                if "=" in code and code.split("=", 1)[0].strip().lower() == "sounds":
+                    for s in code.split("=", 1)[1].split():
+                        need(s + ".wav", True)
+    for p in pictures:
+        m = re.search(r"^\s*Texture\s*=\s*(\S+)", p.text, re.M | re.I)
+        if m:
+            need(m.group(1), True)
+    if missing:
+        raise CrazyMismatch(f"files needed but found nowhere: {sorted(set(missing))}")
+    return out

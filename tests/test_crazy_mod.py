@@ -155,3 +155,51 @@ class ToughenTest(unittest.TestCase):
         self.assertIn("ubergattlingtankgun", ini["Weapon"])
         self.assertLess(text.index("Weapon UberGattlingTankGun"), text.index("Object ChinaTankUberGattling"))
         self.assertTrue(text.startswith("; Crazy super tanks"))
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class AssetsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.crazy = cm.Crazy(CRAZY_DIR)
+        cls.have = cm.game_paths(chaos())
+        cls.blocks = cm.closure(cls.crazy, chaos())
+        cls.files = cm.assets(cls.crazy, cls.blocks, cls.have,
+                              pictures=[cls.crazy.blocks[("mappedimage", "leadbeam")]])
+        cls.lower = {p.lower() for p in cls.files}
+
+    def test_models_shipped(self):
+        for m in ("nvleadbeam", "nvleadbeam_d", "nvgattlrd", "nvgattlrd_d"):
+            self.assertIn(f"art\\w3d\\{m}.w3d", self.lower)
+
+    def test_assets_follow_models_inside_w3d(self):
+        have_base = {p.rsplit("\\", 1)[-1] for p in self.have}
+        ours = {p.rsplit("\\", 1)[-1] for p in self.lower}
+        for p in self.lower:
+            if not p.endswith(".w3d"):
+                continue
+            for name in cm.w3d_names(self.files[next(k for k in self.files if k.lower() == p)]):
+                stem = name.split(".")[0]
+                if name.endswith((".tga", ".dds")):
+                    alts = {name, stem + ".tga", stem + ".dds"}
+                    self.assertTrue(alts & (have_base | ours), f"{p} needs {name}")
+                elif stem + ".w3d" in {k.rsplit('\\', 1)[-1] for k in self.crazy.files}:
+                    self.assertTrue({stem + ".w3d"} & (have_base | ours), f"{p} needs {stem}.w3d")
+
+    def test_sounds_shipped(self):
+        for n in (1, 2, 3):          # LeadBeamFireLoop plays leadbeam1-3 (Crazy's leadbeamfireloop.wav is unused)
+            self.assertIn(f"data\\audio\\sounds\\leadbeam{n}.wav", self.lower)
+
+    def test_game_files_not_shipped(self):
+        have_base = {p.rsplit("\\", 1)[-1] for p in self.have}
+        self.assertEqual([p for p in self.lower if p.rsplit("\\", 1)[-1] in have_base], [])
+
+    def test_cameo_sheet(self):
+        self.assertIn("art\\textures\\leadbeam.tga", self.lower)
+
+    def test_missing_file_stops(self):
+        fake = cm.Block("Object", "PrivFake", "Object PrivFake\r\n  Model = NoSuchModelXYZ\r\nEnd\r\n")
+        self.assertEqual(cm.assets(self.crazy, [fake], self.have), {})   # not a Crazy name: not ours to ship
+        bad = cm.Block("AudioEvent", "PrivSnd", "AudioEvent PrivSnd\r\n  Sounds = nosuchwavxyz\r\nEnd\r\n")
+        with self.assertRaises(cm.CrazyMismatch):
+            cm.assets(self.crazy, [bad], self.have)
