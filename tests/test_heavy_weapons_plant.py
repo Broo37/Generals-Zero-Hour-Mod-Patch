@@ -575,7 +575,17 @@ class CrazyTanksPlantTests(unittest.TestCase):
         labels = hwp.labels(self.chaos.strings, crazy=self.crazy)
         self.assertEqual(labels["OBJECT:LeadBeam"], "Lead Beam")
         self.assertEqual(labels["CONTROLBAR:ConstructChinaTankGattlinglord"], "Gattlinglord")
-        self.assertIn("Build Limit: 1", labels["CONTROLBAR:ToolTipChinaBuildLeadBeam"])
+        for u in hwp.CRAZY_UNITS:   # no build limit (user, 2026-12-18): Crazy's "Build Limit: 1" tooltip line is gone
+            self.assertNotIn("Build Limit", labels[u.tip_label])
+            self.assertIn("\\n \\n Strong vs.", labels[u.tip_label])
+
+    def test_tip_without_build_limit_stops(self):
+        fake = copy.copy(self.crazy)
+        fake.strings = dict(self.crazy.strings)
+        tip = hwp.CRAZY_UNITS[0].tip_label.lower()
+        fake.strings[tip] = fake.strings[tip].replace(hwp.CRAZY_TIP_DROP, "")
+        with self.assertRaises(hwp.PlantMismatch):
+            hwp.labels(self.chaos.strings, crazy=fake)
 
     def test_check_names_refuses_a_name_chaos_has(self):
         taken = _with_ini(self.chaos, "Object", "ChinaTankUberGattling", {"name": "ChinaTankUberGattling",
@@ -589,7 +599,9 @@ class CrazyTanksPlantTests(unittest.TestCase):
         self.assertIn("art\\w3d\\nvleadbeam.w3d", keys)
         self.assertIn("art\\textures\\leadbeam.tga", keys)
         objs = cn.parse_ini([_text(self.files, crazy_mod.OBJECT_INI)])["Object"]
-        self.assertEqual(cn._first(objs, "ChinaTankUberGattling", "MaxSimultaneousOfType"), "1")
+        for name in ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling"):   # no build limit (user, 2026-12-18)
+            self.assertIsNone(cn._first(objs, name, "MaxSimultaneousOfType"), name)
+            self.assertNotIn("HERO", cn._first(objs, name, "KindOf").split(), name)   # no minimap hero crosshair
 
     def test_lead_beam_picture(self):
         images = cn.parse_ini([_text(self.files, hwp.IMAGES_INI)])["MappedImage"]

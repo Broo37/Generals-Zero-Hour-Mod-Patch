@@ -335,6 +335,10 @@ def texture():
     return cn.tga_bytes(sheet)
 
 
+# the tanks have no build limit (user, 2026-12-18; crazy_mod.unlimit): this line of both Crazy tooltips goes
+CRAZY_TIP_DROP = " Build Limit: 1 \\n"
+
+
 def labels(strings, crazy=None):
     """{label as written: text}: the plant's 3 texts and, per unit, Chaos's tooltip text under our tooltip label
     (Chaos's words kept). `strings`: {label lower-case: text} of a Generals.str."""
@@ -349,7 +353,12 @@ def labels(strings, crazy=None):
         for label in ([name.group(1)] if name else []) + [u.text_label, u.tip_label]:
             if label.lower() not in crazy.strings:
                 raise PlantMismatch(f"Crazy Mod's Generals.str has no {label}")
-            out[label] = crazy.strings[label.lower()]
+            text = crazy.strings[label.lower()]
+            if label == u.tip_label:
+                if text.count(CRAZY_TIP_DROP) != 1:
+                    raise PlantMismatch(f"Crazy Mod's {label} has no single '{CRAZY_TIP_DROP}'")
+                text = text.replace(CRAZY_TIP_DROP, "")
+            out[label] = text
     return out
 
 
@@ -399,7 +408,8 @@ def build_files(chaos, crazy=None):
              COMMAND_BUTTON_INI: command_button_ini(chaos),
              PLANT_INI: COMMENT + EOL + plant_object(_raw(chaos, WAR_FACTORY_INI)),
              IMAGES_INI: mapped_images(chaos, crazy)}
-    blocks = crazy_mod.for_kwai(crazy_mod.repicture(crazy_mod.toughen(crazy_mod.closure(crazy, chaos))))
+    blocks = crazy_mod.unhero(crazy_mod.unlimit(crazy_mod.for_kwai(crazy_mod.repicture(crazy_mod.toughen(
+        crazy_mod.closure(crazy, chaos))))))
     art = crazy_mod.assets(crazy, blocks, crazy_mod.game_paths(chaos), pictures=_crazy_pictures(chaos, crazy))
     return {**{p: t.encode("latin-1") for p, t in texts.items()}, TEXTURE_PATH: texture(),
             crazy_mod.OBJECT_INI: crazy_mod.object_ini(blocks), **art}

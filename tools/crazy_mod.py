@@ -299,6 +299,63 @@ def repicture(blocks):
     return out
 
 
+# the user, 2026-12-18: "make the gattling lord and lead beam has no max": Crazy's one `MaxSimultaneousOfType = 1`
+# line on each tank becomes a comment (no line = the engine's default 0, no limit)
+UNLIMIT = ("MaxSimultaneousOfType", "1")
+
+
+def unlimit(blocks):
+    """Both tanks' MaxSimultaneousOfType line turned into a comment; CrazyMismatch unless each tank has exactly one
+    such line and it holds 1."""
+    field, old = UNLIMIT
+    pat = re.compile(r"^\s*" + re.escape(field) + r"\s*=\s*(\S+)", re.I)
+    by = {b.name.lower(): i for i, b in enumerate(blocks)}
+    out = list(blocks)
+    for root in ROOTS:
+        i = by.get(root.lower())
+        if i is None:
+            raise CrazyMismatch(f"{root} is not among the copied blocks")
+        lines = out[i].text.splitlines(keepends=True)
+        hits = [k for k, line in enumerate(lines) if pat.match(_code(line))]
+        if len(hits) != 1:
+            raise CrazyMismatch(f"{root}: {field} found {len(hits)} time(s), expected 1")
+        value = pat.match(_code(lines[hits[0]])).group(1)
+        if value != old:
+            raise CrazyMismatch(f"{root}: {field} = {value}, expected {old}")
+        lines[hits[0]] = "; (Crazy super tanks: no build limit) " + lines[hits[0]].lstrip()
+        out[i] = out[i]._replace(text="".join(lines))
+    return out
+
+
+# the user, 2026-12-18: "remove the hero tag and keep no limit": KindOf HERO draws a minimap crosshair on each of the
+# player's heroes (W3DRadar::drawIcons, no option) and lets the select-hero key pick them; nothing in Chaos's INI
+# filters on it (its other HERO words are the heroic-veterancy weapon sets and bonuses)
+HERO_TAG = "HERO"
+
+
+def unhero(blocks):
+    """Both tanks' KindOf without HERO (spacing and comment kept); CrazyMismatch unless each tank has exactly one
+    KindOf line and HERO is in it once."""
+    pat = re.compile(r"^\s*KindOf\s*=", re.I)
+    by = {b.name.lower(): i for i, b in enumerate(blocks)}
+    out = list(blocks)
+    for root in ROOTS:
+        i = by.get(root.lower())
+        if i is None:
+            raise CrazyMismatch(f"{root} is not among the copied blocks")
+        lines = out[i].text.splitlines(keepends=True)
+        hits = [k for k, line in enumerate(lines) if pat.match(_code(line))]
+        if len(hits) != 1:
+            raise CrazyMismatch(f"{root}: KindOf found {len(hits)} time(s), expected 1")
+        line = lines[hits[0]]
+        code = _code(line)
+        if code.split("=", 1)[1].split().count(HERO_TAG) != 1:
+            raise CrazyMismatch(f"{root}: KindOf holds {HERO_TAG} not exactly once: {code.strip()}")
+        lines[hits[0]] = re.sub(r"[ \t]+" + HERO_TAG + r"(?=[ \t]|$)", "", code, count=1) + line[len(code):]
+        out[i] = out[i]._replace(text="".join(lines))
+    return out
+
+
 def object_ini(blocks):
     """Our INI file for Data\\INI\\Object: the comment, then every block (blank line between), CRLF, Latin-1."""
     return (COMMENT + EOL + EOL + EOL.join(b.text for b in blocks)).encode("latin-1")

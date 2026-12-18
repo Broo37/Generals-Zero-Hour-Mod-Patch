@@ -19,7 +19,8 @@ needs the author's permission. Nothing from Crazy Mod is ever committed to the p
 | Health | 1750 (unchanged) | 1750 (unchanged) |
 | Damage | unchanged (13.5 per 75 ms vs vehicles, 18.5 vs infantry) | unchanged (80 armor-piercing per 0.5 s) |
 | Range | **200 → 290** | **225 → 290** |
-| Limit | 1 at a time (Crazy's MaxSimultaneousOfType = 1, kept) | 1 at a time |
+| Limit | 1 at a time (Crazy's MaxSimultaneousOfType = 1, kept); **none since 2026-12-18** (user) | 1 at a time; **none since 2026-12-18** |
+| Hero tag | Crazy's KindOf HERO (minimap crosshair); **removed 2026-12-18** (user) | same, **removed 2026-12-18** |
 | Built at | Heavy Weapons Plant, slot 2 | Heavy Weapons Plant, slot 3 |
 
 Benchmark: Chaos's Kwai Emperor ($3000, 1000 HP, 300 dmg / 9 s, range 290); JS-7 ($1800, 950 HP, range 250). Both

@@ -95,7 +95,7 @@ Details: [heavy-weapons-plant-install.md](docs/heavy-weapons-plant-install.md)
 
 The Tank General's (Kwai's) dozer can build a Heavy Weapons Plant ($2000, 30 s, needs the Industrial Plant, one per
 player) that builds V4 Launchers, which outrange the GLA SCUD Launchers, and two super tanks from Crazy Mod (Lead Beam,
-Gattlinglord: $3000, 1750 HP, range 290, one of each at a time; built from Crazy's archives in the git-ignored
+Gattlinglord: $3000, 1750 HP, range 290, no build limit; built from Crazy's archives in the git-ignored
 `sources\crazy-mod\`, private use only). The plant has its own button picture (drawn
 with Codex). Its text lives in Cameo Names and Tooltip
 Marks, so turn one of those on too. It carries copies of Chaos's whole button-list files, so install it together
