@@ -30,7 +30,7 @@ human builds these units (the plants are in no AI build list). Multiplayer is ou
 | Infantry | **M.R.L.S.** (`Infa_ChinaVehicleMRLS`, $900, rockets range 380), **Propaganda Truck** (`Infa_ChinaVehiclePropagandaTruck`, $900, transports, heals and reinforces troops) | Infantry War Factory |
 | Nuke (Tao) | **Gattling Nuke Cannon** (`Nuke_ChinaVehicleGattlingNukeLauncher`, $2500, 850 HP, range 450, 400 damage × 6 per clip), **Major Nuker** (`Nuke_ChinaInfantryMajorNuker`, $1500, a radiation sprayer soldier who places Nuke Cannon strike beacons) | Nuke War Factory / Barracks |
 | plain USA, Air Force, Super Weapon, Laser, Armor | **Battletank** (`AmericaTankSuper`, $5000, 1750 HP, 6 cannons, a microwave turret and a Tomahawk turret, 4 point-defense lasers), **Buzzsaw Paladin** (`AmericaTankPaladinBuzzSaw`, $1100, melee), **Fan Truck** (`AmericaVehicleFanTruck`, $800, blows units away, no damage) | plain USA War Factory (the Battletank had **no** button in Crazy) |
-| plain GLA | **C.F.O.** (`Cook_GLAVehicleCFO`, $1200, hovering gunship), **Quad Cookie** (`Cook_GLAVehicleQuadCannon`, $800), **Cookie Crawler** (`Cook_GLAVehicleBattleBus`, $1000, carries 6 infantry), **Jordan** (`Cook_GLAInfantryJarmenKell`, $1500, kills anything in one shot at range 275) | Crazy's Cookie General |
+| plain GLA | **C.F.O.** (`Cook_GLAVehicleCFO`, $1200, hovering gunship), **Quad Cookie** (`Cook_GLAVehicleQuadCannon`, $800), **Cookie Crawler** (`Cook_GLAVehicleBattleBus`, $1000, carries 6 infantry, Doughball Wheels built in: speed 110), **Jordan** (`Cook_GLAInfantryJarmenKell`, $1500, kills anything in one shot at range 275) | Crazy's Cookie General |
 | Demolition (Juhziz) | **Terromahawk** (`Demo_GLAJetTerromahawk`, $500, a cruise missile that drops 2 terrorists) | an America Airfield list (Crazy's oddity) |
 | Stealth (Kassad) | **Combat Cycle Squad** (`Slth_GLAVehicleBikeSquad`, $2500, 8 bikes), **Angry Mob** (`Slth_GLAInfantryAngryMobNexus`, $800) | Stealth Arms Dealer / Barracks |
 
@@ -175,9 +175,19 @@ The Crazy reader and the walk that gathers every block a unit needs (`tools/craz
     objects. The walk learns to follow `SpecialPowerTemplate =` and the buttons' `SpecialPower =` lines. The
     buttons and the units' own lists go into the plant's CommandButton.ini / CommandSet.ini, and so into every
     Cameo Names look.
-  - **Drop the Cookie Crawler's Doughball Wheels upgrade**, its button and the modules it triggers. An Upgrade
-    block can't ride in the Object file (`TheUpgradeCenter` is created after `TheThingFactory`). Shipping a whole
-    `Upgrade.ini` copy would freeze Chaos's 122 upgrades for one joke upgrade.
+  - **The Cookie Crawler's Doughball Wheels come built in** (the user's pick, 2026-12-19: "built in bro, keep
+    $1000"). In Crazy the upgrade is $500 / 10 s, OBJECT type, "+25% speed for this unit". An Upgrade block can't
+    ride in the Object file (`TheUpgradeCenter` is created after `TheThingFactory`). A whole `Upgrade.ini` copy
+    would take one of the last 3 of the 128 upgrade slots (Chaos uses 122 + 3 veterancy) and freeze one more Chaos
+    file. So, on our copy of `Cook_GLAVehicleBattleBus`:
+    - `Locomotor = SET_NORMAL CookieCrawlerLocomotor` (speed 90) becomes `CookieCrawlerLocomotorPlus25` (speed 110,
+      damaged 70 as before). The `SET_NORMAL_UPGRADED` line goes.
+    - The first draw module's models change to the ball-wheel ones: `UVBttlBusCK` → `UVBttlBusCKU`, `_D` →
+      `CKU_D`, `_D1` → `CKU_D1`, in every condition state, each old name checked. The second draw module only
+      shows with `USER_1`, which nothing sets any more, so it never draws. It may stay or go (builder's call).
+    - The `LocomotorSetUpgrade` and `ModelConditionUpgrade` modules that name `Cook_Upgrade_GLADoughballWheels`
+      go, and so does the upgrade button in the Crawler's own list.
+    - Its price stays Crazy's $1000 (the user).
   - `_crazy_sets`' rule stays: "a Crazy list may only name buttons that Chaos has, or that we ship".
 - **Files:** models, textures and sounds as `assets()` does today. One known gap: the C.F.O.'s model names
   `texture.tga`, which exists nowhere, not even in Crazy. Allow that one name (Crazy shipped it that way) and
@@ -241,6 +251,8 @@ The Crazy reader and the walk that gathers every block a unit needs (`tools/craz
 
 - Tao's plant button replaces page 2's repeat of Command Center (slot 11).
 - The USA and GLA plants get new Codex pictures, picked from previews before building.
+- The Cookie Crawler gets its Doughball Wheels built in (speed 110, ball-wheel model, no upgrade button) and stays
+  at $1000.
 
 ## Calls I made (for the user to check)
 
@@ -251,6 +263,5 @@ The Crazy reader and the walk that gathers every block a unit needs (`tools/craz
 - Plain China builds the Lead Beam again (it was his in Crazy) and the Nunchaku Tank.
 - The plant panel keeps only Sell, plus Mines on China plants.
 - The Buzzsaw Paladin's Paladin promotion requirement is dropped.
-- The Major Nuker's strike beacon and the M.R.L.S. ground attack are ported. The Cookie Crawler's Doughball Wheels
-  upgrade is dropped (an engine load-order limit).
+- The Major Nuker's strike beacon and the M.R.L.S. ground attack are ported.
 - Plain China's plant button goes on his second dozer page, slot 12. Slot 17 on page 1 never shows.
