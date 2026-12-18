@@ -1,6 +1,6 @@
 # A Heavy Weapons Plant for every general (Crazy Mod units): design
 
-Date: 2026-12-18. Status: draft for the user's approval.
+Date: 2026-12-18. Status: **approved by the user, 2026-12-19 ("approved bro")**.
 
 ## Intent
 
