@@ -612,6 +612,21 @@ class CrazyTanksPlantTests(unittest.TestCase):
         self.assertEqual(cn._fields(images["privhwp_gattlinglord_l"]["lines"]),
                          cn._fields(self.chaos.ini["MappedImage"]["snemptank_l"]["lines"]))
 
+    def test_tanks_need_only_kwai_buildings(self):
+        # final review (Critical): Crazy's Lead Beam needed ChinaWarFactory + ChinaPropagandaCenter, generic China
+        # buildings a Kwai player never has, so its button stayed greyed all game. Every Prerequisites Object of both
+        # tanks must be a building Kwai's dozer builds (Tank_ ...), and exist in Chaos
+        text = _text(self.files, crazy_mod.OBJECT_INI)
+        chaos_objects = self.chaos.ini["Object"]
+        for name in ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling"):
+            body = re.search(r"(?ms)^Object\s+" + name + r"\b.*?^End\b", text).group(0)
+            pre = re.search(r"(?ms)^\s*Prerequisites\s*$(.*?)^\s*End\b", body).group(1)
+            needs = [w for line in pre.splitlines() for w in re.findall(r"^\s*Object\s*=\s*([^;]+)", line)]
+            names = [n for group in needs for n in group.split()]
+            self.assertEqual(sorted(names), ["Tank_ChinaPropagandaCenter", "Tank_ChinaWarFactory"], name)
+            for n in names:
+                self.assertIn(n.lower(), chaos_objects, name)
+
     def test_missing_sources_stop_the_build(self):
         import build_heavy_weapons_plant as build
         with tempfile.TemporaryDirectory() as d:

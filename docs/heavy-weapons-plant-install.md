@@ -47,7 +47,10 @@ by the user for Kwai "tougher like Chaos":
   `Data\INI\Object\PRIVCrazyTanks.ini`, in that order (weapons before the objects that name them). Chaos's own Weapon.ini
   etc. are not copied. Also shipped from Crazy: 5 models (`Art\W3D\NVLeadBeam*`, `NVGattLrd*`), 4 textures (incl.
   the Lead Beam picture sheet `LeadBeam.tga`) and 3 sounds (`Data\Audio\Sounds\LeadBeam1-3.wav`). The Gattlinglord's
-  picture is Zero Hour's `SNEmpTank`. The tanks' own button lists (`ChinaTankLeadBeamCommandSet`,
+  pictures are our own `PRIVHWP_Gattlinglord` / `_L`, copies of Zero Hour's Emperor pictures (the Emperor's
+  own names would cost Chaos's Original Emperor its Cameo Names labels). Crazy bugs fixed: the Lead Beam needed the
+  generic China War Factory and Propaganda Center, which a Kwai player never has (now Kwai's own), and its portrait
+  `LeadBeam_L` existed nowhere (it shows its button picture). The tanks' own button lists (`ChinaTankLeadBeamCommandSet`,
   `Tank_ChinaTankUberGattDefaultCommandSet`) are appended to the plant's CommandSet.ini copy.
 - Design: `docs/superpowers/specs/2026-12-18-crazy-super-tanks-design.md`; plan:
   `docs/superpowers/plans/2026-12-18-crazy-super-tanks.md`; tests: `tests/test_crazy_mod.py` and
@@ -150,7 +153,7 @@ Skirmish as Kwai, fresh game, Cameo Names Classic on:
 | 6 | A V4 fires at a SCUD Launcher your units can see (Listening Outpost as spotter) from 800 | Note the distance |
 | 7 | Lend Lease Artillery still drops V4s; a computer Kwai never builds the plant | Note what happens |
 | 8 | China01 Chaos Tank: the plant shows there too | Note the map |
-| 9 | The plant shows **Lead Beam** (slot 2) and **Gattlinglord** (slot 3), $3000 each, named pictures; also after the plant's mines upgrade | Game didn't start or white buttons: tell Claude |
+| 9 | The plant shows **Lead Beam** (slot 2) and **Gattlinglord** (slot 3), $3000 each, named pictures, greyed until you have a War Factory and a Propaganda Center; also after the plant's mines upgrade | Game didn't start or white buttons: tell Claude |
 | 10 | Each tank drives out, looks right (not invisible, not white) and the Lead Beam's gun sound plays | Note which one |
 | 11 | Both open fire at about 290 (the Emperor's range): put one next to an Emperor and attack the same target | Note the distance |
 | 12 | While one Lead Beam lives, a second can't be started; same for the Gattlinglord | Note what happens |

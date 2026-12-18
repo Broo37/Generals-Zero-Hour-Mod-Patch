@@ -233,6 +233,20 @@ def _set_field(block, field, old, new):
     return block._replace(text="".join(lines))
 
 
+def _set_value(block, field, old, new):
+    """The block with its one `field = old` line changed to `new` (other `field =` lines may exist: Prerequisites has
+    one Object line per building); CrazyMismatch unless exactly one line holds `old`."""
+    lines = block.text.splitlines(keepends=True)
+    pat = re.compile(r"^(\s*" + re.escape(field) + r"\s*=\s*)" + re.escape(old) + r"(?=\s|;|//|$)", re.I)
+    hits = [i for i, line in enumerate(lines)
+            if pat.match(_code(line)) and _code(line).split("=", 1)[1].strip().lower() == old.lower()]
+    if len(hits) != 1:
+        raise CrazyMismatch(f"{block.name}: {field} = {old} found {len(hits)} time(s), expected 1")
+    m = pat.match(lines[hits[0]])
+    lines[hits[0]] = m.group(1) + new + lines[hits[0]][m.end():]
+    return block._replace(text="".join(lines))
+
+
 def toughen(blocks):
     """Range 290 on every copied weapon a tank's WeaponSets name, VisionRange 290 on both tanks; old values checked."""
     by = {b.name.lower(): i for i, b in enumerate(blocks)}
@@ -254,6 +268,23 @@ def toughen(blocks):
 PICTURE_FIELDS = (("ChinaTankUberGattling", "SelectPortrait", "LeadBeam_L", "LeadBeam"),
                   ("Tank_ChinaTankUberGattling", "SelectPortrait", "SNEmpTank_L", "PRIVHWP_Gattlinglord_L"),
                   ("Tank_ChinaTankUberGattling", "ButtonImage", "SNEmpTank", "PRIVHWP_Gattlinglord"))
+
+
+# (object, Crazy's building, Kwai's): the Lead Beam needed generic China buildings, which a Kwai player never has
+PREREQUISITES = (("ChinaTankUberGattling", "ChinaWarFactory", "Tank_ChinaWarFactory"),
+                 ("ChinaTankUberGattling", "ChinaPropagandaCenter", "Tank_ChinaPropagandaCenter"))
+
+
+def for_kwai(blocks):
+    """PREREQUISITES on the tanks' Object blocks (old values checked, CrazyMismatch)."""
+    by = {b.name.lower(): i for i, b in enumerate(blocks)}
+    out = list(blocks)
+    for obj, old, new in PREREQUISITES:
+        i = by.get(obj.lower())
+        if i is None:
+            raise CrazyMismatch(f"{obj} is not among the copied blocks")
+        out[i] = _set_value(out[i], "Object", old, new)
+    return out
 
 
 def repicture(blocks):
