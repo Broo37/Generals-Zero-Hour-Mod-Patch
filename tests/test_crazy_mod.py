@@ -106,3 +106,52 @@ class ClosureTest(unittest.TestCase):
         with self.assertRaises(cm.CrazyMismatch) as e:
             cm.closure(fake, self.chaos, ["PrivFakeTank"])
         self.assertIn("nosuchgun", str(e.exception))
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class ToughenTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.old = cm.closure(cm.Crazy(CRAZY_DIR), chaos())
+        cls.new = cm.toughen(cls.old)
+        cls.by = {b.name.lower(): b for b in cls.new}
+
+    def root_weapons(self, root):
+        return {w.lower() for w in re.findall(r"^\s*Weapon\s*=\s*\S+\s+(\S+)", self.by[root.lower()].text, re.M)
+                if w.upper() != "NONE"}
+
+    def test_ranges_290(self):
+        for root in cm.ROOTS:
+            ws = self.root_weapons(root)
+            self.assertTrue(ws)
+            for w in ws:
+                if w in self.by:
+                    self.assertRegex(self.by[w].text, r"(?m)^\s*AttackRange\s*=\s*290\.0\b")
+
+    def test_vision_290(self):
+        for root in cm.ROOTS:
+            self.assertRegex(self.by[root.lower()].text, r"(?m)^\s*VisionRange\s*=\s*290\b")
+
+    def test_nothing_else_changes(self):
+        for a, b in zip(self.old, self.new):
+            changed = [(x, y) for x, y in zip(a.text.splitlines(), b.text.splitlines()) if x != y]
+            self.assertEqual(len(a.text.splitlines()), len(b.text.splitlines()))
+            for x, y in changed:
+                self.assertRegex(x, r"^\s*(AttackRange|VisionRange)\s*=")
+                self.assertRegex(y, r"^\s*(AttackRange\s*=\s*290\.0|VisionRange\s*=\s*290)\b")
+
+    def test_wrong_old_value_stops(self):
+        blocks = [b._replace(text=b.text.replace("200.0", "210.0")) if b.name.lower() == "ubergattlingtankgun"
+                  else b for b in self.old]
+        with self.assertRaises(cm.CrazyMismatch):
+            cm.toughen(blocks)
+
+    def test_object_ini_parses(self):
+        from tools import cameo_names as cn
+        text = cm.object_ini(self.new).decode("latin-1")
+        ini = cn.parse_ini([text])
+        self.assertIn("chinatankubergattling", ini["Object"])
+        self.assertIn("tank_chinatankubergattling", ini["Object"])
+        self.assertIn("ubergattlingtankgun", ini["Weapon"])
+        self.assertLess(text.index("Weapon UberGattlingTankGun"), text.index("Object ChinaTankUberGattling"))
+        self.assertTrue(text.startswith("; Crazy super tanks"))
