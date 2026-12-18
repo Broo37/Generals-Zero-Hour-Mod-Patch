@@ -3295,6 +3295,15 @@ class HeavyWeaponsPlantLookTests(unittest.TestCase):
         self.assertEqual(self.tips["object:privheavyweaponsplant"], "Heavy Weapons Plant")
         self.assertEqual(self.tips["controlbar:privconstructheavyweaponsplant"], "Hea&vy Weapons Plant")
 
+    def test_crazy_tanks_have_no_build_limit(self):
+        # the user, 2026-12-18: "make the gattling lord and lead beam has no max": neither Crazy's "Build Limit: 1"
+        # line nor a "Max" number in either tank's tooltip
+        for b in ("PRIV_Command_ConstructLeadBeam", "PRIV_Command_ConstructGattlinglord"):
+            text = self.tips[(cn.TIP_PREFIX + b).lower()]
+            self.assertIn("HP 1750", text, b)
+            self.assertNotIn("Build Limit", text, b)
+            self.assertNotIn("Max", text, b)
+
     def test_other_tips_unchanged(self):
         self.assertEqual(set(self.tips) - set(self.plain_tips), set(PLANT_LABELS) | set(PLANT_TIPS))
         self.assertEqual({k: v for k, v in self.tips.items() if k in self.plain_tips}, self.plain_tips)

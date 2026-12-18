@@ -31,11 +31,14 @@ by the user for Kwai "tougher like Chaos":
 
 | Slot | Unit | Cost / time | Health | Weapon | Range | Limit |
 |---|---|---|---|---|---|---|
-| 2 | **Lead Beam** (`ChinaTankUberGattling`): huge gatling tank | $3000 / 20 s | 1750 | 13.5 per 75 ms vs vehicles, 18.5 vs infantry | 290 (Crazy: 200) | 1 at a time |
-| 3 | **Gattlinglord** (`Tank_ChinaTankUberGattling`): Overlord body with twin gatlings, takes Chaos's bunker, gatling and speaker add-ons | $3000 / 20 s | 1750 | 80 armor-piercing per 0.5 s | 290 (Crazy: 225) | 1 at a time |
+| 2 | **Lead Beam** (`ChinaTankUberGattling`): huge gatling tank | $3000 / 20 s | 1750 | 13.5 per 75 ms vs vehicles, 18.5 vs infantry | 290 (Crazy: 200) | none (Crazy: 1 at a time) |
+| 3 | **Gattlinglord** (`Tank_ChinaTankUberGattling`): Overlord body with twin gatlings, takes Chaos's bunker, gatling and speaker add-ons | $3000 / 20 s | 1750 | 80 armor-piercing per 0.5 s | 290 (Crazy: 225) | none (Crazy: 1 at a time) |
 
 - Both see 290 too (Crazy: 150). Everything else is Crazy's, except one Crazy bug: both named an engine sound
   (`MassiveTankMovingLoop`) that exists nowhere, so that line is commented out (they drove silently in Crazy too).
+- No build limit (the user, 2026-12-18: "make the gattling lord and lead beam has no max"): Crazy's
+  `MaxSimultaneousOfType = 1` on both tanks is commented out (`crazy_mod.unlimit`), and the `Build Limit: 1` line of
+  both Crazy tooltips is dropped (`heavy_weapons_plant.CRAZY_TIP_DROP`); Cameo Names' numbers line loses its `Max 1`.
 - **Private use only** (Crazy Mod's readme). The build reads Crazy's two archives from the git-ignored folder
   `D:\PROJECTFILE\Project_AI\cnc-generals\sources\crazy-mod\` (`00CrazyMod55.big`, `CrazyMod.big`, plus its
   Readme). Nothing from them is committed; the preview with their pictures goes to `dist\` only. Without that folder
@@ -156,7 +159,7 @@ Skirmish as Kwai, fresh game, Cameo Names Classic on:
 | 9 | The plant shows **Lead Beam** (slot 2) and **Gattlinglord** (slot 3), $3000 each, named pictures, greyed until you have a War Factory and a Propaganda Center; also after the plant's mines upgrade | Game didn't start or white buttons: tell Claude |
 | 10 | Each tank drives out, looks right (not invisible, not white) and the Lead Beam's gun sound plays | Note which one |
 | 11 | Both open fire at about 290 (the Emperor's range): put one next to an Emperor and attack the same target | Note the distance |
-| 12 | While one Lead Beam lives, a second can't be started; same for the Gattlinglord | Note what happens |
+| 12 | No limit: you can queue and keep several Lead Beams and several Gattlinglords; their tooltips show no "Build Limit" or "Max" | Note what happens |
 | 13 | The Gattlinglord takes the bunker, gatling and speaker add-ons (buttons on its panel) | Note which fails |
 
 ## Results

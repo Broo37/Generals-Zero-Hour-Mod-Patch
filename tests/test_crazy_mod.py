@@ -158,6 +158,40 @@ class ToughenTest(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_CRAZY, NEED)
+class UnlimitTest(unittest.TestCase):
+    """The user, 2026-12-18: "make the gattling lord and lead beam has no max" (Crazy: MaxSimultaneousOfType = 1)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.old = cm.closure(cm.Crazy(CRAZY_DIR), chaos())
+        cls.new = cm.unlimit(cls.old)
+        cls.by = {b.name.lower(): b for b in cls.new}
+
+    def test_no_limit_left(self):
+        for root in cm.ROOTS:
+            text = self.by[root.lower()].text
+            self.assertNotIn("maxsimultaneousoftype", " ".join(code_lines(text)).lower(), root)
+            self.assertRegex(text, r"(?m)^; \(Crazy super tanks: no build limit\) +MaxSimultaneousOfType = 1\b", root)
+
+    def test_only_the_limit_lines_change(self):
+        changed = []
+        for a, b in zip(self.old, self.new):
+            self.assertEqual(len(a.text.splitlines()), len(b.text.splitlines()))
+            changed += [x for x, y in zip(a.text.splitlines(), b.text.splitlines()) if x != y]
+        self.assertEqual(len(changed), len(cm.ROOTS))
+        for x in changed:
+            self.assertRegex(x, r"^\s*MaxSimultaneousOfType\s*=\s*1\b")
+
+    def test_wrong_old_value_stops(self):
+        for old, new in (("MaxSimultaneousOfType = 1", "MaxSimultaneousOfType = 2"),   # Crazy changed its limit
+                         ("MaxSimultaneousOfType = 1", "; gone")):                     # or dropped it
+            blocks = [b._replace(text=b.text.replace(old, new)) if b.name.lower() == "chinatankubergattling" else b
+                      for b in self.old]
+            with self.assertRaises(cm.CrazyMismatch):
+                cm.unlimit(blocks)
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
 class AssetsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
