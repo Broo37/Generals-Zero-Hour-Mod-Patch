@@ -249,6 +249,25 @@ def toughen(blocks):
     return out
 
 
+# (object, field, Crazy's value, ours): the Gattlinglord named Chaos's Original Emperor's pictures (Cameo Names then
+# drops its labelled redraw of them: two units on one picture); the Lead Beam's portrait LeadBeam_L exists nowhere
+PICTURE_FIELDS = (("ChinaTankUberGattling", "SelectPortrait", "LeadBeam_L", "LeadBeam"),
+                  ("Tank_ChinaTankUberGattling", "SelectPortrait", "SNEmpTank_L", "PRIVHWP_Gattlinglord_L"),
+                  ("Tank_ChinaTankUberGattling", "ButtonImage", "SNEmpTank", "PRIVHWP_Gattlinglord"))
+
+
+def repicture(blocks):
+    """PICTURE_FIELDS on the two tanks' Object blocks; old values checked (CrazyMismatch)."""
+    by = {b.name.lower(): i for i, b in enumerate(blocks)}
+    out = list(blocks)
+    for obj, field, old, new in PICTURE_FIELDS:
+        i = by.get(obj.lower())
+        if i is None:
+            raise CrazyMismatch(f"{obj} is not among the copied blocks")
+        out[i] = _set_field(out[i], field, old, new)
+    return out
+
+
 def object_ini(blocks):
     """Our INI file for Data\\INI\\Object: the comment, then every block (blank line between), CRLF, Latin-1."""
     return (COMMENT + EOL + EOL + EOL.join(b.text for b in blocks)).encode("latin-1")

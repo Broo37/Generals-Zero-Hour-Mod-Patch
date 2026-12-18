@@ -3129,7 +3129,7 @@ class OverlayTests(unittest.TestCase):
         lead = self.by_button["PRIV_Command_ConstructLeadBeam"]
         lord = self.by_button["PRIV_Command_ConstructGattlinglord"]
         self.assertEqual((lead.name, lead.kind, lead.picture), ("Lead Beam", "Vehicle", "LeadBeam"))
-        self.assertEqual((lord.name, lord.kind, lord.picture), ("Gattlinglord", "Vehicle", "SNEmpTank"))
+        self.assertEqual((lord.name, lord.kind, lord.picture), ("Gattlinglord", "Vehicle", "PRIVHWP_Gattlinglord"))
         self.assertEqual(self.chaos.picture(lead.md).size, (60, 48))
 
     def test_overlay_files_and_strings(self):
@@ -3163,9 +3163,10 @@ class OverlayTests(unittest.TestCase):
         self.assertNotIn("object:privheavyweaponsplant", self.plain.strings)
 
     def test_other_entries_unchanged(self):
-        new = {"PRIV_Command_ConstructHeavyWeaponsPlant", "PRIV_Command_ConstructV4Launcher"}
+        new = {"PRIV_Command_ConstructHeavyWeaponsPlant", "PRIV_Command_ConstructV4Launcher",
+               "PRIV_Command_ConstructLeadBeam", "PRIV_Command_ConstructGattlinglord"}     # + Crazy tanks 2026-12-18
         self.assertEqual([e for e in self.entries if e.button not in new], self.plain_entries)
-        self.assertEqual(len(self.entries), len(self.plain_entries) + 2)
+        self.assertEqual(len(self.entries), len(self.plain_entries) + 4)
 
     def test_caches_cleared(self):
         self.assertNotIn("priv_tank_chinaheavyweaponsplant", self.built_before)
@@ -3175,12 +3176,19 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(self.chaos.ini_files, self.plain.ini_files)
 
 
-PLANT_PICTURES = ("PRIVHWP_Plant", "PRIVHWP_Plant_L")       # redrawn: the plant's build-queue picture and portrait
+# redrawn: the plant's build-queue picture and portrait; the Crazy tanks' (2026-12-18): the Lead Beam's (Crazy's sheet,
+# button and portrait), the Gattlinglord's build-queue picture and portrait (copies of the Emperor's)
+PLANT_PICTURES = ("PRIVHWP_Plant", "PRIVHWP_Plant_L", "LeadBeam", "PRIVHWP_Gattlinglord", "PRIVHWP_Gattlinglord_L")
 PLANT_CELLS = {"PRIV_Command_ConstructHeavyWeaponsPlant": "CCN_PRIVHWP_Plant",       # button: our picture name
-               "PRIV_Command_ConstructV4Launcher": "CCN_PRIVHWP_V4"}
+               "PRIV_Command_ConstructV4Launcher": "CCN_PRIVHWP_V4",
+               "PRIV_Command_ConstructLeadBeam": "CCN_LeadBeam",                   # Crazy super tanks (2026-12-18)
+               "PRIV_Command_ConstructGattlinglord": "CCN_PRIVHWP_Gattlinglord"}
 PLANT_BUTTONS = frozenset(PLANT_CELLS)
 PLANT_LABELS = ("object:privheavyweaponsplant", "controlbar:privconstructheavyweaponsplant",
-                "controlbar:privtooltipheavyweaponsplant", "controlbar:privtooltipv4launcher")
+                "controlbar:privtooltipheavyweaponsplant", "controlbar:privtooltipv4launcher",
+                "object:leadbeam", "object:gattlinglord", "controlbar:constructchinatankleadbeam",
+                "controlbar:tooltipchinabuildleadbeam", "controlbar:constructchinatankgattlinglord",
+                "controlbar:tooltipchinabuildgattlinglord")
 PLANT_TIPS = tuple((cn.TIP_PREFIX + b).lower() for b in sorted(PLANT_BUTTONS))
 
 
@@ -3243,7 +3251,8 @@ class HeavyWeaponsPlantLookTests(unittest.TestCase):
         ours = self.ours[self.ours.index(self.hwp.COMMENT):].splitlines()
         self.assertEqual(len(ours), len(theirs))
         changed = [(x.split("=")[0].strip(), y.split("=")[0].strip()) for x, y in zip(theirs, ours) if x != y]
-        self.assertEqual(sorted(changed), [("ButtonImage", "ButtonImage")] * 2 + [("DescriptLabel", "DescriptLabel")] * 2)
+        self.assertEqual(sorted(changed), [("ButtonImage", "ButtonImage")] * len(PLANT_BUTTONS) +
+                         [("DescriptLabel", "DescriptLabel")] * len(PLANT_BUTTONS))
 
     def test_no_set_names_a_missing_button(self):
         self.assertEqual(plant_set_buttons_missing(self.files[self.BUTTONS]), [])
@@ -3511,12 +3520,12 @@ class CameoBuildTests(unittest.TestCase):
         # the Balrog (no text in Chaos, numbers only); 2026-12-03: + 135 weapon switch / fire buttons (the design's
         # scratch run said 133: it missed 7 buttons with no WeaponSlot line, which the engine reads as PRIMARY; the
         # final review took 5 off: 2 Tech Airport call-ins, Jarmen's vehicle snipe and 2 Exo Suit switches);
-        # 2026-12-08: + the Heavy Weapons Plant's 2 build buttons (always in); 2026-12-09: + the Dragon Tank's napalm
+        # 2026-12-08: + the Heavy Weapons Plant's 2 build buttons (always in; 2026-12-18 + the Crazy tanks' 2); 2026-12-09: + the Dragon Tank's napalm
         # spray button, whose weapon (DragonTankNapalmPuddleWeapon, range 50) is an indented Weapon block in Chaos's
         # Weapon.ini: the shared reader now reads it, as the game does (built before and after: the only change)
         self.assertTrue(set(PLANT_TIPS) <= set(ours))
         self.assertIn("ccn_tip:command_chinadragontankunignitednapalmspray", ours)
-        self.assertEqual(len(ours), 744 + 409 + 143 + 1 + 135 + 2 + 1)
+        self.assertEqual(len(ours), 744 + 409 + 143 + 1 + 135 + 2 + 1 + 2)
 
     def test_load_order(self):
         # the game keeps the first copy in lower-case name order: ours over Tooltip Marks' and Chaos's Generals.str
@@ -3637,11 +3646,14 @@ class CameoBuildTests(unittest.TestCase):
         # 2026-12-16 low-power badge: 562. The low-power flag joins the cell key the same way; the Missile Silo unit
         # picture (SAClusterMissileSilo) has users that disagree on it, so it keeps name and icon without the yellow
         # and no longer matches the (yellow) Armor General's Missile Silo button cell
+        # 2026-12-18 Crazy super tanks (always in with the plant): + 3 redraws (Lead Beam's picture, used as its button
+        # and portrait; the Gattlinglord's unit picture and portrait), 1 new cell (the Gattlinglord's portrait; the
+        # other two share their build buttons' cells)
         cells = {cn.cell_key(e) for e in self.all_entries}
         new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (917, 101, {"portrait": 447, "unit": 434, "upgrade": 102}, 562))
+                         (920, 101, {"portrait": 449, "unit": 436, "upgrade": 102}, 563))
 
     def test_badge_pixels(self):
         ranger = self._cut("Command_ConstructAmericaInfantryRanger")

@@ -64,12 +64,14 @@ UNITS = (
 # Mod, read from its archives in the git-ignored sources folder (private use only). The unit, its button's text and
 # tooltip labels and its picture are Crazy's own names; tools/crazy_mod.py copies the blocks and files they need.
 CRAZY_DIR = r"D:\PROJECTFILE\Project_AI\cnc-generals\sources\crazy-mod"
-CrazyUnit = collections.namedtuple("CrazyUnit", "slot button object text_label tip_label picture")
+# picture_from: the Chaos/Zero Hour picture ours copies (like the V4's), or None when the picture is Crazy's own
+CrazyUnit = collections.namedtuple("CrazyUnit", "slot button object text_label tip_label picture picture_from")
 CRAZY_UNITS = (
     CrazyUnit(2, "PRIV_Command_ConstructLeadBeam", "ChinaTankUberGattling", "CONTROLBAR:ConstructChinaTankLeadBeam",
-              "CONTROLBAR:ToolTipChinaBuildLeadBeam", "LeadBeam"),
+              "CONTROLBAR:ToolTipChinaBuildLeadBeam", "LeadBeam", None),
     CrazyUnit(3, "PRIV_Command_ConstructGattlinglord", "Tank_ChinaTankUberGattling",
-              "CONTROLBAR:ConstructChinaTankGattlinglord", "CONTROLBAR:ToolTipChinaBuildGattlinglord", "SNEmpTank"),
+              "CONTROLBAR:ConstructChinaTankGattlinglord", "CONTROLBAR:ToolTipChinaBuildGattlinglord",
+              "PRIVHWP_Gattlinglord", "SNEmpTank"),      # Crazy used SNEmpTank; a name of our own keeps Chaos's cells
 )
 _CRAZY = []
 
@@ -114,7 +116,7 @@ def _crazy_pictures(chaos, crazy):
     """Crazy's MappedImage blocks of the tanks' pictures that Chaos lacks."""
     out = []
     for u in CRAZY_UNITS:
-        if u.picture.lower() in chaos.ini["MappedImage"]:
+        if u.picture_from:
             continue
         b = crazy.blocks.get(("mappedimage", u.picture.lower()))
         if b is None:
@@ -298,8 +300,12 @@ def command_button_ini(chaos):
     return append_blocks(_raw(chaos, COMMAND_BUTTON_INI), command_buttons(chaos))
 
 
+# (our picture, the Chaos/Zero Hour picture it copies): the Gattlinglord's portrait (crazy_mod.PICTURE_FIELDS)
+CRAZY_PORTRAITS = (("PRIVHWP_Gattlinglord_L", "SNEmpTank_L"),)
+
+
 def _pictures():
-    return [PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS]
+    return [PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS + CRAZY_UNITS] + [p for p, _ in CRAZY_PORTRAITS]
 
 
 def mapped_images(chaos, crazy=None):
@@ -310,7 +316,8 @@ def mapped_images(chaos, crazy=None):
             ("Coords", f"Left:0 Top:0 Right:{w} Bottom:{h}"), ("Status", "NONE")]
     return _file([("MappedImage", p, ours) for p in (PIC_PLANT, PIC_PLANT_PORTRAIT)] +
                  [("MappedImage", u.picture, cn._fields(_block(chaos, "MappedImage", u.picture_from)["lines"]))
-                  for u in UNITS] +
+                  for u in UNITS + tuple(u for u in CRAZY_UNITS if u.picture_from)] +
+                 [("MappedImage", p, cn._fields(_block(chaos, "MappedImage", src)["lines"])) for p, src in CRAZY_PORTRAITS] +
                  [("MappedImage", b.name, _crazy_fields(b)) for b in _crazy_pictures(chaos, _crazy(crazy))])
 
 
@@ -392,7 +399,7 @@ def build_files(chaos, crazy=None):
              COMMAND_BUTTON_INI: command_button_ini(chaos),
              PLANT_INI: COMMENT + EOL + plant_object(_raw(chaos, WAR_FACTORY_INI)),
              IMAGES_INI: mapped_images(chaos, crazy)}
-    blocks = crazy_mod.toughen(crazy_mod.closure(crazy, chaos))
+    blocks = crazy_mod.repicture(crazy_mod.toughen(crazy_mod.closure(crazy, chaos)))
     art = crazy_mod.assets(crazy, blocks, crazy_mod.game_paths(chaos), pictures=_crazy_pictures(chaos, crazy))
     return {**{p: t.encode("latin-1") for p, t in texts.items()}, TEXTURE_PATH: texture(),
             crazy_mod.OBJECT_INI: crazy_mod.object_ini(blocks), **art}

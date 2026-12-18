@@ -524,8 +524,9 @@ class ChaosPlantTests(unittest.TestCase):
         text = printed.getvalue()
         for path in self.files:
             self.assertIn(path, text)
-        self.assertIn("Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's 2 lists", text)
-        self.assertIn("Chaos's CommandButton.ini + the plant's 2 buttons", text)
+        self.assertIn("Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's and tanks' lists", text)
+        self.assertIn("Chaos's CommandButton.ini + the plant's buttons", text)
+        self.assertIn("Data\\INI\\Object\\PRIVCrazyTanks.ini (", text)
         self.assertIn("the plant's picture, from tools\\pictures\\heavy_weapons_plant.png", text)
 
 
@@ -593,7 +594,23 @@ class CrazyTanksPlantTests(unittest.TestCase):
     def test_lead_beam_picture(self):
         images = cn.parse_ini([_text(self.files, hwp.IMAGES_INI)])["MappedImage"]
         self.assertEqual(dict(cn._fields(images["leadbeam"]["lines"]))["Texture"], "LeadBeam.tga")
-        self.assertNotIn("snemptank", images)                   # Zero Hour's own picture, not copied
+        # the Gattlinglord's picture is our own name on Zero Hour's Emperor picture (like PRIVHWP_V4): a shared name
+        # would make Cameo Names rename Chaos's Original Emperor cell (CCN_SNEmpTank_2)
+        self.assertEqual(cn._fields(images["privhwp_gattlinglord"]["lines"]),
+                         cn._fields(self.chaos.ini["MappedImage"]["snemptank"]["lines"]))
+
+    def test_tank_objects_name_our_pictures(self):
+        # final-run fix: the Gattlinglord's Object named SNEmpTank / SNEmpTank_L (Chaos's Original Emperor's), so Cameo
+        # Names saw two units on one picture and dropped its labelled redraw of the Emperor's; the Lead Beam's portrait
+        # LeadBeam_L exists nowhere (Crazy's bug: a blank portrait), so it shows its button picture, like the plant
+        objects = cn.parse_ini([_text(self.files, crazy_mod.OBJECT_INI)])["Object"]
+        images = cn.parse_ini([_text(self.files, hwp.IMAGES_INI)])["MappedImage"]
+        lead, lord = (dict(cn._fields(objects[n]["lines"])) for n in ("chinatankubergattling",
+                                                                         "tank_chinatankubergattling"))
+        self.assertEqual((lead["SelectPortrait"], lead["ButtonImage"]), ("LeadBeam", "LeadBeam"))
+        self.assertEqual((lord["SelectPortrait"], lord["ButtonImage"]), ("PRIVHWP_Gattlinglord_L", "PRIVHWP_Gattlinglord"))
+        self.assertEqual(cn._fields(images["privhwp_gattlinglord_l"]["lines"]),
+                         cn._fields(self.chaos.ini["MappedImage"]["snemptank_l"]["lines"]))
 
     def test_missing_sources_stop_the_build(self):
         import build_heavy_weapons_plant as build
