@@ -192,6 +192,45 @@ class UnlimitTest(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_CRAZY, NEED)
+class UnheroTest(unittest.TestCase):
+    """The user, 2026-12-18: "remove the hero tag and keep no limit": KindOf HERO draws a minimap crosshair on every
+    one of the player's heroes (W3DRadar::drawIcons), with no limit that would be one per tank."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.old = cm.closure(cm.Crazy(CRAZY_DIR), chaos())
+        cls.new = cm.unhero(cls.old)
+        cls.by = {b.name.lower(): b for b in cls.new}
+
+    def kindof(self, block):
+        lines = [l for l in code_lines(block.text) if re.match(r"(?i)KindOf\s*=", l)]
+        self.assertEqual(len(lines), 1, block.name)
+        return lines[0].split("=", 1)[1].split()
+
+    def test_no_hero_tag(self):
+        for root in cm.ROOTS:
+            kinds = self.kindof(self.by[root.lower()])
+            self.assertNotIn("HERO", kinds, root)
+            self.assertIn("VEHICLE", kinds, root)
+
+    def test_only_hero_leaves(self):
+        changed = []
+        for a, b in zip(self.old, self.new):
+            self.assertEqual(len(a.text.splitlines()), len(b.text.splitlines()))
+            changed += [(x, y) for x, y in zip(a.text.splitlines(), b.text.splitlines()) if x != y]
+        self.assertEqual(len(changed), len(cm.ROOTS))
+        for x, y in changed:
+            self.assertEqual(x.split(), y.split() + ["HERO"])        # HERO was the last tag; nothing else moves
+
+    def test_missing_or_double_hero_stops(self):
+        for new in ("MP_COUNT_FOR_VICTORY", "MP_COUNT_FOR_VICTORY HERO HERO"):
+            blocks = [b._replace(text=b.text.replace("MP_COUNT_FOR_VICTORY HERO", new))
+                      if b.name.lower() == "chinatankubergattling" else b for b in self.old]
+            with self.assertRaises(cm.CrazyMismatch):
+                cm.unhero(blocks)
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
 class AssetsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

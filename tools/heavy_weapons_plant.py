@@ -408,8 +408,8 @@ def build_files(chaos, crazy=None):
              COMMAND_BUTTON_INI: command_button_ini(chaos),
              PLANT_INI: COMMENT + EOL + plant_object(_raw(chaos, WAR_FACTORY_INI)),
              IMAGES_INI: mapped_images(chaos, crazy)}
-    blocks = crazy_mod.unlimit(crazy_mod.for_kwai(crazy_mod.repicture(crazy_mod.toughen(
-        crazy_mod.closure(crazy, chaos)))))
+    blocks = crazy_mod.unhero(crazy_mod.unlimit(crazy_mod.for_kwai(crazy_mod.repicture(crazy_mod.toughen(
+        crazy_mod.closure(crazy, chaos))))))
     art = crazy_mod.assets(crazy, blocks, crazy_mod.game_paths(chaos), pictures=_crazy_pictures(chaos, crazy))
     return {**{p: t.encode("latin-1") for p, t in texts.items()}, TEXTURE_PATH: texture(),
             crazy_mod.OBJECT_INI: crazy_mod.object_ini(blocks), **art}

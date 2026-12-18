@@ -601,6 +601,7 @@ class CrazyTanksPlantTests(unittest.TestCase):
         objs = cn.parse_ini([_text(self.files, crazy_mod.OBJECT_INI)])["Object"]
         for name in ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling"):   # no build limit (user, 2026-12-18)
             self.assertIsNone(cn._first(objs, name, "MaxSimultaneousOfType"), name)
+            self.assertNotIn("HERO", cn._first(objs, name, "KindOf").split(), name)   # no minimap hero crosshair
 
     def test_lead_beam_picture(self):
         images = cn.parse_ini([_text(self.files, hwp.IMAGES_INI)])["MappedImage"]
