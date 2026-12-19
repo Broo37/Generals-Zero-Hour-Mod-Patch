@@ -481,6 +481,9 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 
 ## Results
 
+- 2026-12-19 user: "on in game it works" (the Affects line, installed 2026-12-17): checks 47-48 passed. Same message:
+  "please check sturmtiger unit bro, the picture when select unit is not touched by you" -> the shared pictures round
+  (`docs/superpowers/specs/2026-12-19-cameo-names-shared-pictures-design.md`).
 - 2026-12-08, Heavy Weapons Plant (`docs/heavy-weapons-plant-install.md`): every look now always carries that
   add-on's 4 text labels and its 2 buttons. The reader layers the plant's INI files over Chaos
   (`Chaos.add_overlay`). Final review fix: the user's exe reads one CommandButton.ini only, and ours wins, so ours is

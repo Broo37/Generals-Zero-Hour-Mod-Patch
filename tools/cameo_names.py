@@ -2020,11 +2020,22 @@ def _object_name(chaos, obj):
     return name
 
 
+def _agreed_name(names):
+    """The name every use of a shared picture agrees on: the one name, or the shortest when every other name starts
+    with it and a space ("Sturmtiger" for the Sturmtiger and the Sturmtiger Emplacement, 2026-12-19); "" when a use
+    has no name or the names differ."""
+    if not names or "" in names:
+        return ""
+    first = min(names, key=len)
+    return first if all(n == first or n.startswith(first + " ") for n in names) else ""
+
+
 def collect_redraws(chaos, skipped=()):
     """(redraws, left): Chaos pictures shown as a portrait, unit picture or upgrade picture by an object the player
     can have (built by a button of a used command set, or with a CommandSet) or an upgrade it shows or buys. A picture
-    is redrawn only if every use agrees on one non-empty name and one icon; otherwise it is left as Chaos drew it (no
-    name rather than a wrong one). Skipped buttons' pictures and pictures used by other INI fields disagree (name "")."""
+    is redrawn only if every use agrees on one non-empty name (_agreed_name); its icon only if every use agrees on one,
+    else none (2026-12-19 shared pictures design, user's pick). Otherwise it is left as Chaos drew it (no name rather
+    than a wrong one). Skipped buttons' pictures and pictures used by other INI fields disagree (name "")."""
     CB, MI, OB, UP = (chaos.ini[k] for k in ("CommandButton", "MappedImage", "Object", "Upgrade"))
     in_sets = _in_used_sets(chaos)
     buttons = [dict(_fields(b["lines"])) for key, b in CB.items() if key in in_sets]
@@ -2067,8 +2078,10 @@ def collect_redraws(chaos, skipped=()):
     redraws, left = [], []
     for p in sorted(where):
         pairs = uses[p]
-        if len(pairs) == 1 and next(iter(pairs))[0]:
-            (name, kind), = pairs
+        name = _agreed_name({n for n, _ in pairs})
+        if name:
+            kinds = {k for _, k in pairs}
+            kind = next(iter(kinds)) if len(kinds) == 1 else ""      # icons disagree: the name alone
             hit = next(iter(hit_of[p])) if len(hit_of[p]) == 1 else None
             stealth = next(iter(stealth_of[p])) if len(stealth_of[p]) == 1 else None
             power = next(iter(power_of[p])) if len(power_of[p]) == 1 else None
