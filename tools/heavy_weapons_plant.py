@@ -6,7 +6,8 @@ The exe the user runs (GenLauncher's modded.exe, retail 1.04 code) reads button 
 files Data\\INI\\CommandSet.ini and Data\\INI\\CommandButton.ini (EA ControlBar.cpp ControlBar::init; the folder loading
 is TheSuperHackers' engine only; 2026-12-08 final review). So the add-on carries copies of both: Chaos's CommandSet.ini
 with the plant on slot 12 of Kwai's dozer list plus the plant's two lists, and Chaos's CommandButton.ini plus the
-plant's two buttons. Cameo Names ships CommandButton.ini too and sorts first, so every Cameo Names look always carries
+plant's two buttons. That CommandSet.ini also carries Tao's and plain China's dozer menus tidied into Kwai's two pages
+(tools/dozer_tidy.py, 2026-12-19); with the add-on off, Chaos's order comes back. Cameo Names ships CommandButton.ini too and sorts first, so every Cameo Names look always carries
 the same two buttons (a set naming a missing button stops the game: INI_INVALID_DATA). The plant object and its
 pictures are new files in folders the exe loads whole (Data\\INI\\Object, MappedImages\\TextureSize_512). The plant's
 picture is its own sheet, Art\\Textures\\PRIVHWP_Plant.tga, drawn from tools\\pictures\\heavy_weapons_plant.png
@@ -22,6 +23,7 @@ from PIL import Image
 from tools import bigfile
 from tools import cameo_names as cn
 from tools import crazy_mod
+from tools import dozer_tidy
 from tools import tooltip_marks
 
 COMMAND_SET_INI = "Data\\INI\\CommandSet.ini"
@@ -193,15 +195,15 @@ PLANTS = (
            "Lazr_AmericaDozerCommandSet", 12, "Lazr_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA, _USA_UNITS),
     _plant("Armor", "USA", "Armor_AmericaWarFactory", "USA\\Armor\\Buildings\\WarFactory.ini",
            "Armor_AmericaDozerCommandSet", 12, "Armor_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA, _USA_UNITS),
-    # plain China: his first dozer page's free slots are all 15-18 (hidden), so his second page, slot 12
+    # plain China and Tao: slot 12 of the first dozer page, Kwai's spot, left free by the tidy (dozer_tidy.LAYOUTS,
+    # 2026-12-20; before it, page 2: Chaos's page 1 has no free slot that shows)
     _plant("China", "China", "ChinaWarFactory", "China\\Vanilla\\Buildings\\WarFactory.ini",
-           "ChinaDozerCommandSet_Down", 12, "ChinaPropagandaCenter", _V, _P, PIC_PLANT, ("LeadBeam", "NunchakuTank")),
+           "ChinaDozerCommandSet", 12, "ChinaPropagandaCenter", _V, _P, PIC_PLANT, ("LeadBeam", "NunchakuTank")),
     _plant("Infa", "China", "Infa_ChinaWarFactory", "China\\Infantry\\Buildings\\WarFactory.ini",
            "Infa_ChinaDozerCommandSet", 12, "Infa_ChinaPropagandaCenter", _V, _P, PIC_PLANT, ("MRLS", "PropagandaTruck")),
-    # Tao: page 2's repeat of Command Center makes room (the user's pick, 2026-12-19); page 1 keeps Command Center
     _plant("Nuke", "China", "Nuke_ChinaWarFactory", "China\\Nuke\\Buildings\\WarFactory.ini",
-           "Nuke_ChinaDozerCommandSet_Down", 11, "Nuke_ChinaPropagandaCenter", _V, _P, PIC_PLANT,
-           ("GattlingNukeCannon", "MajorNuker"), replaces="Nuke_Command_ConstructChinaCommandCenter"),
+           "Nuke_ChinaDozerCommandSet", 12, "Nuke_ChinaPropagandaCenter", _V, _P, PIC_PLANT,
+           ("GattlingNukeCannon", "MajorNuker")),
     _plant("GLA", "GLA", "GLAArmsDealer", "GLA\\Vanilla\\Buildings\\ArmsDealer.ini", "GLAWorkerCommandSet", 11,
            "GLAPalace", _Y, _N, PIC_PLANT_GLA, ("CFO", "QuadCookie", "CookieCrawler", "Jordan")),
     _plant("Demo", "GLA", "Demo_GLAArmsDealer", "GLA\\Demo\\Buildings\\ArmsDealer.ini", "Demo_GLAWorkerCommandSet",
@@ -636,9 +638,12 @@ def trimmed_sets(chaos):
 
 
 def command_set_ini(chaos, crazy=None):
-    """Chaos's CommandSet.ini with each plant's button on its dozer list, then the plants' lists and the Crazy
-    units' own lists (Crazy's blocks as written)."""
-    text = _raw(chaos, COMMAND_SET_INI)
+    """Chaos's CommandSet.ini with Tao's and plain China's dozer lists tidied like Kwai's (dozer_tidy; this file is
+    the only CommandSet.ini the exe reads, so the tidy rides here), each plant's button on its dozer list, then the
+    plants' lists and the Crazy units' own lists (Crazy's blocks as written). TidyMismatch / PlantMismatch when Chaos
+    is not as expected."""
+    dozer_tidy.check_chaos(chaos)
+    text = dozer_tidy.tidy(_raw(chaos, COMMAND_SET_INI))
     for plant in PLANTS:
         text = dozer_slot(text, plant)
     extra = "".join(EOL + b.text for b in crazy_unit_sets(chaos, _crazy(crazy))[0])

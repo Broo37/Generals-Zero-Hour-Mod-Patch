@@ -11,6 +11,7 @@ from tests.paths import CHAOS_INI_GIB, GAME_DIR, HAVE_CHAOS_INI
 from tools import bigfile
 from tools import cameo_names as cn
 from tools import crazy_mod
+from tools import dozer_tidy
 from tools import heavy_weapons_plant as hwp
 
 CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
@@ -269,7 +270,8 @@ class ChaosPlantTests(unittest.TestCase):
             self.assertTrue(text[:text.index(hwp.COMMENT)].endswith("\r\n\r\n"), path)   # a blank line before it
 
     def test_command_set_diff(self):
-        old = self.chaos_sets.splitlines()
+        # Chaos's file with Tao's and plain China's dozer lists tidied (dozer_tidy), then the plant's own line
+        old = dozer_tidy.tidy(self.chaos_sets).splitlines()
         new = _text(self.files, hwp.COMMAND_SET_INI).splitlines()
         cut = new.index(hwp.COMMENT)
         self.assertEqual(new[cut - 1], "")                                # our blank separator line
@@ -324,9 +326,29 @@ class ChaosPlantTests(unittest.TestCase):
         self.assertEqual(set(ours) - set(chaos), twins | crazy_sets | trims)
         dozers = {p.dozer_set.lower() for p in hwp.PLANTS}           # the 12 dozer lists (2026-12-19)
         self.assertEqual(len(dozers), 12)
+        changed = dozers | {n.lower() for n in dozer_tidy.LAYOUTS}    # + the tidied pages (2026-12-20)
+        self.assertEqual(len(changed), 14)
         for name, block in chaos.items():
-            if name not in dozers:
+            if name not in changed:
                 self.assertEqual(ours[name]["lines"], block["lines"], name)
+
+    def test_build_runs_the_tidy_checks(self):
+        # final review: the plant build is the only guard after a Chaos update; a flip button granting another upgrade
+        # must stop it (dozer_tidy.check_chaos), not ship a menu whose flip goes nowhere
+        fake = _with_ini(self.chaos, "CommandButton", "Command_ChinaSwitchToBaseDefenses",
+                         {"name": "Command_ChinaSwitchToBaseDefenses", "parent": None,
+                          "lines": ["  Command = OBJECT_UPGRADE", "  Upgrade = Upgrade_GLAWorkerRealCommandSet"]})
+        with self.assertRaises(dozer_tidy.TidyMismatch):
+            hwp.build_files(fake)
+
+    def test_tidied_sets(self):
+        # Tao's and plain China's dozer menus: Kwai's two pages (docs/superpowers/specs/2026-12-19-dozer-menu-tidy-design.md)
+        # plus each plant whose row names a tidied list (plain China's and Tao's, page 1 slot 12, 2026-12-20)
+        plants = {p.dozer_set: {p.slot: p.button} for p in hwp.PLANTS if p.dozer_set in dozer_tidy.LAYOUTS}
+        self.assertEqual(plants, {"ChinaDozerCommandSet": {12: "PRIV_China_Command_ConstructHeavyWeaponsPlant"},
+                                  "Nuke_ChinaDozerCommandSet": {12: "PRIV_Nuke_Command_ConstructHeavyWeaponsPlant"}})
+        for name, slots in dozer_tidy.LAYOUTS.items():
+            self.assertEqual(_slots(self.ours["CommandSet"][name.lower()]), {**slots, **plants.get(name, {})}, name)
 
     def test_plant_sets(self):
         self.assertEqual(_slots(self.ours["CommandSet"][hwp.PLANT_SET.lower()]),

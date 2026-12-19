@@ -9,6 +9,7 @@ import unittest
 from tests.paths import CHAOS_INI_GIB, GAME_DIR, HAVE_CHAOS_INI, HAVE_CRAZY
 from tools import bigfile
 from tools import cameo_names as cn
+from tools import dozer_tidy
 from tools import heavy_weapons_plant as hwp
 
 CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
@@ -24,10 +25,10 @@ ROWS = {
     "SupW": ("SupW_AmericaWarFactory", "SupW_AmericaDozerCommandSet", 12, None, "SupW_AmericaStrategyCenter"),
     "Lazr": ("Lazr_AmericaWarFactory", "Lazr_AmericaDozerCommandSet", 12, None, "Lazr_AmericaStrategyCenter"),
     "Armor": ("Armor_AmericaWarFactory", "Armor_AmericaDozerCommandSet", 12, None, "Armor_AmericaStrategyCenter"),
-    "China": ("ChinaWarFactory", "ChinaDozerCommandSet_Down", 12, None, "ChinaPropagandaCenter"),
+    # plain China and Tao: page 1 slot 12 of their tidied dozer menus (tools/dozer_tidy.py, 2026-12-20)
+    "China": ("ChinaWarFactory", "ChinaDozerCommandSet", 12, None, "ChinaPropagandaCenter"),
     "Infa": ("Infa_ChinaWarFactory", "Infa_ChinaDozerCommandSet", 12, None, "Infa_ChinaPropagandaCenter"),
-    "Nuke": ("Nuke_ChinaWarFactory", "Nuke_ChinaDozerCommandSet_Down", 11, "Nuke_Command_ConstructChinaCommandCenter",
-             "Nuke_ChinaPropagandaCenter"),
+    "Nuke": ("Nuke_ChinaWarFactory", "Nuke_ChinaDozerCommandSet", 12, None, "Nuke_ChinaPropagandaCenter"),
     "GLA": ("GLAArmsDealer", "GLAWorkerCommandSet", 11, None, "GLAPalace"),
     "Demo": ("Demo_GLAArmsDealer", "Demo_GLAWorkerCommandSet", 11, None, "Demo_GLAPalace"),
     "Slth": ("Slth_GLAArmsDealer", "Slth_GLAWorkerCommandSet", 10, None, "Slth_GLAPalace"),
@@ -124,12 +125,14 @@ class EveryPlantTests(unittest.TestCase):
     def test_dozer_slots(self):
         chaos_sets = self.chaos.ini["CommandSet"]
         for p in hwp.PLANTS:
-            theirs = _slots(chaos_sets[p.dozer_set.lower()])
+            # Tao's and plain China's first pages are the tidied ones (dozer_tidy.LAYOUTS); the others Chaos's own
+            theirs = dozer_tidy.LAYOUTS.get(p.dozer_set) or _slots(chaos_sets[p.dozer_set.lower()])
             self.assertEqual(_slots(self.ours["CommandSet"][p.dozer_set.lower()]), {**theirs, p.slot: p.button}, p.key)
             if p.replaces:
                 self.assertEqual(theirs[p.slot], p.replaces)
             else:
                 self.assertNotIn(p.slot, theirs, p.key)
+        self.assertEqual({p.key for p in hwp.PLANTS if p.dozer_set in dozer_tidy.LAYOUTS}, {"China", "Nuke"})
         # Tao's Command Center stays on his first dozer page (the user's pick, 2026-12-19)
         self.assertIn("Nuke_Command_ConstructChinaCommandCenter",
                       _slots(self.ours["CommandSet"]["nuke_chinadozercommandset"]).values())
@@ -145,21 +148,25 @@ class EveryPlantTests(unittest.TestCase):
     def test_dozer_slot_refuses_a_changed_replaced_button(self):
         text = _chaos_text(self.chaos, hwp.COMMAND_SET_INI)
         nuke = self.by_key["Nuke"]
-        with self.assertRaises(hwp.PlantMismatch):
+        with self.assertRaises(hwp.PlantMismatch):                       # Chaos's own slot 12 holds Command Center
             hwp.dozer_slot(text, nuke._replace(replaces="Nuke_Command_ConstructChinaNukeSite"))
         with self.assertRaises(hwp.PlantMismatch):                       # a taken slot without `replaces`
-            hwp.dozer_slot(text, nuke._replace(replaces=None))
+            hwp.dozer_slot(text, nuke)
+        tidied = dozer_tidy.tidy(text)                                   # the tidy frees it (2026-12-20)
+        self.assertIn(nuke.button, hwp.dozer_slot(tidied, nuke))
+        with self.assertRaises(hwp.PlantMismatch):                       # `replaces` naming a button not there
+            hwp.dozer_slot(tidied, nuke._replace(replaces="Nuke_Command_ConstructChinaCommandCenter"))
 
     def test_command_set_diff(self):
-        old = _chaos_text(self.chaos, hwp.COMMAND_SET_INI).splitlines()
+        # against Chaos's file with Tao's and plain China's dozer lists tidied (dozer_tidy): only the plants' lines
+        old = dozer_tidy.tidy(_chaos_text(self.chaos, hwp.COMMAND_SET_INI)).splitlines()
         new = _text(self.files, hwp.COMMAND_SET_INI).splitlines()
         cut = new.index(hwp.COMMENT)
         diff = [d for d in difflib.ndiff(old, new[:cut - 1]) if d[:1] in "+-"]
         plus = sorted(re.match(r"^\+\s*(\d+)\s*=\s*(\S+)\s*$", d).groups() for d in diff if d[0] == "+")
         minus = [d for d in diff if d[0] == "-"]
         self.assertEqual(plus, sorted((str(p.slot), p.button) for p in hwp.PLANTS))
-        self.assertEqual(len(minus), 1)
-        self.assertEqual(minus[0].split("=")[1].strip(), "Nuke_Command_ConstructChinaCommandCenter")
+        self.assertEqual(minus, [])
 
     def test_twin_sets(self):
         self.assertEqual(set(TWINS), set(ROWS))

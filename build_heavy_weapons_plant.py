@@ -5,15 +5,16 @@ side (2026-12-19)  ->  dist\\!!ChaosHeavyWeaponsPlant.gib
 
 usage: python -I build_heavy_weapons_plant.py [--chaos <Chaos v49 folder>] [--game <Zero Hour folder>] [--out <file>]
                                               [--crazy <Crazy Mod folder>] [--preview <png>]
-The add-on carries copies of Chaos's CommandSet.ini (each plant's button on its general's dozer list, the plants' and
-units' lists at the end) and CommandButton.ini (the plants' and units' buttons at the end), because the game's exe reads
-only those single files, plus one INI file per plant, the pictures' INI, the plant pictures (from tools\\pictures\\)
-and the Crazy units (one Object INI, their models, textures and sounds, read from Crazy Mod's archives: private use).
-Cameo Names ships its own CommandButton.ini, which wins and carries the same buttons; its text lives in Cameo Names'
-and Tooltip Marks' Generals.str: rebuild and reinstall those with it, always together (an older Cameo Names lacks the
-buttons, and a list naming a missing button stops the game). While the plant is on, every button list is frozen at
-Chaos v49. Chaos's archives are only read, never written. Rebuild after a Chaos update; the build stops, writing
-nothing, when Chaos is not as it expects (heavy_weapons_plant.PlantMismatch / crazy_mod.CrazyMismatch).
+The add-on carries copies of Chaos's CommandSet.ini (each plant's button on its general's dozer list, Tao's and plain
+China's dozer lists tidied into Kwai's two pages (tools\\dozer_tidy.py), the plants' and units' lists at the end) and
+CommandButton.ini (the plants' and units' buttons at the end), because the game's exe reads only those single files,
+plus one INI file per plant, the pictures' INI, the plant pictures (from tools\\pictures\\) and the Crazy units (one
+Object INI, their models, textures and sounds, read from Crazy Mod's archives: private use). Cameo Names ships its own
+CommandButton.ini, which wins and carries the same buttons; its text lives in Cameo Names' and Tooltip Marks'
+Generals.str: rebuild and reinstall those with it, always together (an older Cameo Names lacks the buttons, and a list
+naming a missing button stops the game). While the plant is on, every button list is frozen at Chaos v49. Chaos's
+archives are only read, never written. Rebuild after a Chaos update; the build stops, writing nothing, when Chaos is
+not as it expects (heavy_weapons_plant.PlantMismatch / dozer_tidy.TidyMismatch / crazy_mod.CrazyMismatch).
 """
 import argparse
 import os
