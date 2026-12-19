@@ -491,18 +491,29 @@ def append_blocks(text, blocks):
 
 
 _HEADER = re.compile(r"^(Object)(\s+)(\S+)(\s*)$")
+# another top-level block after the factory's Object: Chaos's GLA ArmsDealer.ini ends with ObjectReskin GLAHoleArmsDealer
+_OTHER_BLOCK = re.compile(r"^\s*(ObjectReskin|ChildObject)\s+\S+\s+\S+\s*$", re.I)
 
 
 def plant_object(text, plant=KWAI):
     """A Chaos factory file's text (one Object, `plant.factory`) turned into the plant: name, DisplayName, BuildCost,
     BuildTime, Prerequisites, every CommandSet / CommandSetAlt (each to its twin_set) and both pictures, plus
-    MaxSimultaneousOfType after the BuildTime line. PlantMismatch when a value is not the side's FACTORY_LOOK, or a
-    field is missing or doubled."""
+    MaxSimultaneousOfType after the BuildTime line. Only the Object block is kept: a block after it (an ObjectReskin
+    or ChildObject) is left out, with the comments and blank lines before it. Chaos's own file still defines it, and
+    our copy would load before its source (Data\\INI\\Object's own files load before its subfolders', and
+    ThingFactory throws for a reskin of an object not loaded yet: the game would not start; final review 2026-12-19).
+    PlantMismatch when a value is not the side's FACTORY_LOOK, or a field is missing or doubled."""
     lines = text.splitlines(keepends=True)
     heads = [i for i, line in enumerate(lines) if _HEADER.match(_code(line))]
     if len(heads) != 1 or _HEADER.match(_code(lines[heads[0]])).group(3) != plant.factory:
         raise PlantMismatch(f"Object header: expected one 'Object {plant.factory}', found "
                             f"{[_code(lines[i]).strip() for i in heads]}")
+    cut = next((j for j in range(heads[0] + 1, len(lines)) if _OTHER_BLOCK.match(_code(lines[j]))), None)
+    if cut is not None:
+        lines = lines[:cut]
+        while lines and not _code(lines[-1]).strip():
+            lines.pop()
+        text = "".join(lines)
     if any(re.match(r"^\s*MaxSimultaneousOfType\s*=", _code(line)) for line in lines):
         raise PlantMismatch(f"{plant.factory} already has a MaxSimultaneousOfType line")
     i = heads[0]

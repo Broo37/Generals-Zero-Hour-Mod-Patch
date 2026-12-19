@@ -181,9 +181,19 @@ class EveryPlantTests(unittest.TestCase):
             hwp.twin_set(hwp.KWAI, "Tank_ChinaBarracksCommandSet")
 
     def test_plant_objects(self):
+        cut = []
         for p in hwp.PLANTS:
             gla = p.side == "GLA"
             old = _chaos_text(self.chaos, p.factory_ini).splitlines()
+            # only the Object block: a block after it (Chaos's GLA file ends with ObjectReskin GLAHoleArmsDealer)
+            # is left out with the comments and blank lines before it (LoadOrderTests)
+            at = next((i for i, line in enumerate(old) for m in [_OBJECT_HEADER.match(line)]
+                       if m and m.group(1).lower() != "object"), None)
+            if at is not None:
+                cut.append(p.key)
+                old = old[:at]
+                while old and not re.split(r";|//", old[-1])[0].strip():
+                    old.pop()
             new = _text(self.files, hwp.plant_ini(p)).splitlines()
             self.assertEqual(new[0], hwp.COMMENT)
             diff = [d for d in difflib.ndiff(old, new[1:]) if d[:1] in "+-"]
@@ -206,6 +216,7 @@ class EveryPlantTests(unittest.TestCase):
                              ("OBJECT:PRIVHeavyWeaponsPlant", "2000", "30.0", p.picture, p.picture + "_L"), p.key)
             pre = [v for k, v in cn._fields(self.ours["Object"][p.object.lower()]["lines"]) if k == "Object"]
             self.assertEqual(pre, [p.requires], p.key)
+        self.assertEqual(cut, ["GLA"])
 
     def test_plant_buttons(self):
         CB = self.ours["CommandButton"]
@@ -665,3 +676,64 @@ class PictureTests(unittest.TestCase):
             with self.assertRaises(hwp.PlantMismatch) as cm:
                 hwp.build_files(fake)
             self.assertIn(sheet_name, str(cm.exception))
+
+# a top-level Object / ObjectReskin / ChildObject header (Prerequisites' "Object = X" has "=", never one word after it)
+_OBJECT_HEADER = re.compile(r"^\s*(Object|ObjectReskin|ChildObject)\s+([^\s=;]+)(?:\s+([^\s=;]+))?\s*(?:;.*)?$", re.I)
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI and HAVE_CRAZY, "Chaos v49 or Crazy Mod sources not found")
+class LoadOrderTests(unittest.TestCase):
+    """What the engine looks up while it reads the INI files (final review, 2026-12-19): a name read before its block
+    is loaded throws (an ObjectReskin) or stays empty for good (a weapon an OCL names)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos, cls.files = _built()
+
+    def test_plant_files_hold_one_object(self):
+        # each plant file is the factory's one Object block: Chaos's GLA ArmsDealer.ini also holds the
+        # ObjectReskin GLAHoleArmsDealer, whose copy would load before GLAHole exists and stop the game
+        for p in hwp.PLANTS:
+            heads = [m.groups() for line in _text(self.files, hwp.plant_ini(p)).splitlines()
+                     for m in [_OBJECT_HEADER.match(line)] if m]
+            self.assertEqual(heads, [("Object", p.object, None)], p.key)
+
+    def test_reskins_load_after_their_source(self):
+        # EA INI::loadDirectory: Data\INI\Default\Object, then Data\INI\Object's own files (sorted), then its
+        # subfolders' files; ThingFactory::parseObjectDefinition throws INI_INVALID_DATA for an ObjectReskin or
+        # ChildObject whose source is not loaded yet (the game does not start)
+        paths = {k: (a, n) for k, (a, n) in self.chaos.ini_files.items() if k.startswith("data\\ini\\")}
+        texts = {k: bigfile.read_file(a, n).decode("latin-1") for k, (a, n) in paths.items()}
+        texts.update({p.lower(): _text(self.files, p) for p in self.files if p.lower().endswith(".ini")})
+
+        def order(folder):
+            names = sorted(k for k in texts if k.startswith(folder))
+            return ([k for k in names if "\\" not in k[len(folder):]] +
+                    [k for k in names if "\\" in k[len(folder):]])
+        seen, early = set(), []
+        for path in order("data\\ini\\default\\object\\") + order("data\\ini\\object\\"):
+            for line in texts[path].splitlines():
+                m = _OBJECT_HEADER.match(line)
+                if not m:
+                    continue
+                kind, name, source = m.group(1).lower(), m.group(2).lower(), (m.group(3) or "").lower()
+                if kind != "object" and source not in seen:
+                    early.append(f"{path}: {m.group(1)} {m.group(2)} {m.group(3)}")
+                seen.add(name)
+        self.assertEqual(early, [])
+
+    def test_names_read_while_loading_come_first(self):
+        # in PRIVCrazyTanks.ini every name the engine looks up while reading a block (INI::parseWeaponTemplate,
+        # parseFXList, parseObjectCreationList...: "could be null!", never looked up again) must be defined above it.
+        # Allowed later: an Object (looked up by name in the match) and a weapon's FireOCL / ProjectileDetonationOCL
+        # (names: WeaponStore::postProcessLoad finds them after every file is loaded)
+        from tools import crazy_mod
+        blocks = crazy_mod.split_blocks(_text(self.files, crazy_mod.OBJECT_INI))
+        at = {b.name.lower(): (i, b.kind.lower()) for i, b in enumerate(blocks)}
+        later = []
+        for i, b in enumerate(blocks):
+            for t in set(crazy_mod._tokens(b.text)) - {b.name.lower()}:
+                j, kind = at.get(t, (-1, None))
+                if j > i and kind != "object" and not (b.kind.lower() == "weapon" and kind == "objectcreationlist"):
+                    later.append(f"{b.kind} {b.name} names {kind} {blocks[j].name}, defined below it")
+        self.assertEqual(sorted(later), [])

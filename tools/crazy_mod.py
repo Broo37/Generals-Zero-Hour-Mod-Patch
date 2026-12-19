@@ -81,7 +81,11 @@ class Crazy:
 
 # SpecialPower blocks ride in the Object file ahead of the objects: GameEngine.cpp creates TheSpecialPowerStore before
 # TheThingFactory (2026-12-18 recon), so the Object folder's SpecialPower blocks parse into it
-ORDER = ("audioevent", "particlesystem", "fxlist", "objectcreationlist", "locomotor", "weapon", "armor", "damagefx",
+# the order our blocks are written in: a name the engine looks up while reading a block (INI::parseWeaponTemplate,
+# parseFXList, parseObjectCreationList... store nothing if it is not loaded yet, for good) must come above it. Weapons
+# before OCLs (an OCL's VisiblePayloadWeaponTemplate / Weapon look weapons up; final review 2026-12-19): a weapon's
+# FireOCL / ProjectileDetonationOCL are only names, found after every file is loaded (WeaponStore::postProcessLoad)
+ORDER = ("audioevent", "particlesystem", "fxlist", "locomotor", "weapon", "objectcreationlist", "armor", "damagefx",
          "specialpower", "object")
 ROOTS = ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling")
 AUDIO_KINDS = ("audioevent", "dialogevent", "musictrack")
