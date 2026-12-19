@@ -3253,6 +3253,63 @@ def plant_set_buttons_missing(command_button_ini):
 
 
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class OwnPictureTests(unittest.TestCase):
+    """2026-12-19 vehicle crew design (user: "bro vehicle crew from gla too bro"; pick "Crew only"): the GLA Vehicle
+    Crew shares the Fundamentalist's pictures with two other names, so it gets its own copies through a copy of
+    Chaos's TankCrew.ini with only its two picture lines changed."""
+
+    CREW_INI = "Data\\INI\\Object\\GLA\\Vanilla\\Infantry\\TankCrew.ini"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        cls.chaos_crew = bigfile.read_file(*cls.chaos.ini_files[cls.CREW_INI.lower()])
+        cls.files, cls.images = cn.own_pictures(cls.chaos)
+        cls.chaos.add_overlay(cls.files, {}, cls.images)
+        _entries, skipped = cn.collect(cls.chaos)
+        redraws, cls.left = cn.collect_redraws(cls.chaos, skipped)
+        cls.by_pic = {r.picture.lower(): r for r in redraws}
+
+    def test_copy_changes_only_the_two_picture_lines(self):
+        self.assertEqual(list(self.files), [self.CREW_INI])
+        old = self.chaos_crew.split(b"\r\n")
+        new = self.files[self.CREW_INI].split(b"\r\n")
+        self.assertEqual(len(old), len(new))                         # CRLF kept, nothing added or dropped
+        changed = [(a, b) for a, b in zip(old, new) if a != b]
+        self.assertEqual(changed, [(b"  SelectPortrait         = SUFundamentalists_L",
+                                    b"  SelectPortrait         = CCN_GLAInfantryTankCrew_L"),
+                                   (b"  ButtonImage            = SUFundamentalists",
+                                    b"  ButtonImage            = CCN_GLAInfantryTankCrew")])
+
+    def test_new_pictures_copy_the_fundamentalist(self):
+        self.assertEqual(self.images, {"CCN_GLAInfantryTankCrew_L": "SUFundamentalists_L",
+                                       "CCN_GLAInfantryTankCrew": "SUFundamentalists"})
+        MI = self.chaos.ini["MappedImage"]
+        for new, old in self.images.items():
+            self.assertEqual(MI[new.lower()]["lines"], MI[old.lower()]["lines"])
+            self.assertEqual(MI[new.lower()]["name"], new)
+
+    def test_crew_pictures_named(self):
+        for pic in ("ccn_glainfantrytankcrew_l", "ccn_glainfantrytankcrew"):
+            r = self.by_pic[pic]
+            self.assertEqual((r.name, r.kind, r.hit, r.stealth, r.power), ("Vehicle Crew", "Infantry", ("off", "now"),
+                                                                           None, False))
+        self.assertEqual(self.by_pic["ccn_glainfantrytankcrew_l"].where, ("portrait",))
+
+    def test_fundamentalist_pictures_stay_plain(self):          # the Fundamentalist and the Worker still disagree
+        left = {p.lower() for p in self.left}
+        self.assertIn("sufundamentalists_l", left)
+        self.assertIn("sufundamentalists", left)
+
+    def test_mismatch_stops(self):
+        with self.assertRaises(cn.OwnPictureMismatch):           # the crew is not in the Worker's file
+            cn.own_pictures(self.chaos.without_overlay(),
+                            {"GLAInfantryTankCrew": "Data\\INI\\Object\\GLA\\Vanilla\\Infantry\\Worker.ini"})
+        with self.assertRaises(cn.OwnPictureMismatch):           # no such Chaos file
+            cn.own_pictures(self.chaos.without_overlay(), {"GLAInfantryTankCrew": "Data\\INI\\Object\\NoSuch.ini"})
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
 class HeavyWeaponsPlantLookTests(unittest.TestCase):
     """build_files with the plant's overlay (2026-12-08 final review fix): the exe reads one CommandButton.ini, so ours
     is the plant's copy (Chaos's + its 2 buttons) patched like Chaos's own buttons: CCN_ pictures and CCN_TIP tooltips.
@@ -3427,7 +3484,8 @@ class CameoBuildTests(unittest.TestCase):
     def test_archive_entries(self):
         sheets = sorted({dict(fields(b))["Texture"] for b in list(self.images.values()) + list(self.redraw.values())})
         self.assertEqual(sheets, [cn.sheet_name(i) for i in range(len(sheets))])
-        self.assertEqual(self.names, sorted([self.BUTTONS, self.IMAGES, self.REDRAW, self.STR] +
+        crew = "Data\\INI\\Object\\GLA\\Vanilla\\Infantry\\TankCrew.ini"     # 2026-12-19 vehicle crew
+        self.assertEqual(self.names, sorted([self.BUTTONS, self.IMAGES, self.REDRAW, self.STR, crew] +
                                             ["Art\\Textures\\" + s for s in sheets]))
 
     def test_buttons_file_only_images_and_tooltips_changed(self):
@@ -3639,17 +3697,21 @@ class CameoBuildTests(unittest.TestCase):
         chaos_pics = set(cn.Chaos(CHAOS_DIR, GAME_DIR).ini["MappedImage"])
         self.assertEqual(sorted(self.redraw), sorted(r.picture for r in self.redraws))
         chaos_pics |= {p.lower() for p in PLANT_PICTURES}            # the Heavy Weapons Plant's (2026-12-08)
+        own = {"CCN_GLAInfantryTankCrew_L", "CCN_GLAInfantryTankCrew"}  # the vehicle crew's own (2026-12-19)
         self.assertFalse({p.lower() for p in self.redraw} & {p.lower() for p in self.left})
+        self.assertFalse({p.lower() for p in self.redraw} & {p.lower() for p in self.images})   # no name twice
         for name, body in self.redraw.items():
             d = dict(fields(body))
             self.assertEqual(sorted(d), ["Coords", "Status", "Texture", "TextureHeight", "TextureWidth"], name)
             self.assertEqual((d["TextureWidth"], d["TextureHeight"], d["Status"]), ("1024", "1024", "NONE"), name)
             self.assertRegex(d["Texture"], r"^CCN_Cameos_\d\d\.tga$")
-            self.assertIn(name.lower(), chaos_pics)
-            self.assertFalse(name.startswith("CCN_"), name)
+            if name not in own:
+                self.assertIn(name.lower(), chaos_pics)
+                self.assertFalse(name.startswith("CCN_"), name)
             c = {k: int(v) for k, v in re.findall(r"(\w+):(\d+)", d["Coords"])}
             self.assertTrue(0 <= c["Left"] < c["Right"] <= 1024 and 0 <= c["Top"] < c["Bottom"] <= 1024, name)
             self.assertEqual((c["Right"] - c["Left"], c["Bottom"] - c["Top"]), cn.CELL, name)
+        self.assertLessEqual(own, set(self.redraw))
 
     def test_redraw_reuses_button_cells(self):
         # the same picture + name + icon as a button: the very same cell, no second painting
@@ -3704,11 +3766,21 @@ class CameoBuildTests(unittest.TestCase):
         # other two share their build buttons' cells)
         # 2026-12-19 shared pictures (user: "please check sturmtiger unit bro"): + 15 redraws, 15 new cells (no icon,
         # so no button cell matches): the 2 Sturmtiger pictures and 13 whose users share a name but not an icon
+        # 2026-12-19 vehicle crew: + 2 redraws (the crew's own portrait and unit picture), 2 new cells; the shared
+        # Fundamentalist pictures stay left (the Fundamentalist and the Worker)
         cells = {cn.cell_key(e) for e in self.all_entries}
         new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (935, 86, {"portrait": 457, "unit": 444, "upgrade": 102}, 578))
+                         (937, 86, {"portrait": 458, "unit": 445, "upgrade": 102}, 580))
+
+    def test_crew_file_shipped(self):                  # 2026-12-19 vehicle crew design
+        crew = "Data\\INI\\Object\\GLA\\Vanilla\\Infantry\\TankCrew.ini"
+        ours = bigfile.read_file(self.out, crew)
+        self.assertIn(b"SelectPortrait         = CCN_GLAInfantryTankCrew_L\r\n", ours)
+        redraw = bigfile.read_file(self.out, self.REDRAW).decode("latin-1")
+        for pic in ("CCN_GLAInfantryTankCrew_L", "CCN_GLAInfantryTankCrew"):
+            self.assertRegex(redraw, rf"(?m)^MappedImage {pic}\s*$")
 
     def test_shared_pictures_named(self):            # 2026-12-19 shared pictures design
         by_pic = {r.picture.lower(): r for r in self.redraws}

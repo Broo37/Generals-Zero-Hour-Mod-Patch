@@ -66,6 +66,9 @@ Details: [cameo-names-install.md](docs/cameo-names-install.md)
   Cannon, Patriot, Particle Cannon...).
 - **Affects line:** upgrade tooltips end with the units they improve, `Affects: Oil Derrick, Supply Center`, or
   counts when the names are too long (`Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings`).
+- **Shared pictures:** a picture several units share gets a name when they agree on it (the Sturmtiger tank and the
+  Sturmtiger Emplacement show `Sturmtiger`), without the kind icon when they don't agree on that; the GLA Vehicle
+  Crew gets its own named copy of the Fundamentalist's picture.
 
 ### Chaos Tooltip Marks
 
@@ -158,6 +161,7 @@ Details: [contra-cameo-names-install.md](docs/contra-cameo-names-install.md)
 - **Low-power badge:** the same yellow top-right badge on what switches off at low power, from Contra's own units
   (also the Propaganda Center, Scientific Laboratory and Cloning Vats).
 - **Affects line:** the same `Affects:` line on upgrade tooltips, from Contra's own units.
+- **Shared pictures:** the same naming of shared pictures whose units agree (the Defense Cores, Little Bird...).
 
 </details>
 
