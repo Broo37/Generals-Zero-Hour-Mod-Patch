@@ -154,7 +154,7 @@ class ToughenTest(unittest.TestCase):
         self.assertIn("tank_chinatankubergattling", ini["Object"])
         self.assertIn("ubergattlingtankgun", ini["Weapon"])
         self.assertLess(text.index("Weapon UberGattlingTankGun"), text.index("Object ChinaTankUberGattling"))
-        self.assertTrue(text.startswith("; Crazy super tanks"))
+        self.assertTrue(text.startswith("; Crazy Mod units for the Heavy Weapons Plants"))
 
 
 @unittest.skipUnless(HAVE_CRAZY, NEED)

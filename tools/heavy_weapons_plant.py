@@ -72,16 +72,77 @@ UNITS = (
 # Mod, read from its archives in the git-ignored sources folder (private use only). The unit, its button's text and
 # tooltip labels and its picture are Crazy's own names; tools/crazy_mod.py copies the blocks and files they need.
 CRAZY_DIR = r"D:\PROJECTFILE\Project_AI\cnc-generals\sources\crazy-mod"
-# picture_from: the Chaos/Zero Hour picture ours copies (like the V4's), or None when the picture is Crazy's own
-CrazyUnit = collections.namedtuple("CrazyUnit", "key button object text_label tip_label picture picture_from")
+# Since 2026-12-19 (plan Task 4) every general's plant builds Crazy units: one row per unit, each copied once.
+# key; the unit; our build button (PRIV_Command_Construct<key>); its text label and the Crazy label whose text it shows
+# (= the same label, or None: a text of ours in OUR_TEXTS, or Chaos's own label, which is never added); the same for
+# the tooltip; our picture and the Chaos/Zero Hour picture it copies (None: Crazy's own picture); its portrait is
+# picture + "_L" copied from picture_from + "_L", or the picture itself when it is Crazy's; limit: Crazy's
+# MaxSimultaneousOfType = 1 goes (crazy_mod.unlimit); tip_limit: Crazy's tooltip line " Build Limit: 1 \n" goes
+CrazyUnit = collections.namedtuple("CrazyUnit", "key object button text_label text_from tip_label tip_from picture "
+                                                "picture_from limit tip_limit")
+
+
+def _cu(key, obj, text, text_from, tip, tip_from, picture, picture_from, limit=False, tip_limit=False):
+    same = lambda label, src: label if src == "=" else src       # noqa: E731
+    return CrazyUnit(key, obj, f"PRIV_Command_Construct{key}", text, same(text, text_from), tip, same(tip, tip_from),
+                     picture, picture_from, limit, tip_limit)
+
+
+_C = "CONTROLBAR:"
 CRAZY_UNITS = (
-    CrazyUnit("LeadBeam", "PRIV_Command_ConstructLeadBeam", "ChinaTankUberGattling",
-              "CONTROLBAR:ConstructChinaTankLeadBeam", "CONTROLBAR:ToolTipChinaBuildLeadBeam", "LeadBeam", None),
-    CrazyUnit("Gattlinglord", "PRIV_Command_ConstructGattlinglord", "Tank_ChinaTankUberGattling",
-              "CONTROLBAR:ConstructChinaTankGattlinglord", "CONTROLBAR:ToolTipChinaBuildGattlinglord",
-              "PRIVHWP_Gattlinglord", "SNEmpTank"),      # Crazy used SNEmpTank; a name of our own keeps Chaos's cells
+    # Kwai's two first (2026-12-18); Crazy's Gattlinglord used SNEmpTank, a name of our own keeps Chaos's cells
+    _cu("LeadBeam", "ChinaTankUberGattling", _C + "ConstructChinaTankLeadBeam", "=", _C + "ToolTipChinaBuildLeadBeam",
+        "=", "LeadBeam", None, True, True),
+    _cu("Gattlinglord", "Tank_ChinaTankUberGattling", _C + "ConstructChinaTankGattlinglord", "=",
+        _C + "ToolTipChinaBuildGattlinglord", "=", "PRIVHWP_Gattlinglord", "SNEmpTank", True, True),
+    _cu("Battletank", "AmericaTankSuper", _C + "ConstructAmericaTankSuper", "=", _C + "ToolTipUSABuildSuperTank", "=",
+        "PRIVHWP_Battletank", "SAPaladin", tip_limit=True),
+    _cu("BuzzsawPaladin", "AmericaTankPaladinBuzzSaw", _C + "ConstructAmericaTankBuzzsawPaladin", "=",
+        _C + "ToolTipUSABuildBuzzsawPaladin", "=", "PRIVHWP_BuzzsawPaladin", "SAPaladin"),
+    _cu("FanTruck", "AmericaVehicleFanTruck", _C + "ConstructAmericaFanTruck", "=", _C + "ToolTipUSABuildFanTruck", "=",
+        "PRIVHWP_FanTruck", "SAPowTruck"),
+    _cu("NunchakuTank", "ChinaTankNunchaku", _C + "PRIVConstructNunchakuTank", None, _C + "PRIVToolTipNunchakuTank",
+        _C + "ToolTipChinaBuildGattlingTank", "PRIVHWP_NunchakuTank", "SNGatlingTank"),
+    _cu("MRLS", "Infa_ChinaVehicleMRLS", _C + "PRIVConstructMRLS", None, _C + "ToolTipChinaBuildMRLS", "=", "SNMLRS",
+        None),
+    _cu("PropagandaTruck", "Infa_ChinaVehiclePropagandaTruck", _C + "Infa_ConstructChinaVehiclePropagandaTruck", "=",
+        _C + "Infa_ToolTipChinaBuildPropagandaTruck", "=", "NVPOWTruck", None, limit=True),
+    _cu("GattlingNukeCannon", "Nuke_ChinaVehicleGattlingNukeLauncher", _C + "ConstructChinaVehicleGattlingNukeLauncher",
+        "=", _C + "ToolTipChinaBuildGattlingNukeLauncher", "=", "SNGattNuke", None, True, True),
+    _cu("MajorNuker", "Nuke_ChinaInfantryMajorNuker", _C + "ConstructMajorNuker", "=",
+        _C + "ToolTipChinaBuildMajorNuker", "=", "MajorNuker", None, limit=True),
+    _cu("Terromahawk", "Demo_GLAJetTerromahawk", _C + "ConstructGLAInfantryTerromahawk", "=",
+        _C + "ToolTipGLABuildTerromahawk", "=", "PRIVHWP_Terromahawk", "SUTerrorist"),
+    _cu("CombatCycleSquad", "Slth_GLAVehicleBikeSquad", _C + "ConstructGLAVehicleCombatBikeSquad", "=",
+        _C + "ToolTipGLABuildBikeSquad", "=", "SUBikeSquad", None),
+    _cu("AngryMob", "Slth_GLAInfantryAngryMobNexus", _C + "ConstructGLAInfantryAngryMob", None,
+        _C + "PRIVToolTipAngryMob", _C + "ToolTipGLABuildAngryMob", "PRIVHWP_AngryMob", "SUAngryMob"),
+    _cu("CFO", "Cook_GLAVehicleCFO", _C + "PRIVConstructCFO", None, _C + "PRIVToolTipCFO", None, "CFO", None),
+    _cu("QuadCookie", "Cook_GLAVehicleQuadCannon", _C + "ConstructGLAVehicleQuadCookie", "=",
+        _C + "PRIVToolTipQuadCookie", _C + "ToolTipGLABuildQuadCannon", "PRIVHWP_QuadCookie", "SUQuadCannon"),
+    _cu("CookieCrawler", "Cook_GLAVehicleBattleBus", _C + "ConstructGLAVehicleCookieCrawler", "=",
+        _C + "ToolTipGLABuildCookieCrawler", "=", "PRIVHWP_CookieCrawler", "SUbattlebus"),
+    _cu("Jordan", "Cook_GLAInfantryJarmenKell", _C + "PRIVConstructJordan", None, _C + "PRIVToolTipJordan",
+        _C + "ToolTipGLABuildJarmenKell", "PRIVHWP_Jordan", "SUJermanKell1"),
 )
 _CRAZY = []
+# our texts for the units whose Crazy label is missing, clashes or reads wrong (a hotkey Chaos's panel already uses)
+OUR_TEXTS = {
+    "CONTROLBAR:PRIVConstructNunchakuTank": "&Nunchaku Tank",
+    "CONTROLBAR:PRIVConstructMRLS": "M.&R.L.S.",          # R: Chaos's "E&MP Mines" takes M on the Infantry plant
+    "CONTROLBAR:PRIVConstructCFO": "&C.F.O.",
+    "CONTROLBAR:PRIVToolTipCFO": "Hovering gunship with an autocannon and a twin-shot railgun. \\n \\n Strong vs. "
+                                 "vehicles, infantry \\n Weak vs. anti-air",
+    "CONTROLBAR:PRIVConstructJordan": "&Jordan",
+}
+# Crazy's requirement building -> plain GLA's (the Cookie General's Airfield has no plain-GLA twin: the C.F.O. comes
+# with the Arms Dealer, like the other Cookie units)
+REQUIRE_SWAPS = {"GLAAirfield": "GLAArmsDealer"}
+GENERAL_PREFIXES = ("AirF_", "SupW_", "Lazr_", "Armor_", "Infa_", "Nuke_", "Tank_", "Spec_", "Demo_", "Slth_", "Chem_",
+                    "Salv_", "Cook_")
+# a Crazy button the copied unit lists name that goes with them: the Crawler's Doughball Wheels come built in
+DROP_BUTTONS = ("Cook_Command_UpgradeGLADoughballWheels",)
+KWAI_TANKS = ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling")
 
 # ---------------------------------------------------------------- one plant per general (2026-12-19)
 # docs/superpowers/specs/2026-12-18-heavy-weapons-plant-every-general-design.md: each general's plant is a renamed copy
@@ -98,42 +159,45 @@ Plant = collections.namedtuple("Plant", "key prefix side object button factory f
 _OBJECT_DIR = "Data\\INI\\Object\\"
 
 
-def _plant(key, side, factory, ini, dozer_set, slot, requires, label, tip, picture, replaces=None):
+def _plant(key, side, factory, ini, dozer_set, slot, requires, label, tip, picture, units, replaces=None):
     return Plant(key, "" if key == side else key + "_", side, f"PRIV_{key}_HeavyWeaponsPlant",
                  f"PRIV_{key}_Command_ConstructHeavyWeaponsPlant", factory, _OBJECT_DIR + ini, dozer_set, slot,
-                 replaces, requires, label, tip, picture, ())
+                 replaces, requires, label, tip, picture, units)
 
 
 KWAI = Plant("Tank", "Tank_", "China", PLANT, PLANT_BUTTON, CHAOS_FACTORY, WAR_FACTORY_INI, CHAOS_DOZER_SET,
              DOZER_SLOT, None, REQUIRES, BUTTON_LABEL, TIP_LABEL, PIC_PLANT, ("V4", "LeadBeam", "Gattlinglord"))
 _V, _Y, _P, _N = BUTTON_LABEL, BUTTON_LABEL_Y, TIP_POWER_LABEL, TIP_NO_POWER_LABEL
+# the user's option 1 (2026-12-18): a general without Crazy units of his own gets his side's; plain GLA the Cookie
+# General's
+_USA_UNITS = ("Battletank", "BuzzsawPaladin", "FanTruck")
 PLANTS = (
     KWAI,
     _plant("USA", "USA", "AmericaWarFactory", "USA\\Vanilla\\Buildings\\Warfactory.ini", "AmericaDozerCommandSet",
-           12, "AmericaStrategyCenter", _V, _P, PIC_PLANT_USA),
+           12, "AmericaStrategyCenter", _V, _P, PIC_PLANT_USA, _USA_UNITS),
     _plant("AirF", "USA", "AirF_AmericaWarFactory", "USA\\Airforce\\Buildings\\WarFactory.ini",
-           "AirF_AmericaDozerCommandSet", 12, "AirF_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA),
+           "AirF_AmericaDozerCommandSet", 12, "AirF_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA, _USA_UNITS),
     _plant("SupW", "USA", "SupW_AmericaWarFactory", "USA\\SuperWeapon\\Buildings\\WarFactory.ini",
-           "SupW_AmericaDozerCommandSet", 12, "SupW_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA),
+           "SupW_AmericaDozerCommandSet", 12, "SupW_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA, _USA_UNITS),
     _plant("Lazr", "USA", "Lazr_AmericaWarFactory", "USA\\Laser\\Buildings\\WarFactory.ini",
-           "Lazr_AmericaDozerCommandSet", 12, "Lazr_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA),
+           "Lazr_AmericaDozerCommandSet", 12, "Lazr_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA, _USA_UNITS),
     _plant("Armor", "USA", "Armor_AmericaWarFactory", "USA\\Armor\\Buildings\\WarFactory.ini",
-           "Armor_AmericaDozerCommandSet", 12, "Armor_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA),
+           "Armor_AmericaDozerCommandSet", 12, "Armor_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA, _USA_UNITS),
     # plain China: his first dozer page's free slots are all 15-18 (hidden), so his second page, slot 12
     _plant("China", "China", "ChinaWarFactory", "China\\Vanilla\\Buildings\\WarFactory.ini",
-           "ChinaDozerCommandSet_Down", 12, "ChinaPropagandaCenter", _V, _P, PIC_PLANT),
+           "ChinaDozerCommandSet_Down", 12, "ChinaPropagandaCenter", _V, _P, PIC_PLANT, ("LeadBeam", "NunchakuTank")),
     _plant("Infa", "China", "Infa_ChinaWarFactory", "China\\Infantry\\Buildings\\WarFactory.ini",
-           "Infa_ChinaDozerCommandSet", 12, "Infa_ChinaPropagandaCenter", _V, _P, PIC_PLANT),
+           "Infa_ChinaDozerCommandSet", 12, "Infa_ChinaPropagandaCenter", _V, _P, PIC_PLANT, ("MRLS", "PropagandaTruck")),
     # Tao: page 2's repeat of Command Center makes room (the user's pick, 2026-12-19); page 1 keeps Command Center
     _plant("Nuke", "China", "Nuke_ChinaWarFactory", "China\\Nuke\\Buildings\\WarFactory.ini",
            "Nuke_ChinaDozerCommandSet_Down", 11, "Nuke_ChinaPropagandaCenter", _V, _P, PIC_PLANT,
-           replaces="Nuke_Command_ConstructChinaCommandCenter"),
+           ("GattlingNukeCannon", "MajorNuker"), replaces="Nuke_Command_ConstructChinaCommandCenter"),
     _plant("GLA", "GLA", "GLAArmsDealer", "GLA\\Vanilla\\Buildings\\ArmsDealer.ini", "GLAWorkerCommandSet", 11,
-           "GLAPalace", _Y, _N, PIC_PLANT_GLA),
+           "GLAPalace", _Y, _N, PIC_PLANT_GLA, ("CFO", "QuadCookie", "CookieCrawler", "Jordan")),
     _plant("Demo", "GLA", "Demo_GLAArmsDealer", "GLA\\Demo\\Buildings\\ArmsDealer.ini", "Demo_GLAWorkerCommandSet",
-           11, "Demo_GLAPalace", _Y, _N, PIC_PLANT_GLA),
+           11, "Demo_GLAPalace", _Y, _N, PIC_PLANT_GLA, ("Terromahawk",)),
     _plant("Slth", "GLA", "Slth_GLAArmsDealer", "GLA\\Stealth\\Buildings\\ArmsDealer.ini", "Slth_GLAWorkerCommandSet",
-           10, "Slth_GLAPalace", _Y, _N, PIC_PLANT_GLA),
+           10, "Slth_GLAPalace", _Y, _N, PIC_PLANT_GLA, ("CombatCycleSquad", "AngryMob")),
 )
 # what each side's factory must look like before it is copied (the build stops otherwise): DisplayName, the
 # requirement without the general's prefix, button picture (portrait = + "_L"), BuildCost
@@ -208,20 +272,104 @@ def _crazy_fields(block):
     return out
 
 
-def _crazy_sets(chaos, crazy):
-    """Crazy's own button lists the two tanks name (CommandSet fields of their objects) that Chaos lacks."""
-    out = []
-    for u in CRAZY_UNITS:
-        text = crazy.blocks[("object", u.object.lower())].text
-        for name in re.findall(r"^\s*CommandSet\s*=\s*(\S+)", text, re.M):
-            key = ("commandset", name.lower())
-            if name.lower() not in chaos.ini["CommandSet"] and key in crazy.blocks and crazy.blocks[key] not in out:
-                out.append(crazy.blocks[key])
-    for b in out:
-        for _slot, button in _crazy_fields(b):
-            if button.lower() not in chaos.ini["CommandButton"]:
-                raise PlantMismatch(f"Crazy's {b.name} names {button}, which Chaos lacks")
+def plants_of(unit_key):
+    """The plants whose panel has that unit, in PLANTS order."""
+    return [p for p in PLANTS if unit_key in p.units]
+
+
+def _crazy_object(crazy, obj):
+    key = ("object", obj.lower())
+    if key not in crazy.blocks:
+        raise PlantMismatch(f"Crazy Mod has no Object {obj}")
+    return crazy.blocks[key]
+
+
+def _requirement_names(text):
+    """The names on the Prerequisites `Object =` lines of an Object block (comments left out)."""
+    m = re.search(r"(?ms)^\s*Prerequisites\s*$(.*?)^\s*End\b", text)
+    return [n for line in (m.group(1).splitlines() if m else [])
+            for v in re.findall(r"^\s*Object\s*=\s*(.+)$", _code(line)) for n in v.split()]
+
+
+def unit_requirements(chaos, crazy, unit):
+    """{Crazy's requirement, lower-case: our names}: each building without its general's prefix (REQUIRE_SWAPS applied),
+    under the prefix of every plant the unit is on, space-separated (any one of them will do). PlantMismatch when a name
+    is not in Chaos."""
+    plants = plants_of(unit.key)
+    out = {}
+    for name in _requirement_names(_crazy_object(crazy, unit.object).text):
+        base = next((name[len(p):] for p in GENERAL_PREFIXES if name.startswith(p)), name)
+        base = REQUIRE_SWAPS.get(base, base)
+        ours = []
+        for p in plants:
+            if p.prefix + base not in ours:
+                ours.append(p.prefix + base)
+        for n in ours:
+            if n.lower() not in chaos.ini["Object"]:
+                raise PlantMismatch(f"{unit.key} would need {n} (from Crazy's {name}), which Chaos lacks")
+        out[name.lower()] = " ".join(ours)
     return out
+
+
+def crazy_unit_sets(chaos, crazy):
+    """(Crazy's button lists the units' objects name that Chaos lacks, without slots naming DROP_BUTTONS; Crazy's buttons
+    those lists name that Chaos lacks), as Crazy wrote them. PlantMismatch for a button in neither."""
+    sets, buttons = [], []
+    drop = {b.lower() for b in DROP_BUTTONS}
+    for u in CRAZY_UNITS:
+        text = _crazy_object(crazy, u.object).text
+        for name in re.findall(r"^\s*CommandSet(?:Alt)?\s*=\s*(\S+)", "\n".join(_code(l) for l in text.splitlines()),
+                               re.M):
+            key = ("commandset", name.lower())
+            if name.lower() in chaos.ini["CommandSet"] or any(b.name.lower() == name.lower() for b in sets):
+                continue
+            if key not in crazy.blocks:
+                raise PlantMismatch(f"{u.object} names the button list {name}, in neither Chaos nor Crazy Mod")
+            block = crazy.blocks[key]
+            lines = block.text.splitlines(keepends=True)
+            kept = [line for line in lines if not ("=" in _code(line)
+                                                   and _code(line).split("=", 1)[1].strip().lower() in drop)]
+            sets.append(block._replace(text="".join(kept)))
+    for s in sets:
+        for _slot, button in _crazy_fields(s):
+            if button.lower() in chaos.ini["CommandButton"] or any(b.name.lower() == button.lower() for b in buttons):
+                continue
+            key = ("commandbutton", button.lower())
+            if key not in crazy.blocks:
+                raise PlantMismatch(f"Crazy's {s.name} names {button}, in neither Chaos nor Crazy Mod")
+            buttons.append(crazy.blocks[key])
+    return sets, buttons
+
+
+def _portrait(u):
+    return u.picture + "_L" if u.picture_from else u.picture
+
+
+def crazy_blocks(chaos, crazy):
+    """Every Crazy block the units need, ready for the Object file: the closure over the units (and the SpecialPowers
+    their copied buttons fire), each unit's requirements swapped to its plants' buildings, the Crawler's Doughball
+    Wheels built in, upgrades Chaos lacks dropped; then Kwai's tanks toughened and unheroed, every unit on our
+    pictures and the limited ones without their limit."""
+    _sets, buttons = crazy_unit_sets(chaos, crazy)
+    powers = [v for b in buttons for k, v in _crazy_fields(b) if k.lower() == "specialpower"]
+    roots = {u.object.lower(): u for u in CRAZY_UNITS}
+    known = set(chaos.ini["Upgrade"])
+
+    def fix(block):
+        if block.kind.lower() == "object" and block.name.lower() in roots:
+            block = crazy_mod.swap_prerequisites(block, unit_requirements(chaos, crazy, roots[block.name.lower()]))
+            if block.name.lower() == crazy_mod.CRAWLER.lower():
+                block = crazy_mod.doughball_built_in(block)       # before the drop: it removes the upgrade's modules
+        return crazy_mod.drop_unknown_upgrades(block, known)
+
+    blocks = crazy_mod.closure(crazy, chaos, roots=[u.object for u in CRAZY_UNITS], fix=fix, powers=powers)
+    blocks = crazy_mod.toughen(blocks)
+    by = {b.name.lower(): i for i, b in enumerate(blocks) if b.kind.lower() == "object"}
+    for u in CRAZY_UNITS:
+        i = by[u.object.lower()]
+        blocks[i] = crazy_mod.set_pictures(blocks[i], u.picture, _portrait(u))
+    blocks = crazy_mod.unlimit(blocks, objects=[u.object for u in CRAZY_UNITS if u.limit])
+    return crazy_mod.unhero(blocks, objects=KWAI_TANKS)
 
 
 def _crazy_pictures(chaos, crazy):
@@ -409,7 +557,7 @@ def command_set_ini(chaos, crazy=None):
     text = _raw(chaos, COMMAND_SET_INI)
     for plant in PLANTS:
         text = dozer_slot(text, plant)
-    extra = "".join(EOL + b.text for b in _crazy_sets(chaos, _crazy(crazy)))
+    extra = "".join(EOL + b.text for b in crazy_unit_sets(chaos, _crazy(crazy))[0])
     return append_blocks(text, plant_sets(chaos) + extra)
 
 
@@ -423,8 +571,9 @@ def _plant_button(chaos, plant):
     return ("CommandButton", plant.button, [(k, ours.get(k, v)) for k, v in fields])
 
 
-def command_buttons(chaos):
-    """Kwai's plant button, one build button per unit, then the other plants' buttons."""
+def command_buttons(chaos, crazy=None):
+    """Kwai's plant button, one build button per unit, the other plants' buttons, then Crazy's buttons the copied unit
+    lists name (as Crazy wrote them)."""
     blocks = [_plant_button(chaos, KWAI)]
     for u in UNITS:
         blocks.append(("CommandButton", u.button, [
@@ -437,15 +586,16 @@ def command_buttons(chaos):
             ("TextLabel", u.text_label), ("ButtonImage", u.picture), ("ButtonBorderType", "BUILD"),
             ("DescriptLabel", u.tip_label)]))
     blocks += [_plant_button(chaos, plant) for plant in PLANTS[1:]]
-    return _file(blocks)
+    return _file(blocks) + "".join(EOL + b.text for b in crazy_unit_sets(chaos, _crazy(crazy))[1])
 
 
-def command_button_ini(chaos):
-    """Chaos's CommandButton.ini, then the plant's two buttons (the game's copy while no Cameo Names look is on)."""
-    return append_blocks(_raw(chaos, COMMAND_BUTTON_INI), command_buttons(chaos))
+def command_button_ini(chaos, crazy=None):
+    """Chaos's CommandButton.ini, then the plants' and units' buttons (the game's copy while no Cameo Names look is
+    on)."""
+    return append_blocks(_raw(chaos, COMMAND_BUTTON_INI), command_buttons(chaos, crazy))
 
 
-# (our picture, the Chaos/Zero Hour picture it copies): the Gattlinglord's portrait (crazy_mod.PICTURE_FIELDS)
+# (our picture, the Chaos/Zero Hour picture it copies): the Gattlinglord's portrait (crazy_blocks sets it)
 CRAZY_PORTRAITS = (("PRIVHWP_Gattlinglord_L", "SNEmpTank_L"),)
 
 
@@ -497,16 +647,21 @@ def labels(strings, crazy=None):
         out[u.tip_label] = strings[u.tip_from.lower()]
     crazy = _crazy(crazy)
     for u in CRAZY_UNITS:
-        name = re.search(r"^\s*DisplayName\s*=\s*(\S+)", crazy.blocks[("object", u.object.lower())].text, re.M)
-        for label in ([name.group(1)] if name else []) + [u.text_label, u.tip_label]:
-            if label.lower() not in crazy.strings:
-                raise PlantMismatch(f"Crazy Mod's Generals.str has no {label}")
-            text = crazy.strings[label.lower()]
+        name = re.search(r"^\s*DisplayName\s*=\s*(\S+)", _crazy_object(crazy, u.object).text, re.M)
+        pairs = ([(name.group(1), name.group(1))] if name else []) + [(u.text_label, u.text_from), (u.tip_label, u.tip_from)]
+        for label, src in pairs:
+            if src is None or label.lower() in strings:          # a text of ours, or Chaos's own label: not added
+                continue
+            if src.lower() not in crazy.strings:
+                raise PlantMismatch(f"Crazy Mod's Generals.str has no {src}")
+            text = crazy.strings[src.lower()]
             if label == u.tip_label:
-                if text.count(CRAZY_TIP_DROP) != 1:
-                    raise PlantMismatch(f"Crazy Mod's {label} has no single '{CRAZY_TIP_DROP}'")
+                if text.count(CRAZY_TIP_DROP) != (1 if u.tip_limit else 0):
+                    raise PlantMismatch(f"Crazy Mod's {src}: '{CRAZY_TIP_DROP}' found {text.count(CRAZY_TIP_DROP)} "
+                                        f"time(s), expected {1 if u.tip_limit else 0}")
                 text = text.replace(CRAZY_TIP_DROP, "")
             out[label] = text
+    out.update(OUR_TEXTS)
     out.update({BUTTON_LABEL_Y: BUTTON_TEXT_Y, TIP_POWER_LABEL: TIP_POWER_TEXT, TIP_NO_POWER_LABEL: TIP_NO_POWER_TEXT})
     return out
 
@@ -560,11 +715,10 @@ def build_files(chaos, crazy=None):
     crazy = _crazy(crazy)
     _check_names(chaos, crazy)
     texts = {COMMAND_SET_INI: command_set_ini(chaos, crazy),
-             COMMAND_BUTTON_INI: command_button_ini(chaos),
+             COMMAND_BUTTON_INI: command_button_ini(chaos, crazy),
              **{plant_ini(p): COMMENT + EOL + plant_object(_raw(chaos, p.factory_ini), p) for p in PLANTS},
              IMAGES_INI: mapped_images(chaos, crazy)}
-    blocks = crazy_mod.unhero(crazy_mod.unlimit(crazy_mod.for_kwai(crazy_mod.repicture(crazy_mod.toughen(
-        crazy_mod.closure(crazy, chaos))))))
+    blocks = crazy_blocks(chaos, crazy)
     art = crazy_mod.assets(crazy, blocks, crazy_mod.game_paths(chaos), pictures=_crazy_pictures(chaos, crazy))
     return {**{p: t.encode("latin-1") for p, t in texts.items()}, TEXTURE_PATH: texture(),
             crazy_mod.OBJECT_INI: crazy_mod.object_ini(blocks), **art}

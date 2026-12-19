@@ -23,6 +23,17 @@ CRAZY_LABELS = ("OBJECT:LeadBeam", "OBJECT:Gattlinglord", "CONTROLBAR:ConstructC
                 "CONTROLBAR:ToolTipChinaBuildGattlinglord")
 SOUNDS_FOLDER = "data\\audio\\sounds"
 
+
+def _unit_label_keys():
+    """Every label the Crazy units bring (names, build buttons, tooltips, our texts): checked one by one in
+    tests/test_hwp_every_general.py."""
+    crazy = hwp._crazy()
+    keys = set(hwp.OUR_TEXTS)
+    for u in hwp.CRAZY_UNITS:
+        name = re.search(r"(?m)^\s*DisplayName\s*=\s*(\S+)", crazy.blocks[("object", u.object.lower())].text)
+        keys |= {name.group(1), u.text_label, u.tip_label}
+    return keys
+
 SETS = ("CommandSet Tank_ChinaBarracksCommandSet\r\n"
         "  1  = Tank_Command_ConstructChinaInfantryRedguard\r\n"
         "End\r\n"
@@ -265,14 +276,18 @@ class ChaosPlantTests(unittest.TestCase):
         self.assertIn("+  12  = PRIV_Command_ConstructHeavyWeaponsPlant", diff)
         sets = [line.strip() for line in new[cut:] if line.startswith("CommandSet")]
         self.assertEqual(sets[:2], ["CommandSet " + hwp.PLANT_SET, "CommandSet " + hwp.PLANT_SET_UPGRADE])
-        self.assertEqual(sets[-len(CRAZY_SETS):], CRAZY_SETS)
+        # then the Crazy units' own lists (Kwai's two first; every general's units since 2026-12-19)
+        tail = sets[sets.index(CRAZY_SETS[0]):]
+        self.assertEqual(tail[:2], CRAZY_SETS)
+        self.assertEqual(tail, ["CommandSet " + b.name for b in hwp.crazy_unit_sets(self.chaos, hwp._crazy())[0]])
 
     def test_command_button_file_is_chaos_plus_buttons(self):
         tail = _tail(self.files, hwp.COMMAND_BUTTON_INI, self.chaos_buttons)
         self.assertTrue(_text(self.files, hwp.COMMAND_BUTTON_INI).startswith(self.chaos_buttons))
         self.assertEqual(sorted(cn.parse_ini([tail])["CommandButton"]),
                          sorted(b.lower() for b in [p.button for p in hwp.PLANTS] +
-                                [u.button for u in hwp.UNITS + hwp.CRAZY_UNITS]))
+                                [u.button for u in hwp.UNITS + hwp.CRAZY_UNITS] +
+                                [b.name for b in hwp.crazy_unit_sets(self.chaos, hwp._crazy())[1]]))
 
     def test_plant_diff(self):
         old = _chaos_text(self.chaos, hwp.WAR_FACTORY_INI).splitlines()
@@ -301,8 +316,9 @@ class ChaosPlantTests(unittest.TestCase):
         twins = {hwp.twin_set(p, s).lower() for p in hwp.PLANTS
                  for s in hwp.factory_sets(_chaos_text(self.chaos, p.factory_ini))}
         self.assertTrue({hwp.PLANT_SET.lower(), hwp.PLANT_SET_UPGRADE.lower()} <= twins)
-        self.assertEqual(set(ours) - set(chaos), twins | {"chinatankleadbeamcommandset",
-                                                          "tank_chinatankubergattdefaultcommandset"})
+        crazy_sets = {b.name.lower() for b in hwp.crazy_unit_sets(self.chaos, hwp._crazy())[0]}
+        self.assertTrue({"chinatankleadbeamcommandset", "tank_chinatankubergattdefaultcommandset"} <= crazy_sets)
+        self.assertEqual(set(ours) - set(chaos), twins | crazy_sets)
         dozers = {p.dozer_set.lower() for p in hwp.PLANTS}           # the 12 dozer lists (2026-12-19)
         self.assertEqual(len(dozers), 12)
         for name, block in chaos.items():
@@ -445,7 +461,7 @@ class ChaosPlantTests(unittest.TestCase):
             "CONTROLBAR:PRIVConstructHeavyWeaponsPlant": "Hea&vy Weapons Plant",
             "CONTROLBAR:PRIVTooltipHeavyWeaponsPlant": "Builds heavy long-range weapons. \\n \\n Power Required: 1",
             "CONTROLBAR:PRIVTooltipV4Launcher": self.chaos.strings["controlbar:tooltipchinabuildv4"],
-            **{k: v for k, v in self.labels.items() if k in CRAZY_LABELS},
+            **{k: v for k, v in self.labels.items() if k in _unit_label_keys()},
             # the other plants' button and tooltips (2026-12-19; tests/test_hwp_every_general.py)
             "CONTROLBAR:PRIVConstructHeavyWeaponsPlantY": "Heav&y Weapons Plant",
             "CONTROLBAR:PRIVTooltipHeavyWeaponsPlantPower": "Builds heavy weapons. \\n \\n Power Required: 1",
@@ -610,7 +626,7 @@ class CrazyTanksPlantTests(unittest.TestCase):
         labels = hwp.labels(self.chaos.strings, crazy=self.crazy)
         self.assertEqual(labels["OBJECT:LeadBeam"], "Lead Beam")
         self.assertEqual(labels["CONTROLBAR:ConstructChinaTankGattlinglord"], "Gattlinglord")
-        for u in hwp.CRAZY_UNITS:   # no build limit (user, 2026-12-18): Crazy's "Build Limit: 1" tooltip line is gone
+        for u in hwp.CRAZY_UNITS[:2]:   # no build limit (user, 2026-12-18): Crazy's "Build Limit: 1" line is gone
             self.assertNotIn("Build Limit", labels[u.tip_label])
             self.assertIn("\\n \\n Strong vs.", labels[u.tip_label])
 
@@ -659,18 +675,22 @@ class CrazyTanksPlantTests(unittest.TestCase):
         self.assertEqual(cn._fields(images["privhwp_gattlinglord_l"]["lines"]),
                          cn._fields(self.chaos.ini["MappedImage"]["snemptank_l"]["lines"]))
 
-    def test_tanks_need_only_kwai_buildings(self):
+    def test_tanks_need_kwai_or_plain_china_buildings(self):
         # final review (Critical): Crazy's Lead Beam needed ChinaWarFactory + ChinaPropagandaCenter, generic China
-        # buildings a Kwai player never has, so its button stayed greyed all game. Every Prerequisites Object of both
-        # tanks must be a building Kwai's dozer builds (Tank_ ...), and exist in Chaos
+        # buildings a Kwai player never has, so its button stayed greyed all game. Since 2026-12-19 the Lead Beam is
+        # on plain China's plant too: each requirement line names Kwai's building OR plain China's (one copy of the
+        # unit for both); the Gattlinglord stays Kwai's only. Every name exists in Chaos
         text = _text(self.files, crazy_mod.OBJECT_INI)
         chaos_objects = self.chaos.ini["Object"]
-        for name in ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling"):
+        want = {"ChinaTankUberGattling": ["ChinaPropagandaCenter", "ChinaWarFactory", "Tank_ChinaPropagandaCenter",
+                                          "Tank_ChinaWarFactory"],
+                "Tank_ChinaTankUberGattling": ["Tank_ChinaPropagandaCenter", "Tank_ChinaWarFactory"]}
+        for name, names_wanted in want.items():
             body = re.search(r"(?ms)^Object\s+" + name + r"\b.*?^End\b", text).group(0)
             pre = re.search(r"(?ms)^\s*Prerequisites\s*$(.*?)^\s*End\b", body).group(1)
             needs = [w for line in pre.splitlines() for w in re.findall(r"^\s*Object\s*=\s*([^;]+)", line)]
             names = [n for group in needs for n in group.split()]
-            self.assertEqual(sorted(names), ["Tank_ChinaPropagandaCenter", "Tank_ChinaWarFactory"], name)
+            self.assertEqual(sorted(names), names_wanted, name)
             for n in names:
                 self.assertIn(n.lower(), chaos_objects, name)
 

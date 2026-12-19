@@ -60,6 +60,17 @@ POWER_TIP = "Builds heavy weapons. \\n \\n Power Required: 1"
 NO_POWER_TIP = "Builds heavy weapons."
 
 
+_BUILT = []
+
+
+def _built():
+    """(Chaos reader, build_files) made once for every class here."""
+    if not _BUILT:
+        chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        _BUILT.append((chaos, hwp.build_files(chaos)))
+    return _BUILT[0]
+
+
 def _text(files, path):
     return files[path].decode("latin-1")
 
@@ -85,8 +96,7 @@ def _side_word(p):
 class EveryPlantTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
-        cls.files = hwp.build_files(cls.chaos)
+        cls.chaos, cls.files = _built()
         cls.labels = hwp.labels(cls.chaos.strings)
         cls.ini = [p for p in sorted(cls.files) if p.lower().endswith(".ini")]
         cls.ours = cn.parse_ini(_text(cls.files, p) for p in cls.ini)
@@ -106,7 +116,7 @@ class EveryPlantTests(unittest.TestCase):
             self.assertEqual((p.object, p.button, hwp.plant_ini(p)),
                              (f"PRIV_{p.key}_HeavyWeaponsPlant", f"PRIV_{p.key}_Command_ConstructHeavyWeaponsPlant",
                               f"Data\\INI\\Object\\PRIVHeavyWeaponsPlant_{p.key}.ini"))
-            self.assertEqual(p.units, ())       # the plan's Task 4 gives the other plants their units
+
         self.assertEqual(kwai.units, ("V4", "LeadBeam", "Gattlinglord"))
         self.assertEqual([hwp.unit(k).button for k in kwai.units], ["PRIV_Command_ConstructV4Launcher",
                          "PRIV_Command_ConstructLeadBeam", "PRIV_Command_ConstructGattlinglord"])
@@ -259,3 +269,182 @@ class EveryPlantTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- the Crazy units (plan Task 4)
+UNITS_PER_PLANT = {
+    "Tank": ("V4", "LeadBeam", "Gattlinglord"),
+    **{k: ("Battletank", "BuzzsawPaladin", "FanTruck") for k in ("USA", "AirF", "SupW", "Lazr", "Armor")},
+    "China": ("LeadBeam", "NunchakuTank"),
+    "Infa": ("MRLS", "PropagandaTruck"),
+    "Nuke": ("GattlingNukeCannon", "MajorNuker"),
+    "GLA": ("CFO", "QuadCookie", "CookieCrawler", "Jordan"),
+    "Demo": ("Terromahawk",),
+    "Slth": ("CombatCycleSquad", "AngryMob"),
+}
+_USA_FACTORIES = ("AmericaWarFactory AirF_AmericaWarFactory SupW_AmericaWarFactory Lazr_AmericaWarFactory "
+                  "Armor_AmericaWarFactory")
+REQUIREMENTS = {
+    "LeadBeam": ["Tank_ChinaWarFactory ChinaWarFactory", "Tank_ChinaPropagandaCenter ChinaPropagandaCenter"],
+    "Gattlinglord": ["Tank_ChinaWarFactory", "Tank_ChinaPropagandaCenter"],
+    "Battletank": [_USA_FACTORIES], "BuzzsawPaladin": [_USA_FACTORIES], "FanTruck": [_USA_FACTORIES],
+    "NunchakuTank": ["ChinaWarFactory"],
+    "MRLS": ["Infa_ChinaWarFactory"], "PropagandaTruck": ["Infa_ChinaWarFactory", "Infa_ChinaPropagandaCenter"],
+    "GattlingNukeCannon": ["Nuke_ChinaWarFactory", "Nuke_ChinaPropagandaCenter"], "MajorNuker": ["Nuke_ChinaBarracks"],
+    "Terromahawk": [],
+    "CombatCycleSquad": ["Slth_GLAArmsDealer"], "AngryMob": ["Slth_GLABarracks", "Slth_GLAPalace"],
+    "CFO": ["GLAArmsDealer"], "QuadCookie": ["GLAArmsDealer"], "CookieCrawler": ["GLAArmsDealer", "GLAPalace"],
+    "Jordan": ["GLAPalace"],
+}
+DOZER_WORD = {"USA": "AmericaDozer", "China": "ChinaDozer", "GLA": "GLAWorker"}
+UPGRADE_FIELDS = ("TriggeredBy", "ConflictsWith", "UpgradeToGrant", "RemovesUpgrades",
+                  "UpgradeCameo1", "UpgradeCameo2", "UpgradeCameo3", "UpgradeCameo4", "UpgradeCameo5")
+BASELINE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist", "backup",
+                        "2026-12-19-hwp-baseline", "!!ChaosHeavyWeaponsPlant.gib")
+
+
+def _code(line):
+    return line.split(";", 1)[0].split("//", 1)[0]
+
+
+def _object_block(text, name):
+    return re.search(r"(?ms)^Object\s+" + re.escape(name) + r"\b.*?^End\b", text).group(0)
+
+
+def _requirement_lines(body):
+    m = re.search(r"(?ms)^\s*Prerequisites\s*$(.*?)^\s*End\b", body)
+    if not m:
+        return []
+    return [" ".join(v.split()) for line in m.group(1).splitlines()
+            for v in re.findall(r"^\s*Object\s*=\s*(.+)$", _code(line))]
+
+
+def _blocks(text):
+    """{(kind lower, name lower): block text} of an Object file (crazy_mod's split)."""
+    from tools import crazy_mod
+    return {(b.kind.lower(), b.name.lower()): b.text for b in crazy_mod.split_blocks(text)}
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI and HAVE_CRAZY, "Chaos v49 or Crazy Mod sources not found")
+class CrazyUnitsTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from tools import crazy_mod
+        cls.chaos, cls.files = _built()
+        cls.text = _text(cls.files, crazy_mod.OBJECT_INI)
+        cls.ini = cn.parse_ini([cls.text])
+        texts = {k: bigfile.read_file(a, n).decode("latin-1") for k, (a, n) in cls.chaos.ini_files.items()}
+        texts.update({p.lower(): _text(cls.files, p) for p in cls.files if p.lower().endswith(".ini")})
+        cls.merged = cn.parse_ini(texts[k] for k in sorted(texts))
+
+    def test_units_per_plant(self):
+        self.assertEqual({p.key: p.units for p in hwp.PLANTS}, UNITS_PER_PLANT)
+        self.assertEqual([u.key for u in hwp.CRAZY_UNITS][:2], ["LeadBeam", "Gattlinglord"])
+        self.assertEqual(len(hwp.CRAZY_UNITS), 17)
+        for u in hwp.CRAZY_UNITS:
+            self.assertEqual(u.button, f"PRIV_Command_Construct{u.key}")
+            self.assertEqual([p.key for p in hwp.plants_of(u.key)],
+                             [k for k, units in UNITS_PER_PLANT.items() if u.key in units])
+
+    def test_requirements(self):
+        got = {u.key: _requirement_lines(_object_block(self.text, u.object)) for u in hwp.CRAZY_UNITS}
+        self.assertEqual(got, REQUIREMENTS)
+        for u in hwp.CRAZY_UNITS:
+            body = _object_block(self.text, u.object)
+            self.assertEqual([l for l in body.splitlines() if re.match(r"^\s*Science\s*=", _code(l))], [], u.key)
+
+    def test_unit_requirements_refuse_unknown_buildings(self):
+        from tools import crazy_mod
+        crazy = hwp._crazy()
+        u = hwp.unit("MajorNuker")
+        self.assertEqual(hwp.unit_requirements(self.chaos, crazy, u), {"nuke_chinabarracks": "Nuke_ChinaBarracks"})
+        fake = crazy_mod.Crazy.__new__(crazy_mod.Crazy)
+        fake.__dict__.update(crazy.__dict__)
+        key = ("object", u.object.lower())
+        fake.blocks = dict(crazy.blocks)
+        fake.blocks[key] = crazy.blocks[key]._replace(text=crazy.blocks[key].text.replace(
+            "Object = Nuke_ChinaBarracks", "Object = Nuke_ChinaNoSuchBuildingXYZ"))
+        with self.assertRaises(hwp.PlantMismatch):
+            hwp.unit_requirements(self.chaos, fake, u)
+
+    def test_requirements_buildable_by_each_general(self):
+        # Review Focus 2: a requirement no dozer of that general builds greys the unit's button all game
+        buttons = self.merged["CommandButton"]
+        for p in hwp.PLANTS:
+            start = (p.prefix + DOZER_WORD[p.side]).lower()
+            buildable = set()
+            for name, block in self.merged["CommandSet"].items():
+                if not name.startswith(start):
+                    continue
+                for _slot, b in cn._fields(block["lines"]):
+                    d = dict(cn._fields(buttons[b.lower()]["lines"])) if b.lower() in buttons else {}
+                    if d.get("Command") == "DOZER_CONSTRUCT":
+                        buildable.add(d.get("Object", "").lower())
+            for key in p.units:
+                u = hwp.unit(key)
+                if key == "V4":
+                    continue                        # Chaos's own unit, needs only the plant
+                for line in _requirement_lines(_object_block(self.text, u.object)):
+                    self.assertTrue({n.lower() for n in line.split()} & buildable, (p.key, key, line))
+
+    def test_object_file(self):
+        objects = self.ini["Object"]
+        for u in hwp.CRAZY_UNITS:
+            self.assertIn(u.object.lower(), objects, u.key)
+        self.assertEqual({"nukecannonstrike", "mrlsgroundattack"} - set(self.ini["SpecialPower"]), set())
+        first_object = re.search(r"(?m)^Object\s", self.text).start()
+        for power in ("NukeCannonStrike", "MRLSGroundAttack"):
+            self.assertLess(re.search(r"(?m)^SpecialPower\s+" + power + r"\b", self.text).start(), first_object)
+        for gone in ("Cook_GLAPalace", "Cook_GLAArmsDealer", "Cook_GLAInfantryWorker", "Cook_GLACommandCenter"):
+            self.assertNotIn(gone.lower(), objects, gone)
+        self.assertTrue(self.text.startswith("; Crazy Mod units for the Heavy Weapons Plants"))
+
+    def test_no_limit_no_hero(self):
+        objects = self.ini["Object"]
+        for u in hwp.CRAZY_UNITS:
+            self.assertIsNone(cn._first(objects, u.object, "MaxSimultaneousOfType"), u.key)
+            self.assertNotIn("HERO", (cn._first(objects, u.object, "KindOf") or "").split(), u.key)
+
+    def test_every_upgrade_name_exists(self):
+        # Review Focus 3: Module.cpp throws on an upgrade name it doesn't know
+        known = set(self.chaos.ini["Upgrade"])
+        for line in self.text.splitlines():
+            m = re.match(r"^\s*(\w+)\s*=\s*(.*)$", _code(line))
+            if m and m.group(1) in UPGRADE_FIELDS:
+                for n in m.group(2).split():
+                    if n.upper() != "NONE":
+                        self.assertIn(n.lower(), known, line)
+
+    def test_cookie_crawler_built_in(self):
+        body = _object_block(self.text, "Cook_GLAVehicleBattleBus")
+        locos = [" ".join(_code(l).split("=", 1)[1].split()) for l in body.splitlines()
+                 if re.match(r"^\s*Locomotor\s*=", _code(l))]
+        self.assertEqual(locos, ["SET_NORMAL CookieCrawlerLocomotorPlus25"])
+        self.assertIn("cookiecrawlerlocomotorplus25", self.ini["Locomotor"])
+        self.assertIn("art\\w3d\\uvbttlbuscku.w3d", {k.lower() for k in self.files})
+
+    def test_kwai_tanks(self):
+        objects = self.ini["Object"]
+        for name in ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling"):
+            self.assertEqual(cn._first(objects, name, "VisionRange"), "290", name)
+            body = _object_block(self.text, name)
+            weapons = {w for w in re.findall(r"(?m)^\s*Weapon\s*=\s*\S+\s+(\S+)", body) if w.upper() != "NONE"}
+            ours = [w for w in weapons if w.lower() in self.ini["Weapon"]]
+            self.assertTrue(ours, name)
+            for w in ours:
+                self.assertEqual(cn._first(self.ini["Weapon"], w, "AttackRange"), "290.0", w)
+        if not os.path.exists(BASELINE):
+            self.skipTest("baseline build not found")
+        from tools import crazy_mod
+        old = _blocks(bigfile.read_file(BASELINE, crazy_mod.OBJECT_INI).decode("latin-1"))
+        new = _blocks(self.text)
+        for key, text in old.items():
+            self.assertIn(key, new, key)
+            if key == ("object", "chinatankubergattling"):
+                diff = [(a, b) for a, b in zip(text.splitlines(), new[key].splitlines()) if a != b]
+                self.assertEqual(len(text.splitlines()), len(new[key].splitlines()))
+                self.assertEqual([(a.split("=")[1].split(), b.split("=")[1].split()) for a, b in diff],
+                                 [(["Tank_ChinaWarFactory"], ["Tank_ChinaWarFactory", "ChinaWarFactory"]),
+                                  (["Tank_ChinaPropagandaCenter"], ["Tank_ChinaPropagandaCenter", "ChinaPropagandaCenter"])])
+            else:
+                self.assertEqual(new[key], text, key)
