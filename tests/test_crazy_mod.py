@@ -276,3 +276,261 @@ class AssetsTest(unittest.TestCase):
         bad = cm.Block("AudioEvent", "PrivSnd", "AudioEvent PrivSnd\r\n  Sounds = nosuchwavxyz\r\nEnd\r\n")
         with self.assertRaises(cm.CrazyMismatch):
             cm.assets(self.crazy, [bad], self.have)
+
+
+# ---------------------------------------------------------------- every general's units (2026-12-19)
+# docs/superpowers/plans/2026-12-19-heavy-weapons-plant-every-general.md, Task 3: general block fixes
+
+_READER = []
+
+
+def crazy():
+    """One Crazy reader for these classes."""
+    if not _READER:
+        _READER.append(cm.Crazy(CRAZY_DIR))
+    return _READER[0]
+
+
+def _obj(blocks, name):
+    return next(b for b in blocks if b.kind.lower() == "object" and b.name.lower() == name.lower())
+
+
+def _prereq_names(block):
+    m = re.search(r"(?ms)^\s*Prerequisites\s*$(.*?)^\s*End\b", block.text)
+    return [n for line in m.group(1).splitlines() for v in re.findall(r"^\s*Object\s*=\s*(.+)$", cm._code(line))
+            for n in v.split()] if m else []
+
+
+def _cook_fix(root):
+    """A closure fix that points the root's Cookie General buildings at plain GLA's (as the plant build does)."""
+    def fix(b):
+        if b.kind.lower() != "object" or b.name.lower() != root.lower():
+            return b
+        swap = {"cook_glaairfield": "GLAArmsDealer"}
+        return cm.swap_prerequisites(b, {n.lower(): swap.get(n.lower(), n.replace("Cook_", "")) for n in _prereq_names(b)})
+    return fix
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class ClosureFixTest(unittest.TestCase):
+    def test_fix_runs_before_tokens(self):
+        root = "Cook_GLAInfantryJarmenKell"
+        plain = cm.closure(crazy(), chaos(), roots=(root,))
+        self.assertIn("cook_glapalace", {b.name.lower() for b in plain})     # Crazy's whole Cookie base follows
+        fixed = cm.closure(crazy(), chaos(), roots=(root,), fix=_cook_fix(root))
+        objects = [b.name for b in fixed if b.kind.lower() == "object"]
+        self.assertEqual([n for n in objects if n.lower().startswith("cook_gla")], [root])
+        self.assertEqual(_prereq_names(_obj(fixed, root)), ["GLAPalace"])
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class SpecialPowerTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.blocks = cm.closure(crazy(), chaos(), roots=("Nuke_ChinaInfantryMajorNuker", "Infa_ChinaVehicleMRLS"),
+                                powers=("NukeCannonStrike", "MRLSGroundAttack"))
+
+    def test_kind(self):
+        self.assertEqual(cm._value_kind("SpecialPowerTemplate"), "specialpower")
+        self.assertLess(cm.ORDER.index("specialpower"), cm.ORDER.index("object"))
+
+    def test_powers_join_before_objects(self):
+        kinds = [b.kind.lower() for b in self.blocks]
+        powers = [b.name for b in self.blocks if b.kind.lower() == "specialpower"]
+        self.assertEqual(sorted(powers), ["MRLSGroundAttack", "NukeCannonStrike"])
+        self.assertLess(max(i for i, k in enumerate(kinds) if k == "specialpower"), kinds.index("object"))
+
+    def test_objects_do_not_name_their_powers(self):
+        # 2026-12-19 recon: only their buttons name the powers (Command_MajorNukerFireNuclearStrikeBeacon,
+        # Infa_Command_ChinaMRLSGroundAttack), so the plant build passes them as `powers`
+        alone = cm.closure(crazy(), chaos(), roots=("Nuke_ChinaInfantryMajorNuker", "Infa_ChinaVehicleMRLS"))
+        self.assertEqual([b.name for b in alone if b.kind.lower() == "specialpower"], [])
+
+    def test_object_file_parses(self):
+        from tools import cameo_names as cn
+        ini = cn.parse_ini([cm.object_ini(self.blocks).decode("latin-1")])
+        self.assertEqual(set(ini["SpecialPower"]), {"nukecannonstrike", "mrlsgroundattack"})
+
+    def test_unknown_power_stops(self):
+        with self.assertRaises(cm.CrazyMismatch):
+            cm.closure(crazy(), chaos(), roots=("Infa_ChinaVehicleMRLS",), powers=("NoSuchPowerXYZ",))
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class DropValuesTest(unittest.TestCase):
+    ROOTS = ("Nuke_ChinaInfantryMajorNuker", "Infa_ChinaVehiclePropagandaTruck", "AmericaTankSuper",
+             "Cook_GLAVehicleCFO", "Cook_GLAVehicleQuadCannon", "Cook_GLAVehicleBattleBus")
+
+    def test_closures_pass_without_placeholder_sounds(self):
+        for root in self.ROOTS:
+            with self.subTest(root=root):
+                blocks = cm.closure(crazy(), chaos(), roots=(root,), fix=_cook_fix(root))
+                for b in blocks:
+                    for line in b.text.splitlines():
+                        code = cm._code(line)
+                        if "=" in code and cm._value_kind(code.split("=", 1)[0].strip()) == "audio":
+                            self.assertNotIn(code.split("=", 1)[1].strip().lower(), ("nosound", "majornukervoicefear"),
+                                             (root, b.name, line))
+
+    def test_other_fields_keep_nosound(self):
+        # TurretMoveStart / TurretMoveLoop / Deploy / Undeploy are not walked (no reference check): left as Crazy has them
+        name = "Infa_ChinaVehiclePropagandaTruck"
+        truck = _obj(cm.closure(crazy(), chaos(), roots=(name,)), name).text.splitlines()
+        raw = crazy().blocks[("object", name.lower())].text
+        kept = [l for l in raw.splitlines() if re.match(r"^\s*TurretMove(Start|Loop)\s*=\s*NoSound\s*$", cm._code(l))]
+        self.assertTrue(kept)
+        for line in kept:
+            self.assertIn(line, truck)
+        self.assertTrue([l for l in truck if l.startswith(cm.DROPPED) and "VoiceCrush" in l])     # a sound field: dropped
+
+    def test_dropped_line_marked(self):
+        blocks = cm.closure(crazy(), chaos(), roots=("Nuke_ChinaInfantryMajorNuker",))
+        text = _obj(blocks, "Nuke_ChinaInfantryMajorNuker").text
+        self.assertRegex(text, r"; \(Crazy super tanks: dropped, defined nowhere\) \w+\s*=\s*MajorNukerVoiceFear")
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class OclSwapTest(unittest.TestCase):
+    def test_fan_truck_death_effect(self):
+        blocks = cm.closure(crazy(), chaos(), roots=("AmericaVehicleFanTruck",))
+        truck = _obj(blocks, "AmericaVehicleFanTruck")
+        ocl = [cm._code(l).split("=", 1)[1].split() for l in truck.text.splitlines()
+               if re.match(r"^\s*OCL\s*=", cm._code(l))]
+        self.assertEqual(ocl, [["FINAL", "OCL_AmericaSupplyTruckDeathEffect"]])
+        self.assertIn("ocl_americasupplytruckdeatheffect", chaos().ini["ObjectCreationList"])
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class SwapPrerequisitesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.buzz = crazy().blocks[("object", "americatankpaladinbuzzsaw")]
+
+    def test_buzzsaw(self):
+        got = cm.swap_prerequisites(self.buzz, {"americawarfactory": "AmericaWarFactory AirF_AmericaWarFactory"})
+        old, new = self.buzz.text.splitlines(), got.text.splitlines()
+        self.assertEqual(len(new), len(old))
+        changed = [(a, b) for a, b in zip(old, new) if a != b]
+        self.assertEqual(changed, [("    Object = AmericaWarFactory", "    Object = AmericaWarFactory AirF_AmericaWarFactory"),
+                                   ("    Science = SCIENCE_PaladinTank",
+                                    "; (Heavy Weapons Plant: no promotion needed) Science = SCIENCE_PaladinTank")])
+
+    def test_dedupe_and_unmapped(self):
+        got = cm.swap_prerequisites(self.buzz, {"americawarfactory": "A B A"})
+        self.assertIn("    Object = A B", got.text.splitlines())
+        with self.assertRaises(cm.CrazyMismatch):
+            cm.swap_prerequisites(self.buzz, {})
+
+    def test_identity_is_byte_equal(self):
+        lord = crazy().blocks[("object", "tank_chinatankubergattling")]
+        same = {n.lower(): n for n in _prereq_names(lord)}
+        self.assertEqual(sorted(same.values()), ["Tank_ChinaPropagandaCenter", "Tank_ChinaWarFactory"])
+        self.assertEqual(cm.swap_prerequisites(lord, same), lord)
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class DropUnknownUpgradesTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.known = set(chaos().ini["Upgrade"])
+        cls.tank = crazy().blocks[("object", "americatanksuper")]
+        cls.got = cm.drop_unknown_upgrades(cls.tank, cls.known)
+
+    def test_drone_modules(self):
+        t = self.got.text
+        self.assertNotIn("ModuleTag_09", t)
+        self.assertNotIn("ModuleTag_19", t)
+        m08 = re.search(r"(?ms)^\s*Behavior\s*=\s*ObjectCreationUpgrade\s+ModuleTag_08\b.*?^\s*End\b", t).group(0)
+        self.assertNotIn("ConflictsWith", m08)
+        self.assertRegex(m08, r"TriggeredBy\s*=\s*Upgrade_AmericaBattleDrone")
+        self.assertEqual(re.findall(r"(?m)^\s*(UpgradeCameo\d)\s*=", t), ["UpgradeCameo1", "UpgradeCameo3", "UpgradeCameo4"])
+
+    def test_only_deletions(self):
+        import difflib
+        diff = [d for d in difflib.ndiff(self.tank.text.splitlines(), self.got.text.splitlines()) if d[:1] in "+-"]
+        self.assertTrue(diff)
+        self.assertEqual([d for d in diff if d[0] == "+"], [])
+
+    def test_upgrade_tokens_known(self):
+        for line in self.got.text.splitlines():
+            code = cm._code(line).strip()
+            if code.split()[:1] and code.split()[0].lower() == "end":
+                continue
+            for t in re.split(r"[\s=]+", code):
+                if t.lower().startswith("upgrade_"):
+                    self.assertIn(t.lower(), self.known, line)
+
+    def test_conflicts_trimmed_not_dropped(self):
+        b = cm.Block("Object", "PrivX", "Object PrivX\r\n  Behavior = ObjectCreationUpgrade ModuleTag_1\r\n"
+                     "    TriggeredBy = Upgrade_A\r\n    ConflictsWith = Upgrade_Gone Upgrade_B\r\n  End\r\nEnd\r\n")
+        got = cm.drop_unknown_upgrades(b, {"upgrade_a", "upgrade_b"})
+        self.assertIn("    ConflictsWith = Upgrade_B\r\n", got.text)
+
+    def test_known_only_is_byte_equal(self):
+        lord = crazy().blocks[("object", "tank_chinatankubergattling")]
+        self.assertEqual(cm.drop_unknown_upgrades(lord, self.known), lord)
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class DoughballTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.bus = crazy().blocks[("object", "cook_glavehiclebattlebus")]
+        cls.got = cm.doughball_built_in(cls.bus)
+
+    def test_locomotor(self):
+        locos = [cm._code(l).split("=", 1)[1].split() for l in self.got.text.splitlines()
+                 if re.match(r"^\s*Locomotor\s*=", cm._code(l))]
+        self.assertEqual(locos, [["SET_NORMAL", "CookieCrawlerLocomotorPlus25"]])
+
+    def test_ball_wheel_models(self):
+        first = self.got.text.split("Draw = W3DTruckDraw ModuleTag_02")[0]
+        self.assertEqual(set(re.findall(r"(?m)^\s*Model\s*=\s*(\S+)", first)),
+                         {"UVBttlBusCKU", "UVBttlBusCKU_D", "UVBttlBusCKU_D1", "NONE"})
+
+    def test_upgrade_gone(self):
+        self.assertNotIn("cook_upgrade_gladoughballwheels", set(cm._tokens(self.got.text)))
+        self.assertNotRegex(self.got.text, r"(?m)^\s*Behavior\s*=\s*(LocomotorSetUpgrade|ModelConditionUpgrade)\b")
+
+    def test_refuses_other_units(self):
+        with self.assertRaises(cm.CrazyMismatch):
+            cm.doughball_built_in(crazy().blocks[("object", "cook_glavehiclecfo")])
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class SetPicturesTest(unittest.TestCase):
+    def test_fan_truck(self):
+        truck = crazy().blocks[("object", "americavehiclefantruck")]
+        got = cm.set_pictures(truck, "PRIVHWP_FanTruck", "PRIVHWP_FanTruck_L").text.splitlines()
+        self.assertIn("  SelectPortrait         = PRIVHWP_FanTruck_L", got)
+        self.assertIn("  ButtonImage            = PRIVHWP_FanTruck", got)
+        doubled = truck._replace(text=truck.text.replace("  ButtonImage", "  ButtonImage = X\r\n  ButtonImage", 1))
+        with self.assertRaises(cm.CrazyMismatch):
+            cm.set_pictures(doubled, "A", "A_L")
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class UnlimitObjectsTest(unittest.TestCase):
+    def test_objects_param(self):
+        name = "Nuke_ChinaVehicleGattlingNukeLauncher"
+        blocks = cm.closure(crazy(), chaos(), roots=(name,))
+        gnc = _obj(cm.unlimit(blocks, objects=(name,)), name)
+        self.assertEqual([l for l in code_lines(gnc.text) if l.startswith("MaxSimultaneousOfType")], [])
+        self.assertIn("; (Crazy super tanks: no build limit) MaxSimultaneousOfType = 1", gnc.text)
+        with self.assertRaises(cm.CrazyMismatch):            # it has no HERO tag to remove
+            cm.unhero(blocks, objects=(name,))
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class AllowedMissingTest(unittest.TestCase):
+    def test_cfo_assets(self):
+        root = "Cook_GLAVehicleCFO"
+        blocks = cm.closure(crazy(), chaos(), roots=(root,), fix=_cook_fix(root))
+        have = cm.game_paths(chaos())
+        files = cm.assets(crazy(), blocks, have)                       # its model names texture.tga, found nowhere
+        self.assertEqual(cm.ALLOWED_MISSING, ("texture.tga",))
+        self.assertNotIn("texture.tga", {p.rsplit("\\", 1)[-1].lower() for p in files})
+        sheet = cm.Block("MappedImage", "PrivPic", "MappedImage PrivPic\r\n  Texture = NoSuchSheetXYZ.tga\r\nEnd\r\n")
+        with self.assertRaises(cm.CrazyMismatch) as e:
+            cm.assets(crazy(), blocks, have, pictures=[sheet])
+        self.assertIn("nosuchsheetxyz.tga", str(e.exception))
