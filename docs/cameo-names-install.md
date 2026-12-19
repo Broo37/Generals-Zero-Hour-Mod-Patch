@@ -402,6 +402,30 @@ pictures". Design: `docs/superpowers/specs/2026-12-19-cameo-names-shared-picture
   `test_real_layout`: another chat's `!!!!StartingBaseTest.gib` (2026-12-17) in the Chaos Private Tweaks add-on
   folder now loads above Private Tweaks (not this round's). Check 49 pending.
 
+## The Vehicle Crew's own picture (2026-12-19)
+
+User: "bro vehicle crew from gla too bro"; pick "Crew only". Design:
+`docs/superpowers/specs/2026-12-19-cameo-names-vehicle-crew-design.md`; preview `previews/cameo-names-vehicle-crew.png`.
+
+- Why it was plain: Chaos draws the GLA Vehicle Crew (the soldiers that climb out of a destroyed GLA vehicle) with
+  the Fundamentalist's pictures, which the Stealth General's Fundamentalist and the upgraded Worker also use. Three
+  names, so no name fits the shared picture.
+- Now the crew has its own copies, `CCN_GLAInfantryTankCrew_L` (portrait) and `CCN_GLAInfantryTankCrew` (unit
+  picture), drawn with `Vehicle Crew`, the soldier icon and its can-hit badge (ground now, no air). Every look ships
+  a copy of Chaos's `Data\INI\Object\GLA\Vanilla\Infantry\TankCrew.ini` (12,589 bytes, the crew its only object)
+  whose `SelectPortrait` and `ButtonImage` lines name them; every other byte is Chaos's
+  (`cameo_names.OWN_PICTURES` / `own_pictures`; a Chaos change to that file stops the build with
+  `OwnPictureMismatch`). The Fundamentalist and the Worker keep the shared pictures, plain.
+- **A copy freezes Chaos's file:** after a Chaos update rebuild Cameo Names (as before). No other archive ships that
+  path (checked: GenLauncher add-ons, `dist`, Vanguard's mod folder and patch overlay); in Vanguard the Cameo Names
+  archive (V017) loads after Chaos's INI (V008), so the copy wins there too.
+- As built 2026-12-19 (worktree `cameo-vehicle-crew`, from local main b5cbb89): 937 redraws, 86 left, 580 new
+  cells. Compared picture by picture with the installed builds: all 2,090 old pictures the same pixels,
+  `Generals.str`, `CommandButton.ini` and `CCN_CameoNames.ini` byte for byte the same; new are the crew's 2
+  pictures and `TankCrew.ini`. Modern 71,621,536 bytes (`4F097F3C...`), Classic 71,621,536 (`CDC2DCD5...`),
+  Tactical 71,630,088 (`78E85922...`). Contra rebuilds byte for byte the same (no Contra reinstall); tip box the
+  same; fonts not changed.
+
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
 - `Art\Textures\CCN_Cameos_00.tga` ... `_21.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
@@ -505,6 +529,7 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 47 | Affects line: as any USA general, hover the Strategy Center's Supply Lines upgrade: the tooltip ends `Research 30s` then `Affects: Oil Derrick, Supply Center`; nothing wraps | Note the button and the last lines |
 | 48 | Tactical on, after installing the new `CCNTipMono.otf`: China's Chain Guns tooltip (War Factory or Industrial Plant) ends with a bullseye then `Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings` | An `ª` letter: the new font is not installed (close the game, install it again) |
 | 49 | Shared pictures: as any GLA general, drop a Sturmtiger (General's Power) and select it, or as the Salvage General select a Sturmtiger Emplacement: its big picture bottom right says `Sturmtiger`, no icon top right | Note which one and what shows |
+| 50 | Vehicle Crew: as any GLA general, lose a Technical, Rocket Buggy or Marauder (53 GLA vehicles drop a crew) and select the crew that climbs out: its big picture says `Vehicle Crew` with the soldier icon; a Stealth General's Fundamentalist still shows the plain picture | The crew still plain, or a unit missing (tell Claude at once) |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 

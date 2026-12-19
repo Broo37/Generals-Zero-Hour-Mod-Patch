@@ -36,6 +36,7 @@ General's Fundamentalist (`Slth_GLAInfantryFundamentalist`) and the upgraded Wor
   copy with Chaos's file line by line, so a Chaos change shows up.
 - Tests: the copy differs from Chaos's in exactly the two lines; the crew's redraws are ("Vehicle Crew",
   "Infantry"); the Fundamentalist pictures stay left; the built archive carries the file; no clash with the plant's
-  files. In game: kill a GLA vehicle, select the crew that climbs out.
+  files. In game: kill a GLA vehicle, select the crew that climbs out (53 GLA vehicles of every GLA general drop
+  one, through Chaos's OCL_TankCrewVet0-3).
 
 Preview: `previews/cameo-names-vehicle-crew.png`.
