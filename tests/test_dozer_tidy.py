@@ -276,6 +276,12 @@ class ChaosTidyTests(unittest.TestCase):
         del chaos.ini["CommandButton"]["tank_command_constructchinabunker"]
         with self.assertRaises(dt.TidyMismatch):
             dt.check_chaos(chaos)
+        chaos = _Fake(self.chaos)                   # page 2 no longer offers what page 1's hidden slot 18 builds
+        chaos.ini["CommandButton"]["command_constructchinaflametower"] = {
+            "name": "Command_ConstructChinaFlameTower", "parent": None,
+            "lines": ["  Command = DOZER_CONSTRUCT", "  Object = ChinaFlameTowerSomethingElse"]}
+        with self.assertRaises(dt.TidyMismatch):
+            dt.check_chaos(chaos)
         chaos = _Fake(self.chaos)                   # a page-1 hidden defense that now builds something else
         chaos.ini["CommandButton"]["nuke_command_constructchinagattlingcannon"] = {
             "name": "Nuke_Command_ConstructChinaGattlingCannon", "parent": None,

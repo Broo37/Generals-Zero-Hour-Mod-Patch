@@ -161,8 +161,9 @@ def _set_upgrades(chaos, obj):
 
 def check_chaos(chaos):
     """TidyMismatch unless Chaos still works the way the tidy relies on: Kwai's switch buttons grant the two upgrades,
-    both dozers swap to page 2 on the first and back to page 1 on the second, every LAYOUTS button exists, and the
-    computer's reach (page 1's buildable objects) is Chaos's minus DROPPED_REACH only."""
+    both dozers swap to page 2 on the first and back to page 1 on the second, every LAYOUTS button exists, what page
+    1's hidden slots 15-18 build is on page 2 for the player, and the computer's reach (page 1's buildable objects) is
+    Chaos's minus DROPPED_REACH only."""
     for button, upgrade in UPGRADES.items():
         fields = _button(chaos, button)
         if not fields or fields.get("Upgrade") != upgrade:
@@ -176,7 +177,11 @@ def check_chaos(chaos):
     missing = sorted({b for slots in LAYOUTS.values() for b in slots.values() if _button(chaos, b) is None})
     if missing:
         raise TidyMismatch(f"buttons not found in Chaos: {missing}")
-    for _dozer, page1, _page2 in PAGES:
+    for _dozer, page1, page2 in PAGES:
+        hidden = reach(chaos, {s: b for s, b in LAYOUTS[page1].items() if s > 14})
+        if not hidden <= reach(chaos, LAYOUTS[page2]):
+            raise TidyMismatch(f"{page1}: hidden slots 15-18 build {sorted(hidden - reach(chaos, LAYOUTS[page2]))}, "
+                               f"which {page2} does not offer the player")
         before, after = reach(chaos, CHAOS_BEFORE[page1]), reach(chaos, LAYOUTS[page1])
         dropped = DROPPED_REACH.get(page1, set())
         if after != before - dropped or not dropped <= before:

@@ -285,6 +285,15 @@ class ChaosPlantTests(unittest.TestCase):
             if name not in changed:
                 self.assertEqual(ours[name]["lines"], block["lines"], name)
 
+    def test_build_runs_the_tidy_checks(self):
+        # final review: the plant build is the only guard after a Chaos update; a flip button granting another upgrade
+        # must stop it (dozer_tidy.check_chaos), not ship a menu whose flip goes nowhere
+        fake = _with_ini(self.chaos, "CommandButton", "Command_ChinaSwitchToBaseDefenses",
+                         {"name": "Command_ChinaSwitchToBaseDefenses", "parent": None,
+                          "lines": ["  Command = OBJECT_UPGRADE", "  Upgrade = Upgrade_GLAWorkerRealCommandSet"]})
+        with self.assertRaises(dozer_tidy.TidyMismatch):
+            hwp.build_files(fake)
+
     def test_tidied_sets(self):
         # Tao's and plain China's dozer menus: Kwai's two pages (docs/superpowers/specs/2026-12-19-dozer-menu-tidy-design.md)
         for name, slots in dozer_tidy.LAYOUTS.items():
