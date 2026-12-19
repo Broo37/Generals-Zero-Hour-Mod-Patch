@@ -23,7 +23,7 @@ Each add-on is a small `.gib` archive that GenLauncher loads next to its mod; th
 | [Chaos Tooltip Marks](docs/tooltip-marks-install.md) | `+ STRONG vs.` / `- WEAK vs.` so those tooltip lines stand out |
 | [Chaos Private Tweaks](docs/private-tweaks-install.md) | Generals Challenge missions only: money, a truce, strike warnings, a defense checklist |
 | [Chaos Avenger Reach](docs/avenger-reach-install.md) | Avengers shoot down missiles out to 180 instead of 100 |
-| [Chaos Heavy Weapons Plant](docs/heavy-weapons-plant-install.md) | Tank General: a new building that builds V4 Launchers (range 800), plus Crazy Mod's Lead Beam and Gattlinglord (range 290; private Crazy Mod source needed to build) |
+| [Chaos Heavy Weapons Plant](docs/heavy-weapons-plant-install.md) | Tank General: a new building that builds V4 Launchers (range 800), plus Crazy Mod's Lead Beam and Gattlinglord (range 290; private Crazy Mod source needed to build); also gives Tao's and plain China's dozers Kwai's tidy two-page menu |
 | [Chaos Zoom Out](docs/zoom-out-install.md) | Test: the camera rises to 450 instead of 390 |
 | [Overlord Fix](docs/exe-patch-install.md#overlord-fix-add-on-overlordfixasi) | Fixes the Overlord drawing crash; works with GenTool |
 | [Chaos for Vanguard](docs/vanguard-chaos-install.md) | Not an add-on: copies Chaos 49 + the add-ons on in GenLauncher into Generals Vanguard's Mods folder, in Vanguard's (reversed) load order, Chaos's own movies packed in one more archive, and a last archive that stops Vanguard's built-in community patch from hiding Chaos's units and rules, fixes the one Chaos number Vanguard can't read, plays Chaos's intro video, and flattens the 36 bullet lobs Vanguard's 60 ticks would draw flying into the sky (the Railgun Artillery keeps its arc). It also copies GenLauncher's maps Vanguard lacks or holds different (our mission copies) into Vanguard's Maps, backing up anything it replaces. `tools\vanguard_load_check.ps1` checks a build loads, with no window. Needs the 3 loose AI script files moved out of the game folder's `Data\Scripts` (done here 2026-12-09). In game 2026-12-09: intro video and a GLA Stealth mission played; more checks open |
@@ -100,6 +100,9 @@ Gattlinglord: $3000, 1750 HP, range 290, no build limit; built from Crazy's arch
 with Codex). Its text lives in Cameo Names and Tooltip
 Marks, so turn one of those on too. It carries copies of Chaos's whole button-list files, so install it together
 with the Cameo Names built with it (an older Cameo Names and this add-on together stop the game from starting).
+Since that copy is the only button-list file the game reads, it also tidies Tao's and plain China's dozer menus into
+Kwai's two pages (buildings, then base defenses, with Kwai's flip button); with the add-on off, Chaos's old order
+comes back.
 
 ### Chaos Zoom Out
 
