@@ -505,6 +505,18 @@ class PanelTests(unittest.TestCase):
         for b in CRAZY_BUTTONS:
             self.assertIn(b.lower(), buttons, b)
 
+    def test_copied_lists_buy_each_upgrade_once(self):
+        # Chaos points its Scout / Hellfire Drone buttons at the Battle Drone upgrade (it removed those drones): on
+        # Crazy's Fan Truck list they would read "Scout Drone" / "Hellfire Drone" and buy a Battle Drone
+        buttons = self.merged["CommandButton"]
+        for s in CRAZY_LISTS:
+            bought = [cn._first(buttons, b, "Upgrade") for _slot, b in cn._fields(self.ours["CommandSet"][s.lower()]["lines"])
+                      if (cn._first(buttons, b, "Command") or "") == "OBJECT_UPGRADE"]
+            self.assertEqual(len(bought), len(set(bought)), (s, bought))
+        fan = _slots(self.ours["CommandSet"]["americavehiclefantruckcommandset"])
+        self.assertEqual(fan, {1: "Command_ConstructAmericaVehicleBattleDrone", 11: "Command_AttackMove",
+                               13: "Command_Guard", 14: "Command_Stop"})
+
     def test_special_power_buttons_resolve(self):
         # the buttons we add (Chaos's own are Chaos's: one of them lists 3 GPS Scrambler powers on one line)
         powers = set(self.chaos.ini["SpecialPower"]) | set(cn.parse_ini([self.object_text])["SpecialPower"])

@@ -3163,10 +3163,9 @@ class OverlayTests(unittest.TestCase):
         self.assertNotIn("object:privheavyweaponsplant", self.plain.strings)
 
     def test_other_entries_unchanged(self):
-        new = {"PRIV_Command_ConstructHeavyWeaponsPlant", "PRIV_Command_ConstructV4Launcher",
-               "PRIV_Command_ConstructLeadBeam", "PRIV_Command_ConstructGattlinglord"}     # + Crazy tanks 2026-12-18
+        new = PLANT_BUTTONS          # every plant, unit and copied Crazy button (2026-12-19)
         self.assertEqual([e for e in self.entries if e.button not in new], self.plain_entries)
-        self.assertEqual(len(self.entries), len(self.plain_entries) + 4)
+        self.assertEqual(len(self.entries), len(self.plain_entries) + len(new))
 
     def test_caches_cleared(self):
         self.assertNotIn("priv_tank_chinaheavyweaponsplant", self.built_before)
@@ -3176,20 +3175,27 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual(self.chaos.ini_files, self.plain.ini_files)
 
 
-# redrawn: the plant's build-queue picture and portrait; the Crazy tanks' (2026-12-18): the Lead Beam's (Crazy's sheet,
-# button and portrait), the Gattlinglord's build-queue picture and portrait (copies of the Emperor's)
-PLANT_PICTURES = ("PRIVHWP_Plant", "PRIVHWP_Plant_L", "LeadBeam", "PRIVHWP_Gattlinglord", "PRIVHWP_Gattlinglord_L")
-PLANT_CELLS = {"PRIV_Command_ConstructHeavyWeaponsPlant": "CCN_PRIVHWP_Plant",       # button: our picture name
-               "PRIV_Command_ConstructV4Launcher": "CCN_PRIVHWP_V4",
-               "PRIV_Command_ConstructLeadBeam": "CCN_LeadBeam",                   # Crazy super tanks (2026-12-18)
-               "PRIV_Command_ConstructGattlinglord": "CCN_PRIVHWP_Gattlinglord"}
+# Everything the Heavy Weapons Plant adds, from its tables (every general's plant and units since 2026-12-19; Kwai's
+# plant, V4 and two Crazy tanks before): {button: the picture Cameo Names cuts its cell from} for the plants' dozer
+# buttons, the units' build buttons and Crazy's 3 copied buttons (M.R.L.S. Ground Attack, Propaganda Truck speakers,
+# Major Nuker beacon)
+from tools import heavy_weapons_plant as _hwp     # noqa: E402
+CRAZY_COPIED = {"Infa_Command_ChinaMRLSGroundAttack": "SNMLRSGroundAttack",
+                "Infa_Command_ActivateSpeakers": "SSNationalism",
+                "Command_MajorNukerFireNuclearStrikeBeacon": "MajorNuker"}
+PLANT_CELLS = {**{p.button: p.picture for p in _hwp.PLANTS},
+               **{u.button: u.picture for u in _hwp.UNITS + _hwp.CRAZY_UNITS}, **CRAZY_COPIED}
 PLANT_BUTTONS = frozenset(PLANT_CELLS)
-PLANT_LABELS = ("object:privheavyweaponsplant", "controlbar:privconstructheavyweaponsplant",
-                "controlbar:privtooltipheavyweaponsplant", "controlbar:privtooltipv4launcher",
-                "object:leadbeam", "object:gattlinglord", "controlbar:constructchinatankleadbeam",
-                "controlbar:tooltipchinabuildleadbeam", "controlbar:constructchinatankgattlinglord",
-                "controlbar:tooltipchinabuildgattlinglord")
-PLANT_TIPS = tuple((cn.TIP_PREFIX + b).lower() for b in sorted(PLANT_BUTTONS))
+# redrawn: the plants' pictures and portraits, each Crazy unit's picture and portrait; not Crazy's Combat Cycle Squad
+# picture, which its two members (named "Combat Cycle") share: no name rather than a wrong one
+PLANT_PICTURES = tuple(sorted({_hwp.PIC_PLANT, _hwp.PIC_PLANT_PORTRAIT,
+                               *(n for p in _hwp.PICTURE_STANDINS for n in (p, p + "_L")),
+                               *(n for u in _hwp.CRAZY_UNITS for n in (u.picture, _hwp._portrait(u)))}
+                              - {"SUBikeSquad"}))
+# every one gets a CCN_TIP tooltip but the Propaganda Truck's Activate Speakers: its upgrade has no research time, so
+# Cameo Names has no line to add and it keeps Crazy's own tooltip
+PLANT_UNTIPPED = frozenset({"Infa_Command_ActivateSpeakers"})
+PLANT_TIPS = tuple((cn.TIP_PREFIX + b).lower() for b in sorted(PLANT_BUTTONS - PLANT_UNTIPPED))
 
 
 def plant_set_buttons_missing(command_button_ini):
@@ -3227,8 +3233,8 @@ class HeavyWeaponsPlantLookTests(unittest.TestCase):
         str_files, _counts = tooltip_marks.build_files(cls.chaos.generals_str())
         cls.chaos_v4_text = cn.str_entries(str_files[tooltip_marks.STR_NAME].decode("latin-1"))[
             "controlbar:tooltipchinabuildv4"]                    # Tooltip Marks' marked text of Chaos's V4 tooltip
-        cls.plant_files, labels = hwp.overlay(cls.chaos)
-        cls.chaos.add_overlay(cls.plant_files, labels)
+        cls.plant_files, cls.labels = hwp.overlay(cls.chaos)
+        cls.chaos.add_overlay(cls.plant_files, cls.labels)
         cls.files, cls.entries, _skipped, cls.redraws, _left = cn.build_files(cls.chaos)
         cls.tips = cn.str_entries(cls.files["Data\\Generals.str"].decode("latin-1"))
         cls.plain_tips = cn.str_entries(cls.plain_files["Data\\Generals.str"].decode("latin-1"))
@@ -3243,7 +3249,9 @@ class HeavyWeaponsPlantLookTests(unittest.TestCase):
         self.assertEqual(sorted(CB), sorted(b.lower() for b in PLANT_BUTTONS))
         for b, picture in PLANT_CELLS.items():
             d = dict(cn._fields(CB[b.lower()]["lines"]))
-            self.assertEqual((d["ButtonImage"], d["DescriptLabel"]), (picture, cn.TIP_PREFIX + b), b)
+            self.assertRegex(d["ButtonImage"], r"^CCN_" + picture + r"(_\d+)?$", b)       # a shared picture: _2, _3...
+            if b not in PLANT_UNTIPPED:
+                self.assertEqual(d["DescriptLabel"], cn.TIP_PREFIX + b, b)
 
     def test_plant_buttons_only_picture_and_tooltip_changed(self):
         plant_copy = self.chaos.command_button_ini().decode("latin-1")    # the plant's copy, before Cameo Names
@@ -3252,7 +3260,7 @@ class HeavyWeaponsPlantLookTests(unittest.TestCase):
         self.assertEqual(len(ours), len(theirs))
         changed = [(x.split("=")[0].strip(), y.split("=")[0].strip()) for x, y in zip(theirs, ours) if x != y]
         self.assertEqual(sorted(changed), [("ButtonImage", "ButtonImage")] * len(PLANT_BUTTONS) +
-                         [("DescriptLabel", "DescriptLabel")] * len(PLANT_BUTTONS))
+                         [("DescriptLabel", "DescriptLabel")] * len(PLANT_TIPS))
 
     def test_no_set_names_a_missing_button(self):
         self.assertEqual(plant_set_buttons_missing(self.files[self.BUTTONS]), [])
@@ -3262,7 +3270,10 @@ class HeavyWeaponsPlantLookTests(unittest.TestCase):
     def test_images_ini_adds_the_plant_cells(self):
         ours = {k.lower() for k in blocks(self.files[cn.IMAGES_INI].decode("latin-1"), "MappedImage")}
         plain = {k.lower() for k in blocks(self.plain_files[cn.IMAGES_INI].decode("latin-1"), "MappedImage")}
-        self.assertEqual(ours - plain, {p.lower() for p in PLANT_CELLS.values()})
+        CB = cn.parse_ini([self.ours])["CommandButton"]
+        cells = {dict(cn._fields(CB[b.lower()]["lines"]))["ButtonImage"].lower() for b in PLANT_BUTTONS}
+        self.assertEqual(ours - plain, cells - plain)
+        self.assertTrue(all(c.startswith("ccn_") for c in cells))
         self.assertEqual(plain - ours, set())
 
     def test_redraw_defines_plant_pictures_once(self):
@@ -3305,7 +3316,7 @@ class HeavyWeaponsPlantLookTests(unittest.TestCase):
             self.assertNotIn("Max", text, b)
 
     def test_other_tips_unchanged(self):
-        self.assertEqual(set(self.tips) - set(self.plain_tips), set(PLANT_LABELS) | set(PLANT_TIPS))
+        self.assertEqual(set(self.tips) - set(self.plain_tips), {k.lower() for k in self.labels} | set(PLANT_TIPS))
         self.assertEqual({k: v for k, v in self.tips.items() if k in self.plain_tips}, self.plain_tips)
 
     def test_plant_buttons_collected(self):
@@ -3532,9 +3543,11 @@ class CameoBuildTests(unittest.TestCase):
         # 2026-12-08: + the Heavy Weapons Plant's 2 build buttons (always in; 2026-12-18 + the Crazy tanks' 2); 2026-12-09: + the Dragon Tank's napalm
         # spray button, whose weapon (DragonTankNapalmPuddleWeapon, range 50) is an indented Weapon block in Chaos's
         # Weapon.ini: the shared reader now reads it, as the game does (built before and after: the only change)
+        # 2026-12-19: the plant's are every plant / unit / copied Crazy button but Activate Speakers (PLANT_TIPS)
         self.assertTrue(set(PLANT_TIPS) <= set(ours))
         self.assertIn("ccn_tip:command_chinadragontankunignitednapalmspray", ours)
-        self.assertEqual(len(ours), 744 + 409 + 143 + 1 + 135 + 2 + 1 + 2)
+        self.assertEqual(len(ours), 744 + 409 + 143 + 1 + 135 + 1 + len(PLANT_TIPS))
+        self.assertEqual(len(PLANT_TIPS), 32)        # 12 plants, the V4, 17 Crazy units, 2 of the 3 copied buttons
 
     def test_load_order(self):
         # the game keeps the first copy in lower-case name order: ours over Tooltip Marks' and Chaos's Generals.str
@@ -3658,11 +3671,16 @@ class CameoBuildTests(unittest.TestCase):
         # 2026-12-18 Crazy super tanks (always in with the plant): + 3 redraws (Lead Beam's picture, used as its button
         # and portrait; the Gattlinglord's unit picture and portrait), 1 new cell (the Gattlinglord's portrait; the
         # other two share their build buttons' cells)
+        # 2026-12-19 a plant for every general: + 27 redraws (the USA and GLA plant pictures and portraits, 9 copied
+        # unit pictures and their portraits, 5 Crazy pictures used as button and portrait: M.R.L.S., Propaganda Truck,
+        # Gattling Nuke Cannon, Major Nuker, C.F.O.), + 1 left (Crazy's Combat Cycle Squad picture: its members are
+        # named "Combat Cycle"), 12 new cells (11 portraits; the Angry Mob's unit picture, whose object Chaos names
+        # "<<ANGRY M0B>>" while its button says "Angry Mob")
         cells = {cn.cell_key(e) for e in self.all_entries}
         new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (920, 101, {"portrait": 449, "unit": 436, "upgrade": 102}, 563))
+                         (947, 102, {"portrait": 465, "unit": 452, "upgrade": 102}, 575))
 
     def test_badge_pixels(self):
         ranger = self._cut("Command_ConstructAmericaInfantryRanger")
@@ -3825,7 +3843,7 @@ class CameoBuildTests(unittest.TestCase):
     def test_all_looks_carry_the_plant(self):      # Heavy Weapons Plant (2026-12-08): always in, every look
         for out in (self.out, self.classic_out, self.tactical_out):
             tips = cn.str_entries(bigfile.read_file(out, self.STR).decode("latin-1"))
-            for label in PLANT_LABELS + PLANT_TIPS:
+            for label in sorted(k.lower() for k in _hwp.labels(self.chaos_strings)) + list(PLANT_TIPS):
                 self.assertTrue(label in tips, (out, label))     # not assertIn: it prints all of Generals.str
             # the look's own text of Chaos's V4 tooltip (marks, and Tactical's icons), then the numbers lines
             self.assertEqual(tips["controlbar:privtooltipv4launcher"], tips["controlbar:tooltipchinabuildv4"], out)

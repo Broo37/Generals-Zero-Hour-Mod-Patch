@@ -140,8 +140,11 @@ OUR_TEXTS = {
 REQUIRE_SWAPS = {"GLAAirfield": "GLAArmsDealer"}
 GENERAL_PREFIXES = ("AirF_", "SupW_", "Lazr_", "Armor_", "Infa_", "Nuke_", "Tank_", "Spec_", "Demo_", "Slth_", "Chem_",
                     "Salv_", "Cook_")
-# a Crazy button the copied unit lists name that goes with them: the Crawler's Doughball Wheels come built in
-DROP_BUTTONS = ("Cook_Command_UpgradeGLADoughballWheels",)
+# buttons the copied unit lists name that go from them: the Crawler's Doughball Wheels come built in; Chaos points its
+# Scout and Hellfire Drone buttons at the Battle Drone upgrade (it removed those drones), so on the Fan Truck they
+# would read "Scout Drone" / "Hellfire Drone" and buy a Battle Drone: it keeps Battle Drone only, like Chaos's Paladin
+DROP_BUTTONS = ("Cook_Command_UpgradeGLADoughballWheels", "Command_ConstructAmericaVehicleScoutDrone",
+                "Command_ConstructAmericaVehicleHellfireDrone")
 KWAI_TANKS = ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling")
 
 # ---------------------------------------------------------------- one plant per general (2026-12-19)

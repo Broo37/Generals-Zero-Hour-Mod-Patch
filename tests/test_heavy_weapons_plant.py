@@ -546,8 +546,16 @@ class ChaosPlantTests(unittest.TestCase):
             with Image.open(png) as img:
                 w, h = img.size
                 self.assertEqual(img.format, "PNG")
-        self.assertGreaterEqual(w, 2 * cn.CELL[0])                  # one column per own button
-        self.assertGreaterEqual(h, 3 * cn.CELL[1])                  # one row per look
+        # every plant's dozer button, every unit's build button, Crazy's copied buttons; 10 a row, a block per look
+        buttons = build.preview_buttons(self.chaos)
+        self.assertEqual(buttons, [p.button for p in hwp.PLANTS] + [u.button for u in hwp.UNITS + hwp.CRAZY_UNITS] +
+                         [b.name for b in hwp.crazy_unit_sets(self.chaos, hwp._crazy())[1]])
+        cell_w, cell_h = 2 * cn.CELL[0], 2 * cn.CELL[1]
+        rows = -(-len(buttons) // build.COLUMNS)
+        self.assertEqual(build.COLUMNS, 10)
+        self.assertGreaterEqual(w, 10 * cell_w)
+        self.assertLess(w, 12 * cell_w)                             # 10 a row (+ the looks' labels), not 33
+        self.assertGreaterEqual(h, 3 * rows * cell_h)
 
     def test_archive(self):
         import build_heavy_weapons_plant as build
@@ -577,9 +585,15 @@ class ChaosPlantTests(unittest.TestCase):
         text = printed.getvalue()
         for path in self.files:
             self.assertIn(path, text)
-        self.assertIn("Chaos's CommandSet.ini + slot 12 on Kwai's dozer + the plant's and tanks' lists", text)
-        self.assertIn("Chaos's CommandButton.ini + the plant's buttons", text)
-        self.assertIn("Data\\INI\\Object\\PRIVCrazyTanks.ini (", text)
+        lines = text.splitlines()
+        self.assertIn("Chaos's CommandSet.ini + each plant's button on its general's dozer list + the plants' and "
+                      "units' lists", text)
+        self.assertIn("Chaos's CommandButton.ini + the plants' and units' buttons", text)
+        for p in hwp.PLANTS:                                    # every general's plant (2026-12-19)
+            line = next(l for l in lines if l.strip().startswith(hwp.plant_ini(p) + " ("))
+            self.assertIn("from Chaos's " + p.factory_ini, line, p.key)
+        line = next(l for l in lines if l.strip().startswith("Data\\INI\\Object\\PRIVCrazyTanks.ini ("))
+        self.assertIn("Crazy Mod units' blocks", line)
         self.assertIn("the plant's picture, from tools\\pictures\\heavy_weapons_plant.png", text)
 
 
