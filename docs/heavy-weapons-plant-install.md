@@ -276,6 +276,16 @@ Every general (2026-12-19): skirmish, fresh game, $30k start, Cameo Names on:
   Vanguard: `V015`/`V016`/`V017` swapped again (old ones in `dist\backup\2026-12-18-vanguard-before-no-limit\`), load
   check menu in 8 s, no crash report. Suite on the branch: 1512/1513 (only `test_real_layout`). Check 12 now reads "no
   limit, no crosshair".
+- 2026-12-20 a plant for every general but Thrax, Leang and Salvage (branch `hwp-every-general`, with the final review's
+  2 fixes and its 4 minors fixed) merged into local main as 9e76c99 (not pushed), together with Cameo Names shared
+  pictures (Crazy's Combat Cycle Squad picture now says "Combat Cycle"). Rebuilt in main (byte-identical to the merge
+  commit's build) and INSTALLED on the user's "install bro" (the first UAC prompt was cancelled): plant 18,209,145 bytes
+  `1D60A033...AB90305A`, Cameo Names Modern 74,784,161 `2ACD6680...6982E391`, Classic 74,784,161
+  `0BD72A19...89A4458D`, Tactical 74,792,949 `0323E929...B5C3FF6E`, Tooltip Marks 815,503 `74C0AB19...0C3BE4A8`;
+  every installed file matches its build by sha256. Old ones in `dist\backup\2026-12-20-before-every-general\`; no
+  font change (none reinstalled). Generals Vanguard: `V015`/`V016`/`V017` swapped in place (old ones in
+  `dist\backup\2026-12-20-vanguard-before-every-general\`), load check menu in 8 s, no crash report. Suite on merged
+  main: 1583/1584 (only `test_real_layout`). Checks 14-21 pending.
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names
