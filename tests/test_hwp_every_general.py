@@ -610,3 +610,58 @@ class PanelTests(unittest.TestCase):
             key = _hotkey(self.labels[label])
             if key:
                 self.assertNotIn(key, plain, label)
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI and HAVE_CRAZY, "Chaos v49 or Crazy Mod sources not found")
+class PictureTests(unittest.TestCase):
+    """The USA and GLA plants' own pictures (Codex drawings, the user's picks USA A / GLA A, 2026-12-19), on their own
+    sheets like Kwai's."""
+    SHEETS = {"PlantUSA": ("PRIVHWP_PlantUSA.tga", "heavy_weapons_plant_usa.png"),
+              "PlantGLA": ("PRIVHWP_PlantGLA.tga", "heavy_weapons_plant_gla.png")}
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos, cls.files = _built()
+
+    def test_usa_gla_textures(self):
+        from PIL import Image
+        import io
+        for name, (sheet_name, master) in self.SHEETS.items():
+            path = "Art\\Textures\\" + sheet_name
+            self.assertEqual(hwp.TEXTURE_PATHS[name], path)
+            self.assertEqual(os.path.basename(hwp.PICTURE_SOURCES[name]), master)
+            data = self.files[path]
+            self.assertEqual((data[2], data[16], data[17]), (2, 24, 0), name)   # uncompressed, 24-bit, bottom-left
+            with Image.open(hwp.PICTURE_SOURCES[name]) as src:
+                self.assertEqual(src.size, (600, 480), name)                    # 5:4, like the 120 x 96 cell
+                want = src.convert("RGB").resize(cn.CELL, Image.LANCZOS)
+            with Image.open(io.BytesIO(data)) as tga:
+                self.assertEqual(tga.size, (128, 128), name)
+                sheet = tga.convert("RGB")
+            rest = Image.new("RGB", (128, 128))
+            rest.paste(want, (0, 0))
+            self.assertEqual(sheet.tobytes(), rest.tobytes(), name)            # the picture, black around it
+            self.assertEqual(hwp.plant_picture(name).tobytes(), want.tobytes(), name)
+        self.assertEqual(hwp.plant_picture().tobytes(), hwp.plant_picture("Plant").tobytes())   # Kwai's by default
+        self.assertEqual(hwp.texture(), self.files[hwp.TEXTURE_PATH])
+
+    def test_plant_pictures_use_our_sheets(self):
+        images = cn.parse_ini([_text(self.files, hwp.IMAGES_INI)])["MappedImage"]
+        for name, (sheet_name, _master) in self.SHEETS.items():
+            for pic in ("PRIVHWP_" + name, "PRIVHWP_" + name + "_L"):
+                self.assertEqual(dict(cn._fields(images[pic.lower()]["lines"])),
+                                 {"Texture": sheet_name, "TextureWidth": "128", "TextureHeight": "128",
+                                  "Coords": "Left:0 Top:0 Right:120 Bottom:96", "Status": "NONE"}, pic)
+        self.assertEqual({p.key: p.picture for p in hwp.PLANTS if p.side != "China"},
+                         {k: "PRIVHWP_Plant" + ("GLA" if k in GLA_KEYS else "USA")
+                          for k in ROWS if k not in ("Tank", "China", "Infa", "Nuke")})
+
+    def test_refuses_a_texture_name_chaos_has(self):
+        import copy
+        from PIL import Image
+        for name, (sheet_name, _master) in self.SHEETS.items():
+            fake = copy.copy(self.chaos)
+            fake._sheets = {**self.chaos._sheets, sheet_name.lower(): Image.new("RGBA", (4, 4))}
+            with self.assertRaises(hwp.PlantMismatch) as cm:
+                hwp.build_files(fake)
+            self.assertIn(sheet_name, str(cm.exception))

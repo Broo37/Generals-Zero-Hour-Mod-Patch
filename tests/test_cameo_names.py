@@ -3189,7 +3189,7 @@ PLANT_BUTTONS = frozenset(PLANT_CELLS)
 # redrawn: the plants' pictures and portraits, each Crazy unit's picture and portrait; not Crazy's Combat Cycle Squad
 # picture, which its two members (named "Combat Cycle") share: no name rather than a wrong one
 PLANT_PICTURES = tuple(sorted({_hwp.PIC_PLANT, _hwp.PIC_PLANT_PORTRAIT,
-                               *(n for p in _hwp.PICTURE_STANDINS for n in (p, p + "_L")),
+                               *(n for p in (_hwp.PIC_PLANT_USA, _hwp.PIC_PLANT_GLA) for n in (p, p + "_L")),
                                *(n for u in _hwp.CRAZY_UNITS for n in (u.picture, _hwp._portrait(u)))}
                               - {"SUBikeSquad"}))
 # every one gets a CCN_TIP tooltip but the Propaganda Truck's Activate Speakers: its upgrade has no research time, so

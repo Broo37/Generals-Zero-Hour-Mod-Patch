@@ -231,7 +231,7 @@ class ChaosPlantTests(unittest.TestCase):
         cls.merged = cn.parse_ini(texts[k] for k in sorted(texts))
 
     def test_paths(self):
-        plant = [hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI, hwp.IMAGES_INI, hwp.TEXTURE_PATH,
+        plant = [hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI, hwp.IMAGES_INI, *hwp.TEXTURE_PATHS.values(),
                  crazy_mod.OBJECT_INI] + [hwp.plant_ini(p) for p in hwp.PLANTS]     # 12 plants (2026-12-19)
         self.assertIn(hwp.PLANT_INI, plant)
         self.assertEqual(sorted(set(self.files) - set(plant)),
@@ -595,6 +595,9 @@ class ChaosPlantTests(unittest.TestCase):
         line = next(l for l in lines if l.strip().startswith("Data\\INI\\Object\\PRIVCrazyTanks.ini ("))
         self.assertIn("Crazy Mod units' blocks", line)
         self.assertIn("the plant's picture, from tools\\pictures\\heavy_weapons_plant.png", text)
+        self.assertIn("Art\\Textures\\PRIVHWP_PlantUSA.tga (", text)
+        self.assertIn("the USA plants' picture, from tools\\pictures\\heavy_weapons_plant_usa.png", text)
+        self.assertIn("the GLA plants' picture, from tools\\pictures\\heavy_weapons_plant_gla.png", text)
 
 
 if __name__ == "__main__":

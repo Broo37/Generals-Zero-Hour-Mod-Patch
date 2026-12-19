@@ -101,7 +101,9 @@ def main():
                hwp.COMMAND_BUTTON_INI: "Chaos's CommandButton.ini + the plants' and units' buttons",
                **{hwp.plant_ini(p): "from Chaos's " + p.factory_ini for p in hwp.PLANTS},
                hwp.IMAGES_INI: "the plants' and units' pictures",
-               hwp.TEXTURE_PATH: "the plant's picture, from tools\\pictures\\heavy_weapons_plant.png",
+               **{hwp.TEXTURE_PATHS[n]: f"{who} picture, from tools\\pictures\\{os.path.basename(hwp.PICTURE_SOURCES[n])}"
+                  for n, who in (("Plant", "the plant's"), ("PlantUSA", "the USA plants'"),
+                                 ("PlantGLA", "the GLA plants'"))},
                crazy_mod.OBJECT_INI: "Crazy Mod units' blocks, from Crazy Mod"}
     for path, data in build(args.chaos, args.game, args.out, args.crazy).items():
         source = sources.get(path, "from Crazy Mod" if not path.lower().endswith(".ini") else "new")
