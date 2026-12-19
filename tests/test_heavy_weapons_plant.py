@@ -112,8 +112,19 @@ class TextChangeTests(unittest.TestCase):
         self.assertEqual(len(got.split("\r\n")), len(FACTORY.split("\r\n")) + 1)
         self.assertTrue(got.endswith("End\r\n"))
 
+    def test_plant_every_command_set_line(self):
+        # 2026-12-19 (every general): each CommandSet / CommandSetAlt line goes to its twin, however many there are
+        # (plain China's War Factory names 4 lists on 5 lines, 2 of them CommandSetAlt)
+        extra = "    CommandSetAlt = Tank_ChinaWarFactoryCommandSetUpgrade_BMProduction\r\n"
+        text = FACTORY.replace("    TriggeredBy", extra + extra + "    TriggeredBy")
+        got = hwp.plant_object(text).split("\r\n")
+        self.assertEqual(got.count("    CommandSetAlt = PRIV_Tank_HeavyWeaponsPlantCommandSetUpgrade_BMProduction"), 2)
+        self.assertNotIn("Tank_ChinaWarFactory", "".join(got[1:]))
+
     def test_plant_refuses(self):
         for field, line in PLANT_LINES:
+            if field == "CommandSet":      # every CommandSet line goes to its twin: see the test above and below
+                continue
             for text in (FACTORY.replace(line, ""), FACTORY.replace(line, line + line)):
                 with self.subTest(field=field, line=line, doubled=len(text) > len(FACTORY)):
                     with self.assertRaises(hwp.PlantMismatch) as cm:
@@ -124,6 +135,13 @@ class TextChangeTests(unittest.TestCase):
         self.assertIn("MaxSimultaneousOfType", str(cm.exception))
         with self.assertRaises(hwp.PlantMismatch):
             hwp.plant_object(FACTORY + "Object Tank_ChinaOther\r\nEnd\r\n")
+        no_sets = FACTORY.replace(PLANT_LINES[5][1], "").replace(PLANT_LINES[6][1], "")
+        with self.assertRaises(hwp.PlantMismatch) as cm:
+            hwp.plant_object(no_sets)
+        self.assertIn("CommandSet", str(cm.exception))
+        with self.assertRaises(hwp.PlantMismatch) as cm:          # not the side's factory look (a Chaos change)
+            hwp.plant_object(FACTORY.replace("SNWarFact_L", "SNOther_L"))
+        self.assertIn("SelectPortrait", str(cm.exception))
 
     def test_mismatch_is_value_error(self):
         self.assertTrue(issubclass(hwp.PlantMismatch, ValueError))
@@ -200,8 +218,9 @@ class ChaosPlantTests(unittest.TestCase):
         cls.merged = cn.parse_ini(texts[k] for k in sorted(texts))
 
     def test_paths(self):
-        plant = [hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI, hwp.PLANT_INI, hwp.IMAGES_INI, hwp.TEXTURE_PATH,
-                 crazy_mod.OBJECT_INI]
+        plant = [hwp.COMMAND_SET_INI, hwp.COMMAND_BUTTON_INI, hwp.IMAGES_INI, hwp.TEXTURE_PATH,
+                 crazy_mod.OBJECT_INI] + [hwp.plant_ini(p) for p in hwp.PLANTS]     # 12 plants (2026-12-19)
+        self.assertIn(hwp.PLANT_INI, plant)
         self.assertEqual(sorted(set(self.files) - set(plant)),
                          sorted(p for p in self.files if p.lower().startswith(("art\\w3d\\", "art\\textures\\",
                                                                               "data\\audio\\sounds\\"))
@@ -242,15 +261,18 @@ class ChaosPlantTests(unittest.TestCase):
         cut = new.index(hwp.COMMENT)
         self.assertEqual(new[cut - 1], "")                                # our blank separator line
         diff = [d for d in difflib.ndiff(old, new[:cut - 1]) if d[:1] in "+-"]
-        self.assertEqual(diff, ["+  12  = PRIV_Command_ConstructHeavyWeaponsPlant"])
-        self.assertEqual([line.strip() for line in new[cut:] if line.startswith("CommandSet")],
-                         ["CommandSet " + hwp.PLANT_SET, "CommandSet " + hwp.PLANT_SET_UPGRADE] + CRAZY_SETS)
+        # Kwai's line, exactly as before; the other plants' lines: tests/test_hwp_every_general.py
+        self.assertIn("+  12  = PRIV_Command_ConstructHeavyWeaponsPlant", diff)
+        sets = [line.strip() for line in new[cut:] if line.startswith("CommandSet")]
+        self.assertEqual(sets[:2], ["CommandSet " + hwp.PLANT_SET, "CommandSet " + hwp.PLANT_SET_UPGRADE])
+        self.assertEqual(sets[-len(CRAZY_SETS):], CRAZY_SETS)
 
     def test_command_button_file_is_chaos_plus_buttons(self):
         tail = _tail(self.files, hwp.COMMAND_BUTTON_INI, self.chaos_buttons)
         self.assertTrue(_text(self.files, hwp.COMMAND_BUTTON_INI).startswith(self.chaos_buttons))
         self.assertEqual(sorted(cn.parse_ini([tail])["CommandButton"]),
-                         sorted(b.lower() for b in [hwp.PLANT_BUTTON] + [u.button for u in hwp.UNITS + hwp.CRAZY_UNITS]))
+                         sorted(b.lower() for b in [p.button for p in hwp.PLANTS] +
+                                [u.button for u in hwp.UNITS + hwp.CRAZY_UNITS]))
 
     def test_plant_diff(self):
         old = _chaos_text(self.chaos, hwp.WAR_FACTORY_INI).splitlines()
@@ -276,10 +298,15 @@ class ChaosPlantTests(unittest.TestCase):
     def test_other_sets_unchanged(self):
         chaos = cn.parse_ini([self.chaos_sets])["CommandSet"]
         ours = self.ours["CommandSet"]
-        self.assertEqual(set(ours) - set(chaos), {hwp.PLANT_SET.lower(), hwp.PLANT_SET_UPGRADE.lower(),
-                                                  "chinatankleadbeamcommandset", "tank_chinatankubergattdefaultcommandset"})
+        twins = {hwp.twin_set(p, s).lower() for p in hwp.PLANTS
+                 for s in hwp.factory_sets(_chaos_text(self.chaos, p.factory_ini))}
+        self.assertTrue({hwp.PLANT_SET.lower(), hwp.PLANT_SET_UPGRADE.lower()} <= twins)
+        self.assertEqual(set(ours) - set(chaos), twins | {"chinatankleadbeamcommandset",
+                                                          "tank_chinatankubergattdefaultcommandset"})
+        dozers = {p.dozer_set.lower() for p in hwp.PLANTS}           # the 12 dozer lists (2026-12-19)
+        self.assertEqual(len(dozers), 12)
         for name, block in chaos.items():
-            if name != hwp.CHAOS_DOZER_SET.lower():
+            if name not in dozers:
                 self.assertEqual(ours[name]["lines"], block["lines"], name)
 
     def test_plant_sets(self):
@@ -418,7 +445,11 @@ class ChaosPlantTests(unittest.TestCase):
             "CONTROLBAR:PRIVConstructHeavyWeaponsPlant": "Hea&vy Weapons Plant",
             "CONTROLBAR:PRIVTooltipHeavyWeaponsPlant": "Builds heavy long-range weapons. \\n \\n Power Required: 1",
             "CONTROLBAR:PRIVTooltipV4Launcher": self.chaos.strings["controlbar:tooltipchinabuildv4"],
-            **{k: v for k, v in self.labels.items() if k in CRAZY_LABELS}})
+            **{k: v for k, v in self.labels.items() if k in CRAZY_LABELS},
+            # the other plants' button and tooltips (2026-12-19; tests/test_hwp_every_general.py)
+            "CONTROLBAR:PRIVConstructHeavyWeaponsPlantY": "Heav&y Weapons Plant",
+            "CONTROLBAR:PRIVTooltipHeavyWeaponsPlantPower": "Builds heavy weapons. \\n \\n Power Required: 1",
+            "CONTROLBAR:PRIVTooltipHeavyWeaponsPlantNoPower": "Builds heavy weapons."})
         self.assertEqual(set(self.labels) & set(CRAZY_LABELS), set(CRAZY_LABELS))
         text = self.chaos.generals_str().decode("latin-1")
         before, after = cn.str_entries(text), cn.str_entries(hwp.append_labels(text))
@@ -443,10 +474,14 @@ class ChaosPlantTests(unittest.TestCase):
             hwp.append_labels(once)
 
     def test_refuses_other_factory_buttons(self):
-        block = copy.deepcopy(self.chaos.ini["CommandSet"]["tank_chinawarfactorycommandsetupgrade"])
-        block["lines"] = [line.replace("Command_UpgradeEMPMines", "Command_UpgradeChinaMines") for line in block["lines"]]
-        with self.assertRaises(hwp.PlantMismatch):
-            hwp.build_files(_with_ini(self.chaos, "CommandSet", "Tank_ChinaWarFactoryCommandSetUpgrade", block))
+        # the twin keeps the factory's slot 14 (Sell) and, on China plants, slot 13 (a Mines upgrade); the exact
+        # buttons are pinned against Chaos in tests/test_hwp_every_general.py (test_twin_sets)
+        for old, new in (("Command_UpgradeEMPMines", "Command_UpgradeChinaRadar"),
+                         ("Command_Sell", "Command_UpgradeEMPMines")):
+            block = copy.deepcopy(self.chaos.ini["CommandSet"]["tank_chinawarfactorycommandsetupgrade"])
+            block["lines"] = [line.replace(old, new) for line in block["lines"]]
+            with self.subTest(old=old), self.assertRaises(hwp.PlantMismatch):
+                hwp.build_files(_with_ini(self.chaos, "CommandSet", "Tank_ChinaWarFactoryCommandSetUpgrade", block))
 
     def test_refuses_existing_name_or_missing_prerequisite(self):
         taken = _with_ini(self.chaos, "CommandButton", hwp.PLANT_BUTTON, {"name": hwp.PLANT_BUTTON, "lines": [],

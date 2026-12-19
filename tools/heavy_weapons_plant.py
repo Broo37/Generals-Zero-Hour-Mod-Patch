@@ -42,21 +42,29 @@ PIC_PLANT_PORTRAIT = "PRIVHWP_Plant_L"
 NAME_LABEL, NAME_TEXT = "OBJECT:PRIVHeavyWeaponsPlant", "Heavy Weapons Plant"
 # hotkey V (the user's pick, 2026-12-08): H is the game's "jump to Command Center" key (Chaos's CommandMap.ini)
 BUTTON_LABEL, BUTTON_TEXT = "CONTROLBAR:PRIVConstructHeavyWeaponsPlant", "Hea&vy Weapons Plant"
+# hotkey Y where V is taken on the dozer page (the 3 GLA worker pages, slots 1-14; 2026-12-19 recon)
+BUTTON_LABEL_Y, BUTTON_TEXT_Y = "CONTROLBAR:PRIVConstructHeavyWeaponsPlantY", "Heav&y Weapons Plant"
 TIP_LABEL = "CONTROLBAR:PRIVTooltipHeavyWeaponsPlant"
 TIP_TEXT = "Builds heavy long-range weapons. \\n \\n Power Required: 1"   # \n as the 2 characters, Chaos's format
+# the other plants' tooltips; the power line follows the copied factory (GLA Arms Dealers use no power)
+TIP_POWER_LABEL = "CONTROLBAR:PRIVTooltipHeavyWeaponsPlantPower"
+TIP_POWER_TEXT = "Builds heavy weapons. \\n \\n Power Required: 1"
+TIP_NO_POWER_LABEL = "CONTROLBAR:PRIVTooltipHeavyWeaponsPlantNoPower"
+TIP_NO_POWER_TEXT = "Builds heavy weapons."
 
 COST = 2000
 BUILD_TIME = 30.0
 MAX_PLANTS = 1
 REQUIRES = "Tank_ChinaIndustrialPlant"
 DOZER_SLOT = 12
+VISIBLE_SLOTS = 14          # Chaos's ControlBar.wnd has ButtonCommand01-14 only: slots 15-18 never show
 
-# One line per unit the plant builds: its slot on the plant's panel (1-12), our build button, the unit, the button's
-# name label (Chaos's), the Chaos tooltip label whose text we copy, our tooltip label, our picture name and the Chaos
-# picture it copies. A future unit = one more line here (and a rebuild of this add-on, Cameo Names and Tooltip Marks).
-Unit = collections.namedtuple("Unit", "slot button object text_label tip_from tip_label picture picture_from")
+# One line per unit the plant builds: its key (the plants' `units` name it; its place there is its slot), our build
+# button, the unit, the button's name label (Chaos's), the Chaos tooltip label whose text we copy, our tooltip label,
+# our picture name and the Chaos picture it copies (and a rebuild of this add-on, Cameo Names and Tooltip Marks).
+Unit = collections.namedtuple("Unit", "key button object text_label tip_from tip_label picture picture_from")
 UNITS = (
-    Unit(1, "PRIV_Command_ConstructV4Launcher", "Spec_ChinaVehicleV4Launcher", "CONTROLBAR:ConstructChinaVehicleV4",
+    Unit("V4", "PRIV_Command_ConstructV4Launcher", "Spec_ChinaVehicleV4Launcher", "CONTROLBAR:ConstructChinaVehicleV4",
          "CONTROLBAR:TooltipChinaBuildV4", "CONTROLBAR:PRIVTooltipV4Launcher", "PRIVHWP_V4", "SACTomahawk"),
 )
 
@@ -65,15 +73,119 @@ UNITS = (
 # tooltip labels and its picture are Crazy's own names; tools/crazy_mod.py copies the blocks and files they need.
 CRAZY_DIR = r"D:\PROJECTFILE\Project_AI\cnc-generals\sources\crazy-mod"
 # picture_from: the Chaos/Zero Hour picture ours copies (like the V4's), or None when the picture is Crazy's own
-CrazyUnit = collections.namedtuple("CrazyUnit", "slot button object text_label tip_label picture picture_from")
+CrazyUnit = collections.namedtuple("CrazyUnit", "key button object text_label tip_label picture picture_from")
 CRAZY_UNITS = (
-    CrazyUnit(2, "PRIV_Command_ConstructLeadBeam", "ChinaTankUberGattling", "CONTROLBAR:ConstructChinaTankLeadBeam",
-              "CONTROLBAR:ToolTipChinaBuildLeadBeam", "LeadBeam", None),
-    CrazyUnit(3, "PRIV_Command_ConstructGattlinglord", "Tank_ChinaTankUberGattling",
+    CrazyUnit("LeadBeam", "PRIV_Command_ConstructLeadBeam", "ChinaTankUberGattling",
+              "CONTROLBAR:ConstructChinaTankLeadBeam", "CONTROLBAR:ToolTipChinaBuildLeadBeam", "LeadBeam", None),
+    CrazyUnit("Gattlinglord", "PRIV_Command_ConstructGattlinglord", "Tank_ChinaTankUberGattling",
               "CONTROLBAR:ConstructChinaTankGattlinglord", "CONTROLBAR:ToolTipChinaBuildGattlinglord",
               "PRIVHWP_Gattlinglord", "SNEmpTank"),      # Crazy used SNEmpTank; a name of our own keeps Chaos's cells
 )
 _CRAZY = []
+
+# ---------------------------------------------------------------- one plant per general (2026-12-19)
+# docs/superpowers/specs/2026-12-18-heavy-weapons-plant-every-general-design.md: each general's plant is a renamed copy
+# of his own vehicle factory, like Kwai's. Kwai's row keeps every name it had; the others are PRIV_<key>_...
+PIC_PLANT_USA, PIC_PLANT_GLA = "PRIVHWP_PlantUSA", "PRIVHWP_PlantGLA"   # the China plants share Kwai's PIC_PLANT
+# until the user's picks are drawn in (plan Task 7): plain copies of Chaos's War Factory / Arms Dealer pictures
+PICTURE_STANDINS = {PIC_PLANT_USA: "SACWeaponsfact", PIC_PLANT_GLA: "SUArmsDealer"}
+
+# key, prefix (the general's Chaos name prefix), side, our object and dozer button, the Chaos factory it copies and
+# its file, the dozer list + slot the button goes on (`replaces`: the Chaos button it takes the place of), the
+# requirement, button label, tooltip label, picture (its portrait is picture + "_L") and the units' keys in slot order
+Plant = collections.namedtuple("Plant", "key prefix side object button factory factory_ini dozer_set slot replaces "
+                                        "requires label tip picture units")
+_OBJECT_DIR = "Data\\INI\\Object\\"
+
+
+def _plant(key, side, factory, ini, dozer_set, slot, requires, label, tip, picture, replaces=None):
+    return Plant(key, "" if key == side else key + "_", side, f"PRIV_{key}_HeavyWeaponsPlant",
+                 f"PRIV_{key}_Command_ConstructHeavyWeaponsPlant", factory, _OBJECT_DIR + ini, dozer_set, slot,
+                 replaces, requires, label, tip, picture, ())
+
+
+KWAI = Plant("Tank", "Tank_", "China", PLANT, PLANT_BUTTON, CHAOS_FACTORY, WAR_FACTORY_INI, CHAOS_DOZER_SET,
+             DOZER_SLOT, None, REQUIRES, BUTTON_LABEL, TIP_LABEL, PIC_PLANT, ("V4", "LeadBeam", "Gattlinglord"))
+_V, _Y, _P, _N = BUTTON_LABEL, BUTTON_LABEL_Y, TIP_POWER_LABEL, TIP_NO_POWER_LABEL
+PLANTS = (
+    KWAI,
+    _plant("USA", "USA", "AmericaWarFactory", "USA\\Vanilla\\Buildings\\Warfactory.ini", "AmericaDozerCommandSet",
+           12, "AmericaStrategyCenter", _V, _P, PIC_PLANT_USA),
+    _plant("AirF", "USA", "AirF_AmericaWarFactory", "USA\\Airforce\\Buildings\\WarFactory.ini",
+           "AirF_AmericaDozerCommandSet", 12, "AirF_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA),
+    _plant("SupW", "USA", "SupW_AmericaWarFactory", "USA\\SuperWeapon\\Buildings\\WarFactory.ini",
+           "SupW_AmericaDozerCommandSet", 12, "SupW_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA),
+    _plant("Lazr", "USA", "Lazr_AmericaWarFactory", "USA\\Laser\\Buildings\\WarFactory.ini",
+           "Lazr_AmericaDozerCommandSet", 12, "Lazr_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA),
+    _plant("Armor", "USA", "Armor_AmericaWarFactory", "USA\\Armor\\Buildings\\WarFactory.ini",
+           "Armor_AmericaDozerCommandSet", 12, "Armor_AmericaStrategyCenter", _V, _P, PIC_PLANT_USA),
+    # plain China: his first dozer page's free slots are all 15-18 (hidden), so his second page, slot 12
+    _plant("China", "China", "ChinaWarFactory", "China\\Vanilla\\Buildings\\WarFactory.ini",
+           "ChinaDozerCommandSet_Down", 12, "ChinaPropagandaCenter", _V, _P, PIC_PLANT),
+    _plant("Infa", "China", "Infa_ChinaWarFactory", "China\\Infantry\\Buildings\\WarFactory.ini",
+           "Infa_ChinaDozerCommandSet", 12, "Infa_ChinaPropagandaCenter", _V, _P, PIC_PLANT),
+    # Tao: page 2's repeat of Command Center makes room (the user's pick, 2026-12-19); page 1 keeps Command Center
+    _plant("Nuke", "China", "Nuke_ChinaWarFactory", "China\\Nuke\\Buildings\\WarFactory.ini",
+           "Nuke_ChinaDozerCommandSet_Down", 11, "Nuke_ChinaPropagandaCenter", _V, _P, PIC_PLANT,
+           replaces="Nuke_Command_ConstructChinaCommandCenter"),
+    _plant("GLA", "GLA", "GLAArmsDealer", "GLA\\Vanilla\\Buildings\\ArmsDealer.ini", "GLAWorkerCommandSet", 11,
+           "GLAPalace", _Y, _N, PIC_PLANT_GLA),
+    _plant("Demo", "GLA", "Demo_GLAArmsDealer", "GLA\\Demo\\Buildings\\ArmsDealer.ini", "Demo_GLAWorkerCommandSet",
+           11, "Demo_GLAPalace", _Y, _N, PIC_PLANT_GLA),
+    _plant("Slth", "GLA", "Slth_GLAArmsDealer", "GLA\\Stealth\\Buildings\\ArmsDealer.ini", "Slth_GLAWorkerCommandSet",
+           10, "Slth_GLAPalace", _Y, _N, PIC_PLANT_GLA),
+)
+# what each side's factory must look like before it is copied (the build stops otherwise): DisplayName, the
+# requirement without the general's prefix, button picture (portrait = + "_L"), BuildCost
+FACTORY_LOOK = {"USA": ("OBJECT:WarFactory", "AmericaSupplyCenter", "SACWeaponsfact", "2000"),
+                "China": ("OBJECT:WarFactory", "ChinaSupplyCenter", "SNWarFact", "2000"),
+                "GLA": ("OBJECT:ArmsDealer", "GLASupplyStash", "SUArmsDealer", "2500")}
+SELL_BUTTONS = ("Command_Sell", "Command_SellGLA")
+
+
+def plant_ini(plant):
+    """The plant's own Object file: Kwai's keeps its 2026-12-08 name."""
+    return PLANT_INI if plant.key == KWAI.key else f"{_OBJECT_DIR}PRIVHeavyWeaponsPlant_{plant.key}.ini"
+
+
+def unit(key):
+    """The unit row (UNITS or CRAZY_UNITS) with that key."""
+    for u in UNITS + CRAZY_UNITS:
+        if u.key == key:
+            return u
+    raise PlantMismatch(f"no unit {key}")
+
+
+_TWIN = re.compile(r"(?:WarFactory|ArmsDealer)(.*)$")
+
+
+def twin_set(plant, factory_set):
+    """The plant's twin of one of its factory's button lists: PRIV_<key>_HeavyWeaponsPlant + the part after
+    WarFactory / ArmsDealer (Kwai's: PRIV_Tank_HeavyWeaponsPlantCommandSet[Upgrade], as before)."""
+    m = _TWIN.search(factory_set)
+    if not m:
+        raise PlantMismatch(f"{factory_set} is not a War Factory / Arms Dealer list")
+    return f"PRIV_{plant.key}_HeavyWeaponsPlant{m.group(1)}"
+
+
+def factory_sets(text):
+    """The distinct button lists a factory's Object text names (CommandSet and CommandSetAlt lines), in order."""
+    out = []
+    for line in text.splitlines():
+        m = re.match(r"^\s*CommandSet(?:Alt)?\s*=\s*(\S+)", _code(line))
+        if m and m.group(1) not in out:
+            out.append(m.group(1))
+    return out
+
+
+def factory_button(chaos, plant):
+    """Chaos's one dozer button that builds the plant's factory (the plant's button copies its fields)."""
+    hits = [b["name"] for b in chaos.ini["CommandButton"].values()
+            if dict(cn._fields(b["lines"])).get("Command") == "DOZER_CONSTRUCT"
+            and dict(cn._fields(b["lines"])).get("Object", "").lower() == plant.factory.lower()]
+    if len(hits) != 1:
+        raise PlantMismatch(f"dozer buttons that build {plant.factory}: {hits}, expected one")
+    return hits[0]
 
 
 def _crazy(crazy=None):
@@ -125,11 +237,6 @@ def _crazy_pictures(chaos, crazy):
     return out
 
 
-FACTORY_BUTTON = "Tank_Command_ConstructChinaWarFactory"   # the plant's dozer button copies this one's fields
-# (Chaos's War Factory set, our plant set, the slots both must have): the plant keeps the factory's Mines and Sell
-FACTORY_SETS = (("Tank_ChinaWarFactoryCommandSet", PLANT_SET, {13: "Command_UpgradeChinaMines", 14: "Command_Sell"}),
-                ("Tank_ChinaWarFactoryCommandSetUpgrade", PLANT_SET_UPGRADE,
-                 {13: "Command_UpgradeEMPMines", 14: "Command_Sell"}))
 # the plant's button and portrait both show its own picture: a 120 x 96 cut (Cameo Names' cell size) at the top left
 # of a 128 x 128 sheet (power-of-two, like every game texture), drawn from a 5:4 master in the repo
 PICTURE_SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pictures", "heavy_weapons_plant.png")
@@ -164,28 +271,39 @@ def _swap(lines, field, old, new, count=1):
 _SLOT = re.compile(r"^(\s*)(\d+)(\s*=\s*)\S+")
 
 
-def dozer_slot(text):
-    """Chaos's CommandSet.ini text with `12 = PRIV_Command_ConstructHeavyWeaponsPlant` added to Kwai's dozer list
-    (before its first higher slot, else before its End, spaced like its neighbour); every other byte unchanged.
-    PlantMismatch unless that list is there once and slot 12 is empty."""
+def dozer_slot(text, plant=KWAI):
+    """Chaos's CommandSet.ini text with the plant's button on its slot of its dozer list: added (before the first
+    higher slot, else before the list's End, spaced like its neighbour), or put in place of `plant.replaces`; every
+    other byte unchanged. PlantMismatch unless the list is there once, the slot shows on screen (1-14) and is empty
+    (or holds exactly `plant.replaces`)."""
+    name, slot = plant.dozer_set, plant.slot
+    if not 1 <= slot <= VISIBLE_SLOTS:
+        raise PlantMismatch(f"{name} slot {slot}: only slots 1-{VISIBLE_SLOTS} show on screen")
     lines = text.splitlines(keepends=True)
-    heads = [i for i, line in enumerate(lines)
-             if _code(line).split() == ["CommandSet", CHAOS_DOZER_SET]]
+    heads = [i for i, line in enumerate(lines) if _code(line).split() == ["CommandSet", name]]
     if len(heads) != 1:
-        raise PlantMismatch(f"CommandSet {CHAOS_DOZER_SET}: found {len(heads)} time(s), expected 1")
+        raise PlantMismatch(f"CommandSet {name}: found {len(heads)} time(s), expected 1")
     end = next((j for j in range(heads[0] + 1, len(lines)) if _code(lines[j]).strip().lower() == "end"), None)
     if end is None:
-        raise PlantMismatch(f"CommandSet {CHAOS_DOZER_SET} has no End")
+        raise PlantMismatch(f"CommandSet {name} has no End")
     slots = {j: _SLOT.match(_code(lines[j])) for j in range(heads[0] + 1, end)}
     slots = {j: m for j, m in slots.items() if m}
-    if any(int(m.group(2)) == DOZER_SLOT for m in slots.values()):
-        raise PlantMismatch(f"{CHAOS_DOZER_SET} slot {DOZER_SLOT} is taken")
-    at = next((j for j, m in slots.items() if int(m.group(2)) > DOZER_SLOT), end)
+    taken = [j for j, m in slots.items() if int(m.group(2)) == slot]
+    if plant.replaces:
+        held = [_code(lines[j]).split("=", 1)[1].strip() for j in taken]
+        if held != [plant.replaces]:
+            raise PlantMismatch(f"{name} slot {slot}: holds {held}, expected {plant.replaces}")
+        m = _SLOT.match(lines[taken[0]])
+        lines[taken[0]] = m.group(1) + m.group(2) + m.group(3) + plant.button + lines[taken[0]][m.end():]
+        return "".join(lines)
+    if taken:
+        raise PlantMismatch(f"{name} slot {slot} is taken")
+    at = next((j for j, m in slots.items() if int(m.group(2)) > slot), end)
     near = slots.get(at) or (slots[max(slots)] if slots else None)
     pad, sep = (near.group(1), near.group(3)) if near else ("  ", " = ")
     width = len(near.group(2)) if near else 0
     eol = lines[at][len(lines[at].rstrip("\r\n")):] or EOL
-    lines.insert(at, f"{pad}{str(DOZER_SLOT).rjust(width)}{sep}{PLANT_BUTTON}{eol}")
+    lines.insert(at, f"{pad}{str(slot).rjust(width)}{sep}{plant.button}{eol}")
     return "".join(lines)
 
 
@@ -199,29 +317,38 @@ def append_blocks(text, blocks):
 _HEADER = re.compile(r"^(Object)(\s+)(\S+)(\s*)$")
 
 
-def plant_object(text):
-    """Chaos's WarFactory.ini text (one Object, Tank_ChinaWarFactory) turned into the plant: name, DisplayName,
-    BuildCost, BuildTime, Prerequisites, both CommandSets and both pictures, plus MaxSimultaneousOfType after the
-    BuildTime line. PlantMismatch when any expected value is missing or doubled."""
+def plant_object(text, plant=KWAI):
+    """A Chaos factory file's text (one Object, `plant.factory`) turned into the plant: name, DisplayName, BuildCost,
+    BuildTime, Prerequisites, every CommandSet / CommandSetAlt (each to its twin_set) and both pictures, plus
+    MaxSimultaneousOfType after the BuildTime line. PlantMismatch when a value is not the side's FACTORY_LOOK, or a
+    field is missing or doubled."""
     lines = text.splitlines(keepends=True)
     heads = [i for i, line in enumerate(lines) if _HEADER.match(_code(line))]
-    if len(heads) != 1 or _HEADER.match(_code(lines[heads[0]])).group(3) != CHAOS_FACTORY:
-        raise PlantMismatch(f"Object header: expected one 'Object {CHAOS_FACTORY}', found "
+    if len(heads) != 1 or _HEADER.match(_code(lines[heads[0]])).group(3) != plant.factory:
+        raise PlantMismatch(f"Object header: expected one 'Object {plant.factory}', found "
                             f"{[_code(lines[i]).strip() for i in heads]}")
     if any(re.match(r"^\s*MaxSimultaneousOfType\s*=", _code(line)) for line in lines):
-        raise PlantMismatch(f"{CHAOS_FACTORY} already has a MaxSimultaneousOfType line")
+        raise PlantMismatch(f"{plant.factory} already has a MaxSimultaneousOfType line")
     i = heads[0]
     m = _HEADER.match(lines[i])
-    lines[i] = m.group(1) + m.group(2) + PLANT + lines[i][m.end(3):]
-    for field, old, new in (("DisplayName", "OBJECT:WarFactory", NAME_LABEL),
-                            ("BuildCost", "2000", str(COST)),
+    lines[i] = m.group(1) + m.group(2) + plant.object + lines[i][m.end(3):]
+    name, stash, picture, cost = FACTORY_LOOK[plant.side]
+    for field, old, new in (("DisplayName", name, NAME_LABEL),
+                            ("BuildCost", cost, str(COST)),
                             ("BuildTime", "15.0", f"{BUILD_TIME:.1f}"),
-                            ("Object", "Tank_ChinaSupplyCenter", REQUIRES),
-                            ("CommandSet", "Tank_ChinaWarFactoryCommandSet", PLANT_SET),
-                            ("CommandSet", "Tank_ChinaWarFactoryCommandSetUpgrade", PLANT_SET_UPGRADE),
-                            ("SelectPortrait", "SNWarFact_L", PIC_PLANT_PORTRAIT),
-                            ("ButtonImage", "SNWarFact", PIC_PLANT)):
+                            ("Object", plant.prefix + stash, plant.requires),
+                            ("SelectPortrait", picture + "_L", plant.picture + "_L"),
+                            ("ButtonImage", picture, plant.picture)):
         _swap(lines, field, old, new)
+    sets = factory_sets(text)
+    if not sets:
+        raise PlantMismatch(f"{plant.factory} names no CommandSet")
+    for field in ("CommandSet", "CommandSetAlt"):
+        for old in sets:
+            n = sum(1 for line in lines if re.match(r"^\s*" + field + r"\s*=\s*" + re.escape(old) + r"\s*$",
+                                                    _code(line)))
+            if n:
+                _swap(lines, field, old, twin_set(plant, old), count=n)
     at = next(j for j, line in enumerate(lines) if re.match(r"^\s*BuildTime\s*=", _code(line)))
     eol = lines[at][len(lines[at].rstrip("\r\n")):] or "\r\n"
     lines.insert(at + 1, f"  MaxSimultaneousOfType = {MAX_PLANTS}" + eol)
@@ -249,39 +376,56 @@ def _file(blocks):
     return EOL.join(out)
 
 
+def kept_slots(chaos, plant, factory_set):
+    """{slot: button} of a factory list that the plant's twin keeps: Sell (slot 14) always, and on the China plants
+    the Mines upgrade (slot 13), as Kwai's does. PlantMismatch when the list doesn't have them there."""
+    theirs = _slots(chaos, factory_set)
+    if theirs.get(14) not in SELL_BUTTONS:
+        raise PlantMismatch(f"{factory_set} slot 14 is {theirs.get(14)}, expected one of {SELL_BUTTONS}")
+    kept = {14: theirs[14]}
+    if plant.side == "China":
+        if "Mines" not in (theirs.get(13) or ""):
+            raise PlantMismatch(f"{factory_set} slot 13 is {theirs.get(13)}, expected a Mines upgrade")
+        kept[13] = theirs[13]
+    return kept
+
+
 def plant_sets(chaos):
-    """Our comment and the plant's two button lists (units + the War Factory's Mines and Sell)."""
+    """Our comment and every plant's twin lists: its units (slot = place in `plant.units`, 1-12) + kept_slots."""
     blocks = []
-    every = UNITS + CRAZY_UNITS
-    units = {u.slot: u.button for u in every}
-    if len(units) != len(every) or not all(1 <= s <= 12 for s in units):
-        raise PlantMismatch(f"unit slots must be distinct and 1-12: {[u.slot for u in every]}")
-    for chaos_set, ours, kept in FACTORY_SETS:
-        theirs = _slots(chaos, chaos_set)
-        if {s: theirs.get(s) for s in kept} != kept:
-            raise PlantMismatch(f"{chaos_set} slots {sorted(kept)}: expected {kept}, found "
-                                f"{ {s: theirs.get(s) for s in kept} }")
-        blocks.append(("CommandSet", ours, sorted({**units, **kept}.items())))
+    for plant in PLANTS:
+        units = {i + 1: unit(k).button for i, k in enumerate(plant.units)}
+        if len(units) > 12:
+            raise PlantMismatch(f"{plant.key}: {len(units)} units, at most 12 fit before Mines and Sell")
+        for factory_set in factory_sets(_raw(chaos, plant.factory_ini)):
+            kept = kept_slots(chaos, plant, factory_set)
+            blocks.append(("CommandSet", twin_set(plant, factory_set), sorted({**units, **kept}.items())))
     return _file(blocks)
 
 
 def command_set_ini(chaos, crazy=None):
-    """Chaos's CommandSet.ini with the plant on slot 12 of Kwai's dozer list, then the plant's two lists and the Crazy
-    tanks' own lists (Crazy's blocks as written)."""
+    """Chaos's CommandSet.ini with each plant's button on its dozer list, then the plants' lists and the Crazy
+    units' own lists (Crazy's blocks as written)."""
+    text = _raw(chaos, COMMAND_SET_INI)
+    for plant in PLANTS:
+        text = dozer_slot(text, plant)
     extra = "".join(EOL + b.text for b in _crazy_sets(chaos, _crazy(crazy)))
-    return append_blocks(dozer_slot(_raw(chaos, COMMAND_SET_INI)), plant_sets(chaos) + extra)
+    return append_blocks(text, plant_sets(chaos) + extra)
+
+
+def _plant_button(chaos, plant):
+    """The plant's dozer button: Chaos's button for its factory with our object, text and picture."""
+    name = factory_button(chaos, plant)
+    fields = cn._fields(_block(chaos, "CommandButton", name)["lines"])
+    ours = {"Object": plant.object, "TextLabel": plant.label, "DescriptLabel": plant.tip, "ButtonImage": plant.picture}
+    if set(ours) - set(dict(fields)):
+        raise PlantMismatch(f"{name} lacks {sorted(set(ours) - set(dict(fields)))}")
+    return ("CommandButton", plant.button, [(k, ours.get(k, v)) for k, v in fields])
 
 
 def command_buttons(chaos):
-    """The dozer's plant button (Chaos's War Factory button with our object, text and picture) and one build button
-    per unit."""
-    fields = cn._fields(_block(chaos, "CommandButton", FACTORY_BUTTON)["lines"])
-    if dict(fields).get("Command") != "DOZER_CONSTRUCT":
-        raise PlantMismatch(f"{FACTORY_BUTTON}: Command is {dict(fields).get('Command')}, expected DOZER_CONSTRUCT")
-    ours = {"Object": PLANT, "TextLabel": BUTTON_LABEL, "DescriptLabel": TIP_LABEL, "ButtonImage": PIC_PLANT}
-    if set(ours) - set(dict(fields)):
-        raise PlantMismatch(f"{FACTORY_BUTTON} lacks {sorted(set(ours) - set(dict(fields)))}")
-    blocks = [("CommandButton", PLANT_BUTTON, [(k, ours.get(k, v)) for k, v in fields])]
+    """Kwai's plant button, one build button per unit, then the other plants' buttons."""
+    blocks = [_plant_button(chaos, KWAI)]
     for u in UNITS:
         blocks.append(("CommandButton", u.button, [
             ("Command", "UNIT_BUILD"), ("UnitSpecificSound", "MoneyWithdraw"), ("Object", u.object),
@@ -292,6 +436,7 @@ def command_buttons(chaos):
             ("Command", "UNIT_BUILD"), ("UnitSpecificSound", "MoneyWithdraw"), ("Object", u.object),
             ("TextLabel", u.text_label), ("ButtonImage", u.picture), ("ButtonBorderType", "BUILD"),
             ("DescriptLabel", u.tip_label)]))
+    blocks += [_plant_button(chaos, plant) for plant in PLANTS[1:]]
     return _file(blocks)
 
 
@@ -305,7 +450,8 @@ CRAZY_PORTRAITS = (("PRIVHWP_Gattlinglord_L", "SNEmpTank_L"),)
 
 
 def _pictures():
-    return [PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS + CRAZY_UNITS] + [p for p, _ in CRAZY_PORTRAITS]
+    return ([PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS + CRAZY_UNITS] + [p for p, _ in CRAZY_PORTRAITS]
+            + [n for p in PICTURE_STANDINS for n in (p, p + "_L")])
 
 
 def mapped_images(chaos, crazy=None):
@@ -318,7 +464,9 @@ def mapped_images(chaos, crazy=None):
                  [("MappedImage", u.picture, cn._fields(_block(chaos, "MappedImage", u.picture_from)["lines"]))
                   for u in UNITS + tuple(u for u in CRAZY_UNITS if u.picture_from)] +
                  [("MappedImage", p, cn._fields(_block(chaos, "MappedImage", src)["lines"])) for p, src in CRAZY_PORTRAITS] +
-                 [("MappedImage", b.name, _crazy_fields(b)) for b in _crazy_pictures(chaos, _crazy(crazy))])
+                 [("MappedImage", b.name, _crazy_fields(b)) for b in _crazy_pictures(chaos, _crazy(crazy))] +
+                 [("MappedImage", p + end, cn._fields(_block(chaos, "MappedImage", src + end)["lines"]))
+                  for p, src in PICTURE_STANDINS.items() for end in ("", "_L")])
 
 
 def plant_picture():
@@ -359,6 +507,7 @@ def labels(strings, crazy=None):
                     raise PlantMismatch(f"Crazy Mod's {label} has no single '{CRAZY_TIP_DROP}'")
                 text = text.replace(CRAZY_TIP_DROP, "")
             out[label] = text
+    out.update({BUTTON_LABEL_Y: BUTTON_TEXT_Y, TIP_POWER_LABEL: TIP_POWER_TEXT, TIP_NO_POWER_LABEL: TIP_NO_POWER_TEXT})
     return out
 
 
@@ -373,12 +522,18 @@ def append_labels(text, crazy=None):
 
 
 def _check_names(chaos, crazy):
-    ours = {"Object": [PLANT] + [u.object for u in CRAZY_UNITS], "CommandSet": [PLANT_SET, PLANT_SET_UPGRADE],
-            "CommandButton": [PLANT_BUTTON] + [u.button for u in UNITS + CRAZY_UNITS],
+    twins = [twin_set(p, s) for p in PLANTS for s in factory_sets(_raw(chaos, p.factory_ini))]
+    ours = {"Object": [p.object for p in PLANTS] + [u.object for u in CRAZY_UNITS], "CommandSet": twins,
+            "CommandButton": [p.button for p in PLANTS] + [u.button for u in UNITS + CRAZY_UNITS],
             "MappedImage": _pictures()}
     taken = [f"{kind} {n}" for kind, names in ours.items() for n in names if n.lower() in chaos.ini[kind]]
     taken += [label for label in labels(chaos.strings, crazy) if label.lower() in chaos.strings]
-    taken += [p for p in (PLANT_INI, IMAGES_INI, crazy_mod.OBJECT_INI) if p.lower() in chaos.ini_files]
+    taken += [p for p in [plant_ini(p) for p in PLANTS] + [IMAGES_INI, crazy_mod.OBJECT_INI]
+              if p.lower() in chaos.ini_files]
+    for p in PLANTS:
+        if p.replaces and p.dozer_set.endswith("_Down") and p.replaces not in _slots(chaos, p.dozer_set[:-5]).values():
+            raise PlantMismatch(f"{p.replaces} is not on {p.dozer_set[:-5]}: replacing it on {p.dozer_set} would "
+                                f"take it away")
     try:                                    # a sheet of that name in Chaos or the game: the picture reader finds it
         chaos.picture({"Texture": TEXTURE})
         taken.append(TEXTURE_PATH)
@@ -386,7 +541,7 @@ def _check_names(chaos, crazy):
         pass
     if taken:
         raise PlantMismatch(f"already in Chaos or Zero Hour: {taken}")
-    for obj in [REQUIRES] + [u.object for u in UNITS]:
+    for obj in [p.requires for p in PLANTS] + [u.object for u in UNITS]:
         _block(chaos, "Object", obj)
     missing = [u.text_label for u in UNITS if u.text_label.lower() not in chaos.strings]
     if missing:
@@ -406,7 +561,7 @@ def build_files(chaos, crazy=None):
     _check_names(chaos, crazy)
     texts = {COMMAND_SET_INI: command_set_ini(chaos, crazy),
              COMMAND_BUTTON_INI: command_button_ini(chaos),
-             PLANT_INI: COMMENT + EOL + plant_object(_raw(chaos, WAR_FACTORY_INI)),
+             **{plant_ini(p): COMMENT + EOL + plant_object(_raw(chaos, p.factory_ini), p) for p in PLANTS},
              IMAGES_INI: mapped_images(chaos, crazy)}
     blocks = crazy_mod.unhero(crazy_mod.unlimit(crazy_mod.for_kwai(crazy_mod.repicture(crazy_mod.toughen(
         crazy_mod.closure(crazy, chaos))))))
