@@ -47,6 +47,8 @@ little), pictures with an unnamed use.
   icon, as Chaos's unpaid upgrades already draw). Contra uses the same code.
 - Tests: fixture cases (same name + two kinds; prefix at a word boundary; "Tank" / "Tankette" not a prefix; names
   differ; an unnamed use) and real anchors (Chaos `SUKingSturm_L` = "Sturmtiger", no icon; left Chaos 85, Contra 62).
+  As built: Chaos 86 left (the build also reads the Heavy Weapons Plant overlay), Contra 63 (a skipped button's
+  picture, `SURecycling`, also counts as an unnamed use).
 - Build all 6 looks and compare with the installed builds: buttons, tooltips and every already-redrawn picture the
   same (positions in the redraw sheets may move); only the new cells added.
 - In-game check: select a Sturmtiger (Salvage General's drop or Emplacement).

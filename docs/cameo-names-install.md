@@ -372,7 +372,29 @@ icon** in Tactical. Design: `docs/superpowers/specs/2026-12-17-cameo-names-affec
   Tactical (only that file), and `CCNTipMono.otf` reinstalled for the user (old copy unloaded first; the installed
   file draws fa-bullseye at `ª`). Backups: `dist\backup\*.2026-12-17-before-affects.*`. Suite on the merged main:
   1422 tests, 1 failure, `test_udr_diff`'s pair count (68): another chat's 12 new "GLA0N Chaos Salvage" copies,
-  which its `play-as-salvage` branch adds to the udr filter. Checks 47-48 pending.
+  which its `play-as-salvage` branch adds to the udr filter. Checks 47-48 passed 2026-12-19 ("on in game it works").
+
+## Shared pictures that agree (2026-12-19)
+
+User: "please check sturmtiger unit bro, the picture when select unit is not touched by you"; pick "Name agreed
+pictures". Design: `docs/superpowers/specs/2026-12-19-cameo-names-shared-pictures-design.md`; preview
+`previews/cameo-names-shared-pictures.png` (cut from the built archives).
+
+- Why it was plain: the Sturmtiger tank and the Salvage General's Sturmtiger Emplacement share one portrait and one
+  unit picture (`SUKingSturm_L`, `SUKingSturm`), and a shared picture was named only when every user agreed on the
+  name **and** the icon.
+- Now a shared picture is named when every user has a name and they agree: the same name, or one name that starts
+  every other at a word boundary (`_agreed_name`: "Sturmtiger" for both). The kind icon only when every user agrees
+  on it, else none. The badges keep their rule (only when every user agrees: the Spy Drone shows its eye and ghost).
+  Still plain: names that differ (Humm-Vee / Advanced Humm-Vee, check 20), only the first words alike (SCUD
+  Launcher / SCUD Position), a use without a name.
+- As built 2026-12-19 (worktree `cameo-shared-names`, from local main 850d770 with the Crazy super tanks): **15 more
+  pictures named** (935 redraws, 86 left; 15 new cells): the 2 Sturmtiger pictures, Spy Drone, Police Van, Convoy
+  Truck, Demo Trap, Roach, Pak-43, Cobra. Compared picture by picture with the installed builds (2026-12-18): every
+  one of the 2,075 old pictures has the same pixels, `Generals.str`, `CommandButton.ini` and `CCN_CameoNames.ini`
+  byte for byte the same; only the 15 pictures added to `zz_CCN_Redraw.ini`. Modern 71,608,497 bytes (sha256
+  `673B22F7...`), Classic 71,608,497 (`9F27FBEB...`), Tactical 71,617,049 (`AA821436...`). The fonts differ only in
+  their build time (`head` table): no reinstall.
 
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
@@ -476,6 +498,7 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 46 | Select your own Gattling Cannon: its big picture bottom right has the same yellow badge. With power short (sell a power plant), the yellow ones are the ones that stop | Tell Claude |
 | 47 | Affects line: as any USA general, hover the Strategy Center's Supply Lines upgrade: the tooltip ends `Research 30s` then `Affects: Oil Derrick, Supply Center`; nothing wraps | Note the button and the last lines |
 | 48 | Tactical on, after installing the new `CCNTipMono.otf`: China's Chain Guns tooltip (War Factory or Industrial Plant) ends with a bullseye then `Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings` | An `ª` letter: the new font is not installed (close the game, install it again) |
+| 49 | Shared pictures: as any GLA general, drop a Sturmtiger (General's Power) and select it, or as the Salvage General select a Sturmtiger Emplacement: its big picture bottom right says `Sturmtiger`, no icon top right | Note which one and what shows |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
