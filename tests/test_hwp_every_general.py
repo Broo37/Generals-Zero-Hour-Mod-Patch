@@ -448,3 +448,153 @@ class CrazyUnitsTests(unittest.TestCase):
                                   (["Tank_ChinaPropagandaCenter"], ["Tank_ChinaPropagandaCenter", "ChinaPropagandaCenter"])])
             else:
                 self.assertEqual(new[key], text, key)
+
+
+# ---------------------------------------------------------------- the units on the panels (plan Task 5)
+CRAZY_LISTS = ["ChinaTankLeadBeamCommandSet", "Tank_ChinaTankUberGattDefaultCommandSet",
+               "AmericaVehicleFanTruckCommandSet", "Infa_ChinaVehicleMRLSCommandSet",
+               "Infa_ChinaPropagandaTruckCommandSet", "ChinaVehicleGattNukeCannonCommandSet", "MajorNukerCommandSet",
+               "Cook_GLAVehicleCFOCommandSet", "Cook_GLAVehicleQuadCannon", "Cook_GLAVehicleBattleBusCommandSet",
+               "Cook_GLAInfantryJordanCommandSet"]
+CRAZY_BUTTONS = ["Infa_Command_ChinaMRLSGroundAttack", "Infa_Command_ActivateSpeakers",
+                 "Command_MajorNukerFireNuclearStrikeBeacon"]
+TIP_LIMIT_DROPPED = ("Battletank", "GattlingNukeCannon", "LeadBeam", "Gattlinglord")
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI and HAVE_CRAZY, "Chaos v49 or Crazy Mod sources not found")
+class PanelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from tools import crazy_mod
+        cls.chaos, cls.files = _built()
+        cls.crazy = hwp._crazy()
+        cls.labels = hwp.labels(cls.chaos.strings)
+        cls.ini = [p for p in sorted(cls.files) if p.lower().endswith(".ini")]
+        cls.ours = cn.parse_ini(_text(cls.files, p) for p in cls.ini)
+        texts = {k: bigfile.read_file(a, n).decode("latin-1") for k, (a, n) in cls.chaos.ini_files.items()}
+        texts.update({p.lower(): _text(cls.files, p) for p in cls.ini})
+        cls.merged = cn.parse_ini(texts[k] for k in sorted(texts))
+        cls.object_text = _text(cls.files, crazy_mod.OBJECT_INI)
+
+    def test_each_plant_panel(self):
+        for p in hwp.PLANTS:
+            want = {i + 1: hwp.unit(k).button for i, k in enumerate(p.units)}
+            for s in hwp.factory_sets(_chaos_text(self.chaos, p.factory_ini)):
+                slots = _slots(self.ours["CommandSet"][hwp.twin_set(p, s).lower()])
+                self.assertEqual({k: v for k, v in slots.items() if k <= 12}, want, (p.key, s))
+        self.assertEqual([hwp.unit(k).button for k in hwp.KWAI.units], ["PRIV_Command_ConstructV4Launcher",
+                         "PRIV_Command_ConstructLeadBeam", "PRIV_Command_ConstructGattlinglord"])
+
+    def test_unit_buttons(self):
+        for u in hwp.CRAZY_UNITS:
+            self.assertEqual(cn._fields(self.ours["CommandButton"][u.button.lower()]["lines"]),
+                             [("Command", "UNIT_BUILD"), ("UnitSpecificSound", "MoneyWithdraw"), ("Object", u.object),
+                              ("TextLabel", u.text_label), ("ButtonImage", u.picture), ("ButtonBorderType", "BUILD"),
+                              ("DescriptLabel", u.tip_label)], u.key)
+
+    def test_unit_lists_copied(self):
+        text = _text(self.files, hwp.COMMAND_SET_INI)
+        for name in CRAZY_LISTS:
+            self.assertEqual(len(re.findall(r"(?im)^\s*CommandSet\s+" + re.escape(name) + r"\s*$", text)), 1, name)
+        crawler = _slots(self.ours["CommandSet"]["cook_glavehiclebattlebuscommandset"])
+        theirs = {int(k): v for k, v in hwp._crazy_fields(self.crazy.blocks[("commandset",
+                                                                            "cook_glavehiclebattlebuscommandset")])}
+        self.assertEqual(theirs[9], "Cook_Command_UpgradeGLADoughballWheels")
+        self.assertEqual(crawler, {k: v for k, v in theirs.items() if k != 9})
+        buttons = cn.parse_ini([_text(self.files, hwp.COMMAND_BUTTON_INI)])["CommandButton"]
+        for b in CRAZY_BUTTONS:
+            self.assertIn(b.lower(), buttons, b)
+
+    def test_special_power_buttons_resolve(self):
+        # the buttons we add (Chaos's own are Chaos's: one of them lists 3 GPS Scrambler powers on one line)
+        powers = set(self.chaos.ini["SpecialPower"]) | set(cn.parse_ini([self.object_text])["SpecialPower"])
+        text = _text(self.files, hwp.COMMAND_BUTTON_INI)
+        buttons = cn.parse_ini([text[text.index(hwp.COMMENT):]])["CommandButton"]
+        self.assertTrue({b.lower() for b in CRAZY_BUTTONS} <= set(buttons))
+        fired = 0
+        for name, block in buttons.items():
+            power = dict(cn._fields(block["lines"])).get("SpecialPower")
+            if power:
+                fired += 1
+                self.assertIn(power.lower(), powers, name)
+        self.assertEqual(fired, 2)                    # the M.R.L.S.'s Ground Attack, the Major Nuker's beacon
+
+    def test_unit_labels(self):
+        want = set(hwp.OUR_TEXTS)
+        for u in hwp.CRAZY_UNITS:
+            name = re.search(r"(?m)^\s*DisplayName\s*=\s*(\S+)", self.crazy.blocks[("object", u.object.lower())].text)
+            want |= {label for label, src in ((name.group(1), "="), (u.text_label, u.text_from),
+                                              (u.tip_label, u.tip_from))
+                     if label.lower() not in self.chaos.strings and (src or label in hwp.OUR_TEXTS)}
+        for b in CRAZY_BUTTONS:
+            d = dict(hwp._crazy_fields(self.crazy.blocks[("commandbutton", b.lower())]))
+            want |= {d["TextLabel"], d["DescriptLabel"]}
+        plant_own = {hwp.NAME_LABEL, hwp.BUTTON_LABEL, hwp.TIP_LABEL, hwp.BUTTON_LABEL_Y, hwp.TIP_POWER_LABEL,
+                     hwp.TIP_NO_POWER_LABEL, "CONTROLBAR:PRIVTooltipV4Launcher"}
+        self.assertEqual(set(self.labels) - plant_own, want)
+        for k, v in hwp.OUR_TEXTS.items():
+            self.assertEqual(self.labels[k], v)
+        self.assertEqual([k for k in self.labels if k.lower() in self.chaos.strings], [])
+        for u in hwp.CRAZY_UNITS:
+            self.assertNotIn("Build Limit", self.labels[u.tip_label], u.key)
+            src = self.crazy.strings.get((u.tip_from or "").lower(), "")
+            self.assertEqual(hwp.CRAZY_TIP_DROP in src, u.key in TIP_LIMIT_DROPPED, u.key)
+        for b in CRAZY_BUTTONS:                       # Crazy's own words
+            d = dict(hwp._crazy_fields(self.crazy.blocks[("commandbutton", b.lower())]))
+            self.assertEqual(self.labels[d["TextLabel"]], self.crazy.strings[d["TextLabel"].lower()])
+
+    def test_unit_pictures(self):
+        mine = self.ours["MappedImage"]
+        chaos_images = self.chaos.ini["MappedImage"]
+        objects = self.merged["Object"]
+        users = {}
+        for o in objects.values():
+            d = dict(cn._fields(o["lines"]))
+            for f in ("ButtonImage", "SelectPortrait"):
+                if d.get(f):
+                    users.setdefault(d[f].lower(), set()).add(o["name"].lower())
+        shipped = {k.rsplit("\\", 1)[-1].lower() for k in self.files}
+        for u in hwp.CRAZY_UNITS:
+            portrait = u.picture + "_L" if u.picture_from else u.picture
+            self.assertEqual((cn._first(objects, u.object, "ButtonImage"), cn._first(objects, u.object, "SelectPortrait")),
+                             (u.picture, portrait), u.key)
+            body = _object_block(self.object_text, u.object)
+            spawned = {n.lower() for n in re.findall(r"(?mi)^\s*SpawnTemplateName\s*=\s*(\S+)", body)}
+            for pic in {u.picture, portrait}:
+                self.assertIn(pic.lower(), mine, (u.key, pic))
+                # one object per picture (Cameo Names' redraw rule); only a squad's own members (Crazy's Combat
+                # Cycles) share the squad's picture, as Crazy drew it: that portrait then stays unnamed
+                self.assertIn(u.object.lower(), users.get(pic.lower(), set()), (u.key, pic))
+                self.assertEqual(users[pic.lower()] - {u.object.lower()} - spawned, set(), (u.key, pic))
+            if u.picture_from:
+                for end in ("", "_L"):
+                    self.assertEqual(cn._fields(mine[(u.picture + end).lower()]["lines"]),
+                                     cn._fields(chaos_images[(u.picture_from + end).lower()]["lines"]), (u.key, end))
+            else:
+                tex = dict(cn._fields(mine[u.picture.lower()]["lines"]))["Texture"].lower()
+                stem = tex.rsplit(".", 1)[0]
+                self.assertTrue({tex, stem + ".tga", stem + ".dds"} & shipped, (u.key, tex))
+        for b in CRAZY_BUTTONS:
+            pic = dict(cn._fields(self.ours["CommandButton"][b.lower()]["lines"]))["ButtonImage"]
+            self.assertTrue(pic.lower() in mine or pic.lower() in chaos_images, (b, pic))
+        for sheet in ("sngattnuke.tga", "snmlrs.tga", "cfo.tga", "snmlrsgroundattack.tga", "majornuker.tga"):
+            self.assertIn(sheet, shipped, sheet)
+
+    def test_hotkeys_every_plant_panel(self):
+        # Review Focus 5: two buttons on one panel with one hotkey: the second never fires
+        strings = {**self.chaos.strings, **{k.lower(): v for k, v in self.labels.items()}}
+        M = self.merged
+        plain = {cn._first(M["CommandMap"], m, "Key").lower()[4:] for m in M["CommandMap"]
+                 if (cn._first(M["CommandMap"], m, "Modifiers") or "NONE").upper() == "NONE"
+                 and (cn._first(M["CommandMap"], m, "Key") or "").upper().startswith("KEY_")}
+        for p in hwp.PLANTS:
+            for s in hwp.factory_sets(_chaos_text(self.chaos, p.factory_ini)):
+                keys = [_hotkey(strings.get((cn._first(M["CommandButton"], b, "TextLabel") or "").lower()))
+                        for slot, b in cn._fields(M["CommandSet"][hwp.twin_set(p, s).lower()]["lines"])
+                        if int(slot) <= 14]
+                keys = [k for k in keys if k]
+                self.assertEqual(len(keys), len(set(keys)), (p.key, s, keys))
+        for label in list(hwp.OUR_TEXTS) + [hwp.BUTTON_LABEL, hwp.BUTTON_LABEL_Y]:
+            key = _hotkey(self.labels[label])
+            if key:
+                self.assertNotIn(key, plain, label)

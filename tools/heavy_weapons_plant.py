@@ -373,15 +373,35 @@ def crazy_blocks(chaos, crazy):
 
 
 def _crazy_pictures(chaos, crazy):
-    """Crazy's MappedImage blocks of the tanks' pictures that Chaos lacks."""
+    """Crazy's MappedImage blocks of the pictures Chaos lacks that we use: the units' own Crazy pictures and the
+    copied Crazy buttons' pictures (their sheets ship through crazy_mod.assets)."""
+    names = [u.picture for u in CRAZY_UNITS if not u.picture_from]
+    names += [v for b in crazy_unit_sets(chaos, crazy)[1] for k, v in _crazy_fields(b) if k == "ButtonImage"]
     out = []
-    for u in CRAZY_UNITS:
-        if u.picture_from:
+    for name in names:
+        if name.lower() in chaos.ini["MappedImage"] or any(b.name.lower() == name.lower() for b in out):
             continue
-        b = crazy.blocks.get(("mappedimage", u.picture.lower()))
+        b = crazy.blocks.get(("mappedimage", name.lower()))
         if b is None:
-            raise PlantMismatch(f"picture {u.picture} is in neither Chaos nor Crazy Mod")
+            raise PlantMismatch(f"picture {name} is in neither Chaos nor Crazy Mod")
         out.append(b)
+    return out
+
+
+def _crazy_unit_buttons(crazy):
+    """Crazy's buttons on the button lists the units' objects name, read from Crazy alone (labels() has no Chaos
+    reader): Chaos's own buttons have their labels in Chaos's text, so only the copied ones bring new labels
+    (_check_names checks every copied button's labels are there)."""
+    drop, out = {b.lower() for b in DROP_BUTTONS}, []
+    for u in CRAZY_UNITS:
+        text = _crazy_object(crazy, u.object).text
+        for name in re.findall(r"^\s*CommandSet(?:Alt)?\s*=\s*(\S+)", "\n".join(_code(l) for l in text.splitlines()),
+                               re.M):
+            block = crazy.blocks.get(("commandset", name.lower()))
+            for _slot, button in (_crazy_fields(block) if block else []):
+                b = crazy.blocks.get(("commandbutton", button.lower()))
+                if b is not None and button.lower() not in drop and b not in out:
+                    out.append(b)
     return out
 
 
@@ -595,12 +615,13 @@ def command_button_ini(chaos, crazy=None):
     return append_blocks(_raw(chaos, COMMAND_BUTTON_INI), command_buttons(chaos, crazy))
 
 
-# (our picture, the Chaos/Zero Hour picture it copies): the Gattlinglord's portrait (crazy_blocks sets it)
-CRAZY_PORTRAITS = (("PRIVHWP_Gattlinglord_L", "SNEmpTank_L"),)
+def _portrait_copies():
+    """(our portrait, the Chaos/Zero Hour portrait it copies) of every unit on a copied picture (crazy_blocks sets it)."""
+    return [(_portrait(u), u.picture_from + "_L") for u in CRAZY_UNITS if u.picture_from]
 
 
 def _pictures():
-    return ([PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS + CRAZY_UNITS] + [p for p, _ in CRAZY_PORTRAITS]
+    return ([PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS + CRAZY_UNITS] + [p for p, _ in _portrait_copies()]
             + [n for p in PICTURE_STANDINS for n in (p, p + "_L")])
 
 
@@ -613,7 +634,7 @@ def mapped_images(chaos, crazy=None):
     return _file([("MappedImage", p, ours) for p in (PIC_PLANT, PIC_PLANT_PORTRAIT)] +
                  [("MappedImage", u.picture, cn._fields(_block(chaos, "MappedImage", u.picture_from)["lines"]))
                   for u in UNITS + tuple(u for u in CRAZY_UNITS if u.picture_from)] +
-                 [("MappedImage", p, cn._fields(_block(chaos, "MappedImage", src)["lines"])) for p, src in CRAZY_PORTRAITS] +
+                 [("MappedImage", p, cn._fields(_block(chaos, "MappedImage", src)["lines"])) for p, src in _portrait_copies()] +
                  [("MappedImage", b.name, _crazy_fields(b)) for b in _crazy_pictures(chaos, _crazy(crazy))] +
                  [("MappedImage", p + end, cn._fields(_block(chaos, "MappedImage", src + end)["lines"]))
                   for p, src in PICTURE_STANDINS.items() for end in ("", "_L")])
@@ -661,6 +682,12 @@ def labels(strings, crazy=None):
                                         f"time(s), expected {1 if u.tip_limit else 0}")
                 text = text.replace(CRAZY_TIP_DROP, "")
             out[label] = text
+    for b in _crazy_unit_buttons(crazy):                # the copied Crazy buttons' texts, Crazy's words
+        for k, label in _crazy_fields(b):
+            if k in ("TextLabel", "DescriptLabel") and label.lower() not in strings and label not in out:
+                if label.lower() not in crazy.strings:
+                    raise PlantMismatch(f"Crazy Mod's Generals.str has no {label} (button {b.name})")
+                out[label] = crazy.strings[label.lower()]
     out.update(OUR_TEXTS)
     out.update({BUTTON_LABEL_Y: BUTTON_TEXT_Y, TIP_POWER_LABEL: TIP_POWER_TEXT, TIP_NO_POWER_LABEL: TIP_NO_POWER_TEXT})
     return out
@@ -701,6 +728,11 @@ def _check_names(chaos, crazy):
     missing = [u.text_label for u in UNITS if u.text_label.lower() not in chaos.strings]
     if missing:
         raise PlantMismatch(f"Generals.str has no {missing}")
+    ours = {k.lower() for k in labels(chaos.strings, crazy)}
+    blank = [f"{b.name} {v}" for b in crazy_unit_sets(chaos, crazy)[1] for k, v in _crazy_fields(b)
+             if k in ("TextLabel", "DescriptLabel") and v.lower() not in ours and v.lower() not in chaos.strings]
+    if blank:
+        raise PlantMismatch(f"copied Crazy buttons without their text: {blank}")
 
 
 def _raw(chaos, path):
