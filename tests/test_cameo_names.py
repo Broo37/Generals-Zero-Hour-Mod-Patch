@@ -2843,6 +2843,36 @@ Object Emplace
   CommandSet = TankSet
   SelectPortrait = PicEmplace_L
 End
+Object DroneAir
+  KindOf = SELECTABLE AIRCRAFT
+  DisplayName = OBJECT:Drone
+  SelectPortrait = PicDrone_L
+End
+Object DroneCar
+  KindOf = SELECTABLE VEHICLE
+  DisplayName = OBJECT:Drone
+  SelectPortrait = PicDrone_L
+End
+Object Tankette
+  KindOf = SELECTABLE VEHICLE
+  DisplayName = OBJECT:Tankette
+  SelectPortrait = PicTankette_L
+End
+Object TankAlso
+  KindOf = SELECTABLE VEHICLE
+  DisplayName = OBJECT:Tank
+  SelectPortrait = PicTankette_L
+End
+Object ScudCar
+  KindOf = SELECTABLE VEHICLE
+  DisplayName = OBJECT:ScudCar
+  SelectPortrait = PicScud_L
+End
+Object ScudPit
+  KindOf = SELECTABLE STRUCTURE
+  DisplayName = OBJECT:ScudPit
+  SelectPortrait = PicScud_L
+End
 Object Shy
   KindOf = SELECTABLE NO_SELECT VEHICLE
   DisplayName = OBJECT:Shy
@@ -2918,13 +2948,14 @@ End
 """ + "".join(f"MappedImage {p}\n  Texture = T.tga\nEnd\n" for p in (
     "PicTank_L", "PicTank", "PicHummer_L", "PicTwin_L", "PicLonely_L", "PicCar_L", "PicShared", "PicAnim",
     "PicBtnTank", "PicBtnQueue", "PicArmor", "PicFree", "PicQueue", "PicStub", "PicMix", "PicEmplace_L", "PicSat_L",
-    "PicBunker_L"))
+    "PicBunker_L", "PicDrone_L", "PicTankette_L", "PicScud_L"))
 
 FAKE_REDRAW_STRINGS = {"object:tank": "Tank", "object:humvee": "Humm-Vee", "object:advhumvee": "Advanced Humm-Vee",
                        "object:twin": "Twin", "object:lonely": "Lonely", "object:car": "Car", "object:odd": "Odd",
                        "object:anim": "Anim", "object:ghost": "Ghost", "object:realcar": "Real Car",
                        "object:sturm": "Sturmtiger", "object:emplace": "Sturmtiger Emplacement",
-                       "object:shy": "Shy Prop",
+                       "object:shy": "Shy Prop", "object:drone": "Drone", "object:tankette": "Tankette",
+                       "object:scudcar": "Scud Launcher", "object:scudpit": "Scud Position",
                        "object:spysat": "Spy Satellite -- Capture to reveal the entire map.",
                        "object:bunker": "Flak Bunker - Capture to shoot down aircraft",
                        "upgrade:armor": "&Composite Armor ",
@@ -3026,9 +3057,22 @@ class RedrawCollectTests(unittest.TestCase):
 
     def test_selectable_object_without_command_set_counts(self):
         # final review: the game shows the portrait of anything selectable. Chaos's Sturmtiger, dropped by a General's
-        # Power, gets its command bar from a rider, not a CommandSet line; its portrait must not say "Emplacement"
-        self.assertIn("PicEmplace_L", self.left)
-        self.assertNotIn("PicEmplace_L", self.by_pic)
+        # Power, gets its command bar from a rider, not a CommandSet line; its portrait must not say "Emplacement".
+        # 2026-12-19 shared pictures design (user: "please check sturmtiger unit bro"): it says the name both users
+        # start with, "Sturmtiger", without an icon (vehicle and building disagree)
+        self.assertEqual(self.by_pic["PicEmplace_L"][1:3], ("Sturmtiger", ""))
+        self.assertNotIn("PicEmplace_L", self.left)
+
+    def test_same_name_different_icons_named_without_icon(self):     # 2026-12-19 shared pictures design
+        self.assertEqual(self.by_pic["PicDrone_L"][1:3], ("Drone", ""))
+
+    def test_prefix_needs_a_whole_word(self):        # "Tank" does not start "Tankette": names differ, left
+        self.assertIn("PicTankette_L", self.left)
+        self.assertNotIn("PicTankette_L", self.by_pic)
+
+    def test_leading_words_only_left(self):          # "Scud" alone would say too little (Chaos's SCUD Launcher/Position)
+        self.assertIn("PicScud_L", self.left)
+        self.assertNotIn("PicScud_L", self.by_pic)
 
     def test_no_select_object_does_not_count(self):
         self.assertEqual(self.by_pic["PicTwin_L"][1:3], ("Twin", "Infantry"))
@@ -3658,11 +3702,23 @@ class CameoBuildTests(unittest.TestCase):
         # 2026-12-18 Crazy super tanks (always in with the plant): + 3 redraws (Lead Beam's picture, used as its button
         # and portrait; the Gattlinglord's unit picture and portrait), 1 new cell (the Gattlinglord's portrait; the
         # other two share their build buttons' cells)
+        # 2026-12-19 shared pictures (user: "please check sturmtiger unit bro"): + 15 redraws, 15 new cells (no icon,
+        # so no button cell matches): the 2 Sturmtiger pictures and 13 whose users share a name but not an icon
         cells = {cn.cell_key(e) for e in self.all_entries}
         new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (920, 101, {"portrait": 449, "unit": 436, "upgrade": 102}, 563))
+                         (935, 86, {"portrait": 457, "unit": 444, "upgrade": 102}, 578))
+
+    def test_shared_pictures_named(self):            # 2026-12-19 shared pictures design
+        by_pic = {r.picture.lower(): r for r in self.redraws}
+        for pic in ("sukingsturm_l", "sukingsturm"):          # Sturmtiger tank + Sturmtiger Emplacement
+            self.assertEqual(by_pic[pic][1:3], ("Sturmtiger", ""))
+        self.assertEqual(by_pic["sascout_l"][1:3], ("Spy Drone", ""))      # aircraft + vehicle
+        self.assertEqual(by_pic["sufieldatgun_l"][1:3], ("Pak-43", ""))    # soldier + building
+        left = {p.lower() for p in self.left}
+        for pic in ("suscudlauncher_l", "sahummer_l"):         # only leading words agree; names differ
+            self.assertIn(pic, left)
 
     def test_badge_pixels(self):
         ranger = self._cut("Command_ConstructAmericaInfantryRanger")

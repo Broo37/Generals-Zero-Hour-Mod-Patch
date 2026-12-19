@@ -226,6 +226,14 @@ class ContraInstalledTests(unittest.TestCase):
     def setUpClass(cls):
         cls.contra = contra.Contra(CONTRA_DIR, HD_CAMEOS_GIB, GAME_DIR)
 
+    def test_shared_pictures_named(self):    # 2026-12-19 shared pictures design: same name, icons differ -> name only
+        _entries, skipped = cn.collect(self.contra)
+        redraws, left = cn.collect_redraws(self.contra, skipped)
+        by_pic = {r.picture.lower(): r for r in redraws}
+        self.assertEqual(by_pic["saaidecore_l"][1:3], ("AIDE Defense Core", ""))     # building + vehicle
+        self.assertEqual(by_pic["salittlebird_l"][1:3], ("Little Bird", ""))
+        self.assertEqual((len(redraws), len(left)), (1026, 63))     # was (961, 128): 65 named, all same-name pictures
+
     def test_challenge_map_ini_not_read(self):           # Maps\GC_NukeGeneral\map.ini makes it a one-line stub
         self.assertGreater(len(cn._fields(self.contra.ini["CommandSet"]["nuke_chinadozercommandset"]["lines"])), 1)
         self.assertTrue(cn._first(self.contra.ini["Object"], "Boss_ChinaNuclearMissileLauncher", "EnergyProduction")

@@ -133,6 +133,20 @@ Chaos Cameo Names' 2026-12-17 round, on Contra too (same code, Contra's own obje
 - Installed 2026-12-17 with Chaos's (one UAC, hashes checked) and `CCNTipCode.ttf` reinstalled for the user;
   backups `dist\backup\*.2026-12-17-before-affects.*`. Check 19 pending.
 
+## Shared pictures that agree (2026-12-19)
+
+Chaos Cameo Names' 2026-12-19 round, on Contra too (same code). Details in
+[cameo-names-install.md](cameo-names-install.md#shared-pictures-that-agree-2026-12-19).
+
+- A picture several units share is now named when they all agree on the name, without the kind icon when they
+  disagree on it. In Contra that is **65 more pictures** (1,026 redraws, 63 left): mostly the Super Weapon General's
+  Defense Cores (AIDE, Lightning AIDE, Fire Base, Ion, Patriot), which show as a building and as a vehicle, plus
+  Little Bird, Mobile Stash, Aladdin, Propaganda Officer, Battleship...
+- As built 2026-12-19: every one of the 1,944 old pictures has the same pixels; `Generals.str`, `CommandButton.ini`
+  and `CCN_CameoNames.ini` the same; only the 65 pictures added. Modern 67,784,009 bytes (`E5B15044...`), Classic
+  67,784,009 (`66EDB865...`), Tactical 67,803,848 (`DE5658F9...`); `CCNTipCode.ttf` only its build time differs (no
+  reinstall).
+
 ## Rebuild (for example after a Contra update)
 
 ```powershell
@@ -208,6 +222,7 @@ python -I build_contra_cameo_names.py                    # Modern; add --style c
 | 17 | Tactical on, after installing the new `CCNTipCode.ttf`: people / fort / lock icons before `Seats` / `Garrison` / `Max`; no `¢ ¥ §` letters | Letters: the new font is not installed (close the game, install it again) |
 | 18 | Low-power badge: a China general's Propaganda Center and Gatling Cannon build buttons have a **yellow** house top right; the Super Weapon General's Fire Base keeps the dark one | Note the button and its colour |
 | 19 | Affects line: the Tank General's Nationalism tooltip ends with `Affects: 3 vehicles, 2 soldiers` (a bullseye before it in Tactical, after installing the new `CCNTipCode.ttf`); nothing wraps | Note the button and the last lines |
+| 20 | Shared pictures: as the Super Weapon General, select an AIDE Defense Core (building or vehicle): its big picture says `AIDE Defense Core`, no icon top right | Note which one and what shows |
 
 ## Results
 
