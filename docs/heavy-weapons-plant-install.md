@@ -101,6 +101,13 @@ Crazy, all in `tools/crazy_mod.py` / `tools/heavy_weapons_plant.py`:
 - Copied button lists: the units' own lists come along (M.R.L.S. Ground Attack, the Propaganda Truck's speakers, the
   Major Nuker's strike beacon, with Crazy's two special powers); the Fan Truck's list drops Crazy's Scout / Hellfire
   Drone buttons, which in Chaos both buy the Battle Drone (it keeps Battle Drone, like Chaos's Paladin).
+- The Battletank and Buzzsaw Paladin name Chaos's Paladin list, whose slot 2 is IR Smoke: a power Chaos gave its
+  Paladin, not these tanks (a dead button). They get our copy without it, `PRIV_HWP_AmericaTankPaladinCommandSet`
+  (Battle Drone, Attack Move, Guard, Stop; `LIST_TRIMS`).
+- The Major Nuker's strike beacons are named "Nuclear Strike Beacon": their text (`OBJECT:NuclearStrikeBeacon`) was in
+  no Generals.str, not even Crazy's, so they showed MISSING on hover.
+- The plain USA War Factory has a second page (`..._Down`, opened by a page button). The plant's list keeps no page
+  button, so that page folds into the plant's one list: both page-switch modules of the copy name the same list.
 - Upgrade names Chaos lacks are dropped from the copied modules (an unknown upgrade name crashes the match the first
   time the module is checked); sounds Crazy names but never defines are dropped too; the Fan Truck's death effect
   points at Chaos's.

@@ -134,7 +134,15 @@ OUR_TEXTS = {
     "CONTROLBAR:PRIVToolTipCFO": "Hovering gunship with an autocannon and a twin-shot railgun. \\n \\n Strong vs. "
                                  "vehicles, infantry \\n Weak vs. anti-air",
     "CONTROLBAR:PRIVConstructJordan": "&Jordan",
+    # the Major Nuker's strike beacons (Crazy's Nuke_NuclearStrikeBeacon / ...Fake) name a text no Generals.str has,
+    # not even Crazy's: it showed MISSING on hover there too
+    "OBJECT:NuclearStrikeBeacon": "Nuclear Strike Beacon",
 }
+# Chaos button lists a Crazy unit names that carry a Chaos-only button the unit can't use: {Chaos's list: (our copy,
+# the buttons it leaves out)}. Chaos's Paladin list has IR Smoke, a power Chaos gave its Paladin; Crazy's Battletank
+# and Buzzsaw Paladin don't have it (a dead button), so they get the list without it, Battle Drone kept
+LIST_TRIMS = {"AmericaTankPaladinCommandSet": ("PRIV_HWP_AmericaTankPaladinCommandSet",
+                                               ("Command_AmericaActivateIRSmoke",))}
 # Crazy's requirement building -> plain GLA's (the Cookie General's Airfield has no plain-GLA twin: the C.F.O. comes
 # with the Arms Dealer, like the other Cookie units)
 REQUIRE_SWAPS = {"GLAAirfield": "GLAArmsDealer"}
@@ -225,13 +233,19 @@ def unit(key):
 _TWIN = re.compile(r"(?:WarFactory|ArmsDealer)(.*)$")
 
 
+PAGE_TWO = "_Down"     # Chaos's second page of a list (the page button switches to it through a CommandSetUpgrade)
+
+
 def twin_set(plant, factory_set):
     """The plant's twin of one of its factory's button lists: PRIV_<key>_HeavyWeaponsPlant + the part after
     WarFactory / ArmsDealer (Kwai's: PRIV_Tank_HeavyWeaponsPlantCommandSet[Upgrade], as before)."""
     m = _TWIN.search(factory_set)
     if not m:
         raise PlantMismatch(f"{factory_set} is not a War Factory / Arms Dealer list")
-    return f"PRIV_{plant.key}_HeavyWeaponsPlant{m.group(1)}"
+    rest = m.group(1)
+    if rest.endswith(PAGE_TWO):        # a page-2 list: the twins keep no page button, so it folds into page one
+        rest = rest[:-len(PAGE_TWO)]
+    return f"PRIV_{plant.key}_HeavyWeaponsPlant{rest}"
 
 
 def factory_sets(text):
@@ -370,8 +384,19 @@ def crazy_blocks(chaos, crazy):
     for u in CRAZY_UNITS:
         i = by[u.object.lower()]
         blocks[i] = crazy_mod.set_pictures(blocks[i], u.picture, _portrait(u))
+        blocks[i] = _trim_lists(blocks[i])
     blocks = crazy_mod.unlimit(blocks, objects=[u.object for u in CRAZY_UNITS if u.limit])
     return crazy_mod.unhero(blocks, objects=KWAI_TANKS)
+
+
+def _trim_lists(block):
+    """A unit's block with each CommandSet / CommandSetAlt naming a LIST_TRIMS list pointed at our copy."""
+    lines = block.text.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        m = re.match(r"^(\s*CommandSet(?:Alt)?\s*=\s*)(\S+?)(?=[\s;]|$)", line)
+        if m and m.group(2) in LIST_TRIMS:
+            lines[i] = m.group(1) + LIST_TRIMS[m.group(2)][0] + line[m.end():]
+    return block._replace(text="".join(lines))
 
 
 def _crazy_pictures(chaos, crazy):
@@ -584,10 +609,30 @@ def plant_sets(chaos):
         units = {i + 1: unit(k).button for i, k in enumerate(plant.units)}
         if len(units) > 12:
             raise PlantMismatch(f"{plant.key}: {len(units)} units, at most 12 fit before Mines and Sell")
+        done = []
         for factory_set in factory_sets(_raw(chaos, plant.factory_ini)):
+            twin = twin_set(plant, factory_set)
+            if factory_set.endswith(PAGE_TWO):
+                if twin not in done:
+                    raise PlantMismatch(f"{factory_set} is a page-2 list without its page one on {plant.factory}")
+                continue                                    # folded into page one's twin
             kept = kept_slots(chaos, plant, factory_set)
-            blocks.append(("CommandSet", twin_set(plant, factory_set), sorted({**units, **kept}.items())))
-    return _file(blocks)
+            blocks.append(("CommandSet", twin, sorted({**units, **kept}.items())))
+            done.append(twin)
+    return _file(blocks + trimmed_sets(chaos))
+
+
+def trimmed_sets(chaos):
+    """Our copies of the Chaos lists in LIST_TRIMS: Chaos's slots without the buttons left out. PlantMismatch when
+    Chaos's list no longer has one of them."""
+    out = []
+    for name, (ours, drop) in LIST_TRIMS.items():
+        slots = _slots(chaos, name)
+        gone = [b for b in drop if b not in slots.values()]
+        if gone:
+            raise PlantMismatch(f"Chaos's {name} no longer has {gone}")
+        out.append(("CommandSet", ours, sorted((k, v) for k, v in slots.items() if v not in drop)))
+    return out
 
 
 def command_set_ini(chaos, crazy=None):
@@ -726,7 +771,7 @@ def append_labels(text, crazy=None):
 
 def _check_names(chaos, crazy):
     twins = [twin_set(p, s) for p in PLANTS for s in factory_sets(_raw(chaos, p.factory_ini))]
-    ours = {"Object": [p.object for p in PLANTS] + [u.object for u in CRAZY_UNITS], "CommandSet": twins,
+    ours = {"Object": [p.object for p in PLANTS] + [u.object for u in CRAZY_UNITS], "CommandSet": twins + [o for o, _drop in LIST_TRIMS.values()],
             "CommandButton": [p.button for p in PLANTS] + [u.button for u in UNITS + CRAZY_UNITS],
             "MappedImage": _pictures()}
     taken = [f"{kind} {n}" for kind, names in ours.items() for n in names if n.lower() in chaos.ini[kind]]

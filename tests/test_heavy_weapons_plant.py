@@ -320,7 +320,8 @@ class ChaosPlantTests(unittest.TestCase):
         self.assertTrue({hwp.PLANT_SET.lower(), hwp.PLANT_SET_UPGRADE.lower()} <= twins)
         crazy_sets = {b.name.lower() for b in hwp.crazy_unit_sets(self.chaos, hwp._crazy())[0]}
         self.assertTrue({"chinatankleadbeamcommandset", "tank_chinatankubergattdefaultcommandset"} <= crazy_sets)
-        self.assertEqual(set(ours) - set(chaos), twins | crazy_sets)
+        trims = {o.lower() for o, _drop in hwp.LIST_TRIMS.values()}     # Chaos lists minus a dead button (2026-12-19)
+        self.assertEqual(set(ours) - set(chaos), twins | crazy_sets | trims)
         dozers = {p.dozer_set.lower() for p in hwp.PLANTS}           # the 12 dozer lists (2026-12-19)
         self.assertEqual(len(dozers), 12)
         for name, block in chaos.items():

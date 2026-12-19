@@ -172,8 +172,10 @@ class EveryPlantTests(unittest.TestCase):
             object_sets = {v for k, v in cn._fields(self.ours["Object"][p.object.lower()]["lines"])
                            if k in ("CommandSet", "CommandSetAlt")}
             self.assertEqual(object_sets, {hwp.twin_set(p, s) for s in TWINS[p.key]}, p.key)
+        # a page-2 list folds into page one: the twins keep no page button, so a page-2 twin could never open
         self.assertEqual(hwp.twin_set(self.by_key["USA"], "Crazy_AmericaWarFactoryCommandSet_Down"),
-                         "PRIV_USA_HeavyWeaponsPlantCommandSet_Down")
+                         "PRIV_USA_HeavyWeaponsPlantCommandSet")
+        self.assertEqual([s for s in self.ours["CommandSet"] if s.startswith("priv_") and s.endswith("_down")], [])
         self.assertEqual(hwp.twin_set(self.by_key["China"], "ChinaWarFactoryCommandSetUpgrade_BMProduction"),
                          "PRIV_China_HeavyWeaponsPlantCommandSetUpgrade_BMProduction")
         self.assertEqual(hwp.twin_set(hwp.KWAI, "Tank_ChinaWarFactoryCommandSetUpgrade"), hwp.PLANT_SET_UPGRADE)
@@ -261,8 +263,9 @@ class EveryPlantTests(unittest.TestCase):
             self.assertEqual("Power Required: 1" in self.labels[p.tip], energy == "-1", p.key)
 
     def test_names_unique(self):
-        twins = [hwp.twin_set(p, s) for p in hwp.PLANTS for s in TWINS[p.key]]
-        ours = {"Object": [p.object for p in hwp.PLANTS], "CommandSet": twins,
+        twins = sorted({hwp.twin_set(p, s) for p in hwp.PLANTS for s in TWINS[p.key]})    # USA's page 2 folds in
+        trims = [ours for ours, _drop in hwp.LIST_TRIMS.values()]
+        ours = {"Object": [p.object for p in hwp.PLANTS], "CommandSet": twins + trims,
                 "CommandButton": [p.button for p in hwp.PLANTS],
                 "MappedImage": sorted({n for p in hwp.PLANTS for n in (p.picture, p.picture + "_L")})}
         for kind, names in ours.items():
@@ -309,7 +312,10 @@ REQUIREMENTS = {
 }
 DOZER_WORD = {"USA": "AmericaDozer", "China": "ChinaDozer", "GLA": "GLAWorker"}
 UPGRADE_FIELDS = ("TriggeredBy", "ConflictsWith", "UpgradeToGrant", "RemovesUpgrades",
-                  "UpgradeCameo1", "UpgradeCameo2", "UpgradeCameo3", "UpgradeCameo4", "UpgradeCameo5")
+                  "UpgradeCameo1", "UpgradeCameo2", "UpgradeCameo3", "UpgradeCameo4", "UpgradeCameo5",
+                  "UpgradeRequired", "UpgradeToRemove")
+# fields whose value is one upgrade name and then something else: UpgradeDie's "UpgradeToRemove = <upgrade> <module tag>"
+UPGRADE_FIRST_WORD = ("UpgradeToRemove",)
 BASELINE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist", "backup",
                         "2026-12-19-hwp-baseline", "!!ChaosHeavyWeaponsPlant.gib")
 
@@ -422,7 +428,8 @@ class CrazyUnitsTests(unittest.TestCase):
         for line in self.text.splitlines():
             m = re.match(r"^\s*(\w+)\s*=\s*(.*)$", _code(line))
             if m and m.group(1) in UPGRADE_FIELDS:
-                for n in m.group(2).split():
+                words = m.group(2).split()
+                for n in words[:1] if m.group(1) in UPGRADE_FIRST_WORD else words:
                     if n.upper() != "NONE":
                         self.assertIn(n.lower(), known, line)
 
@@ -541,6 +548,37 @@ class PanelTests(unittest.TestCase):
                 fired += 1
                 self.assertIn(power.lower(), powers, name)
         self.assertEqual(fired, 2)                    # the M.R.L.S.'s Ground Attack, the Major Nuker's beacon
+
+    def test_unit_special_powers_usable(self):
+        # a SPECIAL_POWER button on a unit's list fires a power one of its modules has: Chaos's Paladin list
+        # (the Battletank's and Buzzsaw Paladin's in Crazy) carries Chaos's IR Smoke, which neither tank has
+        M = self.merged
+        dead = []
+        for u in hwp.CRAZY_UNITS:
+            body = "\n".join(M["Object"][u.object.lower()]["lines"])
+            powers = {p.lower() for p in re.findall(r"SpecialPowerTemplate\s*=\s*(\S+)", body)}
+            for s in re.findall(r"(?m)^\s*CommandSet\s*=\s*([^\s;]+)", body):
+                for slot, b in cn._fields(M["CommandSet"][s.lower()]["lines"]):
+                    d = dict(cn._fields(M["CommandButton"][b.lower()]["lines"]))
+                    if int(slot) <= 14 and d.get("Command", "").startswith("SPECIAL_POWER") and \
+                            d.get("SpecialPower", "").lower() not in powers:
+                        dead.append(f"{u.key}: {s} {slot} {b} ({d.get('SpecialPower')})")
+        self.assertEqual(dead, [])
+        for k in ("Battletank", "BuzzsawPaladin"):        # Chaos's list without its IR Smoke, Battle Drone kept
+            obj = hwp.unit(k).object
+            s = cn._first(M["Object"], obj, "CommandSet")
+            self.assertEqual(_slots(M["CommandSet"][s.lower()]),
+                             {1: "Command_ConstructAmericaVehicleBattleDrone", 11: "Command_AttackMove",
+                              13: "Command_Guard", 14: "Command_Stop"}, k)
+            self.assertEqual(s, "PRIV_HWP_AmericaTankPaladinCommandSet", k)
+
+    def test_every_object_name_has_text(self):
+        # every DisplayName in the Crazy Object file shows a text (the strike beacons' had none, not even in Crazy)
+        strings = {**self.chaos.strings, **{k.lower(): v for k, v in self.labels.items()}}
+        from tools import crazy_mod
+        names = re.findall(r"(?m)^\s*DisplayName\s*=\s*([^\s;]+)", _text(self.files, crazy_mod.OBJECT_INI))
+        self.assertEqual(sorted({n for n in names if n.lower() not in strings}), [])
+        self.assertEqual(self.labels["OBJECT:NuclearStrikeBeacon"], "Nuclear Strike Beacon")
 
     def test_unit_labels(self):
         want = set(hwp.OUR_TEXTS)

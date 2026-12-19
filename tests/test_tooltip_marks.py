@@ -171,8 +171,9 @@ class BuildTests(unittest.TestCase):
         after = cn.str_entries(bigfile.read_file(self.out, "Data\\Generals.str").decode("latin-1"))
         labels = {k.lower(): v for k, v in hwp.labels(before).items()}
         # 2026-12-19 a plant for every general: the plants' 6 texts, the V4 tooltip, 16 Crazy unit names (the Angry
-        # Mob's is Chaos's), 28 build-button and tooltip texts from Crazy, our 5 (OUR_TEXTS), the 3 copied buttons' 6
-        self.assertEqual(len(labels), 6 + 1 + 16 + 28 + 5 + 6)
+        # Mob's is Chaos's), 28 build-button and tooltip texts from Crazy, our 6 (OUR_TEXTS: + the strike beacon's
+        # name, which no Generals.str had), the 3 copied buttons' 6
+        self.assertEqual(len(labels), 6 + 1 + 16 + 28 + 6 + 6)
         self.assertEqual({k: v for k, v in after.items() if k not in before}, labels)
         self.assertEqual({k: after[k] for k in before}, before)
         self.assertIn("+ STRONG vs. Structures", after["controlbar:privtooltipv4launcher"])
