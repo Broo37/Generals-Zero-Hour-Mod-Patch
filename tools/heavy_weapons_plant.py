@@ -6,7 +6,8 @@ The exe the user runs (GenLauncher's modded.exe, retail 1.04 code) reads button 
 files Data\\INI\\CommandSet.ini and Data\\INI\\CommandButton.ini (EA ControlBar.cpp ControlBar::init; the folder loading
 is TheSuperHackers' engine only; 2026-12-08 final review). So the add-on carries copies of both: Chaos's CommandSet.ini
 with the plant on slot 12 of Kwai's dozer list plus the plant's two lists, and Chaos's CommandButton.ini plus the
-plant's two buttons. Cameo Names ships CommandButton.ini too and sorts first, so every Cameo Names look always carries
+plant's two buttons. That CommandSet.ini also carries Tao's and plain China's dozer menus tidied into Kwai's two pages
+(tools/dozer_tidy.py, 2026-12-19); with the add-on off, Chaos's order comes back. Cameo Names ships CommandButton.ini too and sorts first, so every Cameo Names look always carries
 the same two buttons (a set naming a missing button stops the game: INI_INVALID_DATA). The plant object and its
 pictures are new files in folders the exe loads whole (Data\\INI\\Object, MappedImages\\TextureSize_512). The plant's
 picture is its own sheet, Art\\Textures\\PRIVHWP_Plant.tga, drawn from tools\\pictures\\heavy_weapons_plant.png
@@ -22,6 +23,7 @@ from PIL import Image
 from tools import bigfile
 from tools import cameo_names as cn
 from tools import crazy_mod
+from tools import dozer_tidy
 from tools import tooltip_marks
 
 COMMAND_SET_INI = "Data\\INI\\CommandSet.ini"
@@ -266,10 +268,12 @@ def plant_sets(chaos):
 
 
 def command_set_ini(chaos, crazy=None):
-    """Chaos's CommandSet.ini with the plant on slot 12 of Kwai's dozer list, then the plant's two lists and the Crazy
-    tanks' own lists (Crazy's blocks as written)."""
+    """Chaos's CommandSet.ini with Tao's and plain China's dozer lists tidied like Kwai's (dozer_tidy; this file is
+    the only CommandSet.ini the exe reads, so the tidy rides here), the plant on slot 12 of Kwai's dozer list, then the
+    plant's two lists and the Crazy tanks' own lists (Crazy's blocks as written)."""
+    dozer_tidy.check_chaos(chaos)
     extra = "".join(EOL + b.text for b in _crazy_sets(chaos, _crazy(crazy)))
-    return append_blocks(dozer_slot(_raw(chaos, COMMAND_SET_INI)), plant_sets(chaos) + extra)
+    return append_blocks(dozer_slot(dozer_tidy.tidy(_raw(chaos, COMMAND_SET_INI))), plant_sets(chaos) + extra)
 
 
 def command_buttons(chaos):

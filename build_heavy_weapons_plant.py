@@ -2,8 +2,8 @@
 $2000, 30 s, needs the Industrial Plant, one per player) that builds V4 Launchers  ->  dist\\!!ChaosHeavyWeaponsPlant.gib
 
 usage: python -I build_heavy_weapons_plant.py [--chaos <Chaos v49 folder>] [--game <Zero Hour folder>] [--out <file>]
-The add-on carries copies of Chaos's CommandSet.ini (one line added to Kwai's dozer list, the plant's 2 lists at the
-end) and CommandButton.ini (the plant's 2 buttons at the end), because the game's exe reads only those single files,
+The add-on carries copies of Chaos's CommandSet.ini (one line added to Kwai's dozer list, Tao's and plain China's
+dozer lists tidied into Kwai's two pages (tools\\dozer_tidy.py), the plant's 2 lists at the end) and CommandButton.ini (the plant's 2 buttons at the end), because the game's exe reads only those single files,
 plus two new INI files (the plant, its pictures) and the plant's picture sheet (Art\\Textures\\PRIVHWP_Plant.tga, from
 tools\\pictures\\heavy_weapons_plant.png). Cameo Names ships its own CommandButton.ini, which wins and carries
 the same 2 buttons; its text lives in Cameo Names' and Tooltip Marks' Generals.str: rebuild and reinstall those with

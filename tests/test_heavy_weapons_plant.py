@@ -11,6 +11,7 @@ from tests.paths import CHAOS_INI_GIB, GAME_DIR, HAVE_CHAOS_INI
 from tools import bigfile
 from tools import cameo_names as cn
 from tools import crazy_mod
+from tools import dozer_tidy
 from tools import heavy_weapons_plant as hwp
 
 CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
@@ -237,7 +238,8 @@ class ChaosPlantTests(unittest.TestCase):
             self.assertTrue(text[:text.index(hwp.COMMENT)].endswith("\r\n\r\n"), path)   # a blank line before it
 
     def test_command_set_diff(self):
-        old = self.chaos_sets.splitlines()
+        # Chaos's file with Tao's and plain China's dozer lists tidied (dozer_tidy), then the plant's own line
+        old = dozer_tidy.tidy(self.chaos_sets).splitlines()
         new = _text(self.files, hwp.COMMAND_SET_INI).splitlines()
         cut = new.index(hwp.COMMENT)
         self.assertEqual(new[cut - 1], "")                                # our blank separator line
@@ -278,9 +280,15 @@ class ChaosPlantTests(unittest.TestCase):
         ours = self.ours["CommandSet"]
         self.assertEqual(set(ours) - set(chaos), {hwp.PLANT_SET.lower(), hwp.PLANT_SET_UPGRADE.lower(),
                                                   "chinatankleadbeamcommandset", "tank_chinatankubergattdefaultcommandset"})
+        changed = {hwp.CHAOS_DOZER_SET.lower()} | {n.lower() for n in dozer_tidy.LAYOUTS}
         for name, block in chaos.items():
-            if name != hwp.CHAOS_DOZER_SET.lower():
+            if name not in changed:
                 self.assertEqual(ours[name]["lines"], block["lines"], name)
+
+    def test_tidied_sets(self):
+        # Tao's and plain China's dozer menus: Kwai's two pages (docs/superpowers/specs/2026-12-19-dozer-menu-tidy-design.md)
+        for name, slots in dozer_tidy.LAYOUTS.items():
+            self.assertEqual(_slots(self.ours["CommandSet"][name.lower()]), slots, name)
 
     def test_plant_sets(self):
         self.assertEqual(_slots(self.ours["CommandSet"][hwp.PLANT_SET.lower()]),
