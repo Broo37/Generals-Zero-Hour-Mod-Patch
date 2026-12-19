@@ -395,6 +395,12 @@ pictures". Design: `docs/superpowers/specs/2026-12-19-cameo-names-shared-picture
   byte for byte the same; only the 15 pictures added to `zz_CCN_Redraw.ini`. Modern 71,608,497 bytes (sha256
   `673B22F7...`), Classic 71,608,497 (`9F27FBEB...`), Tactical 71,617,049 (`AA821436...`). The fonts differ only in
   their build time (`head` table): no reinstall.
+- Installed 2026-12-19 (user: "Merge + install", then "install bro" after the first UAC prompt was cancelled):
+  merged into local main as e3bbdde (not pushed); Vanguard closed gently and its `V017_!!ChaosCameoNamesTactical.big`
+  replaced; the three looks copied into their `1\` folders with one UAC (hashes checked). Backups:
+  `dist\backup\*.2026-12-19-before-shared.*`. Suite on the merged main: 1521 tests, 1 failure, `test_vanguard_mod`'s
+  `test_real_layout`: another chat's `!!!!StartingBaseTest.gib` (2026-12-17) in the Chaos Private Tweaks add-on
+  folder now loads above Private Tweaks (not this round's). Check 49 pending.
 
 ## What is inside `dist\!!ChaosCameoNames.gib`
 

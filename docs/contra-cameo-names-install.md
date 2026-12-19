@@ -146,6 +146,8 @@ Chaos Cameo Names' 2026-12-19 round, on Contra too (same code). Details in
   and `CCN_CameoNames.ini` the same; only the 65 pictures added. Modern 67,784,009 bytes (`E5B15044...`), Classic
   67,784,009 (`66EDB865...`), Tactical 67,803,848 (`DE5658F9...`); `CCNTipCode.ttf` only its build time differs (no
   reinstall).
+- Installed 2026-12-19 with Chaos's (one UAC, hashes checked); backups `dist\backup\*.2026-12-19-before-shared.*`.
+  Check 20 pending.
 
 ## Rebuild (for example after a Contra update)
 
