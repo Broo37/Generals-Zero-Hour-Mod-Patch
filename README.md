@@ -70,8 +70,9 @@ Details: [cameo-names-install.md](docs/cameo-names-install.md)
   Sturmtiger Emplacement show `Sturmtiger`), without the kind icon when they don't agree on that; the GLA Vehicle
   Crew gets its own named copy of the Fundamentalist's picture.
 - **Own build pictures:** 36 build buttons (20 units) that showed another unit's picture get their own: 18 drawn
-  with Codex (Flak Trooper, Command Tank, Cruise Missile Silo, a mech-legged Walking Stuka...) and 2 unused Chaos
-  pictures. Only the build menu changes; the build queue and the selected unit keep Chaos's art.
+  with Codex (Flak Trooper, Command Tank, Cruise Missile Silo, a mech-legged Walking Stuka...) and 2 Chaos
+  pictures no build button showed. Only the build menu changes; the build queue and the selected unit keep Chaos's
+  art.
 
 ### Chaos Tooltip Marks
 
