@@ -466,6 +466,13 @@ Mega Man Cannon (human cannonballs), the Frog Rocket Launcher's first version. D
   redraw file only moved cells). Modern 74,797,211 bytes (`3F2CF4F5...`), Classic 74,797,211 (`87B3ECCE...`),
   Tactical 74,805,999 (`4AC071E8...`). Contra rebuilds byte for byte the same (no Contra reinstall); fonts and tip
   box not changed.
+- Checked before install: suite file by file 1,618 tests, 1 failure, the known `test_vanguard_mod.test_real_layout`
+  (another chat's StartingBaseTest add-on); one fresh reviewer: ready to merge, no Critical or Important findings.
+- INSTALLED 2026-12-20 (user: "wait for the review then install", then "install bro"; the first UAC prompt was
+  cancelled): the 3 looks copied into their `1\` folders with one UAC (hashes checked: `3F2CF4F5...`,
+  `87B3ECCE...`, `4AC071E8...`) and the Tactical look to Vanguard's `V017_!!ChaosCameoNamesTactical.big` (hash
+  checked). Backups: `dist\backup\*.2026-12-20-before-ownart.gib`. Contra, fonts and Tooltip Marks not touched.
+  Check 51 pending.
 
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
