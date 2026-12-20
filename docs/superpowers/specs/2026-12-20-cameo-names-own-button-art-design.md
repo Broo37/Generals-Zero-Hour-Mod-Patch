@@ -5,7 +5,7 @@ generate with codex bro to make it different". Picks: "Build menu only (Recommen
 (Recommended)"; then "use astra 6.3 bro" (the Codex model).
 
 **After the first preview (2026-12-20):** "keep the jarmen kell for meme" (pick "Keep the meme one"): the
-Demolition Jarmen Kell stays on Chaos's shared "Ricardmen Kellos" picture, so **20 units / 35 buttons** change
+Demolition Jarmen Kell stays on Chaos's shared "Ricardmen Kellos" picture, so **20 units / 36 buttons** change
 (2 Chaos pictures, 18 Codex). "make some redraw add meme component like chaos": Walking Stuka, Frog Rocket
 Launcher, Fire Drill and Mega Man Cannon get meme versions (puns on their names; no real people or famous
 characters), the user picks first or meme version per unit from `previews/cameo-names-own-art-meme.png`. The first
@@ -134,7 +134,7 @@ shortcut). Not used: the Sentinel Tower's own unit picture `SAFence` (the Wall b
   badges share one cell; the exact number is pinned from the build with a comment). Redraw counts unchanged.
 - Compare with the installed build: every old cell the same pixels except the 21 changed buttons' cells.
 
-## The 35 buttons (Chaos v49, survey 2026-12-20)
+## The 36 buttons (Chaos v49, survey 2026-12-20)
 
 - Flak Trooper: `Command_ConstructGLAInfantryFlakTrooper`, `Slth_`, `Salv_`, `Chem_`, `Demo_Command_ConstructGLAInfantryFlakTrooper`
 - Advanced Humm-vee: `SupW_Command_ConstructAmericaVehicleBetaHumvee`

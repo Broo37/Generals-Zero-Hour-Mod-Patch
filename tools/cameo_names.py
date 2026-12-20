@@ -2079,6 +2079,110 @@ def own_pictures(chaos, own=None):
     return files, images
 
 
+# 2026-12-20 own button art design (user: "is there any unit sharing same pic but different unit? ... generate with
+# codex"; picks "Build menu only", "Chaos art first"; the Demolition Jarmen Kell keeps the "Ricardmen Kellos" meme
+# picture): build buttons whose picture a differently named unit's button also shows get their own. The unit the
+# picture was drawn for keeps it. Codex drew 18 (gpt-6.3-astra; 3 meme versions, the user's picks), kept here at
+# 600 x 480; two take Chaos pictures that no button shows. {MappedImage name: file in tools\pictures}
+PICTURES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pictures")
+ART_SIZE = (600, 480)
+OWN_ART = {"OwnArt_FlakTrooper": "ccn_flak_trooper.png", "OwnArt_AdvancedHumvee": "ccn_advanced_humvee.png",
+           "OwnArt_CruiseMissileSilo": "ccn_cruise_missile_silo.png",
+           "OwnArt_LaserUplinkCannon": "ccn_laser_uplink_cannon.png", "OwnArt_CommandTank": "ccn_command_tank.png",
+           "OwnArt_ImmolatorCannon": "ccn_immolator_cannon.png", "OwnArt_AirSupportCenter": "ccn_air_support_center.png",
+           "OwnArt_SentinelTower": "ccn_sentinel_tower.png", "OwnArt_RamjetTankHunter": "ccn_ramjet_tank_hunter.png",
+           "OwnArt_NuclearWarfareBunker": "ccn_nuclear_warfare_bunker.png", "OwnArt_FireDrill": "ccn_fire_drill.png",
+           "OwnArt_PhosphorusDemoTrap": "ccn_phosphorus_demo_trap.png", "OwnArt_AngryMan": "ccn_angry_man.png",
+           "OwnArt_WalkingStuka": "ccn_walking_stuka.png", "OwnArt_FrogRocketLauncher": "ccn_frog_rocket_launcher.png",
+           "OwnArt_MegaManCannon": "ccn_mega_man_cannon.png", "OwnArt_AntiTankRedoubt": "ccn_anti_tank_redoubt.png",
+           "OwnArt_ScudPosition": "ccn_scud_position.png"}
+OWN_ART_INI = "Data\\INI\\MappedImages\\TextureSize_512\\zz_CCN_OwnArt.ini"
+OWN_ART_TITLE = "; Cameo Names: own button pictures (read by the build only, not shipped)"
+_FLAK, _SILO, _CMDT, _KARL = ("OwnArt_FlakTrooper", "OwnArt_CruiseMissileSilo", "OwnArt_CommandTank",
+                              "OwnArt_MegaManCannon")
+# {button: (the shared Chaos picture it shows, its own picture)}
+OWN_BUTTON_PICTURES = {
+    "Command_ConstructGLAInfantryFlakTrooper": ("SUStinger", _FLAK),          # Stinger Site keeps it
+    "Slth_Command_ConstructGLAInfantryFlakTrooper": ("SUStinger", _FLAK),
+    "Salv_Command_ConstructGLAInfantryFlakTrooper": ("SUStinger", _FLAK),
+    "Chem_Command_ConstructGLAInfantryFlakTrooper": ("SUToxinStingerSite", _FLAK),
+    "Demo_Command_ConstructGLAInfantryFlakTrooper": ("Demo_StingerSite", _FLAK),
+    "SupW_Command_ConstructAmericaVehicleBetaHumvee": ("SAHummer", "OwnArt_AdvancedHumvee"),     # Humm-Vee keeps it
+    "Command_ConstructAmericaCruiseMissileSilo": ("SAICBM", _SILO),                            # ICBM keeps it
+    "Airf_Command_ConstructAmericaCruiseMissileSilo": ("SAICBM", _SILO),
+    "Armor_Command_ConstructAmericaCruiseMissileSilo": ("SAICBM", _SILO),
+    "Lazr_Command_ConstructAmericaCruiseMissileSilo": ("SAICBM", _SILO),
+    "SupW_Command_ConstructAmericaCruiseMissileSilo": ("SAICBM", _SILO),
+    "Lazr_Command_ConstructAmericaParticleCannonUplink": ("SAUplink", "OwnArt_LaserUplinkCannon"),  # Particle Cannon
+    "Command_ConstructChinaTankCommandTank": ("SNBattlemaster", _CMDT),                         # Battlemaster keeps it
+    "Infa_Command_ConstructChinaTankCommandTank": ("SNBattlemaster", _CMDT),
+    "Nuke_Command_ConstructChinaTankCommandTank": ("SNBattlemaster", _CMDT),
+    "Spec_Command_ConstructChinaTankCommandTank": ("SNBattlemaster", _CMDT),
+    "Tank_Command_ConstructChinaTankCommandTank": ("SNBattlemaster", _CMDT),
+    "Spec_Command_ConstructChinaVehicleFirestormCannon": ("SNInferno", "OwnArt_ImmolatorCannon"),   # Inferno Cannon
+    "Command_ConstructAmericaAirControlCenter": ("SNListeningPost", "OwnArt_AirSupportCenter"),     # Listening Post
+    "Command_ConstructAirF_AmericaGuardTower": ("SNListeningPost", "OwnArt_SentinelTower"),
+    "Tank_Command_ConstructChinaInfantryTankHunter": ("SNTankHunter", "OwnArt_RamjetTankHunter"),   # Tank Hunter
+    "Nuke_Command_ConstructChinaNuclearWarBunker": ("SSChemBunk_L", "OwnArt_NuclearWarfareBunker"),  # Chemical Bunker
+    "Command_UnderminerSuperweaponAttack": ("SSFakeStructureDetonation", "OwnArt_FireDrill"),       # Cannon Barrage
+    "Command_UnderminerSuperweaponAttackFromShortcut": ("SSFakeStructureDetonation", "OwnArt_FireDrill"),
+    "Salv_Command_ConstructGLADemoTrap": ("SSHideBomb", "OwnArt_PhosphorusDemoTrap"),               # Demo Trap
+    "Command_Crazy_ConstructGLAAngryMan": ("SUAngryMob", "OwnArt_AngryMan"),                        # Angry Mob
+    "Command_Crazy_Demo_ConstructGLAInfantryFanatic": ("SUAngryMob", "SUFanatic"),                  # its unit picture
+    "Command_Construct_ChinaVehicleWalkingStuka": ("SUCamel", "OwnArt_WalkingStuka"),               # Camel keeps it
+    "Slth_Command_ConstructGLAVehicleScudLauncher": ("SULatrun", "OwnArt_FrogRocketLauncher"),      # Latrun keeps it
+    "Command_ConstructGLAKarlGeratSuperweapon": ("SUMortarSite", _KARL),                            # Heavy Mortar
+    "Chem_Command_ConstructGLAKarlGeratSuperweapon": ("SUMortarSite", _KARL),
+    "Demo_Command_ConstructGLAKarlGeratSuperweapon": ("SUMortarSite", _KARL),
+    "Salv_Command_ConstructGLAKarlGeratSuperweapon": ("SUMortarSite", _KARL),
+    "Demo_Command_ConstructGLAATSite": ("SURecoillesRifleman", "OwnArt_AntiTankRedoubt"),           # Recoilless Rifleman
+    "Demo_Command_ConstructGLAVehicleBRDM1": ("SURoach", "SRBrdm"),          # Flying Roach keeps it; SRBrdm unused
+    "Command_ConstructGLASCUDPosition": ("SUScudLauncher", "OwnArt_ScudPosition"),                  # SCUD Launcher
+}
+
+
+class ButtonPictureMismatch(ValueError):
+    """Chaos changed a button that gets its own picture (own_button_pictures): button gone, another picture shown,
+    or the new picture missing or already shown by a button outside the table."""
+
+
+def own_button_pictures(chaos, own=None):
+    """({archive path: bytes}, {button (lower case): its own picture}) for OWN_BUTTON_PICTURES (or `own`, {button:
+    (shared Chaos picture, own picture)}). The files are an overlay for add_overlay, never shipped: one sheet per
+    OWN_ART picture used and one MappedImage INI for them, so collect() and the painters cut it like a Chaos picture.
+    Raises ButtonPictureMismatch when a button is not Chaos's or no longer shows its shared picture, or when its own
+    picture is neither ours nor Chaos's, or is a Chaos picture that a button outside the table shows."""
+    table = OWN_BUTTON_PICTURES if own is None else own
+    CB, MI = chaos.ini["CommandButton"], chaos.ini["MappedImage"]
+    mine = {b.lower() for b in table}
+    shown = collections.defaultdict(set)                 # Chaos picture (lower case) -> buttons that show it
+    for key, b in CB.items():
+        shown[dict(_fields(b["lines"])).get("ButtonImage", "").lower()].add(key)
+    buttons = {}
+    for button, (shared, new) in table.items():
+        b = CB.get(button.lower())
+        if b is None:
+            raise ButtonPictureMismatch(f"{button}: no such Chaos button")
+        pic = dict(_fields(b["lines"])).get("ButtonImage", "")
+        if pic.lower() != shared.lower():
+            raise ButtonPictureMismatch(f"{button}: shows {pic or 'no picture'}, not {shared}")
+        if new not in OWN_ART:
+            if new.lower() not in MI:
+                raise ButtonPictureMismatch(f"{button}: no picture {new}")
+            if shown[new.lower()] - mine:
+                raise ButtonPictureMismatch(f"{button}: {new} is also shown by {sorted(shown[new.lower()] - mine)}")
+        buttons[button.lower()] = new
+    files, ini = {}, [OWN_ART_TITLE, ""]
+    for name in sorted({n for n in buttons.values() if n in OWN_ART}):
+        with Image.open(os.path.join(PICTURES_DIR, OWN_ART[name])) as im:
+            files["Art\\Textures\\" + name + ".tga"] = tga_bytes(im)
+        ini += [f"MappedImage {name}", f"  Texture = {name}.tga", f"  TextureWidth = {ART_SIZE[0]}",
+                f"  TextureHeight = {ART_SIZE[1]}", f"  Coords = Left:0 Top:0 Right:{ART_SIZE[0]} Bottom:{ART_SIZE[1]}",
+                "  Status = NONE", "End", ""]
+    files[OWN_ART_INI] = "\r\n".join(ini).encode("latin-1")
+    return files, buttons
+
+
 def collect_redraws(chaos, skipped=()):
     """(redraws, left): Chaos pictures shown as a portrait, unit picture or upgrade picture by an object the player
     can have (built by a button of a used command set, or with a CommandSet) or an upgrade it shows or buys. A picture

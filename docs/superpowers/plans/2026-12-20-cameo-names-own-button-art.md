@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 35 Chaos build buttons (20 units) that share a picture with a differently named unit get their own picture
+**Goal:** 36 Chaos build buttons (20 units) that share a picture with a differently named unit get their own picture
 (18 Codex drawings, Chaos's `SUFanatic` and `SRBrdm`), drawn with Cameo Names' name, icon and badges in all 3 looks.
 
 **Architecture:** A Chaos-only table maps each button to (the shared Chaos picture it must still have, its new
@@ -68,7 +68,7 @@ the map and `collect()` uses it instead of the button's `ButtonImage`. Everythin
 
 ```python
 def test_table(self):
-    self.assertEqual(len(cn.OWN_BUTTON_PICTURES), 35)
+    self.assertEqual(len(cn.OWN_BUTTON_PICTURES), 36)
     self.assertEqual(len(cn.OWN_ART), 18)
     self.assertEqual(sorted({n for _s, n in cn.OWN_BUTTON_PICTURES.values()} - set(cn.OWN_ART)),
                      ["SRBrdm", "SUFanatic"])
@@ -87,7 +87,7 @@ def test_overlay_files(self):
 def test_buttons(self):
     self.assertEqual(self.buttons["command_construct_chinavehiclewalkingstuka"], "OwnArt_WalkingStuka")
     self.assertEqual(self.buttons["command_crazy_demo_constructglainfantryfanatic"], "SUFanatic")
-    self.assertEqual(len(self.buttons), 35)
+    self.assertEqual(len(self.buttons), 36)
 
 def test_mismatch_stops(self):
     for own in ({"Command_ConstructGLAInfantryFlakTrooper": ("SUCamel", "OwnArt_FlakTrooper")},      # wrong shared
@@ -107,7 +107,7 @@ Expected: errors, `module 'tools.cameo_names' has no attribute 'own_button_pictu
   `OwnArt_<CamelCase>`: FlakTrooper, AdvancedHumvee, CruiseMissileSilo, LaserUplinkCannon, CommandTank,
   ImmolatorCannon, AirSupportCenter, SentinelTower, RamjetTankHunter, NuclearWarfareBunker, FireDrill,
   PhosphorusDemoTrap, AngryMan, WalkingStuka, FrogRocketLauncher, MegaManCannon, AntiTankRedoubt, ScudPosition),
-  `OWN_BUTTON_PICTURES` (the spec's 35 buttons; shared picture per button: Flak Trooper `SUStinger` for the plain,
+  `OWN_BUTTON_PICTURES` (the spec's 36 buttons; shared picture per button: Flak Trooper `SUStinger` for the plain,
   `Slth_`, `Salv_` buttons, `SUToxinStingerSite` for `Chem_`, `Demo_StingerSite` for `Demo_`; every other button its
   row's picture), `ButtonPictureMismatch`, `own_button_pictures`. Checks, each raising `ButtonPictureMismatch` with
   the button in the message: the button is in `chaos.ini["CommandButton"]`; its `ButtonImage` equals the shared
@@ -174,7 +174,7 @@ def test_overlay_without_buttons_clears(self):
   `SUFanatic` now shares the Fanatic button's cell: new cells - 1 if so; redraws and left unchanged), cell or sheet
   counts if pinned. Any other failure: debug, do not re-pin.
 
-- [ ] **Step 5: Commit** "Cameo Names own button art: 35 buttons drawn from their own pictures".
+- [ ] **Step 5: Commit** "Cameo Names own button art: 36 buttons drawn from their own pictures".
 
 ### Task 3: Build, compare, Contra check
 
@@ -183,11 +183,11 @@ def test_overlay_without_buttons_clears(self):
 - [ ] **Step 1:** Build the 3 looks: `python -I build_cameo_names.py --style modern|classic|tactical`. Expected: the
   summary line shows the same redraw numbers as Task 2's pin.
 - [ ] **Step 2:** Compare each look with the installed one **per CommandButton** (the cell its `ButtonImage` names,
-  cut from each archive's sheets) and per redraw name: differ exactly the 35 table buttons; redraws all the same
-  pixels; `Generals.str` byte for byte the same; `CommandButton.ini` differs only in those 35 `ButtonImage` lines
+  cut from each archive's sheets) and per redraw name: differ exactly the 36 table buttons; redraws all the same
+  pixels; `Generals.str` byte for byte the same; `CommandButton.ini` differs only in those 36 `ButtonImage` lines
   (and any cell renamed by a `_2` shift, listed).
 - [ ] **Step 3:** Contra Modern rebuild = installed bytes.
-- [ ] **Step 4:** Sheet of the 35 built cells (3 looks) for a visual check (subject not under badges); keep it in the
+- [ ] **Step 4:** Sheet of the 36 built cells (3 looks) for a visual check (subject not under badges); keep it in the
   scratchpad unless it shows something the user should see.
 
 ### Task 4: Docs

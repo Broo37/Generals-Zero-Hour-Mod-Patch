@@ -3316,6 +3316,50 @@ class OwnPictureTests(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class OwnButtonPictureTests(unittest.TestCase):
+    """2026-12-20 own button art design (user: "is there any unit sharing same pic but different unit? ... generate
+    with codex"; picks "Build menu only", "Chaos art first", Codex gpt-6.3-astra, the Kell keeps its meme picture):
+    36 build buttons of 20 units that shared a picture with a differently named unit get their own picture."""
+
+    ART_INI = "Data\\INI\\MappedImages\\TextureSize_512\\zz_CCN_OwnArt.ini"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        cls.files, cls.buttons = cn.own_button_pictures(cls.chaos)
+
+    def test_table(self):
+        self.assertEqual(len(cn.OWN_BUTTON_PICTURES), 36)
+        self.assertEqual(len(cn.OWN_ART), 18)
+        self.assertEqual(sorted({n for _s, n in cn.OWN_BUTTON_PICTURES.values()} - set(cn.OWN_ART)),
+                         ["SRBrdm", "SUFanatic"])
+        self.assertNotIn("demo_command_constructglainfantryjarmenkell", {b.lower() for b in cn.OWN_BUTTON_PICTURES})
+
+    def test_pictures_in_repo(self):
+        for name, file in cn.OWN_ART.items():
+            with Image.open(os.path.join(cn.PICTURES_DIR, file)) as im:
+                self.assertEqual((im.size, im.mode), ((600, 480), "RGB"), name)
+
+    def test_overlay_files(self):
+        self.assertEqual(len([p for p in self.files if p.lower().endswith(".tga")]), 18)
+        ini = self.files[self.ART_INI].decode("latin-1")
+        self.assertEqual(sorted(k.lower() for k in blocks(ini, "MappedImage")), sorted(n.lower() for n in cn.OWN_ART))
+
+    def test_buttons(self):
+        self.assertEqual(self.buttons["command_construct_chinavehiclewalkingstuka"], "OwnArt_WalkingStuka")
+        self.assertEqual(self.buttons["command_crazy_demo_constructglainfantryfanatic"], "SUFanatic")
+        self.assertEqual(len(self.buttons), 36)
+
+    def test_mismatch_stops(self):
+        for own in ({"Command_ConstructGLAInfantryFlakTrooper": ("SUCamel", "OwnArt_FlakTrooper")},    # wrong shared
+                    {"No_Such_Button": ("SUStinger", "OwnArt_FlakTrooper")},                         # button gone
+                    {"Command_ConstructGLAInfantryFlakTrooper": ("SUStinger", "NoSuchPicture")},      # no picture
+                    {"Command_ConstructGLAInfantryFlakTrooper": ("SUStinger", "SUCamel")}):           # used elsewhere
+            with self.assertRaises(cn.ButtonPictureMismatch, msg=str(own)):
+                cn.own_button_pictures(self.chaos, own)
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
 class HeavyWeaponsPlantLookTests(unittest.TestCase):
     """build_files with the plant's overlay (2026-12-08 final review fix): the exe reads one CommandButton.ini, so ours
     is the plant's copy (Chaos's + its 2 buttons) patched like Chaos's own buttons: CCN_ pictures and CCN_TIP tooltips.
