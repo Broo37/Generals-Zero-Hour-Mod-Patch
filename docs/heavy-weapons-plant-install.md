@@ -359,10 +359,10 @@ Tidy dozer menus (2026-12-19; numbered 14-17 on the branch), skirmish, plant add
   18,208,721 bytes `D43ED4C8...24DDA503`, which differs from the installed every-general plant only in
   `Data\INI\CommandSet.ini` (the 4 dozer lists); Cameo Names Modern / Classic / Tactical and Tooltip Marks came out
   byte-identical to the installed ones (not reinstalled). Generals Vanguard: `V016` swapped (old one in
-  `dist\backup\2026-12-20-vanguard-before-dozer-tidy\`), load check menu in 7 s, no crash report. GenLauncher: **not
-  installed yet**, the UAC prompt was cancelled; the installed plant is backed up in
-  `dist\backup\2026-12-20-before-dozer-tidy\`. Suite on the merged tree: 1602/1603 (only `test_real_layout`, from the
-  Starting Base test add-on). Checks 22-25 pending.
+  `dist\backup\2026-12-20-vanguard-before-dozer-tidy\`), load check menu in 7 s, no crash report. GenLauncher: the
+  first UAC prompt was cancelled; installed on the user's next "install bro" the same day, installed plant matches the
+  build by sha256 (old one in `dist\backup\2026-12-20-before-dozer-tidy\`). Suite on the merged tree: 1602/1603 (only
+  `test_real_layout`, from the Starting Base test add-on). Checks 22-25 pending.
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names
