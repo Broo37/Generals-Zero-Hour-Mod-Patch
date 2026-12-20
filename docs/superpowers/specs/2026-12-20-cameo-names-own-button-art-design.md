@@ -4,6 +4,14 @@ User, after the Vehicle Crew round: "is there any unit sharing same pic but diff
 generate with codex bro to make it different". Picks: "Build menu only (Recommended)", "Chaos art first
 (Recommended)"; then "use astra 6.3 bro" (the Codex model).
 
+**After the first preview (2026-12-20):** "keep the jarmen kell for meme" (pick "Keep the meme one"): the
+Demolition Jarmen Kell stays on Chaos's shared "Ricardmen Kellos" picture, so **20 units / 35 buttons** change
+(2 Chaos pictures, 18 Codex). "make some redraw add meme component like chaos": Walking Stuka, Frog Rocket
+Launcher, Fire Drill and Mega Man Cannon get meme versions (puns on their names; no real people or famous
+characters), the user picks first or meme version per unit from `previews/cameo-names-own-art-meme.png`. The first
+18 drawings are kept in the main checkout's `dist\own-art\v1-2026-12-20\` ("please save what already has been
+drawn").
+
 ## Intent
 
 In Chaos, 22 build-button pictures are each used by two or more **different** units (names that the shared-pictures
@@ -56,7 +64,7 @@ menus) keeps Chaos's picture. The others get new art:
 | `SULatrun` | Latrun | Frog Rocket Launcher (Stealth) | Codex |
 | `SUMortarSite` | Heavy Mortar | Mega Man Cannon (GLA, Toxin, Demolition, Salvage) | Codex |
 | `SURecoillesRifleman` | Recoilless Rifleman | Anti-Tank Redoubt (Demolition) | Codex |
-| `SURicardmenKellos_L` | Jarmen Kell | Demolition Jarmen Kell | Chaos `SUDemoJarmenKell` (unused in Chaos) |
+| `SURicardmenKellos_L` | Jarmen Kell | ~~Demolition Jarmen Kell~~ dropped: keeps the meme picture (user) | (was Chaos `SUDemoJarmenKell`, unused) |
 | `SURoach` | Flying Roach | Roach (Demolition, a BRDM) | Chaos `SRBrdm` (unused in Chaos) |
 | `SUScudLauncher` | SCUD Launcher | SCUD Position (GLA) | Codex |
 
@@ -119,7 +127,7 @@ shortcut). Not used: the Sentinel Tower's own unit picture `SAFence` (the Wall b
   badges share one cell; the exact number is pinned from the build with a comment). Redraw counts unchanged.
 - Compare with the installed build: every old cell the same pixels except the 21 changed buttons' cells.
 
-## The 36 buttons (Chaos v49, survey 2026-12-20)
+## The 35 buttons (Chaos v49, survey 2026-12-20)
 
 - Flak Trooper: `Command_ConstructGLAInfantryFlakTrooper`, `Slth_`, `Salv_`, `Chem_`, `Demo_Command_ConstructGLAInfantryFlakTrooper`
 - Advanced Humm-vee: `SupW_Command_ConstructAmericaVehicleBetaHumvee`
@@ -139,7 +147,7 @@ shortcut). Not used: the Sentinel Tower's own unit picture `SAFence` (the Wall b
 - Frog Rocket Launcher: `Slth_Command_ConstructGLAVehicleScudLauncher`
 - Mega Man Cannon: `Command_ConstructGLAKarlGeratSuperweapon`, `Chem_`, `Demo_`, `Salv_Command_ConstructGLAKarlGeratSuperweapon`
 - Anti-Tank Redoubt: `Demo_Command_ConstructGLAATSite`
-- Demolition Jarmen Kell: `Demo_Command_ConstructGLAInfantryJarmenKell`
+- ~~Demolition Jarmen Kell: `Demo_Command_ConstructGLAInfantryJarmenKell`~~ (dropped, keeps the meme picture)
 - Roach: `Demo_Command_ConstructGLAVehicleBRDM1`
 - SCUD Position: `Command_ConstructGLASCUDPosition`
 
