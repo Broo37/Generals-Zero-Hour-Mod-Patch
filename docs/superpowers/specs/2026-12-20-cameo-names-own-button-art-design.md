@@ -19,6 +19,9 @@ pictures: first version. So the repo pictures are the 14 first versions + 4 meme
 plus Chaos `SUFanatic` (Fanatic) and `SRBrdm` (Roach). Lesson for later art: keep the top-left 30 x 35 % (can-hit
 and stealth badges) and the top-right corner (kind icon) free of the subject.
 
+**As built (2026-12-20):** see `docs/cameo-names-install.md`, "Own build-button pictures"; built cells in
+`previews/cameo-names-own-art-built.png`. The "35 buttons" first written here was a miscount: the list has 36.
+
 ## Intent
 
 In Chaos, 22 build-button pictures are each used by two or more **different** units (names that the shared-pictures

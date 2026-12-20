@@ -437,6 +437,36 @@ User: "bro vehicle crew from gla too bro"; pick "Crew only". Design:
   Backups: `dist\backup\*.2026-12-20-before-crew.gib`. Contra, fonts and Tooltip Marks not touched. Check 50
   pending.
 
+## Own build-button pictures (2026-12-20)
+
+User: "is there any unit sharing same pic but different unit? i think you can generate with codex bro to make it
+different"; picks "Build menu only", "Chaos art first", Codex model gpt-6.3-astra, the Demolition Jarmen Kell keeps
+Chaos's "Ricardmen Kellos" meme picture, meme versions for the Walking Stuka (mech legs), Fire Drill (evacuation) and
+Mega Man Cannon (human cannonballs), the Frog Rocket Launcher's first version. Design:
+`docs/superpowers/specs/2026-12-20-cameo-names-own-button-art-design.md`; previews `previews/cameo-names-own-art.png`,
+`previews/cameo-names-own-art-meme.png`; as built `previews/cameo-names-own-art-built.png`.
+
+- **What changes:** 36 build buttons of 20 units that showed a differently named unit's picture (the Flak Trooper
+  the Stinger Site's, the Command Tank the Battlemaster's, the Cruise Missile Silo the ICBM's...) are drawn from their
+  own picture, with name, icon and badges as before. The unit the picture was drawn for keeps it. 18 pictures are
+  Codex's (600 x 480 in `tools\pictures\ccn_<unit>.png`); the Fanatic takes Chaos's own `SUFanatic` and the Roach
+  Chaos's unused `SRBrdm`. Table: `cameo_names.OWN_BUTTON_PICTURES`; a Chaos change to a listed button stops the
+  build with `ButtonPictureMismatch`.
+- **Not changed (by design, "Build menu only"):** the build queue and the selected unit's big picture keep Chaos's
+  art (the Flak Trooper's portrait is still the Stinger Site's). Still shared on purpose: the Marker Cannon power
+  (one power, two buttons) and the Demolition Jarmen Kell's meme picture.
+- **Nothing new is shipped:** the Codex pictures are read by the build only and drawn onto our sheets like any
+  Chaos picture; `CommandButton.ini` points the 36 buttons at their new cells.
+- As built 2026-12-20 (worktree `cameo-own-art`, from origin/main b3741ff): 965 redraws, 86 left, 592 new cells (the
+  Fanatic's unit picture now shares its button's cell); 1,174 button cells (was 1,176: the 5 Flak Trooper buttons
+  were 4 cells on 3 Stinger pictures, now 2, with and without the Stealth General's ghost badge; every other unit
+  one for one). Compared with the installed builds button by button: exactly the 36
+  buttons look different; 11 other buttons' cells were renamed (`CCN_SUStinger_2` -> `CCN_SUStinger`) with the same
+  pixels; all 965 redraw pictures the same pixels; `Generals.str` and every other file byte for byte the same (the
+  redraw file only moved cells). Modern 74,797,211 bytes (`3F2CF4F5...`), Classic 74,797,211 (`87B3ECCE...`),
+  Tactical 74,805,999 (`4AC071E8...`). Contra rebuilds byte for byte the same (no Contra reinstall); fonts and tip
+  box not changed.
+
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
 - `Art\Textures\CCN_Cameos_00.tga` ... `_21.tga`: 1024 x 1024 sheets, each picture 120 x 96 (1,779 buttons on
@@ -541,6 +571,7 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 48 | Tactical on, after installing the new `CCNTipMono.otf`: China's Chain Guns tooltip (War Factory or Industrial Plant) ends with a bullseye then `Affects: 6 vehicles, 1 aircraft, 1 soldier, 3 buildings` | An `ª` letter: the new font is not installed (close the game, install it again) |
 | 49 | Shared pictures: as any GLA general, drop a Sturmtiger (General's Power) and select it, or as the Salvage General select a Sturmtiger Emplacement: its big picture bottom right says `Sturmtiger`, no icon top right | Note which one and what shows |
 | 50 | Vehicle Crew: as any GLA general, lose a Technical, Rocket Buggy or Marauder (53 GLA vehicles drop a crew) and select the crew that climbs out: its big picture says `Vehicle Crew` with the soldier icon; a Stealth General's Fundamentalist still shows the plain picture | The crew still plain, or a unit missing (tell Claude at once) |
+| 51 | Own build pictures: any GLA general's Barracks shows the Flak Trooper as a soldier with a twin flak gun (the Stinger Site keeps its picture); any China general's War Factory shows the Command Tank with a radar dish, not the Battlemaster; the Air Force General's dozer defenses show the Air Support Center (planes over an airbase) and the Sentinel Tower as two different pictures. The queue and the built unit's big picture still show Chaos's art | A button blank or still the shared picture: note which |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 
