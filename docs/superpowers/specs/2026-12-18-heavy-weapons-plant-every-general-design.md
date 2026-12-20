@@ -1,6 +1,8 @@
 # A Heavy Weapons Plant for every general (Crazy Mod units): design
 
-Date: 2026-12-18. Status: **approved by the user, 2026-12-19 ("approved bro")**.
+Date: 2026-12-18. Status: **approved by the user, 2026-12-19 ("approved bro")**; built 2026-12-19 (branch
+`hwp-every-general`, plan `docs/superpowers/plans/2026-12-19-heavy-weapons-plant-every-general.md`; as built:
+`docs/heavy-weapons-plant-install.md`).
 
 ## Intent
 

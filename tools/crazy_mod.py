@@ -79,8 +79,14 @@ class Crazy:
 
 # ---------------------------------------------------------------- what the two tanks need
 
-ORDER = ("audioevent", "particlesystem", "fxlist", "objectcreationlist", "locomotor", "weapon", "armor", "damagefx",
-         "object")
+# SpecialPower blocks ride in the Object file ahead of the objects: GameEngine.cpp creates TheSpecialPowerStore before
+# TheThingFactory (2026-12-18 recon), so the Object folder's SpecialPower blocks parse into it
+# the order our blocks are written in: a name the engine looks up while reading a block (INI::parseWeaponTemplate,
+# parseFXList, parseObjectCreationList... store nothing if it is not loaded yet, for good) must come above it. Weapons
+# before OCLs (an OCL's VisiblePayloadWeaponTemplate / Weapon look weapons up; final review 2026-12-19): a weapon's
+# FireOCL / ProjectileDetonationOCL are only names, found after every file is loaded (WeaponStore::postProcessLoad)
+ORDER = ("audioevent", "particlesystem", "fxlist", "locomotor", "weapon", "objectcreationlist", "armor", "damagefx",
+         "specialpower", "object")
 ROOTS = ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling")
 AUDIO_KINDS = ("audioevent", "dialogevent", "musictrack")
 
@@ -100,6 +106,8 @@ def _tokens(text):
 def _value_kind(key):
     """The block kind a field's value names, by the field's name, or None."""
     k = key.lower()
+    if k == "specialpowertemplate":
+        return "specialpower"
     if k == "weapon":
         return "weapon"
     if k == "locomotor":
@@ -164,22 +172,44 @@ def missing_refs(crazy, chaos, blocks):
 # Crazy's own bugs fixed on the copies: (field, value) lines turned into comments. MassiveTankMovingLoop is defined
 # nowhere (not in Crazy, Chaos or Zero Hour): both tanks drove silently in Crazy too (2026-12-18 ruling)
 DROP_LINES = (("SoundMoveLoop", "MassiveTankMovingLoop"),)
+# sound values defined nowhere (2026-12-19 recon): Crazy's empty placeholder NoSound (in about 35 sound fields) and the
+# Major Nuker's MajorNukerVoiceFear. A sound field (_value_kind "audio") holding one of them is dropped the same way;
+# other fields that hold NoSound (TurretMoveStart, Deploy...) are not walked and stay as Crazy has them (silent)
+DROP_VALUES = ("NoSound", "MajorNukerVoiceFear")
+# (object, Crazy's OCL, Chaos's): the Fan Truck's death effect went with Chaos's POW truck; the supply truck's is closest
+OCL_SWAPS = (("AmericaVehicleFanTruck", "OCL_AmericanPOWTruckDeathEffect", "OCL_AmericaSupplyTruckDeathEffect"),)
+DROPPED = "; (Crazy super tanks: dropped, defined nowhere) "
 
 
 def _drop_lines(block):
     lines = block.text.splitlines(keepends=True)
+    drop_values = {v.lower() for v in DROP_VALUES}
     for i, line in enumerate(lines):
         code = _code(line)
-        if "=" in code and any(code.split("=", 1)[0].strip().lower() == f.lower() and
-                               code.split("=", 1)[1].strip().lower() == v.lower() for f, v in DROP_LINES):
-            lines[i] = "; (Crazy super tanks: dropped, defined nowhere) " + line.lstrip()
+        if "=" not in code:
+            continue
+        field, value = (s.strip() for s in code.split("=", 1))
+        if (any(field.lower() == f.lower() and value.lower() == v.lower() for f, v in DROP_LINES) or
+                (_value_kind(field) == "audio" and value.lower() in drop_values)):
+            lines[i] = DROPPED + line.lstrip()
+    for obj, old, new in OCL_SWAPS:
+        if block.kind.lower() == "object" and block.name.lower() == obj.lower():
+            hits = [i for i, line in enumerate(lines) if "=" in _code(line)
+                    and _value_kind(_code(line).split("=", 1)[0].strip()) == "objectcreationlist"
+                    and _code(line).split()[-1:] == [old]]
+            if not hits:
+                raise CrazyMismatch(f"{obj} no longer names {old}")
+            for i in hits:
+                lines[i] = re.sub(r"\b" + re.escape(old) + r"\b", new, lines[i], count=1)
     return block._replace(text="".join(lines))
 
 
-def closure(crazy, chaos, roots=ROOTS):
+def closure(crazy, chaos, roots=ROOTS, fix=None, powers=()):
     """The Crazy-only blocks the roots need (roots included), ordered by ORDER then first seen: every token of a kept
-    block that names a Crazy block of an ORDER kind which Chaos lacks joins. CrazyMismatch when a root is missing or a
-    known field names something defined nowhere."""
+    block that names a Crazy block of an ORDER kind which Chaos lacks joins. `fix(block) -> block` runs on every block
+    after the drop rules and before its tokens are read (a requirement swapped there is never followed). `powers`:
+    SpecialPower names that join as roots unless Chaos has them (units' buttons name them, not the units). CrazyMismatch
+    when a root or power is missing or a known field names something defined nowhere."""
     have = chaos_names(chaos)
     by_name = collections.defaultdict(list)
     for (kind, name) in crazy.blocks:
@@ -190,12 +220,20 @@ def closure(crazy, chaos, roots=ROOTS):
         if ("object", r.lower()) not in crazy.blocks:
             raise CrazyMismatch(f"Crazy Mod has no Object {r}")
         queue.append(("object", r.lower()))
+    for p in powers:
+        if p.lower() in have.get("specialpower", ()):
+            continue
+        if ("specialpower", p.lower()) not in crazy.blocks:
+            raise CrazyMismatch(f"SpecialPower {p} is in neither Chaos nor Crazy Mod")
+        queue.append(("specialpower", p.lower()))
     while queue:
         key = queue.pop(0)
         if key in seen:
             continue
         seen.add(key)
         block = _drop_lines(crazy.blocks[key])
+        if fix is not None:
+            block = fix(block)
         out.append(block)
         for t in _tokens(block.text):
             for kind in by_name.get(t, ()):
@@ -214,7 +252,7 @@ RANGE, VISION = "290.0", "290"
 OLD_RANGES = {"ChinaTankUberGattling": "200.0", "Tank_ChinaTankUberGattling": "225.0"}
 OLD_VISION = "150"
 OBJECT_INI = "Data\\INI\\Object\\PRIVCrazyTanks.ini"
-COMMENT = ("; Crazy super tanks (Lead Beam, Gattlinglord) from Crazy Mod 0.55, private use: generated by "
+COMMENT = ("; Crazy Mod units for the Heavy Weapons Plants, from Crazy Mod 0.55, private use: generated by "
            "build_heavy_weapons_plant.py (do not edit)")
 
 
@@ -247,6 +285,149 @@ def _set_value(block, field, old, new):
     return block._replace(text="".join(lines))
 
 
+def _set_any(block, field, new):
+    """The block with its one `field = ...` line holding `new` (spacing, comment, line end kept); CrazyMismatch unless
+    exactly one such line exists."""
+    lines = block.text.splitlines(keepends=True)
+    pat = re.compile(r"^(\s*" + re.escape(field) + r"\s*=\s*)(\S+)", re.I)
+    hits = [i for i, line in enumerate(lines) if pat.match(_code(line))]
+    if len(hits) != 1:
+        raise CrazyMismatch(f"{block.name}: {field} found {len(hits)} time(s), expected 1")
+    m = pat.match(lines[hits[0]])
+    lines[hits[0]] = m.group(1) + new + lines[hits[0]][m.end(2):]
+    return block._replace(text="".join(lines))
+
+
+def set_pictures(block, picture, portrait):
+    """The unit's one ButtonImage and one SelectPortrait line set to ours (whatever Crazy had)."""
+    return _set_any(_set_any(block, "ButtonImage", picture), "SelectPortrait", portrait)
+
+
+def _is_end(line):
+    return [w.lower() for w in _code(line).split()[:1]] == ["end"]
+
+
+_MODULE = re.compile(r"^\s*(Behavior|Draw|Body|ClientUpdate|ClientBehavior)\s*=", re.I)
+
+
+def _module_spans(lines):
+    """(header, first End after it) line indexes of each module (an upgrade module has no nested blocks)."""
+    for i, line in enumerate(lines):
+        if _MODULE.match(_code(line)):
+            j = next((k for k in range(i + 1, len(lines)) if _is_end(lines[k])), None)
+            if j is not None:
+                yield i, j
+
+
+def _value_words(line, field):
+    m = re.match(r"^\s*" + re.escape(field) + r"\s*=\s*(.*)$", _code(line), re.I)
+    return m.group(1).split() if m else []
+
+
+SCIENCE_DROPPED = "; (Heavy Weapons Plant: no promotion needed) "
+
+
+def swap_prerequisites(block, mapping):
+    """The block with each name on each Prerequisites `Object =` line replaced by mapping[name.lower()] (several names
+    = any one of them; the result de-duplicated in order) and each `Science =` line there commented out (the plant is
+    the gate). A line whose names don't change stays byte-equal. CrazyMismatch for a name the mapping lacks."""
+    lines = block.text.splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines) if _code(line).strip().lower() == "prerequisites"), None)
+    if start is None:
+        return block
+    end = next((j for j in range(start + 1, len(lines)) if _is_end(lines[j])), None)
+    if end is None:
+        raise CrazyMismatch(f"{block.name}: Prerequisites without End")
+    for i in range(start + 1, end):
+        code = _code(lines[i])
+        m = re.match(r"^(\s*Object\s*=\s*)(.*?)\s*$", code, re.I)
+        if m:
+            old, new = m.group(2).split(), []
+            for name in old:
+                if name.lower() not in mapping:
+                    raise CrazyMismatch(f"{block.name}: no building given for its requirement {name}")
+                for w in mapping[name.lower()].split():
+                    if w not in new:
+                        new.append(w)
+            if new != old:
+                lines[i] = m.group(1) + " ".join(new) + lines[i][len(m.group(1)) + len(m.group(2)):]
+        elif re.match(r"^\s*Science\s*=", code, re.I):
+            lines[i] = SCIENCE_DROPPED + lines[i].lstrip()
+    return block._replace(text="".join(lines))
+
+
+def drop_unknown_upgrades(block, known):
+    """The block without what names upgrades Chaos lacks (`known`: Chaos's upgrade names): modules whose TriggeredBy
+    names only unknown upgrades (header to first End, trailing text on it included), unknown names in ConflictsWith
+    (the line goes when none is left) and UpgradeCameoN lines naming one. Module.cpp getUpgradeActivationMasks throws
+    on an unknown name, and Upgrade blocks can't ride in the Object file (TheUpgradeCenter comes after
+    TheThingFactory). No unknown name: the block comes back unchanged."""
+    known = {k.lower() for k in known}
+    lines = block.text.splitlines(keepends=True)
+    drop = set()
+    for i, j in _module_spans(lines):
+        trig = [n for k in range(i + 1, j) for n in _value_words(lines[k], "TriggeredBy")]
+        if trig and all(n.lower() not in known for n in trig):
+            drop.update(range(i, j + 1))
+    for k, line in enumerate(lines):
+        if k in drop:
+            continue
+        code = _code(line)
+        m = re.match(r"^(\s*ConflictsWith\s*=\s*)(.*?)\s*$", code, re.I)
+        if m:
+            names = m.group(2).split()
+            keep = [n for n in names if n.lower() in known]
+            if not keep:
+                drop.add(k)
+            elif keep != names:
+                lines[k] = m.group(1) + " ".join(keep) + line[len(m.group(1)) + len(m.group(2)):]
+        m = re.match(r"^\s*UpgradeCameo\d\s*=\s*(\S+)", code, re.I)
+        if m and m.group(1).upper() != "NONE" and m.group(1).lower() not in known:
+            drop.add(k)
+    return block._replace(text="".join(line for k, line in enumerate(lines) if k not in drop))
+
+
+# the Cookie Crawler's Doughball Wheels come built in (the user, 2026-12-19: "built in bro, keep $1000"): its faster
+# locomotor and ball-wheel models from the start, without the upgrade (Upgrade blocks can't be shipped)
+CRAWLER = "Cook_GLAVehicleBattleBus"
+DOUGHBALL = "Cook_Upgrade_GLADoughballWheels"
+BALL_MODELS = {"UVBttlBusCK": "UVBttlBusCKU", "UVBttlBusCK_D": "UVBttlBusCKU_D", "UVBttlBusCK_D1": "UVBttlBusCKU_D1"}
+
+
+def doughball_built_in(block):
+    """The Crawler with SET_NORMAL CookieCrawlerLocomotorPlus25 (no SET_NORMAL_UPGRADED line), the ball-wheel models in
+    its first draw module and no LocomotorSetUpgrade / ModelConditionUpgrade module for the upgrade. CrazyMismatch on
+    another block or when any old line is not there as expected."""
+    if block.kind.lower() != "object" or block.name.lower() != CRAWLER.lower():
+        raise CrazyMismatch(f"doughball_built_in is for {CRAWLER}, not {block.name}")
+    block = _set_value(block, "Locomotor", "SET_NORMAL CookieCrawlerLocomotor", "SET_NORMAL CookieCrawlerLocomotorPlus25")
+    lines = block.text.splitlines(keepends=True)
+    upgraded = [i for i, line in enumerate(lines) if re.match(r"^\s*Locomotor\s*=\s*SET_NORMAL_UPGRADED\b", _code(line),
+                                                              re.I)]
+    if len(upgraded) != 1:
+        raise CrazyMismatch(f"{CRAWLER}: SET_NORMAL_UPGRADED found {len(upgraded)} time(s), expected 1")
+    draws = [i for i, line in enumerate(lines) if re.match(r"^\s*Draw\s*=", _code(line), re.I)]
+    if len(draws) < 2:
+        raise CrazyMismatch(f"{CRAWLER}: {len(draws)} draw module(s), expected 2")
+    seen = set()
+    for i in range(draws[0] + 1, draws[1]):
+        m = re.match(r"^(\s*Model\s*=\s*)(\S+)", _code(lines[i]), re.I)
+        if m and m.group(2) in BALL_MODELS:
+            seen.add(m.group(2))
+            lines[i] = m.group(1) + BALL_MODELS[m.group(2)] + lines[i][m.end(2):]
+    if seen != set(BALL_MODELS):
+        raise CrazyMismatch(f"{CRAWLER}: first draw module has models {sorted(seen)}, expected {sorted(BALL_MODELS)}")
+    drop, gone = {upgraded[0]}, 0
+    for i, j in _module_spans(lines):
+        if (re.match(r"^\s*Behavior\s*=\s*(LocomotorSetUpgrade|ModelConditionUpgrade)\b", _code(lines[i]), re.I)
+                and any(DOUGHBALL.lower() in _code(lines[k]).lower() for k in range(i + 1, j))):
+            drop.update(range(i, j + 1))
+            gone += 1
+    if gone != 2:
+        raise CrazyMismatch(f"{CRAWLER}: {gone} Doughball upgrade module(s), expected 2")
+    return block._replace(text="".join(line for k, line in enumerate(lines) if k not in drop))
+
+
 def toughen(blocks):
     """Range 290 on every copied weapon a tank's WeaponSets name, VisionRange 290 on both tanks; old values checked."""
     by = {b.name.lower(): i for i, b in enumerate(blocks)}
@@ -263,55 +444,19 @@ def toughen(blocks):
     return out
 
 
-# (object, field, Crazy's value, ours): the Gattlinglord named Chaos's Original Emperor's pictures (Cameo Names then
-# drops its labelled redraw of them: two units on one picture); the Lead Beam's portrait LeadBeam_L exists nowhere
-PICTURE_FIELDS = (("ChinaTankUberGattling", "SelectPortrait", "LeadBeam_L", "LeadBeam"),
-                  ("Tank_ChinaTankUberGattling", "SelectPortrait", "SNEmpTank_L", "PRIVHWP_Gattlinglord_L"),
-                  ("Tank_ChinaTankUberGattling", "ButtonImage", "SNEmpTank", "PRIVHWP_Gattlinglord"))
-
-
-# (object, Crazy's building, Kwai's): the Lead Beam needed generic China buildings, which a Kwai player never has
-PREREQUISITES = (("ChinaTankUberGattling", "ChinaWarFactory", "Tank_ChinaWarFactory"),
-                 ("ChinaTankUberGattling", "ChinaPropagandaCenter", "Tank_ChinaPropagandaCenter"))
-
-
-def for_kwai(blocks):
-    """PREREQUISITES on the tanks' Object blocks (old values checked, CrazyMismatch)."""
-    by = {b.name.lower(): i for i, b in enumerate(blocks)}
-    out = list(blocks)
-    for obj, old, new in PREREQUISITES:
-        i = by.get(obj.lower())
-        if i is None:
-            raise CrazyMismatch(f"{obj} is not among the copied blocks")
-        out[i] = _set_value(out[i], "Object", old, new)
-    return out
-
-
-def repicture(blocks):
-    """PICTURE_FIELDS on the two tanks' Object blocks; old values checked (CrazyMismatch)."""
-    by = {b.name.lower(): i for i, b in enumerate(blocks)}
-    out = list(blocks)
-    for obj, field, old, new in PICTURE_FIELDS:
-        i = by.get(obj.lower())
-        if i is None:
-            raise CrazyMismatch(f"{obj} is not among the copied blocks")
-        out[i] = _set_field(out[i], field, old, new)
-    return out
-
-
 # the user, 2026-12-18: "make the gattling lord and lead beam has no max": Crazy's one `MaxSimultaneousOfType = 1`
 # line on each tank becomes a comment (no line = the engine's default 0, no limit)
 UNLIMIT = ("MaxSimultaneousOfType", "1")
 
 
-def unlimit(blocks):
-    """Both tanks' MaxSimultaneousOfType line turned into a comment; CrazyMismatch unless each tank has exactly one
+def unlimit(blocks, objects=ROOTS):
+    """The given objects' MaxSimultaneousOfType line turned into a comment; CrazyMismatch unless each has exactly one
     such line and it holds 1."""
     field, old = UNLIMIT
     pat = re.compile(r"^\s*" + re.escape(field) + r"\s*=\s*(\S+)", re.I)
     by = {b.name.lower(): i for i, b in enumerate(blocks)}
     out = list(blocks)
-    for root in ROOTS:
+    for root in objects:
         i = by.get(root.lower())
         if i is None:
             raise CrazyMismatch(f"{root} is not among the copied blocks")
@@ -333,13 +478,13 @@ def unlimit(blocks):
 HERO_TAG = "HERO"
 
 
-def unhero(blocks):
-    """Both tanks' KindOf without HERO (spacing and comment kept); CrazyMismatch unless each tank has exactly one
+def unhero(blocks, objects=ROOTS):
+    """The given objects' KindOf without HERO (spacing and comment kept); CrazyMismatch unless each has exactly one
     KindOf line and HERO is in it once."""
     pat = re.compile(r"^\s*KindOf\s*=", re.I)
     by = {b.name.lower(): i for i, b in enumerate(blocks)}
     out = list(blocks)
-    for root in ROOTS:
+    for root in objects:
         i = by.get(root.lower())
         if i is None:
             raise CrazyMismatch(f"{root} is not among the copied blocks")
@@ -364,6 +509,9 @@ def object_ini(blocks):
 # ---------------------------------------------------------------- art and sound files
 
 ART_EXTS = (".w3d", ".tga", ".dds", ".wav")
+# files a Crazy model names that exist nowhere, not even in Crazy (Crazy shipped them that way): the C.F.O.'s model
+# names texture.tga (2026-12-18 recon); the game draws that part untextured, as in Crazy
+ALLOWED_MISSING = ("texture.tga",)
 
 
 def game_paths(chaos):
@@ -400,7 +548,7 @@ def assets(crazy, blocks, have, pictures=()):
             return True
         hit = next((mine[a] for a in alts if a in mine), None)
         if hit is None:
-            if required:
+            if required and name not in ALLOWED_MISSING:
                 missing.append(name)
             return False
         if hit not in out:

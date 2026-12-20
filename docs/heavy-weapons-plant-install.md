@@ -16,8 +16,11 @@ Kwai's longest is the Gun Battery at 420). A V4 reaches 800 and one 900-damage m
 | Where | wherever the player is Kwai and the add-on is on: skirmish, Generals Challenge as Kwai, udr's China01-12 Chaos Tank. Not the China 01-12 Artillery campaign (the player is the Artillery General there) |
 | Computer Kwai | gets the button too, but never builds the plant (it is in no AI build list) |
 
-More units later: one line per unit in `UNITS` (`tools/heavy_weapons_plant.py`), then rebuild this add-on, Cameo
-Names (3 looks) and Tooltip Marks. Free slots on the plant's panel: 2-12.
+Since 2026-12-19 **every general but Thrax, Leang and the Salvage General** has a plant too, building Crazy Mod units
+of his side: see "A plant for every general" below.
+
+More units later: one line per unit in `UNITS` or `CRAZY_UNITS` (`tools/heavy_weapons_plant.py`), then rebuild this
+add-on, Cameo Names (3 looks) and Tooltip Marks.
 
 Design: `docs/superpowers/specs/2026-12-08-heavy-weapons-plant-design.md`; plan:
 `docs/superpowers/plans/2026-12-08-heavy-weapons-plant.md`. Code: `tools/heavy_weapons_plant.py`,
@@ -51,7 +54,9 @@ by the user for Kwai "tougher like Chaos":
   block kind in any INI file (EA `INI.cpp` `theTypeTable`), and loads `Data\INI\Object\` whole. So
   `tools/crazy_mod.py` walks every block the two tanks need, skips what Chaos already has, and writes the rest (12
   blocks: 1 AudioEvent, 1 ParticleSystem, 2 FXList, 1 OCL, 1 Locomotor, 4 Weapon, 2 Object) into ONE new file,
-  `Data\INI\Object\PRIVCrazyTanks.ini`, in that order (weapons before the objects that name them). Chaos's own Weapon.ini
+  `Data\INI\Object\PRIVCrazyTanks.ini`, in load order (since 2026-12-19: sounds, particles, FX, locomotors, weapons,
+  OCLs, armor, special powers, objects: every name the engine looks up while reading a block is defined above it; a
+  weapon's OCLs are only names, found after loading). Chaos's own Weapon.ini
   etc. are not copied. Also shipped from Crazy: 5 models (`Art\W3D\NVLeadBeam*`, `NVGattLrd*`), 4 textures (incl.
   the Lead Beam picture sheet `LeadBeam.tga`) and 3 sounds (`Data\Audio\Sounds\LeadBeam1-3.wav`). The Gattlinglord's
   pictures are our own `PRIVHWP_Gattlinglord` / `_L`, copies of Zero Hour's Emperor pictures (the Emperor's
@@ -63,17 +68,130 @@ by the user for Kwai "tougher like Chaos":
   `docs/superpowers/plans/2026-12-18-crazy-super-tanks.md`; tests: `tests/test_crazy_mod.py` and
   `CrazyTanksPlantTests` in `tests/test_heavy_weapons_plant.py`.
 
+## A plant for every general (2026-12-19)
+
+The user: "can we add too heavy weapon plant on each general bro?", then "on thrax, leang, salvage we leave it, the
+rest will need heavy weapon plant". Each plant is a renamed copy of that general's own War Factory (USA, China) or
+Arms Dealer (GLA): its door, rally point and Sell (the China ones also their mines upgrade) kept, **$2000 / 30 s, one
+per player**, power like the factory it copies. Generals without Crazy units of their own build their side's (the
+user's "option 1"); plain GLA builds the Cookie General's. Each Crazy unit is copied once and keeps Crazy's own
+price, health and weapons; its requirements name every general's building that fits (one `Prerequisites` line with
+several names = any of them).
+
+| General | Button on | Needs first | Picture | Builds (each needs first) |
+|---|---|---|---|---|
+| Kwai (Tank) | dozer, slot 12 | Industrial Plant | missile between red roofs | V4 Launcher (War Factory), Lead Beam and Gattlinglord (War Factory + Propaganda Center), unchanged |
+| plain USA, Granger (Air Force), Alexander (Super Weapon), Laser, Armor | dozer, slot 12 | Strategy Center | tank in a hangar (new, Codex, the user's pick "USA A") | **Battletank**, **Buzzsaw Paladin**, **Fan Truck** (War Factory) |
+| plain China | dozer, slot 12 (page 1 of the tidied menu, see "Tidy dozer menus") | Propaganda Center | Kwai's | **Lead Beam** (War Factory + Propaganda Center), **Nunchaku Tank** (War Factory) |
+| Infantry | dozer, slot 12 | Propaganda Center | Kwai's | **M.R.L.S.** (War Factory), **Propaganda Truck** (War Factory + Propaganda Center, no limit) |
+| Tao (Nuke) | dozer, slot 12 (page 1 of the tidied menu) | Propaganda Center | Kwai's | **Gattling Nuke Cannon** (War Factory + Propaganda Center, no limit), **Major Nuker** (Barracks, no limit) |
+| plain GLA | worker, slot 11 | Palace | cannon pickup under an awning (new, Codex, "GLA A") | **C.F.O.**, **Quad Cookie**, **Cookie Crawler** (Arms Dealer; the Crawler also Palace), **Jordan** (Palace) |
+| Juhziz (Demolition) | worker, slot 11 | Palace | GLA A | **Terromahawk** (nothing else) |
+| Kassad (Stealth) | worker, slot 10 | Palace | GLA A | **Combat Cycle Squad** (Arms Dealer), **Angry Mob** (Barracks + Palace) |
+
+Until the dozer menu tidy merged (2026-12-20), plain China's plant sat on his dozer's second page (slot 12) and Tao's
+on his second page's slot 11, in place of its repeat of Command Center: Chaos's first pages had no free slot that
+shows. Hotkey **V** on the dozers ("Hea&vy"), **Y** on the GLA workers ("Heav&y": V is taken there). What changed from
+Crazy, all in `tools/crazy_mod.py` / `tools/heavy_weapons_plant.py`:
+
+- Requirements: Crazy's generic names (`ChinaWarFactory`...) become every general's matching building; the C.F.O.'s
+  Airfield (no GLA general has one) becomes the Arms Dealer.
+- No build limit on the Propaganda Truck, the Gattling Nuke Cannon and the Major Nuker (like Kwai's tanks); Crazy's
+  "Build Limit: 1" tooltip line goes wherever it was (the Battletank's and the Gattling Nuke Cannon's tooltips).
+- Cookie Crawler: built with the Cookie General's Doughball Wheels (the user: "built in bro, keep $1000"), so it runs
+  at the wheels' speed and its upgrade button is gone.
+- Copied button lists: the units' own lists come along (M.R.L.S. Ground Attack, the Propaganda Truck's speakers, the
+  Major Nuker's strike beacon, with Crazy's two special powers); the Fan Truck's list drops Crazy's Scout / Hellfire
+  Drone buttons, which in Chaos both buy the Battle Drone (it keeps Battle Drone, like Chaos's Paladin).
+- The Battletank and Buzzsaw Paladin name Chaos's Paladin list, whose slot 2 is IR Smoke: a power Chaos gave its
+  Paladin, not these tanks (a dead button). They get our copy without it, `PRIV_HWP_AmericaTankPaladinCommandSet`
+  (Battle Drone, Attack Move, Guard, Stop; `LIST_TRIMS`).
+- The Major Nuker's strike beacons are named "Nuclear Strike Beacon": their text (`OBJECT:NuclearStrikeBeacon`) was in
+  no Generals.str, not even Crazy's, so they showed MISSING on hover.
+- The plain USA War Factory has a second page (`..._Down`, opened by a page button). The plant's list keeps no page
+  button, so that page folds into the plant's one list: both page-switch modules of the copy name the same list.
+- Upgrade names Chaos lacks are dropped from the copied modules (an unknown upgrade name crashes the match the first
+  time the module is checked); sounds Crazy names but never defines are dropped too; the Fan Truck's death effect
+  points at Chaos's.
+- Pictures: the units with Crazy pictures keep them (shipped with the add-on); the others copy a Chaos picture under
+  our own name, so Cameo Names can name it. Crazy's Combat Cycle Squad picture, which its bikes share, says "Combat
+  Cycle" with no icon: Cameo Names' shared pictures rule (merged the same day) names a picture whose users' names all
+  start with one name. Before that merge it stayed unnamed.
+
+Two load-order traps the final review found (both fixed and pinned by `LoadOrderTests` in
+`tests/test_hwp_every_general.py`, which replay the engine's order):
+
+- The game reads the files directly in `Data\INI\Object\` (ours) before the ones in its subfolders (Chaos's; EA
+  `INI::loadDirectory`). Chaos's GLA Arms Dealer file ends with `ObjectReskin GLAHoleArmsDealer GLAHole`; a copy of
+  it in our plant file would load before `GLAHole` exists, and the engine throws (`ThingFactory`): the game would not
+  start. Each plant file now holds only the factory's Object block (Chaos's own file still defines the hole).
+- An OCL looks its weapons up while it is read (`INI::parseWeaponTemplate`: nothing is stored if the weapon is not
+  loaded yet, and it is never looked up again). Crazy's `OCL_NukeCannonStrike` (the Major Nuker's strike) names
+  `NukeCannonStrikeDamageWeapon`, so `PRIVCrazyTanks.ini` writes weapons before OCLs.
+
+Design: `docs/superpowers/specs/2026-12-18-heavy-weapons-plant-every-general-design.md`; plan:
+`docs/superpowers/plans/2026-12-19-heavy-weapons-plant-every-general.md`; tests: `tests/test_hwp_every_general.py`
+(+ the widened plant, Crazy, Cameo Names and Tooltip Marks tests). Preview (Crazy art, `dist\` only):
+`dist\hwp-every-general.png`; the plant picture drafts: `previews/hwp-plant-pictures-usa-gla.png`.
+
+## Tidy dozer menus: Tao and plain China (2026-12-19)
+
+The user: "can we rearrange the menu of dozer for building? i see the kwai is neat if we compare to tao". Of Chaos
+v49's 15 dozer/worker menus, 13 already have Kwai's two pages (buildings, then base defenses, with a flip button).
+**Tao (Nuke General) and plain China** still had Chaos's older "Scroll down" list: page 1 mixed in 3 defenses, page 2
+repeated 6 buildings. With this add-on on, both get Kwai's two pages and Kwai's own flip buttons ("Chinese Base
+Defe&nses" / "Chi&nese Structures"):
+
+| General | Page 1: buildings (top row / bottom row, left to right) | Page 2: base defenses (slot order) |
+|---|---|---|
+| Tao | Power Plant, Barracks, Supply Center, War Factory, Command Center, Nuclear Warfare Bunker, *Base Defenses* / Internet Center, Airfield, Propaganda Center, Nuclear Research Plant, Nuclear Missile, *Heavy Weapons Plant*, Clear Mines | Fallout Bunker, Gattling Cannon, Speaker Tower, Tank Bunker, Nuke Site, Listening Post, Gun Battery |
+| plain China | Power Plant, Barracks, Supply Center, War Factory, Command Center, Listening Post, *Base Defenses* / Internet Center, Airfield, Propaganda Center, *(empty)*, Nuclear Missile, *Heavy Weapons Plant*, Clear Mines | Bunker, Gattling Cannon, Speaker Tower, Tank Bunker, Flame Tower, Listening Post, Gun Battery, Mine Dispenser |
+
+- Buildings sit in Kwai's slots wherever Kwai has the same one; Tao's two tech buildings take Kwai's Industrial Plant
+  and Radar Jammer slots. Defenses take Kwai's (and Infantry's) defense slots. Slot 12 of both page 1s holds their
+  Heavy Weapons Plant (Kwai's spot; see "A plant for every general").
+- Plain China's **Listening Post is on both pages** (the user's pick): its computer builds five defenses but only four
+  hidden slots are free, and without it computer China would stop putting up Listening Posts (they spot stealth units).
+- **Why in this add-on:** the exe reads one `Data\INI\CommandSet.ini`, and this add-on already ships it. So the tidy
+  rides in its copy (`tools/dozer_tidy.py`, run by `heavy_weapons_plant.command_set_ini` before the plant's own line).
+  With the add-on off, Chaos's old order comes back. No object, button or text changes: Kwai's two flip buttons grant
+  the same upgrades (`Upgrade_GLAWorkerFakeCommandSet` / `...RealCommandSet`) both dozers already swap lists on.
+- **The computer:** its dozer builds only what page 1 holds (slots 1-18; 15-18 are hidden, Chaos's "needed for AI"
+  slots; `BuildAssistant::isPossibleToMakeUnit`), and it never flips pages. After the tidy, computer **Tao loses only
+  the Nuke Site** (no script or map build list uses it); computer plain China can build exactly what it could.
+- **Hotkeys** (letters unchanged; when two buttons on a page share a letter, the first in slot order gets the key, the
+  other still works by clicking):
+
+| Page | Letter | Key goes to | The other one (click) |
+|---|---|---|---|
+| Tao 1 | N | Nuclear Research Pla&nt | Chinese Base Defe&nses (same clash as Kwai's page 1) |
+| Tao 2 | K / T / L | Fallout Bun&ker / Speaker &Tower / &Listening Post | Tank Bunker / Nuke Site / Clear Mines |
+| plain China 1 | L | &Listening Post | C&lear Mines |
+| plain China 2 | K / N / L | Bun&ker / Mi&ne Dispenser / &Listening Post | Tank Bunker / Chinese Structures / Clear Mines |
+
+  V stays free on both page 1s (the plant's Hea&vy). Keys that now pick something else than in Chaos's old menu:
+  plain China page 1 **L** places a Listening Post (it was Clear Mines, still a click); Tao page 1 **K** builds the
+  Nuclear Warfare Bunker (it was the Fallout Bunker, now page 2's K).
+- The build stops (`TidyMismatch`) when Chaos's four lists are not exactly v49's, a flip button or a dozer's page swap
+  changed, a button is missing, or the computer would lose more than Tao's Nuke Site.
+- Design: `docs/superpowers/specs/2026-12-19-dozer-menu-tidy-design.md`; plan:
+  `docs/superpowers/plans/2026-12-19-dozer-menu-tidy.md`; tests: `tests/test_dozer_tidy.py`, `test_tidied_sets` in
+  `tests/test_heavy_weapons_plant.py`.
+
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
 
 | Path | Content |
 |---|---|
-| `Data\INI\CommandSet.ini` | Chaos's whole file, byte for byte, but one line added to Kwai's dozer list (`12 = PRIV_Command_ConstructHeavyWeaponsPlant`), then the plant's two lists at the end (V4 on 1, Mines/EMP Mines 13, Sell 14) |
-| `Data\INI\CommandButton.ini` | Chaos's whole file, byte for byte, then the dozer's plant button and the V4 build button at the end |
+| `Data\INI\CommandSet.ini` | Chaos's whole file, byte for byte, but the slot lines of Tao's and plain China's two dozer lists rewritten (see "Tidy dozer menus") and each plant's button added to its general's dozer / worker list, then every plant's lists and the Crazy units' own lists at the end |
+| `Data\INI\CommandButton.ini` | Chaos's whole file, byte for byte, then the plants' dozer buttons, the units' build buttons and the 3 copied Crazy buttons at the end |
 | `Data\INI\Object\PRIVHeavyWeaponsPlant.ini` | `PRIV_Tank_ChinaHeavyWeaponsPlant`: Chaos's War Factory block with the name, text, time, requirement, button lists, pictures changed and `MaxSimultaneousOfType = 1` added |
-| `Data\INI\MappedImages\TextureSize_512\PRIVHeavyWeaponsPlant.ini` | `PRIVHWP_Plant`, `PRIVHWP_Plant_L`: the plant's own picture (top-left 120 x 96 of the sheet below); `PRIVHWP_V4`: a copy of Chaos's V4 picture |
-| `Art\Textures\PRIVHWP_Plant.tga` | The plant's picture sheet: 128 x 128, 24-bit TGA, the picture at the top left, black around it; drawn from `tools\pictures\heavy_weapons_plant.png` |
+| `Data\INI\Object\PRIVHeavyWeaponsPlant_<key>.ini` (11) | The other plants, the same way from each general's own War Factory / Arms Dealer (`USA`, `AirF`, `SupW`, `Lazr`, `Armor`, `China`, `Infa`, `Nuke`, `GLA`, `Demo`, `Slth`) |
+| `Data\INI\Object\PRIVCrazyTanks.ini` | Every Crazy Mod block the 17 units need that Chaos lacks (sounds, particles, FX, OCLs, locomotors, weapons, special powers, the units), in load order |
+| `Data\INI\MappedImages\TextureSize_512\PRIVHeavyWeaponsPlant.ini` | The 3 plant pictures (+ portraits) on our sheets; `PRIVHWP_V4` and the units' pictures (copies of Chaos pictures under our names, or Crazy's) |
+| `Art\Textures\PRIVHWP_Plant.tga`, `PRIVHWP_PlantUSA.tga`, `PRIVHWP_PlantGLA.tga` | The plant picture sheets: 128 x 128, 24-bit TGA, the picture at the top left, black around it; drawn from `tools\pictures\heavy_weapons_plant.png`, `_usa.png`, `_gla.png` |
+| `Art\W3D\`, `Art\Textures\`, `Data\Audio\Sounds\` | Crazy Mod's models, textures, button pictures and sounds the units use (private use) |
 
 The plant's picture (2026-12-08): the user asked for a new building picture drawn by Codex (its image generation
 tool). Codex drew 3 (a launcher leaving a hangar; a missile on a rail with a gantry crane; a missile nose-up in a
@@ -107,17 +225,18 @@ Names also names both buttons' pictures (and the plant's portrait) and adds its 
 
 ```powershell
 cd D:\PROJECTFILE\Project_AI\cnc-generals
-python -I -m unittest discover -s tests -t . -p test_heavy_weapons_plant.py
+python -I -m unittest discover -s tests -t . -p "test_h*.py"      # the plant + every general
 python -I build_heavy_weapons_plant.py
 python -I build_cameo_names.py --style classic      # and modern / tactical, whichever look is installed
 python -I build_tooltip_marks.py
-python -I build_heavy_weapons_plant.py --preview dist\heavy-weapons-plant-crazy-tanks.png   # buttons, 3 looks (Crazy art: never commit)
+python -I build_heavy_weapons_plant.py --preview dist\hwp-every-general.png   # all 33 buttons, 3 looks (Crazy art: never commit)
 ```
 
 The two whole-file copies freeze **every** button list and button at Chaos v49 while the add-on is on: after a Chaos
 update, rebuild and reinstall all of them. The build stops, writing nothing (`PlantMismatch`), when Chaos's dozer list
 (slot 12 taken, list missing or doubled), War Factory, its button lists, V4, Industrial Plant or text are not as
-expected, or when one of the new names (picture sheet included) already exists. No other add-on may ship `Data\INI\CommandSet.ini` (the test
+expected, or when one of the new names (picture sheet included) already exists; it also stops (`TidyMismatch`) when
+Tao's or plain China's dozer lists are not v49's. No other add-on may ship `Data\INI\CommandSet.ini` (the test
 `test_shared_paths_with_installed_addons` checks the installed ones; only Cameo Names may share CommandButton.ini).
 
 ## Install
@@ -143,7 +262,20 @@ then (no list names the 2 buttons, which is allowed).
   add-on's own CommandButton.ini then wins).
 - Maps whose map.ini gives Kwai's dozer its own button list (Avis Interitus P2) show the plant only after the Base
   Defenses toggle is used once (Chaos's toggle switches back to the normal list).
+- Tao's and plain China's dozers: the plant sits on page 1, slot 12, of their tidied menus (below).
+- Mission maps whose map.ini gives the dozers / workers their own lists show no plant button there: Desert Gauntlet
+  v2; United Factions 5 and 6; Avis Interitus (P1, P2 Easy/Medium/Hard); Bellum Calamitatis A/B; TK-Part 01 / 05 /
+  08. The play-as campaign copies are not affected.
+- A computer player gets the button too but never builds a plant (no AI build list names it).
 - Map.ini changes that add modules to Kwai's dozer (Cash Bounty, Wheel of Death) still work.
+- Tao's and plain China's dozers show the tidy two-page menu wherever the add-on is on (skirmish, challenge and
+  campaign maps); with it off, Chaos's old scroll list comes back. Both Maps folders checked 2026-12-19:
+  - "Battle for Arthandir - Mission 4" (Generals Vanguard) changes Tao's dozer (`Nuke_ChinaVehicleDozer`) only in
+    looks and death (its draw modules and `ModuleTag_07`), not its lists: the tidy menu shows there too.
+  - Avis Interitus P2, Bellum Calamitatis B and United Factions Missions 6-8 give plain China's dozer a whole list of
+    their own, with no flip button. Those maps keep showing their own list, as before (Chaos's old pages never showed
+    there either).
+- The computer playing Tao no longer builds Nuke Sites (no script or map build list uses them).
 - Multiplayer: every player needs the same add-on (it changes game data).
 
 ## In-game checklist
@@ -166,6 +298,28 @@ Skirmish as Kwai, fresh game, Cameo Names Classic on:
 | 12 | No limit: you can queue and keep several Lead Beams and several Gattlinglords; their tooltips show no "Build Limit" or "Max"; no hero crosshair on the minimap | Note what happens |
 | 13 | The Gattlinglord takes the bunker, gatling and speaker add-ons (buttons on its panel) | Note which fails |
 
+Every general (2026-12-19): skirmish, fresh game, $30k start, Cameo Names on:
+
+| # | General | Check |
+|---|---|---|
+| 14 | Any USA general (try Granger and plain USA) | Dozer: "Heavy Weapons Plant" (tank-in-a-hangar picture), key V, greyed until a Strategy Center exists. The plant builds Battletank / Buzzsaw Paladin / Fan Truck, greyed until a War Factory exists. The Battletank's turrets and lasers work. |
+| 15 | plain China | Plant on the dozer's **first page**, bottom row, next to Clear Mines (tidied menu). Lead Beam + Nunchaku Tank. |
+| 16 | Infantry | M.R.L.S. (key R, its ground-attack button works) + Propaganda Truck (no limit, speakers button). |
+| 17 | Tao | Plant on the **first page**, bottom row, next to Clear Mines (tidied menu). Gattling Nuke Cannon (no limit) + Major Nuker (walks out of the plant; strike beacon button). |
+| 18 | plain GLA | Worker: key Y, pickup-under-an-awning picture. C.F.O. **takes off** from the plant; Quad Cookie; Cookie Crawler is fast (110) with ball wheels; Jordan walks out. |
+| 19 | Juhziz | Terromahawk **takes off** from the plant and drops 2 terrorists. |
+| 20 | Kassad | Combat Cycle Squad (8 bikes) + Angry Mob walk out. |
+| 21 | Kwai | Unchanged: V4, Lead Beam, Gattlinglord as before. |
+
+Tidy dozer menus (2026-12-19; numbered 14-17 on the branch), skirmish, plant add-on on:
+
+| # | Check | If it fails |
+|---|---|---|
+| 22 | As **Tao**: the dozer's first page shows only buildings (and the plant); "Chinese Base Defenses" (top right) flips to a page of only defenses; "Chinese Structures" flips back; every building and defense places | Game didn't start: tell Claude; note any missing building |
+| 23 | The same as **plain China**; its Listening Post is on both pages | Note what is missing or doubled |
+| 24 | Hotkeys: as Tao, N on page 1 builds the Nuclear Research Plant and V the plant; as plain China, L on page 1 builds the Listening Post and V the plant | Note what the key picks |
+| 25 | Against a **computer Tao** and a **computer plain China**: they still put up bunkers, gattlings and speaker towers (and plain China a Listening Post) | Note which defense never appears |
+
 ## Results
 
 - 2026-12-18 Crazy super tanks built (branch `worktree-crazy-super-tanks`), merged into local main, rebuilt there
@@ -186,6 +340,29 @@ Skirmish as Kwai, fresh game, Cameo Names Classic on:
   Vanguard: `V015`/`V016`/`V017` swapped again (old ones in `dist\backup\2026-12-18-vanguard-before-no-limit\`), load
   check menu in 8 s, no crash report. Suite on the branch: 1512/1513 (only `test_real_layout`). Check 12 now reads "no
   limit, no crosshair".
+- 2026-12-20 a plant for every general but Thrax, Leang and Salvage (branch `hwp-every-general`, with the final review's
+  2 fixes and its 4 minors fixed) merged into local main as 9e76c99 (not pushed), together with Cameo Names shared
+  pictures (Crazy's Combat Cycle Squad picture now says "Combat Cycle"). Rebuilt in main (byte-identical to the merge
+  commit's build) and INSTALLED on the user's "install bro" (the first UAC prompt was cancelled): plant 18,209,145 bytes
+  `1D60A033...AB90305A`, Cameo Names Modern 74,784,161 `2ACD6680...6982E391`, Classic 74,784,161
+  `0BD72A19...89A4458D`, Tactical 74,792,949 `0323E929...B5C3FF6E`, Tooltip Marks 815,503 `74C0AB19...0C3BE4A8`;
+  every installed file matches its build by sha256. Old ones in `dist\backup\2026-12-20-before-every-general\`; no
+  font change (none reinstalled). Generals Vanguard: `V015`/`V016`/`V017` swapped in place (old ones in
+  `dist\backup\2026-12-20-vanguard-before-every-general\`), load check menu in 8 s, no crash report. Suite on merged
+  main: 1583/1584 (only `test_real_layout`). Checks 14-21 pending.
+- 2026-12-19 tidy dozer menus BUILT on branch `dozer-menu-tidy` (before the plant for every general): plant 4,997,246
+  bytes `34A30945...97A235BD`. Built a second time with the tidy switched off: that plant was then the installed one
+  (4,997,718 `31DB6548...AEC482B8`) and differed from the tidy build only in `Data\INI\CommandSet.ini`; the three Cameo
+  Names looks were byte-identical with and without the tidy (Classic and Modern 71,608,497, Tactical 71,617,049).
+- 2026-12-20 tidy merged into local main on top of the plant for every general (not pushed); plain China's and Tao's
+  plants moved to page 1 slot 12 of the tidied menus (they were on page 2). Rebuilt from the merge commit: plant
+  18,208,721 bytes `D43ED4C8...24DDA503`, which differs from the installed every-general plant only in
+  `Data\INI\CommandSet.ini` (the 4 dozer lists); Cameo Names Modern / Classic / Tactical and Tooltip Marks came out
+  byte-identical to the installed ones (not reinstalled). Generals Vanguard: `V016` swapped (old one in
+  `dist\backup\2026-12-20-vanguard-before-dozer-tidy\`), load check menu in 7 s, no crash report. GenLauncher: the
+  first UAC prompt was cancelled; installed on the user's next "install bro" the same day, installed plant matches the
+  build by sha256 (old one in `dist\backup\2026-12-20-before-dozer-tidy\`). Suite on the merged tree: 1602/1603 (only
+  `test_real_layout`, from the Starting Base test add-on). Checks 22-25 pending.
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names
