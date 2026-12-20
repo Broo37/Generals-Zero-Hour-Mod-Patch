@@ -42,6 +42,9 @@ STAND_INS = {
     "Tank_ChinaSentryTower": "Nuke_ChinaGattlingCannon",             # Ramjet Turret
     "Tank_Command_UpgradeChinaNuclearTanks": "Command_UpgradeChinaFusionReactors",
     "Tank_Command_UpgradeChinaUraniumShells": "Command_UpgradeChinaWGUraniumShells",
+    # China06's civilian Industrial Plant (2026-12-20): his tech building of the same kind (needs the War Factory,
+    # sells upgrades, capturable); it stood next to udr's civilian Power Plant and Propaganda Center, already his
+    "Tank_ChinaIndustrialPlant": "Nuke_ChinaNuclearResearchPlant",
 }
 # Kwai's rank powers whose Tao version has another name; only in the player's science lines. Each must be on
 # Kwai's promotion screen: udr's locks on a power Kwai can't buy (like SCIENCE_ArtilleryTraining) did nothing in his

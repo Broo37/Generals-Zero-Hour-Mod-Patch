@@ -45,14 +45,19 @@ udr's. No rebalancing: a mission may play easier or harder as Tao.
 | `Tank_ChinaSentryTower` | Ramjet Turret ($1200) | `Nuke_ChinaGattlingCannon` | Tao's basic defense ($1000) |
 | `Tank_Command_UpgradeChinaNuclearTanks` | Nuclear Tanks button | `Command_UpgradeChinaFusionReactors` | Tao's tank speed upgrade |
 | `Tank_Command_UpgradeChinaUraniumShells` | Uranium Shells button | `Command_UpgradeChinaWGUraniumShells` | Tao's shell damage upgrade |
+| `Tank_ChinaIndustrialPlant` | Industrial Plant ($2000) | `Nuke_ChinaNuclearResearchPlant` | Nuclear Research Plant ($1500): his tech building of the same kind (2026-12-20) |
 
 udr's scripts put the two upgrade buttons on the power plant (slots 7 and 9), because the missile silo that normally
 sells them is locked early on. Tao's power plant has the same slots free, so his power plant sells Fusion Reactors
 and Weapons Grade Uranium Shells.
 
-The one leftover is Kwai's Industrial Plant (`Tank_ChinaIndustrialPlant`), owned by civilians in China06. Tao has
-none, so it stays as udr placed it. WorldBuilder's object labels (for example `Tank_ChinaTankDragon 2632`) also keep
-udr's text: they are names, not types, and no script uses them.
+China06 has a small civilian base near the GLA Arms Dealer: a Power Plant, a Propaganda Center and an Industrial
+Plant, all Kwai's on udr's map and all capturable. Until 2026-12-20 the Industrial Plant stayed Kwai's (it was listed
+as a leftover Tao has no version of), so capturing it gave Tao Kwai's Reactive Armor, Advanced Autoloader and Chain
+Guns. The user: "i played as tao but in the map still kwai's industrial plant". Tao's Nuclear Research Plant is the
+same kind of building (needs the War Factory, sells his nuke upgrades, capturable), so the whole base is his now. No
+script names that plant. Nothing Kwai's is left on any copy. WorldBuilder's object labels (for example
+`Tank_ChinaTankDragon 2632`) still keep udr's text: they are names, not types, and no script uses them.
 
 ### Rank powers with another name for Tao
 
@@ -211,6 +216,9 @@ Start the game again so the new maps show in the list (Skirmish).
 8. `China01 Chaos Nuke` on Generals Vanguard: the intro plays to the end. A nuke goes off at the parade, then
    the white flash, the ruins, the pan, and you get control at your base. **Passed 2026-12-11** (user: "the tao 1
    map is running well, I just finished it").
+9. `China06 Chaos Nuke`: the civilian base in the corner near the GLA Arms Dealer shows Tao's Power Plant,
+   Propaganda Center and a **Nuclear Research Plant** (no Industrial Plant). Capture it with a soldier: it sells
+   Radiation Warheads, Isotope Stability, Fusion Reactors and the rest of his nuke upgrades. _pending_
 
 ## As built (2026-12-09)
 
@@ -223,7 +231,7 @@ Strings swapped per copy (from the build's output):
 | China03 | 1 | 18 | 24 | 6 | 1 | 5 |
 | China04 | 1 | 7 | 8 | 9 | 2 | 6 |
 | China05 | 1 | 26 | 0 | 6 | 1 | 0 |
-| China06 | 1 | 14 | 0 | 2 | 7 | 16 |
+| China06 | 1 | 15 | 0 | 2 | 7 | 16 |
 | China07 | 1 | 29 | 0 | 2 | 0 | 0 |
 | China08 | 1 | 12 | 0 | 6 | 5 | 10 |
 | China09 | 1 | 102 | 3 | 5 | 3 | 8 |
@@ -238,6 +246,10 @@ the same before and after the real build.
 
 Final review (2026-12-09, a fresh reviewer on the whole branch): it found the China09 spy-post clash, and that the
 side-bar test only looked at what the player starts with. Both are fixed above; China09's copy was rebuilt.
+
+2026-12-20: China06's Industrial Plant became the Nuclear Research Plant (China06 objects 14 to 15). All 24 Tao and
+Infantry copies were rebuilt into a scratch folder; only the two China06 `.map` files differ from the installed ones, by
+that one string each. Both were copied into both Maps folders (GenLauncher and Vanguard), SHA-256 checked.
 
 Tests: 1083 OK on the branch (63 in `test_play_as_tao.py`, 9 in `test_mapswap.py`, 1 new in `test_lend_lease_fix.py`,
 1 new in `test_mapfile.py`). After the review fix's rebuild, only China09's copy changed (its `.map` and `map.ini`);

@@ -44,7 +44,10 @@ MAPS_DIR = lend_lease.MAPS_DIR
 SOURCES = tuple(f"China{n:02d} Chaos Tank" for n in range(1, 13))
 KWAI = "FactionChinaTankGeneral"
 
-LEFTOVERS = {"Tank_ChinaIndustrialPlant"}  # a civilian building in China06; no other China general has one
+# Kwai things no China general has a version of: none since 2026-12-20. China06's civilian Industrial Plant gets a
+# stand-in per general (Tao: Nuclear Research Plant, Infantry: War Factory; the user: "i played as tao but in the map
+# still kwai's industrial plant")
+LEFTOVERS = frozenset()
 SCIENCE_ACTIONS = {"PLAYER_SCIENCE_AVAILABILITY", "PLAYER_GRANT_SCIENCE", "PLAYER_ACQUIRED_SCIENCE"}
 # A player lock on a power Kwai can't buy but the general can (udr's locks did nothing in Kwai's missions; the user's
 # call, 2026-12-09, "picked 2 bro") is set to this availability. Grants stay: they are udr's gifts.

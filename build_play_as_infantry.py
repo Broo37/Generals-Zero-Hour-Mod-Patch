@@ -40,6 +40,9 @@ STAND_INS = {
     "Tank_Command_ConstructChinaVehicleHackerVan": "Ifna_Command_ConstructChinaVehicleHackerVan",   # Chaos's spelling
     "Tank_Command_UpgradeChinaNuclearTanks": "Command_UpgradeChinaChainGuns",     # none of his units use Kwai's
     "Tank_Command_UpgradeChinaUraniumShells": "Command_UpgradeChinaBlackNapalm",  # two tank upgrades
+    # China06's civilian Industrial Plant (2026-12-20, the user's pick 1): he has no tech building like it; his War
+    # Factory costs the same $2000 and sells Chain Guns like Kwai's plant
+    "Tank_ChinaIndustrialPlant": "Infa_ChinaWarFactory",
 }
 # Kwai's rank powers whose Infantry version has another name; only in the player's science lines
 SCIENCES = {

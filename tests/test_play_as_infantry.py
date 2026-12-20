@@ -25,6 +25,7 @@ STAND_INS = {
     "Tank_Command_ConstructChinaVehicleHackerVan": "Ifna_Command_ConstructChinaVehicleHackerVan",
     "Tank_Command_UpgradeChinaNuclearTanks": "Command_UpgradeChinaChainGuns",
     "Tank_Command_UpgradeChinaUraniumShells": "Command_UpgradeChinaBlackNapalm",
+    "Tank_ChinaIndustrialPlant": "Infa_ChinaWarFactory",
 }
 COMMENT = ("; Play as Infantry (build_play_as_infantry.py): the plain China Command Center loses the power that shares "
            "a type with the Infantry General's side-bar Cash Hack")
@@ -69,8 +70,11 @@ class NamesTest(unittest.TestCase):
         self.assertEqual(play_as.new_name(chaos(), INFANTRY, " Tank_Command_ConstructChinaVehicleHackerVan\r"),
                          " Ifna_Command_ConstructChinaVehicleHackerVan\r")
 
-    def test_leftover(self):
-        self.assertIsNone(play_as.new_name(chaos(), INFANTRY, "Tank_ChinaIndustrialPlant"))
+    def test_industrial_plant_becomes_his_war_factory(self):
+        # the user, 2026-12-20 (pick 1): he has no tech building like it; his War Factory costs the same $2000 and sells
+        # Chain Guns like Kwai's plant
+        self.assertEqual(play_as.new_name(chaos(), INFANTRY, "Tank_ChinaIndustrialPlant"), "Infa_ChinaWarFactory")
+        self.assertEqual(INFANTRY.leftovers, frozenset())
 
     def test_installed_chaos_passes(self):
         play_as.check_names(chaos(), INFANTRY)
@@ -100,7 +104,7 @@ EXPECTED_CHANGES = {
     "China03 Chaos Tank": {"faction": 1, "object": 18, "team_unit": 24, "param": 6, "science": 1, "unlock": 2},
     "China04 Chaos Tank": {"faction": 1, "object": 7, "team_unit": 8, "param": 9, "unlock": 4},
     "China05 Chaos Tank": {"faction": 1, "object": 26, "param": 6, "unlock": 1},
-    "China06 Chaos Tank": {"faction": 1, "object": 14, "param": 2, "science": 4, "unlock": 4},
+    "China06 Chaos Tank": {"faction": 1, "object": 15, "param": 2, "science": 4, "unlock": 4},   # + the plant
     "China07 Chaos Tank": {"faction": 1, "object": 29, "param": 2},
     "China08 Chaos Tank": {"faction": 1, "object": 12, "param": 6, "science": 7},
     "China09 Chaos Tank": {"faction": 1, "object": 102, "team_unit": 3, "param": 5, "science": 5, "gift": 6},
@@ -151,7 +155,18 @@ class SwapTest(unittest.TestCase):
         for src, _before, after, _changes, _gifts in self.each():
             with self.subTest(map=src):
                 left = [r.value for r in mapswap.string_refs(after) if r.value.strip().lower().startswith("tank_")]
-                self.assertEqual(left, ["Tank_ChinaIndustrialPlant"] if src == "China06 Chaos Tank" else [])
+                self.assertEqual(left, [])
+
+    def test_china06_civilian_base_is_his(self):
+        before, after, _changes, _gifts = self.maps["China06 Chaos Tank"]
+        near = lambda buf: sorted((p.template, p.team, round(p.x), round(p.y)) for p in mapfile.placed(buf)
+                                  if abs(p.x - 2300) < 150 and abs(p.y - 150) < 150 and p.team == "teamPlyrCivilian"
+                                  and "China" in p.template)
+        self.assertEqual([t for t, *_ in near(before)],
+                         ["Tank_ChinaIndustrialPlant", "Tank_ChinaPowerPlant", "Tank_ChinaPropagandaCenter"])
+        self.assertEqual(near(after), [("Infa_ChinaPowerPlant", "teamPlyrCivilian", 2371, 213),
+                                       ("Infa_ChinaPropagandaCenter", "teamPlyrCivilian", 2249, 158),
+                                       ("Infa_ChinaWarFactory", "teamPlyrCivilian", 2292, 98)])
 
     def test_new_names_are_chaos_names(self):
         for src, _before, _after, changes, _gifts in self.each():
