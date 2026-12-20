@@ -521,15 +521,36 @@ class UnlimitObjectsTest(unittest.TestCase):
             cm.unhero(blocks, objects=(name,))
 
 
+def _chunk(cid, body, holds=False):
+    """One W3D chunk: id, size (high bit = holds chunks), body."""
+    return cid.to_bytes(4, "little") + (len(body) | (0x80000000 if holds else 0)).to_bytes(4, "little") + body
+
+
+class W3dNamesTest(unittest.TestCase):
+    def test_texture_name_with_space(self):
+        # the C.F.O.'s top disc names "Cookie Texture.tga": a scan that splits at spaces read "texture.tga" instead
+        name = _chunk(0x32, b"Cookie Texture.tga\0")
+        mesh = _chunk(0x00, _chunk(0x30, _chunk(0x31, name, holds=True), holds=True), holds=True)
+        got = cm.w3d_names(mesh + _chunk(0x101, b"\0\0\0\0UVCFO\0"))
+        self.assertIn("cookie texture.tga", got)
+        self.assertNotIn("texture.tga", got)
+        self.assertIn("uvcfo", got)                                    # names outside texture chunks still found
+
+    def test_chunk_past_its_parent_stops(self):
+        bad = _chunk(0x00, _chunk(0x32, b"a.tga\0"), holds=True)[:-2]
+        with self.assertRaises(cm.CrazyMismatch):
+            cm.w3d_names(bad)
+
+
 @unittest.skipUnless(HAVE_CRAZY, NEED)
-class AllowedMissingTest(unittest.TestCase):
+class CfoTextureTest(unittest.TestCase):
     def test_cfo_assets(self):
         root = "Cook_GLAVehicleCFO"
         blocks = cm.closure(crazy(), chaos(), roots=(root,), fix=_cook_fix(root))
         have = cm.game_paths(chaos())
-        files = cm.assets(crazy(), blocks, have)                       # its model names texture.tga, found nowhere
-        self.assertEqual(cm.ALLOWED_MISSING, ("texture.tga",))
-        self.assertNotIn("texture.tga", {p.rsplit("\\", 1)[-1].lower() for p in files})
+        files = cm.assets(crazy(), blocks, have)                       # its model names Cookie Texture.tga
+        self.assertIn("art\\textures\\cookie texture.tga", {p.lower() for p in files})
+        self.assertFalse(hasattr(cm, "ALLOWED_MISSING"))               # no file may be missing any more
         sheet = cm.Block("MappedImage", "PrivPic", "MappedImage PrivPic\r\n  Texture = NoSuchSheetXYZ.tga\r\nEnd\r\n")
         with self.assertRaises(cm.CrazyMismatch) as e:
             cm.assets(crazy(), blocks, have, pictures=[sheet])

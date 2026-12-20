@@ -117,6 +117,12 @@ Crazy, all in `tools/crazy_mod.py` / `tools/heavy_weapons_plant.py`:
   our own name, so Cameo Names can name it. Crazy's Combat Cycle Squad picture, which its bikes share, says "Combat
   Cycle" with no icon: Cameo Names' shared pictures rule (merged the same day) names a picture whose users' names all
   start with one name. Before that merge it stayed unnamed.
+- Texture names with a space (2026-12-20, the user's screenshot of a magenta C.F.O.): the C.F.O.'s, Quad Cookie's
+  and Cookie Crawler's models name `Cookie Texture.tga`. The old name scan split it at the space and looked for
+  `texture.tga`, which the build had on an allow-list as "missing in Crazy too". So the cookie texture never shipped,
+  and the engine drew its missing-texture magenta instead (`missingtexture.cpp`, `0x7FFF00FF`). Texture names now
+  come from the models' TEXTURE_NAME chunks, the allow-list is gone (a texture found nowhere stops the build), and
+  `test_every_model_texture_shipped` checks every texture of every shipped model against its own chunk reader.
 
 Two load-order traps the final review found (both fixed and pinned by `LoadOrderTests` in
 `tests/test_hwp_every_general.py`, which replay the engine's order):
@@ -306,7 +312,7 @@ Every general (2026-12-19): skirmish, fresh game, $30k start, Cameo Names on:
 | 15 | plain China | Plant on the dozer's **first page**, bottom row, next to Clear Mines (tidied menu). Lead Beam + Nunchaku Tank. |
 | 16 | Infantry | M.R.L.S. (key R, its ground-attack button works) + Propaganda Truck (no limit, speakers button). |
 | 17 | Tao | Plant on the **first page**, bottom row, next to Clear Mines (tidied menu). Gattling Nuke Cannon (no limit) + Major Nuker (walks out of the plant; strike beacon button). |
-| 18 | plain GLA | Worker: key Y, pickup-under-an-awning picture. C.F.O. **takes off** from the plant; Quad Cookie; Cookie Crawler is fast (110) with ball wheels; Jordan walks out. |
+| 18 | plain GLA | Worker: key Y, pickup-under-an-awning picture. C.F.O. **takes off** from the plant; Quad Cookie; Cookie Crawler is fast (110) with ball wheels; Jordan walks out. The C.F.O.'s top disc is a chocolate-chip cookie, and no part of the C.F.O., Quad Cookie or Cookie Crawler is magenta (fixed 2026-12-20). |
 | 19 | Juhziz | Terromahawk **takes off** from the plant and drops 2 terrorists. |
 | 20 | Kassad | Combat Cycle Squad (8 bikes) + Angry Mob walk out. |
 | 21 | Kwai | Unchanged: V4, Lead Beam, Gattlinglord as before. |
@@ -363,6 +369,10 @@ Tidy dozer menus (2026-12-19; numbered 14-17 on the branch), skirmish, plant add
   first UAC prompt was cancelled; installed on the user's next "install bro" the same day, installed plant matches the
   build by sha256 (old one in `dist\backup\2026-12-20-before-dozer-tidy\`). Suite on the merged tree: 1602/1603 (only
   `test_real_layout`, from the Starting Base test add-on). Checks 22-25 pending.
+- 2026-12-20 the user saw a magenta disc on the C.F.O. (the missing cookie texture, see "Texture names with a space").
+  Fix BUILT on branch `cfo-texture-fix`: plant 18,329,970 bytes `5E77DBE7...554B8F2E` = the installed `D43ED4C8` plant
+  plus `Art\Textures\Cookie Texture.tga` (121,209 bytes, Crazy's, a 203 x 199 24-bit TGA). The other 140 files are
+  byte-identical, so Cameo Names and Tooltip Marks need no rebuild. Not installed yet.
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names
