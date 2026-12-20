@@ -600,16 +600,19 @@ class Chaos:
     # file build_files patches, and its buttons get our pictures and tooltips like Chaos's own
     overlay_strings = {}
     overlay_files = {}
+    button_pictures = {}            # {button (lower case): its own picture}, own_button_pictures (2026-12-20)
     COMMAND_BUTTON_INI = "data\\ini\\commandbutton.ini"
 
-    def add_overlay(self, files, strings, images=None):
+    def add_overlay(self, files, strings, images=None, buttons=None):
         """Layer an add-on over the reader: its INI files ({archive path: bytes}) replace Chaos's file of the same path
         or come in as new ones, and all INI is parsed again in the same path order; its {label: text} join the
-        strings; `images` ({new picture: Chaos's picture}, own_pictures) come in as copies of Chaos's MappedImage.
-        ini_files stays Chaos's (GameData reads). Sets overlay_strings (as given) and overlay_files ({lower-case
-        path: bytes}) and drops the cached built / starting objects. The INI and strings from before the first overlay
-        stay for without_overlay."""
+        strings; `images` ({new picture: Chaos's picture}, own_pictures) come in as copies of Chaos's MappedImage;
+        `buttons` ({button: picture}, own_button_pictures) become button_pictures, the pictures collect() gives those
+        buttons instead of their ButtonImage (none given: none). ini_files stays Chaos's (GameData reads). Sets
+        overlay_strings (as given) and overlay_files ({lower-case path: bytes}) and drops the cached built / starting
+        objects. The INI and strings from before the first overlay stay for without_overlay."""
         self.__dict__.setdefault("_before_overlay", (self.ini, self.strings))
+        self.button_pictures = {b.lower(): p for b, p in (buttons or {}).items()}
         self.overlay_files = {p.lower(): data for p, data in files.items()}
         texts = dict(self.ini_files)                # path -> (archive, name) to read, or our text
         texts.update({p: data.decode("latin-1") for p, data in self.overlay_files.items() if p.endswith(".ini")})
@@ -828,7 +831,7 @@ def collect(chaos):
         if key not in in_sets:
             continue
         raw = chaos.strings.get(_label(chaos, d).lower(), "")
-        mi = MI.get(d.get("ButtonImage", "").lower())
+        mi = MI.get(chaos.button_pictures.get(key, d.get("ButtonImage", "")).lower())
         obj = unit_object(chaos, d)
         kind = chaos.kind(obj) if obj else _icon_kind(chaos, d, sw_powers)
         e = Entry(b["name"], _clean(raw), kind, mi["name"] if mi else "",

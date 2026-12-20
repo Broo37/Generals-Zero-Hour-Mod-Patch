@@ -3327,6 +3327,27 @@ class OwnButtonPictureTests(unittest.TestCase):
     def setUpClass(cls):
         cls.chaos = cn.Chaos(CHAOS_DIR, GAME_DIR)
         cls.files, cls.buttons = cn.own_button_pictures(cls.chaos)
+        cls.chaos.add_overlay(cls.files, {}, None, cls.buttons)
+        cls.entries, _ = cn.collect(cls.chaos)
+
+    def test_entries_use_the_new_pictures(self):
+        by_button = {e.button.lower(): e for e in self.entries}
+        for b, pic in self.buttons.items():
+            self.assertEqual(by_button[b].picture.lower(), pic.lower(), b)
+
+    def test_only_two_pictures_still_shared(self):  # Marker Cannon (one power) and the Kell's meme picture (user)
+        names = collections.defaultdict(set)
+        for e in self.entries:
+            if e.kind not in ("Upgrade", "General", ""):
+                names[e.picture.lower()].add(e.name)
+        shared = {p for p, n in names.items() if len(n) > 1 and not cn._agreed_name(n)}
+        self.assertEqual(shared, {"ssearthshaker", "suricardmenkellos_l"})
+
+    def test_overlay_without_buttons_clears(self):
+        c = cn.Chaos(CHAOS_DIR, GAME_DIR)
+        c.add_overlay(self.files, {}, None, self.buttons)
+        c.add_overlay({}, {})
+        self.assertEqual(c.button_pictures, {})
 
     def test_table(self):
         self.assertEqual(len(cn.OWN_BUTTON_PICTURES), 36)
@@ -3740,6 +3761,15 @@ class CameoBuildTests(unittest.TestCase):
         self.assertLess(max(pic.getpixel((1, h - 2))), 110)                        # name strip
         self.assertGreater(max(max(pic.getpixel((x, y))) for x in range(w - 16, w) for y in range(16)), 240)  # icon
 
+    def test_own_button_pictures(self):               # 2026-12-20 own button art design
+        for button, (_shared, new) in cn.OWN_BUTTON_PICTURES.items():
+            self.assertRegex(self.button_image[button], rf"(?i)^CCN_{re.escape(new)}(_\d+)?$", button)
+        self.assertEqual([n for n in self.names if "ownart" in n.lower()], [])     # read by the build, not shipped
+        e = next(e for e in self.entries if e.button == "Command_Construct_ChinaVehicleWalkingStuka")
+        with Image.open(os.path.join(cn.PICTURES_DIR, "ccn_walking_stuka.png")) as im:
+            want = cn.paint(im.convert("RGB"), e.name, e.kind, e.hit, e.stealth, e.power)
+        self.assertIsNone(ImageChops.difference(self._cut(e.button), want).getbbox())
+
     def _cut(self, button, archive=None):
         return self._cut_block(self.images[self.button_image[button]], archive)
 
@@ -3833,11 +3863,13 @@ class CameoBuildTests(unittest.TestCase):
         # + 1 new cell, - 1 left
         # 2026-12-19 vehicle crew (merged with the above 2026-12-20): + 2 redraws (the crew's own portrait and unit
         # picture), 2 new cells; the shared Fundamentalist pictures stay left (the Fundamentalist and the Worker)
+        # 2026-12-20 own button art: 592 new cells. Crazy Demo's Fanatic button now shows the Fanatic's own picture
+        # (SUFanatic), so the Fanatic unit picture's redraw cell is that button's cell, not a new one
         cells = {cn.cell_key(e) for e in self.all_entries}
         new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (965, 86, {"portrait": 475, "unit": 462, "upgrade": 102}, 593))
+                         (965, 86, {"portrait": 475, "unit": 462, "upgrade": 102}, 592))
 
     def test_crew_file_shipped(self):                  # 2026-12-19 vehicle crew design
         crew = "Data\\INI\\Object\\GLA\\Vanilla\\Infantry\\TankCrew.ini"

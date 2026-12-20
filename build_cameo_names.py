@@ -16,6 +16,8 @@ Every look always carries the Chaos Heavy Weapons Plant add-on's text and its tw
 unused while that add-on is off), so rebuild it together with that add-on.
 Every look also carries a copy of Chaos's TankCrew.ini whose two picture lines point the GLA Vehicle Crew at its own
 named copies of the Fundamentalist's pictures (2026-12-19, cameo_names.OWN_PICTURES).
+36 build buttons that shared a picture with a differently named unit are drawn from their own (2026-12-20,
+cameo_names.OWN_BUTTON_PICTURES: 18 pictures from tools\\pictures, read by the build only, plus 2 Chaos pictures).
 Chaos's and the game's archives are only read, never written. Rebuild after a Chaos update.
 """
 import argparse
@@ -26,7 +28,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tools import bigfile, heavy_weapons_plant, tip_font  # noqa: E402
-from tools.cameo_names import Chaos, build_files, cell_key, own_pictures, str_entries  # noqa: E402
+from tools.cameo_names import (Chaos, build_files, cell_key, own_button_pictures, own_pictures,  # noqa: E402
+                               str_entries)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME_DIR = r"C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
@@ -56,10 +59,12 @@ def build(chaos_dir, game_dir, out_path, style="modern", ctrl_bar_pro=None):
     chaos = Chaos(chaos_dir, game_dir)
     plant_files, plant_labels = heavy_weapons_plant.overlay(chaos)  # always in: unused labels and pictures cost nothing
     own_files, own_images = own_pictures(chaos)            # 2026-12-19 vehicle crew: its own picture, our file copy
-    clash = {p.lower() for p in own_files} & {p.lower() for p in plant_files}
+    art_files, buttons = own_button_pictures(chaos)        # 2026-12-20 own button art: read here, never shipped
+    paths = [{p.lower() for p in f} for f in (plant_files, own_files, art_files)]
+    clash = (paths[0] & paths[1]) | (paths[0] & paths[2]) | (paths[1] & paths[2])
     if clash:
-        raise ValueError(f"the Heavy Weapons Plant also ships {sorted(clash)}")
-    chaos.add_overlay({**plant_files, **own_files}, plant_labels, own_images)
+        raise ValueError(f"two overlays ship {sorted(clash)}")
+    chaos.add_overlay({**plant_files, **own_files, **art_files}, plant_labels, own_images, buttons)
     files, entries, skipped, redraws, left = build_files(chaos, style)
     files.update(own_files)
     extras = {}
