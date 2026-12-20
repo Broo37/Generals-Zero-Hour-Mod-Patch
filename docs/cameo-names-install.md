@@ -425,6 +425,17 @@ User: "bro vehicle crew from gla too bro"; pick "Crew only". Design:
   pictures and `TankCrew.ini`. Modern 71,621,536 bytes (`4F097F3C...`), Classic 71,621,536 (`CDC2DCD5...`),
   Tactical 71,630,088 (`78E85922...`). Contra rebuilds byte for byte the same (no Contra reinstall); tip box the
   same; fonts not changed.
+- INSTALLED 2026-12-20 (user: "go bro", then "install bro"; the first UAC prompt was cancelled). Main had moved on
+  (Heavy Weapons Plant for every general, dozer menu tidy), so main was merged into the branch first (b170b73;
+  redraw pin the sum: 965 redraws, 86 left, 593 new cells), then the branch into local main (2f2ebde, not pushed).
+  Suite file by file on the merge: 1609 tests, 1 failure, the known `test_vanguard_mod.test_real_layout`
+  (another chat's StartingBaseTest add-on). Rebuilt from the merge and compared picture by picture with the
+  installed builds (the plant round's): all 2,139 pictures the same pixels, every other file byte for byte the
+  same, new only the crew's 2 pictures and `TankCrew.ini`. Modern 74,797,194 bytes (`570DD0ED...`), Classic
+  74,797,194 (`22CF6A39...`), Tactical 74,805,982 (`DB263035...`): copied into their `1\` folders with one UAC
+  (hashes checked) and the Tactical look to Vanguard's `V017_!!ChaosCameoNamesTactical.big` (hash checked).
+  Backups: `dist\backup\*.2026-12-20-before-crew.gib`. Contra, fonts and Tooltip Marks not touched. Check 50
+  pending.
 
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
