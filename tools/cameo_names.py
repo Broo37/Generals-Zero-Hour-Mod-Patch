@@ -602,10 +602,11 @@ class Chaos:
     overlay_files = {}
     COMMAND_BUTTON_INI = "data\\ini\\commandbutton.ini"
 
-    def add_overlay(self, files, strings):
+    def add_overlay(self, files, strings, images=None):
         """Layer an add-on over the reader: its INI files ({archive path: bytes}) replace Chaos's file of the same path
         or come in as new ones, and all INI is parsed again in the same path order; its {label: text} join the
-        strings. ini_files stays Chaos's (GameData reads). Sets overlay_strings (as given) and overlay_files ({lower-case
+        strings; `images` ({new picture: Chaos's picture}, own_pictures) come in as copies of Chaos's MappedImage.
+        ini_files stays Chaos's (GameData reads). Sets overlay_strings (as given) and overlay_files ({lower-case
         path: bytes}) and drops the cached built / starting objects. The INI and strings from before the first overlay
         stay for without_overlay."""
         self.__dict__.setdefault("_before_overlay", (self.ini, self.strings))
@@ -614,6 +615,9 @@ class Chaos:
         texts.update({p: data.decode("latin-1") for p, data in self.overlay_files.items() if p.endswith(".ini")})
         self.ini = parse_ini(t if isinstance(t, str) else bigfile.read_file(*t).decode("latin-1")
                              for t in (texts[k] for k in sorted(texts)))
+        MI = self.ini["MappedImage"]
+        for new, old in (images or {}).items():
+            MI[new.lower()] = {**MI[old.lower()], "name": new}
         self.strings = {**self.strings, **{k.lower(): v for k, v in strings.items()}}
         self.overlay_strings = dict(strings)
         for cache in ("_ccn_built", "_ccn_starting"):
@@ -2028,6 +2032,51 @@ def _agreed_name(names):
         return ""
     first = min(names, key=len)
     return first if all(n == first or n.startswith(first + " ") for n in names) else ""
+
+
+# 2026-12-19 vehicle crew design (user: "bro vehicle crew from gla too bro"; pick "Crew only"): a unit whose shared
+# picture stays plain because its users' names differ gets its own copies, CCN_<object>_L (portrait) and CCN_<object>
+# (unit picture), through a copy of its Chaos file with only those two lines changed. {object: its Chaos file}
+OWN_PICTURES = {"GLAInfantryTankCrew": "Data\\INI\\Object\\GLA\\Vanilla\\Infantry\\TankCrew.ini"}
+OWN_FIELDS = (("SelectPortrait", "_L"), ("ButtonImage", ""))
+
+
+class OwnPictureMismatch(ValueError):
+    """Chaos changed a unit that gets its own pictures (own_pictures): file gone, object moved, or a picture line
+    not there exactly once."""
+
+
+def own_pictures(chaos, own=None):
+    """({archive path: bytes}, {new picture: Chaos's picture}) for OWN_PICTURES (or `own`, {object: Chaos file}):
+    each unit's Chaos file, byte for byte but for its SelectPortrait and ButtonImage values, now the new pictures.
+    Give both to add_overlay (and ship the files): the redraw step then names the copies like a picture with one user.
+    Raises OwnPictureMismatch when the file is not Chaos's, does not define the object once, or holds a picture line
+    of it other than once."""
+    files, images = {}, {}
+    MI = chaos.ini["MappedImage"]
+    for obj, path in (OWN_PICTURES if own is None else own).items():
+        src = chaos.ini_files.get(path.lower())
+        if src is None:
+            raise OwnPictureMismatch(f"{path}: no such Chaos INI file")
+        lines = bigfile.read_file(*src).decode("latin-1").splitlines(keepends=True)
+        heads = [i for i, line in enumerate(lines) if _is_header(_strip(line))]
+        mine = [i for i in heads if _is_header(_strip(lines[i])).group(1) in ("Object", "ObjectReskin", "ChildObject")
+                and _is_header(_strip(lines[i])).group(2).lower() == obj.lower()]
+        if len(mine) != 1:
+            raise OwnPictureMismatch(f"{path}: Object {obj} found {len(mine)} times")
+        start = mine[0]
+        end = next((i for i in heads if i > start), len(lines))
+        for field, suffix in OWN_FIELDS:
+            pat = re.compile(rf"^(\s*{field}\s*=\s*)(\S+)")
+            at = [i for i in range(start + 1, end) if pat.match(_strip(lines[i]))]
+            if len(at) != 1 or pat.match(_strip(lines[at[0]])).group(2).lower() not in MI:
+                raise OwnPictureMismatch(f"{path}: {obj} has {len(at)} {field} lines (or an unknown picture)")
+            old = pat.match(_strip(lines[at[0]])).group(2)
+            new = f"CCN_{obj}{suffix}"
+            lines[at[0]] = pat.sub(lambda m: m.group(1) + new, lines[at[0]], count=1)
+            images[new] = MI[old.lower()]["name"]
+        files[path] = "".join(lines).encode("latin-1")
+    return files, images
 
 
 def collect_redraws(chaos, skipped=()):

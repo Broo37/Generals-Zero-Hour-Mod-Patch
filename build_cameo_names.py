@@ -14,6 +14,8 @@ and !!!!!!ChaosTipFont.gib, Chaos's Ctrl Bar Pro tooltip box naming that font (i
 its Generals.str puts the font's icons before our own words.
 Every look always carries the Chaos Heavy Weapons Plant add-on's text and its two buttons' named pictures (2026-12-08;
 unused while that add-on is off), so rebuild it together with that add-on.
+Every look also carries a copy of Chaos's TankCrew.ini whose two picture lines point the GLA Vehicle Crew at its own
+named copies of the Fundamentalist's pictures (2026-12-19, cameo_names.OWN_PICTURES).
 Chaos's and the game's archives are only read, never written. Rebuild after a Chaos update.
 """
 import argparse
@@ -24,7 +26,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tools import bigfile, heavy_weapons_plant, tip_font  # noqa: E402
-from tools.cameo_names import Chaos, build_files, cell_key, str_entries  # noqa: E402
+from tools.cameo_names import Chaos, build_files, cell_key, own_pictures, str_entries  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME_DIR = r"C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
@@ -52,8 +54,14 @@ def build(chaos_dir, game_dir, out_path, style="modern", ctrl_bar_pro=None):
     chaos_dir) and font (tip_font.FONT_FILE) in the same folder. Raises before writing if anything is missing
     (FileNotFoundError without Ctrl Bar Pro's archive)."""
     chaos = Chaos(chaos_dir, game_dir)
-    chaos.add_overlay(*heavy_weapons_plant.overlay(chaos))   # always in: unused labels and pictures cost nothing
+    plant_files, plant_labels = heavy_weapons_plant.overlay(chaos)  # always in: unused labels and pictures cost nothing
+    own_files, own_images = own_pictures(chaos)            # 2026-12-19 vehicle crew: its own picture, our file copy
+    clash = {p.lower() for p in own_files} & {p.lower() for p in plant_files}
+    if clash:
+        raise ValueError(f"the Heavy Weapons Plant also ships {sorted(clash)}")
+    chaos.add_overlay({**plant_files, **own_files}, plant_labels, own_images)
     files, entries, skipped, redraws, left = build_files(chaos, style)
+    files.update(own_files)
     extras = {}
     if style == "tactical":
         box = bigfile.read_file(ctrl_bar_pro or ctrl_bar_pro_path(chaos_dir), tip_font.WND_NAME).decode("latin-1")
