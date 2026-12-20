@@ -12,6 +12,13 @@ characters), the user picks first or meme version per unit from `previews/cameo-
 18 drawings are kept in the main checkout's `dist\own-art\v1-2026-12-20\` ("please save what already has been
 drawn").
 
+**Final picks (2026-12-20, meme preview):** Walking Stuka: meme (mechanical legs); Frog Rocket Launcher: first
+version (a centered-frog meme 2 was drawn because meme 1's frog sat under the top-left badges; the user kept the
+first); Fire Drill: meme (evacuating workers); Mega Man Cannon: meme (human cannonballs). The other 14 Codex
+pictures: first version. So the repo pictures are the 14 first versions + 4 meme/first picks = 18 Codex pictures,
+plus Chaos `SUFanatic` (Fanatic) and `SRBrdm` (Roach). Lesson for later art: keep the top-left 30 x 35 % (can-hit
+and stealth badges) and the top-right corner (kind icon) free of the subject.
+
 ## Intent
 
 In Chaos, 22 build-button pictures are each used by two or more **different** units (names that the shared-pictures
