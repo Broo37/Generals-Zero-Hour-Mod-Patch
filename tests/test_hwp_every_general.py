@@ -93,6 +93,24 @@ def _side_word(p):
     return {"USA": "America", "China": "China", "GLA": "GLA"}[p.side]
 
 
+def _w3d_textures(data):
+    """Lower-case texture file names in a W3D file's TEXTURE_NAME chunks (id 0x32); a chunk whose size has the high
+    bit set holds chunks (WW3D2 chunkio)."""
+    out, stack = set(), [(0, len(data))]
+    while stack:
+        off, end = stack.pop()
+        while off + 8 <= end:
+            cid = int.from_bytes(data[off:off + 4], "little")
+            size = int.from_bytes(data[off + 4:off + 8], "little")
+            sub, size = size & 0x80000000, size & 0x7FFFFFFF
+            if cid == 0x32:
+                out.add(data[off + 8:off + 8 + size].split(b"\0")[0].decode("latin-1").lower())
+            if sub:
+                stack.append((off + 8, off + 8 + size))
+            off += 8 + size
+    return out
+
+
 @unittest.skipUnless(HAVE_CHAOS_INI and HAVE_CRAZY, "Chaos v49 or Crazy Mod sources not found")
 class EveryPlantTests(unittest.TestCase):
     @classmethod
@@ -447,6 +465,23 @@ class CrazyUnitsTests(unittest.TestCase):
         self.assertEqual(locos, ["SET_NORMAL CookieCrawlerLocomotorPlus25"])
         self.assertIn("cookiecrawlerlocomotorplus25", self.ini["Locomotor"])
         self.assertIn("art\\w3d\\uvbttlbuscku.w3d", {k.lower() for k in self.files})
+
+    def test_every_model_texture_shipped(self):
+        # 2026-12-20: the C.F.O. showed a magenta disc in game (the engine's missing texture, missingtexture.cpp): its
+        # model names "Cookie Texture.tga" (a space in it) and the build never shipped it. Every texture a shipped
+        # model names (read from its TEXTURE_NAME chunks, not by our own scanner) is ours or the game's
+        from tools import crazy_mod
+        have = {p.rsplit("\\", 1)[-1] for p in crazy_mod.game_paths(self.chaos)}
+        ours = {p.rsplit("\\", 1)[-1].lower() for p in self.files}
+        gone = set()
+        for p in self.files:
+            if p.lower().endswith(".w3d"):
+                for t in _w3d_textures(self.files[p]):
+                    stem = t.rsplit(".", 1)[0]
+                    if not {t, stem + ".tga", stem + ".dds"} & (have | ours):
+                        gone.add((p.rsplit("\\", 1)[-1], t))
+        self.assertEqual(sorted(gone), [])
+        self.assertIn("art\\textures\\cookie texture.tga", {k.lower() for k in self.files})
 
     def test_kwai_tanks(self):
         objects = self.ini["Object"]

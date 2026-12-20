@@ -8,6 +8,7 @@ to Crazy's except for the lines this add-on changes.
 import collections
 import os
 import re
+import struct
 
 from tools import bigfile
 from tools import cameo_names as cn
@@ -509,9 +510,9 @@ def object_ini(blocks):
 # ---------------------------------------------------------------- art and sound files
 
 ART_EXTS = (".w3d", ".tga", ".dds", ".wav")
-# files a Crazy model names that exist nowhere, not even in Crazy (Crazy shipped them that way): the C.F.O.'s model
-# names texture.tga (2026-12-18 recon); the game draws that part untextured, as in Crazy
-ALLOWED_MISSING = ("texture.tga",)
+# a W3D chunk: id, size (the high bit set = its body holds chunks), body (WW3D2 chunkio); TEXTURE_NAME holds one texture
+# file name, spaces allowed (the C.F.O.'s, Quad Cookie's and Cookie Crawler's "Cookie Texture.tga")
+W3D_TEXTURE_NAME = 0x32
 
 
 def game_paths(chaos):
@@ -523,9 +524,32 @@ def _base(path):
     return path.rsplit("\\", 1)[-1].lower()
 
 
+def _w3d_chunks(data, off=0, end=None):
+    """(id, body start, body size) of every chunk in a W3D file, parents before their chunks; CrazyMismatch when a
+    chunk runs past its parent or the file."""
+    end = len(data) if end is None else end
+    while off + 8 <= end:
+        cid, size = struct.unpack_from("<II", data, off)
+        holds, size = size & 0x80000000, size & 0x7FFFFFFF
+        body = off + 8
+        if body + size > end:
+            raise CrazyMismatch(f"W3D chunk 0x{cid:X} at {off} runs past its parent ({body + size} > {end})")
+        yield cid, body, size
+        if holds:
+            yield from _w3d_chunks(data, body, body + size)
+        off = body + size
+
+
 def w3d_names(data):
-    """Lower-case names inside a W3D file that may be other files: texture file names and model/skeleton names."""
-    return {s.decode("latin-1").lower() for s in re.findall(rb"[A-Za-z0-9_\-]{2,}(?:\.[A-Za-z0-9_\-]{1,12})?", data)}
+    """Lower-case names inside a W3D file that may be other files: the exact texture file names of its TEXTURE_NAME
+    chunks (spaces kept), then model/skeleton names scanned from the rest of the file."""
+    textures, rest = set(), bytearray(data)
+    for cid, body, size in _w3d_chunks(data):
+        if cid == W3D_TEXTURE_NAME:
+            textures.add(data[body:body + size].split(b"\0")[0].decode("latin-1").lower())
+            rest[body:body + size] = bytes(size)
+    words = re.findall(rb"[A-Za-z0-9_\-]{2,}(?:\.[A-Za-z0-9_\-]{1,12})?", bytes(rest))
+    return textures | {s.decode("latin-1").lower() for s in words}
 
 
 def assets(crazy, blocks, have, pictures=()):
@@ -548,7 +572,7 @@ def assets(crazy, blocks, have, pictures=()):
             return True
         hit = next((mine[a] for a in alts if a in mine), None)
         if hit is None:
-            if required and name not in ALLOWED_MISSING:
+            if required:
                 missing.append(name)
             return False
         if hit not in out:
