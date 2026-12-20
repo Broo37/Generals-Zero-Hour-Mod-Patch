@@ -372,7 +372,11 @@ Tidy dozer menus (2026-12-19; numbered 14-17 on the branch), skirmish, plant add
 - 2026-12-20 the user saw a magenta disc on the C.F.O. (the missing cookie texture, see "Texture names with a space").
   Fix BUILT on branch `cfo-texture-fix`: plant 18,329,970 bytes `5E77DBE7...554B8F2E` = the installed `D43ED4C8` plant
   plus `Art\Textures\Cookie Texture.tga` (121,209 bytes, Crazy's, a 203 x 199 24-bit TGA). The other 140 files are
-  byte-identical, so Cameo Names and Tooltip Marks need no rebuild. Not installed yet.
+  byte-identical, so Cameo Names and Tooltip Marks need no rebuild. Merged into local main (a97ed5d, not pushed),
+  rebuilt there byte-identical and INSTALLED 2026-12-21 on the user's "okay bro please do": the GenLauncher plant and
+  Generals Vanguard's `V016` both match the build by sha256 (old ones in `dist\backup\2026-12-21-before-cookie-texture\`
+  and `...-vanguard-before-cookie-texture\`); Vanguard load check reached the menu in 8 s, no crash report. Check 18
+  pending.
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names
