@@ -139,6 +139,65 @@ def quad(key, z, rgb, shader=bytes(16), half=10.0):
     return wr.Part(m, verts)
 
 
+def face(key, corners, rgb):
+    """One untextured square from 4 corners (two triangles)."""
+    verts = np.array(corners, dtype=np.float64)
+    m = wr.Mesh(key=key, attr=0, verts=verts, tris=np.array([[0, 1, 2], [0, 2, 3]]), shaders=[bytes(16)],
+                diffuse=[np.array(rgb, dtype=np.float64)])
+    return wr.Part(m, verts)
+
+
+def box():
+    """A closed box x, y in [-10, 10], z in [0, 20], one colour per side: +X (the unit's front) red, -X blue,
+    +Y (its left) green, -Y magenta, top white."""
+    return [face("FRONT", [[10, -10, 0], [10, 10, 0], [10, 10, 20], [10, -10, 20]], (1, 0, 0)),
+            face("BACK", [[-10, -10, 0], [-10, 10, 0], [-10, 10, 20], [-10, -10, 20]], (0, 0, 1)),
+            face("LEFT", [[-10, 10, 0], [10, 10, 0], [10, 10, 20], [-10, 10, 20]], (0, 1, 0)),
+            face("RIGHT", [[-10, -10, 0], [10, -10, 0], [10, -10, 20], [-10, -10, 20]], (1, 0, 1)),
+            face("TOP", [[-10, -10, 20], [10, -10, 20], [10, 10, 20], [-10, 10, 20]], (1, 1, 1))]
+
+
+class ViewTests(unittest.TestCase):
+    """The 6-view sheet (render_unit.py --views): each label must name the side the camera really sees."""
+    files = wr.ArtFiles([])
+
+    def test_view_table(self):
+        self.assertEqual(wr.VIEWS, [("front-left", 35, 45), ("back-left", 125, 45), ("back-right", 215, 45),
+                                    ("front-right", 305, 45), ("left side, low", 90, 15), ("top", 35, 89)])
+
+    def test_view_labels_follow_camera(self):
+        for label, az, el in wr.VIEWS:
+            a = np.asarray(wr.render(box(), (200, 200, 200), self.files, azimuth=az, elevation=el)).astype(int)
+            r, g, b = a[..., 0], a[..., 1], a[..., 2]
+            n = {"red": int(((r > 100) & (g < 40) & (b < 40)).sum()),
+                 "blue": int(((b > 100) & (r < 40) & (g < 40)).sum()),
+                 "green": int(((g > 100) & (r < 40) & (b < 40)).sum()),
+                 "magenta": int(((r > 100) & (b > 100) & (g < 40)).sum()),
+                 "white": int(((r > 200) & (g > 200) & (b > 200)).sum())}
+            with self.subTest(label=label, counts=n):
+                for word, seen, hidden in (("front", "red", "blue"), ("back", "blue", "red"),
+                                           ("left", "green", "magenta"), ("right", "magenta", "green")):
+                    if word in label:
+                        self.assertGreater(n[seen], 2000)
+                        self.assertLess(n[hidden], 50)
+                if label == "top":
+                    self.assertEqual(max(n, key=n.get), "white")
+
+    def test_views_sheet(self):
+        sheet = wr.views_sheet(box(), (200, 200, 200), self.files)
+        self.assertEqual((sheet.size, sheet.mode), ((1800, 1040), "RGB"))
+        a = np.asarray(sheet).astype(int)
+        for i in range(6):
+            c, r = i % 3, i // 3
+            panel = a[40 + 520 * r:520 * (r + 1), 600 * c:600 * (c + 1)]
+            with self.subTest(view=wr.VIEWS[i][0]):
+                self.assertGreater((np.abs(panel - np.array(wr.BACKGROUND)).sum(-1) > 0).mean(), 0.05)
+
+    def test_views_sheet_names_failed_view(self):
+        with self.assertRaisesRegex(wr.W3DMismatch, "front-left"):
+            wr.views_sheet([], (200, 200, 200), self.files)
+
+
 class RenderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

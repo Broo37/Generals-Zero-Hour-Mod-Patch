@@ -12,7 +12,7 @@ import re
 import struct
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from tools import bigfile
 from tools import cameo_names as cn
@@ -415,6 +415,34 @@ def render(parts, team, files, size=(600, 480), ss=3, azimuth=35.0, elevation=45
     out = Image.new("RGB", (W, H), BACKGROUND)
     out.paste(crop.resize(fit, Image.LANCZOS), ((W - fit[0]) // 2, (H - fit[1]) // 2), mask.resize(fit, Image.LANCZOS))
     return out
+
+
+# ---------- views sheet ----------
+# (label, azimuth, elevation): which side faces the camera follows from render's camera direction
+# (cos e cos a, cos e sin a, sin e) and the W3D axes (+X = the unit's front, +Y = its left); test_view_labels_follow_camera
+# checks every label through render itself. 89, not 90: straight down makes render's camera maths degenerate.
+VIEWS = [("front-left", 35, 45), ("back-left", 125, 45), ("back-right", 215, 45), ("front-right", 305, 45),
+         ("left side, low", 90, 15), ("top", 35, 89)]
+LABEL_H = 40                                                 # label strip above each view
+
+
+def views_sheet(parts, team, files, size=(600, 480)):
+    """The parts from every VIEWS angle (render), 3 columns x 2 rows, each under its label: more of the unit than the
+    button angle shows, for the redraw briefs (render_unit.py --views). A view that draws nothing raises W3DMismatch
+    naming it."""
+    W, H = size
+    sheet = Image.new("RGB", (3 * W, 2 * (H + LABEL_H)), BACKGROUND)
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=26)
+    for i, (label, az, el) in enumerate(VIEWS):
+        try:
+            im = render(parts, team, files, size=size, azimuth=az, elevation=el)
+        except W3DMismatch as e:
+            raise W3DMismatch(f"view {label}: {e}") from e
+        x, y = (i % 3) * W, (i // 3) * (H + LABEL_H)
+        draw.text((x + 12, y + 6), label, font=font, fill=(40, 40, 40))
+        sheet.paste(im, (x, y + LABEL_H))
+    return sheet
 
 
 # ---------- units ----------
