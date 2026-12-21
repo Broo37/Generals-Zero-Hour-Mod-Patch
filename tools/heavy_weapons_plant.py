@@ -24,6 +24,7 @@ from tools import bigfile
 from tools import cameo_names as cn
 from tools import crazy_mod
 from tools import dozer_tidy
+from tools import hwp_missile
 from tools import tooltip_marks
 
 COMMAND_SET_INI = "Data\\INI\\CommandSet.ini"
@@ -213,6 +214,9 @@ PLANTS = (
 )
 # what each side's factory must look like before it is copied (the build stops otherwise): DisplayName, the
 # requirement without the general's prefix, button picture (portrait = + "_L"), BuildCost
+# the plants that show the V4's missile on the roof (2026-12-21, tools/hwp_missile.py): the 4 China ones, which all
+# copy the China War Factory (model NBWarFact) and share the button picture with the missile on it
+MISSILE_PLANTS = ("Tank", "China", "Infa", "Nuke")
 FACTORY_LOOK = {"USA": ("OBJECT:WarFactory", "AmericaSupplyCenter", "SACWeaponsfact", "2000"),
                 "China": ("OBJECT:WarFactory", "ChinaSupplyCenter", "SNWarFact", "2000"),
                 "GLA": ("OBJECT:ArmsDealer", "GLASupplyStash", "SUArmsDealer", "2500")}
@@ -566,7 +570,8 @@ def plant_object(text, plant=KWAI):
     at = next(j for j, line in enumerate(lines) if re.match(r"^\s*BuildTime\s*=", _code(line)))
     eol = lines[at][len(lines[at].rstrip("\r\n")):] or "\r\n"
     lines.insert(at + 1, f"  MaxSimultaneousOfType = {MAX_PLANTS}" + eol)
-    return "".join(lines)
+    text = "".join(lines)
+    return hwp_missile.add_draw(text) if plant.key in MISSILE_PLANTS else text
 
 
 # ---------------------------------------------------------------- the new files, from the installed Chaos
@@ -825,7 +830,8 @@ def build_files(chaos, crazy=None):
     blocks = crazy_blocks(chaos, crazy)
     art = crazy_mod.assets(crazy, blocks, crazy_mod.game_paths(chaos), pictures=_crazy_pictures(chaos, crazy))
     return {**{p: t.encode("latin-1") for p, t in texts.items()}, **{TEXTURE_PATHS[n]: texture(n) for n in TEXTURES},
-            crazy_mod.OBJECT_INI: crazy_mod.object_ini(blocks), **art}
+            crazy_mod.OBJECT_INI: crazy_mod.object_ini(blocks), **art,
+            hwp_missile.MODEL_PATH: hwp_missile.missile_model(hwp_missile.chaos_source(chaos))}
 
 
 def overlay(chaos, crazy=None):

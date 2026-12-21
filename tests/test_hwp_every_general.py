@@ -11,6 +11,7 @@ from tools import bigfile
 from tools import cameo_names as cn
 from tools import dozer_tidy
 from tools import heavy_weapons_plant as hwp
+from tools import hwp_missile
 
 CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
 
@@ -221,7 +222,11 @@ class EveryPlantTests(unittest.TestCase):
                 old = old[:at]
                 while old and not re.split(r";|//", old[-1])[0].strip():
                     old.pop()
-            new = _text(self.files, hwp.plant_ini(p)).splitlines()
+            new = _text(self.files, hwp.plant_ini(p))
+            # the China plants' missile Draw module is checked in tests/test_hwp_missile (2026-12-21)
+            for eol in ("\r\n", "\n"):
+                new = new.replace(hwp_missile.draw_block(eol), "")
+            new = new.splitlines()
             self.assertEqual(new[0], hwp.COMMENT)
             diff = [d for d in difflib.ndiff(old, new[1:]) if d[:1] in "+-"]
             removed = sorted(re.split(r";|//", d[2:])[0].split()[-1] for d in diff if d[0] == "-")

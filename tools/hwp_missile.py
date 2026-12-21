@@ -120,6 +120,54 @@ class _One:
         return self.data if path.lower() == MODEL_PATH.lower() else None
 
 
+MODULE_TAG = "ModuleTag_PRIVHWPMissile"
+# A second Draw on the plant: the missile by default, nothing while the plant is built (the War Factory rises with
+# ADJUST_HEIGHT_BY_CONSTRUCTION_PERCENT), sold or rubble. Selling sinks the plant with PARTIALLY_CONSTRUCTED +
+# ACTIVELY_BEING_CONSTRUCTED, then keeps it a moment with SOLD alone (EA BuildAssistant.cpp): without the SOLD state
+# the missile would pop back up then. The best state is EA's SparseMatchFinder pick (most matching flags, then the
+# fewest extra ones), so damaged, snow and night plants fall back to the default: the missile.
+DRAW_LINES = (
+    f"  Draw = W3DModelDraw {MODULE_TAG}",
+    "    OkToChangeModelColor = Yes",
+    "    DefaultConditionState",
+    f"      Model = {MODEL}",
+    "    End",
+    "    ConditionState = AWAITING_CONSTRUCTION PARTIALLY_CONSTRUCTED ACTIVELY_BEING_CONSTRUCTED",
+    "      Model = NONE",
+    "    End",
+    "    ConditionState = SOLD",
+    "      Model = NONE",
+    "    End",
+    "    ConditionState = RUBBLE",
+    "      Model = NONE",
+    "    End",
+    "  End",
+)
+
+
+def draw_block(eol):
+    """The missile's Draw module, each line ending in `eol`."""
+    return "".join(line + eol for line in DRAW_LINES)
+
+
+def add_draw(text):
+    """An Object file's text (one Object block, as heavy_weapons_plant.plant_object makes it) with the missile's Draw
+    module before the Object's final column-0 End (the last line that is not blank or only a comment), in that
+    line's line ending. MissileMismatch when that line is not End or the text already has the module."""
+    if MODULE_TAG in text:
+        raise MissileMismatch(f"the Object already has {MODULE_TAG}")
+    lines = text.splitlines(keepends=True)
+    for i in range(len(lines) - 1, -1, -1):
+        code = re.split(r";|//", lines[i].rstrip("\r\n"), maxsplit=1)[0]
+        if not code.strip():
+            continue
+        if code.rstrip() != "End":
+            break
+        eol = lines[i][len(lines[i].rstrip("\r\n")):] or "\r\n"
+        return "".join(lines[:i]) + draw_block(eol) + "".join(lines[i:])
+    raise MissileMismatch("no final 'End' line closing the Object")
+
+
 def missile_model(data):
     """The plant's missile model from Chaos's AVTmhwk_M.w3d bytes `data` (see the module text). MissileMismatch when
     `data` is not the model this build expects."""

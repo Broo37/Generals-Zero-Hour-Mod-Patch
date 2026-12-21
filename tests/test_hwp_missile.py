@@ -8,7 +8,7 @@ import unittest
 
 import numpy as np
 
-from tests.paths import CHAOS_INI_GIB, GAME_DIR, HAVE_CHAOS_INI
+from tests.paths import CHAOS_INI_GIB, GAME_DIR, HAVE_CHAOS_INI, HAVE_CRAZY
 from tools import cameo_names as cn
 from tools import crazy_mod
 from tools import w3d_render as wr
@@ -156,6 +156,158 @@ class ModelTests(unittest.TestCase):
         for bad in (self.src + b"\0", self.out, self.src.replace(b"AVTMHWK_M.BOX04", b"AVTMHWK_X.BOX04", 1)):
             with self.assertRaises(self.m.MissileMismatch):
                 self.m.missile_model(bad)
+
+
+# ---------------------------------------------------------------- the missile on the China plants (plan Task 2)
+BEFORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist", "backup",
+                      "2026-12-21-hwp-before-missile", "!!ChaosHeavyWeaponsPlant.gib")
+CONSTRUCTION = {"AWAITING_CONSTRUCTION", "PARTIALLY_CONSTRUCTED", "ACTIVELY_BEING_CONSTRUCTED"}
+
+
+def _states(text):
+    """[(flags, model)] of the Draw module(s) in `text`, in order: DefaultConditionState has no flags."""
+    out, flags = [], None
+    for line in text.splitlines():
+        s = line.split(";", 1)[0].strip()
+        if s == "DefaultConditionState":
+            flags = frozenset()
+        elif re.match(r"ConditionState\s*=", s):
+            flags = frozenset(s.split("=", 1)[1].split())
+        elif re.match(r"Model\s*=", s) and flags is not None:
+            out.append((flags, s.split("=", 1)[1].split()[0]))
+            flags = None
+    return out
+
+
+def _best(states, bits):
+    """The model EA's SparseMatchFinder::findBestInfoSlow picks for condition flags `bits`: the most matching flags,
+    then the fewest flags the state has that `bits` hasn't."""
+    best, yes_best, extra_best = None, 0, 999
+    for flags, model in states:
+        yes, extra = len(bits & flags), len(flags - bits)
+        if yes > yes_best or (yes >= yes_best and extra < extra_best):
+            best, yes_best, extra_best = model, yes, extra
+    return best
+
+
+def _first_draw(block_lines):
+    """The text of an Object's first Draw module (to its End at the module's depth)."""
+    out, on = [], False
+    for line in block_lines:
+        s = line.split(";", 1)[0].strip()
+        if re.match(r"Draw\s*=", s):
+            if on:
+                break
+            on = True
+        elif on and re.match(r"(Body|Behavior|ClientUpdate)\s*=", s):
+            break
+        if on:
+            out.append(line)
+    return "\n".join(out)
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI, "Chaos v49 not found")
+class DrawTextTests(unittest.TestCase):
+    def setUp(self):
+        from tools import hwp_missile
+        self.m = hwp_missile
+
+    def test_add_draw_goes_before_the_final_end(self):
+        text = "Object X\r\n  KindOf = STRUCTURE\r\nEnd\r\n"
+        self.assertEqual(self.m.add_draw(text),
+                         "Object X\r\n  KindOf = STRUCTURE\r\n" + self.m.draw_block("\r\n") + "End\r\n")
+        self.assertEqual(self.m.add_draw(text.replace("\r\n", "\n")),
+                         "Object X\n  KindOf = STRUCTURE\n" + self.m.draw_block("\n") + "End\n")
+
+    def test_add_draw_refuses(self):
+        for bad in ("Object X\r\n  KindOf = STRUCTURE\r\n",
+                    self.m.add_draw("Object X\r\nEnd\r\n")):
+            with self.assertRaises(self.m.MissileMismatch):
+                self.m.add_draw(bad)
+
+    def test_draw_block_text(self):
+        self.assertEqual(self.m.MODULE_TAG, "ModuleTag_PRIVHWPMissile")
+        self.assertEqual(self.m.draw_block("\n").splitlines(), [
+            "  Draw = W3DModelDraw ModuleTag_PRIVHWPMissile",
+            "    OkToChangeModelColor = Yes",
+            "    DefaultConditionState",
+            "      Model = PRIVHWMSL",
+            "    End",
+            "    ConditionState = AWAITING_CONSTRUCTION PARTIALLY_CONSTRUCTED ACTIVELY_BEING_CONSTRUCTED",
+            "      Model = NONE",
+            "    End",
+            "    ConditionState = SOLD",
+            "      Model = NONE",
+            "    End",
+            "    ConditionState = RUBBLE",
+            "      Model = NONE",
+            "    End",
+            "  End"])
+
+    def test_best_match_states(self):
+        # no build-up, sold or rubble state shows the missile; damaged, snow and night ones do (Review Focus 1-2)
+        missile = _states(self.m.draw_block("\n"))
+        factory = _first_draw(_chaos().ini["Object"]["tank_chinawarfactory"]["lines"])
+        sets = {flags for flags, _model in _states(factory)}
+        self.assertGreater(len(sets), 15)                                   # Chaos's 16 + 3 build-up states
+        sets |= {frozenset({"SOLD"}), frozenset({"SOLD", "SNOW"}), frozenset({"RUBBLE", "NIGHT"}),
+                 frozenset({"PARTIALLY_CONSTRUCTED", "ACTIVELY_BEING_CONSTRUCTED"}),       # selling: it sinks
+                 frozenset({"DAMAGED"}), frozenset({"REALLYDAMAGED"}), frozenset()}
+        for bits in sets:
+            hidden = bool(bits & (CONSTRUCTION | {"SOLD", "RUBBLE"}))
+            self.assertEqual(_best(missile, bits), "NONE" if hidden else "PRIVHWMSL", sorted(bits))
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI and HAVE_CRAZY, "Chaos v49 or Crazy Mod sources not found")
+class PlantTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from tools import heavy_weapons_plant as hwp
+        from tools import hwp_missile
+        cls.hwp, cls.m = hwp, hwp_missile
+        cls.chaos = _chaos()
+        cls.files = hwp.build_files(cls.chaos)
+
+    def _text(self, path):
+        return self.files[path].decode("latin-1")
+
+    def test_missile_plants_are_the_china_ones(self):
+        self.assertEqual(self.hwp.MISSILE_PLANTS, tuple(p.key for p in self.hwp.PLANTS if p.side == "China"))
+        self.assertEqual(self.hwp.MISSILE_PLANTS, ("Tank", "China", "Infa", "Nuke"))
+
+    def test_china_plants_carry_the_module(self):
+        for p in self.hwp.PLANTS:
+            text = self._text(self.hwp.plant_ini(p))
+            n = text.count(self.m.draw_block("\r\n")) + text.count(self.m.draw_block("\n"))
+            self.assertEqual(n, 1 if p.key in self.hwp.MISSILE_PLANTS else 0, p.key)
+            self.assertEqual(text.count(self.m.MODULE_TAG), n, p.key)
+            def draws(lines):
+                return [ln for ln in lines if re.match(r"\s*Draw\s*=\s*W3DModelDraw\b", ln)]
+            ours = draws(cn.parse_ini([text])["Object"][p.object.lower()]["lines"])
+            chaos = draws(self.chaos.ini["Object"][p.factory.lower()]["lines"])      # Chaos's factory has several
+            self.assertEqual(len(ours), len(chaos) + (1 if p.key in self.hwp.MISSILE_PLANTS else 0), p.key)
+
+    def test_model_shipped_flying_missile_not(self):
+        self.assertEqual(self.files[self.m.MODEL_PATH], self.m.missile_model(self.m.chaos_source(self.chaos)))
+        self.assertFalse([k for k in self.files if k.lower().endswith("avtmhwk_m.w3d")])
+
+    def test_against_the_build_before(self):
+        if not os.path.exists(BEFORE):
+            self.skipTest("the build before the missile not found")
+        from tools import bigfile
+        old = {name: bigfile.read_file(BEFORE, name) for name, _o, _s in bigfile.read_entries(BEFORE)}
+        self.assertEqual(set(self.files), set(old) | {self.m.MODEL_PATH})
+        china = {self.hwp.plant_ini(p) for p in self.hwp.PLANTS if p.key in self.hwp.MISSILE_PLANTS}
+        self.assertEqual(len(china), 4)
+        for path, data in old.items():
+            if path in china:
+                new = self._text(path)
+                for eol in ("\r\n", "\n"):
+                    new = new.replace(self.m.draw_block(eol), "")
+                self.assertEqual(new, data.decode("latin-1"), path)
+                self.assertNotEqual(self.files[path], data, path)
+            else:
+                self.assertEqual(self.files[path], data, path)
 
 
 if __name__ == "__main__":
