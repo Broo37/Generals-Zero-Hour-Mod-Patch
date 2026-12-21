@@ -486,7 +486,11 @@ render in a T-pose), then per unit on the preview. Design:
 
 - **The tool:** `tools/w3d_render.py` reads Chaos's W3D models (meshes, bones, separate skeletons for soldiers),
   their textures (Chaos, Zero Hour, then the original Generals folder, as the game does) and draws them with team
-  colours from the button pictures' angle, 600 x 480. `python -I render_unit.py <Object> [...] --out <folder>`
+  colours from the button pictures' angle, 600 x 480. It draws only what the game shows by default: each Draw
+  module's `HideSubObject` / `ShowSubObject` lines are applied the engine's way (`W3DModelDraw.cpp`
+  `doHideShowSubObjs`: full or after-the-dot name, any case, plus every part on a bone below), and it says when a
+  unit spawns another one it does not draw (the SCUD Position's launcher truck). All 2,126 default Chaos models
+  load; a part it could not draw stops it with `W3DMismatch`. `python -I render_unit.py <Object> [...] --out <folder>`
   draws any Chaos unit or building (`<Object>.png`); `--own-art --out <folder>` draws the 17 own-art units
   (`<slug>.png`). Needs numpy. Renders, Codex's pictures and prompts are in the git-ignored
   `dist\own-art\v3-real\`.
@@ -497,11 +501,20 @@ render in a T-pose), then per unit on the preview. Design:
   Demo Trap, Angry Man, Frog Rocket Launcher, Mega Man Cannon, Anti-Tank Redoubt, SCUD Position. Kept: Flak
   Trooper, Command Tank, Immolator Cannon, Walking Stuka (and Fire Drill). Only `tools\pictures\ccn_<unit>.png`
   of those 13 change; no code or table change in the build.
+- **Review fix (one fresh reviewer):** the first renders ignored the hide lines, so the SCUD Position looked like a
+  missile on a rail in a fortified pit (in game: a SCUD truck parked in a sandbag ring), the Mega Man Cannon had camo
+  nets and the Frog two raised turret pieces the game hides. After the fix only those 3 renders changed (the other
+  14 pixel for pixel the same); the user had all 3 redrawn from the corrected renders: SCUD Position and Frog on the
+  first try, the Mega Man Cannon on the third ("made the cannon the center of attention"). As built preview:
+  `previews/cameo-names-real-model-art-built.png` (before | real look | now).
 - As built 2026-12-21 (worktree `cameo-real-model`, from local main 13e6910): compared with the installed builds
   button by button, exactly the 20 buttons of the 13 units look different (5 Cruise Missile Silo and 4 Mega Man
   Cannon buttons, one each for the rest); no cell renamed; all 965 redraw pictures the same pixels; every other
-  file byte for byte the same. Modern 74,797,211 bytes (`9AE7C432...`), Classic 74,797,211 (`83ADE1A3...`),
-  Tactical 74,805,999 (`EA63B5F9...`). Contra does not use these pictures (no Contra rebuild).
+  file byte for byte the same. Modern 74,797,211 bytes (`266AEBBB...`), Classic 74,797,211 (`588FFAEB...`),
+  Tactical 74,805,999 (`DDED4FF2...`). Contra does not use these pictures (no Contra rebuild).
+- Checked before install: suite file by file 1,650 tests, 1 failure, the known `test_vanguard_mod.test_real_layout`
+  (another chat's StartingBaseTest add-on); one fresh reviewer: 1 Critical (the hide lines) + 1 Important (parts
+  dropped silently) fixed with tests, 6 Minor deferred.
 
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
@@ -608,7 +621,7 @@ Chaos Private Tweaks or Ctrl Bar Pro.
 | 49 | Shared pictures: as any GLA general, drop a Sturmtiger (General's Power) and select it, or as the Salvage General select a Sturmtiger Emplacement: its big picture bottom right says `Sturmtiger`, no icon top right | Note which one and what shows |
 | 50 | Vehicle Crew: as any GLA general, lose a Technical, Rocket Buggy or Marauder (53 GLA vehicles drop a crew) and select the crew that climbs out: its big picture says `Vehicle Crew` with the soldier icon; a Stealth General's Fundamentalist still shows the plain picture | The crew still plain, or a unit missing (tell Claude at once) |
 | 51 | Own build pictures: any GLA general's Barracks shows the Flak Trooper as a soldier with a twin flak gun (the Stinger Site keeps its picture); any China general's War Factory shows the Command Tank with a radar dish, not the Battlemaster; the Air Force General's dozer defenses show the Air Support Center (planes over an airbase) and the Sentinel Tower as two different pictures. The queue and the built unit's big picture still show Chaos's art | A button blank or still the shared picture: note which |
-| 52 | Real-model pictures (after the 2026-12-21 install; replaces 51's Air Support Center and Sentinel Tower looks): the Air Force General's dozer shows the Air Support Center as a grey office building with a radio mast and a plane overhead, and the Sentinel Tower as a round stone watchtower with a blue flag; the plain GLA worker's base defenses show the SCUD Position as a sandbag pit with the missile on its rail; the Tank General's Barracks shows the Ramjet Tank Hunter as a red-helmeted soldier kneeling and firing. Each looks like the unit you then build | A button blank, or a picture that does not look like the built unit: note which |
+| 52 | Real-model pictures (after the 2026-12-21 install; replaces 51's Air Support Center and Sentinel Tower looks): the Air Force General's dozer shows the Air Support Center as a grey office building with a radio mast and a plane overhead, and the Sentinel Tower as a round stone watchtower with a blue flag; the plain GLA worker's base defenses show the SCUD Position as a SCUD truck parked in a sandbag ring, missile raised; the plain GLA, Toxin, Demolition or Salvage worker's Mega Man Cannon is a big brown-and-green mortar in a sandbag pit firing three little men; the Tank General's Barracks shows the Ramjet Tank Hunter as a red-helmeted soldier kneeling and firing. Each looks like the unit you then build | A button blank, or a picture that does not look like the built unit: note which |
 
 - In multiplayer, every player needs the same add-on (it changes an INI file), or turn it off.
 

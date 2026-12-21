@@ -88,5 +88,7 @@ the ones named here, the preview layout.
 `tools/w3d_render.py` + `render_unit.py` (17 tests in `tests/test_w3d_render.py`); textures are looked up in Chaos,
 Zero Hour and the original Generals folder (`ArtFiles.for_game` / `for_chaos`: the Battlemaster family's paint is
 only in Generals' `Textures.big`). Codex redrew the 17; the user took 13 (Flak Trooper, Command Tank, Immolator
-Cannon and Walking Stuka keep their round-2 pictures). Rebuilt looks differ from the installed ones in exactly the
+Cannon and Walking Stuka keep their round-2 pictures). The final review found the model pick incomplete: the game
+applies each Draw module's default `HideSubObject` / `ShowSubObject` lines, so the tool now does too (and notes
+spawned units); the 3 renders that changed (SCUD Position, Mega Man Cannon, Frog Rocket Launcher) were redrawn. Rebuilt looks differ from the installed ones in exactly the
 13 units' 20 buttons. Details and hashes: `docs/cameo-names-install.md`, "Real-model pictures (2026-12-21)".
