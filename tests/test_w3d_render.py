@@ -1,11 +1,15 @@
 """Real-model renderer (2026-12-21 Cameo Names real-model art): W3D reader, rasterizer, units and command."""
 import os
 import struct
+import tempfile
 import unittest
 
 import numpy as np
+from PIL import Image
 
+import render_unit
 from tests.paths import CHAOS_GIB, GAME_DIR, HAVE_CHAOS
+from tools import cameo_names as cn
 from tools import w3d_render as wr
 
 CHAOS_DIR = os.path.dirname(CHAOS_GIB)
@@ -120,6 +124,41 @@ class ChaosRenderTests(unittest.TestCase):
         a = np.asarray(im).astype(int)
         drawn = (np.abs(a - np.array(wr.BACKGROUND)).sum(-1) > 0).mean()
         self.assertGreater(drawn, 0.25)
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class UnitTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ch = cn.Chaos(CHAOS_DIR, GAME_DIR)
+
+    def test_object_models(self):            # each Draw module's default model; AmericaAirControl's 2nd is all None
+        self.assertEqual(wr.object_models(self.ch, "ChinaTankCommandTank"), ["NVBtMstrBl", "NVBtMstrBlB1"])
+        self.assertEqual(wr.object_models(self.ch, "Spec_ChinaVehicleWalkingStuka"), ["UVCamel", "UVCamelS1", "UVCamelW"])
+        self.assertEqual(wr.object_models(self.ch, "AmericaAirControl"), ["CBNUKEC_G"])
+
+    def test_object_unknown(self):
+        with self.assertRaises(wr.W3DMismatch):
+            wr.object_models(self.ch, "NoSuchObject")
+
+    def test_team_colour(self):
+        self.assertEqual(wr.team_colour(self.ch, "ChinaTankCommandTank"), (220, 30, 30))
+        self.assertEqual(wr.team_colour(self.ch, "AmericaAirControl"), (40, 90, 230))
+        self.assertEqual(wr.team_colour(self.ch, "Salv_GLAInfantryAngryMan"), (40, 170, 40))
+        self.assertEqual(wr.team_colour(self.ch, "Spec_ChinaVehicleWalkingStuka"), (220, 30, 30))
+
+    def test_own_art_objects(self):          # Fire Drill is a power button: no Object, not rendered
+        objs = render_unit.own_art_objects(self.ch)
+        self.assertEqual(len(objs), 17)
+        self.assertNotIn("OwnArt_FireDrill", objs)
+        self.assertEqual(objs["OwnArt_CommandTank"], "ChinaTankCommandTank")
+        self.assertEqual(objs["OwnArt_AirSupportCenter"], "AmericaAirControl")
+
+    def test_main_writes_png(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(render_unit.main(["AmericaAirControl", "--out", tmp]), 0)
+            with Image.open(os.path.join(tmp, "AmericaAirControl.png")) as im:
+                self.assertEqual((im.size, im.mode), ((600, 480), "RGB"))
 
 
 if __name__ == "__main__":

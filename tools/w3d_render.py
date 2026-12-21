@@ -8,6 +8,7 @@ import dataclasses
 import io
 import math
 import os
+import re
 import struct
 
 import numpy as np
@@ -344,3 +345,61 @@ def render(parts, team, files, size=(600, 480), ss=3, azimuth=35.0, elevation=45
     out = Image.new("RGB", (W, H), BACKGROUND)
     out.paste(crop.resize(fit, Image.LANCZOS), ((W - fit[0]) // 2, (H - fit[1]) // 2), mask.resize(fit, Image.LANCZOS))
     return out
+
+
+# ---------- units ----------
+TEAM_COLOURS = {"China": (220, 30, 30), "USA": (40, 90, 230), "GLA": (40, 170, 40)}
+OTHER_COLOUR = (200, 200, 200)
+_MODULE = re.compile(r"(?i)^(Draw|Behavior|Body|ClientUpdate|ClientBehavior)\s*=")
+
+
+def object_models(chaos, obj):
+    """The model each Draw module of Object `obj` shows by default: its DefaultConditionState model, else its
+    ConditionState = NONE model, else its first; None / NONE skipped (AmericaAirControl's 2nd module only has
+    construction models and None). Unknown Object or no model: W3DMismatch."""
+    block = chaos.ini["Object"].get(obj.lower())
+    if block is None:
+        raise W3DMismatch(f"Object {obj} not in Chaos's INI")
+    modules, cur, state = [], None, None
+    for line in block["lines"]:
+        s = line.strip()
+        head = _MODULE.match(s)
+        if head:
+            cur = [] if head.group(1).lower() == "draw" else None
+            if cur is not None:
+                modules.append(cur)
+            state = None
+        elif cur is None:
+            continue
+        elif re.match(r"(?i)DefaultConditionState\b", s):
+            state = "DEFAULT"
+        elif re.match(r"(?i)(ConditionState|TransitionState)\s*=", s):
+            state = " ".join(s.split("=", 1)[1].split()).upper()
+        elif re.match(r"(?i)Model\s*=", s) and s.split("=", 1)[1].split():
+            cur.append((state, s.split("=", 1)[1].split()[0]))
+    models = []
+    for module in modules:
+        pick = (next((n for st, n in module if st == "DEFAULT"), None)
+                or next((n for st, n in module if st == "NONE"), None)
+                or (module[0][1] if module else None))
+        if pick and pick.lower() != "none":
+            models.append(pick)
+    if not models:
+        raise W3DMismatch(f"Object {obj} has no Draw model")
+    return models
+
+
+def team_colour(chaos, obj):
+    """The side's colour for HOUSECOLOR meshes, from the Object's Side (America / China / GLA in its name)."""
+    side = cn._first(chaos.ini["Object"], obj, "Side") or ""
+    for word, team in (("America", "USA"), ("China", "China"), ("GLA", "GLA")):
+        if word.lower() in side.lower():
+            return TEAM_COLOURS[team]
+    return OTHER_COLOUR
+
+
+def render_object(chaos, obj, files=None):
+    """Object `obj` drawn from all its default models (render), in its side's colour."""
+    files = files or ArtFiles.for_chaos(chaos)
+    parts = [p for model in object_models(chaos, obj) for p in load_model(files, model)]
+    return render(parts, team_colour(chaos, obj), files)
