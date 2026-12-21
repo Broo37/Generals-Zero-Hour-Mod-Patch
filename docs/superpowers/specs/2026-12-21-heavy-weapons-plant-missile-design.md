@@ -1,6 +1,6 @@
 # Heavy Weapons Plant: the V4 missile on the roof (China plants)
 
-2026-12-21. Status: written for the user's OK.
+2026-12-21. Status: APPROVED by the user ("approved bro").
 
 ## Why
 
@@ -92,5 +92,5 @@ anywhere.
 - The ConditionState matching rule (EA `W3DModelDraw`, `SparseMatchFinder`): confirm that no build-up or rubble
   combination falls back to the default missile; add states if one does.
 - Byte offsets inside the W3D chunks, the module tag name, and whether the module needs a shadow line.
-- The preview uses `tools/w3d_render.py` from the unmerged `cameo-real-model` worktree from a scratch script.
-  Nothing in this branch depends on it.
+- `tools/w3d_render.py` (merged to main 2026-12-21 with the Cameo Names real-model art) reads W3D files and draws
+  the preview; the tests may use its reader too.
