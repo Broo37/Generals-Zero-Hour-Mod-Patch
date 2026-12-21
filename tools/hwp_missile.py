@@ -130,12 +130,8 @@ MODULE_TAG = "ModuleTag_PRIVHWPMissile"
 # POST_COLLAPSE for the last frames before the object goes (final review 2026-12-21: it flashed back). The best state
 # is EA's SparseMatchFinder pick (most matching flags, then the fewest extra ones), so damaged, snow and night plants
 # fall back to the default: the missile.
-DRAW_LINES = (
-    f"  Draw = W3DModelDraw {MODULE_TAG}",
-    "    OkToChangeModelColor = Yes",
-    "    DefaultConditionState",
-    f"      Model = {MODEL}",
-    "    End",
+# (the NONE states are shared with the USA / GLA plants' parked vehicles, tools/hwp_parked.py, 2026-12-22)
+NONE_STATES = (
     "    ConditionState = AWAITING_CONSTRUCTION PARTIALLY_CONSTRUCTED ACTIVELY_BEING_CONSTRUCTED",
     "      Model = NONE",
     "    End",
@@ -148,6 +144,14 @@ DRAW_LINES = (
     "    ConditionState = POST_COLLAPSE",
     "      Model = NONE",
     "    End",
+)
+DRAW_LINES = (
+    f"  Draw = W3DModelDraw {MODULE_TAG}",
+    "    OkToChangeModelColor = Yes",
+    "    DefaultConditionState",
+    f"      Model = {MODEL}",
+    "    End",
+    *NONE_STATES,
     "  End",
 )
 
@@ -171,12 +175,13 @@ def draw_block(eol):
     return "".join(line + eol for line in DRAW_LINES)
 
 
-def add_draw(text):
-    """An Object file's text (one Object block, as heavy_weapons_plant.plant_object makes it) with the missile's Draw
-    module before the Object's final column-0 End (the last line that is not blank or only a comment), in that
-    line's line ending. MissileMismatch when that line is not End or the text already has the module."""
-    if MODULE_TAG in text:
-        raise MissileMismatch(f"the Object already has {MODULE_TAG}")
+def insert_module(text, tag, block, error=MissileMismatch):
+    """An Object file's text (one Object block, as heavy_weapons_plant.plant_object makes it) with the Draw module
+    `block(eol)` before the Object's final column-0 End (the last line that is not blank or only a comment), in that
+    line's line ending. `error` when that line is not End or the text already has `tag`. Shared with
+    tools/hwp_parked.py (2026-12-22)."""
+    if tag in text:
+        raise error(f"the Object already has {tag}")
     lines = text.splitlines(keepends=True)
     for i in range(len(lines) - 1, -1, -1):
         code = re.split(r";|//", lines[i].rstrip("\r\n"), maxsplit=1)[0]
@@ -185,8 +190,14 @@ def add_draw(text):
         if code.rstrip() != "End":
             break
         eol = lines[i][len(lines[i].rstrip("\r\n")):] or "\r\n"
-        return "".join(lines[:i]) + draw_block(eol) + "".join(lines[i:])
-    raise MissileMismatch("no final 'End' line closing the Object")
+        return "".join(lines[:i]) + block(eol) + "".join(lines[i:])
+    raise error("no final 'End' line closing the Object")
+
+
+def add_draw(text):
+    """An Object file's text with the missile's Draw module before its final End (insert_module). MissileMismatch
+    when that line is not End or the text already has the module."""
+    return insert_module(text, MODULE_TAG, draw_block)
 
 
 def missile_model(data):

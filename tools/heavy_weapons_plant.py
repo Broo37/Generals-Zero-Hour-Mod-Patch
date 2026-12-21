@@ -25,6 +25,7 @@ from tools import cameo_names as cn
 from tools import crazy_mod
 from tools import dozer_tidy
 from tools import hwp_missile
+from tools import hwp_parked
 from tools import tooltip_marks
 
 COMMAND_SET_INI = "Data\\INI\\CommandSet.ini"
@@ -217,6 +218,10 @@ PLANTS = (
 # the plants that show the V4's missile on the roof (2026-12-21, tools/hwp_missile.py): the 4 China ones, which all
 # copy the China War Factory (model NBWarFact) and share the button picture with the missile on it
 MISSILE_PLANTS = ("Tank", "China", "Infa", "Nuke")
+# the plants that show a parked vehicle (2026-12-22, tools/hwp_parked.py): every USA plant (War Factory body
+# ABWarFact, Crazy's Fan Truck on the crane pad) and every GLA plant (Arms Dealer body UBArmDeal, the SCUD Launcher
+# under the shed); hwp_parked.PARKED gives each side's vehicle
+PARKED_PLANTS = ("USA", "AirF", "SupW", "Lazr", "Armor", "GLA", "Demo", "Slth")
 FACTORY_LOOK = {"USA": ("OBJECT:WarFactory", "AmericaSupplyCenter", "SACWeaponsfact", "2000"),
                 "China": ("OBJECT:WarFactory", "ChinaSupplyCenter", "SNWarFact", "2000"),
                 "GLA": ("OBJECT:ArmsDealer", "GLASupplyStash", "SUArmsDealer", "2500")}
@@ -533,7 +538,9 @@ def plant_object(text, plant=KWAI):
     or ChildObject) is left out, with the comments and blank lines before it. Chaos's own file still defines it, and
     our copy would load before its source (Data\\INI\\Object's own files load before its subfolders', and
     ThingFactory throws for a reskin of an object not loaded yet: the game would not start; final review 2026-12-19).
-    PlantMismatch when a value is not the side's FACTORY_LOOK, or a field is missing or doubled."""
+    Then one more Draw module: the China plants' roof missile (hwp_missile) or the USA / GLA plants' parked vehicle
+    (hwp_parked), each after a check of the factory's body. PlantMismatch when a value is not the side's
+    FACTORY_LOOK, or a field is missing or doubled; MissileMismatch / ParkedMismatch for another body."""
     lines = text.splitlines(keepends=True)
     heads = [i for i, line in enumerate(lines) if _HEADER.match(_code(line))]
     if len(heads) != 1 or _HEADER.match(_code(lines[heads[0]])).group(3) != plant.factory:
@@ -571,10 +578,14 @@ def plant_object(text, plant=KWAI):
     eol = lines[at][len(lines[at].rstrip("\r\n")):] or "\r\n"
     lines.insert(at + 1, f"  MaxSimultaneousOfType = {MAX_PLANTS}" + eol)
     text = "".join(lines)
-    if plant.key not in MISSILE_PLANTS:
-        return text
-    hwp_missile.check_body(text)
-    return hwp_missile.add_draw(text)
+    if plant.key in MISSILE_PLANTS:
+        hwp_missile.check_body(text)
+        return hwp_missile.add_draw(text)
+    if plant.key in PARKED_PLANTS:
+        parked = hwp_parked.PARKED[plant.side]
+        hwp_parked.check_body(parked, text)
+        return hwp_parked.add_draw(parked, text)
+    return text
 
 
 # ---------------------------------------------------------------- the new files, from the installed Chaos
@@ -834,7 +845,9 @@ def build_files(chaos, crazy=None):
     art = crazy_mod.assets(crazy, blocks, crazy_mod.game_paths(chaos), pictures=_crazy_pictures(chaos, crazy))
     return {**{p: t.encode("latin-1") for p, t in texts.items()}, **{TEXTURE_PATHS[n]: texture(n) for n in TEXTURES},
             crazy_mod.OBJECT_INI: crazy_mod.object_ini(blocks), **art,
-            hwp_missile.MODEL_PATH: hwp_missile.missile_model(hwp_missile.chaos_source(chaos))}
+            hwp_missile.MODEL_PATH: hwp_missile.missile_model(hwp_missile.chaos_source(chaos)),
+            **{p.path: hwp_parked.parked_model(p, hwp_parked.source(p, chaos, crazy))
+               for p in hwp_parked.PARKED.values()}}
 
 
 def overlay(chaos, crazy=None):

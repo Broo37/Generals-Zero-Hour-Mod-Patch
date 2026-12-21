@@ -309,7 +309,9 @@ class PlantTests(unittest.TestCase):
                 return [ln for ln in lines if re.match(r"\s*Draw\s*=\s*W3DModelDraw\b", ln)]
             ours = draws(cn.parse_ini([text])["Object"][p.object.lower()]["lines"])
             chaos = draws(self.chaos.ini["Object"][p.factory.lower()]["lines"])      # Chaos's factory has several
-            self.assertEqual(len(ours), len(chaos) + (1 if p.key in self.hwp.MISSILE_PLANTS else 0), p.key)
+            # + the missile on the China plants, + the parked vehicle on the USA / GLA ones (tests/test_hwp_parked)
+            self.assertEqual(len(ours), len(chaos) + (1 if p.key in self.hwp.MISSILE_PLANTS else 0) +
+                             (1 if p.key in self.hwp.PARKED_PLANTS else 0), p.key)
 
     def test_china_plant_with_another_body_stops(self):
         text = re.sub(r"(?m)^(\s*Model\s*=\s*)NBWarFact(?=[ \t]*\r?$)", r"\1NBOther",
@@ -326,15 +328,21 @@ class PlantTests(unittest.TestCase):
         if not os.path.exists(BEFORE):
             self.skipTest("the build before the missile not found")
         from tools import bigfile
+        from tools import hwp_parked
         old = {name: bigfile.read_file(BEFORE, name) for name, _o, _s in bigfile.read_entries(BEFORE)}
-        self.assertEqual(set(self.files), set(old) | {self.m.MODEL_PATH})
+        # + the USA / GLA plants' parked vehicles since 2026-12-22 (their models and modules: tests/test_hwp_parked)
+        parked = {p.path for p in hwp_parked.PARKED.values()}
+        self.assertEqual(set(self.files), set(old) | {self.m.MODEL_PATH} | parked)
         china = {self.hwp.plant_ini(p) for p in self.hwp.PLANTS if p.key in self.hwp.MISSILE_PLANTS}
+        others = {self.hwp.plant_ini(p): hwp_parked.PARKED[p.side] for p in self.hwp.PLANTS
+                  if p.key in self.hwp.PARKED_PLANTS}
         self.assertEqual(len(china), 4)
         for path, data in old.items():
-            if path in china:
+            if path in china or path in others:
                 new = self._text(path)
                 for eol in ("\r\n", "\n"):
-                    new = new.replace(self.m.draw_block(eol), "")
+                    new = new.replace(self.m.draw_block(eol) if path in china else
+                                      hwp_parked.draw_block(others[path], eol), "")
                 self.assertEqual(new, data.decode("latin-1"), path)
                 self.assertNotEqual(self.files[path], data, path)
             else:

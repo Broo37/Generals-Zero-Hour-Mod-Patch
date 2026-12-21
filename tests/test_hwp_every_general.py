@@ -12,6 +12,7 @@ from tools import cameo_names as cn
 from tools import dozer_tidy
 from tools import heavy_weapons_plant as hwp
 from tools import hwp_missile
+from tools import hwp_parked
 
 CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
 
@@ -223,9 +224,12 @@ class EveryPlantTests(unittest.TestCase):
                 while old and not re.split(r";|//", old[-1])[0].strip():
                     old.pop()
             new = _text(self.files, hwp.plant_ini(p))
-            # the China plants' missile Draw module is checked in tests/test_hwp_missile (2026-12-21)
+            # the China plants' missile Draw module is checked in tests/test_hwp_missile (2026-12-21), the USA / GLA
+            # plants' parked vehicle in tests/test_hwp_parked (2026-12-22)
             for eol in ("\r\n", "\n"):
                 new = new.replace(hwp_missile.draw_block(eol), "")
+                for parked in hwp_parked.PARKED.values():
+                    new = new.replace(hwp_parked.draw_block(parked, eol), "")
             new = new.splitlines()
             self.assertEqual(new[0], hwp.COMMENT)
             diff = [d for d in difflib.ndiff(old, new[1:]) if d[:1] in "+-"]

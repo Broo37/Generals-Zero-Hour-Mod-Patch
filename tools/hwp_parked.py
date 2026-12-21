@@ -101,6 +101,64 @@ def shown_parts(parked, data):
     return [p for p in wr.load_model(hm._One(data, parked.path), parked.model, hide_show) if LIGHTS not in p.mesh.key]
 
 
+MODULE_TAG = "ModuleTag_PRIVHWPParked"
+
+
+def draw_lines(parked):
+    """The vehicle's Draw module on the plant: its model by default (with its own show / hide lines), nothing in the
+    missile's NONE states (build-up, sold, rubble, post-collapse: tools/hwp_missile.py says why each); the team
+    stripes follow the owner, as on the missile."""
+    return (f"  Draw = W3DModelDraw {MODULE_TAG}",
+            "    OkToChangeModelColor = Yes",
+            "    DefaultConditionState",
+            f"      Model = {parked.model}",
+            *(f"      {line}" for line in parked.show_hide),
+            "    End",
+            *hm.NONE_STATES,
+            "  End")
+
+
+def draw_block(parked, eol):
+    """The vehicle's Draw module, each line ending in `eol`."""
+    return "".join(line + eol for line in draw_lines(parked))
+
+
+def add_draw(parked, text):
+    """An Object file's text with the vehicle's Draw module before its final End (hwp_missile.insert_module).
+    ParkedMismatch when that line is not End or the text already has the module."""
+    return hm.insert_module(text, MODULE_TAG, lambda eol: draw_block(parked, eol), ParkedMismatch)
+
+
+def _code(line):
+    return re.split(r";|//", line, maxsplit=1)[0].strip()
+
+
+def check_body(parked, text):
+    """None when the Object's first W3DModelDraw shows `parked.body` in its first state, that state being
+    DefaultConditionState (the War Factories) or ConditionState = NONE (the Arms Dealers); ParkedMismatch otherwise
+    (another body would float or bury the vehicle: its spot and bottom were measured on that body)."""
+    lines = [_code(line) for line in text.splitlines()]
+    start = next((i for i, s in enumerate(lines) if re.match(r"(?i)Draw\s*=\s*W3DModelDraw\b", s)), None)
+    state = model = None
+    for s in lines[start + 1:] if start is not None else ():
+        if state is None:
+            if re.fullmatch(r"(?i)DefaultConditionState", s):
+                state = "DEFAULT"
+            elif re.match(r"(?i)ConditionState\s*=", s):
+                state = " ".join(s.split("=", 1)[1].split()).upper()
+            elif s.lower() == "end" or re.match(r"(?i)(Draw|Behavior|Body|ClientUpdate)\s*=", s):
+                break
+        elif re.match(r"(?i)Model\s*=", s):
+            model = (s.split("=", 1)[1].split() or [None])[0]
+            break
+        elif s.lower() == "end":
+            break
+    if state not in ("DEFAULT", "NONE") or not model or model.lower() != parked.body.lower():
+        raise ParkedMismatch(f"the factory's first Draw shows {model or 'no model'} in {state or 'no state'}, not "
+                             f"{parked.body} by default: the {parked.side} vehicle's spot and bottom were measured on "
+                             f"{parked.body}")
+
+
 def parked_model(parked, data):
     """Our model from the vehicle's source model bytes `data` (see the module text). ParkedMismatch when `data` is not
     the model this build expects."""

@@ -3,13 +3,16 @@ docs/superpowers/plans/2026-12-22-heavy-weapons-plant-parked.md): the USA plants
 War Factory's crane pad) and the GLA plants' SCUD Launcher (the game's, under the Arms Dealer's shed), read against the
 installed Chaos v49 and Crazy Mod."""
 import math
+import os
 import re
 import unittest
 
 import numpy as np
 
 from tests.paths import HAVE_CHAOS_INI, HAVE_CRAZY
-from tests.test_hwp_missile import _chaos, _cstr, _mesh_headers, _pivots, _Reader, _walk
+from tests.test_hwp_missile import (CONSTRUCTION, _best, _chaos, _chaos_text, _cstr, _first_draw, _mesh_headers,
+                                    _pivots, _Reader, _states, _walk)
+from tools import cameo_names as cn
 from tools import w3d_render as wr
 
 # the factory's lot (its model's ground plan) and the lane new units take out of the door (UnitCreatePoint ->
@@ -164,6 +167,174 @@ class ModelTests(unittest.TestCase):
             for bad in (src + b"\0", out, one):
                 with self.assertRaises(self.m.ParkedMismatch):
                     self.m.parked_model(p, bad)
+
+
+# ---------------------------------------------------------------- on the USA and GLA plants (plan Task 2)
+BEFORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist", "backup",
+                      "2026-12-22-hwp-before-parked", "!!ChaosHeavyWeaponsPlant.gib")
+HIDDEN = CONSTRUCTION | {"SOLD", "RUBBLE", "POST_COLLAPSE"}
+
+
+def _plant(key):
+    from tools import heavy_weapons_plant as hwp
+    return next(p for p in hwp.PLANTS if p.key == key)
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI, "Chaos v49 not found")
+class DrawTextTests(unittest.TestCase):
+    def setUp(self):
+        from tools import hwp_parked
+        self.m = hwp_parked
+
+    def test_draw_block_text(self):
+        self.assertEqual(self.m.MODULE_TAG, "ModuleTag_PRIVHWPParked")
+        head = ["  Draw = W3DModelDraw ModuleTag_PRIVHWPParked", "    OkToChangeModelColor = Yes",
+                "    DefaultConditionState"]
+        tail = ["    ConditionState = AWAITING_CONSTRUCTION PARTIALLY_CONSTRUCTED ACTIVELY_BEING_CONSTRUCTED",
+                "      Model = NONE", "    End",
+                "    ConditionState = SOLD", "      Model = NONE", "    End",
+                "    ConditionState = RUBBLE", "      Model = NONE", "    End",
+                "    ConditionState = POST_COLLAPSE", "      Model = NONE", "    End",
+                "  End"]
+        self.assertEqual(self.m.draw_block(self.m.FAN, "\n").splitlines(),
+                         head + ["      Model = PRIVHWFANT", "    End"] + tail)
+        self.assertEqual(self.m.draw_block(self.m.SCUD, "\n").splitlines(),
+                         head + ["      Model = PRIVHWSCUD", "      ShowSubObject = TURRET",
+                                 "      HideSubObject = TURRETUP01 TURRETUP02", "    End"] + tail)
+        self.assertEqual(self.m.draw_block(self.m.FAN, "\r\n"), "\r\n".join(head + ["      Model = PRIVHWFANT",
+                                                                                    "    End"] + tail) + "\r\n")
+
+    def test_show_hide_is_chaos(self):
+        # the SCUD Launcher's own default state (Chaos's GLAVehicleScudLauncher, first Draw): only its plain missile
+        # shows; a Chaos update changing those lines must show up here
+        state, out = None, []
+        for line in _first_draw(_chaos().ini["Object"]["glavehiclescudlauncher"]["lines"]).splitlines():
+            s = line.split(";", 1)[0].strip()
+            if s == "DefaultConditionState":
+                state = "default"
+            elif re.match(r"(ConditionState|End)\b", s):
+                state = None
+            elif state and re.match(r"(Show|Hide)SubObject\s*=", s):
+                out.append(" ".join(s.split()))
+        self.assertEqual(out, list(self.m.SCUD.show_hide))
+
+    def test_one_missile_shows(self):
+        # the module's hide lines on our renamed model: TURRETUP01 / 02 still match by the name after the dot
+        src = self.m.source(self.m.SCUD, _chaos(), None)
+        out = self.m.parked_model(self.m.SCUD, src)
+        shown = {p.mesh.key.split(".")[1] for p in self.m.shown_parts(self.m.SCUD, out)}
+        everything = {p.mesh.key.split(".")[1] for p in wr.load_model(_Reader("PRIVHWSCUD", out), "PRIVHWSCUD")}
+        self.assertIn("WEAPONA01", shown)
+        self.assertFalse(shown & {"WEAPONB01", "WEAPONC01", "TURRETUP01", "TURRETUP02"}, shown)
+        self.assertTrue({"WEAPONB01", "WEAPONC01"} <= everything)          # without the lines: three missiles
+
+    def test_add_draw(self):
+        text = "Object X\r\n  KindOf = STRUCTURE\r\nEnd\r\n"
+        for p in self.m.PARKED.values():
+            self.assertEqual(self.m.add_draw(p, text),
+                             "Object X\r\n  KindOf = STRUCTURE\r\n" + self.m.draw_block(p, "\r\n") + "End\r\n")
+            self.assertEqual(self.m.add_draw(p, text.replace("\r\n", "\n")),
+                             "Object X\n  KindOf = STRUCTURE\n" + self.m.draw_block(p, "\n") + "End\n")
+            for bad in ("Object X\r\n  KindOf = STRUCTURE\r\n", self.m.add_draw(p, text)):
+                with self.assertRaises(self.m.ParkedMismatch):
+                    self.m.add_draw(p, bad)
+
+    def test_check_body(self):
+        # spot and bottom were measured on one body per side: another body must stop the build
+        usa, gla = _chaos_text(_plant("USA").factory_ini), _chaos_text(_plant("GLA").factory_ini)
+        self.assertIsNone(self.m.check_body(self.m.FAN, usa))              # DefaultConditionState: ABWarFact
+        self.assertIsNone(self.m.check_body(self.m.SCUD, gla))             # ConditionState = NONE: UBArmDeal
+        first = re.search(r"(?m)^[ \t]*DefaultConditionState", usa)
+        damaged_first = usa[:first.start()] + "    ConditionState = DAMAGED" + usa[first.end():]
+        for p, bad in ((self.m.FAN, gla), (self.m.SCUD, usa), (self.m.FAN, damaged_first),
+                       (self.m.FAN, re.sub(r"(?m)^(\s*Model\s*=\s*)ABWarFact\b", r"\1ABOther", usa, count=1)),
+                       (self.m.SCUD, re.sub(r"(?m)^(\s*Model\s*=\s*)UBArmDeal\b", r"\1UBOther", gla, count=1)),
+                       (self.m.FAN, "Object X\r\n  KindOf = STRUCTURE\r\nEnd\r\n")):
+            with self.assertRaises(self.m.ParkedMismatch):
+                self.m.check_body(p, bad)
+
+    def test_best_match_states(self):
+        # EA SparseMatchFinder: no build-up, sold, rubble or post-collapse state shows the vehicle; damaged, snow and
+        # night ones do
+        for p, factory in ((self.m.FAN, "americawarfactory"), (self.m.SCUD, "glaarmsdealer")):
+            module = _states(self.m.draw_block(p, "\n"))
+            sets = {flags for flags, _model in _states(_first_draw(_chaos().ini["Object"][factory]["lines"]))}
+            self.assertGreater(len(sets), 5, factory)
+            sets |= {frozenset({"SOLD"}), frozenset({"SOLD", "SNOW"}), frozenset({"RUBBLE", "NIGHT"}),
+                     frozenset({"PARTIALLY_CONSTRUCTED", "ACTIVELY_BEING_CONSTRUCTED"}),
+                     frozenset({"POST_COLLAPSE"}), frozenset({"POST_COLLAPSE", "REALLYDAMAGED", "SNOW"}),
+                     frozenset({"DAMAGED"}), frozenset({"REALLYDAMAGED", "NIGHT"}), frozenset()}
+            for bits in sets:
+                self.assertEqual(_best(module, bits), "NONE" if bits & HIDDEN else p.model, (p.side, sorted(bits)))
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI and HAVE_CRAZY, "Chaos v49 or Crazy Mod sources not found")
+class PlantTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from tools import heavy_weapons_plant as hwp
+        from tools import hwp_parked
+        cls.hwp, cls.m = hwp, hwp_parked
+        cls.chaos = _chaos()
+        cls.files = hwp.build_files(cls.chaos)
+
+    def _text(self, path):
+        return self.files[path].decode("latin-1")
+
+    def test_parked_plants(self):
+        self.assertEqual(self.hwp.PARKED_PLANTS, tuple(p.key for p in self.hwp.PLANTS if p.side in ("USA", "GLA")))
+        self.assertEqual(self.hwp.PARKED_PLANTS, ("USA", "AirF", "SupW", "Lazr", "Armor", "GLA", "Demo", "Slth"))
+
+    def test_plants_carry_their_module(self):
+        for plant in self.hwp.PLANTS:
+            text = self._text(self.hwp.plant_ini(plant))
+            for side, p in self.m.PARKED.items():
+                n = text.count(self.m.draw_block(p, "\r\n")) + text.count(self.m.draw_block(p, "\n"))
+                self.assertEqual(n, 1 if plant.side == side else 0, (plant.key, side))
+            self.assertEqual(text.count(self.m.MODULE_TAG), 1 if plant.key in self.hwp.PARKED_PLANTS else 0, plant.key)
+
+            def draws(lines):
+                return [ln for ln in lines if re.match(r"\s*Draw\s*=\s*W3DModelDraw\b", ln)]
+            ours = draws(cn.parse_ini([text])["Object"][plant.object.lower()]["lines"])
+            chaos = draws(self.chaos.ini["Object"][plant.factory.lower()]["lines"])
+            self.assertEqual(len(ours), len(chaos) + 1, plant.key)               # the missile or the vehicle
+
+    def test_other_body_stops(self):
+        for key, body in (("USA", "ABWarFact"), ("AirF", "ABWarFact"), ("GLA", "UBArmDeal"), ("Slth", "UBArmDeal")):
+            plant = _plant(key)
+            text = re.sub(r"(?m)^(\s*Model\s*=\s*)" + body + r"\b", r"\1Other", _chaos_text(plant.factory_ini),
+                          count=1)
+            self.assertIn("Other", text)
+            with self.assertRaises(self.m.ParkedMismatch, msg=key):
+                self.hwp.plant_object(text, plant)
+
+    def test_models_shipped(self):
+        crazy = self.hwp._crazy()
+        for p in self.m.PARKED.values():
+            self.assertEqual(self.files[p.path], self.m.parked_model(p, self.m.source(p, self.chaos, crazy)))
+        lower = {k.lower(): k for k in self.files}
+        # the Fan Truck unit keeps Crazy's own model; the SCUD Launcher's stays the game's (not shipped)
+        self.assertEqual(self.files[lower["art\\w3d\\avfantruck.w3d"]], crazy.read("Art\\W3D\\AVFanTruck.w3d"))
+        self.assertNotIn("art\\w3d\\uvscudlchr.w3d", lower)
+
+    def test_against_the_build_before(self):
+        if not os.path.exists(BEFORE):
+            self.skipTest("the build before the parked vehicles not found")
+        from tools import bigfile
+        old = {name: bigfile.read_file(BEFORE, name) for name, _o, _s in bigfile.read_entries(BEFORE)}
+        self.assertEqual(set(self.files), set(old) | {p.path for p in self.m.PARKED.values()})
+        changed = {self.hwp.plant_ini(p): self.m.PARKED[p.side] for p in self.hwp.PLANTS
+                   if p.key in self.hwp.PARKED_PLANTS}
+        self.assertEqual(len(changed), 8)
+        for path, data in old.items():
+            if path in changed:
+                new = self._text(path)
+                for eol in ("\r\n", "\n"):
+                    new = new.replace(self.m.draw_block(changed[path], eol), "")
+                self.assertEqual(new, data.decode("latin-1"), path)
+                self.assertNotEqual(self.files[path], data, path)
+            else:
+                self.assertEqual(self.files[path], data, path)
 
 
 if __name__ == "__main__":
