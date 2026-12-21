@@ -124,8 +124,10 @@ MODULE_TAG = "ModuleTag_PRIVHWPMissile"
 # A second Draw on the plant: the missile by default, nothing while the plant is built (the War Factory rises with
 # ADJUST_HEIGHT_BY_CONSTRUCTION_PERCENT), sold or rubble. Selling sinks the plant with PARTIALLY_CONSTRUCTED +
 # ACTIVELY_BEING_CONSTRUCTED, then keeps it a moment with SOLD alone (EA BuildAssistant.cpp): without the SOLD state
-# the missile would pop back up then. The best state is EA's SparseMatchFinder pick (most matching flags, then the
-# fewest extra ones), so damaged, snow and night plants fall back to the default: the missile.
+# the missile would pop back up then. When the collapse ends, StructureCollapseUpdate clears RUBBLE and sets
+# POST_COLLAPSE for the last frames before the object goes (final review 2026-12-21: it flashed back). The best state
+# is EA's SparseMatchFinder pick (most matching flags, then the fewest extra ones), so damaged, snow and night plants
+# fall back to the default: the missile.
 DRAW_LINES = (
     f"  Draw = W3DModelDraw {MODULE_TAG}",
     "    OkToChangeModelColor = Yes",
@@ -141,8 +143,25 @@ DRAW_LINES = (
     "    ConditionState = RUBBLE",
     "      Model = NONE",
     "    End",
+    "    ConditionState = POST_COLLAPSE",
+    "      Model = NONE",
+    "    End",
     "  End",
 )
+
+# SPOT and BOTTOM were measured on this body: the China War Factory's (all 4 China factories use it, 2026-12-21)
+BODY_MODEL = "NBWarFact"
+
+
+def check_body(text):
+    """None when the Object's first W3DModelDraw shows BODY_MODEL in its DefaultConditionState; MissileMismatch
+    otherwise (another body would float or bury the missile)."""
+    draw = re.search(r"(?mi)^[ \t]*Draw[ \t]*=[ \t]*W3DModelDraw\b", text)
+    state = draw and re.compile(r"(?mi)^[ \t]*DefaultConditionState\b").search(text, draw.end())
+    model = state and re.compile(r"(?mi)^[ \t]*Model[ \t]*=[ \t]*(\S+)").search(text, state.end())
+    if not model or model.group(1).lower() != BODY_MODEL.lower():
+        raise MissileMismatch(f"the factory's body is {model.group(1) if model else 'not found'}, not {BODY_MODEL}: "
+                              f"the missile's SPOT / BOTTOM were measured on {BODY_MODEL}")
 
 
 def draw_block(eol):

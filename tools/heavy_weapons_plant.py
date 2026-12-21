@@ -571,7 +571,10 @@ def plant_object(text, plant=KWAI):
     eol = lines[at][len(lines[at].rstrip("\r\n")):] or "\r\n"
     lines.insert(at + 1, f"  MaxSimultaneousOfType = {MAX_PLANTS}" + eol)
     text = "".join(lines)
-    return hwp_missile.add_draw(text) if plant.key in MISSILE_PLANTS else text
+    if plant.key not in MISSILE_PLANTS:
+        return text
+    hwp_missile.check_body(text)
+    return hwp_missile.add_draw(text)
 
 
 # ---------------------------------------------------------------- the new files, from the installed Chaos

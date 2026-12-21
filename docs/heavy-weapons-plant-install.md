@@ -206,16 +206,22 @@ textures), so the user picked "mix existing parts" over reusing another building
   - It keeps the game's own textures (`avtomahawk_m.tga`, `housecolor2.tga` for its team colour stripe).
   - The flying V4 missile is not touched: the archive doesn't ship `AVTmhwk_M.w3d`.
 - **On the plant:** a second `Draw = W3DModelDraw ModuleTag_PRIVHWPMissile` (with `OkToChangeModelColor = Yes`) goes
-  before the Object's final `End`. It shows the missile by default and `NONE` in three cases:
+  before the Object's final `End`. It shows the missile by default and `NONE` in these cases:
   - **while the plant is built** (the War Factory rises with `ADJUST_HEIGHT_BY_CONSTRUCTION_PERCENT`);
   - **when sold:** selling sinks the plant with the build-up flags, then keeps it a moment with `SOLD` alone (EA
     `BuildAssistant.cpp`). Without that state the missile would pop back up.
-  - **as rubble.**
+  - **as rubble**, and in the last frames after the collapse (`POST_COLLAPSE`: `StructureCollapseUpdate` clears
+    `RUBBLE` then; the final review caught the missile flashing back there). The War Factory body itself still
+    flashes for a frame or two then: Chaos's own glitch, unchanged.
 
   EA's `SparseMatchFinder` picks the state with the most matching flags, then the fewest extra ones, so damaged, snow
   and night plants fall back to the default and keep the missile (`test_best_match_states`).
-- **Build:** `dist\!!ChaosHeavyWeaponsPlant.gib` 18,347,567 bytes, sha256 `A808CF54...8609E8C2`. That is the installed
-  `5E77DBE7` plant plus the model, with the 4 China plant INI files each gaining the 15-line module. Every other file
+- **The body it sits on:** the build stops (`MissileMismatch`) if a China factory's first Draw no longer shows
+  `NBWarFact`, the body the spot and height were measured on (`check_body`).
+- **Shadow:** the plant's `Shadow = SHADOW_VOLUME` covers the missile too, so it casts a real shadow. The missile never
+  did in Chaos (the flying V4 uses a flat decal shadow); check 32 looks at it.
+- **Build:** `dist\!!ChaosHeavyWeaponsPlant.gib` 18,347,827 bytes, sha256 `216D6962...2FFC0C0D`. That is the installed
+  `5E77DBE7` plant plus the model, with the 4 China plant INI files each gaining the 18-line module. Every other file
   is byte-identical (`test_against_the_build_before`), so Cameo Names and Tooltip Marks need no rebuild.
 - **Preview of the built file:** `previews/heavy-weapons-plant-missile-built.png`.
 - **Tests:** `tests/test_hwp_missile.py`.
@@ -370,9 +376,10 @@ Missile on the roof (2026-12-21), skirmish, plant add-on on:
 | 26 | As **Kwai**, build a plant: no missile while it rises; when it is done, a big white missile stands nose-up in the main hall's roof | Game didn't start or the plant is invisible: tell Claude; a missile floating while it builds: tell Claude |
 | 27 | Let it get damaged (smoke, then heavy damage): the missile stays | Note when it goes |
 | 28 | Sell it: the missile goes at once and doesn't come back while the plant sinks | Note if it pops back |
-| 29 | Let it be destroyed: no missile over the rubble | Note what is left |
-| 30 | A snow or night map: the missile is there, with red team trim on its fins; no pink anywhere | Pink = a missing texture: tell Claude |
+| 29 | Let it be destroyed: the missile goes at once; no missile over the rubble or at the very end (a 1-2 frame flash of the whole factory at the end is Chaos's own) | Note what is left |
+| 30 | A snow or night map: the missile is there, with a band in your team colour round its lower body at the fins; no pink anywhere | Pink = a missing texture: tell Claude |
 | 31 | As **plain China**, **Infantry** and **Tao**: the same missile; the USA and GLA plants look as before | Note which plant differs |
+| 32 | The missile's shadow: a thin missile shape across the roof and the ground; no black streaks or flicker when you turn the camera | Tell Claude what it looks like (there is no cheap way to switch only the missile's shadow off: that would be a choice) |
 
 ## Results
 

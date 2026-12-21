@@ -67,6 +67,11 @@ FACTORY = ("Object Tank_ChinaWarFactory\r\n"
            "    CommandSet = Tank_ChinaWarFactoryCommandSetUpgrade\r\n"
            "    TriggeredBy = Upgrade_ChinaMines\r\n"
            "  End\r\n"
+           "  Draw                = W3DModelDraw ModuleTag_01\r\n"     # the body the roof missile was placed on
+           "    DefaultConditionState\r\n"
+           "      Model           = NBWarFact  \r\n"
+           "    End\r\n"
+           "  End\r\n"
            "End\r\n")
 
 # (field shown in the error, the line as in FACTORY) for the 9 values plant_object expects

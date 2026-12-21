@@ -190,6 +190,11 @@ def _best(states, bits):
     return best
 
 
+def _chaos_text(path):
+    from tools import bigfile
+    return bigfile.read_file(*_chaos().ini_files[path.lower()]).decode("latin-1")
+
+
 def _first_draw(block_lines):
     """The text of an Object's first Draw module (to its End at the module's depth)."""
     out, on = [], False
@@ -225,6 +230,19 @@ class DrawTextTests(unittest.TestCase):
             with self.assertRaises(self.m.MissileMismatch):
                 self.m.add_draw(bad)
 
+    def test_check_body(self):
+        # final review 2026-12-21: SPOT and BOTTOM were measured on NBWarFact; a Chaos update giving a China factory
+        # another body must stop the build, not float the missile
+        text = _chaos_text("Data\\INI\\Object\\China\\Tank\\Buildings\\WarFactory.ini")
+        self.assertEqual(self.m.BODY_MODEL, "NBWarFact")
+        self.assertIsNone(self.m.check_body(text))
+        first = re.search(r"(?m)^\s*Model\s*=\s*NBWarFact\s*$", text)
+        other = text[:first.start()] + text[first.start():first.end()].replace("NBWarFact", "NBOther") + \
+            text[first.end():]
+        for bad in (other, "Object X\r\n  KindOf = STRUCTURE\r\nEnd\r\n"):
+            with self.assertRaises(self.m.MissileMismatch):
+                self.m.check_body(bad)
+
     def test_draw_block_text(self):
         self.assertEqual(self.m.MODULE_TAG, "ModuleTag_PRIVHWPMissile")
         self.assertEqual(self.m.draw_block("\n").splitlines(), [
@@ -242,6 +260,9 @@ class DrawTextTests(unittest.TestCase):
             "    ConditionState = RUBBLE",
             "      Model = NONE",
             "    End",
+            "    ConditionState = POST_COLLAPSE",
+            "      Model = NONE",
+            "    End",
             "  End"])
 
     def test_best_match_states(self):
@@ -250,11 +271,14 @@ class DrawTextTests(unittest.TestCase):
         factory = _first_draw(_chaos().ini["Object"]["tank_chinawarfactory"]["lines"])
         sets = {flags for flags, _model in _states(factory)}
         self.assertGreater(len(sets), 15)                                   # Chaos's 16 + 3 build-up states
+        # final review 2026-12-21: when the collapse ends, StructureCollapseUpdate clears RUBBLE and sets POST_COLLAPSE
+        # for the few frames before the object goes: the missile flashed back at full height then
         sets |= {frozenset({"SOLD"}), frozenset({"SOLD", "SNOW"}), frozenset({"RUBBLE", "NIGHT"}),
                  frozenset({"PARTIALLY_CONSTRUCTED", "ACTIVELY_BEING_CONSTRUCTED"}),       # selling: it sinks
+                 frozenset({"POST_COLLAPSE"}), frozenset({"POST_COLLAPSE", "REALLYDAMAGED", "SNOW"}),
                  frozenset({"DAMAGED"}), frozenset({"REALLYDAMAGED"}), frozenset()}
         for bits in sets:
-            hidden = bool(bits & (CONSTRUCTION | {"SOLD", "RUBBLE"}))
+            hidden = bool(bits & (CONSTRUCTION | {"SOLD", "RUBBLE", "POST_COLLAPSE"}))
             self.assertEqual(_best(missile, bits), "NONE" if hidden else "PRIVHWMSL", sorted(bits))
 
 
@@ -286,6 +310,13 @@ class PlantTests(unittest.TestCase):
             ours = draws(cn.parse_ini([text])["Object"][p.object.lower()]["lines"])
             chaos = draws(self.chaos.ini["Object"][p.factory.lower()]["lines"])      # Chaos's factory has several
             self.assertEqual(len(ours), len(chaos) + (1 if p.key in self.hwp.MISSILE_PLANTS else 0), p.key)
+
+    def test_china_plant_with_another_body_stops(self):
+        text = re.sub(r"(?m)^(\s*Model\s*=\s*)NBWarFact(?=[ \t]*\r?$)", r"\1NBOther",
+                      _chaos_text(self.hwp.WAR_FACTORY_INI), count=1)
+        self.assertIn("NBOther", text)
+        with self.assertRaises(self.m.MissileMismatch):
+            self.hwp.plant_object(text, self.hwp.KWAI)
 
     def test_model_shipped_flying_missile_not(self):
         self.assertEqual(self.files[self.m.MODEL_PATH], self.m.missile_model(self.m.chaos_source(self.chaos)))
