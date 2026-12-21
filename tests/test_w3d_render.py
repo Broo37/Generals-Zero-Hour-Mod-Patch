@@ -165,33 +165,36 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(wr.VIEWS, [("front-left", 35, 45), ("back-left", 125, 45), ("back-right", 215, 45),
                                     ("front-right", 305, 45), ("left side, low", 90, 15), ("top", 35, 89)])
 
+    def check_label(self, label, a):
+        """`a` (RGB array) shows box() as `label` says: the named sides seen, their opposites hidden; "top" mostly
+        the white top face. White is > 230 so BACKGROUND (up to 217) does not count."""
+        r, g, b = a[..., 0], a[..., 1], a[..., 2]
+        n = {"red": int(((r > 100) & (g < 40) & (b < 40)).sum()),
+             "blue": int(((b > 100) & (r < 40) & (g < 40)).sum()),
+             "green": int(((g > 100) & (r < 40) & (b < 40)).sum()),
+             "magenta": int(((r > 100) & (b > 100) & (g < 40)).sum()),
+             "white": int(((r > 230) & (g > 230) & (b > 230)).sum())}
+        with self.subTest(label=label, counts=n):
+            for word, seen, hidden in (("front", "red", "blue"), ("back", "blue", "red"),
+                                       ("left", "green", "magenta"), ("right", "magenta", "green")):
+                if word in label:
+                    self.assertGreater(n[seen], 2000)
+                    self.assertLess(n[hidden], 50)
+            if label == "top":
+                self.assertGreater(n["white"], 10 * max(n["red"], n["blue"], n["green"], n["magenta"]))
+
     def test_view_labels_follow_camera(self):
         for label, az, el in wr.VIEWS:
-            a = np.asarray(wr.render(box(), (200, 200, 200), self.files, azimuth=az, elevation=el)).astype(int)
-            r, g, b = a[..., 0], a[..., 1], a[..., 2]
-            n = {"red": int(((r > 100) & (g < 40) & (b < 40)).sum()),
-                 "blue": int(((b > 100) & (r < 40) & (g < 40)).sum()),
-                 "green": int(((g > 100) & (r < 40) & (b < 40)).sum()),
-                 "magenta": int(((r > 100) & (b > 100) & (g < 40)).sum()),
-                 "white": int(((r > 200) & (g > 200) & (b > 200)).sum())}
-            with self.subTest(label=label, counts=n):
-                for word, seen, hidden in (("front", "red", "blue"), ("back", "blue", "red"),
-                                           ("left", "green", "magenta"), ("right", "magenta", "green")):
-                    if word in label:
-                        self.assertGreater(n[seen], 2000)
-                        self.assertLess(n[hidden], 50)
-                if label == "top":
-                    self.assertEqual(max(n, key=n.get), "white")
+            self.check_label(label, np.asarray(wr.render(box(), (200, 200, 200), self.files, azimuth=az,
+                                                         elevation=el)).astype(int))
 
-    def test_views_sheet(self):
+    def test_views_sheet(self):                # each label sits over its own view
         sheet = wr.views_sheet(box(), (200, 200, 200), self.files)
         self.assertEqual((sheet.size, sheet.mode), ((1800, 1040), "RGB"))
         a = np.asarray(sheet).astype(int)
-        for i in range(6):
+        for i, (label, _az, _el) in enumerate(wr.VIEWS):
             c, r = i % 3, i // 3
-            panel = a[40 + 520 * r:520 * (r + 1), 600 * c:600 * (c + 1)]
-            with self.subTest(view=wr.VIEWS[i][0]):
-                self.assertGreater((np.abs(panel - np.array(wr.BACKGROUND)).sum(-1) > 0).mean(), 0.05)
+            self.check_label(label, a[40 + 520 * r:520 * (r + 1), 600 * c:600 * (c + 1)])
 
     def test_views_sheet_names_failed_view(self):
         with self.assertRaisesRegex(wr.W3DMismatch, "front-left"):
