@@ -438,6 +438,8 @@ Missile on the roof (2026-12-21), skirmish, plant add-on on:
   `5E77DBE7` ones in `dist\backup\2026-12-21-before-missile\` and `...-vanguard-before-missile\`). Cameo Names and
   Tooltip Marks unchanged (not reinstalled). Vanguard load check reached the menu in 8 s, no crash report. Suite on the
   branch: 1668/1669 (only `test_real_layout`). Checks 26-32 pending.
+- 2026-12-21 the user, in game: "the new hwp is working". Check 26 PASSED (missile on the finished plant); 27-32 not
+  reported one by one.
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names
