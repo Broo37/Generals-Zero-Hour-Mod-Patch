@@ -432,6 +432,12 @@ Missile on the roof (2026-12-21), skirmish, plant add-on on:
   Generals Vanguard's `V016` both match the build by sha256 (old ones in `dist\backup\2026-12-21-before-cookie-texture\`
   and `...-vanguard-before-cookie-texture\`); Vanguard load check reached the menu in 8 s, no crash report. Check 18
   pending.
+- 2026-12-21 roof missile (branch `hwp-missile`, 9a6d891, after the final review's fixes) INSTALLED on the user's
+  "install bro", from the branch build (not merged yet): plant 18,347,827 bytes `216D6962...2FFC0C0D` into the
+  GenLauncher add-on folder (no admin) and as Generals Vanguard's `V016`; both match the build by sha256 (old
+  `5E77DBE7` ones in `dist\backup\2026-12-21-before-missile\` and `...-vanguard-before-missile\`). Cameo Names and
+  Tooltip Marks unchanged (not reinstalled). Vanguard load check reached the menu in 8 s, no crash report. Suite on the
+  branch: 1668/1669 (only `test_real_layout`). Checks 26-32 pending.
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names
