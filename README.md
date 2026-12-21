@@ -227,7 +227,8 @@ screens, so it looks larger there.
 ### Build
 
 Windows, Python 3.14 (tested 3.14.3), [Pillow](https://pypi.org/project/pillow/) (for Cameo Names; tested 12.3),
-[fontTools](https://pypi.org/project/fonttools/) (for the Tactical look's tooltip font; tested 4.69). The builds read
+[fontTools](https://pypi.org/project/fonttools/) (for the Tactical look's tooltip font; tested 4.69),
+[numpy](https://pypi.org/project/numpy/) (for the real-model renderer; tested 2.5). The builds read
 the installed mods, so the PC that builds needs the game and the mods from **What you need** too: Chaos's Ctrl Bar Pro
 for Chaos's Tactical look; Contra's HD Cameos for Contra Cameo Names (`--hd ""` uses Contra's normal pictures) and
 Contra's Control Bar Pro for its Tactical look. The Modern look draws with `C:\Windows\Fonts\ARIALNB.TTF` (Arial

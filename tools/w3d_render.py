@@ -5,9 +5,13 @@ anything missing stops with W3DMismatch instead of drawing a unit without a part
 Design: docs/superpowers/specs/2026-12-21-cameo-names-real-model-art-design.md."""
 import collections
 import dataclasses
+import io
+import math
+import os
 import struct
 
 import numpy as np
+from PIL import Image
 
 from tools import bigfile
 from tools import cameo_names as cn
@@ -56,6 +60,13 @@ class ArtFiles:
     @classmethod
     def for_chaos(cls, chaos):
         return cls(chaos._dirs)
+
+    @classmethod
+    def for_game(cls, chaos_dir, game_dir):
+        """The folders cameo_names.Chaos reads: Chaos's, Zero Hour's, and the original Generals folder next to Zero
+        Hour when there is one (the Battlemaster's NVBtmstr.dds is only in its Textures.big)."""
+        generals = os.path.join(os.path.dirname(os.path.abspath(game_dir)), "Command and Conquer Generals")
+        return cls([chaos_dir, game_dir] + ([generals] if os.path.isdir(generals) else []))
 
     def read(self, path):
         key = path.lower()
@@ -205,3 +216,131 @@ def load_model(files, name):
             verts = m.verts
         parts.append(Part(m, verts))
     return parts
+
+
+# ---------- drawing ----------
+BACKGROUND = (204, 209, 217)                 # flat light grey behind the unit
+SUN = np.array([-0.45, 0.55, 0.70]) / np.linalg.norm([-0.45, 0.55, 0.70])
+AMBIENT, DIRECT = 0.55, 0.6
+FILL = (0.90, 0.88)                          # the drawn unit fills 90 % of the width or 88 % of the height
+UNTEXTURED = np.array([0.7, 0.7, 0.7])      # a mesh with no vertex material
+DEST_BLEND, SRC_BLEND, ALPHA_TEST = 3, 7, 12  # W3dShaderStruct bytes
+HOUSE_GAIN = 1.6
+
+
+def texture(files, name):
+    """RGBA (H, W, 4) uint8 of the texture a W3D mesh names: Art\\Textures\\<stem>.dds, else .tga (the game reads
+    the .dds of a .tga name); cached in `files`. Neither, or unreadable: W3DMismatch."""
+    key = name.lower()
+    if key not in files._textures:
+        stem = os.path.splitext(name)[0]
+        for ext in (".dds", ".tga"):
+            raw = files.read(f"Art\\Textures\\{stem}{ext}")
+            if raw is None:
+                continue
+            try:
+                with Image.open(io.BytesIO(raw)) as im:
+                    files._textures[key] = np.asarray(im.convert("RGBA"), dtype=np.uint8)
+            except OSError as e:
+                raise W3DMismatch(f"texture {stem}{ext} can't be read: {e}") from e
+            break
+        else:
+            raise W3DMismatch(f"texture {name} not found (Art\\Textures\\{stem}.dds / .tga)")
+    return files._textures[key]
+
+
+def _pick(ids, i):
+    """A per-triangle id (one value = every triangle); no ids = 0."""
+    if ids is None or not len(ids):
+        return 0
+    return int(ids[0] if len(ids) == 1 else ids[i])
+
+
+def render(parts, team, files, size=(600, 480), ss=3, azimuth=35.0, elevation=45.0):
+    """The parts drawn like a Chaos button picture: orthographic camera at `azimuth` / `elevation` degrees (front of
+    the unit toward the bottom left), one sun + ambient light, HOUSECOLOR meshes tinted by `team` (RGB 0-255),
+    `ss` x supersampled, then cropped to what is drawn and centred on BACKGROUND, RGB `size`. Glow / multiply
+    triangles (DestBlend 1-3) are skipped, alpha-tested ones cut at 0.5. Nothing drawn: W3DMismatch."""
+    if not parts:
+        raise W3DMismatch("nothing to draw")
+    W, H = size
+    w, h = W * ss, H * ss
+    a, e = math.radians(azimuth), math.radians(elevation)
+    look = -np.array([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)])
+    right = np.cross(look, [0.0, 0.0, 1.0])
+    right /= np.linalg.norm(right)
+    up = np.cross(right, look)
+
+    def proj(v):
+        return np.stack([v @ right, v @ up, v @ look], -1)
+
+    P = proj(np.concatenate([p.verts for p in parts]))
+    lo, hi = P.min(0), P.max(0)
+    span = max((hi[0] - lo[0]) / (w * 0.86), (hi[1] - lo[1]) / (h * 0.80), 1e-9)
+    cx, cy = (hi[0] + lo[0]) / 2, (hi[1] + lo[1]) / 2
+    img = np.empty((h, w, 3))
+    img[:] = np.array(BACKGROUND) / 255
+    drawn = np.zeros((h, w), dtype=bool)
+    zbuf = np.full((h, w), np.inf)
+    teamc = np.array(team, dtype=np.float64) / 255
+    for part in parts:
+        m = part.mesh
+        q = proj(part.verts)
+        sx, sy, z = (q[:, 0] - cx) / span + w / 2, h / 2 - (q[:, 1] - cy) / span, q[:, 2]
+        house = "HOUSECOLOR" in m.key
+        base = m.diffuse[0] if m.diffuse else UNTEXTURED
+        for ti, (i0, i1, i2) in enumerate(m.tris):
+            sid = _pick(m.shader_ids, ti)
+            shader = m.shaders[sid] if sid < len(m.shaders) else bytes(16)
+            dest, src = shader[DEST_BLEND], shader[SRC_BLEND]
+            if dest in (1, 2, 3):                            # additive / multiply: glows, flashes, shadows
+                continue
+            cut = shader[ALPHA_TEST] == 1 or (src == 2 and dest == 5)
+            xs, ys = sx[[i0, i1, i2]], sy[[i0, i1, i2]]
+            x0, x1 = max(int(xs.min()), 0), min(int(xs.max()) + 1, w - 1)
+            y0, y1 = max(int(ys.min()), 0), min(int(ys.max()) + 1, h - 1)
+            den = (ys[1] - ys[2]) * (xs[0] - xs[2]) + (xs[2] - xs[1]) * (ys[0] - ys[2])
+            if x0 > x1 or y0 > y1 or abs(den) < 1e-12:
+                continue
+            gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+            b0 = ((ys[1] - ys[2]) * (gx - xs[2]) + (xs[2] - xs[1]) * (gy - ys[2])) / den
+            b1 = ((ys[2] - ys[0]) * (gx - xs[2]) + (xs[0] - xs[2]) * (gy - ys[2])) / den
+            b2 = 1 - b0 - b1
+            zz = b0 * z[i0] + b1 * z[i1] + b2 * z[i2]
+            sub_z = zbuf[y0:y1 + 1, x0:x1 + 1]
+            ok = (b0 >= -1e-6) & (b1 >= -1e-6) & (b2 >= -1e-6) & (zz < sub_z)
+            if not ok.any():
+                continue
+            tid = _pick(m.tex_ids, ti)
+            if m.uv is not None and tid < len(m.tex_names):
+                tex = texture(files, m.tex_names[tid])
+                th, tw = tex.shape[:2]
+                uu = b0 * m.uv[i0, 0] + b1 * m.uv[i1, 0] + b2 * m.uv[i2, 0]
+                vv = b0 * m.uv[i0, 1] + b1 * m.uv[i1, 1] + b2 * m.uv[i2, 1]
+                px = (np.mod(uu, 1.0) * tw).astype(int).clip(0, tw - 1)
+                py = (np.mod(1.0 - vv, 1.0) * th).astype(int).clip(0, th - 1)   # W3D V runs up
+                col = tex[py, px].astype(np.float64) / 255
+                rgb = col[..., :3]
+                if cut:
+                    ok &= col[..., 3] >= 0.5
+            else:
+                rgb = np.broadcast_to(base, zz.shape + (3,))
+            if house:
+                rgb = np.clip(rgb.mean(-1, keepdims=True) * teamc * HOUSE_GAIN, 0, 1)
+            n = np.cross(part.verts[i1] - part.verts[i0], part.verts[i2] - part.verts[i0])
+            nl = np.linalg.norm(n)
+            shade = AMBIENT + DIRECT * abs(float(n @ SUN)) / nl if nl > 0 else AMBIENT + DIRECT / 2
+            img[y0:y1 + 1, x0:x1 + 1][ok] = np.clip(rgb[ok] * shade, 0, 1)
+            sub_z[ok] = zz[ok]
+            drawn[y0:y1 + 1, x0:x1 + 1][ok] = True
+    ys_, xs_ = np.nonzero(drawn)
+    if not len(xs_):
+        raise W3DMismatch("nothing drawn (every triangle is a glow, cut away or off the picture)")
+    box = (int(xs_.min()), int(ys_.min()), int(xs_.max()) + 1, int(ys_.max()) + 1)
+    crop = Image.fromarray(np.rint(img * 255).astype(np.uint8)).crop(box)
+    mask = Image.fromarray(drawn.astype(np.uint8) * 255).crop(box)
+    k = min(W * FILL[0] / crop.width, H * FILL[1] / crop.height)
+    fit = (max(1, round(crop.width * k)), max(1, round(crop.height * k)))
+    out = Image.new("RGB", (W, H), BACKGROUND)
+    out.paste(crop.resize(fit, Image.LANCZOS), ((W - fit[0]) // 2, (H - fit[1]) // 2), mask.resize(fit, Image.LANCZOS))
+    return out

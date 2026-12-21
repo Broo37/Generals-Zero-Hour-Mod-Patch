@@ -21,7 +21,7 @@ class ChunkTests(unittest.TestCase):
 class ModelTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.files = wr.ArtFiles([CHAOS_DIR, GAME_DIR])
+        cls.files = wr.ArtFiles.for_game(CHAOS_DIR, GAME_DIR)
 
     def _bbox(self, parts):
         v = np.concatenate([p.verts for p in parts])
@@ -51,6 +51,75 @@ class ModelTests(unittest.TestCase):
     def test_missing_model(self):
         with self.assertRaises(wr.W3DMismatch):
             wr.load_model(self.files, "NoSuchModel")
+
+
+def quad(key, z, rgb, shader=bytes(16), half=10.0):
+    """A flat square at height z, untextured, coloured by its vertex material."""
+    verts = np.array([[-half, -half, z], [half, -half, z], [half, half, z], [-half, half, z]], dtype=np.float64)
+    m = wr.Mesh(key=key, attr=0, verts=verts, tris=np.array([[0, 1, 2], [0, 2, 3]]), shaders=[shader],
+                diffuse=[np.array(rgb, dtype=np.float64)])
+    return wr.Part(m, verts)
+
+
+class RenderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.files = wr.ArtFiles([])
+
+    def _centre(self, im):
+        return im.getpixel((im.width // 2, im.height // 2))
+
+    def test_nearer_wins(self):                              # the camera looks down: z = 5 is nearer than z = 0
+        im = wr.render([quad("A.RED", 0.0, (1, 0, 0)), quad("A.BLUE", 5.0, (0, 0, 1))], (200, 200, 200), self.files)
+        r, _g, b = self._centre(im)
+        self.assertGreater(b, r)
+
+    def test_additive_skipped(self):                         # DestBlend ONE (glows): nothing drawn
+        glow = bytes([0, 0, 0, 1]) + bytes(12)
+        with self.assertRaises(wr.W3DMismatch):
+            wr.render([quad("A.GLOW", 0.0, (1, 1, 1), shader=glow)], (200, 200, 200), self.files)
+
+    def test_house_colour(self):
+        im = wr.render([quad("A.HOUSECOLOR01", 0.0, (1, 1, 1))], (220, 30, 30), self.files)
+        r, g, _b = self._centre(im)
+        self.assertGreater(r, 150)
+        self.assertLess(g, 80)
+
+    def test_centred(self):
+        im = wr.render([quad("A.BODY", 0.0, (0.5, 0.5, 0.5))], (200, 200, 200), self.files)
+        self.assertEqual((im.size, im.mode), ((600, 480), "RGB"))
+        for corner in ((0, 0), (599, 0), (0, 479), (599, 479)):
+            self.assertEqual(im.getpixel(corner), wr.BACKGROUND)
+        a = np.asarray(im).astype(int)
+        ys, xs = np.nonzero(np.abs(a - np.array(wr.BACKGROUND)).sum(-1) > 0)
+        self.assertLessEqual(abs((xs.min() + xs.max()) / 2 - 299.5), 3)
+        self.assertLessEqual(abs((ys.min() + ys.max()) / 2 - 239.5), 3)
+        w, h = xs.max() - xs.min() + 1, ys.max() - ys.min() + 1
+        self.assertTrue(abs(w - 540) <= 3 or abs(h - 422) <= 3, (w, h))
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class ChaosRenderTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.files = wr.ArtFiles.for_game(CHAOS_DIR, GAME_DIR)
+
+    def test_texture_tga_name_finds_dds(self):              # W3D names .tga; the game reads NVBtmstr.dds instead
+        t = wr.texture(self.files, "nvbtmstr.tga")
+        self.assertEqual(t.shape[2], 4)
+        self.assertGreaterEqual(t.shape[1], 128)
+
+    def test_missing_texture(self):
+        with self.assertRaises(wr.W3DMismatch):
+            wr.texture(self.files, "nosuch.tga")
+
+    def test_command_tank_render(self):
+        parts = wr.load_model(self.files, "NVBtMstrBl") + wr.load_model(self.files, "NVBtMstrBlB1")
+        im = wr.render(parts, (220, 30, 30), self.files)
+        self.assertEqual((im.size, im.mode), ((600, 480), "RGB"))
+        a = np.asarray(im).astype(int)
+        drawn = (np.abs(a - np.array(wr.BACKGROUND)).sum(-1) > 0).mean()
+        self.assertGreater(drawn, 0.25)
 
 
 if __name__ == "__main__":
