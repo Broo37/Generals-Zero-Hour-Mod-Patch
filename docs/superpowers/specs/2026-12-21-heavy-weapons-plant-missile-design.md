@@ -42,12 +42,12 @@ In game the Heavy Weapons Plant looks exactly like a War Factory: it is a rename
 
 ## Design
 
-**The missile model.** A new file `Art\W3D\PRIVHWP_Msl.w3d` in the plant's archive, made at build time from Chaos's
+**The missile model.** A new file `Art\W3D\PRIVHWMSL.w3d` in the plant's archive, made at build time from Chaos's
 `Art\W3D\AVTmhwk_M.w3d` (the V4's missile: 18,091 bytes in `!ShwW3D.gib`, hierarchy of 7 pivots, 6 meshes on bones 1-6,
 HLOD `AVTMHWK_M`, texture `avtomahawk_m.tga`). The copy:
 
-- renames every internal name `AVTMHWK_M` -> `PRIVHWP_MSL` (hierarchy, mesh containers, HLOD, HLOD sub-objects), so the
-  game never mixes it up with the flying missile;
+- renames every internal name `AVTMHWK_M` -> `PRIVHWMSL` (hierarchy, mesh containers, HLOD, HLOD sub-objects; the
+  same length, so every rename keeps the file size), so the game never mixes it up with the flying missile;
 - is 2.3x bigger: every vertex position, every pivot translation and every mesh header's bounding box and sphere
   scaled by 2.3 (a uniform scale leaves normals as they are);
 - stands nose-up (+X -> +Z, a -90 degree turn about Y) with its bottom at height 28, centred on (-4, -27) in the War
@@ -59,10 +59,10 @@ HLOD `AVTMHWK_M`, texture `avtomahawk_m.tga`). The copy:
 A build that finds `AVTmhwk_M` laid out differently (pivots, meshes, names, size) stops with `PlantMismatch`.
 
 **Putting it on the plant.** Each of the 4 China plant Objects gets a second `Draw = W3DModelDraw` module after the
-War Factory's own, with `Model = PRIVHWP_Msl` by default and `Model = NONE` in every build-up state (the War
+War Factory's own, with `Model = PRIVHWMSL` by default and `Model = NONE` in every build-up state (the War
 Factory's three `AWAITING_CONSTRUCTION PARTIALLY_CONSTRUCTED ACTIVELY_BEING_CONSTRUCTED` combinations, with DAMAGED
-and REALLYDAMAGED) and in RUBBLE. It stays when the plant is DAMAGED or REALLYDAMAGED, and in SNOW and NIGHT. So the
-missile appears when the plant is finished and is gone with the rubble.
+and REALLYDAMAGED), in SOLD and in RUBBLE. It stays when the plant is DAMAGED or REALLYDAMAGED, and in SNOW and NIGHT. So the
+missile appears when the plant is finished and is gone with the rubble. SOLD: selling sinks the plant with the build-up flags, then keeps it a moment with SOLD alone (EA `BuildAssistant.cpp`); without a SOLD state the missile would pop back up then.
 
 **What ships.** Only the plant archive changes (one new `.w3d`, the 4 China plant Object files). Cameo Names and
 Tooltip Marks are untouched. Generals Vanguard gets the rebuilt plant archive (V016), swapped in place.
@@ -87,10 +87,11 @@ anywhere.
 
 ## Left to the builder
 
-- Whether the turn and the move go on the root pivot or on the root's child pivots. Check in EA's WW3D source
-  (`HTreeClass` loading) which one the engine uses, and say which.
-- The ConditionState matching rule (EA `W3DModelDraw`, `SparseMatchFinder`): confirm that no build-up or rubble
-  combination falls back to the default missile; add states if one does.
+- Settled while planning: the turn and the move go on the root's child pivots. The engine ignores the root pivot's
+  own transform (EA `htree.cpp`, `HTreeClass::Base_Update`: `Pivot[0].Transform = root`).
+- Settled while planning: the ConditionState matching rule (EA `SparseMatchFinder::findBestInfoSlow`: most matching
+  flags, then fewest extra ones) sends every build-up, sold and rubble combination to a NONE state and everything
+  else to the default missile; a test pins it.
 - Byte offsets inside the W3D chunks, the module tag name, and whether the module needs a shadow line.
 - `tools/w3d_render.py` (merged to main 2026-12-21 with the Cameo Names real-model art) reads W3D files and draws
   the preview; the tests may use its reader too.
