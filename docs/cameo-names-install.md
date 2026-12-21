@@ -492,8 +492,11 @@ render in a T-pose), then per unit on the preview. Design:
   unit spawns another one it does not draw (the SCUD Position's launcher truck). All 2,126 default Chaos models
   load; a part it could not draw stops it with `W3DMismatch`. `python -I render_unit.py <Object> [...] --out <folder>`
   draws any Chaos unit or building (`<Object>.png`); `--own-art --out <folder>` draws the 17 own-art units
-  (`<slug>.png`). Needs numpy. Renders, Codex's pictures and prompts are in the git-ignored
-  `dist\own-art\v3-real\`.
+  (`<slug>.png`). Add `--views` for `<name>_views.png` too: the same parts from 6 labelled angles (front-left =
+  the button angle, back-left, back-right, front-right, left side low, top; 2026-12-21) so a redraw also knows the
+  unit's back and far side. Future Codex briefs pass that sheet as a reference picture (Codex takes 5: render, views
+  sheet, installed picture, shared picture, 1 style picture). Needs numpy. Renders, Codex's pictures and prompts are
+  in the git-ignored `dist\own-art\v3-real\`.
 - **What changes:** Codex (gpt-6.3-astra) redrew the 17 from each render (keep the real shape and paint), the
   installed picture (keep the idea; the Walking Stuka's legs and the Mega Man Cannon's human cannonballs stay) and
   the old shared picture (stay different). The user took 13 new pictures: Advanced Humm-vee, Cruise Missile Silo,

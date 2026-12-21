@@ -74,7 +74,8 @@ Details: [cameo-names-install.md](docs/cameo-names-install.md)
   pictures no build button showed. Only the build menu changes; the build queue and the selected unit keep Chaos's
   art. Since 2026-12-21, 13 of the Codex pictures are redrawn from the unit's real game model, so they show the
   unit as it is in game (the Air Support Center is the real office building with its radio mast): `render_unit.py`
-  draws any Chaos unit or building from its 3D model and textures as the reference picture.
+  draws any Chaos unit or building from its 3D model and textures as the reference picture (`--views` adds a
+  6-view sheet: back, far side, low side, top).
 
 ### Chaos Tooltip Marks
 

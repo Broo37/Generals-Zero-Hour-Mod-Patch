@@ -310,6 +310,13 @@ class UnitTests(unittest.TestCase):
             self.assertEqual(render_unit.main(["GLAScudPosition", "--out", tmp]), 0)
         self.assertIn("GLAVehicleScudPositionLauncher", out.getvalue())
 
+    def test_main_writes_views(self):          # the button picture plus the 6-view sheet
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(render_unit.main(["AmericaAirControl", "--views", "--out", tmp]), 0)
+            for name, size in (("AmericaAirControl.png", (600, 480)), ("AmericaAirControl_views.png", (1800, 1040))):
+                with Image.open(os.path.join(tmp, name)) as im:
+                    self.assertEqual((im.size, im.mode), (size, "RGB"))
+
     def test_main_writes_png(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.assertEqual(render_unit.main(["AmericaAirControl", "--out", tmp]), 0)

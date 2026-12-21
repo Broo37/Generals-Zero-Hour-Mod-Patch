@@ -3,6 +3,7 @@ reference for new button art (2026-12-21 Cameo Names real-model art). Reads the 
 
   python -I render_unit.py ChinaTankCommandTank AmericaAirControl --out <folder>   -> <Object>.png
   python -I render_unit.py --own-art --out <folder>                                  -> <slug>.png, the 17 own-art units
+  add --views                                    -> also <name>_views.png: 6 labelled views (back, far side, top...)
 """
 import argparse
 import os
@@ -32,6 +33,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("objects", nargs="*", help="Object names from Chaos's INI")
     ap.add_argument("--own-art", action="store_true", help="the own-art units (cameo_names.OWN_ART), named by slug")
+    ap.add_argument("--views", action="store_true", help="also <name>_views.png: the unit from 6 labelled angles")
     ap.add_argument("--out", required=True)
     ap.add_argument("--chaos", default=CHAOS_DIR)
     ap.add_argument("--game", default=GAME_DIR)
@@ -46,8 +48,13 @@ def main(argv=None):
     os.makedirs(args.out, exist_ok=True)
     for name, obj in jobs:
         path = os.path.join(args.out, name + ".png")
-        wr.render_object(chaos, obj, files).save(path)
+        parts, team = wr.object_parts(chaos, obj, files), wr.team_colour(chaos, obj)
+        wr.render(parts, team, files).save(path)
         print(f"{name:24} {obj:40} {' + '.join(wr.object_models(chaos, obj))} -> {path}")
+        if args.views:
+            views = os.path.join(args.out, name + "_views.png")
+            wr.views_sheet(parts, team, files).save(views)
+            print(f"{name:24} views -> {views}")
         spawned = wr.spawn_templates(chaos, obj)
         if spawned:
             print(f"{'':24} note: in game it also spawns {', '.join(spawned)} (not drawn here)")
