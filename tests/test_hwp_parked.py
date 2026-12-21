@@ -51,6 +51,35 @@ def _z_turn(deg):
     return np.array([[math.cos(a), -math.sin(a), 0.0], [math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]])
 
 
+def _surface_z(parts, x, y):
+    """The heights at which the parts' triangles cross the vertical line through (x, y)."""
+    out = []
+    for q in parts:
+        a, b, c = (q.verts[q.mesh.tris[:, i]] for i in range(3))
+        d = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
+        ok = np.abs(d) > 1e-9
+        d = np.where(ok, d, 1.0)
+        l1 = ((b[:, 1] - c[:, 1]) * (x - c[:, 0]) + (c[:, 0] - b[:, 0]) * (y - c[:, 1])) / d
+        l2 = ((c[:, 1] - a[:, 1]) * (x - c[:, 0]) + (a[:, 0] - c[:, 0]) * (y - c[:, 1])) / d
+        l3 = 1 - l1 - l2
+        hit = ok & (l1 >= 0) & (l2 >= 0) & (l3 >= 0)
+        out += list((l1 * a[:, 2] + l2 * b[:, 2] + l3 * c[:, 2])[hit])
+    return out
+
+
+def _spans(text):
+    """[(first, last)] line indexes of each Draw = W3DModelDraw module, found by indentation (its End is the first later
+    line with the Draw line's own indentation): a second way of finding them, beside the build's."""
+    lines = text.splitlines()
+    out = []
+    for i, line in enumerate(lines):
+        m = re.match(r"(\s*)Draw\s*=\s*W3DModelDraw\b", line)
+        if m:
+            end = next(j for j in range(i + 1, len(lines)) if lines[j].rstrip() == m.group(1) + "End")
+            out.append((i, end))
+    return out
+
+
 @unittest.skipUnless(HAVE_CHAOS_INI and HAVE_CRAZY, "Chaos v49 or Crazy Mod sources not found")
 class ModelTests(unittest.TestCase):
     @classmethod
@@ -73,10 +102,11 @@ class ModelTests(unittest.TestCase):
         self.assertEqual((fan.source, fan.model, fan.path, fan.scale, fan.turn, fan.spot, fan.bottom, fan.body),
                          ("Art\\W3D\\AVFanTruck.w3d", "PRIVHWFANT", "Art\\W3D\\PRIVHWFANT.w3d", 1.4, -90.0, (36.0, 24.2),
                           0.8, "ABWarFact"))
+        # the SCUD's bottom: the Arms Dealer's floor (0.63) + a hair, since the final review (2026-12-22)
         self.assertEqual((scud.source, scud.model, scud.path, scud.scale, scud.turn, scud.spot, scud.bottom,
                           scud.body),
                          ("Art\\W3D\\UVScudLchr.w3d", "PRIVHWSCUD", "Art\\W3D\\PRIVHWSCUD.w3d", 1.0, 90.0, (29.6, 27.2),
-                          0.0, "UBArmDeal"))
+                          0.65, "UBArmDeal"))
         self.assertTrue(fan.from_crazy)
         self.assertFalse(scud.from_crazy)
 
@@ -159,6 +189,23 @@ class ModelTests(unittest.TestCase):
             self.assertTrue(x0 <= v[:, 0].min() and v[:, 0].max() <= x1, (v[:, 0].min(), v[:, 0].max()))
             self.assertTrue(y0 <= v[:, 1].min() and v[:, 1].max() <= y1, (v[:, 1].min(), v[:, 1].max()))
             self.assertGreater(v[:, 1].min(), LANE_Y[side] + LANE_HALF)        # both sit on the lane's +Y side
+
+    def test_wheels_on_the_floor(self):
+        # final review 2026-12-22: the SCUD's wheels were sunk 0.63 into the Arms Dealer's floor. Every tire's lowest
+        # point sits on the factory body's highest surface under it (roofs left out), or at most 0.15 above it (not
+        # visible: the Fan Truck's tire over the bare crane pad is 0.1 up)
+        files = wr.ArtFiles.for_chaos(_chaos())
+        for _side, p, _src, out in self._each():
+            body = wr.load_model(files, p.body)
+            tires = [q for q in self.m.shown_parts(p, out) if q.mesh.key.split(".")[1].startswith("TIRE")]
+            self.assertGreaterEqual(len(tires), 6)
+            for q in tires:
+                low = q.verts[:, 2].min()
+                x, y = q.verts[q.verts[:, 2] < low + 0.3][:, :2].mean(0)
+                under = [z for z in _surface_z(body, x, y) if z <= low + 2.0]
+                self.assertTrue(under, q.mesh.key)
+                self.assertGreaterEqual(low - max(under), -0.005, (q.mesh.key, low, max(under)))
+                self.assertLessEqual(low - max(under), 0.15, (q.mesh.key, low, max(under)))
 
     def test_refuses_other_sources(self):
         for _side, p, src, out in self._each():
@@ -253,6 +300,57 @@ class DrawTextTests(unittest.TestCase):
             with self.assertRaises(self.m.ParkedMismatch):
                 self.m.check_body(p, bad)
 
+    def test_body_changes(self):
+        # final review 2026-12-22: the War Factory's crane swings out through the Fan Truck while a unit is built (it
+        # stands on the crane's pad), so the USA plants leave the crane's Draw out; Fortified Structure's spike
+        # barricade runs through the SCUD's tail, so the GLA plants hide it in the fortified looks
+        self.assertEqual((self.m.FAN.drop_draw, self.m.FAN.body_hide), ("ABWarFact_A1", None))
+        self.assertEqual((self.m.SCUD.drop_draw, self.m.SCUD.body_hide), (None, ("UBArmDlEG", "1BARICADEX01")))
+
+    def test_drop_draw(self):
+        usa, gla = _chaos_text(_plant("USA").factory_ini), _chaos_text(_plant("GLA").factory_ini)
+        crane = [(a, b) for a, b in _spans(usa)
+                 if re.search(r"(?im)^\s*Model\s*=\s*ABWarFact_A1\s*$", "\n".join(usa.splitlines()[a:b]))]
+        self.assertEqual(len(crane), 1)
+        a, b = crane[0]
+        lines = usa.splitlines(keepends=True)
+        out = self.m.drop_draw(self.m.FAN, usa)
+        self.assertEqual(out, "".join(lines[:a] + lines[b + 1:]))
+        self.assertNotRegex(out, r"(?i)ABWarFact_A[13]\b")
+        self.assertEqual(len(_spans(out)), len(_spans(usa)) - 1)
+        self.assertEqual(self.m.drop_draw(self.m.SCUD, gla), gla)                # nothing to drop on the GLA side
+        for bad in (gla, "".join(lines[:b + 1] + lines[a:b + 1] + lines[b + 1:])):  # none, or two
+            with self.assertRaises(self.m.ParkedMismatch):
+                self.m.drop_draw(self.m.FAN, bad)
+
+    def test_hide_in_body(self):
+        usa, gla = _chaos_text(_plant("USA").factory_ini), _chaos_text(_plant("GLA").factory_ini)
+        out = self.m.hide_in_body(self.m.SCUD, gla)
+        old, new = gla.splitlines(keepends=True), out.splitlines(keepends=True)
+        added = [i for i, line in enumerate(new) if line.strip() == "HideSubObject = 1BARICADEX01"]
+        self.assertEqual(len(added), 12)                     # the 12 fortified looks (damage x snow x night)
+        for i in added:
+            model = re.match(r"(\s*)Model\s*=\s*(\S+)", new[i - 1])
+            self.assertTrue(model and model.group(2).lower().startswith("ubarmdleg"), new[i - 1])
+            self.assertEqual(new[i], model.group(1) + "HideSubObject = 1BARICADEX01\r\n")
+        self.assertEqual([line for i, line in enumerate(new) if i not in added], old)
+        first = _spans(out)[0]
+        self.assertTrue(all(first[0] < i < first[1] for i in added))            # in the body's own Draw
+        self.assertEqual(self.m.hide_in_body(self.m.FAN, usa), usa)              # nothing to hide on the USA side
+        state = re.search(r"(?m)^(\s*)Model\s*=\s*UBArmDlEG_D\s*\r\n", gla)
+        busy = gla[:state.end()] + state.group(1) + "HideSubObject = LIGHT01\r\n" + gla[state.end():]
+        for bad in (usa, busy):                              # no fortified look; one already hides something
+            with self.assertRaises(self.m.ParkedMismatch):
+                self.m.hide_in_body(self.m.SCUD, bad)
+
+    def test_on_plant(self):
+        for p, text in ((self.m.FAN, _chaos_text(_plant("USA").factory_ini)),
+                        (self.m.SCUD, _chaos_text(_plant("GLA").factory_ini))):
+            self.assertEqual(self.m.on_plant(p, text),
+                             self.m.add_draw(p, self.m.hide_in_body(p, self.m.drop_draw(p, text))))
+        with self.assertRaises(self.m.ParkedMismatch):                           # the body check comes first
+            self.m.on_plant(self.m.FAN, _chaos_text(_plant("GLA").factory_ini))
+
     def test_best_match_states(self):
         # EA SparseMatchFinder: no build-up, sold, rubble or post-collapse state shows the vehicle; damaged, snow and
         # night ones do
@@ -297,7 +395,48 @@ class PlantTests(unittest.TestCase):
                 return [ln for ln in lines if re.match(r"\s*Draw\s*=\s*W3DModelDraw\b", ln)]
             ours = draws(cn.parse_ini([text])["Object"][plant.object.lower()]["lines"])
             chaos = draws(self.chaos.ini["Object"][plant.factory.lower()]["lines"])
-            self.assertEqual(len(ours), len(chaos) + 1, plant.key)               # the missile or the vehicle
+            crane = 1 if plant.side == "USA" else 0                             # the USA plants leave the crane out
+            self.assertEqual(len(ours), len(chaos) + 1 - crane, plant.key)       # + the missile or the vehicle
+
+    def test_usa_plants_without_crane(self):
+        for plant in self.hwp.PLANTS:
+            text = self._text(self.hwp.plant_ini(plant))
+            if plant.side == "USA":
+                self.assertRegex(_chaos_text(plant.factory_ini), r"(?i)\bABWarFact_A1\b")
+                self.assertNotRegex(text, r"(?i)\bABWarFact_A[13]\b", plant.key)
+
+    def test_fortified_barricade_hidden(self):
+        # every fortified look of every GLA plant hides the spike barricade that crosses the SCUD's tail
+        files = wr.ArtFiles.for_chaos(self.chaos)
+        p = self.m.SCUD
+        v = np.vstack([q.verts for q in self.m.shown_parts(p, self.files[p.path])])
+        lo, hi = v.min(0), v.max(0)
+        for plant in self.hwp.PLANTS:
+            if plant.side != "GLA":
+                continue
+            body = _first_draw(cn.parse_ini([self._text(self.hwp.plant_ini(plant))])["Object"][plant.object.lower()]
+                               ["lines"])
+            states, cur = [], None
+            for line in body.splitlines():
+                s = line.split(";", 1)[0].strip()
+                if re.match(r"(?i)ConditionState\s*=", s):
+                    cur = [None, []]
+                    states.append(cur)
+                elif cur and re.match(r"(?i)Model\s*=", s) and cur[0] is None:
+                    cur[0] = s.split("=", 1)[1].strip()
+                elif cur and re.match(r"(?i)(Hide|Show)SubObject\s*=", s):
+                    cur[1].append(s)
+            fortified = [st for st in states if st[0] and st[0].lower().startswith("ubarmdleg")]
+            self.assertEqual(len(fortified), 12, plant.key)
+            for model, hide_show in fortified:
+                with self.subTest(plant.key, model=model):
+                    self.assertEqual(hide_show, ["HideSubObject = 1BARICADEX01"])
+                    full = {q.mesh.key.split(".")[1]: q for q in wr.load_model(files, model)}
+                    bar = full["1BARICADEX01"].verts
+                    self.assertTrue(np.all((bar >= lo) & (bar <= hi), axis=1).any())    # it does cross the SCUD
+                    shown = wr.load_model(files, model, wr.hide_show_entries(hide_show))
+                    self.assertNotIn("1BARICADEX01", {q.mesh.key.split(".")[1] for q in shown})
+                    self.assertEqual(len(shown), len(full) - 1)
 
     def test_other_body_stops(self):
         for key, body in (("USA", "ABWarFact"), ("AirF", "ABWarFact"), ("GLA", "UBArmDeal"), ("Slth", "UBArmDeal")):
@@ -328,10 +467,8 @@ class PlantTests(unittest.TestCase):
         self.assertEqual(len(changed), 8)
         for path, data in old.items():
             if path in changed:
-                new = self._text(path)
-                for eol in ("\r\n", "\n"):
-                    new = new.replace(self.m.draw_block(changed[path], eol), "")
-                self.assertEqual(new, data.decode("latin-1"), path)
+                # only the vehicle's changes (on_plant: tests above) on the installed plant's text
+                self.assertEqual(self._text(path), self.m.on_plant(changed[path], data.decode("latin-1")), path)
                 self.assertNotEqual(self.files[path], data, path)
             else:
                 self.assertEqual(self.files[path], data, path)

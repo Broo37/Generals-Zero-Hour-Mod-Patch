@@ -309,9 +309,10 @@ class PlantTests(unittest.TestCase):
                 return [ln for ln in lines if re.match(r"\s*Draw\s*=\s*W3DModelDraw\b", ln)]
             ours = draws(cn.parse_ini([text])["Object"][p.object.lower()]["lines"])
             chaos = draws(self.chaos.ini["Object"][p.factory.lower()]["lines"])      # Chaos's factory has several
-            # + the missile on the China plants, + the parked vehicle on the USA / GLA ones (tests/test_hwp_parked)
+            # + the missile on the China plants, + the parked vehicle on the USA / GLA ones, - the crane on the USA
+            # ones (tests/test_hwp_parked)
             self.assertEqual(len(ours), len(chaos) + (1 if p.key in self.hwp.MISSILE_PLANTS else 0) +
-                             (1 if p.key in self.hwp.PARKED_PLANTS else 0), p.key)
+                             (1 if p.key in self.hwp.PARKED_PLANTS else 0) - (1 if p.side == "USA" else 0), p.key)
 
     def test_china_plant_with_another_body_stops(self):
         text = re.sub(r"(?m)^(\s*Model\s*=\s*)NBWarFact(?=[ \t]*\r?$)", r"\1NBOther",
@@ -338,13 +339,14 @@ class PlantTests(unittest.TestCase):
                   if p.key in self.hwp.PARKED_PLANTS}
         self.assertEqual(len(china), 4)
         for path, data in old.items():
-            if path in china or path in others:
+            if path in china:
                 new = self._text(path)
                 for eol in ("\r\n", "\n"):
-                    new = new.replace(self.m.draw_block(eol) if path in china else
-                                      hwp_parked.draw_block(others[path], eol), "")
+                    new = new.replace(self.m.draw_block(eol), "")
                 self.assertEqual(new, data.decode("latin-1"), path)
                 self.assertNotEqual(self.files[path], data, path)
+            elif path in others:
+                self.assertEqual(self._text(path), hwp_parked.on_plant(others[path], data.decode("latin-1")), path)
             else:
                 self.assertEqual(self.files[path], data, path)
 

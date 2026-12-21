@@ -213,7 +213,11 @@ class EveryPlantTests(unittest.TestCase):
         cut = []
         for p in hwp.PLANTS:
             gla = p.side == "GLA"
-            old = _chaos_text(self.chaos, p.factory_ini).splitlines()
+            old = _chaos_text(self.chaos, p.factory_ini)
+            if p.key in hwp.PARKED_PLANTS:      # the parked vehicle's changes to the factory's Draw modules (the
+                parked = hwp_parked.PARKED[p.side]                  # crane left out, the barricade hidden) are
+                old = hwp_parked.hide_in_body(parked, hwp_parked.drop_draw(parked, old))     # in test_hwp_parked
+            old = old.splitlines()
             # only the Object block: a block after it (Chaos's GLA file ends with ObjectReskin GLAHoleArmsDealer)
             # is left out with the comments and blank lines before it (LoadOrderTests)
             at = next((i for i, line in enumerate(old) for m in [_OBJECT_HEADER.match(line)]

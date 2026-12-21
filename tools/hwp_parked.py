@@ -24,14 +24,26 @@ class ParkedMismatch(ValueError):
 # hold the name, pivots, meshes, top-level animation chunks the source has; scale; turn about the up axis (degrees,
 # + = +X toward +Y); where the vehicle's box centre goes on the factory's ground plan, and its bottom's height; the
 # factory body both were measured on; the Draw module's show / hide lines (the vehicle's own default ones);
-# whether the source is Crazy Mod's (else the game's)
+# whether the source is Crazy Mod's (else the game's); the factory's Draw module left out (named by its first Model),
+# and (model prefix, sub-object): the body's states showing such a model hide that sub-object (final review,
+# 2026-12-22: see drop_draw and hide_in_body)
 Parked = collections.namedtuple("Parked", "side source source_size old_name model path name_count pivots meshes "
-                                          "animations scale turn spot bottom body show_hide from_crazy")
-FAN = Parked("USA", "Art\\W3D\\AVFanTruck.w3d", 49937, "AVFANTRUCK", "PRIVHWFANT", "Art\\W3D\\PRIVHWFANT.w3d", 27, 18,
-             12, 1, 1.4, -90.0, (36.0, 24.2), 0.8, "ABWarFact", (), True)      # bottom: the crane pad's top
-SCUD = Parked("GLA", "Art\\W3D\\UVScudLchr.w3d", 137220, "UVSCUDLCHR", "PRIVHWSCUD", "Art\\W3D\\PRIVHWSCUD.w3d", 55,
-              49, 26, 0, 1.0, 90.0, (29.6, 27.2), 0.0, "UBArmDeal",            # the shed has no floor slab
-              ("ShowSubObject = TURRET", "HideSubObject = TURRETUP01 TURRETUP02"), False)
+                                          "animations scale turn spot bottom body show_hide from_crazy drop_draw "
+                                          "body_hide")
+FAN = Parked(side="USA", source="Art\\W3D\\AVFanTruck.w3d", source_size=49937, old_name="AVFANTRUCK",
+             model="PRIVHWFANT", path="Art\\W3D\\PRIVHWFANT.w3d", name_count=27, pivots=18, meshes=12, animations=1,
+             scale=1.4, turn=-90.0, spot=(36.0, 24.2),
+             bottom=0.8,                         # the crane pad's top (0.7; its markings 0.76)
+             body="ABWarFact", show_hide=(), from_crazy=True,
+             drop_draw="ABWarFact_A1",           # the crane: it stands on the crane's pad
+             body_hide=None)
+SCUD = Parked(side="GLA", source="Art\\W3D\\UVScudLchr.w3d", source_size=137220, old_name="UVSCUDLCHR",
+              model="PRIVHWSCUD", path="Art\\W3D\\PRIVHWSCUD.w3d", name_count=55, pivots=49, meshes=26, animations=0,
+              scale=1.0, turn=90.0, spot=(29.6, 27.2),
+              bottom=0.65,                       # the Arms Dealer's floor under the shed (0.63)
+              body="UBArmDeal", show_hide=("ShowSubObject = TURRET", "HideSubObject = TURRETUP01 TURRETUP02"),
+              from_crazy=False, drop_draw=None,
+              body_hide=("UBArmDlEG", "1BARICADEX01"))  # Fortified Structure's spike barricade across its tail
 PARKED = {"USA": FAN, "GLA": SCUD}
 
 HIER_HEADER, HLOD_HEADER, HLOD_SUB = 0x101, 0x701, 0x704
@@ -157,6 +169,104 @@ def check_body(parked, text):
         raise ParkedMismatch(f"the factory's first Draw shows {model or 'no model'} in {state or 'no state'}, not "
                              f"{parked.body} by default: the {parked.side} vehicle's spot and bottom were measured on "
                              f"{parked.body}")
+
+
+_OPENS = re.compile(r"(?i)(DefaultConditionState|ConditionState\s*=|TransitionState\s*=)")
+_MODULE = re.compile(r"(?i)(Draw|Behavior|Body|ClientUpdate)\s*=")
+
+
+def _draws(lines):
+    """[(first, last, first Model)] of each Draw = W3DModelDraw module in the lines: the Draw line, its closing End
+    (counting the state blocks inside), the first Model line's value. ParkedMismatch when one doesn't close before the
+    next module or the end."""
+    out, i = [], 0
+    while i < len(lines):
+        if not re.match(r"(?i)Draw\s*=\s*W3DModelDraw\b", _code(lines[i])):
+            i += 1
+            continue
+        depth, model, j = 1, None, i + 1
+        while j < len(lines):
+            s = _code(lines[j])
+            if _OPENS.match(s):
+                depth += 1
+            elif s.lower() == "end":
+                depth -= 1
+                if depth == 0:
+                    break
+            elif model is None and re.match(r"(?i)Model\s*=", s):
+                model = (s.split("=", 1)[1].split() or [None])[0]
+            elif _MODULE.match(s):
+                j = len(lines)
+            j += 1
+        if j >= len(lines):
+            raise ParkedMismatch(f"the W3DModelDraw on line {i + 1} has no End of its own")
+        out.append((i, j, model))
+        i = j + 1
+    return out
+
+
+def drop_draw(parked, text):
+    """The Object's text without the factory's Draw module whose first Model is `parked.drop_draw` (the War Factory's
+    crane: it stands on the crane's pad, where the Fan Truck parks, and swings out through the truck while a unit is
+    built). The text as it is when the side drops none; ParkedMismatch unless exactly one such module is there."""
+    if not parked.drop_draw:
+        return text
+    lines = text.splitlines(keepends=True)
+    hits = [(a, b) for a, b, model in _draws(lines) if (model or "").lower() == parked.drop_draw.lower()]
+    if len(hits) != 1:
+        raise ParkedMismatch(f"{len(hits)} W3DModelDraw modules start with Model = {parked.drop_draw}, expected 1 (the "
+                             f"crane the {parked.side} vehicle stands in)")
+    a, b = hits[0]
+    return "".join(lines[:a] + lines[b + 1:])
+
+
+def hide_in_body(parked, text):
+    """The Object's text with `HideSubObject = <sub-object>` after the Model line of each state of the body's (first)
+    W3DModelDraw whose model starts with the prefix (`parked.body_hide`: Fortified Structure's spike barricade, which
+    runs through the parked SCUD's tail). The text as it is when the side hides nothing; ParkedMismatch when no state
+    shows such a model, or one of them already has show / hide lines."""
+    if not parked.body_hide:
+        return text
+    prefix, sub = parked.body_hide
+    lines = text.splitlines(keepends=True)
+    draws = _draws(lines)
+    if not draws:
+        raise ParkedMismatch("the factory has no W3DModelDraw")
+    first, last, _model = draws[0]
+    out, hits, state, ours, others = [], 0, None, False, False
+    for i, line in enumerate(lines):
+        out.append(line)
+        if not first < i < last:
+            continue
+        s = _code(line)
+        if _OPENS.match(s):
+            state, ours, others = s, False, False
+        elif s.lower() == "end":
+            state = None
+        elif state and re.match(r"(?i)(Hide|Show)SubObject\s*=", s):
+            if ours:
+                raise ParkedMismatch(f"the state {state!r} already shows or hides sub-objects")
+            others = True
+        elif state and re.match(r"(?i)Model\s*=", s):
+            model = (s.split("=", 1)[1].split() or [""])[0]
+            if model.lower().startswith(prefix.lower()):
+                if others:
+                    raise ParkedMismatch(f"the state {state!r} already shows or hides sub-objects")
+                indent = line[:len(line) - len(line.lstrip())]
+                eol = line[len(line.rstrip("\r\n")):] or "\r\n"
+                out.append(f"{indent}HideSubObject = {sub}{eol}")
+                hits, ours = hits + 1, True
+    if not hits:
+        raise ParkedMismatch(f"no state of the factory's body shows a {prefix} model (the {sub} to hide)")
+    return "".join(out)
+
+
+def on_plant(parked, text):
+    """A plant Object's text with its parked vehicle: the body check (check_body), the factory's Draw module the
+    vehicle stands in left out (drop_draw), the body's parts across it hidden (hide_in_body), the vehicle's Draw
+    module added (add_draw)."""
+    check_body(parked, text)
+    return add_draw(parked, hide_in_body(parked, drop_draw(parked, text)))
 
 
 def parked_model(parked, data):

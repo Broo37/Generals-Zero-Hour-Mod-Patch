@@ -71,7 +71,7 @@ This round chose the part and its spot, from three preview sheets:
 | Size | 1.4x | 1.0 |
 | Turn about the up axis | -90 degrees (nose toward -Y) | +90 degrees (nose toward +Y) |
 | Box centre on the ground plan | (36.0, 24.2), the War Factory's crane pad | (29.6, 27.2), under the Arms Dealer's shed |
-| Bottom height | 0.8 (the pad's top, measured on `ABWarFact`) | 0.0 (the shed has no floor slab) |
+| Bottom height | 0.8 (the pad's top, measured on `ABWarFact`) | 0.65 (the shed's floor, 0.63: the final review found 0.0 sunk) |
 
 - The rename touches only the name fields: the hierarchy name, each mesh's container name, the HLOD name and its
   hierarchy name, and each HLOD sub-object name. Both names are 10 letters, so every field keeps its size.
@@ -137,3 +137,20 @@ Vanguard's V016, sha256 checked, then the start check. In-game checks go into `d
   - HEADLIGHT meshes stay out of the measurement (hidden by day in the engine).
 - The module tag name, constants' layout, and how the missile's helpers are shared (the missile's output must stay
   byte-identical).
+
+## Final review fixes (2026-12-22)
+
+The fresh whole-branch review found three things the static previews never showed. I fixed all three on the user's
+"your pick, then install" (each with a test that failed first):
+
+- **The SCUD's floor.** The Arms Dealer has a floor at 0.63 under the whole shed, so the wheels were sunk. Its bottom is
+  now 0.65. `test_wheels_on_the_floor` measures the factory's surface under every tire of both vehicles.
+- **The War Factory's crane** stands on the pad the Fan Truck parks on. At rest its yellow arm poked out of the truck's
+  roof; while a unit is built it swung out through the truck's side. The 5 USA plants leave that Draw module out
+  (`Parked.drop_draw`, `drop_draw`).
+- **Fortified Structure's spike barricade** (`1BARICADEX01`, only in the Arms Dealer's fortified look `UBArmDlEG`)
+  runs across the SCUD's tail. The 3 GLA plants hide it in those 12 states (`Parked.body_hide`, `hide_in_body`). The
+  sandbags and wire stay.
+
+Left as they are: Kassad's camo net drapes over the SCUD (reads as a camouflaged launcher); the SCUD's night headlight
+beams reach past the plant (no hide line can stop them; check 38 asks the user).

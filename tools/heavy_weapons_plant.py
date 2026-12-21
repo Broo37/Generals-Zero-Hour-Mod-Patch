@@ -539,8 +539,10 @@ def plant_object(text, plant=KWAI):
     our copy would load before its source (Data\\INI\\Object's own files load before its subfolders', and
     ThingFactory throws for a reskin of an object not loaded yet: the game would not start; final review 2026-12-19).
     Then one more Draw module: the China plants' roof missile (hwp_missile) or the USA / GLA plants' parked vehicle
-    (hwp_parked), each after a check of the factory's body. PlantMismatch when a value is not the side's
-    FACTORY_LOOK, or a field is missing or doubled; MissileMismatch / ParkedMismatch for another body."""
+    (hwp_parked.on_plant: on the USA plants without the War Factory's crane, on the GLA plants with Fortified
+    Structure's barricade hidden), each after a check of the factory's body. PlantMismatch when a value is not the
+    side's FACTORY_LOOK, or a field is missing or doubled; MissileMismatch / ParkedMismatch for another body (or no
+    crane / no fortified look where expected)."""
     lines = text.splitlines(keepends=True)
     heads = [i for i, line in enumerate(lines) if _HEADER.match(_code(line))]
     if len(heads) != 1 or _HEADER.match(_code(lines[heads[0]])).group(3) != plant.factory:
@@ -582,9 +584,7 @@ def plant_object(text, plant=KWAI):
         hwp_missile.check_body(text)
         return hwp_missile.add_draw(text)
     if plant.key in PARKED_PLANTS:
-        parked = hwp_parked.PARKED[plant.side]
-        hwp_parked.check_body(parked, text)
-        return hwp_parked.add_draw(parked, text)
+        return hwp_parked.on_plant(hwp_parked.PARKED[plant.side], text)
     return text
 
 

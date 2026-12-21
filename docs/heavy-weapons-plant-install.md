@@ -243,7 +243,9 @@ fan truck") and took my pick of spot and size (B + E on the final sheet). Design
     box centred on (36.0, 24.2) and its wheels on the War Factory's crane pad (height 0.8). Its animation chunk (the
     fan spin) is left out.
   - `Art\W3D\PRIVHWSCUD.w3d` (137,220 bytes) is built from the game's `Art\W3D\UVScudLchr.w3d` at real size. It's
-    turned +90 degrees, with its box centred on (29.6, 27.2) under the Arms Dealer's open shed, on the ground.
+    turned +90 degrees, with its box centred on (29.6, 27.2) under the Arms Dealer's open shed, its wheels on the
+    shed's floor (height 0.65; the floor is at 0.63: the final review found them sunk at 0.0).
+  - Every tire stands on the factory's floor, at most 0.15 above it (`test_wheels_on_the_floor`).
   - Only the name fields are renamed (`AVFANTRUCK` -> `PRIVHWFANT`, 27 names; `UVSCUDLCHR` -> `PRIVHWSCUD`, 55;
     each the same length). The SCUD's texture is called `UVScudLchr.tga` after its model, and a blind rename would
     have left it pink.
@@ -254,17 +256,34 @@ fan truck") and took my pick of spot and size (B + E on the final sheet). Design
   SCUD's default state carries its own `ShowSubObject = TURRET` / `HideSubObject = TURRETUP01 TURRETUP02` (copied from
   Chaos's `GLAVehicleScudLauncher`, a test compares them), so only its plain missile shows. Without those lines all
   three warheads would.
+- **The War Factory's crane is left out** of the 5 USA plants: its whole Draw module (Chaos's `ModuleTag_03`, the one
+  that starts with `Model = ABWarFact_A1`; `drop_draw`). The Fan Truck stands on the crane's pad, so the crane sat
+  inside the truck with its yellow arm poking out of the roof, and while a unit is built (`ABWarFact_A3`) it swung
+  out through the truck's side (found by the final review, replaying the crane's animation). The build stops if that
+  module isn't there exactly once.
+- **Fortified Structure on the GLA plants:** the upgrade switches the Arms Dealer to its fortified look
+  (`UBArmDlEG`, 12 states: damage x snow x night), which adds a wooden spike barricade (`1BARICADEX01`) right across
+  the parked SCUD's tail. Each of those 12 states gets `HideSubObject = 1BARICADEX01` after its Model line
+  (`hide_in_body`); the sandbags and the barbed wire stay. Every `UBArmDlEG` model has that barricade
+  (`test_fortified_barricade_hidden`). The build stops if no state shows a `UBArmDlEG` model, or one of them already
+  shows or hides something. Kassad's camo net (`UBArmsDC`) is left as it is: it drapes over the SCUD like a net
+  over a parked launcher.
 - **Night:** a W3DModelDraw hides sub-objects named HEADLIGHT except at night (EA
-  `W3DModelDraw::replaceModelConditionState`), so on a night map the parked SCUD has its headlights on.
+  `W3DModelDraw::replaceModelConditionState`), so on a night map the parked SCUD has its headlights on. The beams are
+  long: they reach about 30 past the back of the plant. A HideSubObject line can't switch them off (the engine shows
+  them again after the state's own hide lines).
 - **The body it sits on:** the build stops (`ParkedMismatch`) if the factory's first Draw doesn't show `ABWarFact` /
   `UBArmDeal` in its first state (`DefaultConditionState` on the War Factories, `ConditionState = NONE` on the Arms
   Dealers).
-- **The crane:** the 1.4x Fan Truck stands over the crane pad's little yellow crane and mostly hides it (as in the
-  picked preview B).
-- **Build:** `dist\!!ChaosHeavyWeaponsPlant.gib` 18,538,479 bytes, sha256 `8C9C8122...1B606BE1`. That is the installed
-  `216D6962` plant plus the 2 models, with the 8 USA / GLA plant INI files each gaining the module (18 lines for the Fan
-  Truck, 20 for the SCUD). Every other file is byte-identical (`test_against_the_build_before`), including the China
-  missile and the Fan Truck unit's model, so Cameo Names and Tooltip Marks need no rebuild.
+- **Build:** `dist\!!ChaosHeavyWeaponsPlant.gib` 18,524,605 bytes, sha256 `3D6318E6...3E6A5A20`. That is the installed
+  `216D6962` plant plus the 2 models, and the 8 USA / GLA plant INI files changed:
+  - each gains the module (18 lines for the Fan Truck, 20 for the SCUD);
+  - the 5 USA files also lose the crane module;
+  - the 3 GLA files also gain the 12 hide lines.
+
+  Every other file is byte-identical (`test_against_the_build_before`), including the China missile and the Fan Truck
+  unit's model, so Cameo Names and Tooltip Marks need no rebuild. (The first build, before the final review's
+  fixes, was 18,538,479 bytes `8C9C8122...1B606BE1`; it was never installed.)
 - **Preview of the built file:** `previews/heavy-weapons-plant-parked-built.png`.
 - **Tests:** `tests/test_hwp_parked.py`.
 
@@ -429,12 +448,13 @@ Parked vehicles (2026-12-22), skirmish, plant add-on on:
 
 | # | Check | If it fails |
 |---|---|---|
-| 33 | As **plain USA** (or any USA general), build a plant: no truck while it rises; when it is done, a big Fan Truck stands sideways on the crane pad, beside the door, with stripes in your team colour | Game didn't start or the plant is invisible: tell Claude; a truck floating while it builds: tell Claude |
-| 34 | As **plain GLA**, build a plant: no truck while it goes up; when it is done, a SCUD Launcher stands sideways under the open shed, one missile lying flat on it | Three missiles, or a truck sunk in the ground or floating: tell Claude |
-| 35 | Build units from both plants: they leave by the door without driving through the parked truck | Note which plant |
-| 36 | Sell one plant and let the other be destroyed: the truck goes at once and doesn't come back while it sinks, over the rubble or at the end | Note if it pops back |
-| 37 | Granger (Air Force), Alexander (Super Weapon), Townes (Laser), the Armor general, Juhziz and Kassad: their plants show the same truck; a snow or night map: still there (the SCUD with its headlights on at night); no pink anywhere | Pink = a missing texture: tell Claude |
-| 38 | Kassad (Stealth): if his buildings go stealthy, the SCUD fades with the plant (it is part of the same building) | Note if the truck stays visible alone |
+| 33 | As **plain USA** (or any USA general), build a plant: no truck while it rises; when it is done, a big Fan Truck stands sideways on the crane pad, beside the door, with stripes in your team colour; the War Factory's little yellow crane is gone (on purpose) | Game didn't start or the plant is invisible: tell Claude; a truck floating while it builds: tell Claude |
+| 34 | As **plain GLA**, build a plant: no truck while it goes up; when it is done, a SCUD Launcher stands sideways under the open shed, one missile lying flat on it, its wheels on the shed floor | Three missiles, or a truck sunk in the floor or floating: tell Claude |
+| 35 | Build units from both plants: they leave by the door without driving through the parked truck, and nothing swings out of the Fan Truck while a unit is built | Note which plant |
+| 36 | On the GLA plant, buy **Fortified Structure**: sandbags and barbed wire go up, but no wooden spikes through the SCUD's tail | Note what pokes through the truck |
+| 37 | Sell one plant and let the other be destroyed: the truck goes at once and doesn't come back while it sinks, over the rubble or at the end | Note if it pops back |
+| 38 | Granger (Air Force), Alexander (Super Weapon), Townes (Laser), the Armor general, Juhziz and Kassad: their plants show the same truck; a snow or night map: still there (the SCUD with its headlights on at night: long beams reaching past the back of the plant); no pink anywhere | Pink = a missing texture: tell Claude; beams you don't want: tell Claude |
+| 39 | Kassad (Stealth): if his buildings go stealthy, the SCUD fades with the plant (it is part of the same building) | Note if the truck stays visible alone |
 
 ## Results
 
