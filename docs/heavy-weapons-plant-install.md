@@ -184,6 +184,42 @@ Defe&nses" / "Chi&nese Structures"):
   `docs/superpowers/plans/2026-12-19-dozer-menu-tidy.md`; tests: `tests/test_dozer_tidy.py`, `test_tidied_sets` in
   `tests/test_heavy_weapons_plant.py`.
 
+## Missile on the roof (2026-12-21)
+
+The user: the plant should look like its button picture, not like a plain War Factory. Nothing in Chaos or Crazy Mod
+looks like the pictures (Crazy's buildings reuse the normal models; Chaos's unused building models mostly lack their
+textures), so the user picked "mix existing parts" over reusing another building or a brand-new model, and size C
+(`previews/heavy-weapons-plant-look-options.png`, `previews/heavy-weapons-plant-missile-sizes.png`). Design
+`docs/superpowers/specs/2026-12-21-heavy-weapons-plant-missile-design.md`, plan
+`docs/superpowers/plans/2026-12-21-heavy-weapons-plant-missile.md`.
+
+- **Which plants:** the 4 China plants (Kwai, plain China, Infantry, Tao: `MISSILE_PLANTS`). They all copy the China
+  War Factory (`NBWarFact`) and share the button picture. The USA and GLA plants are unchanged.
+- **The model:** `Art\W3D\PRIVHWMSL.w3d` (16,031 bytes) is built from Chaos's `Art\W3D\AVTmhwk_M.w3d` (the V4's
+  missile, 18,091 bytes) by `tools/hwp_missile.py`:
+  - every internal name `AVTMHWK_M` is renamed `PRIVHWMSL` (15 names, the same length);
+  - the animation chunk is left out;
+  - the model is made 2.3x bigger and stood nose-up, with its bottom at height 28 and centred on (-4, -27) in the War
+    Factory's model space: the main hall's roof bay. Its tip is near 91; the hall roof is at 45.
+  - The turn and the move are put on the pivots under the root, because the engine ignores the root pivot's own
+    transform (EA `htree.cpp`, `HTreeClass::Base_Update`).
+  - It keeps the game's own textures (`avtomahawk_m.tga`, `housecolor2.tga` for its team colour stripe).
+  - The flying V4 missile is not touched: the archive doesn't ship `AVTmhwk_M.w3d`.
+- **On the plant:** a second `Draw = W3DModelDraw ModuleTag_PRIVHWPMissile` (with `OkToChangeModelColor = Yes`) goes
+  before the Object's final `End`. It shows the missile by default and `NONE` in three cases:
+  - **while the plant is built** (the War Factory rises with `ADJUST_HEIGHT_BY_CONSTRUCTION_PERCENT`);
+  - **when sold:** selling sinks the plant with the build-up flags, then keeps it a moment with `SOLD` alone (EA
+    `BuildAssistant.cpp`). Without that state the missile would pop back up.
+  - **as rubble.**
+
+  EA's `SparseMatchFinder` picks the state with the most matching flags, then the fewest extra ones, so damaged, snow
+  and night plants fall back to the default and keep the missile (`test_best_match_states`).
+- **Build:** `dist\!!ChaosHeavyWeaponsPlant.gib` 18,347,567 bytes, sha256 `A808CF54...8609E8C2`. That is the installed
+  `5E77DBE7` plant plus the model, with the 4 China plant INI files each gaining the 15-line module. Every other file
+  is byte-identical (`test_against_the_build_before`), so Cameo Names and Tooltip Marks need no rebuild.
+- **Preview of the built file:** `previews/heavy-weapons-plant-missile-built.png`.
+- **Tests:** `tests/test_hwp_missile.py`.
+
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
@@ -198,6 +234,7 @@ Defe&nses" / "Chi&nese Structures"):
 | `Data\INI\MappedImages\TextureSize_512\PRIVHeavyWeaponsPlant.ini` | The 3 plant pictures (+ portraits) on our sheets; `PRIVHWP_V4` and the units' pictures (copies of Chaos pictures under our names, or Crazy's) |
 | `Art\Textures\PRIVHWP_Plant.tga`, `PRIVHWP_PlantUSA.tga`, `PRIVHWP_PlantGLA.tga` | The plant picture sheets: 128 x 128, 24-bit TGA, the picture at the top left, black around it; drawn from `tools\pictures\heavy_weapons_plant.png`, `_usa.png`, `_gla.png` |
 | `Art\W3D\`, `Art\Textures\`, `Data\Audio\Sounds\` | Crazy Mod's models, textures, button pictures and sounds the units use (private use) |
+| `Art\W3D\PRIVHWMSL.w3d` | The China plants' roof missile: Chaos's V4 missile renamed, 2.3x, nose-up in the hall roof (see "Missile on the roof") |
 
 The plant's picture (2026-12-08): the user asked for a new building picture drawn by Codex (its image generation
 tool). Codex drew 3 (a launcher leaving a hangar; a missile on a rail with a gantry crane; a missile nose-up in a
@@ -325,6 +362,17 @@ Tidy dozer menus (2026-12-19; numbered 14-17 on the branch), skirmish, plant add
 | 23 | The same as **plain China**; its Listening Post is on both pages | Note what is missing or doubled |
 | 24 | Hotkeys: as Tao, N on page 1 builds the Nuclear Research Plant and V the plant; as plain China, L on page 1 builds the Listening Post and V the plant | Note what the key picks |
 | 25 | Against a **computer Tao** and a **computer plain China**: they still put up bunkers, gattlings and speaker towers (and plain China a Listening Post) | Note which defense never appears |
+
+Missile on the roof (2026-12-21), skirmish, plant add-on on:
+
+| # | Check | If it fails |
+|---|---|---|
+| 26 | As **Kwai**, build a plant: no missile while it rises; when it is done, a big white missile stands nose-up in the main hall's roof | Game didn't start or the plant is invisible: tell Claude; a missile floating while it builds: tell Claude |
+| 27 | Let it get damaged (smoke, then heavy damage): the missile stays | Note when it goes |
+| 28 | Sell it: the missile goes at once and doesn't come back while the plant sinks | Note if it pops back |
+| 29 | Let it be destroyed: no missile over the rubble | Note what is left |
+| 30 | A snow or night map: the missile is there, with red team trim on its fins; no pink anywhere | Pink = a missing texture: tell Claude |
+| 31 | As **plain China**, **Infantry** and **Tao**: the same missile; the USA and GLA plants look as before | Note which plant differs |
 
 ## Results
 
