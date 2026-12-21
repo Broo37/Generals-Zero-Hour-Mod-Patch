@@ -1,0 +1,170 @@
+"""Heavy Weapons Plant parked vehicles (docs/superpowers/specs/2026-12-22-heavy-weapons-plant-parked-design.md, plan
+docs/superpowers/plans/2026-12-22-heavy-weapons-plant-parked.md): the USA plants' Fan Truck (Crazy Mod's, 1.4x, on the
+War Factory's crane pad) and the GLA plants' SCUD Launcher (the game's, under the Arms Dealer's shed), read against the
+installed Chaos v49 and Crazy Mod."""
+import math
+import re
+import unittest
+
+import numpy as np
+
+from tests.paths import HAVE_CHAOS_INI, HAVE_CRAZY
+from tests.test_hwp_missile import _chaos, _cstr, _mesh_headers, _pivots, _Reader, _walk
+from tools import w3d_render as wr
+
+# the factory's lot (its model's ground plan) and the lane new units take out of the door (UnitCreatePoint ->
+# NaturalRallyPoint, about 10 to each side): the parked vehicle stays on the lot and off the lane
+LOT = {"USA": ((-47.0, 66.0), (-64.0, 58.0)), "GLA": ((-40.0, 40.0), (-54.0, 57.0))}
+LANE_Y = {"USA": -30.0, "GLA": -15.0}
+LANE_HALF = 10.0
+
+
+def _names(data, old):
+    """[name field text] of every name field (NAME_FIELDS) holding `old`, any case."""
+    from tools import hwp_parked
+    out = []
+    for cid, body, _size in _walk(data):
+        for fid, off, n in hwp_parked.NAME_FIELDS:
+            if cid == fid and re.search(b"(?i)" + old.encode(), data[body + off:body + off + n]):
+                out.append(_cstr(data[body + off:body + off + n]))
+    return out
+
+
+def _without_textures(data):
+    """`data` with every texture chunk (0x30, names included) blanked out."""
+    out = bytearray(data)
+    for cid, body, size in _walk(data):
+        if cid == 0x30:
+            out[body:body + size] = bytes(size)
+    return bytes(out)
+
+
+def _textures(data):
+    return {_cstr(data[b:b + s]).lower() for c, b, s in _walk(data) if c == 0x32}
+
+
+def _z_turn(deg):
+    a = math.radians(deg)
+    return np.array([[math.cos(a), -math.sin(a), 0.0], [math.sin(a), math.cos(a), 0.0], [0.0, 0.0, 1.0]])
+
+
+@unittest.skipUnless(HAVE_CHAOS_INI and HAVE_CRAZY, "Chaos v49 or Crazy Mod sources not found")
+class ModelTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from tools import heavy_weapons_plant as hwp
+        from tools import hwp_parked
+        cls.m = hwp_parked
+        crazy = hwp._crazy()
+        cls.src = {side: hwp_parked.source(p, _chaos(), crazy) for side, p in hwp_parked.PARKED.items()}
+        cls.out = {side: hwp_parked.parked_model(p, cls.src[side]) for side, p in hwp_parked.PARKED.items()}
+
+    def _each(self):
+        for side, p in self.m.PARKED.items():
+            with self.subTest(side):
+                yield side, p, self.src[side], self.out[side]
+
+    def test_the_users_picks(self):
+        # option B and E of previews/heavy-weapons-plant-usa-gla-final.png (2026-12-22)
+        fan, scud = self.m.PARKED["USA"], self.m.PARKED["GLA"]
+        self.assertEqual((fan.source, fan.model, fan.path, fan.scale, fan.turn, fan.spot, fan.bottom, fan.body),
+                         ("Art\\W3D\\AVFanTruck.w3d", "PRIVHWFANT", "Art\\W3D\\PRIVHWFANT.w3d", 1.4, -90.0, (36.0, 24.2),
+                          0.8, "ABWarFact"))
+        self.assertEqual((scud.source, scud.model, scud.path, scud.scale, scud.turn, scud.spot, scud.bottom,
+                          scud.body),
+                         ("Art\\W3D\\UVScudLchr.w3d", "PRIVHWSCUD", "Art\\W3D\\PRIVHWSCUD.w3d", 1.0, 90.0, (29.6, 27.2),
+                          0.0, "UBArmDeal"))
+        self.assertTrue(fan.from_crazy)
+        self.assertFalse(scud.from_crazy)
+
+    def test_source_layout(self):
+        for _side, p, src, _out in self._each():
+            self.assertEqual(len(src), p.source_size)
+            self.assertEqual(len(_pivots(src)), p.pivots)
+            self.assertEqual(len(_mesh_headers(src)), p.meshes)
+            self.assertEqual([c for c, *_ in wr.chunks(src)].count(0x200), p.animations)
+            self.assertEqual(len(_names(src, p.old_name)), p.name_count)
+        self.assertEqual([(p.source_size, p.pivots, p.meshes, p.animations, p.name_count)
+                          for p in self.m.PARKED.values()], [(49937, 18, 12, 1, 27), (137220, 49, 26, 0, 55)])
+
+    def test_names(self):
+        for _side, p, _src, out in self._each():
+            self.assertEqual(re.findall(b"(?i)" + p.old_name.encode(), _without_textures(out)), [])
+            hier = [_cstr(out[b + 4:b + 20]) for c, b, _s in _walk(out) if c == 0x101]
+            hlod = [(_cstr(out[b + 8:b + 24]), _cstr(out[b + 24:b + 40])) for c, b, _s in _walk(out) if c == 0x701]
+            subs = [_cstr(out[b + 4:b + 36]) for c, b, _s in _walk(out) if c == 0x704]
+            self.assertEqual(hier, [p.model])
+            self.assertEqual(hlod, [(p.model, p.model)])
+            self.assertEqual({h[0] for h in _mesh_headers(out).values()}, {p.model})
+            self.assertEqual(len(subs), p.meshes)
+            self.assertTrue(all(s.startswith(p.model + ".") for s in subs), subs)
+            self.assertEqual(len(_names(out, p.model)), p.name_count)
+
+    def test_textures_kept(self):
+        # the SCUD's skin is named after the model: a blind rename would leave it pink
+        for _side, _p, src, out in self._each():
+            self.assertEqual(_textures(out), _textures(src))
+        self.assertIn("uvscudlchr.tga", _textures(self.out["GLA"]))
+
+    def test_no_animation(self):
+        for _side, _p, src, out in self._each():
+            self.assertNotIn(0x200, [c for c, *_ in wr.chunks(out)])
+            anim = sum(s + 8 for c, _b, s, _h in wr.chunks(src) if c == 0x200)
+            self.assertEqual(len(out), len(src) - anim)
+        self.assertGreater(len(self.src["USA"]) - len(self.out["USA"]), 0)         # the Fan Truck's fan spin
+
+    def test_spot(self):
+        for _side, p, _src, out in self._each():
+            parts = self.m.shown_parts(p, out)
+            self.assertFalse([q.mesh.key for q in parts if "HEADLIGHT" in q.mesh.key])
+            v = np.vstack([q.verts for q in parts])
+            lo, hi = v.min(0), v.max(0)
+            self.assertAlmostEqual((lo[0] + hi[0]) / 2, p.spot[0], delta=0.05)
+            self.assertAlmostEqual((lo[1] + hi[1]) / 2, p.spot[1], delta=0.05)
+            self.assertAlmostEqual(lo[2], p.bottom, delta=0.05)
+
+    def test_same_shape_turned(self):
+        # every vertex = the source's x scale, turned about the up axis, moved by one offset
+        for _side, p, src, out in self._each():
+            old = wr.load_model(_Reader(p.source.rsplit("\\", 1)[1][:-4], src), p.source.rsplit("\\", 1)[1][:-4])
+            new = wr.load_model(_Reader(p.model, out), p.model)
+            self.assertEqual([q.mesh.key.split(".")[1] for q in old], [q.mesh.key.split(".")[1] for q in new])
+            moved = [(q.verts * p.scale) @ _z_turn(p.turn).T for q in old]
+            offset = new[0].verts[0] - moved[0][0]
+            for a, b in zip(moved, new):
+                np.testing.assert_allclose(b.verts, a + offset, atol=1e-3, err_msg=b.mesh.key)
+
+    def test_root_pivot_untouched(self):
+        # the engine ignores pivot 0's own transform (htree.cpp HTreeClass::Base_Update): no turn or move there
+        for _side, _p, src, out in self._each():
+            self.assertEqual(_pivots(out)[0], _pivots(src)[0])
+            self.assertEqual(_pivots(out)[0][:2], ("ROOTTRANSFORM", -1))
+
+    def test_mesh_bounds_scaled(self):
+        for _side, p, src, out in self._each():
+            old, new = _mesh_headers(src), _mesh_headers(out)
+            self.assertEqual(sorted(old), sorted(new))
+            for mesh in old:
+                for a, b in zip(old[mesh][1:4], new[mesh][1:4]):
+                    np.testing.assert_allclose(b, np.array(a) * p.scale, atol=1e-4, err_msg=mesh)
+                self.assertAlmostEqual(new[mesh][4], old[mesh][4] * p.scale, places=4, msg=mesh)
+
+    def test_on_the_lot_off_the_exit_path(self):
+        for side, p, _src, out in self._each():
+            v = np.vstack([q.verts for q in self.m.shown_parts(p, out)])
+            (x0, x1), (y0, y1) = LOT[side]
+            self.assertTrue(x0 <= v[:, 0].min() and v[:, 0].max() <= x1, (v[:, 0].min(), v[:, 0].max()))
+            self.assertTrue(y0 <= v[:, 1].min() and v[:, 1].max() <= y1, (v[:, 1].min(), v[:, 1].max()))
+            self.assertGreater(v[:, 1].min(), LANE_Y[side] + LANE_HALF)        # both sit on the lane's +Y side
+
+    def test_refuses_other_sources(self):
+        for _side, p, src, out in self._each():
+            one = src.replace(p.old_name.encode() + b".CHASSIS", p.old_name[:-1].encode() + b"X.CHASSIS", 1)
+            self.assertNotEqual(one, src)
+            for bad in (src + b"\0", out, one):
+                with self.assertRaises(self.m.ParkedMismatch):
+                    self.m.parked_model(p, bad)
+
+
+if __name__ == "__main__":
+    unittest.main()

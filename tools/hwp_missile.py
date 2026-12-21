@@ -75,28 +75,30 @@ def _check(data):
         raise MissileMismatch(f"{SOURCE}: chunks {[hex(c) for c in top]}, {pivots} pivots: not the expected layout")
 
 
-def _scaled(data):
-    """The model x SCALE: vertices, pivot translations, mesh header bounds (a uniform scale keeps the normals)."""
+def _scaled(data, scale=SCALE):
+    """The model x `scale`: vertices, pivot translations, mesh header bounds (a uniform scale keeps the normals).
+    Shared with tools/hwp_parked.py (2026-12-22)."""
     out = bytearray(data)
     for cid, body, size in _walk(out):
         if cid == VERTICES:
-            v = np.frombuffer(out, "<f4", size // 4, body) * SCALE
+            v = np.frombuffer(out, "<f4", size // 4, body) * scale
             out[body:body + size] = v.astype("<f4").tobytes()
         elif cid == MESH_HEADER:
             b = struct.unpack_from("<10f", out, body + HEADER_BOUNDS)
-            struct.pack_into("<10f", out, body + HEADER_BOUNDS, *(x * SCALE for x in b))
+            struct.pack_into("<10f", out, body + HEADER_BOUNDS, *(x * scale for x in b))
         elif cid == PIVOTS:
             for p in range(body, body + size - size % PIVOT_SIZE, PIVOT_SIZE):
                 t = struct.unpack_from("<3f", out, p + 20)
-                struct.pack_into("<3f", out, p + 20, *(x * SCALE for x in t))
+                struct.pack_into("<3f", out, p + 20, *(x * scale for x in t))
     return out
 
 
-def _turned(data, move):
-    """The model turned nose-up, then moved by `move`: every pivot whose parent is the root gets the turn before its
-    own rotation and its translation turned plus `move`; the root pivot stays as it is."""
+def _turned(data, move, turn=NOSE_UP):
+    """The model turned by the quaternion `turn` (x, y, z, w; the missile's: nose-up), then moved by `move`: every
+    pivot whose parent is the root gets the turn before its own rotation and its translation turned plus `move`; the
+    root pivot stays as it is. Shared with tools/hwp_parked.py (2026-12-22)."""
     out = bytearray(data)
-    turn = wr._quat(*NOSE_UP)
+    rot = wr._quat(*turn)
     for cid, body, size in _walk(out):
         if cid != PIVOTS:
             continue
@@ -105,19 +107,19 @@ def _turned(data, move):
                 continue
             t = np.array(struct.unpack_from("<3f", out, p + 20))
             q = struct.unpack_from("<4f", out, p + 44)
-            struct.pack_into("<3f", out, p + 20, *(turn @ t + move))
-            struct.pack_into("<4f", out, p + 44, *_qmul(NOSE_UP, q))
+            struct.pack_into("<3f", out, p + 20, *(rot @ t + move))
+            struct.pack_into("<4f", out, p + 44, *_qmul(turn, q))
     return out
 
 
 class _One:
-    """w3d_render's file reader over one model file."""
+    """w3d_render's file reader over one model file, served at `path`."""
 
-    def __init__(self, data):
-        self.data = bytes(data)
+    def __init__(self, data, path=MODEL_PATH):
+        self.data, self.path = bytes(data), path
 
     def read(self, path):
-        return self.data if path.lower() == MODEL_PATH.lower() else None
+        return self.data if path.lower() == self.path.lower() else None
 
 
 MODULE_TAG = "ModuleTag_PRIVHWPMissile"
