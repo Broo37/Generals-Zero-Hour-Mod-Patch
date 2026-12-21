@@ -48,6 +48,9 @@ def main(argv=None):
         path = os.path.join(args.out, name + ".png")
         wr.render_object(chaos, obj, files).save(path)
         print(f"{name:24} {obj:40} {' + '.join(wr.object_models(chaos, obj))} -> {path}")
+        spawned = wr.spawn_templates(chaos, obj)
+        if spawned:
+            print(f"{'':24} note: in game it also spawns {', '.join(spawned)} (not drawn here)")
     return 0
 
 

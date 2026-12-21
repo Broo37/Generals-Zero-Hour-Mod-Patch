@@ -28,6 +28,7 @@ SHADERS, VERTEX_MATERIALS, VERTEX_MATERIAL_INFO, TEXTURES, TEXTURE_NAME = 0x29, 
 MATERIAL_PASS, VERTEX_MATERIAL_IDS, SHADER_IDS, TEXTURE_STAGE, TEXTURE_IDS, STAGE_TEXCOORDS = \
     0x38, 0x39, 0x3A, 0x48, 0x49, 0x4A
 HIERARCHY, PIVOTS, HLOD, HLOD_HEADER, HLOD_LOD_ARRAY, HLOD_SUB_OBJECT = 0x100, 0x102, 0x700, 0x701, 0x702, 0x704
+BOX = 0x740                                            # W3dBoxStruct: version, attributes, "CONTAINER.NAME"[32], ...
 HIDDEN, COLLISION_BOX = 0x1000, 0x1                    # mesh attributes: smoke, flags, muzzle flashes; boxes
 GEOMETRY_MASK, GEOMETRY_NORMAL, GEOMETRY_SKIN = 0x00FF0000, 0x0, 0x00020000
 
@@ -135,8 +136,9 @@ def _parse_mesh(data, body, size):
                             m["tex_ids"] = _ints(data, b3, s3)
                         elif c3 == STAGE_TEXCOORDS:
                             m["uv"] = np.frombuffer(data, "<f4", s3 // 4, b3).reshape(-1, 2).astype(np.float64)
-    if not {"key", "verts", "tris"} <= m.keys():
-        return None
+    missing = {"key", "verts", "tris"} - m.keys()
+    if missing:
+        raise W3DMismatch(f"mesh {m.get('key', '?')} has no {', '.join(sorted(missing))}")
     return Mesh(**m)
 
 
@@ -147,8 +149,9 @@ def _quat(x, y, z, w):
 
 
 def _parse_hierarchy(data, body, size):
-    """World matrix (4 x 4) per pivot; pivots come parents first (W3dPivotStruct, 60 bytes, quaternion x y z w)."""
-    world = []
+    """(world matrix (4 x 4) per pivot, parent pivot per pivot or None); pivots come parents first (W3dPivotStruct,
+    60 bytes, quaternion x y z w)."""
+    world, parents = [], []
     for cid, b, s, _ in chunks(data, body, body + size):
         if cid != PIVOTS:
             continue
@@ -159,26 +162,81 @@ def _parse_hierarchy(data, body, size):
             if parent != 0xFFFFFFFF and parent >= len(world):
                 raise W3DMismatch(f"pivot {len(world)} names parent {parent} that comes after it")
             world.append(local if parent == 0xFFFFFFFF else world[parent] @ local)
-    return world
+            parents.append(None if parent == 0xFFFFFFFF else parent)
+    return world, parents
 
 
 def _hierarchy_in(data):
     return next((_parse_hierarchy(data, b, s) for cid, b, s, _ in chunks(data) if cid == HIERARCHY), None)
 
 
-def load_model(files, name):
+def hide_show_entries(lines):
+    """HideSubObject / ShowSubObject lines of one condition state as the engine keeps them (W3DModelDraw.cpp
+    parseShowHideSubObject): [(name lower case, hide)] in order; a later line for a name already there changes it in
+    place; a line starting with None clears the list."""
+    out = []
+    for line in lines:
+        m = re.match(r"(?i)\s*(Hide|Show)SubObject\s*=(.*)", line)
+        if not m:
+            continue
+        names = re.split(r";|//", m.group(2))[0].lower().split()
+        if names[:1] == ["none"]:
+            out.clear()
+            continue
+        for n in names:
+            same = [e for e in out if e[0] == n]
+            if same:
+                same[0][1] = m.group(1).lower() == "hide"
+            else:
+                out.append([n, m.group(1).lower() == "hide"])
+    return [tuple(e) for e in out]
+
+
+def visible_subs(subs, hidden0, parents, hide_show):
+    """Which of the sub-objects [(bone, "CONTAINER.NAME")] the game shows, starting from `hidden0` (HIDDEN attribute;
+    boxes count as hidden) and applying `hide_show` in order (W3DModelDraw::doHideShowSubObjs): each name sets the first
+    sub-object matching its full name, else the first matching the part after the dot, any case, and every sub-object
+    on a bone below that one's bone (doHideShowBoneSubObjs; `parents` None = no hierarchy). Unknown names do nothing
+    (they are often bone names)."""
+    vis = [not h for h in hidden0]
+    for name, hide in hide_show:
+        idx = next((i for i, (_b, k) in enumerate(subs) if k.lower() == name), None)
+        if idx is None:
+            idx = next((i for i, (_b, k) in enumerate(subs) if k.split(".", 1)[-1].lower() == name), None)
+        if idx is None:
+            continue
+        vis[idx] = not hide
+        if parents is None:
+            continue
+        top = subs[idx][0]
+        for i, (bone, key) in enumerate(subs):
+            if bone >= len(parents):
+                raise W3DMismatch(f"{key} on bone {bone}, hierarchy has {len(parents)}")
+            p = bone
+            while p not in (0, None):                        # walk up from the part's bone: is `top` above it?
+                p = parents[p]
+                if p == top:
+                    vis[i] = not hide
+                    break
+    return vis
+
+
+def load_model(files, name, hide_show=()):
     """The drawn parts of model `name` (Art\\W3D\\<name>.W3D): the HLOD's last (full detail) LOD array, each mesh
-    placed by its bone (skins per vertex by their influence bones); hidden meshes, collision boxes and other geometry
-    types skipped. A missing model or hierarchy raises W3DMismatch."""
+    placed by its bone (skins per vertex by their influence bones), after the Draw module's HideSubObject /
+    ShowSubObject entries `hide_show` (hide_show_entries, visible_subs); hidden meshes, collision boxes and other
+    geometry types skipped. A missing model or hierarchy, or a sub-object that is neither a mesh nor a box, raises
+    W3DMismatch. (The game matches hide names over every LOD from the lowest; Chaos's own-art units have one.)"""
     data = files.read(f"Art\\W3D\\{name}.W3D")
     if data is None:
         raise W3DMismatch(f"model {name} not found (Art\\W3D\\{name}.W3D)")
-    meshes, subs, hier_name = {}, None, None
+    meshes, boxes, subs, hier_name = {}, set(), None, None
     for cid, b, s, _ in chunks(data):
         if cid == MESH:
             m = _parse_mesh(data, b, s)
-            if m is not None:
-                meshes[m.key] = m
+            meshes[m.key] = m
+        elif cid == BOX:
+            boxes.add(_cstr(data[b + 8:b + 40]).upper())
         elif cid == HLOD:
             arrays = []
             for c2, b2, s2, _ in chunks(data, b, b + s):
@@ -188,21 +246,33 @@ def load_model(files, name):
                     arrays.append([(struct.unpack_from("<I", data, b3)[0], _cstr(data[b3 + 4:b3 + 36]).upper())
                                    for c3, b3, _s3, _ in chunks(data, b2, b2 + s2) if c3 == HLOD_SUB_OBJECT])
             subs = arrays[-1] if arrays else []
-    hier = _hierarchy_in(data)
-    if hier is None and hier_name:
+    found = _hierarchy_in(data)
+    if found is None and hier_name:
         hdata = files.read(f"Art\\W3D\\{hier_name}.W3D")
-        hier = _hierarchy_in(hdata) if hdata is not None else None
-        if hier is None:
+        found = _hierarchy_in(hdata) if hdata is not None else None
+        if found is None:
             raise W3DMismatch(f"model {name}: hierarchy {hier_name} not found (Art\\W3D\\{hier_name}.W3D)")
+    hier, parents = found if found is not None else (None, None)
     if subs is None:                                         # a plain mesh file: every mesh where it is
         subs = [(0, key) for key in meshes]
+    # A sub-object that is no mesh or box: when nothing else in the file names it either (only the HLOD and maybe a
+    # bone: NVSgCann_D1.TURRETEL, ABWarFact_A8.RECTANGLE01) the game makes no render object for it and draws nothing;
+    # when another chunk does, it is something this reader cannot draw and would silently lose.
+    others = [bytes(data[b:b + s]).upper() for cid, b, s, _ in chunks(data) if cid not in (MESH, BOX, HIERARCHY, HLOD)]
+    unknown = [key for _b, key in subs if key not in meshes and key not in boxes
+               and any(key.split(".", 1)[-1].encode("latin-1") in o for o in others)]
+    if unknown:
+        raise W3DMismatch(f"model {name}: sub-objects {', '.join(unknown)} are neither meshes nor boxes")
+    subs = [(bone, key) for bone, key in subs if key in meshes or key in boxes]   # the game's sub-object list
+    shown =visible_subs(subs, [key in boxes or bool(meshes[key].attr & HIDDEN) for _b, key in subs], parents,
+                         hide_show)
     parts = []
-    for bone, key in subs:
+    for (bone, key), visible in zip(subs, shown):
         m = meshes.get(key)
-        if m is None:                                        # boxes, aggregates, proxies: not meshes
+        if m is None or not visible:                         # boxes (pick boxes) are never drawn
             continue
         geometry = m.attr & GEOMETRY_MASK
-        if m.attr & (HIDDEN | COLLISION_BOX) or geometry not in (GEOMETRY_NORMAL, GEOMETRY_SKIN):
+        if m.attr & COLLISION_BOX or geometry not in (GEOMETRY_NORMAL, GEOMETRY_SKIN):
             continue
         if geometry == GEOMETRY_SKIN:
             if hier is None or m.infl is None or len(m.infl) != len(m.verts) or m.infl.max(initial=0) >= len(hier):
@@ -353,10 +423,11 @@ OTHER_COLOUR = (200, 200, 200)
 _MODULE = re.compile(r"(?i)^(Draw|Behavior|Body|ClientUpdate|ClientBehavior)\s*=")
 
 
-def object_models(chaos, obj):
-    """The model each Draw module of Object `obj` shows by default: its DefaultConditionState model, else its
-    ConditionState = NONE model, else its first; None / NONE skipped (AmericaAirControl's 2nd module only has
-    construction models and None). Unknown Object or no model: W3DMismatch."""
+def object_draws(chaos, obj):
+    """[(model, hide_show)] of each Draw module of Object `obj` as it shows by default: its DefaultConditionState,
+    else its ConditionState = NONE, else its first state with a model; that state's HideSubObject / ShowSubObject
+    entries (hide_show_entries); None / NONE models skipped (AmericaAirControl's 2nd module only has construction
+    models and None). Unknown Object or no model: W3DMismatch."""
     block = chaos.ini["Object"].get(obj.lower())
     if block is None:
         raise W3DMismatch(f"Object {obj} not in Chaos's INI")
@@ -368,25 +439,45 @@ def object_models(chaos, obj):
             cur = [] if head.group(1).lower() == "draw" else None
             if cur is not None:
                 modules.append(cur)
-            state = None
+            state = {"name": None, "lines": []}
         elif cur is None:
             continue
         elif re.match(r"(?i)DefaultConditionState\b", s):
-            state = "DEFAULT"
+            state = {"name": "DEFAULT", "lines": []}
         elif re.match(r"(?i)(ConditionState|TransitionState)\s*=", s):
-            state = " ".join(s.split("=", 1)[1].split()).upper()
+            state = {"name": " ".join(s.split("=", 1)[1].split()).upper(), "lines": []}
         elif re.match(r"(?i)Model\s*=", s) and s.split("=", 1)[1].split():
             cur.append((state, s.split("=", 1)[1].split()[0]))
-    models = []
+        elif re.match(r"(?i)(Hide|Show)SubObject\s*=", s):
+            state["lines"].append(s)
+    draws = []
     for module in modules:
-        pick = (next((n for st, n in module if st == "DEFAULT"), None)
-                or next((n for st, n in module if st == "NONE"), None)
-                or (module[0][1] if module else None))
-        if pick and pick.lower() != "none":
-            models.append(pick)
-    if not models:
+        pick = (next(((st, n) for st, n in module if st["name"] == "DEFAULT"), None)
+                or next(((st, n) for st, n in module if st["name"] == "NONE"), None)
+                or (module[0] if module else None))
+        if pick and pick[1].lower() != "none":
+            draws.append((pick[1], hide_show_entries(pick[0]["lines"])))
+    if not draws:
         raise W3DMismatch(f"Object {obj} has no Draw model")
-    return models
+    return draws
+
+
+def object_models(chaos, obj):
+    """The model of each Draw module of Object `obj` as it shows by default (object_draws)."""
+    return [model for model, _hs in object_draws(chaos, obj)]
+
+
+def object_parts(chaos, obj, files):
+    """The parts the game draws of Object `obj` by default: each Draw module's model after its hide / show lines."""
+    return [p for model, hide_show in object_draws(chaos, obj) for p in load_model(files, model, hide_show)]
+
+
+def spawn_templates(chaos, obj):
+    """Objects that Object `obj` spawns (SpawnBehavior SpawnTemplateName): part of its look in game (the SCUD
+    Position's launcher truck) but not drawn by render_object."""
+    block = chaos.ini["Object"].get(obj.lower()) or {"lines": []}
+    return [s.split("=", 1)[1].split()[0] for s in (ln.strip() for ln in block["lines"])
+            if re.match(r"(?i)SpawnTemplateName\s*=", s) and s.split("=", 1)[1].split()]
 
 
 def team_colour(chaos, obj):
@@ -399,7 +490,6 @@ def team_colour(chaos, obj):
 
 
 def render_object(chaos, obj, files=None):
-    """Object `obj` drawn from all its default models (render), in its side's colour."""
+    """Object `obj` drawn as the game shows it by default (object_parts, render), in its side's colour."""
     files = files or ArtFiles.for_chaos(chaos)
-    parts = [p for model in object_models(chaos, obj) for p in load_model(files, model)]
-    return render(parts, team_colour(chaos, obj), files)
+    return render(object_parts(chaos, obj, files), team_colour(chaos, obj), files)
