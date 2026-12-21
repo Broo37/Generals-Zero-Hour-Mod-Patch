@@ -82,3 +82,11 @@ W3D models and textures, at the button angle, in 1-3 s each. User picks: "Yes, m
 
 File layout inside the tool, how the chunk reader is shared with `crazy_mod._w3d_chunks`, exact test models beyond
 the ones named here, the preview layout.
+
+## As built (2026-12-21)
+
+`tools/w3d_render.py` + `render_unit.py` (17 tests in `tests/test_w3d_render.py`); textures are looked up in Chaos,
+Zero Hour and the original Generals folder (`ArtFiles.for_game` / `for_chaos`: the Battlemaster family's paint is
+only in Generals' `Textures.big`). Codex redrew the 17; the user took 13 (Flak Trooper, Command Tank, Immolator
+Cannon and Walking Stuka keep their round-2 pictures). Rebuilt looks differ from the installed ones in exactly the
+13 units' 20 buttons. Details and hashes: `docs/cameo-names-install.md`, "Real-model pictures (2026-12-21)".

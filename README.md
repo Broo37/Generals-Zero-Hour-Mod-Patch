@@ -72,7 +72,9 @@ Details: [cameo-names-install.md](docs/cameo-names-install.md)
 - **Own build pictures:** 36 build buttons (20 units) that showed another unit's picture get their own: 18 drawn
   with Codex (Flak Trooper, Command Tank, Cruise Missile Silo, a mech-legged Walking Stuka...) and 2 Chaos
   pictures no build button showed. Only the build menu changes; the build queue and the selected unit keep Chaos's
-  art.
+  art. Since 2026-12-21, 13 of the Codex pictures are redrawn from the unit's real game model, so they show the
+  unit as it is in game (the Air Support Center is the real office building with its radio mast): `render_unit.py`
+  draws any Chaos unit or building from its 3D model and textures as the reference picture.
 
 ### Chaos Tooltip Marks
 
