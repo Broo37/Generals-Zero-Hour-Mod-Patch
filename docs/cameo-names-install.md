@@ -515,6 +515,10 @@ render in a T-pose), then per unit on the preview. Design:
 - Checked before install: suite file by file 1,650 tests, 1 failure, the known `test_vanguard_mod.test_real_layout`
   (another chat's StartingBaseTest add-on); one fresh reviewer: 1 Critical (the hide lines) + 1 Important (parts
   dropped silently) fixed with tests, 6 Minor deferred.
+- INSTALLED 2026-12-21 (user: "wait for the review then install"; no UAC, the Addons folders are writable): the 3
+  looks copied into their `1\` folders (hashes checked: `266AEBBB...`, `588FFAEB...`, `DDED4FF2...`) and the
+  Tactical look to Vanguard's `V017_!!ChaosCameoNamesTactical.big` (hash checked). Backups:
+  `dist\backup\*.2026-12-21-before-realmodel.*`. Contra, fonts and Tooltip Marks not touched. Check 52 pending.
 
 ## What is inside `dist\!!ChaosCameoNames.gib`
 
