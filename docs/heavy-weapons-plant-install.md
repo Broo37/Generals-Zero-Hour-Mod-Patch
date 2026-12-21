@@ -226,6 +226,48 @@ textures), so the user picked "mix existing parts" over reusing another building
 - **Preview of the built file:** `previews/heavy-weapons-plant-missile-built.png`.
 - **Tests:** `tests/test_hwp_missile.py`.
 
+## Parked vehicles: USA and GLA (2026-12-22)
+
+The user asked whether the USA and GLA plants have their own look too, picked the vehicles from three preview sheets
+(`previews/heavy-weapons-plant-usa-gla-options.png`, `-more.png`, `-final.png`: "gla but with regular scud, usa with
+fan truck") and took my pick of spot and size (B + E on the final sheet). Design
+`docs/superpowers/specs/2026-12-22-heavy-weapons-plant-parked-design.md`, plan
+`docs/superpowers/plans/2026-12-22-heavy-weapons-plant-parked.md`.
+
+- **Which plants:** `PARKED_PLANTS`, i.e. the 5 USA plants (`USA`, `AirF`, `SupW`, `Lazr`, `Armor`) and the 3 GLA
+  plants (`GLA`, `Demo`, `Slth`). The USA ones all copy a War Factory with body `ABWarFact`, the GLA ones an Arms
+  Dealer with body `UBArmDeal`.
+- **The models** (`tools/hwp_parked.py`, the missile's way):
+  - `Art\W3D\PRIVHWFANT.w3d` (49,553 bytes) is built from Crazy Mod's `Art\W3D\AVFanTruck.w3d` (49,937 bytes, the file
+    the plant ships for the Fan Truck unit, which stays as it is). It's 1.4x bigger and turned -90 degrees, with its
+    box centred on (36.0, 24.2) and its wheels on the War Factory's crane pad (height 0.8). Its animation chunk (the
+    fan spin) is left out.
+  - `Art\W3D\PRIVHWSCUD.w3d` (137,220 bytes) is built from the game's `Art\W3D\UVScudLchr.w3d` at real size. It's
+    turned +90 degrees, with its box centred on (29.6, 27.2) under the Arms Dealer's open shed, on the ground.
+  - Only the name fields are renamed (`AVFANTRUCK` -> `PRIVHWFANT`, 27 names; `UVSCUDLCHR` -> `PRIVHWSCUD`, 55;
+    each the same length). The SCUD's texture is called `UVScudLchr.tga` after its model, and a blind rename would
+    have left it pink.
+  - Both keep the textures the game or the plant already has.
+  - Both spots are on the lot and clear of the path new units take out of the door (`test_on_the_lot_off_the_exit_path`).
+- **On the plant:** one more `Draw = W3DModelDraw ModuleTag_PRIVHWPParked` before the Object's final `End`
+  (`OkToChangeModelColor = Yes`, the same `NONE` states as the missile: build-up, sold, rubble, post-collapse). The
+  SCUD's default state carries its own `ShowSubObject = TURRET` / `HideSubObject = TURRETUP01 TURRETUP02` (copied from
+  Chaos's `GLAVehicleScudLauncher`, a test compares them), so only its plain missile shows. Without those lines all
+  three warheads would.
+- **Night:** a W3DModelDraw hides sub-objects named HEADLIGHT except at night (EA
+  `W3DModelDraw::replaceModelConditionState`), so on a night map the parked SCUD has its headlights on.
+- **The body it sits on:** the build stops (`ParkedMismatch`) if the factory's first Draw doesn't show `ABWarFact` /
+  `UBArmDeal` in its first state (`DefaultConditionState` on the War Factories, `ConditionState = NONE` on the Arms
+  Dealers).
+- **The crane:** the 1.4x Fan Truck stands over the crane pad's little yellow crane and mostly hides it (as in the
+  picked preview B).
+- **Build:** `dist\!!ChaosHeavyWeaponsPlant.gib` 18,538,479 bytes, sha256 `8C9C8122...1B606BE1`. That is the installed
+  `216D6962` plant plus the 2 models, with the 8 USA / GLA plant INI files each gaining the module (18 lines for the Fan
+  Truck, 20 for the SCUD). Every other file is byte-identical (`test_against_the_build_before`), including the China
+  missile and the Fan Truck unit's model, so Cameo Names and Tooltip Marks need no rebuild.
+- **Preview of the built file:** `previews/heavy-weapons-plant-parked-built.png`.
+- **Tests:** `tests/test_hwp_parked.py`.
+
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
@@ -241,6 +283,8 @@ textures), so the user picked "mix existing parts" over reusing another building
 | `Art\Textures\PRIVHWP_Plant.tga`, `PRIVHWP_PlantUSA.tga`, `PRIVHWP_PlantGLA.tga` | The plant picture sheets: 128 x 128, 24-bit TGA, the picture at the top left, black around it; drawn from `tools\pictures\heavy_weapons_plant.png`, `_usa.png`, `_gla.png` |
 | `Art\W3D\`, `Art\Textures\`, `Data\Audio\Sounds\` | Crazy Mod's models, textures, button pictures and sounds the units use (private use) |
 | `Art\W3D\PRIVHWMSL.w3d` | The China plants' roof missile: Chaos's V4 missile renamed, 2.3x, nose-up in the hall roof (see "Missile on the roof") |
+| `Art\W3D\PRIVHWFANT.w3d` | The USA plants' parked Fan Truck: Crazy's model renamed, 1.4x, on the War Factory's crane pad (see "Parked vehicles") |
+| `Art\W3D\PRIVHWSCUD.w3d` | The GLA plants' parked SCUD Launcher: the game's model renamed, under the Arms Dealer's shed (see "Parked vehicles") |
 
 The plant's picture (2026-12-08): the user asked for a new building picture drawn by Codex (its image generation
 tool). Codex drew 3 (a launcher leaving a hangar; a missile on a rail with a gantry crane; a missile nose-up in a
@@ -380,6 +424,17 @@ Missile on the roof (2026-12-21), skirmish, plant add-on on:
 | 30 | A snow or night map: the missile is there, with a band in your team colour round its lower body at the fins; no pink anywhere | Pink = a missing texture: tell Claude |
 | 31 | As **plain China**, **Infantry** and **Tao**: the same missile; the USA and GLA plants look as before | Note which plant differs |
 | 32 | The missile's shadow: a thin missile shape across the roof and the ground; no black streaks or flicker when you turn the camera | Tell Claude what it looks like (there is no cheap way to switch only the missile's shadow off: that would be a choice) |
+
+Parked vehicles (2026-12-22), skirmish, plant add-on on:
+
+| # | Check | If it fails |
+|---|---|---|
+| 33 | As **plain USA** (or any USA general), build a plant: no truck while it rises; when it is done, a big Fan Truck stands sideways on the crane pad, beside the door, with stripes in your team colour | Game didn't start or the plant is invisible: tell Claude; a truck floating while it builds: tell Claude |
+| 34 | As **plain GLA**, build a plant: no truck while it goes up; when it is done, a SCUD Launcher stands sideways under the open shed, one missile lying flat on it | Three missiles, or a truck sunk in the ground or floating: tell Claude |
+| 35 | Build units from both plants: they leave by the door without driving through the parked truck | Note which plant |
+| 36 | Sell one plant and let the other be destroyed: the truck goes at once and doesn't come back while it sinks, over the rubble or at the end | Note if it pops back |
+| 37 | Granger (Air Force), Alexander (Super Weapon), Townes (Laser), the Armor general, Juhziz and Kassad: their plants show the same truck; a snow or night map: still there (the SCUD with its headlights on at night); no pink anywhere | Pink = a missing texture: tell Claude |
+| 38 | Kassad (Stealth): if his buildings go stealthy, the SCUD fades with the plant (it is part of the same building) | Note if the truck stays visible alone |
 
 ## Results
 
