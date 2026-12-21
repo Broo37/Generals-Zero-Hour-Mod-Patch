@@ -538,3 +538,9 @@ Parked vehicles (2026-12-22), skirmish, plant add-on on:
   ones and GenLauncherCfg.yaml backed up in `dist\backup\2026-12-08-heavy-weapons-plant\`); GenLauncherCfg.yaml got the
   "Chaos Heavy Weapons Plant" entry (a copy of Chaos Cameo Names', off until the user turns it on). Every installed
   file matches its build by sha256. In-game checks 1-8 pending.
+- 2026-12-22 parked vehicles (branch `hwp-missile`, 686299f, after the final review's 3 fixes) INSTALLED on the user's
+  "go install bro", from the branch build (not merged yet): plant 18,524,605 bytes `3D6318E6...3E6A5A20` into the
+  GenLauncher add-on folder (no admin) and as Generals Vanguard's `V016`; both match the build by sha256 (old
+  `216D6962` ones in `dist\backup\2026-12-22-before-parked\` and `...-vanguard-before-parked\`). Cameo Names and
+  Tooltip Marks unchanged (not reinstalled). Vanguard load check reached the menu in 9 s, no crash report. Suite on the
+  branch: 1698 ran, only `test_real_layout` fails (known). Checks 33-39 pending.
