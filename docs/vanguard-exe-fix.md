@@ -80,10 +80,14 @@ Load check passed 2026-12-22 (no window): main menu in 8 s, save `00000034` in 1
 the user's eyes.
 
 1. USA07 save `00000034`: the Executioner on the side bar shows the same clock as on the Command Truck, and fires when
-   it is ready.
+   it is ready. **The clock passed 2026-12-22** (the user, on the build of fork commit `51c2407`, whose side-bar files
+   are the same as on `sidebar-power-fix`). Firing is still open: in `00000034` the power needs 89 s more and the
+   mission is won after about 30 s. Use `00000033`: ready 8 minutes after loading.
 2. China02 as Tao: no dead Communications Download or Battleship Bombardment button.
 3. Any general: normal side-bar powers still show, count down and fire.
 4. Any mission map from the Skirmish menu: the economy row with income per minute, power and rank shows on the bar; Tab
    and the Communicator button still open the briefing; a scripted cutscene still hides the bar.
+   **The row passed 2026-12-22** (the user's screenshot, save `00000031`: income, power, cash, XP and rank stars). Tab,
+   the Communicator and a cutscene were not reported.
 5. A skirmish game: the HUD looks the same as in the installed Vanguard.
 6. Hiccup: play **Vanguard (record hiccup)**, send single soldiers into a bunker and a Humvee, then read the log.
