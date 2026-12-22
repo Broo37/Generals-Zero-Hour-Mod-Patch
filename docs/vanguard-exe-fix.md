@@ -115,7 +115,9 @@ build and stage again, until Vanguard ships them; then delete the shortcut and `
 - `tests/test_vanguard_mod.py` `test_real_layout` fails, and did before this work: the Chaos Private Tweaks add-on folder
   also holds `!!!!StartingBaseTest.gib`, which that test does not expect.
 - Load check with no window, 2026-12-22 16:57: main menu after 8 s, no crash report (the menu's set-up, which makes the
-  button, ran). In-game checks 7 to 10 are not played yet.
+  button, ran). In game the same day (the user, with a screenshot of the menu):
+  the MODS button shows at the bottom left of Chaos's menu and covers nothing (check 7 passed), and "i see the list"
+  (check 8, the rows not compared one by one). Checks 9 and 10 are not reported yet.
 
 ## In-game checks
 
