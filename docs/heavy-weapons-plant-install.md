@@ -305,8 +305,8 @@ add more range", then "push range to 300". Design `docs/superpowers/specs/2026-1
   `PRIVCrazyTanks.ini`, each old value checked (`CrazyMismatch` otherwise):
   - `ShockWaveAmount` 10.0 -> 30.0 in both weapons;
   - `RadiusDamageAffects` ALLIES ENEMIES NEUTRALS -> ENEMIES NEUTRALS in both weapons;
-  - `FanTruckGun` `AttackRange` 140.0 -> 300.0 (the missile's own `AttackRange = 15.0` stays: it is how close the
-    missile blows);
+  - `FanTruckGun` `AttackRange` 140.0 -> 300.0 (the missile's own `AttackRange = 15.0` is unused: FireWeaponUpdate
+    fires it at the missile's own spot, range ignored; left as Crazy wrote it);
   - `AmericaVehicleFanTruck` `VisionRange` 150 -> 300 (it picks targets it can see; its `ShroudClearingRange` was
     already 320).
 - **Who flies:**
@@ -314,8 +314,12 @@ add more range", then "push range to 300". Design `docs/superpowers/specs/2026-1
     (200) 75%.
   - In Chaos, 156 of 250 infantry types have `ShockResistance = 1.0` (Rangers, Rebels...), so they stay put. Bikes
     and Exo-Suits fly.
-  - The player's own units no longer fly. The one exception is the unit you aim at directly: Weapon.cpp always hits
-    the direct target. Civilian cars still fly.
+  - The player's own and allied units no longer fly, even when the truck is aimed at one of them: the gun's hit and
+    the missile's wind are both fired at a position (Weapon.cpp `handleProjectileDetonation` / `forceFireWeapon`), so
+    there is no direct target, which would ignore the list (final review 2026-12-22). Civilian cars still fly.
+  - A thrown unit that lands upside down, past the map edge, on a cliff cell or in water (without a locomotor for it)
+    is destroyed (`PhysicsBehavior::testStunnedUnitForDestruction`), so many thrown vehicles die when they come down.
+    Only one that lands on a building's footprint could be left stranded.
 - **Build:**
   - `dist\!!ChaosHeavyWeaponsPlant.gib` 18,524,591 bytes, sha256 `28532183...9F65AC92`. That is the `3D6318E6` plant
     with only `PRIVCrazyTanks.ini` changed, in those 6 lines.
@@ -503,9 +507,9 @@ Fan Truck boost (2026-12-22), skirmish as any USA general, plant add-on and a Ca
 | # | Check | If it fails |
 |---|---|---|
 | 40 | Build a Fan Truck and aim it at enemy tanks: Humvees and other light vehicles fly high and far, and Crusaders and Paladins lift too (an Overlord less) | Nothing flies, or the game didn't start: tell Claude |
-| 41 | Put your own tanks right next to an enemy it is blowing at: they stay on the ground (only the unit you aim at directly would fly) | Your units fly: tell Claude |
+| 41 | Put your own tanks right next to an enemy it is blowing at: they stay on the ground; even force-firing (Ctrl) at one of your own tanks doesn't throw it | Your units fly: tell Claude |
 | 42 | It opens fire from about twice as far as before (300, an Overlord's gun reaches 175); its build button's tooltip ends "Range 300" | Tooltip says 140 = an old Cameo Names: tell Claude |
-| 43 | Aircraft and most soldiers (Rangers, Rebels) still don't fly; bikes do. Thrown vehicles may land on cliffs or inside buildings | Note a unit that gets stuck for good |
+| 43 | Aircraft and most soldiers (Rangers, Rebels) still don't fly; bikes do. A thrown vehicle that lands upside down, on a cliff, in water or past the map edge blows up (the game's own rule) | Note a unit that gets stuck for good (one landing on a building could) |
 
 ## Results
 

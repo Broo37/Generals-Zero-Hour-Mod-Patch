@@ -21,7 +21,8 @@ Plants) should throw enemy vehicles much harder, and from farther away.
 - Landing hurts (PhysicsUpdate.cpp): a fall faster than one from height 40 deals (fall speed - that speed) x Mass x
   1.0 damage, steep falls only.
 - Weapon.cpp skips the firer and the missile's producer unless AFFECTS_SELF is set. An ally is skipped only when
-  ALLIES is missing from the list; the direct target is always hit.
+  ALLIES is missing from the list; a direct target would always be hit, but the Fan Truck's gun hit and wind are both
+  fired at a position, so it has none (final review 2026-12-22: own units never fly, even when aimed at).
 - In Chaos, 156 of 250 infantry types have `ShockResistance = 1.0` (Rangers, Rebels...), so no push lifts them.
   Vehicle weights: Humvee 50, Crusader 100, Paladin 150, Overlord 200. The Gattlinglord copy weighs 5000.
 
@@ -34,7 +35,9 @@ Plants) should throw enemy vehicles much harder, and from farther away.
 | C | 2x + twice the blast area | as A, more units per shot |
 
 The user picked B and asked for more range. Risk noted to them: light vehicles fly far and may land on cliffs or
-inside buildings and get stuck.
+inside buildings and get stuck. (Final review 2026-12-22: the engine destroys a thrown unit that lands upside down,
+past the map edge, on a cliff cell or in water, `PhysicsBehavior::testStunnedUnitForDestruction`; only a landing on a
+building's footprint could strand one.)
 
 ## The design
 

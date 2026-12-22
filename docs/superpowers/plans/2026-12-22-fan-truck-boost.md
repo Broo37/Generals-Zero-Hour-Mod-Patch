@@ -30,7 +30,8 @@ the Crazy tanks' 290 / 290).
 
 1. A Crazy update that changes one of the six old values or adds a second such line: the build stops, nothing written.
 2. The direct target is always hit (Weapon.cpp ignores the affects list for the primary victim): force-firing on your
-   own unit still throws it; expected and documented, not a bug.
+   own unit still throws it; expected and documented, not a bug. (Final review: wrong premise. The gun's hit and the
+   wind are fired at positions, so there is no primary victim and your own units never fly.)
 3. The ambient weapon's own `AttackRange = 15.0` must not become 300 (it would fire at things 300 away from the
    invisible missile).
 4. Cameo Names' Fan Truck tooltip must read "Range 300" after its rebuild; a stale Cameo Names install would still say 140.

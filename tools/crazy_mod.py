@@ -505,9 +505,10 @@ def unhero(blocks, objects=ROOTS):
 
 # the user, 2026-12-22: "B bro and add more range bro", then "push range to 300 bro": the Fan Truck pushes 3x harder,
 # reaches and sees 300, and its wind skips the player's own units (Object::attemptDamage pushes whatever a radius hit
-# reaches, damage or not; Weapon.cpp skips allies without ALLIES, but never the direct target). Its missile's own
-# AttackRange (15) stays: that is how close the invisible missile fires its wind. Spec:
-# docs/superpowers/specs/2026-12-22-fan-truck-boost-design.md
+# reaches, damage or not; Weapon.cpp skips allies without ALLIES. Both the gun's hit and the missile's wind are fired
+# at a position, so there is no direct target, which would ignore the list: final review 2026-12-22). The missile's
+# own AttackRange (15) is unused (FireWeaponUpdate fires it at the missile's own spot, range ignored) and stays as
+# Crazy wrote it. Spec: docs/superpowers/specs/2026-12-22-fan-truck-boost-design.md
 FAN_TRUCK = "AmericaVehicleFanTruck"
 FAN_WEAPONS = ("FanTruckGun", "FanTruckMissileAmbientDamage")
 FAN_PUSH = ("ShockWaveAmount", "10.0", "30.0")
