@@ -599,3 +599,11 @@ Fan Truck boost (2026-12-22), skirmish as any USA general, plant add-on and a Ca
   `216D6962` ones in `dist\backup\2026-12-22-before-parked\` and `...-vanguard-before-parked\`). Cameo Names and
   Tooltip Marks unchanged (not reinstalled). Vanguard load check reached the menu in 9 s, no crash report. Suite on the
   branch: 1698 ran, only `test_real_layout` fails (known). Checks 33-39 pending.
+- 2026-12-22 Fan Truck boost (branch `hwp-missile`, 60e1e7f, after the final review: 0 Critical / 0 Important, its
+  wording findings on checks 41 and 43 fixed) INSTALLED on the user's "go install bro", from the branch build (not
+  merged yet): plant 18,524,591 bytes `28532183...9F65AC92` into the GenLauncher add-on folder and as Vanguard's
+  `V016`; Cameo Names Modern `DE9177C7`, Classic `62B58E9C`, Tactical `927BFD91` into their GenLauncher folders, and
+  Tactical as Vanguard's `V017`; every copy matches its build by sha256 (old ones in
+  `dist\backup\2026-12-22-before-fan-boost\` and `...-vanguard-before-fan-boost\`). Tooltip Marks and the Tactical
+  tooltip box are byte-identical, so they were not reinstalled. Vanguard load check reached the menu in 8 s, no crash
+  report. Suite on the branch: 1704 ran, only `test_real_layout` fails (known). Checks 33-43 pending.
