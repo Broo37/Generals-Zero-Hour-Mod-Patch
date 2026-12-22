@@ -30,6 +30,11 @@
 
 ---
 
+> **As built (2026-12-22), where it differs from the tasks below:** no `CMakeLists.txt` line and no `GXModsPanel.cpp`.
+> The engine's `CMakeLists.txt` is part of the source id, so a new line there moved it (first build: `0x91193FA5`).
+> Both headers are header-only and `GXModsPanel.h` holds the whole panel; `MainMenu.cpp` alone includes it.
+> Added after the plan, on the user's ask: a fourth names-file field, a note on what each row changes.
+
 ### Task 1: Builder writes the names file
 
 **Files:**
