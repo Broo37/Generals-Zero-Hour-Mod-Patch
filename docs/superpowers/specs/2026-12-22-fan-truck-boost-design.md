@@ -1,4 +1,4 @@
-# Fan Truck boost: 3x push, more range, only enemies fly (design, 2026-12-22)
+# Fan Truck boost: 3x push, range 300, only enemies fly (design, 2026-12-22)
 
 Short design (a small change). Branch `hwp-missile`, on top of the parked-vehicle look, so one install carries both.
 
@@ -39,10 +39,10 @@ inside buildings and get stuck.
 ## The design
 
 - `FanTruckGun` and `FanTruckMissileAmbientDamage`: `ShockWaveAmount` 10.0 -> 30.0.
-- `FanTruckGun`: `AttackRange` 140.0 -> 200.0 (my call: it outranges every normal tank, 150-175, and it has
-  500 HP and deals no damage itself).
-- `AmericaVehicleFanTruck`: `VisionRange` 150 -> 200 (my call: it only picks targets it can see, so it
-  needs to see as far as it shoots).
+- `FanTruckGun`: `AttackRange` 140.0 -> **300.0**. My first call was 200, because it outranges every normal tank
+  (150-175); the user changed it the same day: "push range to 300 bro".
+- `AmericaVehicleFanTruck`: `VisionRange` 150 -> **300** (my call: it only picks targets it can see, so it needs
+  to see as far as it shoots, like the Crazy tanks' 290 / 290; its ShroudClearingRange is already 320).
 - Both weapons: `RadiusDamageAffects = ALLIES ENEMIES NEUTRALS` -> `ENEMIES NEUTRALS` (my call, offered to the
   user and not refused: with 3x push your own tanks near the target would be thrown too; civilian cars still fly).
 - Radii, taper, damage, rate of fire and the truck's own weight stay.
