@@ -145,8 +145,36 @@ TOWNES_SOURCE = Source(label="Townes", map_word="Laser - Unlocked", faction="Fac
                        upgrade_slots=())
 
 
+class _TruckNamed:
+    """The names truck_fallback gives its four scripts, its flag, its timer and the spare truck: script_prefix + a fixed
+    word each."""
+
+    @property
+    def truck_scripts(self):
+        p = self.script_prefix
+        return (p + "TruckArrived", p + "TruckLateClock", p + "TruckLate", p + "SpareTruck")
+
+    @property
+    def spare(self):
+        return self.script_prefix + "SpareNukeTruck"
+
+    @property
+    def arrived(self):   # a flag
+        return self.script_prefix + "TruckArrived"
+
+    @property
+    def late(self):      # a timer
+        return self.script_prefix + "TruckLate"
+
+
+@dataclasses.dataclass(frozen=True)
+class TruckNames(_TruckNamed):
+    """truck_fallback's names for a copy of China01 that is not a play-as copy (build_lend_lease_fix.py's)."""
+    script_prefix: str
+
+
 @dataclasses.dataclass(frozen=True, kw_only=True)
-class General:
+class General(_TruckNamed):
     """One general's table. Names are Chaos's exact spelling. "Source" below is the general udr's missions were made
     for (Source: Kwai on the China maps, Kassad on the GLA maps)."""
     label: str              # "Tao": in messages and map.ini comments
@@ -194,23 +222,6 @@ class General:
     @property
     def copies(self):
         return tuple((src, self.copy_name(src)) for src in self.source.maps)
-
-    @property
-    def truck_scripts(self):
-        p = self.script_prefix
-        return (p + "TruckArrived", p + "TruckLateClock", p + "TruckLate", p + "SpareTruck")
-
-    @property
-    def spare(self):
-        return self.script_prefix + "SpareNukeTruck"
-
-    @property
-    def arrived(self):   # a flag
-        return self.script_prefix + "TruckArrived"
-
-    @property
-    def late(self):      # a timer
-        return self.script_prefix + "TruckLate"
 
     def tags_for(self, src):
         """The plain Command Center tags the map.ini block of src's copy removes (map_cc_tags, else cc_tags)."""
@@ -556,8 +567,8 @@ def _truck_parts(gen, buf):
 
 
 def truck_fallback(gen, buf):
-    """China01 with the general's truck scripts added first on the neutral side (see TRUCK_MAPS); udr's scripts stay
-    as they are."""
+    """China01 with the truck scripts added first on the neutral side (see TRUCK_MAPS); udr's scripts stay as they
+    are. gen: a General or a TruckNames (the names come from its script_prefix)."""
     _truck_parts(gen, buf)
     buf, m = mapwrite.ensure_names(buf, ["Script", "OrCondition", "Condition", "ScriptAction",
                                          "TIMER_EXPIRED", "SET_MILLISECOND_TIMER", "NAMED_DELETE",

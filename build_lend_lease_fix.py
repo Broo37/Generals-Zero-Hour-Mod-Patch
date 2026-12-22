@@ -19,6 +19,11 @@ everywhere else.
 China04, 06 and 08 hide the Lend Lease science, so they get no copy. China10's fix rides on its "No Opinion Drain"
 copy (build_china10_no_drain.py), the copy the user plays.
 
+China01's copy also gets the Tao copy's spare intro nuke truck (play_as.truck_fallback, docs/play-as-tao.md "China01's
+nuke truck"): on Vanguard udr's truck dies before its blast area and the intro stops on its last shot (the user,
+2026-12-22: "on kwai map lend lease fix mission 1 it stuck too, please fix like tao map"). That copy's map is written
+uncompressed with 4 more scripts; every other copy keeps udr's map byte for byte.
+
 usage: python -I build_lend_lease_fix.py [--maps <Maps folder>]
 For each (source, copy) in COPIES: reads Maps\\<source>\\ (only read) and writes Maps\\<copy>\\ (map, preview, wave
 file, map.ini), which the game lists under the folder's name after its next start.
@@ -30,7 +35,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from tools import cameo_names, mapcopy  # noqa: E402
+from tools import cameo_names, mapcopy, mapfile  # noqa: E402
 
 MAPS_DIR = os.path.join(os.path.expanduser("~"), "Documents", "Command and Conquer Generals Zero Hour Data", "Maps")
 GAME_DIR = r"C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
@@ -47,6 +52,7 @@ FIX = ("; Lend Lease Artillery side-bar fix (build_lend_lease_fix.py): the plain
        f"Object {CC}",
        f"  RemoveModule {TAG}",
        "End")
+TRUCK_PREFIX = "LendLeaseFix_"   # China01's spare-truck scripts, flag, timer and truck (play_as.TruckNames)
 
 # top-level INI blocks that end an Object block in a map.ini (module lines like "RemoveModule X" are not headers)
 _TOP = {"object", "objectreskin", "childobject", "commandset", "commandbutton", "science", "specialpower", "weapon",
@@ -179,9 +185,22 @@ def check_chaos(chaos):
         raise ChaosMismatch(f"side-bar clashes left after the fix: {left}")
 
 
+def truck_names():
+    """play_as.TruckNames for TRUCK_PREFIX. play_as imports this module, so it is imported here, not at the top."""
+    from tools import play_as
+    return play_as.TruckNames(TRUCK_PREFIX)
+
+
 def build(maps, src_name, out_name):
+    from tools import play_as   # (see truck_names)
     src = mapcopy.source_folder(maps, src_name)
-    dst = mapcopy.write_copy(maps, src_name, out_name, None, fix_map_ini(mapcopy.read_map_ini(src)))
+    new_map = None
+    if src_name in play_as.TRUCK_MAPS:
+        with open(os.path.join(src, src_name + ".map"), "rb") as f:
+            new_map = play_as.truck_fallback(truck_names(), mapfile.decompress_map(f.read()))
+    dst = mapcopy.write_copy(maps, src_name, out_name, new_map, fix_map_ini(mapcopy.read_map_ini(src)))
+    if new_map is not None:
+        print(f" - intro: spare nuke truck ({len(truck_names().truck_scripts)} scripts)")
     print(f" - map.ini: {CC} without {TAG} (Cluster Mines)")
     print("wrote", dst)
     return dst

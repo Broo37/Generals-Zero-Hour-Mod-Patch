@@ -37,8 +37,8 @@ End
 ```
 
 On that map only, the plain China Command Center has no Cluster Mines, so the side bar can only pick the Tank
-Command Center. The map, preview and wave files are byte-for-byte udr's; China11 had no `map.ini`, so its copy gets
-one with just this block.
+Command Center. The map, preview and wave files are byte-for-byte udr's (apart from China01's map, below); China11
+had no `map.ini`, so its copy gets one with just this block.
 
 Nobody loses a power they could use:
 
@@ -50,6 +50,26 @@ Nobody loses a power they could use:
   change that. It is option B, not built: the user's "wait my call" rule.
 
 China04, 06 and 08 hide the Lend Lease science, so they get no copy.
+
+## China01's nuke truck (2026-12-22)
+
+The user: "on kwai map lend lease fix mission 1 it stuck too, please fix like tao map". It was the same stop as the
+Tao copy's (docs/play-as-tao.md, "China01's nuke truck"). The intro waits for the GLA nuke truck to drive into its
+blast area, and on Vanguard the truck dies on the way. Vanguard's log of the user's run (`generals-stderr-prev.log`,
+same fixed seed 1282539513) shows the Tao copy's sign: roads in view until about 60 s, then none until the user quit
+about 4.5 minutes in. That means the camera was parked on the intro's last shot.
+
+The copy now gets the same four once-only neutral scripts as the Tao and Infantry copies (`play_as.truck_fallback`),
+named `LendLeaseFix_*` (`play_as.TruckNames`, `build_lend_lease_fix.TRUCK_PREFIX`). When the truck is gone before it
+gets there, a spare truck appears in the blast area once udr's last camera move has started, and udr's own detonation
+lines run. A truck still not there 20 s into that move is deleted, which brings the spare too. China01's copy map is
+therefore written uncompressed with 4 more scripts. Every other copy keeps udr's map byte for byte.
+
+As built: a scratch rebuild changed only the China01 copy's `.map`; its `map.ini` and `.tga` stayed byte for byte.
+It went into both Maps folders (SHA-256 `F4F6FB36FADAD260...`) on 2026-12-22. Tests: 8 new (`TruckTest` in
+`test_lend_lease_fix.py`, `TruckNamesTest` in `test_play_as.py`). Full suite: 1718 run, 1 failure, which is
+environmental: `test_vanguard_mod...test_real_layout`, from another chat's `V015_!!!!StartingBaseTest.big` in
+Vanguard's mod folder; it fails on main too.
 
 ## Safety checks
 
@@ -75,6 +95,9 @@ Start the game again so the new maps show in the list (Skirmish).
 3. `China10 Chaos Tank - No Opinion Drain`: the meter still stays put, and Lend Lease works from the side bar.
    _pending_
 4. Artillery Barrage from the side bar still works (it never clashed). _pending_
+5. `China01 Chaos Tank - Lend Lease Fix`, fresh game (a save made before 2026-12-22 keeps the old map): the intro
+   gets past the parade. The nuke goes off, the screen flashes white, the camera pans over the ruins and you get
+   control of your base. Either udr's truck or the spare sets the nuke off; both look the same. _pending_
 
 ## As built (2026-12-08)
 
@@ -93,7 +116,7 @@ each Maps folder (GenLauncher's `Documents\Command and Conquer Generals Zero Hou
 `Documents\GeneralsX\GeneralsZH`). The game now lists one China Chaos Tank map per mission: the Lend Lease Fix copy,
 China10's No Opinion Drain copy, and udr's own China04, 06 and 08 (no Lend Lease clash there, no copy).
 
-The builds still read udr's originals: `tools/mapcopy.source_folder(maps, name)` gives `Maps\<name>`, else the same
+The builds still read udr's originals. `tools/mapcopy.source_folder(maps, name)` gives `Maps\<name>`, else the same
 folder in a backup next to Maps (`mapcopy.BACKUPS`). The Lend Lease Fix, No Opinion Drain, play-as (Nuke, Infantry),
 Scout Report and udr diff builds and their tests read through it (`tests/test_mapcopy.py`); copies are still written
 into Maps. To put an original back in the game, move its folder from the backup into Maps.
