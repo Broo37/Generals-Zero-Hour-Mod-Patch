@@ -50,6 +50,16 @@ the same game with Vanguard's own timing lines on, in `Documents\GeneralsX\Gener
 the time of every simulation tick, `[GXGFX]` and `[GXPACE]` the average and worst frame of each second. A slow tick means
 game logic (such as a route search); a slow frame with normal ticks means drawing or sound.
 
+First recording, 2026-12-22 (save `00000033`, 8.2 minutes, soldiers sent into a bunker and a Humvee; the user saw no
+hiccup this time):
+
+- 29,483 ticks: median 3.7 ms, 99% under 7.8 ms, 40 over 33 ms, the worst 73.7 ms. A tick has 16.7 ms.
+- The slow ones are game logic, not drawing (drawing stayed under 13 ms in those seconds). They come exactly 40 ticks
+  (0.67 s) apart: twice at 236 s, twice at 311 s, twice at 491 s, and for 18 s in a row from 363 s to 381 s.
+- So going inside is not slow by itself: ten entries would give ten slow spots, and before 363 s there are two.
+- Suspected, not proven: one unit asking for a route again and again that the search cannot finish. The log does not
+  name units. `GX_PATHTRACE=time` adds the route-search time of every tick and would settle it.
+
 ## Build and set up
 
 GitHub compiles it, in the fork `Broo37/GeneralsVanguard` (public):
@@ -81,8 +91,9 @@ the user's eyes.
 
 1. USA07 save `00000034`: the Executioner on the side bar shows the same clock as on the Command Truck, and fires when
    it is ready. **The clock passed 2026-12-22** (the user, on the build of fork commit `51c2407`, whose side-bar files
-   are the same as on `sidebar-power-fix`). Firing is still open: in `00000034` the power needs 89 s more and the
-   mission is won after about 30 s. Use `00000033`: ready 8 minutes after loading.
+   are the same as on `sidebar-power-fix`). **It fired the same day** in `00000033`: ready 479 s after loading,
+   the log has the target click at 484 s and 11 new objects right after it. The user still has to say that the click
+   was on the side bar, not on the truck.
 2. China02 as Tao: no dead Communications Download or Battleship Bombardment button.
 3. Any general: normal side-bar powers still show, count down and fire.
 4. Any mission map from the Skirmish menu: the economy row with income per minute, power and rank shows on the bar; Tab
