@@ -200,14 +200,14 @@ the user's eyes.
    patches and the Game row. An archive without a name shows under Other by its file name.
 9. The X and Esc close it. While it is open, the menu behind it does not react.
 10. The other menu buttons still work; start a skirmish, come back to the menu, open the list again.
-10. USA Laser save, after Paradrop: the ship bombardment button sits in a second column beside the side bar; it fires,
+11. USA Laser save, after Paradrop: the ship bombardment button sits in a second column beside the side bar; it fires,
     its countdown runs, its tooltip shows. A general with few powers still has one column.
-11. A unit's build tooltip (Laser Crusader): role white, description grey, a thin line, STRONG green, WEAK red, the
+12. A unit's build tooltip (Laser Crusader): role white, description grey, a thin line, STRONG green, WEAK red, the
     HP line gold, weapon lines light blue with a white label; colour pictures where the icon letters were.
-12. An upgrade tooltip: Research and Affects light purple; a weapon button with an upgrade: the number after the arrow
+13. An upgrade tooltip: Research and Affects light purple; a weapon button with an upgrade: the number after the arrow
     bright green.
-13. A general power: Cooldown light purple. A building: Power gold.
-14. A button of something not allowed yet: the Requires line orange with a warning sign; the cost has a money bag when
+14. A general power: Cooldown light purple. A building: Power gold.
+15. A button of something not allowed yet: the Requires line orange with a warning sign; the cost has a money bag when
     there is room.
-15. The longest tooltip you know: the last row is inside the box. A long line that wraps is one colour: that is meant.
-16. A button with none of our lines (a plain order button): reads as before.
+16. The longest tooltip you know: the last row is inside the box. A long line that wraps is one colour: that is meant.
+17. A button with none of our lines (a plain order button): reads as before.
