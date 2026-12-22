@@ -3,6 +3,8 @@ param(
     [string]$Tag = "run",
     [int]$MaxSeconds = 150,
     [string]$Marker = "Shell::doPush() completed",
+    [string]$Exe = "$env:LOCALAPPDATA\Programs\GeneralsVanguard\generalszh.exe",
+    [string]$Save = "",
     [string[]]$Extra = @()
 )
 # Load check for Chaos for Vanguard: starts Vanguard's game with no window (-headless, a release-build switch) and
@@ -10,9 +12,10 @@ param(
 # it and keeps a copy of its log (and the crash report) in a new folder under -OutDir. The player's own logs are
 # copied there first, because the game rotates them. No network game is started.
 #   powershell -File tools\vanguard_load_check.ps1 -OutDir <scratch folder>
+#   -Exe   another build of the game (ours: C:\dev\GeneralsX-run\generalszh.exe)
+#   -Save  a file name from the Save folder: load it too, saying yes to "made by another build", and wait for that
 $ErrorActionPreference = "Stop"
 $zh   = "C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
-$exe  = "$env:LOCALAPPDATA\Programs\GeneralsVanguard\generalszh.exe"
 $mod  = "$env:USERPROFILE\Documents\GeneralsX\GeneralsZH\Mods\Shockwave Chaos"
 $docs = "$env:USERPROFILE\Documents\GeneralsX\GeneralsZH"
 $out  = Join-Path $OutDir ("headless_" + (Get-Date -Format "HHmmss") + "_" + $Tag)
@@ -31,8 +34,13 @@ $crashBefore = if (Test-Path "$docs\ReleaseCrashInfo.txt") { (Get-Item "$docs\Re
 
 $env:CNC_GENERALS_ZH_PATH = "$zh\"
 $argList = @("-mod", "`"$mod`"", "-useCwd", "-headless") + $Extra
+if ($Save) {
+    $argList += @("-loadsave", $Save)
+    $env:GX_TEST_SAVE_WARNING_ANSWER = "yes"
+    $Marker = "[SAVELOAD] loaded '$Save'"
+}
 $t0 = Get-Date
-$p = Start-Process -FilePath $exe -ArgumentList $argList -WorkingDirectory $zh -PassThru -WindowStyle Hidden
+$p = Start-Process -FilePath $Exe -ArgumentList $argList -WorkingDirectory $zh -PassThru -WindowStyle Hidden
 $why = "timeout"
 while (((Get-Date) - $t0).TotalSeconds -lt $MaxSeconds) {
     Start-Sleep -Milliseconds 1000
