@@ -50,4 +50,5 @@ Installed in both Maps folders (Vanguard and GenLauncher) on 2026-12-22, `map.in
 
 ## In-game check
 
-1. The user loads `00000034` and sees the ending and the victory screen. Pending. GenLauncher's game was not run.
+1. The user loads `00000034` and sees the ending and the victory screen. **Passed 2026-12-22** (the user, on our own
+   Vanguard build). GenLauncher's game was not run.
