@@ -92,7 +92,7 @@ class SourceTest(unittest.TestCase):
         for gen in (tao.TAO_GENERAL, infantry.INFANTRY):
             with self.subTest(gen=gen.label):
                 self.assertIs(gen.source, play_as.KWAI_SOURCE)
-                self.assertEqual(gen.leftovers, {"Tank_ChinaIndustrialPlant"})
+                self.assertEqual(gen.leftovers, frozenset())   # China06's plant has a stand-in since 2026-12-20
 
 
 class CopyNameTest(unittest.TestCase):

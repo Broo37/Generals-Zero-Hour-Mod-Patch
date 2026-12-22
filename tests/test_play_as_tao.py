@@ -22,7 +22,7 @@ EXPECTED_CHANGES = {
     "China03 Chaos Tank": {"faction": 1, "object": 18, "team_unit": 24, "param": 6, "science": 1, "unlock": 5},
     "China04 Chaos Tank": {"faction": 1, "object": 7, "team_unit": 8, "param": 9, "science": 2, "unlock": 6},
     "China05 Chaos Tank": {"faction": 1, "object": 26, "param": 6, "science": 1},
-    "China06 Chaos Tank": {"faction": 1, "object": 14, "param": 2, "science": 7, "unlock": 16},
+    "China06 Chaos Tank": {"faction": 1, "object": 15, "param": 2, "science": 7, "unlock": 16},   # + the plant
     "China07 Chaos Tank": {"faction": 1, "object": 29, "param": 2},
     "China08 Chaos Tank": {"faction": 1, "object": 12, "param": 6, "science": 5, "unlock": 10},
     "China09 Chaos Tank": {"faction": 1, "object": 102, "team_unit": 3, "param": 5, "science": 3, "unlock": 8,
@@ -102,8 +102,11 @@ class TaoNameTest(unittest.TestCase):
         self.assertEqual(tao.tao_name(chaos(), "Tank_ChinaPowerPlant\r"), "Nuke_ChinaPowerPlant\r")
         self.assertEqual(tao.tao_name(chaos(), " Tank_ChinaSentryTower "), " Nuke_ChinaGattlingCannon ")
 
-    def test_leftover(self):
-        self.assertIsNone(tao.tao_name(chaos(), "Tank_ChinaIndustrialPlant"))
+    def test_industrial_plant_becomes_his_research_plant(self):
+        # the user, 2026-12-20: "i played as tao but in the map still kwai's industrial plant" (China06's civilian
+        # base); his tech building of the same kind (needs the War Factory, sells upgrades, capturable)
+        self.assertEqual(tao.tao_name(chaos(), "Tank_ChinaIndustrialPlant"), "Nuke_ChinaNuclearResearchPlant")
+        self.assertEqual(tao.TAO_GENERAL.leftovers, frozenset())
 
     def test_unknown_name_stops_the_build(self):  # Review Focus 4
         with self.assertRaisesRegex(tao.TaoMismatch, "Tank_NoSuchThing"):
@@ -219,7 +222,19 @@ class SwapTest(unittest.TestCase):
         for src, _before, after, _changes in self.each():
             with self.subTest(map=src):
                 left = [r.value for r in mapswap.string_refs(after) if r.value.strip().lower().startswith("tank_")]
-                self.assertEqual(left, ["Tank_ChinaIndustrialPlant"] if src == "China06 Chaos Tank" else [])
+                self.assertEqual(left, [])
+
+    def test_china06_civilian_base_is_his(self):
+        # udr's civilian Power Plant, Propaganda Center and Industrial Plant in China06's corner: all three Tao's
+        before, after, _changes = self.maps["China06 Chaos Tank"]
+        near = lambda buf: sorted((p.template, p.team, round(p.x), round(p.y)) for p in mapfile.placed(buf)
+                                  if abs(p.x - 2300) < 150 and abs(p.y - 150) < 150 and p.team == "teamPlyrCivilian"
+                                  and "China" in p.template)
+        self.assertEqual([t for t, *_ in near(before)],
+                         ["Tank_ChinaIndustrialPlant", "Tank_ChinaPowerPlant", "Tank_ChinaPropagandaCenter"])
+        self.assertEqual(near(after), [("Nuke_ChinaNuclearResearchPlant", "teamPlyrCivilian", 2292, 98),
+                                       ("Nuke_ChinaPowerPlant", "teamPlyrCivilian", 2371, 213),
+                                       ("Nuke_ChinaPropagandaCenter", "teamPlyrCivilian", 2249, 158)])
 
     def test_kwai_bytes_left_are_only_labels(self):
         # WorldBuilder's object labels (uniqueID "Tank_ChinaTankDragon 2632", a few names) keep udr's text: no

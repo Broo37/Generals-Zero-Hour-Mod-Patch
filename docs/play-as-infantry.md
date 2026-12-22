@@ -54,6 +54,7 @@ is udr's. No rebalancing beyond the stand-ins.
 | `Tank_Command_ConstructChinaVehicleHackerVan` | Hack Van button | 1 (06) | `Ifna_Command_ConstructChinaVehicleHackerVan` | his Hack Van button (Chaos spells it `Ifna_`) |
 | `Tank_Command_UpgradeChinaNuclearTanks` | Nuclear Tanks button | 9 maps | `Command_UpgradeChinaChainGuns` | Chain Guns |
 | `Tank_Command_UpgradeChinaUraniumShells` | Uranium Shells button | 9 maps | `Command_UpgradeChinaBlackNapalm` | Black Napalm |
+| `Tank_ChinaIndustrialPlant` | Industrial Plant ($2000) | 1 (06) | `Infa_ChinaWarFactory` | his War Factory ($2000), **the user's pick** (2026-12-20) |
 
 - The plain Battlemasters are the ones udr hands you; the Infantry General can't build more.
 - The Battle Fortress is the empty one he builds himself. Chaos's AI version (`Infa_ChinaTankOverlord`) arrives with 7
@@ -61,7 +62,12 @@ is udr's. No rebalancing beyond the stand-ins.
 - None of his units react to Kwai's Nuclear Tanks or Uranium Shells, so udr's two power-plant buttons (slots 7 and 9,
   each where udr put it) sell his vehicle upgrades instead. Both are also on his war factory: the same upgrade either
   way.
-- The leftover is China06's civilian Industrial Plant, as for Tao.
+- China06's civilian base (a Power Plant, a Propaganda Center and an Industrial Plant near the GLA Arms Dealer, all
+  Kwai's on udr's map and all capturable) is all his. Until 2026-12-20 the Industrial Plant stayed Kwai's (a "leftover":
+  he has no building like it), so capturing it gave Kwai's Reactive Armor, Advanced Autoloader and Chain Guns. The user
+  picked his War Factory ("1 bro"): same $2000, it sells Chain Guns like Kwai's plant, and it builds his tanks. No
+  script names that plant or counts the player's War Factories; udr's free Chain Guns and Black Napalm come from his
+  own named `WarFactory`, not this one.
 
 ### Rank powers with another name
 
@@ -174,6 +180,9 @@ Start the game again so the new maps show in the list (Skirmish).
 7. `China01` on Generals Vanguard: the intro plays to the end (nuke, flash, ruins, pan, control at your base).
    _pending_
 8. The Tao copies and udr's originals play as before. _pending_
+9. `China06 Chaos Infantry`: the civilian base in the corner near the GLA Arms Dealer shows his Power Plant,
+   Propaganda Center and a **War Factory** (no Industrial Plant). Capture the War Factory with a soldier: it builds
+   his tanks and sells Chain Guns. _pending_
 
 ## As built (2026-12-13)
 
@@ -186,7 +195,7 @@ Strings swapped per copy:
 | China03 | 1 | 18 | 24 | 6 | 1 | 2 | 0 |
 | China04 | 1 | 7 | 8 | 9 | 0 | 4 | 0 |
 | China05 | 1 | 26 | 0 | 6 | 0 | 1 | 0 |
-| China06 | 1 | 14 | 0 | 2 | 4 | 4 | 0 |
+| China06 | 1 | 15 | 0 | 2 | 4 | 4 | 0 |
 | China07 | 1 | 29 | 0 | 2 | 0 | 0 | 0 |
 | China08 | 1 | 12 | 0 | 6 | 7 | 0 | 0 |
 | China09 | 1 | 102 | 3 | 5 | 5 | 0 | 6 |
@@ -198,3 +207,8 @@ China01 also has the 4 spare-truck scripts; China10 its 10 drain scripts off; Ch
 
 The Tao build moved into `tools/play_as.py` on the same branch: the moved builder rebuilt all 12 Tao copies into a
 scratch folder, and every file matches the copies in the user's Maps byte for byte.
+
+2026-12-20, China06's Industrial Plant becomes his War Factory (China06 objects 14 to 15): all 24 Tao and Infantry
+copies were rebuilt into a scratch folder. Only the two China06 `.map` files differ from the installed ones, by that one
+string each, with positions, teams, waypoints and areas unchanged. The two files were copied into both Maps folders
+(GenLauncher and Vanguard) and their SHA-256 checked.
