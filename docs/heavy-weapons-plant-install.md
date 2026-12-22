@@ -287,6 +287,48 @@ fan truck") and took my pick of spot and size (B + E on the final sheet). Design
 - **Preview of the built file:** `previews/heavy-weapons-plant-parked-built.png`.
 - **Tests:** `tests/test_hwp_parked.py`.
 
+## Fan Truck boost (2026-12-22)
+
+The user asked "can you boost the power of make enemy unit flying?" about the Fan Truck unit, picked B (3x push) "and
+add more range", then "push range to 300". Design `docs/superpowers/specs/2026-12-22-fan-truck-boost-design.md`, plan
+`docs/superpowers/plans/2026-12-22-fan-truck-boost.md`.
+
+- **How the throw works** (EA source):
+  - The truck's gun (`FanTruckGun`) fires an invisible missile every frame. The missile blows a wind
+    (`FanTruckMissileAmbientDamage`, radius 15) every frame along its path, and the gun's own hit adds one (radius 5).
+  - `Object::attemptDamage` pushes everything a hit reaches, whatever the damage: sideways by ShockWaveAmount
+    (tapered to 33% at the edge) and up by the same amount.
+  - `PhysicsBehavior::applyShock` takes off the target's `ShockResistance` share, then divides by its `Mass`.
+  - Flying aircraft and projectiles are never pushed.
+  - A fall from higher than 40 deals (fall speed - that speed) x Mass damage, steep falls only (`PhysicsUpdate.cpp`).
+- **Changes** (`crazy_mod.boost_fan_truck`, called after `toughen` in `heavy_weapons_plant.crazy_blocks`): 6 lines in
+  `PRIVCrazyTanks.ini`, each old value checked (`CrazyMismatch` otherwise):
+  - `ShockWaveAmount` 10.0 -> 30.0 in both weapons;
+  - `RadiusDamageAffects` ALLIES ENEMIES NEUTRALS -> ENEMIES NEUTRALS in both weapons;
+  - `FanTruckGun` `AttackRange` 140.0 -> 300.0 (the missile's own `AttackRange = 15.0` stays: it is how close the
+    missile blows);
+  - `AmericaVehicleFanTruck` `VisionRange` 150 -> 300 (it picks targets it can see; its `ShroudClearingRange` was
+    already 320).
+- **Who flies:**
+  - Kick per hit, against a Humvee today: Humvee (weight 50) 300%, Crusader (100) 150%, Paladin (150) 100%, Overlord
+    (200) 75%.
+  - In Chaos, 156 of 250 infantry types have `ShockResistance = 1.0` (Rangers, Rebels...), so they stay put. Bikes
+    and Exo-Suits fly.
+  - The player's own units no longer fly. The one exception is the unit you aim at directly: Weapon.cpp always hits
+    the direct target. Civilian cars still fly.
+- **Build:**
+  - `dist\!!ChaosHeavyWeaponsPlant.gib` 18,524,591 bytes, sha256 `28532183...9F65AC92`. That is the `3D6318E6` plant
+    with only `PRIVCrazyTanks.ini` changed, in those 6 lines.
+  - Cameo Names shows the range on the Fan Truck's button, so its 3 looks were rebuilt. Each changed only in that
+    tooltip, `Ground: Range 140` -> `Range 300`:
+    - Modern 74,797,211 bytes `DE9177C7...97CF0D98`;
+    - Classic 74,797,211 bytes `62B58E9C...FB4F7E08`;
+    - Tactical 74,805,999 bytes `927BFD91...FF754860`.
+  - Tooltip Marks and the Tactical tooltip box (`!!!!!!ChaosTipFont.gib`) came out byte-identical to the installed
+    ones.
+- **Tests:** `tests/test_crazy_mod.py` `FanTruckBoostTest`, `tests/test_hwp_every_general.py`
+  `test_fan_truck_boosted`, and the before-build comparisons in `test_hwp_missile.py` / `test_hwp_parked.py`.
+
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
@@ -297,7 +339,7 @@ fan truck") and took my pick of spot and size (B + E on the final sheet). Design
 | `Data\INI\CommandButton.ini` | Chaos's whole file, byte for byte, then the plants' dozer buttons, the units' build buttons and the 3 copied Crazy buttons at the end |
 | `Data\INI\Object\PRIVHeavyWeaponsPlant.ini` | `PRIV_Tank_ChinaHeavyWeaponsPlant`: Chaos's War Factory block with the name, text, time, requirement, button lists, pictures changed and `MaxSimultaneousOfType = 1` added |
 | `Data\INI\Object\PRIVHeavyWeaponsPlant_<key>.ini` (11) | The other plants, the same way from each general's own War Factory / Arms Dealer (`USA`, `AirF`, `SupW`, `Lazr`, `Armor`, `China`, `Infa`, `Nuke`, `GLA`, `Demo`, `Slth`) |
-| `Data\INI\Object\PRIVCrazyTanks.ini` | Every Crazy Mod block the 17 units need that Chaos lacks (sounds, particles, FX, OCLs, locomotors, weapons, special powers, the units), in load order |
+| `Data\INI\Object\PRIVCrazyTanks.ini` | Every Crazy Mod block the 17 units need that Chaos lacks (sounds, particles, FX, OCLs, locomotors, weapons, special powers, the units), in load order; the Fan Truck's 6 boosted lines (see "Fan Truck boost") |
 | `Data\INI\MappedImages\TextureSize_512\PRIVHeavyWeaponsPlant.ini` | The 3 plant pictures (+ portraits) on our sheets; `PRIVHWP_V4` and the units' pictures (copies of Chaos pictures under our names, or Crazy's) |
 | `Art\Textures\PRIVHWP_Plant.tga`, `PRIVHWP_PlantUSA.tga`, `PRIVHWP_PlantGLA.tga` | The plant picture sheets: 128 x 128, 24-bit TGA, the picture at the top left, black around it; drawn from `tools\pictures\heavy_weapons_plant.png`, `_usa.png`, `_gla.png` |
 | `Art\W3D\`, `Art\Textures\`, `Data\Audio\Sounds\` | Crazy Mod's models, textures, button pictures and sounds the units use (private use) |
@@ -455,6 +497,15 @@ Parked vehicles (2026-12-22), skirmish, plant add-on on:
 | 37 | Sell one plant and let the other be destroyed: the truck goes at once and doesn't come back while it sinks, over the rubble or at the end | Note if it pops back |
 | 38 | Granger (Air Force), Alexander (Super Weapon), Townes (Laser), the Armor general, Juhziz and Kassad: their plants show the same truck; a snow or night map: still there (the SCUD with its headlights on at night: long beams reaching past the back of the plant); no pink anywhere | Pink = a missing texture: tell Claude; beams you don't want: tell Claude |
 | 39 | Kassad (Stealth): if his buildings go stealthy, the SCUD fades with the plant (it is part of the same building) | Note if the truck stays visible alone |
+
+Fan Truck boost (2026-12-22), skirmish as any USA general, plant add-on and a Cameo Names look on:
+
+| # | Check | If it fails |
+|---|---|---|
+| 40 | Build a Fan Truck and aim it at enemy tanks: Humvees and other light vehicles fly high and far, and Crusaders and Paladins lift too (an Overlord less) | Nothing flies, or the game didn't start: tell Claude |
+| 41 | Put your own tanks right next to an enemy it is blowing at: they stay on the ground (only the unit you aim at directly would fly) | Your units fly: tell Claude |
+| 42 | It opens fire from about twice as far as before (300, an Overlord's gun reaches 175); its build button's tooltip ends "Range 300" | Tooltip says 140 = an old Cameo Names: tell Claude |
+| 43 | Aircraft and most soldiers (Rangers, Rebels) still don't fly; bikes do. Thrown vehicles may land on cliffs or inside buildings | Note a unit that gets stuck for good |
 
 ## Results
 
