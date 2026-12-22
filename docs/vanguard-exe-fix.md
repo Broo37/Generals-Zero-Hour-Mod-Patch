@@ -175,6 +175,11 @@ build and stage again, until Vanguard ships them; then delete the shortcut and `
   staged 2026-12-23. A first build (run `51155041352`) had edited `ControlBar.h` and its source id changed; rejected.
 - Both: run `51196749316`, commit `3586790`, exe `5BE221F8...FD1B`, source id `ZH=0x6F0DE24F G=0xB3732330` in the
   build log. In `C:\dev\gx-artifacts\51196749316`.
+- Review (one fresh reader of the whole change, 2026-12-23), two fixes: the engine's own lines under ours ("not enough
+  money", "queue full") were grey, now orange like Requires (test failed first, run `51200004488`, passes, run
+  `51200225117`); a full-width picture line lost its pictures, now it keeps them in the letters' own places. Rebuilt:
+  run `51200391113`, commit `2244d4e`, same source id, in `C:\dev\gx-artifacts\51200391113`. Left as is: a text of
+  another mod holding `Strong vs` or one of the 14 icon letters is coloured too.
 - `GXTooltipParts.h` test on GitHub: failed first without the header (run `51196297035`), passes (run `51196675715`).
 - `tests/test_vanguard_mod.py`: 60 tests, the 7 new picture tests pass; `test_real_layout` still fails as before.
 - In the installed mod folder: `V026_TooltipEmoji.big` written by hand from `vm.emoji_files()` (sha256

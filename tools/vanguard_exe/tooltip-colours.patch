@@ -1,9 +1,9 @@
 diff --git a/Core/GameEngine/Include/GameClient/GXTooltipDraw.h b/Core/GameEngine/Include/GameClient/GXTooltipDraw.h
 new file mode 100644
-index 0000000..3335e79
+index 0000000..2acd027
 --- /dev/null
 +++ b/Core/GameEngine/Include/GameClient/GXTooltipDraw.h
-@@ -0,0 +1,414 @@
+@@ -0,0 +1,428 @@
 +// Draws the build tooltip's description part by part: each line in the colour GXTooltipParts.h gives it, a label or an
 +// upgraded number in its own colour inside a line, a colour picture where the Cameo Names Tactical look puts an icon
 +// letter (when the mod ships the picture), and a thin line for the blank row above the numbers. A text without those
@@ -198,7 +198,6 @@ index 0000000..3335e79
 +				lead = TRUE;
 +				shown.append( (size_t)c.blanks + 1, L' ' );
 +			}
-+			const size_t leadLength = shown.size();
 +			std::vector<size_t> starts;
 +			for( size_t k = 0; k < line.runs.size(); ++k )
 +			{
@@ -207,6 +206,20 @@ index 0000000..3335e79
 +					shown.append( (size_t)c.blanks, L' ' );
 +				else
 +					shown += line.runs[k].text;
++			}
++			// The blanks are wider than the icon letters the box was measured with. A line they push past the row's end
++			// keeps its letters' own places instead, each picture drawn over its letter's slot.
++			Bool tight = FALSE;
++			if( widthBefore( probe, shown, closer ) > wrap )
++			{
++				tight = TRUE;
++				lead = FALSE;
++				shown.clear();
++				for( size_t k = 0; k < line.runs.size(); ++k )
++				{
++					starts[k] = shown.size();
++					shown += line.runs[k].text;
++				}
 +			}
 +
 +			// Does it fit one row? A line that wraps is drawn as one string in one colour, exactly as the box was measured.
@@ -260,7 +273,9 @@ index 0000000..3335e79
 +				if( run.picture )
 +				{
 +					piece.image = imageNamed( run.picture );
-+					piece.x = widthBefore( probe, shown.substr( 0, starts[k] ), closer ) + ( c.pictureSpace - c.pictureSize ) / 2;
++					const Int slotLeft = widthBefore( probe, shown.substr( 0, starts[k] ), closer );
++					const Int slot = tight ? widthBefore( probe, shown.substr( 0, starts[k] + 1 ), closer ) - slotLeft : c.pictureSpace;
++					piece.x = slotLeft + ( slot - c.pictureSize ) / 2;
 +					if( piece.image )
 +						row.pieces.push_back( piece );
 +					continue;
@@ -275,7 +290,6 @@ index 0000000..3335e79
 +				piece.text = newString( font, NO_WRAP, run.text.substr( ink ) );
 +				row.pieces.push_back( piece );
 +			}
-+			(void)leadLength;
 +			c.rows.push_back( row );
 +		}
 +		TheDisplayStringManager->freeDisplayString( probe );
@@ -420,10 +434,10 @@ index 0000000..3335e79
 +}
 diff --git a/Core/GameEngine/Include/GameClient/GXTooltipParts.h b/Core/GameEngine/Include/GameClient/GXTooltipParts.h
 new file mode 100644
-index 0000000..4f48dbe
+index 0000000..db66463
 --- /dev/null
 +++ b/Core/GameEngine/Include/GameClient/GXTooltipParts.h
-@@ -0,0 +1,352 @@
+@@ -0,0 +1,359 @@
 +// Which part of a build tooltip each line is, and the coloured runs inside it. Pure text logic: no engine types, so it
 +// is tested on its own (ci/gxtooltipparts_test.cpp on the fork's main branch). GXTooltipDraw.h draws what this returns.
 +//
@@ -716,16 +730,23 @@ index 0000000..4f48dbe
 +			anyOurs = anyOurs || detail::isOurs( parts[i] );
 +		}
 +		// Only a text with our lines gets a role and a description colour; any other text stays stock.
++		// Plain text under the last of our lines is the engine's own: a requirement, "not enough money", "queue full".
 +		size_t firstOurs = raws.size();
 +		if( anyOurs )
 +		{
++			size_t lastOurs = 0;
++			for( size_t i = 0; i < raws.size(); ++i )
++			{
++				if( detail::isOurs( parts[i] ) )
++					lastOurs = i;
++			}
 +			bool first = true;
 +			for( size_t i = 0; i < raws.size(); ++i )
 +			{
 +				if( parts[i] == PART_BLANK )
 +					continue;
 +				if( parts[i] == PART_PLAIN )
-+					parts[i] = first ? PART_ROLE : PART_DESCRIPTION;
++					parts[i] = i > lastOurs ? PART_REQUIRES : ( first ? PART_ROLE : PART_DESCRIPTION );
 +				else if( firstOurs == raws.size() && parts[i] != PART_REQUIRES )
 +					firstOurs = i;
 +				first = false;
