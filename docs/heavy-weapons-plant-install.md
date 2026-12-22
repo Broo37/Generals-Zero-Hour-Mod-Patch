@@ -184,6 +184,155 @@ Defe&nses" / "Chi&nese Structures"):
   `docs/superpowers/plans/2026-12-19-dozer-menu-tidy.md`; tests: `tests/test_dozer_tidy.py`, `test_tidied_sets` in
   `tests/test_heavy_weapons_plant.py`.
 
+## Missile on the roof (2026-12-21)
+
+The user: the plant should look like its button picture, not like a plain War Factory. Nothing in Chaos or Crazy Mod
+looks like the pictures (Crazy's buildings reuse the normal models; Chaos's unused building models mostly lack their
+textures), so the user picked "mix existing parts" over reusing another building or a brand-new model, and size C
+(`previews/heavy-weapons-plant-look-options.png`, `previews/heavy-weapons-plant-missile-sizes.png`). Design
+`docs/superpowers/specs/2026-12-21-heavy-weapons-plant-missile-design.md`, plan
+`docs/superpowers/plans/2026-12-21-heavy-weapons-plant-missile.md`.
+
+- **Which plants:** the 4 China plants (Kwai, plain China, Infantry, Tao: `MISSILE_PLANTS`). They all copy the China
+  War Factory (`NBWarFact`) and share the button picture. The USA and GLA plants are unchanged.
+- **The model:** `Art\W3D\PRIVHWMSL.w3d` (16,031 bytes) is built from Chaos's `Art\W3D\AVTmhwk_M.w3d` (the V4's
+  missile, 18,091 bytes) by `tools/hwp_missile.py`:
+  - every internal name `AVTMHWK_M` is renamed `PRIVHWMSL` (15 names, the same length);
+  - the animation chunk is left out;
+  - the model is made 2.3x bigger and stood nose-up, with its bottom at height 28 and centred on (-4, -27) in the War
+    Factory's model space: the main hall's roof bay. Its tip is near 91; the hall roof is at 45.
+  - The turn and the move are put on the pivots under the root, because the engine ignores the root pivot's own
+    transform (EA `htree.cpp`, `HTreeClass::Base_Update`).
+  - It keeps the game's own textures (`avtomahawk_m.tga`, `housecolor2.tga` for its team colour stripe).
+  - The flying V4 missile is not touched: the archive doesn't ship `AVTmhwk_M.w3d`.
+- **On the plant:** a second `Draw = W3DModelDraw ModuleTag_PRIVHWPMissile` (with `OkToChangeModelColor = Yes`) goes
+  before the Object's final `End`. It shows the missile by default and `NONE` in these cases:
+  - **while the plant is built** (the War Factory rises with `ADJUST_HEIGHT_BY_CONSTRUCTION_PERCENT`);
+  - **when sold:** selling sinks the plant with the build-up flags, then keeps it a moment with `SOLD` alone (EA
+    `BuildAssistant.cpp`). Without that state the missile would pop back up.
+  - **as rubble**, and in the last frames after the collapse (`POST_COLLAPSE`: `StructureCollapseUpdate` clears
+    `RUBBLE` then; the final review caught the missile flashing back there). The War Factory body itself still
+    flashes for a frame or two then: Chaos's own glitch, unchanged.
+
+  EA's `SparseMatchFinder` picks the state with the most matching flags, then the fewest extra ones, so damaged, snow
+  and night plants fall back to the default and keep the missile (`test_best_match_states`).
+- **The body it sits on:** the build stops (`MissileMismatch`) if a China factory's first Draw no longer shows
+  `NBWarFact`, the body the spot and height were measured on (`check_body`).
+- **Shadow:** the plant's `Shadow = SHADOW_VOLUME` covers the missile too, so it casts a real shadow. The missile never
+  did in Chaos (the flying V4 uses a flat decal shadow); check 32 looks at it.
+- **Build:** `dist\!!ChaosHeavyWeaponsPlant.gib` 18,347,827 bytes, sha256 `216D6962...2FFC0C0D`. That is the installed
+  `5E77DBE7` plant plus the model, with the 4 China plant INI files each gaining the 18-line module. Every other file
+  is byte-identical (`test_against_the_build_before`), so Cameo Names and Tooltip Marks need no rebuild.
+- **Preview of the built file:** `previews/heavy-weapons-plant-missile-built.png`.
+- **Tests:** `tests/test_hwp_missile.py`.
+
+## Parked vehicles: USA and GLA (2026-12-22)
+
+The user asked whether the USA and GLA plants have their own look too, picked the vehicles from three preview sheets
+(`previews/heavy-weapons-plant-usa-gla-options.png`, `-more.png`, `-final.png`: "gla but with regular scud, usa with
+fan truck") and took my pick of spot and size (B + E on the final sheet). Design
+`docs/superpowers/specs/2026-12-22-heavy-weapons-plant-parked-design.md`, plan
+`docs/superpowers/plans/2026-12-22-heavy-weapons-plant-parked.md`.
+
+- **Which plants:** `PARKED_PLANTS`, i.e. the 5 USA plants (`USA`, `AirF`, `SupW`, `Lazr`, `Armor`) and the 3 GLA
+  plants (`GLA`, `Demo`, `Slth`). The USA ones all copy a War Factory with body `ABWarFact`, the GLA ones an Arms
+  Dealer with body `UBArmDeal`.
+- **The models** (`tools/hwp_parked.py`, the missile's way):
+  - `Art\W3D\PRIVHWFANT.w3d` (49,553 bytes) is built from Crazy Mod's `Art\W3D\AVFanTruck.w3d` (49,937 bytes, the file
+    the plant ships for the Fan Truck unit, which stays as it is). It's 1.4x bigger and turned -90 degrees, with its
+    box centred on (36.0, 24.2) and its wheels on the War Factory's crane pad (height 0.8). Its animation chunk (the
+    fan spin) is left out.
+  - `Art\W3D\PRIVHWSCUD.w3d` (137,220 bytes) is built from the game's `Art\W3D\UVScudLchr.w3d` at real size. It's
+    turned +90 degrees, with its box centred on (29.6, 27.2) under the Arms Dealer's open shed, its wheels on the
+    shed's floor (height 0.65; the floor is at 0.63: the final review found them sunk at 0.0).
+  - Every tire stands on the factory's floor, at most 0.15 above it (`test_wheels_on_the_floor`).
+  - Only the name fields are renamed (`AVFANTRUCK` -> `PRIVHWFANT`, 27 names; `UVSCUDLCHR` -> `PRIVHWSCUD`, 55;
+    each the same length). The SCUD's texture is called `UVScudLchr.tga` after its model, and a blind rename would
+    have left it pink.
+  - Both keep the textures the game or the plant already has.
+  - Both spots are on the lot and clear of the path new units take out of the door (`test_on_the_lot_off_the_exit_path`).
+- **On the plant:** one more `Draw = W3DModelDraw ModuleTag_PRIVHWPParked` before the Object's final `End`
+  (`OkToChangeModelColor = Yes`, the same `NONE` states as the missile: build-up, sold, rubble, post-collapse). The
+  SCUD's default state carries its own `ShowSubObject = TURRET` / `HideSubObject = TURRETUP01 TURRETUP02` (copied from
+  Chaos's `GLAVehicleScudLauncher`, a test compares them), so only its plain missile shows. Without those lines all
+  three warheads would.
+- **The War Factory's crane is left out** of the 5 USA plants: its whole Draw module (Chaos's `ModuleTag_03`, the one
+  that starts with `Model = ABWarFact_A1`; `drop_draw`). The Fan Truck stands on the crane's pad, so the crane sat
+  inside the truck with its yellow arm poking out of the roof, and while a unit is built (`ABWarFact_A3`) it swung
+  out through the truck's side (found by the final review, replaying the crane's animation). The build stops if that
+  module isn't there exactly once.
+- **Fortified Structure on the GLA plants:** the upgrade switches the Arms Dealer to its fortified look
+  (`UBArmDlEG`, 12 states: damage x snow x night), which adds a wooden spike barricade (`1BARICADEX01`) right across
+  the parked SCUD's tail. Each of those 12 states gets `HideSubObject = 1BARICADEX01` after its Model line
+  (`hide_in_body`); the sandbags and the barbed wire stay. Every `UBArmDlEG` model has that barricade
+  (`test_fortified_barricade_hidden`). The build stops if no state shows a `UBArmDlEG` model, or one of them already
+  shows or hides something. Kassad's camo net (`UBArmsDC`) is left as it is: it drapes over the SCUD like a net
+  over a parked launcher.
+- **Night:** a W3DModelDraw hides sub-objects named HEADLIGHT except at night (EA
+  `W3DModelDraw::replaceModelConditionState`), so on a night map the parked SCUD has its headlights on. The beams are
+  long: they reach about 30 past the back of the plant. A HideSubObject line can't switch them off (the engine shows
+  them again after the state's own hide lines).
+- **The body it sits on:** the build stops (`ParkedMismatch`) if the factory's first Draw doesn't show `ABWarFact` /
+  `UBArmDeal` in its first state (`DefaultConditionState` on the War Factories, `ConditionState = NONE` on the Arms
+  Dealers).
+- **Build:** `dist\!!ChaosHeavyWeaponsPlant.gib` 18,524,605 bytes, sha256 `3D6318E6...3E6A5A20`. That is the installed
+  `216D6962` plant plus the 2 models, and the 8 USA / GLA plant INI files changed:
+  - each gains the module (18 lines for the Fan Truck, 20 for the SCUD);
+  - the 5 USA files also lose the crane module;
+  - the 3 GLA files also gain the 12 hide lines.
+
+  Every other file is byte-identical (`test_against_the_build_before`), including the China missile and the Fan Truck
+  unit's model, so Cameo Names and Tooltip Marks need no rebuild. (The first build, before the final review's
+  fixes, was 18,538,479 bytes `8C9C8122...1B606BE1`; it was never installed.)
+- **Preview of the built file:** `previews/heavy-weapons-plant-parked-built.png`.
+- **Tests:** `tests/test_hwp_parked.py`.
+
+## Fan Truck boost (2026-12-22)
+
+The user asked "can you boost the power of make enemy unit flying?" about the Fan Truck unit, picked B (3x push) "and
+add more range", then "push range to 300". Design `docs/superpowers/specs/2026-12-22-fan-truck-boost-design.md`, plan
+`docs/superpowers/plans/2026-12-22-fan-truck-boost.md`.
+
+- **How the throw works** (EA source):
+  - The truck's gun (`FanTruckGun`) fires an invisible missile every frame. The missile blows a wind
+    (`FanTruckMissileAmbientDamage`, radius 15) every frame along its path, and the gun's own hit adds one (radius 5).
+  - `Object::attemptDamage` pushes everything a hit reaches, whatever the damage: sideways by ShockWaveAmount
+    (tapered to 33% at the edge) and up by the same amount.
+  - `PhysicsBehavior::applyShock` takes off the target's `ShockResistance` share, then divides by its `Mass`.
+  - Flying aircraft and projectiles are never pushed.
+  - A fall from higher than 40 deals (fall speed - that speed) x Mass damage, steep falls only (`PhysicsUpdate.cpp`).
+- **Changes** (`crazy_mod.boost_fan_truck`, called after `toughen` in `heavy_weapons_plant.crazy_blocks`): 6 lines in
+  `PRIVCrazyTanks.ini`, each old value checked (`CrazyMismatch` otherwise):
+  - `ShockWaveAmount` 10.0 -> 30.0 in both weapons;
+  - `RadiusDamageAffects` ALLIES ENEMIES NEUTRALS -> ENEMIES NEUTRALS in both weapons;
+  - `FanTruckGun` `AttackRange` 140.0 -> 300.0 (the missile's own `AttackRange = 15.0` is unused: FireWeaponUpdate
+    fires it at the missile's own spot, range ignored; left as Crazy wrote it);
+  - `AmericaVehicleFanTruck` `VisionRange` 150 -> 300 (it picks targets it can see; its `ShroudClearingRange` was
+    already 320).
+- **Who flies:**
+  - Kick per hit, against a Humvee today: Humvee (weight 50) 300%, Crusader (100) 150%, Paladin (150) 100%, Overlord
+    (200) 75%.
+  - In Chaos, 156 of 250 infantry types have `ShockResistance = 1.0` (Rangers, Rebels...), so they stay put. Bikes
+    and Exo-Suits fly.
+  - The player's own and allied units no longer fly, even when the truck is aimed at one of them: the gun's hit and
+    the missile's wind are both fired at a position (Weapon.cpp `handleProjectileDetonation` / `forceFireWeapon`), so
+    there is no direct target, which would ignore the list (final review 2026-12-22). Civilian cars still fly.
+  - A thrown unit that lands upside down, past the map edge, on a cliff cell or in water (without a locomotor for it)
+    is destroyed (`PhysicsBehavior::testStunnedUnitForDestruction`), so many thrown vehicles die when they come down.
+    Only one that lands on a building's footprint could be left stranded.
+- **Build:**
+  - `dist\!!ChaosHeavyWeaponsPlant.gib` 18,524,591 bytes, sha256 `28532183...9F65AC92`. That is the `3D6318E6` plant
+    with only `PRIVCrazyTanks.ini` changed, in those 6 lines.
+  - Cameo Names shows the range on the Fan Truck's button, so its 3 looks were rebuilt. Each changed only in that
+    tooltip, `Ground: Range 140` -> `Range 300`:
+    - Modern 74,797,211 bytes `DE9177C7...97CF0D98`;
+    - Classic 74,797,211 bytes `62B58E9C...FB4F7E08`;
+    - Tactical 74,805,999 bytes `927BFD91...FF754860`.
+  - Tooltip Marks and the Tactical tooltip box (`!!!!!!ChaosTipFont.gib`) came out byte-identical to the installed
+    ones.
+- **Tests:** `tests/test_crazy_mod.py` `FanTruckBoostTest`, `tests/test_hwp_every_general.py`
+  `test_fan_truck_boosted`, and the before-build comparisons in `test_hwp_missile.py` / `test_hwp_parked.py`.
+
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
@@ -194,10 +343,13 @@ Defe&nses" / "Chi&nese Structures"):
 | `Data\INI\CommandButton.ini` | Chaos's whole file, byte for byte, then the plants' dozer buttons, the units' build buttons and the 3 copied Crazy buttons at the end |
 | `Data\INI\Object\PRIVHeavyWeaponsPlant.ini` | `PRIV_Tank_ChinaHeavyWeaponsPlant`: Chaos's War Factory block with the name, text, time, requirement, button lists, pictures changed and `MaxSimultaneousOfType = 1` added |
 | `Data\INI\Object\PRIVHeavyWeaponsPlant_<key>.ini` (11) | The other plants, the same way from each general's own War Factory / Arms Dealer (`USA`, `AirF`, `SupW`, `Lazr`, `Armor`, `China`, `Infa`, `Nuke`, `GLA`, `Demo`, `Slth`) |
-| `Data\INI\Object\PRIVCrazyTanks.ini` | Every Crazy Mod block the 17 units need that Chaos lacks (sounds, particles, FX, OCLs, locomotors, weapons, special powers, the units), in load order |
+| `Data\INI\Object\PRIVCrazyTanks.ini` | Every Crazy Mod block the 17 units need that Chaos lacks (sounds, particles, FX, OCLs, locomotors, weapons, special powers, the units), in load order; the Fan Truck's 6 boosted lines (see "Fan Truck boost") |
 | `Data\INI\MappedImages\TextureSize_512\PRIVHeavyWeaponsPlant.ini` | The 3 plant pictures (+ portraits) on our sheets; `PRIVHWP_V4` and the units' pictures (copies of Chaos pictures under our names, or Crazy's) |
 | `Art\Textures\PRIVHWP_Plant.tga`, `PRIVHWP_PlantUSA.tga`, `PRIVHWP_PlantGLA.tga` | The plant picture sheets: 128 x 128, 24-bit TGA, the picture at the top left, black around it; drawn from `tools\pictures\heavy_weapons_plant.png`, `_usa.png`, `_gla.png` |
 | `Art\W3D\`, `Art\Textures\`, `Data\Audio\Sounds\` | Crazy Mod's models, textures, button pictures and sounds the units use (private use) |
+| `Art\W3D\PRIVHWMSL.w3d` | The China plants' roof missile: Chaos's V4 missile renamed, 2.3x, nose-up in the hall roof (see "Missile on the roof") |
+| `Art\W3D\PRIVHWFANT.w3d` | The USA plants' parked Fan Truck: Crazy's model renamed, 1.4x, on the War Factory's crane pad (see "Parked vehicles") |
+| `Art\W3D\PRIVHWSCUD.w3d` | The GLA plants' parked SCUD Launcher: the game's model renamed, under the Arms Dealer's shed (see "Parked vehicles") |
 
 The plant's picture (2026-12-08): the user asked for a new building picture drawn by Codex (its image generation
 tool). Codex drew 3 (a launcher leaving a hangar; a missile on a rail with a gantry crane; a missile nose-up in a
@@ -326,6 +478,39 @@ Tidy dozer menus (2026-12-19; numbered 14-17 on the branch), skirmish, plant add
 | 24 | Hotkeys: as Tao, N on page 1 builds the Nuclear Research Plant and V the plant; as plain China, L on page 1 builds the Listening Post and V the plant | Note what the key picks |
 | 25 | Against a **computer Tao** and a **computer plain China**: they still put up bunkers, gattlings and speaker towers (and plain China a Listening Post) | Note which defense never appears |
 
+Missile on the roof (2026-12-21), skirmish, plant add-on on:
+
+| # | Check | If it fails |
+|---|---|---|
+| 26 | As **Kwai**, build a plant: no missile while it rises; when it is done, a big white missile stands nose-up in the main hall's roof | Game didn't start or the plant is invisible: tell Claude; a missile floating while it builds: tell Claude |
+| 27 | Let it get damaged (smoke, then heavy damage): the missile stays | Note when it goes |
+| 28 | Sell it: the missile goes at once and doesn't come back while the plant sinks | Note if it pops back |
+| 29 | Let it be destroyed: the missile goes at once; no missile over the rubble or at the very end (a 1-2 frame flash of the whole factory at the end is Chaos's own) | Note what is left |
+| 30 | A snow or night map: the missile is there, with a band in your team colour round its lower body at the fins; no pink anywhere | Pink = a missing texture: tell Claude |
+| 31 | As **plain China**, **Infantry** and **Tao**: the same missile; the USA and GLA plants look as before | Note which plant differs |
+| 32 | The missile's shadow: a thin missile shape across the roof and the ground; no black streaks or flicker when you turn the camera | Tell Claude what it looks like (there is no cheap way to switch only the missile's shadow off: that would be a choice) |
+
+Parked vehicles (2026-12-22), skirmish, plant add-on on:
+
+| # | Check | If it fails |
+|---|---|---|
+| 33 | As **plain USA** (or any USA general), build a plant: no truck while it rises; when it is done, a big Fan Truck stands sideways on the crane pad, beside the door, with stripes in your team colour; the War Factory's little yellow crane is gone (on purpose) | Game didn't start or the plant is invisible: tell Claude; a truck floating while it builds: tell Claude |
+| 34 | As **plain GLA**, build a plant: no truck while it goes up; when it is done, a SCUD Launcher stands sideways under the open shed, one missile lying flat on it, its wheels on the shed floor | Three missiles, or a truck sunk in the floor or floating: tell Claude |
+| 35 | Build units from both plants: they leave by the door without driving through the parked truck, and nothing swings out of the Fan Truck while a unit is built | Note which plant |
+| 36 | On the GLA plant, buy **Fortified Structure**: sandbags and barbed wire go up, but no wooden spikes through the SCUD's tail | Note what pokes through the truck |
+| 37 | Sell one plant and let the other be destroyed: the truck goes at once and doesn't come back while it sinks, over the rubble or at the end | Note if it pops back |
+| 38 | Granger (Air Force), Alexander (Super Weapon), Townes (Laser), the Armor general, Juhziz and Kassad: their plants show the same truck; a snow or night map: still there (the SCUD with its headlights on at night: long beams reaching past the back of the plant); no pink anywhere | Pink = a missing texture: tell Claude; beams you don't want: tell Claude |
+| 39 | Kassad (Stealth): if his buildings go stealthy, the SCUD fades with the plant (it is part of the same building) | Note if the truck stays visible alone |
+
+Fan Truck boost (2026-12-22), skirmish as any USA general, plant add-on and a Cameo Names look on:
+
+| # | Check | If it fails |
+|---|---|---|
+| 40 | Build a Fan Truck and aim it at enemy tanks: Humvees and other light vehicles fly high and far, and Crusaders and Paladins lift too (an Overlord less) | Nothing flies, or the game didn't start: tell Claude |
+| 41 | Put your own tanks right next to an enemy it is blowing at: they stay on the ground; even force-firing (Ctrl) at one of your own tanks doesn't throw it | Your units fly: tell Claude |
+| 42 | It opens fire from about twice as far as before (300, an Overlord's gun reaches 175); its build button's tooltip ends "Range 300" | Tooltip says 140 = an old Cameo Names: tell Claude |
+| 43 | Aircraft and most soldiers (Rangers, Rebels) still don't fly; bikes do. A thrown vehicle that lands upside down, on a cliff, in water or past the map edge blows up (the game's own rule) | Note a unit that gets stuck for good (one landing on a building could) |
+
 ## Results
 
 - 2026-12-18 Crazy super tanks built (branch `worktree-crazy-super-tanks`), merged into local main, rebuilt there
@@ -377,6 +562,14 @@ Tidy dozer menus (2026-12-19; numbered 14-17 on the branch), skirmish, plant add
   Generals Vanguard's `V016` both match the build by sha256 (old ones in `dist\backup\2026-12-21-before-cookie-texture\`
   and `...-vanguard-before-cookie-texture\`); Vanguard load check reached the menu in 8 s, no crash report. Check 18
   pending.
+- 2026-12-21 roof missile (branch `hwp-missile`, 9a6d891, after the final review's fixes) INSTALLED on the user's
+  "install bro", from the branch build (not merged yet): plant 18,347,827 bytes `216D6962...2FFC0C0D` into the
+  GenLauncher add-on folder (no admin) and as Generals Vanguard's `V016`; both match the build by sha256 (old
+  `5E77DBE7` ones in `dist\backup\2026-12-21-before-missile\` and `...-vanguard-before-missile\`). Cameo Names and
+  Tooltip Marks unchanged (not reinstalled). Vanguard load check reached the menu in 8 s, no crash report. Suite on the
+  branch: 1668/1669 (only `test_real_layout`). Checks 26-32 pending.
+- 2026-12-21 the user, in game: "the new hwp is working". Check 26 PASSED (missile on the finished plant); 27-32 not
+  reported one by one.
 
 - 2026-12-08: built `dist\!!ChaosHeavyWeaponsPlant.gib` (65,663 bytes, sha256 `EA300818...88C4F7D0`); Dozer.ini differs
   from Chaos v49 in exactly 2 lines, the plant file from WarFactory.ini in 8 changed + 1 added line. Cameo Names
@@ -400,3 +593,17 @@ Tidy dozer menus (2026-12-19; numbered 14-17 on the branch), skirmish, plant add
   ones and GenLauncherCfg.yaml backed up in `dist\backup\2026-12-08-heavy-weapons-plant\`); GenLauncherCfg.yaml got the
   "Chaos Heavy Weapons Plant" entry (a copy of Chaos Cameo Names', off until the user turns it on). Every installed
   file matches its build by sha256. In-game checks 1-8 pending.
+- 2026-12-22 parked vehicles (branch `hwp-missile`, 686299f, after the final review's 3 fixes) INSTALLED on the user's
+  "go install bro", from the branch build (not merged yet): plant 18,524,605 bytes `3D6318E6...3E6A5A20` into the
+  GenLauncher add-on folder (no admin) and as Generals Vanguard's `V016`; both match the build by sha256 (old
+  `216D6962` ones in `dist\backup\2026-12-22-before-parked\` and `...-vanguard-before-parked\`). Cameo Names and
+  Tooltip Marks unchanged (not reinstalled). Vanguard load check reached the menu in 9 s, no crash report. Suite on the
+  branch: 1698 ran, only `test_real_layout` fails (known). Checks 33-39 pending.
+- 2026-12-22 Fan Truck boost (branch `hwp-missile`, 60e1e7f, after the final review: 0 Critical / 0 Important, its
+  wording findings on checks 41 and 43 fixed) INSTALLED on the user's "go install bro", from the branch build (not
+  merged yet): plant 18,524,591 bytes `28532183...9F65AC92` into the GenLauncher add-on folder and as Vanguard's
+  `V016`; Cameo Names Modern `DE9177C7`, Classic `62B58E9C`, Tactical `927BFD91` into their GenLauncher folders, and
+  Tactical as Vanguard's `V017`; every copy matches its build by sha256 (old ones in
+  `dist\backup\2026-12-22-before-fan-boost\` and `...-vanguard-before-fan-boost\`). Tooltip Marks and the Tactical
+  tooltip box are byte-identical, so they were not reinstalled. Vanguard load check reached the menu in 8 s, no crash
+  report. Suite on the branch: 1704 ran, only `test_real_layout` fails (known). Checks 33-43 pending.

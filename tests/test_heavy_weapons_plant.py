@@ -13,6 +13,7 @@ from tools import cameo_names as cn
 from tools import crazy_mod
 from tools import dozer_tidy
 from tools import heavy_weapons_plant as hwp
+from tools import hwp_missile
 
 CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
 ADDONS_DIR = os.path.join(GAME_DIR, "GLM", "Shockwave Chaos Mod", "Addons")
@@ -65,6 +66,11 @@ FACTORY = ("Object Tank_ChinaWarFactory\r\n"
            "  Behavior = CommandSetUpgrade ModuleTag_25\r\n"
            "    CommandSet = Tank_ChinaWarFactoryCommandSetUpgrade\r\n"
            "    TriggeredBy = Upgrade_ChinaMines\r\n"
+           "  End\r\n"
+           "  Draw                = W3DModelDraw ModuleTag_01\r\n"     # the body the roof missile was placed on
+           "    DefaultConditionState\r\n"
+           "      Model           = NBWarFact  \r\n"
+           "    End\r\n"
            "  End\r\n"
            "End\r\n")
 
@@ -123,8 +129,9 @@ class TextChangeTests(unittest.TestCase):
             self.assertIn(line, lines)
         at = lines.index("  BuildTime        = 30.0           ; in seconds")
         self.assertEqual(lines[at + 1], "  MaxSimultaneousOfType = 1")
-        self.assertEqual(len(got.split("\r\n")), len(FACTORY.split("\r\n")) + 1)
-        self.assertTrue(got.endswith("End\r\n"))
+        # + the missile's Draw module before the final End (Kwai's is a China plant, 2026-12-21)
+        self.assertEqual(len(got.split("\r\n")), len(FACTORY.split("\r\n")) + 1 + len(hwp_missile.DRAW_LINES))
+        self.assertTrue(got.endswith(hwp_missile.draw_block("\r\n") + "End\r\n"))
 
     def test_plant_every_command_set_line(self):
         # 2026-12-19 (every general): each CommandSet / CommandSetAlt line goes to its twin, however many there are
@@ -295,7 +302,11 @@ class ChaosPlantTests(unittest.TestCase):
 
     def test_plant_diff(self):
         old = _chaos_text(self.chaos, hwp.WAR_FACTORY_INI).splitlines()
-        new = _text(self.files, hwp.PLANT_INI).splitlines()[1:]          # the comment line aside
+        new = _text(self.files, hwp.PLANT_INI)
+        self.assertEqual(new.count(hwp_missile.MODULE_TAG), 1)            # the missile's Draw: tests/test_hwp_missile
+        for eol in ("\r\n", "\n"):
+            new = new.replace(hwp_missile.draw_block(eol), "")
+        new = new.splitlines()[1:]                                         # the comment line aside
         diff = [d for d in difflib.ndiff(old, new) if d[:1] in "+-"]
         removed = sorted(d[2:].split("=")[-1].split(";")[0].split()[-1] for d in diff if d[0] == "-")
         added = [d[2:] for d in diff if d[0] == "+"]

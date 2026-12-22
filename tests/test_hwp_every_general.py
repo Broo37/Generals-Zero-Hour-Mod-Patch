@@ -11,6 +11,8 @@ from tools import bigfile
 from tools import cameo_names as cn
 from tools import dozer_tidy
 from tools import heavy_weapons_plant as hwp
+from tools import hwp_missile
+from tools import hwp_parked
 
 CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
 
@@ -211,7 +213,11 @@ class EveryPlantTests(unittest.TestCase):
         cut = []
         for p in hwp.PLANTS:
             gla = p.side == "GLA"
-            old = _chaos_text(self.chaos, p.factory_ini).splitlines()
+            old = _chaos_text(self.chaos, p.factory_ini)
+            if p.key in hwp.PARKED_PLANTS:      # the parked vehicle's changes to the factory's Draw modules (the
+                parked = hwp_parked.PARKED[p.side]                  # crane left out, the barricade hidden) are
+                old = hwp_parked.hide_in_body(parked, hwp_parked.drop_draw(parked, old))     # in test_hwp_parked
+            old = old.splitlines()
             # only the Object block: a block after it (Chaos's GLA file ends with ObjectReskin GLAHoleArmsDealer)
             # is left out with the comments and blank lines before it (LoadOrderTests)
             at = next((i for i, line in enumerate(old) for m in [_OBJECT_HEADER.match(line)]
@@ -221,7 +227,14 @@ class EveryPlantTests(unittest.TestCase):
                 old = old[:at]
                 while old and not re.split(r";|//", old[-1])[0].strip():
                     old.pop()
-            new = _text(self.files, hwp.plant_ini(p)).splitlines()
+            new = _text(self.files, hwp.plant_ini(p))
+            # the China plants' missile Draw module is checked in tests/test_hwp_missile (2026-12-21), the USA / GLA
+            # plants' parked vehicle in tests/test_hwp_parked (2026-12-22)
+            for eol in ("\r\n", "\n"):
+                new = new.replace(hwp_missile.draw_block(eol), "")
+                for parked in hwp_parked.PARKED.values():
+                    new = new.replace(hwp_parked.draw_block(parked, eol), "")
+            new = new.splitlines()
             self.assertEqual(new[0], hwp.COMMENT)
             diff = [d for d in difflib.ndiff(old, new[1:]) if d[:1] in "+-"]
             removed = sorted(re.split(r";|//", d[2:])[0].split()[-1] for d in diff if d[0] == "-")
@@ -483,6 +496,18 @@ class CrazyUnitsTests(unittest.TestCase):
         self.assertEqual(sorted(gone), [])
         self.assertIn("art\\textures\\cookie texture.tga", {k.lower() for k in self.files})
 
+    def test_fan_truck_boosted(self):
+        # the user, 2026-12-22: 3x push, range 300, only enemies fly (spec 2026-12-22-fan-truck-boost-design.md)
+        weapons, objects = self.ini["Weapon"], self.ini["Object"]
+        self.assertEqual(cn._first(weapons, "FanTruckGun", "ShockWaveAmount"), "30.0")
+        self.assertEqual(cn._first(weapons, "FanTruckGun", "AttackRange"), "300.0")
+        self.assertEqual(cn._first(weapons, "FanTruckGun", "RadiusDamageAffects").split(), ["ENEMIES", "NEUTRALS"])
+        self.assertEqual(cn._first(weapons, "FanTruckMissileAmbientDamage", "ShockWaveAmount"), "30.0")
+        self.assertEqual(cn._first(weapons, "FanTruckMissileAmbientDamage", "AttackRange"), "15.0")
+        self.assertEqual(cn._first(weapons, "FanTruckMissileAmbientDamage", "RadiusDamageAffects").split(),
+                         ["ENEMIES", "NEUTRALS"])
+        self.assertEqual(cn._first(objects, "AmericaVehicleFanTruck", "VisionRange"), "300")
+
     def test_kwai_tanks(self):
         objects = self.ini["Object"]
         for name in ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling"):
@@ -497,6 +522,8 @@ class CrazyUnitsTests(unittest.TestCase):
             self.skipTest("baseline build not found")
         from tools import crazy_mod
         old = _blocks(bigfile.read_file(BASELINE, crazy_mod.OBJECT_INI).decode("latin-1"))
+        # the baseline is Kwai's plant alone, from before the Fan Truck came (so its boost, 2026-12-22, is not here)
+        self.assertNotIn(("object", crazy_mod.FAN_TRUCK.lower()), old)
         new = _blocks(self.text)
         for key, text in old.items():
             self.assertIn(key, new, key)

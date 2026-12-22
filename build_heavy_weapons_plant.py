@@ -8,13 +8,20 @@ usage: python -I build_heavy_weapons_plant.py [--chaos <Chaos v49 folder>] [--ga
 The add-on carries copies of Chaos's CommandSet.ini (each plant's button on its general's dozer list, Tao's and plain
 China's dozer lists tidied into Kwai's two pages (tools\\dozer_tidy.py), the plants' and units' lists at the end) and
 CommandButton.ini (the plants' and units' buttons at the end), because the game's exe reads only those single files,
-plus one INI file per plant, the pictures' INI, the plant pictures (from tools\\pictures\\) and the Crazy units (one
-Object INI, their models, textures and sounds, read from Crazy Mod's archives: private use). Cameo Names ships its own
-CommandButton.ini, which wins and carries the same buttons; its text lives in Cameo Names' and Tooltip Marks'
+plus one INI file per plant, the pictures' INI, the plant pictures (from tools\\pictures\\), the Crazy units (one
+Object INI, their models, textures and sounds, read from Crazy Mod's archives: private use) and the China plants' roof
+missile (Art\\W3D\\PRIVHWMSL.w3d, a renamed 2.3x copy of the V4's missile standing nose-up in the War Factory's hall
+roof, and its Draw module on those 4 plants: tools\\hwp_missile.py, 2026-12-21) and the USA / GLA plants' parked
+vehicles (Art\\W3D\\PRIVHWFANT.w3d, Crazy's Fan Truck 1.4x on the War Factory's crane pad; Art\\W3D\\PRIVHWSCUD.w3d,
+the SCUD Launcher under the Arms Dealer's shed; and their Draw module: tools\\hwp_parked.py, 2026-12-22). The Fan
+Truck unit pushes 3x harder, reaches and sees 300 and spares the player's own units (crazy_mod.boost_fan_truck,
+2026-12-22). Cameo Names ships its own CommandButton.ini, which wins and carries the same buttons; its text lives in
+Cameo Names' and Tooltip Marks'
 Generals.str: rebuild and reinstall those with it, always together (an older Cameo Names lacks the buttons, and a list
 naming a missing button stops the game). While the plant is on, every button list is frozen at Chaos v49. Chaos's
 archives are only read, never written. Rebuild after a Chaos update; the build stops, writing nothing, when Chaos is
-not as it expects (heavy_weapons_plant.PlantMismatch / dozer_tidy.TidyMismatch / crazy_mod.CrazyMismatch).
+not as it expects (heavy_weapons_plant.PlantMismatch / dozer_tidy.TidyMismatch / crazy_mod.CrazyMismatch /
+hwp_missile.MissileMismatch / hwp_parked.ParkedMismatch).
 """
 import argparse
 import os
@@ -26,6 +33,8 @@ from tools import bigfile  # noqa: E402
 from tools import cameo_names as cn  # noqa: E402
 from tools import crazy_mod  # noqa: E402
 from tools import heavy_weapons_plant as hwp  # noqa: E402
+from tools import hwp_missile  # noqa: E402
+from tools import hwp_parked  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME_DIR = r"C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
@@ -105,7 +114,12 @@ def main():
                **{hwp.TEXTURE_PATHS[n]: f"{who} picture, from tools\\pictures\\{os.path.basename(hwp.PICTURE_SOURCES[n])}"
                   for n, who in (("Plant", "the plant's"), ("PlantUSA", "the USA plants'"),
                                  ("PlantGLA", "the GLA plants'"))},
-               crazy_mod.OBJECT_INI: "Crazy Mod units' blocks, from Crazy Mod"}
+               crazy_mod.OBJECT_INI: "Crazy Mod units' blocks, from Crazy Mod",
+               hwp_missile.MODEL_PATH: f"the China plants' roof missile, from Chaos's {hwp_missile.SOURCE} "
+                                       f"(renamed, {hwp_missile.SCALE}x, nose-up)",
+               **{p.path: f"the {p.side} plants' parked vehicle, from "
+                          f"{'Crazy Mod' if p.from_crazy else 'the game'}'s {p.source} (renamed, {p.scale}x, turned "
+                          f"{p.turn:+.0f})" for p in hwp_parked.PARKED.values()}}
     for path, data in build(args.chaos, args.game, args.out, args.crazy).items():
         source = sources.get(path, "from Crazy Mod" if not path.lower().endswith(".ini") else "new")
         print(f"  {path} ({len(data)} bytes, {source})")

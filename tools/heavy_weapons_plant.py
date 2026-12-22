@@ -24,6 +24,8 @@ from tools import bigfile
 from tools import cameo_names as cn
 from tools import crazy_mod
 from tools import dozer_tidy
+from tools import hwp_missile
+from tools import hwp_parked
 from tools import tooltip_marks
 
 COMMAND_SET_INI = "Data\\INI\\CommandSet.ini"
@@ -213,6 +215,13 @@ PLANTS = (
 )
 # what each side's factory must look like before it is copied (the build stops otherwise): DisplayName, the
 # requirement without the general's prefix, button picture (portrait = + "_L"), BuildCost
+# the plants that show the V4's missile on the roof (2026-12-21, tools/hwp_missile.py): the 4 China ones, which all
+# copy the China War Factory (model NBWarFact) and share the button picture with the missile on it
+MISSILE_PLANTS = ("Tank", "China", "Infa", "Nuke")
+# the plants that show a parked vehicle (2026-12-22, tools/hwp_parked.py): every USA plant (War Factory body
+# ABWarFact, Crazy's Fan Truck on the crane pad) and every GLA plant (Arms Dealer body UBArmDeal, the SCUD Launcher
+# under the shed); hwp_parked.PARKED gives each side's vehicle
+PARKED_PLANTS = ("USA", "AirF", "SupW", "Lazr", "Armor", "GLA", "Demo", "Slth")
 FACTORY_LOOK = {"USA": ("OBJECT:WarFactory", "AmericaSupplyCenter", "SACWeaponsfact", "2000"),
                 "China": ("OBJECT:WarFactory", "ChinaSupplyCenter", "SNWarFact", "2000"),
                 "GLA": ("OBJECT:ArmsDealer", "GLASupplyStash", "SUArmsDealer", "2500")}
@@ -366,8 +375,9 @@ def _portrait(u):
 def crazy_blocks(chaos, crazy):
     """Every Crazy block the units need, ready for the Object file: the closure over the units (and the SpecialPowers
     their copied buttons fire), each unit's requirements swapped to its plants' buildings, the Crawler's Doughball
-    Wheels built in, upgrades Chaos lacks dropped; then Kwai's tanks toughened and unheroed, every unit on our
-    pictures and the limited ones without their limit."""
+    Wheels built in, upgrades Chaos lacks dropped; then Kwai's tanks toughened and unheroed, the Fan Truck boosted
+    (3x push, range and vision 300, only enemies fly: 2026-12-22), every unit on our pictures and the limited ones
+    without their limit."""
     _sets, buttons = crazy_unit_sets(chaos, crazy)
     powers = [v for b in buttons for k, v in _crazy_fields(b) if k.lower() == "specialpower"]
     roots = {u.object.lower(): u for u in CRAZY_UNITS}
@@ -381,7 +391,7 @@ def crazy_blocks(chaos, crazy):
         return crazy_mod.drop_unknown_upgrades(block, known)
 
     blocks = crazy_mod.closure(crazy, chaos, roots=[u.object for u in CRAZY_UNITS], fix=fix, powers=powers)
-    blocks = crazy_mod.toughen(blocks)
+    blocks = crazy_mod.boost_fan_truck(crazy_mod.toughen(blocks))
     by = {b.name.lower(): i for i, b in enumerate(blocks) if b.kind.lower() == "object"}
     for u in CRAZY_UNITS:
         i = by[u.object.lower()]
@@ -529,7 +539,11 @@ def plant_object(text, plant=KWAI):
     or ChildObject) is left out, with the comments and blank lines before it. Chaos's own file still defines it, and
     our copy would load before its source (Data\\INI\\Object's own files load before its subfolders', and
     ThingFactory throws for a reskin of an object not loaded yet: the game would not start; final review 2026-12-19).
-    PlantMismatch when a value is not the side's FACTORY_LOOK, or a field is missing or doubled."""
+    Then one more Draw module: the China plants' roof missile (hwp_missile) or the USA / GLA plants' parked vehicle
+    (hwp_parked.on_plant: on the USA plants without the War Factory's crane, on the GLA plants with Fortified
+    Structure's barricade hidden), each after a check of the factory's body. PlantMismatch when a value is not the
+    side's FACTORY_LOOK, or a field is missing or doubled; MissileMismatch / ParkedMismatch for another body (or no
+    crane / no fortified look where expected)."""
     lines = text.splitlines(keepends=True)
     heads = [i for i, line in enumerate(lines) if _HEADER.match(_code(line))]
     if len(heads) != 1 or _HEADER.match(_code(lines[heads[0]])).group(3) != plant.factory:
@@ -566,7 +580,13 @@ def plant_object(text, plant=KWAI):
     at = next(j for j, line in enumerate(lines) if re.match(r"^\s*BuildTime\s*=", _code(line)))
     eol = lines[at][len(lines[at].rstrip("\r\n")):] or "\r\n"
     lines.insert(at + 1, f"  MaxSimultaneousOfType = {MAX_PLANTS}" + eol)
-    return "".join(lines)
+    text = "".join(lines)
+    if plant.key in MISSILE_PLANTS:
+        hwp_missile.check_body(text)
+        return hwp_missile.add_draw(text)
+    if plant.key in PARKED_PLANTS:
+        return hwp_parked.on_plant(hwp_parked.PARKED[plant.side], text)
+    return text
 
 
 # ---------------------------------------------------------------- the new files, from the installed Chaos
@@ -825,7 +845,10 @@ def build_files(chaos, crazy=None):
     blocks = crazy_blocks(chaos, crazy)
     art = crazy_mod.assets(crazy, blocks, crazy_mod.game_paths(chaos), pictures=_crazy_pictures(chaos, crazy))
     return {**{p: t.encode("latin-1") for p, t in texts.items()}, **{TEXTURE_PATHS[n]: texture(n) for n in TEXTURES},
-            crazy_mod.OBJECT_INI: crazy_mod.object_ini(blocks), **art}
+            crazy_mod.OBJECT_INI: crazy_mod.object_ini(blocks), **art,
+            hwp_missile.MODEL_PATH: hwp_missile.missile_model(hwp_missile.chaos_source(chaos)),
+            **{p.path: hwp_parked.parked_model(p, hwp_parked.source(p, chaos, crazy))
+               for p in hwp_parked.PARKED.values()}}
 
 
 def overlay(chaos, crazy=None):

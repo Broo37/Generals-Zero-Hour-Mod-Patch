@@ -3,7 +3,8 @@ Gattlinglord on Kwai's Heavy Weapons Plant (design: docs/superpowers/specs/2026-
 
 Private use only (Crazy Mod's readme): its archives sit in the git-ignored sources\\crazy-mod folder and nothing read
 from them is ever committed. The reader keeps every top-level INI block as raw text, so copied blocks stay byte-equal
-to Crazy's except for the lines this add-on changes.
+to Crazy's except for the lines this add-on changes. Since 2026-12-19 it serves the units of every general's plant;
+boost_fan_truck (2026-12-22) makes the Fan Truck push 3x harder, reach and see 300 and spare the player's own units.
 """
 import collections
 import os
@@ -499,6 +500,59 @@ def unhero(blocks, objects=ROOTS):
             raise CrazyMismatch(f"{root}: KindOf holds {HERO_TAG} not exactly once: {code.strip()}")
         lines[hits[0]] = re.sub(r"[ \t]+" + HERO_TAG + r"(?=[ \t]|$)", "", code, count=1) + line[len(code):]
         out[i] = out[i]._replace(text="".join(lines))
+    return out
+
+
+# the user, 2026-12-22: "B bro and add more range bro", then "push range to 300 bro": the Fan Truck pushes 3x harder,
+# reaches and sees 300, and its wind skips the player's own units (Object::attemptDamage pushes whatever a radius hit
+# reaches, damage or not; Weapon.cpp skips allies without ALLIES. Both the gun's hit and the missile's wind are fired
+# at a position, so there is no direct target, which would ignore the list: final review 2026-12-22). The missile's
+# own AttackRange (15) is unused (FireWeaponUpdate fires it at the missile's own spot, range ignored) and stays as
+# Crazy wrote it. Spec: docs/superpowers/specs/2026-12-22-fan-truck-boost-design.md
+FAN_TRUCK = "AmericaVehicleFanTruck"
+FAN_WEAPONS = ("FanTruckGun", "FanTruckMissileAmbientDamage")
+FAN_PUSH = ("ShockWaveAmount", "10.0", "30.0")
+FAN_RANGE = ("AttackRange", "140.0", "300.0")                  # FanTruckGun only
+FAN_VISION = ("VisionRange", "150", "300")
+FAN_AFFECTS = ("RadiusDamageAffects", {"ALLIES", "ENEMIES", "NEUTRALS"}, "ENEMIES NEUTRALS")
+
+
+def _set_words(block, field, old_words, new):
+    """The block with its one `field = ...` line holding `new` (prefix spacing, comment, line end kept); CrazyMismatch
+    unless exactly one such line exists and its words, in any order, are old_words."""
+    lines = block.text.splitlines(keepends=True)
+    pat = re.compile(r"^(\s*" + re.escape(field) + r"\s*=\s*)(.*?)\s*$", re.I)
+    hits = [i for i, line in enumerate(lines) if pat.match(_code(line))]
+    if len(hits) != 1:
+        raise CrazyMismatch(f"{block.name}: {field} found {len(hits)} time(s), expected 1")
+    line = lines[hits[0]]
+    m = pat.match(_code(line))
+    words = m.group(2).split()
+    if len(words) != len(old_words) or {w.upper() for w in words} != old_words:
+        raise CrazyMismatch(f"{block.name}: {field} = {m.group(2)}, expected {' '.join(sorted(old_words))}")
+    lines[hits[0]] = m.group(1) + new + line[m.end(2):]
+    return block._replace(text="".join(lines))
+
+
+def boost_fan_truck(blocks):
+    """The Fan Truck's two weapons with ShockWaveAmount 30 and RadiusDamageAffects ENEMIES NEUTRALS, its gun's
+    AttackRange 300 and the truck's VisionRange 300 (old values checked); CrazyMismatch if a block is missing."""
+    by = {(b.kind.lower(), b.name.lower()): i for i, b in enumerate(blocks)}
+    out = list(blocks)
+
+    def at(kind, name):
+        i = by.get((kind, name.lower()))
+        if i is None:
+            raise CrazyMismatch(f"{kind} {name} is not among the copied blocks")
+        return i
+
+    for w in FAN_WEAPONS:
+        i = at("weapon", w)
+        out[i] = _set_words(_set_field(out[i], *FAN_PUSH), *FAN_AFFECTS)
+    i = at("weapon", FAN_WEAPONS[0])
+    out[i] = _set_field(out[i], *FAN_RANGE)
+    i = at("object", FAN_TRUCK)
+    out[i] = _set_field(out[i], *FAN_VISION)
     return out
 
 
