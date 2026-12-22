@@ -850,6 +850,52 @@ def extra_names(paths, loose, fixes):
     return out
 
 
+MOD_LIST = "gxmodlist.txt"  # read by our own Vanguard build's MODS list (GXModList.h): archive | group | name
+MOD_LIST_FIELD_MAX = 96     # the engine cuts a longer field
+
+
+def _mod_list_field(text, what):
+    if not text or len(text) > MOD_LIST_FIELD_MAX or not text.isascii() or not text.isprintable() or "|" in text:
+        raise VanguardMismatch(f"{what}: {text!r} cannot go in {MOD_LIST} (1-{MOD_LIST_FIELD_MAX} plain ASCII "
+                               f"characters, no '|')")
+    return text
+
+
+def mod_list_lines(paths, loose, fixes):
+    """Lines of gxmodlist.txt, one per archive build() writes: '<archive> | <group> | <name>'. Chaos's own archives
+    share one name (the list folds them into one row), an add-on's archives carry its GenLauncher folder name, and
+    an archive from anywhere else its own file name."""
+    mod, addons, other = [], [], []
+    for src, name in sorted(target_names(paths).items(), key=lambda kv: kv[1]):
+        parts = os.path.normpath(src).split(os.sep)
+        if len(parts) >= 3 and parts[-3].lower() == CHAOS.lower() and parts[-2] == CHAOS_VERSION:
+            mod.append((name, "Mod", f"{MOD_NAME} {CHAOS_VERSION}"))
+        elif len(parts) >= 5 and parts[-4].lower() == "addons" and parts[-5].lower() == CHAOS.lower():
+            addons.append((name, "Add-ons", parts[-3]))
+        else:
+            other.append((name, "Other", _stem(src)))
+    extra = extra_names(paths, loose, fixes)
+    last = []
+    if "loose" in extra:
+        last.append((extra["loose"], "Fixes", "Chaos's own movies"))
+    if "fixes" in extra:
+        last.append((extra["fixes"], "Fixes", "Chaos for Vanguard fixes"))
+    return [f"; written by build_vanguard_chaos.py for the MODS list: archive | group | name"] + [
+        " | ".join(_mod_list_field(field, archive) for field in (archive, group, name))
+        for archive, group, name in mod + addons + other + last]
+
+
+def write_mod_list(mod_dir, paths, loose, fixes, log=print):
+    """Write gxmodlist.txt into the mod folder (a .txt, which the launcher accepts there). Touches nothing else."""
+    path = os.path.join(mod_dir, MOD_LIST)
+    data = "\r\n".join(mod_list_lines(paths, loose, fixes)).encode("ascii") + b"\r\n"
+    os.makedirs(mod_dir, exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+    log(f"write  {MOD_LIST}")
+    return path
+
+
 def build(mod_dir, paths, loose, fixes=None, log=print):
     """Write the mod folder: numbered .big copies, then one archive holding `loose` and one holding `fixes` (each
     only if not empty), and a manifest. Only files this builder wrote (V###_*.big and the loose files an older
@@ -903,6 +949,7 @@ def build(mod_dir, paths, loose, fixes=None, log=print):
                 for line in fixes[GAMEDATA_FIX].decode("latin-1").splitlines():
                     if not line.startswith(";"):
                         f.write(f"  {line}\n")
+    write_mod_list(mod_dir, paths, loose, fixes, log)
     return names
 
 

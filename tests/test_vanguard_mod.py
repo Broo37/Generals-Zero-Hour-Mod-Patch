@@ -128,7 +128,8 @@ class BuildTests(unittest.TestCase):
         paths = [self.low, self.high]
         names = self._quiet_build(paths, vm.chaos_loose_files(self.game))
         self.assertEqual(sorted(os.listdir(self.mod)),
-                         sorted([vm.MANIFEST, "V001_!Shw_scripts.big", "V002_!!Tweaks.big", "V003_ChaosLooseFiles.big"]))
+                         sorted([vm.MANIFEST, vm.MOD_LIST, "V001_!Shw_scripts.big", "V002_!!Tweaks.big",
+                                 "V003_ChaosLooseFiles.big"]))
         self.assertEqual(names[self.high], "V002_!!Tweaks.big")
         packed = os.path.join(self.mod, "V003_ChaosLooseFiles.big")
         self.assertEqual(bigfile.read_file(packed, "Data\\Movies\\Intro.bik"), b"movie")
@@ -143,9 +144,9 @@ class BuildTests(unittest.TestCase):
         open(keep, "w").close()
         self._quiet_build([self.low], vm.chaos_loose_files(self.game))
         self.assertEqual(sorted(os.listdir(self.mod)),
-                         sorted([vm.MANIFEST, "mine.txt", "V001_!Shw_scripts.big", "V002_ChaosLooseFiles.big"]))
+                         sorted([vm.MANIFEST, vm.MOD_LIST, "mine.txt", "V001_!Shw_scripts.big", "V002_ChaosLooseFiles.big"]))
         self._quiet_build([self.low], {})
-        self.assertEqual(sorted(os.listdir(self.mod)), sorted([vm.MANIFEST, "mine.txt", "V001_!Shw_scripts.big"]))
+        self.assertEqual(sorted(os.listdir(self.mod)), sorted([vm.MANIFEST, vm.MOD_LIST, "mine.txt", "V001_!Shw_scripts.big"]))
 
     def test_old_loose_layout_is_removed(self):
         # builds before 2026-12-09 wrote loose files, which made the launcher list the mod as "cannot start"
@@ -163,6 +164,91 @@ class BuildTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.mod, "Data", "Scripts", "SkirmishScripts.scb")))
         self.assertTrue(os.path.exists(os.path.join(self.mod, "Data", "Scripts", "mine.scb")))  # never ours
         self.assertEqual(vm.stray_files(self.mod), [os.path.join("Data", "Scripts", "mine.scb")])
+
+
+class ModListTests(unittest.TestCase):
+    """gxmodlist.txt: the names our own Vanguard build shows in its MODS list."""
+    tearDown = BuildTests.tearDown
+    _write = staticmethod(BuildTests._write)
+
+    def setUp(self):
+        BuildTests.setUp(self)
+        base = os.path.join(self.game, "GLM", vm.CHAOS, "Addons")
+        self.zoom = os.path.join(base, "Chaos Zoom Out", "1", "!!ChaosZoomOut.gib")
+        self.cameo_a = os.path.join(base, "Chaos Cameo Names", "1", "!!ChaosCameoNames.gib")
+        self.cameo_b = os.path.join(base, "Chaos Cameo Names", "1", "!!!ChaosCameoNamesMore.gib")
+        for p in (self.zoom, self.cameo_a, self.cameo_b):
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            bigfile.write_big(p, {"x.ini": b"1"})
+        self.paths = [self.low, self.high, self.zoom, self.cameo_a, self.cameo_b]
+        self.loose = {"Data\\Movies\\Intro.bik": os.path.join(self.chaos, "Data", "Movies", "Intro.bik")}
+        self.fixes = {"Data\\INI\\Fix.ini": b"; fix"}
+
+    def _fields(self, lines):
+        return [[f.strip() for f in line.split("|")] for line in lines if not line.startswith(";")]
+
+    def test_every_archive_the_build_writes_has_one_line(self):
+        rows = self._fields(vm.mod_list_lines(self.paths, self.loose, self.fixes))
+        wanted = set(vm.target_names(self.paths).values()) | set(
+            vm.extra_names(self.paths, self.loose, self.fixes).values())
+        self.assertEqual(sorted(r[0] for r in rows), sorted(wanted))
+        self.assertTrue(all(len(r) == 3 for r in rows))
+
+    def test_groups_and_names(self):
+        rows = {r[0]: (r[1], r[2]) for r in self._fields(vm.mod_list_lines(self.paths, self.loose, self.fixes))}
+        names = vm.target_names(self.paths)
+        extra = vm.extra_names(self.paths, self.loose, self.fixes)
+        self.assertEqual(rows[names[self.low]], ("Mod", "Shockwave Chaos " + vm.CHAOS_VERSION))
+        self.assertEqual(rows[names[self.high]], ("Mod", "Shockwave Chaos " + vm.CHAOS_VERSION))
+        self.assertEqual(rows[names[self.zoom]], ("Add-ons", "Chaos Zoom Out"))
+        self.assertEqual(rows[names[self.cameo_a]], ("Add-ons", "Chaos Cameo Names"))
+        self.assertEqual(rows[names[self.cameo_b]], ("Add-ons", "Chaos Cameo Names"))
+        self.assertEqual(rows[extra["loose"]], ("Fixes", "Chaos's own movies"))
+        self.assertEqual(rows[extra["fixes"]], ("Fixes", "Chaos for Vanguard fixes"))
+
+    def test_mod_lines_come_first_then_addons_then_fixes(self):
+        groups = [r[1] for r in self._fields(vm.mod_list_lines(self.paths, self.loose, self.fixes))]
+        self.assertEqual(groups, sorted(groups, key=["Mod", "Add-ons", "Other", "Fixes"].index))
+
+    def test_without_loose_files_or_fixes_those_lines_are_left_out(self):
+        rows = self._fields(vm.mod_list_lines(self.paths, {}, None))
+        self.assertEqual(len(rows), len(self.paths))
+
+    def test_fields_stay_inside_the_engine_caps(self):
+        for line in vm.mod_list_lines(self.paths, self.loose, self.fixes):
+            self.assertTrue(line.isascii())
+        for r in self._fields(vm.mod_list_lines(self.paths, self.loose, self.fixes)):
+            self.assertTrue(all(0 < len(f) <= 96 for f in r))
+        for bad in ("Zoom | Out", "Z" * 97, "Zo\u00f6m"):
+            p = os.path.join(self.game, "GLM", vm.CHAOS, "Addons", bad, "1", "!!Bad.gib")
+            with self.assertRaises(vm.VanguardMismatch):
+                vm.mod_list_lines([self.low, p], {}, None)
+
+    def test_a_path_that_is_neither_chaos_nor_an_addon_is_listed_by_its_file_name(self):
+        other = os.path.join(self.game, "Elsewhere", "!x.gib")
+        rows = self._fields(vm.mod_list_lines([self.low, other], {}, None))
+        self.assertEqual(rows[-1], [vm.target_names([self.low, other])[other], "Other", "!x"])
+
+    def test_build_writes_the_file_and_the_launcher_still_takes_the_folder(self):
+        vm.build(self.mod, self.paths, self.loose, self.fixes, log=lambda *_: None)
+        path = os.path.join(self.mod, vm.MOD_LIST)
+        with open(path, "rb") as f:
+            data = f.read()
+        self.assertTrue(data.startswith(b";"))
+        self.assertIn(b"\r\n", data)
+        self.assertNotIn(b"\r\r", data)
+        self.assertEqual(vm.stray_files(self.mod), [])
+        on_disk = {n for n in os.listdir(self.mod) if n.lower().endswith(".big")}
+        self.assertEqual({r[0] for r in self._fields(data.decode("ascii").splitlines())}, on_disk)
+
+    def test_writing_the_names_alone_touches_no_archive(self):
+        vm.build(self.mod, self.paths, self.loose, self.fixes, log=lambda *_: None)
+        os.remove(os.path.join(self.mod, vm.MOD_LIST))
+        before = {n: os.stat(os.path.join(self.mod, n)).st_mtime_ns for n in os.listdir(self.mod)}
+        path = vm.write_mod_list(self.mod, self.paths, self.loose, self.fixes, log=lambda *_: None)
+        self.assertTrue(os.path.isfile(path))
+        after = {n: os.stat(os.path.join(self.mod, n)).st_mtime_ns for n in os.listdir(self.mod) if n != vm.MOD_LIST}
+        self.assertEqual(after, before)
 
 
 class MapSyncTests(unittest.TestCase):
@@ -393,7 +479,8 @@ class VanguardFixesTests(unittest.TestCase):
         fixes = self._fixes()
         mod = os.path.join(self.tmp.name, "Mods", "Shockwave Chaos")
         vm.build(mod, [self.chaos], {}, fixes, log=lambda *_: None)
-        self.assertEqual(sorted(os.listdir(mod)), sorted([vm.MANIFEST, "V001_!Shw_ini.big", "V002_VanguardFixes.big"]))
+        self.assertEqual(sorted(os.listdir(mod)), sorted([vm.MANIFEST, vm.MOD_LIST, "V001_!Shw_ini.big",
+                                                           "V002_VanguardFixes.big"]))
         self.assertEqual(vm.top_level_only_triggers(vm.mod_archives(mod), self.overlay), [])
         self.assertEqual(vm.top_level_only_triggers([self.chaos], self.overlay),
                          ["Data\\INI\\Object\\CivilianBuilding.ini", "Data\\INI\\Object\\TankGeneral.ini"])

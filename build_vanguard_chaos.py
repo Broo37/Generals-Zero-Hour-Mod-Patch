@@ -1,6 +1,7 @@
 """Copy Shockwave Chaos v49 + the Chaos add-ons switched on in GenLauncher into Generals Vanguard's Mods folder.
 
     python -I build_vanguard_chaos.py            # mirror GenLauncher's add-on switches
+    python -I build_vanguard_chaos.py --names      # only gxmodlist.txt (names for our own build's MODS list)
     python -I build_vanguard_chaos.py --dry-run  # only show what it would do
 
 Needs no admin: it reads the game folder and writes Documents\\GeneralsX\\GeneralsZH\\Mods\\Shockwave Chaos.
@@ -90,6 +91,9 @@ def main(argv):
                         print(f"      {line}")
         maps(dry_run=True)
         return warn(mod_dir, paths, loose, [n for n, v in fixes.items() if not v])
+    if "--names" in argv:  # only the names file of the MODS list; no archive, font or map is touched
+        vm.write_mod_list(mod_dir, paths, loose, fixes)
+        return warn(mod_dir, vm.mod_archives(mod_dir))
     if b"LocalFontFile" in fixes.get(vm.LANGUAGE_INI, b""):
         vm.write_caption_font()      # first: the Language.ini in the fixes archive names this file
     vm.build(mod_dir, paths, loose, fixes)
