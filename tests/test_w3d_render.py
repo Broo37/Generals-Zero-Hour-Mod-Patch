@@ -251,12 +251,14 @@ class RenderTests(unittest.TestCase):
         part.mesh.tex_names, part.mesh.uv = ["t.tga"], np.array([[0, 0], [1, 0], [1, 1], [0, 1]], dtype=np.float64)
         return part, files
 
-    def test_alpha_cut(self):                     # alpha-tested texture: its see-through half shows what is below
-        cut = bytes(wr.ALPHA_TEST) + bytes([1]) + bytes(15 - wr.ALPHA_TEST)
-        top, files = self.textured("A.NET", 5.0, [[[0, 0, 0, 0], [255, 0, 0, 255]]], shader=cut)
-        n = self.counts(wr.render([top, quad("A.GROUND", 0.0, (0, 1, 0))], (200, 200, 200), files))
-        self.assertGreater(n["red"].sum(), 20000)
-        self.assertGreater(n["green"].sum(), 20000)
+    def test_alpha_cut(self):                     # alpha-tested texture: its see-through half shows the ground below;
+        green = {}                                # the same texture without the test covers it (a strip shows anyway)
+        for name, shader in (("cut", bytes(wr.ALPHA_TEST) + bytes([1]) + bytes(15 - wr.ALPHA_TEST)),
+                             ("plain", bytes(16))):
+            top, files = self.textured("A.NET", 5.0, [[[0, 0, 0, 0], [255, 0, 0, 255]]], shader=shader)
+            im = wr.render([top, quad("A.GROUND", 0.0, (0, 1, 0))], (200, 200, 200), files)
+            green[name] = int(self.counts(im)["green"].sum())
+        self.assertGreater(green["cut"], green["plain"] + 20000, green)
 
     def test_texture_v_runs_up(self):             # W3D V = 1 is the texture's top row: here on the +Y side,
         part, files = self.textured("A.SIGN", 0.0, [[[255, 0, 0, 255]], [[0, 0, 255, 255]]])   # the picture's right
