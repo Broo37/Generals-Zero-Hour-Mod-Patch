@@ -91,6 +91,7 @@ class Mesh:
     shader_ids: np.ndarray | None = None                         # per triangle, or one for all
     tex_ids: np.ndarray | None = None                            # per triangle, or one for all (first stage)
     uv: np.ndarray | None = None                                 # (N, 2), first stage
+    vmat_ids: np.ndarray | None = None                           # vertex material per vertex, or one for all
 
 
 Part = collections.namedtuple("Part", "mesh verts")              # verts: (N, 3) in model space
@@ -129,6 +130,8 @@ def _parse_mesh(data, body, size):
             for c2, b2, s2, _ in chunks(data, b, b + s):
                 if c2 == SHADER_IDS:
                     m["shader_ids"] = _ints(data, b2, s2)
+                elif c2 == VERTEX_MATERIAL_IDS:
+                    m["vmat_ids"] = _ints(data, b2, s2)
                 elif c2 == TEXTURE_STAGE and "tex_ids" not in m:   # first stage only
                     m["tex_ids"] = None
                     for c3, b3, s3, _ in chunks(data, b2, b2 + s2):
@@ -155,7 +158,7 @@ def _parse_hierarchy(data, body, size):
     for cid, b, s, _ in chunks(data, body, body + size):
         if cid != PIVOTS:
             continue
-        for i in range(0, s - s % 60, 60):
+        for i in range(0, s - s % 60, 60):              # trailing bytes short of a whole pivot hold no bone: skipped
             _name, parent, tx, ty, tz, _ex, _ey, _ez, qx, qy, qz, qw = struct.unpack_from("<16sI3f3f4f", data, b + i)
             local = np.eye(4)
             local[:3, :3], local[:3, 3] = _quat(qx, qy, qz, qw), (tx, ty, tz)
@@ -359,10 +362,10 @@ def render(parts, team, files, size=(600, 480), ss=3, azimuth=35.0, elevation=45
         q = proj(part.verts)
         sx, sy, z = (q[:, 0] - cx) / span + w / 2, h / 2 - (q[:, 1] - cy) / span, q[:, 2]
         house = "HOUSECOLOR" in m.key
-        base = m.diffuse[0] if m.diffuse else UNTEXTURED
+        palette = m.diffuse or [UNTEXTURED]
         for ti, (i0, i1, i2) in enumerate(m.tris):
             sid = _pick(m.shader_ids, ti)
-            shader = m.shaders[sid] if sid < len(m.shaders) else bytes(16)
+            shader = m.shaders[sid] if sid < len(m.shaders) else bytes(16)   # no such shader: a plain opaque one
             dest, src = shader[DEST_BLEND], shader[SRC_BLEND]
             if dest in (1, 2, 3):                            # additive / multiply: glows, flashes, shadows
                 continue
@@ -394,8 +397,11 @@ def render(parts, team, files, size=(600, 480), ss=3, azimuth=35.0, elevation=45
                 rgb = col[..., :3]
                 if cut:
                     ok &= col[..., 3] >= 0.5
-            else:
-                rgb = np.broadcast_to(base, zz.shape + (3,))
+            else:     # no texture: W3D's "none" id 0xFFFFFFFF (2 triangles of the Laser Uplink's ABSDILINK), no UVs, or an
+                # id past the list. Flat colour of the triangle's vertex material (its 3 vertices share one; the first
+                # vertex's is used), the first material when that id is past the list.
+                k = _pick(m.vmat_ids, i0)
+                rgb = np.broadcast_to(palette[k] if k < len(palette) else palette[0], zz.shape + (3,))
             if house:
                 rgb = np.clip(rgb.mean(-1, keepdims=True) * teamc * HOUSE_GAIN, 0, 1)
             n = np.cross(part.verts[i1] - part.verts[i0], part.verts[i2] - part.verts[i0])
@@ -486,7 +492,8 @@ def object_draws(chaos, obj):
         if pick and pick[1].lower() != "none":
             draws.append((pick[1], hide_show_entries(pick[0]["lines"])))
     if not draws:
-        raise W3DMismatch(f"Object {obj} has no Draw model")
+        copy = f" of its own (a copy of {block['parent']}; copies are not followed)" if block.get("parent") else ""
+        raise W3DMismatch(f"Object {obj} has no Draw model{copy}")
     return draws
 
 
@@ -495,14 +502,16 @@ def object_models(chaos, obj):
     return [model for model, _hs in object_draws(chaos, obj)]
 
 
-def object_parts(chaos, obj, files):
-    """The parts the game draws of Object `obj` by default: each Draw module's model after its hide / show lines."""
-    return [p for model, hide_show in object_draws(chaos, obj) for p in load_model(files, model, hide_show)]
+def object_parts(chaos, obj, files, draws=None):
+    """The parts the game draws of Object `obj` by default: each Draw module's model after its hide / show lines.
+    `draws`: object_draws(chaos, obj) when the caller has it already."""
+    draws = object_draws(chaos, obj) if draws is None else draws
+    return [p for model, hide_show in draws for p in load_model(files, model, hide_show)]
 
 
 def spawn_templates(chaos, obj):
     """Objects that Object `obj` spawns (SpawnBehavior SpawnTemplateName): part of its look in game (the SCUD
-    Position's launcher truck) but not drawn by render_object."""
+    Position's launcher truck) but not drawn by object_parts."""
     block = chaos.ini["Object"].get(obj.lower()) or {"lines": []}
     return [s.split("=", 1)[1].split()[0] for s in (ln.strip() for ln in block["lines"])
             if re.match(r"(?i)SpawnTemplateName\s*=", s) and s.split("=", 1)[1].split()]
@@ -515,9 +524,3 @@ def team_colour(chaos, obj):
         if word.lower() in side.lower():
             return TEAM_COLOURS[team]
     return OTHER_COLOUR
-
-
-def render_object(chaos, obj, files=None):
-    """Object `obj` drawn as the game shows it by default (object_parts, render), in its side's colour."""
-    files = files or ArtFiles.for_chaos(chaos)
-    return render(object_parts(chaos, obj, files), team_colour(chaos, obj), files)

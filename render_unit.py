@@ -48,9 +48,10 @@ def main(argv=None):
     os.makedirs(args.out, exist_ok=True)
     for name, obj in jobs:
         path = os.path.join(args.out, name + ".png")
-        parts, team = wr.object_parts(chaos, obj, files), wr.team_colour(chaos, obj)
+        draws = wr.object_draws(chaos, obj)
+        parts, team = wr.object_parts(chaos, obj, files, draws), wr.team_colour(chaos, obj)
         wr.render(parts, team, files).save(path)
-        print(f"{name:24} {obj:40} {' + '.join(wr.object_models(chaos, obj))} -> {path}")
+        print(f"{name:24} {obj:40} {' + '.join(model for model, _hs in draws)} -> {path}")
         if args.views:
             views = os.path.join(args.out, name + "_views.png")
             wr.views_sheet(parts, team, files).save(views)
