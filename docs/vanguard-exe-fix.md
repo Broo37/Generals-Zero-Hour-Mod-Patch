@@ -76,6 +76,9 @@ build and stage again, until Vanguard ships them; then delete the shortcut and `
 
 ## In-game checks
 
+Load check passed 2026-12-22 (no window): main menu in 8 s, save `00000034` in 11 s, no crash. The checks below need
+the user's eyes.
+
 1. USA07 save `00000034`: the Executioner on the side bar shows the same clock as on the Command Truck, and fires when
    it is ready.
 2. China02 as Tao: no dead Communications Download or Battleship Bombardment button.
