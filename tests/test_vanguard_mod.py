@@ -312,6 +312,38 @@ class VanguardFixesTests(unittest.TestCase):
         self.assertNotIn("MapName", text)
         self.assertTrue(text.rstrip().endswith("End"))
 
+    def test_income_per_minute_allowed_for_the_player(self):
+        # "$ 15000 +1200/min" on the old bar's money box (InGameUI.cpp, TheSuperHackers) needs Options.ini
+        # ShowMoneyPerMinute = yes AND GameData AllowMoneyPerMinuteForPlayer; Vanguard reads GameData.ini before the
+        # mod, so the line goes in Data\INI\Weather, which loads after it (like GAMEDATA_FIX)
+        fixes = self._fixes()
+        self.assertTrue(vm.INCOME_FIX.lower().startswith("data\\ini\\weather\\"))
+        self.assertNotEqual(vm.INCOME_FIX.lower(), vm.GAMEDATA_FIX.lower())
+        text = fixes[vm.INCOME_FIX].decode("latin-1")
+        code = [line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith(";")]
+        self.assertEqual(code, ["GameData", "AllowMoneyPerMinuteForPlayer = Yes", "End"])
+        self.assertIn("\r\n", text)
+        self.assertEqual(vm.describe_fixes(fixes, [self.chaos])["gamedata"], sorted([vm.GAMEDATA_FIX, vm.INCOME_FIX], key=str.lower))
+        self.assertNotIn("AllowMoneyPerMinuteForPlayer", fixes[vm.GAMEDATA_FIX].decode("latin-1"))
+
+    def test_income_file_name_already_taken_is_refused(self):
+        bigfile.write_big(self.chaos, {vm.INCOME_FIX: b"Weather\r\nEnd\r\n"})
+        with self.assertRaises(vm.VanguardMismatch):
+            self._fixes()
+
+    def test_mod_that_sets_income_itself_is_refused(self):
+        bigfile.write_big(self.chaos, {"Data\\INI\\GameData.ini":
+                                       b"GameData\r\n  AllowMoneyPerMinuteForPlayer = No\r\nEnd\r\n"})
+        with self.assertRaises(vm.VanguardMismatch):  # whose value wins? decide before overriding the mod
+            self._fixes()
+
+    def test_manifest_names_the_income_file(self):
+        mod = os.path.join(self.tmp.name, "Mods", "Shockwave Chaos")
+        vm.build(mod, [self.chaos], {}, self._fixes(), log=lambda *_: None)
+        with open(os.path.join(mod, vm.MANIFEST), encoding="utf-8") as f:
+            self.assertIn(f"income per minute {vm.INCOME_FIX}: AllowMoneyPerMinuteForPlayer = Yes "
+                          "(shows with Options.ini ShowMoneyPerMinute = yes)\n", f.read())
+
     def test_number_vanguard_cannot_read_gets_retails_value(self):
         # Vanguard reads whole numbers as 64-bit (std::from_chars) and throws on more; retail's sscanf wrapped mod 2^32
         bigfile.write_big(self.chaos, {"Data\\INI\\Object\\China\\HellStorm.ini":
@@ -523,6 +555,7 @@ class RealChaosTests(unittest.TestCase):
         self.assertEqual(fixes["Data\\INI\\Object\\TankGeneral.ini"], b"")
         self.assertIn("Data\\INI\\Object\\WeaponObjects_ChaosForVanguard.ini", fixes)
         self.assertIn(b"SellPercentage", fixes[vm.GAMEDATA_FIX])
+        self.assertIn(b"\r\n  AllowMoneyPerMinuteForPlayer = Yes\r\n", fixes[vm.INCOME_FIX])
         hellstorm = fixes["Data\\INI\\Object\\China\\SpecialWeapons\\Defences\\HellStorm.ini"]  # crashed Vanguard
         self.assertIn(b"RecenterTime          = 4294967295", hellstorm)
         self.assertRegex(fixes["Data\\INI\\Video.ini"], rb"Video EALogoMovie\s+Filename\s*=\s*Shw_Intro\b")

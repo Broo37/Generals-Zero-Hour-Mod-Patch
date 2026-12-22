@@ -88,6 +88,9 @@ def main(argv):
                 for line in fixes[vm.GAMEDATA_FIX].decode("latin-1").splitlines():
                     if not line.startswith(";"):
                         print(f"      {line}")
+            if vm.INCOME_FIX in fixes:
+                print(f"  {extra['fixes']}  <- {vm.INCOME_FIX}: AllowMoneyPerMinuteForPlayer = Yes "
+                      "(shows with Options.ini ShowMoneyPerMinute = yes)")
         maps(dry_run=True)
         return warn(mod_dir, paths, loose, [n for n, v in fixes.items() if not v])
     if b"LocalFontFile" in fixes.get(vm.LANGUAGE_INI, b""):

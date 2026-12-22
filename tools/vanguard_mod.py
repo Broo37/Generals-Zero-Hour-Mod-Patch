@@ -46,6 +46,11 @@ FIXES_ARCHIVE = "VanguardFixes"  # numbered after every other archive, so it win
 OBJECT_DIR = "data\\ini\\object\\"
 MOVED_SUFFIX = "_ChaosForVanguard"
 GAMEDATA_FIX = "Data\\INI\\Weather\\ChaosGameData.ini"  # GameEngine::init loads Data\\INI\\Weather after the mod
+# Your own income on the old bar's money box, "$ 15000 +1200/min" (InGameUI.cpp, TheSuperHackers' money per minute):
+# shown when GameData AllowMoneyPerMinuteForPlayer AND Options.ini ShowMoneyPerMinute = yes. Vanguard's own player
+# HUD (income panel) never shows in mission maps: one start spot makes the Skirmish menu start them as campaign games.
+INCOME_FIX = "Data\\INI\\Weather\\ChaosIncomePerMinute.ini"
+INCOME_KEY = "allowmoneyperminuteforplayer"
 # GameData fields Vanguard's launcher sets per device in SagePatch.ini (GlobalData s_SagePatchFieldParseTable)
 SAGEPATCH_FIELDS = {"maxcameraheight", "mincameraheight", "enforcemaxcameraheight", "keyboardscrollspeedfactor",
                     "terraindrawdistancescale", "shellmapsoundvolumescale"}
@@ -309,6 +314,17 @@ def _gamedata_fix(before, chaos):
              "GameData"]
     lines += [f"  {raw}" for key, raw in chaos if key in keys]
     lines.append("End")
+    return ("\r\n".join(lines) + "\r\n").encode("latin-1")
+
+
+def _income_fix():
+    """INCOME_FIX's GameData block: the player may see their own income per minute."""
+    lines = ["; Chaos for Vanguard (build_vanguard_chaos.py): your own income per minute on the old bar's money box,",
+             "; \"$ 15000 +1200/min\". It shows only when Vanguard's Options.ini also says ShowMoneyPerMinute = yes.",
+             "; Meant for mission maps, where Vanguard's own player HUD (with its income panel) never shows.",
+             "GameData",
+             "  AllowMoneyPerMinuteForPlayer = Yes",
+             "End"]
     return ("\r\n".join(lines) + "\r\n").encode("latin-1")
 
 
@@ -676,7 +692,7 @@ def describe_fixes(fixes, paths):
     chaos = _winners(paths)
     out = {k: [] for k in ("emptied", "moved", "edited", "restored", "gamedata")}
     for n in sorted(fixes, key=str.lower):
-        if n == GAMEDATA_FIX:
+        if n in (GAMEDATA_FIX, INCOME_FIX):
             kind = "gamedata"
         elif not fixes[n]:
             kind = "emptied"
@@ -697,6 +713,7 @@ def vanguard_fixes(game_dir, overlay_dir, paths):
     - every file of the community patch archive that Chaos does not have becomes the base game's copy, or empty
       when the base game has none (the patch's split objects would define Chaos's objects a second time);
     - GameData lines Chaos sets differently from what Vanguard read before the mod (GAMEDATA_FIX);
+    - your own income per minute allowed on the money box (INCOME_FIX);
     - Chaos's intro moved to the movie slot Vanguard plays at start (_intro_fix);
     - the tooltip font an add-on's tooltip box names, as UnicodeFontName (_tooltip_font_fix), and with the Tactical look's
       font the same letters for "Building: 65%" (_caption_font_fix);
@@ -748,6 +765,12 @@ def vanguard_fixes(game_dir, overlay_dir, paths):
         if GAMEDATA_FIX.lower() in chaos or GAMEDATA_FIX.lower() in base or GAMEDATA_FIX.lower() in early:
             raise VanguardMismatch(f"{GAMEDATA_FIX} is already taken")
         fixes[GAMEDATA_FIX] = block
+    if any(key == INCOME_KEY for key, _raw in _gamedata(mine)):
+        raise VanguardMismatch("the mod's GameData sets AllowMoneyPerMinuteForPlayer itself: decide which value wins")
+    low = INCOME_FIX.lower()
+    if low in chaos or low in base or low in early or low in {k.lower() for k in fixes}:
+        raise VanguardMismatch(f"{INCOME_FIX} is already taken")
+    fixes[INCOME_FIX] = _income_fix()
     hit = chaos.get(VIDEO_INI.lower())
     if hit:
         video = _intro_fix(bigfile.read_file(hit[0], hit[1]))
@@ -903,6 +926,9 @@ def build(mod_dir, paths, loose, fixes=None, log=print):
                 for line in fixes[GAMEDATA_FIX].decode("latin-1").splitlines():
                     if not line.startswith(";"):
                         f.write(f"  {line}\n")
+            if INCOME_FIX in fixes:
+                f.write(f"income per minute {INCOME_FIX}: AllowMoneyPerMinuteForPlayer = Yes "
+                        "(shows with Options.ini ShowMoneyPerMinute = yes)\n")
     return names
 
 
