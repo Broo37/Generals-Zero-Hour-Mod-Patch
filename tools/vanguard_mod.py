@@ -838,9 +838,51 @@ def _remove_old_loose(mod_dir, log):
             os.rmdir(root)
 
 
-def extra_names(paths, loose, fixes):
-    """{"loose": name, "fixes": name} of the archives after the copies: loose files, then the Vanguard fixes last."""
+EMOJI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pictures", "emoji")  # Noto Emoji, LICENSE.txt
+EMOJI_NAMES = ("Cost", "Strong", "Weak", "HP", "Speed", "Build", "Range", "Dmg", "Power", "Cooldown", "Research",
+               "Seats", "Garrison", "Max", "Affects", "Requires")   # mapped as CCNEmoji_<Name> (GXTooltipParts.h)
+EMOJI_ARCHIVE = "TooltipEmoji"
+EMOJI_NOTE = "Colour pictures for the tooltips (our own Vanguard build only)"
+EMOJI_TEXTURE = "Art\\Textures\\CCNEmoji.tga"
+EMOJI_INI = "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmoji.ini"
+EMOJI_PNG = 72      # the size Noto Emoji ships its pictures in
+EMOJI_CELL = 64     # one picture's cell on the sheet, four to a row
+EMOJI_SHEET = 256
+
+
+def emoji_files(folder=EMOJI_DIR):
+    """{archive name: bytes} of the tooltip pictures: one 256x256 sheet with see-through (32-bit TGA, bottom row
+    first) and its mapped-image names. Our own Vanguard build draws them where the Tactical look has an icon letter;
+    every other exe never asks for them."""
+    from PIL import Image
+    sheet = Image.new("RGBA", (EMOJI_SHEET, EMOJI_SHEET), (0, 0, 0, 0))
+    ini = []
+    for i, name in enumerate(EMOJI_NAMES):
+        path = os.path.join(folder, name + ".png")
+        if not os.path.isfile(path):
+            raise VanguardMismatch(f"{path}: tooltip picture missing")
+        with Image.open(path) as png:
+            if png.size != (EMOJI_PNG, EMOJI_PNG):
+                raise VanguardMismatch(f"{path}: {png.size[0]}x{png.size[1]}, expected {EMOJI_PNG}x{EMOJI_PNG}")
+            small = png.convert("RGBA").resize((EMOJI_CELL - 4, EMOJI_CELL - 4), Image.LANCZOS)
+        x, y = (i % 4) * EMOJI_CELL, (i // 4) * EMOJI_CELL
+        sheet.paste(small, (x + 2, y + 2))      # a see-through edge, so a neighbour never bleeds in when scaled
+        ini += [f"MappedImage CCNEmoji_{name}", f"  Texture = {os.path.basename(EMOJI_TEXTURE)}",
+                f"  TextureWidth = {EMOJI_SHEET}", f"  TextureHeight = {EMOJI_SHEET}",
+                f"  Coords = Left:{x} Top:{y} Right:{x + EMOJI_CELL} Bottom:{y + EMOJI_CELL}", "  Status = NONE", "End", ""]
+    header = (bytes([0, 0, 2]) + bytes(9) + EMOJI_SHEET.to_bytes(2, "little") + EMOJI_SHEET.to_bytes(2, "little")
+              + bytes([32, 8]))
+    rows = [sheet.crop((0, y, EMOJI_SHEET, y + 1)).tobytes("raw", "BGRA") for y in range(EMOJI_SHEET - 1, -1, -1)]
+    return {EMOJI_TEXTURE: header + b"".join(rows), EMOJI_INI: "\r\n".join(ini).encode("ascii")}
+
+
+def extra_names(paths, loose, fixes, emoji=None):
+    """{"emoji": name, "loose": name, "fixes": name} of the archives after the copies: the tooltip pictures, the loose
+    files, then the Vanguard fixes last."""
     out, n = {}, len(paths)
+    if emoji:
+        n += 1
+        out["emoji"] = f"V{n:03d}_{EMOJI_ARCHIVE}.big"
     if loose:
         n += 1
         out["loose"] = f"V{n:03d}_{LOOSE_ARCHIVE}.big"
@@ -877,7 +919,7 @@ def _mod_list_field(text, what):
     return text
 
 
-def mod_list_lines(paths, loose, fixes):
+def mod_list_lines(paths, loose, fixes, emoji=None):
     """Lines of gxmodlist.txt, one per archive build() writes: '<archive> | <group> | <name>', and where one is known
     share one name (the list folds them into one row), an add-on's archives carry its GenLauncher folder name, and
     an archive from anywhere else its own file name."""
@@ -890,7 +932,9 @@ def mod_list_lines(paths, loose, fixes):
             addons.append((name, "Add-ons", parts[-3], ADDON_NOTES.get(parts[-3].lower(), "")))
         else:
             other.append((name, "Other", _stem(src), ""))
-    extra = extra_names(paths, loose, fixes)
+    extra = extra_names(paths, loose, fixes, emoji)
+    if "emoji" in extra:
+        addons.append((extra["emoji"], "Add-ons", "Tooltip pictures", EMOJI_NOTE))
     last = []
     if "loose" in extra:
         last.append((extra["loose"], "Fixes", "Chaos's intro and videos", LOOSE_NOTE))
@@ -926,11 +970,11 @@ def _lines_for_folder(mod_dir, lines):
     return out
 
 
-def write_mod_list(mod_dir, paths, loose, fixes, log=print):
+def write_mod_list(mod_dir, paths, loose, fixes, log=print, emoji=None):
     """Write gxmodlist.txt into the mod folder (a .txt, which the launcher accepts there), naming the archives that
     are in it now. Touches nothing else."""
     path = os.path.join(mod_dir, MOD_LIST)
-    data = "\r\n".join(_lines_for_folder(mod_dir, mod_list_lines(paths, loose, fixes))).encode("ascii") + b"\r\n"
+    data = "\r\n".join(_lines_for_folder(mod_dir, mod_list_lines(paths, loose, fixes, emoji))).encode("ascii") + b"\r\n"
     os.makedirs(mod_dir, exist_ok=True)
     with open(path, "wb") as f:
         f.write(data)
@@ -938,13 +982,13 @@ def write_mod_list(mod_dir, paths, loose, fixes, log=print):
     return path
 
 
-def build(mod_dir, paths, loose, fixes=None, log=print):
+def build(mod_dir, paths, loose, fixes=None, log=print, emoji=None):
     """Write the mod folder: numbered .big copies, then one archive holding `loose` and one holding `fixes` (each
     only if not empty), and a manifest. Only files this builder wrote (V###_*.big and the loose files an older
     build listed) are ever removed."""
     os.makedirs(mod_dir, exist_ok=True)
     names = target_names(paths)
-    extra = extra_names(paths, loose, fixes)
+    extra = extra_names(paths, loose, fixes, emoji)
     wanted = {n.lower() for n in names.values()} | {n.lower() for n in extra.values()}
     for n in os.listdir(mod_dir):
         full = os.path.join(mod_dir, n)
@@ -961,6 +1005,8 @@ def build(mod_dir, paths, loose, fixes=None, log=print):
         shutil.copyfile(src, dst)
         if not _same(src, dst):
             raise VanguardMismatch(f"{dst}: copy does not match {src}")
+    if emoji:
+        _write_archive(os.path.join(mod_dir, extra["emoji"]), emoji, log, f"{len(EMOJI_NAMES)} tooltip pictures")
     if loose:
         _write_archive(os.path.join(mod_dir, extra["loose"]), _loose_bytes(loose), log, f"{len(loose)} loose files")
     if fixes:
@@ -974,6 +1020,8 @@ def build(mod_dir, paths, loose, fixes=None, log=print):
         f.write("Rebuild after a Chaos update or after switching add-ons in GenLauncher. Delete this folder to remove it.\n\n")
         for src, name in sorted(names.items(), key=lambda kv: kv[1]):
             f.write(f"archive {name} <- {src}\n")
+        if emoji:
+            f.write(f"emoji {extra['emoji']}: {len(EMOJI_NAMES)} pictures for our own Vanguard build's tooltips\n")
         for rel, src in sorted(loose.items()):
             f.write(f"packed {rel} -> {extra['loose']} <- {src}\n")
         if fixes:
@@ -991,7 +1039,7 @@ def build(mod_dir, paths, loose, fixes=None, log=print):
                 for line in fixes[GAMEDATA_FIX].decode("latin-1").splitlines():
                     if not line.startswith(";"):
                         f.write(f"  {line}\n")
-    write_mod_list(mod_dir, paths, loose, fixes, log)
+    write_mod_list(mod_dir, paths, loose, fixes, log, emoji)
     return names
 
 

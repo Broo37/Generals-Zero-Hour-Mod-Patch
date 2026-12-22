@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -708,6 +709,97 @@ class CaptionFontTests(unittest.TestCase):
         with self.assertRaises(vm.VanguardMismatch):
             vm._caption_font_fix(b"; nothing\r\n", "C:\\f.otf")
 
+
+class TooltipEmojiTests(unittest.TestCase):
+    """The colour pictures our own Vanguard build draws in tooltips (GXTooltipParts.h names them CCNEmoji_<Name>)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.mod = os.path.join(self.tmp.name, "mod")
+        self.src = os.path.join(self.tmp.name, "!Shw_ini.big")
+        bigfile.write_big(self.src, {"a.txt": b"x"})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_emoji_files_16_names_in_order(self):
+        self.assertEqual(vm.EMOJI_NAMES, ("Cost", "Strong", "Weak", "HP", "Speed", "Build", "Range", "Dmg", "Power",
+                                          "Cooldown", "Research", "Seats", "Garrison", "Max", "Affects", "Requires"))
+        files = vm.emoji_files()
+        self.assertEqual(sorted(files), ["Art\\Textures\\CCNEmoji.tga",
+                                         "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmoji.ini"])
+        ini = files["Data\\INI\\MappedImages\\TextureSize_512\\CCNEmoji.ini"].decode("ascii")
+        blocks = ini.split("MappedImage ")[1:]
+        self.assertEqual([b.split()[0] for b in blocks], ["CCNEmoji_" + n for n in vm.EMOJI_NAMES])
+        for block in blocks:
+            self.assertIn("  Texture = CCNEmoji.tga\r\n  TextureWidth = 256\r\n  TextureHeight = 256\r\n", block)
+            self.assertIn("  Status = NONE\r\nEnd", block)
+        self.assertIn("Coords = Left:0 Top:0 Right:64 Bottom:64", blocks[0])
+        self.assertIn("Coords = Left:192 Top:192 Right:256 Bottom:256", blocks[15])
+        self.assertIn("Coords = Left:0 Top:64 Right:64 Bottom:128", blocks[4])   # row by row, four to a row
+
+    def test_emoji_texture_is_256_tga(self):
+        tga = vm.emoji_files()["Art\\Textures\\CCNEmoji.tga"]
+        self.assertEqual(tga[:3], bytes([0, 0, 2]))                       # no id, no palette, plain true colour
+        self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little")), (256, 256))
+        self.assertEqual(tga[16], 32)                                     # with see-through
+        self.assertEqual(len(tga), 18 + 256 * 256 * 4)
+        # rows are stored bottom first: the picture's top-left corner is see-through, a cell's middle is not
+        def pixel(x, y):
+            at = 18 + ((255 - y) * 256 + x) * 4
+            return tga[at:at + 4]
+        self.assertEqual(pixel(0, 0)[3], 0)
+        for i in range(16):
+            x0, y0 = (i % 4) * 64, (i // 4) * 64
+            solid = sum(pixel(x0 + x, y0 + y)[3] == 255 for x in range(64) for y in range(64))
+            self.assertGreater(solid, 200, vm.EMOJI_NAMES[i])       # a picture, not an empty cell
+            edge = [pixel(x0 + x, y0 + y)[3] for x in range(64) for y in (0, 1, 62, 63)]
+            self.assertEqual(set(edge), {0}, vm.EMOJI_NAMES[i])     # with a see-through edge
+
+    def test_emoji_missing_png_stops(self):
+        folder = os.path.join(self.tmp.name, "emoji")
+        shutil.copytree(vm.EMOJI_DIR, folder)
+        os.remove(os.path.join(folder, "Requires.png"))
+        with self.assertRaises(vm.VanguardMismatch):
+            vm.emoji_files(folder)
+
+    def test_emoji_wrong_size_png_stops(self):
+        from PIL import Image
+        folder = os.path.join(self.tmp.name, "emoji")
+        shutil.copytree(vm.EMOJI_DIR, folder)
+        Image.new("RGBA", (72, 60)).save(os.path.join(folder, "HP.png"))
+        with self.assertRaises(vm.VanguardMismatch):
+            vm.emoji_files(folder)
+
+    def test_licence_file_present(self):
+        with open(os.path.join(vm.EMOJI_DIR, "LICENSE.txt"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("Google", text)
+        self.assertIn("SIL Open Font License", text)
+
+    def test_build_writes_emoji_archive_and_lists_it(self):
+        loose = {os.path.join("Data", "Movies", "Intro.bik"): self.src}
+        fixes = {"Data\\INI\\x.ini": b"; fix\r\n"}
+        emoji = vm.emoji_files()
+        vm.build(self.mod, [self.src], loose, fixes, log=lambda *_: None, emoji=emoji)
+        self.assertEqual(sorted(os.listdir(self.mod)),
+                         sorted([vm.MANIFEST, vm.MOD_LIST, "V001_!Shw_ini.big", "V002_TooltipEmoji.big",
+                                 "V003_ChaosLooseFiles.big", "V004_VanguardFixes.big"]))
+        packed = os.path.join(self.mod, "V002_TooltipEmoji.big")
+        self.assertEqual(sorted(e[0] for e in bigfile.read_entries(packed)), sorted(emoji))
+        with open(os.path.join(self.mod, vm.MOD_LIST), encoding="ascii") as f:
+            rows = [[x.strip() for x in line.split("|")] for line in f if not line.startswith(";")]
+        self.assertIn(["V002_TooltipEmoji.big", "Add-ons", "Tooltip pictures", vm.EMOJI_NOTE], rows)
+        with open(os.path.join(self.mod, vm.MANIFEST), encoding="utf-8") as f:
+            self.assertIn("emoji V002_TooltipEmoji.big: 16 pictures", f.read())
+        # without the pictures the archive goes away again and the others move up
+        vm.build(self.mod, [self.src], loose, fixes, log=lambda *_: None)
+        self.assertEqual(sorted(os.listdir(self.mod)),
+                         sorted([vm.MANIFEST, vm.MOD_LIST, "V001_!Shw_ini.big", "V002_ChaosLooseFiles.big",
+                                 "V003_VanguardFixes.big"]))
+
+    def test_note_fits_the_engine(self):
+        self.assertEqual(vm._mod_list_field(vm.EMOJI_NOTE, "x"), vm.EMOJI_NOTE)
 
 if __name__ == "__main__":
     unittest.main()
