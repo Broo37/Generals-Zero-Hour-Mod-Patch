@@ -35,7 +35,19 @@ buildings. Besides USA07:
   which the helper also blocks, so their Command Trucks have to die too. China07 asks for that by name. All the trucks
   start inside the map there, so nothing was changed.
 
-## In-game checks
+## Checked in the game engine (2026-12-22)
 
-1. Load the USA07 Laser save `00000034`: the win should start about 5 seconds after the game runs.
-2. A fresh USA07 game: the mission does not end while a real GLA building still stands.
+Run without a window on copies of the user's saves, in a separate data folder (`GX_USERDATA_DIR`), saving again at a
+chosen moment (`GX_TEST_SAVE_AT_FRAME`) and reading that save:
+
+| Save | map.ini | Result |
+|---|---|---|
+| `00000034` (GLA wiped out, 3 trucks left) | old | 10 s after loading: no win |
+| `00000034` | fixed | 10 s: ending started; 31 s: victory message up (installed Vanguard and our own build) |
+| `00000033` (GLA buildings still stand) | fixed | 10 s: no win, as it should be |
+
+Installed in both Maps folders (Vanguard and GenLauncher) on 2026-12-22, `map.ini` SHA-256 `AF9E9A047BC3...`.
+
+## In-game check
+
+1. The user loads `00000034` and sees the ending and the victory screen. Pending. GenLauncher's game was not run.
