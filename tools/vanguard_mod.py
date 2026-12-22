@@ -852,6 +852,22 @@ def extra_names(paths, loose, fixes):
 
 MOD_LIST = "gxmodlist.txt"  # read by our own Vanguard build's MODS list (GXModList.h): archive | group | name
 MOD_LIST_FIELD_MAX = 96     # the engine cuts a longer field
+# the optional fourth field: what the archive changes, shown under its row
+MOD_NOTE = "The mod itself: generals, units, maps, sounds and menus"
+LOOSE_NOTE = "Chaos's intro video and its generals' videos"
+FIXES_NOTE = "Lets Vanguard load Chaos's units and rules; straight bullets; fonts"
+ADDON_NOTES = {  # by GenLauncher add-on folder name, lower case
+    "chaos avenger reach": "Avengers shoot down missiles out to 180 instead of 100",
+    "chaos cameo names": "Names and icons on the buttons, unit numbers in tooltips",
+    "chaos cameo names classic": "Names and icons on the buttons, unit numbers in tooltips (Classic look)",
+    "chaos cameo names tactical": "Names and icons on the buttons, unit numbers in tooltips (Tactical look)",
+    "chaos heavy weapons plant": "New building with Crazy Mod tanks and V4 Launchers; tidy China dozer menus",
+    "chaos private tweaks": "Generals Challenge only: money, a truce, strike warnings, a defense checklist",
+    "chaos range rings test": "Test: range rings around defenses",
+    "chaos tooltip marks": "Tooltips: the + STRONG vs. and - WEAK vs. lines stand out",
+    "chaos zoom out": "Camera rises to 450 (on Vanguard, Options.ini sets this instead)",
+    "ctrl bar pro": "The look of the bottom control bar",
+}
 
 
 def _mod_list_field(text, what):
@@ -862,27 +878,32 @@ def _mod_list_field(text, what):
 
 
 def mod_list_lines(paths, loose, fixes):
-    """Lines of gxmodlist.txt, one per archive build() writes: '<archive> | <group> | <name>'. Chaos's own archives
+    """Lines of gxmodlist.txt, one per archive build() writes: '<archive> | <group> | <name>', and where one is known
     share one name (the list folds them into one row), an add-on's archives carry its GenLauncher folder name, and
     an archive from anywhere else its own file name."""
     mod, addons, other = [], [], []
     for src, name in sorted(target_names(paths).items(), key=lambda kv: kv[1]):
         parts = os.path.normpath(src).split(os.sep)
         if len(parts) >= 3 and parts[-3].lower() == CHAOS.lower() and parts[-2] == CHAOS_VERSION:
-            mod.append((name, "Mod", f"{MOD_NAME} {CHAOS_VERSION}"))
+            mod.append((name, "Mod", f"{MOD_NAME} {CHAOS_VERSION}", MOD_NOTE))
         elif len(parts) >= 5 and parts[-4].lower() == "addons" and parts[-5].lower() == CHAOS.lower():
-            addons.append((name, "Add-ons", parts[-3]))
+            addons.append((name, "Add-ons", parts[-3], ADDON_NOTES.get(parts[-3].lower(), "")))
         else:
-            other.append((name, "Other", _stem(src)))
+            other.append((name, "Other", _stem(src), ""))
     extra = extra_names(paths, loose, fixes)
     last = []
     if "loose" in extra:
-        last.append((extra["loose"], "Fixes", "Chaos's own movies"))
+        last.append((extra["loose"], "Fixes", "Chaos's intro and videos", LOOSE_NOTE))
     if "fixes" in extra:
-        last.append((extra["fixes"], "Fixes", "Chaos for Vanguard fixes"))
-    return [f"; written by build_vanguard_chaos.py for the MODS list: archive | group | name"] + [
-        " | ".join(_mod_list_field(field, archive) for field in (archive, group, name))
-        for archive, group, name in mod + addons + other + last]
+        last.append((extra["fixes"], "Fixes", "Chaos for Vanguard fixes", FIXES_NOTE))
+    return ["; written by build_vanguard_chaos.py for the MODS list: archive | group | name | what it changes"] + [
+        _mod_list_line(*row) for row in mod + addons + other + last]
+
+
+def _mod_list_line(archive, group, name, note):
+    """One line of gxmodlist.txt; the note (what the archive changes) is left out when there is none."""
+    fields = (archive, group, name) + ((note,) if note else ())
+    return " | ".join(_mod_list_field(field, archive) for field in fields)
 
 
 def _lines_for_folder(mod_dir, lines):
@@ -892,16 +913,16 @@ def _lines_for_folder(mod_dir, lines):
     is left out."""
     known = {}
     for line in lines[1:]:
-        archive, group, name = (f.strip() for f in line.split("|"))
-        known.setdefault(PREFIX.sub("", archive).lower(), (group, name))
+        archive, group, name, note = ([f.strip() for f in line.split("|")] + [""])[:4]
+        known.setdefault(PREFIX.sub("", archive).lower(), (group, name, note))
     if not os.path.isdir(mod_dir):
         return lines
     out = [lines[0]]
-    order = {group: i for i, group in enumerate(dict.fromkeys(g for g, _n in known.values()))}
+    order = {group: i for i, group in enumerate(dict.fromkeys(row[0] for row in known.values()))}
     found = [(n, known[PREFIX.sub("", n).lower()]) for n in sorted(os.listdir(mod_dir), key=str.lower)
              if n.lower().endswith(".big") and PREFIX.sub("", n).lower() in known]
-    for archive, (group, name) in sorted(found, key=lambda item: order[item[1][0]]):
-        out.append(" | ".join(_mod_list_field(field, archive) for field in (archive, group, name)))
+    for archive, (group, name, note) in sorted(found, key=lambda item: order[item[1][0]]):
+        out.append(_mod_list_line(archive, group, name, note))
     return out
 
 

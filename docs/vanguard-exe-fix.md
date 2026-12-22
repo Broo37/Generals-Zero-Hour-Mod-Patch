@@ -48,7 +48,7 @@ Nothing in the game said which mod, add-ons and fixes it really loaded (2026-12-
 patch/add-on has been applied ingame", "list only for now"). Design and plan:
 `docs/superpowers/specs/2026-12-22-vanguard-mods-list-design.md`, `docs/superpowers/plans/2026-12-22-vanguard-mods-list.md`.
 
-`tools/vanguard_exe/mods-list.patch` (three commits, `git am`; squash them for a PR) adds a small **MODS** button at the bottom left of the main
+`tools/vanguard_exe/mods-list.patch` (four commits, `git am`; squash them for a PR) adds a small **MODS** button at the bottom left of the main
 menu. It opens a list of what this start loaded, in groups:
 
 - **Mod**: the mod picked in the launcher. Chaos's own 13 archives are one row, "Shockwave Chaos 49 (13 archives)".
@@ -57,11 +57,14 @@ menu. It opens a list of what this start loaded, in groups:
 - **Vanguard**: Vanguard's own patch archives (community patch, HD art, Control Bar Pro).
 - **Game**: one row with the count of Zero Hour's own archives.
 
+Under a row, a grey line says what it changes (asked 2026-12-22: "add description, mod in the list is affecting
+what"): our add-ons' notes are in `ADDON_NOTES` in `tools/vanguard_mod.py`, Vanguard's own patches' in `GXModList.h`.
+
 Close it with the X or Esc. It is a list only: nothing is switched there, and a change still needs
 `build_vanguard_chaos.py` and a restart.
 
 - The rows come from the archives the game mounted. The names come from `gxmodlist.txt` in the mod folder
-  (`<archive file> | <group> | <name>` per line), which `build_vanguard_chaos.py` writes on every build;
+  (`<archive file> | <group> | <name>` per line, and a fourth field with a note on what the archive changes), which `build_vanguard_chaos.py` writes on every build;
   `python -I build_vanguard_chaos.py --names` writes only that file, for the archives that are in the folder now.
   A line for an archive that is not loaded is ignored, so the list never shows something that is not there.
 - Any other mod, with no names file, shows its folder name and its archives' file names.
@@ -117,7 +120,8 @@ build and stage again, until Vanguard ships them; then delete the shortcut and `
 - Load check with no window, 2026-12-22 16:57: main menu after 8 s, no crash report (the menu's set-up, which makes the
   button, ran). In game the same day (the user, with a screenshot of the menu):
   the MODS button shows at the bottom left of Chaos's menu and covers nothing (check 7 passed), and "i see the list"
-  (check 8, the rows not compared one by one). Checks 9 and 10 are not reported yet.
+  (check 8, the rows not compared one by one). The X and Esc close it (check 9 passed). Check 10 (after a skirmish) waits:
+  no match at the office.
 
 ## In-game checks
 

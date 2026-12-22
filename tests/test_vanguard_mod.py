@@ -192,7 +192,7 @@ class ModListTests(unittest.TestCase):
         wanted = set(vm.target_names(self.paths).values()) | set(
             vm.extra_names(self.paths, self.loose, self.fixes).values())
         self.assertEqual(sorted(r[0] for r in rows), sorted(wanted))
-        self.assertTrue(all(len(r) == 3 for r in rows))
+        self.assertTrue(all(len(r) in (3, 4) for r in rows))
 
     def test_groups_and_names(self):
         rows = {r[0]: (r[1], r[2]) for r in self._fields(vm.mod_list_lines(self.paths, self.loose, self.fixes))}
@@ -203,8 +203,25 @@ class ModListTests(unittest.TestCase):
         self.assertEqual(rows[names[self.zoom]], ("Add-ons", "Chaos Zoom Out"))
         self.assertEqual(rows[names[self.cameo_a]], ("Add-ons", "Chaos Cameo Names"))
         self.assertEqual(rows[names[self.cameo_b]], ("Add-ons", "Chaos Cameo Names"))
-        self.assertEqual(rows[extra["loose"]], ("Fixes", "Chaos's own movies"))
+        self.assertEqual(rows[extra["loose"]], ("Fixes", "Chaos's intro and videos"))
         self.assertEqual(rows[extra["fixes"]], ("Fixes", "Chaos for Vanguard fixes"))
+
+    def test_a_known_archive_carries_a_note_on_what_it_changes(self):
+        other = os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Somebody's Add-on", "1", "!!Theirs.gib")
+        paths = self.paths + [other]
+        rows = {r[0]: r for r in self._fields(vm.mod_list_lines(paths, self.loose, self.fixes))}
+        names = vm.target_names(paths)
+        extra = vm.extra_names(paths, self.loose, self.fixes)
+        self.assertEqual(rows[names[self.zoom]][3], vm.ADDON_NOTES["chaos zoom out"])
+        self.assertEqual(rows[names[self.low]][3], vm.MOD_NOTE)
+        self.assertEqual(rows[extra["loose"]][3], vm.LOOSE_NOTE)
+        self.assertEqual(rows[extra["fixes"]][3], vm.FIXES_NOTE)
+        self.assertEqual(rows[names[other]], [names[other], "Add-ons", "Somebody's Add-on"])  # no note known: 3 fields
+
+    def test_every_note_fits_the_engine(self):
+        for note in list(vm.ADDON_NOTES.values()) + [vm.MOD_NOTE, vm.LOOSE_NOTE, vm.FIXES_NOTE]:
+            self.assertEqual(vm._mod_list_field(note, "note"), note)
+        self.assertEqual(sorted(vm.ADDON_NOTES), sorted(k.lower() for k in vm.ADDON_NOTES))
 
     def test_mod_lines_come_first_then_addons_then_fixes(self):
         groups = [r[1] for r in self._fields(vm.mod_list_lines(self.paths, self.loose, self.fixes))]
@@ -254,6 +271,8 @@ class ModListTests(unittest.TestCase):
         self.assertEqual(sorted(rows), [n for n in on_disk if n != "V009_SomebodyElses.big"])
         zoom = [n for n in on_disk if n.endswith("_!!ChaosZoomOut.big")][0]
         self.assertEqual(rows[zoom], ("Add-ons", "Chaos Zoom Out"))
+        with open(os.path.join(self.mod, vm.MOD_LIST), encoding="ascii") as f:
+            self.assertIn(zoom + " | Add-ons | Chaos Zoom Out | " + vm.ADDON_NOTES["chaos zoom out"], f.read())
         self.assertEqual(rows[[n for n in on_disk if n.endswith("_VanguardFixes.big")][0]],
                          ("Fixes", "Chaos for Vanguard fixes"))
     def test_writing_the_names_alone_touches_no_archive(self):
