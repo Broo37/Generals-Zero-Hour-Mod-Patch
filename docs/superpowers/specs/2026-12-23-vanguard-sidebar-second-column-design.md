@@ -62,3 +62,16 @@ in a new `.wnd` file: that works for every general and every mod, and the mod sh
 - Source id unchanged in the build log.
 - In game: a match with more powers than the first column holds shows the second column; each button fires its
   power, counts down, and shows its tooltip; a general with few powers looks as before.
+
+## As built (2026-12-23)
+
+- Fork branch `sidebar-col2` (off `my-build`), commit `d45c3b5`; files `ControlBar.h`, `ControlBar.cpp` only.
+- The second column is a **second instance of the side's own layout** (`winCreateLayout` on the same `.wnd`), not
+  hand-made windows: its buttons, frames and tray are the mod's own. Its buttons take the array slots right after
+  the first column's.
+- It fills in the layout's own direction (Chaos's three layouts stack from the bottom up, 11 buttons each), so the
+  design's "from the top" is wrong for Chaos.
+- `gxSyncShortcutColumn2` runs every frame and after each fill: the second column sits one bar width toward the
+  middle of the screen from wherever the first is (so it slides with it), hidden when the first is hidden or
+  still has room.
+- Test build branch `try-all` = `sidebar-col2` + the throwaway tooltip test. Not checked in game yet.
