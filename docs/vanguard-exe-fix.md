@@ -123,6 +123,10 @@ build and stage again, until Vanguard ships them; then delete the shortcut and `
   (check 8, the rows not compared one by one). The X and Esc close it (check 9 passed). Check 10 (after a skirmish) waits:
   no match at the office.
 
+- Notes build, same day: run `51032075370`, fork commit `727254f`, exe `0A541BB9...1E74`, source id `0x6F0DE24F`, staged.
+  Not started yet (no load check); the build before it (`22FB83F5`) is in `C:\dev\gx-artifacts\51025092451`. To see in
+  game: a grey line under each row.
+
 ## In-game checks
 
 Load check passed 2026-12-22 (no window): main menu in 8 s, save `00000034` in 11 s, no crash. The checks below need
