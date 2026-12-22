@@ -885,10 +885,31 @@ def mod_list_lines(paths, loose, fixes):
         for archive, group, name in mod + addons + other + last]
 
 
+def _lines_for_folder(mod_dir, lines):
+    """`lines` for the archives that really are in `mod_dir`. A folder built before an add-on was switched carries other
+    numbers than a fresh build would give, so each archive is matched by its name after the V### number; an archive
+    this builder has no name for gets no line (the list then shows its file name), and a line without its archive
+    is left out."""
+    known = {}
+    for line in lines[1:]:
+        archive, group, name = (f.strip() for f in line.split("|"))
+        known.setdefault(PREFIX.sub("", archive).lower(), (group, name))
+    if not os.path.isdir(mod_dir):
+        return lines
+    out = [lines[0]]
+    order = {group: i for i, group in enumerate(dict.fromkeys(g for g, _n in known.values()))}
+    found = [(n, known[PREFIX.sub("", n).lower()]) for n in sorted(os.listdir(mod_dir), key=str.lower)
+             if n.lower().endswith(".big") and PREFIX.sub("", n).lower() in known]
+    for archive, (group, name) in sorted(found, key=lambda item: order[item[1][0]]):
+        out.append(" | ".join(_mod_list_field(field, archive) for field in (archive, group, name)))
+    return out
+
+
 def write_mod_list(mod_dir, paths, loose, fixes, log=print):
-    """Write gxmodlist.txt into the mod folder (a .txt, which the launcher accepts there). Touches nothing else."""
+    """Write gxmodlist.txt into the mod folder (a .txt, which the launcher accepts there), naming the archives that
+    are in it now. Touches nothing else."""
     path = os.path.join(mod_dir, MOD_LIST)
-    data = "\r\n".join(mod_list_lines(paths, loose, fixes)).encode("ascii") + b"\r\n"
+    data = "\r\n".join(_lines_for_folder(mod_dir, mod_list_lines(paths, loose, fixes))).encode("ascii") + b"\r\n"
     os.makedirs(mod_dir, exist_ok=True)
     with open(path, "wb") as f:
         f.write(data)

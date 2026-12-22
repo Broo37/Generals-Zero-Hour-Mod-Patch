@@ -241,6 +241,21 @@ class ModListTests(unittest.TestCase):
         on_disk = {n for n in os.listdir(self.mod) if n.lower().endswith(".big")}
         self.assertEqual({r[0] for r in self._fields(data.decode("ascii").splitlines())}, on_disk)
 
+    def test_names_follow_the_archives_on_disk_not_their_numbers(self):
+        # the folder was built before an add-on was added: the numbers on disk differ from a fresh build's
+        vm.build(self.mod, [self.low, self.high, self.zoom], self.loose, self.fixes, log=lambda *_: None)
+        stray = os.path.join(self.mod, "V009_SomebodyElses.big")
+        bigfile.write_big(stray, {"x.ini": b"1"})
+        on_disk = sorted(n for n in os.listdir(self.mod) if n.lower().endswith(".big"))
+        vm.write_mod_list(self.mod, self.paths, self.loose, self.fixes, log=lambda *_: None)
+        with open(os.path.join(self.mod, vm.MOD_LIST), encoding="ascii") as f:
+            rows = {r[0]: (r[1], r[2]) for r in self._fields(f.read().splitlines())}
+        # every line names an archive that is there; the cameo add-on (not built) and the stranger have none
+        self.assertEqual(sorted(rows), [n for n in on_disk if n != "V009_SomebodyElses.big"])
+        zoom = [n for n in on_disk if n.endswith("_!!ChaosZoomOut.big")][0]
+        self.assertEqual(rows[zoom], ("Add-ons", "Chaos Zoom Out"))
+        self.assertEqual(rows[[n for n in on_disk if n.endswith("_VanguardFixes.big")][0]],
+                         ("Fixes", "Chaos for Vanguard fixes"))
     def test_writing_the_names_alone_touches_no_archive(self):
         vm.build(self.mod, self.paths, self.loose, self.fixes, log=lambda *_: None)
         os.remove(os.path.join(self.mod, vm.MOD_LIST))

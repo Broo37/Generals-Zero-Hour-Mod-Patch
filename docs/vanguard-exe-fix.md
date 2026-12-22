@@ -42,6 +42,34 @@ scripts hide parts of the bar. Reported as Vanguard issue #8.
 - No PLAYERS tab and no Tab board there: nobody else to list, and Tab and the Communicator button keep the briefing.
 - Display code only; the simulation id is still `0x6F0DE24F`.
 
+## The Mods list on the main menu
+
+Nothing in the game said which mod, add-ons and fixes it really loaded (2026-12-22, the user: "mods manager that
+patch/add-on has been applied ingame", "list only for now"). Design and plan:
+`docs/superpowers/specs/2026-12-22-vanguard-mods-list-design.md`, `docs/superpowers/plans/2026-12-22-vanguard-mods-list.md`.
+
+`tools/vanguard_exe/mods-list.patch` (two commits, `git am`) adds a small **MODS** button at the bottom left of the main
+menu. It opens a list of what this start loaded, in groups:
+
+- **Mod**: the mod picked in the launcher. Chaos's own 13 archives are one row, "Shockwave Chaos 49 (13 archives)".
+- **Add-ons** and **Fixes**: our add-on archives by their GenLauncher names, Chaos's movies and the Chaos for Vanguard fixes.
+- **Other**: an archive in the mod folder that has no name (shown by its file name).
+- **Vanguard**: Vanguard's own patch archives (community patch, HD art, Control Bar Pro).
+- **Game**: one row with the count of Zero Hour's own archives.
+
+Close it with the X or Esc. It is a list only: nothing is switched there, and a change still needs
+`build_vanguard_chaos.py` and a restart.
+
+- The rows come from the archives the game mounted. The names come from `gxmodlist.txt` in the mod folder
+  (`<archive file> | <group> | <name>` per line), which `build_vanguard_chaos.py` writes on every build;
+  `python -I build_vanguard_chaos.py --names` writes only that file, for the archives that are in the folder now.
+  A line for an archive that is not loaded is ignored, so the list never shows something that is not there.
+- Any other mod, with no names file, shows its folder name and its archives' file names.
+- The file is read with limits (64 KB, 256 lines, 96 characters a field, other bytes as `?`).
+- Screen code only; the simulation id is still `0x6F0DE24F`.
+- The rules (`GXModList.h`) have their own test: `tools/vanguard_exe/gxmodlist_test.cpp`, run on GitHub with
+  `gh workflow run test-modlist.yml -R Broo37/GeneralsVanguard -f ref=mods-list` (both files live on the fork's `main`).
+- Fork branch `mods-list` = Vanguard's source plus this change only; `my-build` now holds all three changes.
 ## Finding the hiccup when a unit enters a bunker or a Humvee
 
 Not found yet. In the source, the step that puts a unit inside does only small things (hide it, drop it from its group
@@ -71,7 +99,7 @@ GitHub compiles it, in the fork `Broo37/GeneralsVanguard` (public):
 Both games share the same maps, saves, options and mods (`Documents\GeneralsX\GeneralsZH`). A save made by the other one
 asks "made by a different build, load it anyway?" first: Yes.
 
-**After a Vanguard update:** the launcher updates only the installed game. Apply both patches to the new release's source,
+**After a Vanguard update:** the launcher updates only the installed game. Apply the three patches to the new release's source,
 build and stage again, until Vanguard ships them; then delete the shortcut and `C:\dev\GeneralsX-run`.
 
 ## In-game checks
@@ -87,3 +115,8 @@ the user's eyes.
    and the Communicator button still open the briefing; a scripted cutscene still hides the bar.
 5. A skirmish game: the HUD looks the same as in the installed Vanguard.
 6. Hiccup: play **Vanguard (record hiccup)**, send single soldiers into a bunker and a Humvee, then read the log.
+7. Main menu: a small **MODS** button at the bottom left, covering nothing of Chaos's menu.
+8. Click it: the list shows Shockwave Chaos 49 (13 archives), the add-ons that are on, the two Fixes rows, Vanguard's
+   patches and the Game row. An archive without a name shows under Other by its file name.
+9. The X and Esc close it. While it is open, the menu behind it does not react.
+10. The other menu buttons still work; start a skirmish, come back to the menu, open the list again.
