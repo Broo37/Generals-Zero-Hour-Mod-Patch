@@ -114,7 +114,8 @@ build and stage again, until Vanguard ships them; then delete the shortcut and `
   `V024_StartingBaseTest.big` (a test archive from 2026-12-17), will show under Other.
 - `tests/test_vanguard_mod.py` `test_real_layout` fails, and did before this work: the Chaos Private Tweaks add-on folder
   also holds `!!!!StartingBaseTest.gib`, which that test does not expect.
-- Not done yet: the no-window load check of this exe and in-game checks 7 to 10 (nothing has started the game).
+- Load check with no window, 2026-12-22 16:57: main menu after 8 s, no crash report (the menu's set-up, which makes the
+  button, ran). In-game checks 7 to 10 are not played yet.
 
 ## In-game checks
 
