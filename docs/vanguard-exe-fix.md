@@ -57,8 +57,11 @@ hiccup this time):
 - The slow ones are game logic, not drawing (drawing stayed under 13 ms in those seconds). They come exactly 40 ticks
   (0.67 s) apart: twice at 236 s, twice at 311 s, twice at 491 s, and for 18 s in a row from 363 s to 381 s.
 - So going inside is not slow by itself: ten entries would give ten slow spots, and before 363 s there are two.
-- Suspected, not proven: one unit asking for a route again and again that the search cannot finish. The log does not
-  name units. `GX_PATHTRACE=time` adds the route-search time of every tick and would settle it.
+- **It is not the player's soldiers.** The same save run for the same 8 minutes with no orders at all (no window, a copy,
+  sound off) has the same slow ticks at the same frames (219122 and 219162), and its own long run at 417-428 s: 28
+  ticks over 33 ms, the worst 53 ms, again 40 ticks apart. So it comes from the computer players or the map.
+- Which unit, and whether it is a route search, is not known. `GX_PATHTRACE` would show the searches, but a normal
+  build drops it (`GXEnvAllowList.h`); it needs a build with `GX_TEST_INSTRUMENTS`, or one that prints the slow object.
 
 ## Build and set up
 
@@ -92,8 +95,8 @@ the user's eyes.
 1. USA07 save `00000034`: the Executioner on the side bar shows the same clock as on the Command Truck, and fires when
    it is ready. **The clock passed 2026-12-22** (the user, on the build of fork commit `51c2407`, whose side-bar files
    are the same as on `sidebar-power-fix`). **It fired the same day** in `00000033`: ready 479 s after loading,
-   the log has the target click at 484 s and 11 new objects right after it. The user still has to say that the click
-   was on the side bar, not on the truck.
+   the log has the target click at 484 s and 11 new objects right after it. The user clicked it on the side bar
+   ("sidebar bro"). **Check 1 passed.**
 2. China02 as Tao: no dead Communications Download or Battleship Bombardment button.
 3. Any general: normal side-bar powers still show, count down and fire.
 4. Any mission map from the Skirmish menu: the economy row with income per minute, power and rank shows on the bar; Tab
