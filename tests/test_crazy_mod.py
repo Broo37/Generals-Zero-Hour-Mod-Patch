@@ -231,6 +231,69 @@ class UnheroTest(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_CRAZY, NEED)
+class FanTruckBoostTest(unittest.TestCase):
+    """The user, 2026-12-22: "B bro and add more range bro", then "push range to 300 bro": the Fan Truck's push 3x
+    (ShockWaveAmount 10 -> 30), range and vision 300, and its wind no longer throws the player's own units
+    (docs/superpowers/specs/2026-12-22-fan-truck-boost-design.md)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.old = cm.closure(cm.Crazy(CRAZY_DIR), chaos(), roots=(cm.FAN_TRUCK,))
+        cls.new = cm.boost_fan_truck(cls.old)
+        cls.by = {(b.kind.lower(), b.name.lower()): b for b in cls.new}
+
+    def values(self, kind, name, field):
+        text = self.by[(kind, name.lower())].text
+        return [cm._code(l).split("=", 1)[1].split() for l in text.splitlines()
+                if re.match(r"^\s*" + field + r"\s*=", cm._code(l), re.I)]
+
+    def test_push_30(self):
+        for w in cm.FAN_WEAPONS:
+            self.assertEqual(self.values("weapon", w, "ShockWaveAmount"), [["30.0"]], w)
+
+    def test_range_and_vision_300(self):
+        self.assertEqual(self.values("weapon", "FanTruckGun", "AttackRange"), [["300.0"]])
+        self.assertEqual(self.values("weapon", "FanTruckMissileAmbientDamage", "AttackRange"), [["15.0"]])
+        self.assertEqual(self.values("object", cm.FAN_TRUCK, "VisionRange"), [["300"]])
+
+    def test_only_enemies_and_neutrals(self):
+        for w in cm.FAN_WEAPONS:
+            self.assertEqual(self.values("weapon", w, "RadiusDamageAffects"), [["ENEMIES", "NEUTRALS"]], w)
+
+    def test_nothing_else_changes(self):
+        self.assertEqual([b.name for b in self.old], [b.name for b in self.new])
+        changed = []
+        for a, b in zip(self.old, self.new):
+            self.assertEqual(len(a.text.splitlines()), len(b.text.splitlines()), a.name)
+            changed += [(x, y) for x, y in zip(a.text.splitlines(), b.text.splitlines()) if x != y]
+        self.assertEqual(len(changed), 6)
+        for x, _y in changed:
+            self.assertRegex(x, r"^\s*(ShockWaveAmount|AttackRange|VisionRange|RadiusDamageAffects)\s*=")
+        pushes = [y for _x, y in changed if "ShockWaveAmount" in y]
+        self.assertEqual(len(pushes), 2)
+        for y in pushes:
+            self.assertIn("; represents the shockwave amount", y)
+
+    def test_wrong_old_value_stops(self):
+        def swap(kind, name, old, new):
+            out = [b._replace(text=b.text.replace(old, new, 1))
+                   if (b.kind.lower(), b.name.lower()) == (kind, name.lower()) else b for b in self.old]
+            self.assertNotEqual(out, self.old, (name, old))
+            return out
+        cases = {
+            "push": swap("weapon", "FanTruckGun", "ShockWaveAmount = 10.0", "ShockWaveAmount = 12.0"),
+            "vision": swap("object", cm.FAN_TRUCK, "VisionRange          = 150", "VisionRange          = 160"),
+            "affects": swap("weapon", "FanTruckMissileAmbientDamage", "ENEMIES NEUTRALS ALLIES", "ENEMIES NEUTRALS"),
+            "second push": swap("weapon", "FanTruckGun", "ShockWaveAmount = 10.0",
+                                "ShockWaveAmount = 10.0\r\n  ShockWaveAmount = 10.0"),
+            "truck left out": [b for b in self.old if b.name.lower() != cm.FAN_TRUCK.lower()],
+        }
+        for label, blocks in cases.items():
+            with self.assertRaises(cm.CrazyMismatch, msg=label):
+                cm.boost_fan_truck(blocks)
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
 class AssetsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

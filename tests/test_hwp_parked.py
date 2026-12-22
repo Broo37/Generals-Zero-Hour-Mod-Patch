@@ -10,9 +10,10 @@ import unittest
 import numpy as np
 
 from tests.paths import HAVE_CHAOS_INI, HAVE_CRAZY
-from tests.test_hwp_missile import (CONSTRUCTION, _best, _chaos, _chaos_text, _cstr, _first_draw, _mesh_headers,
-                                    _pivots, _Reader, _states, _walk)
+from tests.test_hwp_missile import (CONSTRUCTION, _best, _chaos, _chaos_text, _cstr, _fan_boosted, _first_draw,
+                                    _mesh_headers, _pivots, _Reader, _states, _walk)
 from tools import cameo_names as cn
+from tools import crazy_mod
 from tools import w3d_render as wr
 
 # the factory's lot (its model's ground plan) and the lane new units take out of the door (UnitCreatePoint ->
@@ -469,6 +470,10 @@ class PlantTests(unittest.TestCase):
             if path in changed:
                 # only the vehicle's changes (on_plant: tests above) on the installed plant's text
                 self.assertEqual(self._text(path), self.m.on_plant(changed[path], data.decode("latin-1")), path)
+                self.assertNotEqual(self.files[path], data, path)
+            elif path == crazy_mod.OBJECT_INI:
+                # + the Fan Truck boost since 2026-12-22 (tests/test_crazy_mod FanTruckBoostTest)
+                self.assertEqual(self._text(path), _fan_boosted(data.decode("latin-1")), path)
                 self.assertNotEqual(self.files[path], data, path)
             else:
                 self.assertEqual(self.files[path], data, path)

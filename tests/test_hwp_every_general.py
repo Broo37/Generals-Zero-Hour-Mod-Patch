@@ -496,6 +496,18 @@ class CrazyUnitsTests(unittest.TestCase):
         self.assertEqual(sorted(gone), [])
         self.assertIn("art\\textures\\cookie texture.tga", {k.lower() for k in self.files})
 
+    def test_fan_truck_boosted(self):
+        # the user, 2026-12-22: 3x push, range 300, only enemies fly (spec 2026-12-22-fan-truck-boost-design.md)
+        weapons, objects = self.ini["Weapon"], self.ini["Object"]
+        self.assertEqual(cn._first(weapons, "FanTruckGun", "ShockWaveAmount"), "30.0")
+        self.assertEqual(cn._first(weapons, "FanTruckGun", "AttackRange"), "300.0")
+        self.assertEqual(cn._first(weapons, "FanTruckGun", "RadiusDamageAffects").split(), ["ENEMIES", "NEUTRALS"])
+        self.assertEqual(cn._first(weapons, "FanTruckMissileAmbientDamage", "ShockWaveAmount"), "30.0")
+        self.assertEqual(cn._first(weapons, "FanTruckMissileAmbientDamage", "AttackRange"), "15.0")
+        self.assertEqual(cn._first(weapons, "FanTruckMissileAmbientDamage", "RadiusDamageAffects").split(),
+                         ["ENEMIES", "NEUTRALS"])
+        self.assertEqual(cn._first(objects, "AmericaVehicleFanTruck", "VisionRange"), "300")
+
     def test_kwai_tanks(self):
         objects = self.ini["Object"]
         for name in ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling"):
@@ -510,6 +522,8 @@ class CrazyUnitsTests(unittest.TestCase):
             self.skipTest("baseline build not found")
         from tools import crazy_mod
         old = _blocks(bigfile.read_file(BASELINE, crazy_mod.OBJECT_INI).decode("latin-1"))
+        # the baseline is Kwai's plant alone, from before the Fan Truck came (so its boost, 2026-12-22, is not here)
+        self.assertNotIn(("object", crazy_mod.FAN_TRUCK.lower()), old)
         new = _blocks(self.text)
         for key, text in old.items():
             self.assertIn(key, new, key)

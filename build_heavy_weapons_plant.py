@@ -13,9 +13,10 @@ Object INI, their models, textures and sounds, read from Crazy Mod's archives: p
 missile (Art\\W3D\\PRIVHWMSL.w3d, a renamed 2.3x copy of the V4's missile standing nose-up in the War Factory's hall
 roof, and its Draw module on those 4 plants: tools\\hwp_missile.py, 2026-12-21) and the USA / GLA plants' parked
 vehicles (Art\\W3D\\PRIVHWFANT.w3d, Crazy's Fan Truck 1.4x on the War Factory's crane pad; Art\\W3D\\PRIVHWSCUD.w3d,
-the SCUD Launcher under the Arms Dealer's shed; and their Draw module: tools\\hwp_parked.py, 2026-12-22). Cameo Names
-ships its own
-CommandButton.ini, which wins and carries the same buttons; its text lives in Cameo Names' and Tooltip Marks'
+the SCUD Launcher under the Arms Dealer's shed; and their Draw module: tools\\hwp_parked.py, 2026-12-22). The Fan
+Truck unit pushes 3x harder, reaches and sees 300 and spares the player's own units (crazy_mod.boost_fan_truck,
+2026-12-22). Cameo Names ships its own CommandButton.ini, which wins and carries the same buttons; its text lives in
+Cameo Names' and Tooltip Marks'
 Generals.str: rebuild and reinstall those with it, always together (an older Cameo Names lacks the buttons, and a list
 naming a missing button stops the game). While the plant is on, every button list is frozen at Chaos v49. Chaos's
 archives are only read, never written. Rebuild after a Chaos update; the build stops, writing nothing, when Chaos is

@@ -159,6 +159,17 @@ class ModelTests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------- the missile on the China plants (plan Task 2)
+def _fan_boosted(text):
+    """An installed build's Object file text with each block crazy_mod.boost_fan_truck changes swapped for its boosted
+    text (the Fan Truck boost, 2026-12-22)."""
+    old = crazy_mod.split_blocks(text)
+    for a, b in zip(old, crazy_mod.boost_fan_truck(old)):
+        if a.text != b.text:
+            assert text.count(a.text) == 1, a.name
+            text = text.replace(a.text, b.text)
+    return text
+
+
 BEFORE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist", "backup",
                       "2026-12-21-hwp-before-missile", "!!ChaosHeavyWeaponsPlant.gib")
 CONSTRUCTION = {"AWAITING_CONSTRUCTION", "PARTIALLY_CONSTRUCTED", "ACTIVELY_BEING_CONSTRUCTED"}
@@ -347,6 +358,10 @@ class PlantTests(unittest.TestCase):
                 self.assertNotEqual(self.files[path], data, path)
             elif path in others:
                 self.assertEqual(self._text(path), hwp_parked.on_plant(others[path], data.decode("latin-1")), path)
+            elif path == crazy_mod.OBJECT_INI:
+                # + the Fan Truck boost since 2026-12-22 (tests/test_crazy_mod FanTruckBoostTest)
+                self.assertEqual(self._text(path), _fan_boosted(data.decode("latin-1")), path)
+                self.assertNotEqual(self.files[path], data, path)
             else:
                 self.assertEqual(self.files[path], data, path)
 

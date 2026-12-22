@@ -375,8 +375,9 @@ def _portrait(u):
 def crazy_blocks(chaos, crazy):
     """Every Crazy block the units need, ready for the Object file: the closure over the units (and the SpecialPowers
     their copied buttons fire), each unit's requirements swapped to its plants' buildings, the Crawler's Doughball
-    Wheels built in, upgrades Chaos lacks dropped; then Kwai's tanks toughened and unheroed, every unit on our
-    pictures and the limited ones without their limit."""
+    Wheels built in, upgrades Chaos lacks dropped; then Kwai's tanks toughened and unheroed, the Fan Truck boosted
+    (3x push, range and vision 300, only enemies fly: 2026-12-22), every unit on our pictures and the limited ones
+    without their limit."""
     _sets, buttons = crazy_unit_sets(chaos, crazy)
     powers = [v for b in buttons for k, v in _crazy_fields(b) if k.lower() == "specialpower"]
     roots = {u.object.lower(): u for u in CRAZY_UNITS}
@@ -390,7 +391,7 @@ def crazy_blocks(chaos, crazy):
         return crazy_mod.drop_unknown_upgrades(block, known)
 
     blocks = crazy_mod.closure(crazy, chaos, roots=[u.object for u in CRAZY_UNITS], fix=fix, powers=powers)
-    blocks = crazy_mod.toughen(blocks)
+    blocks = crazy_mod.boost_fan_truck(crazy_mod.toughen(blocks))
     by = {b.name.lower(): i for i, b in enumerate(blocks) if b.kind.lower() == "object"}
     for u in CRAZY_UNITS:
         i = by[u.object.lower()]
