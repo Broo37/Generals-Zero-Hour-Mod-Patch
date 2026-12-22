@@ -48,7 +48,7 @@ Nothing in the game said which mod, add-ons and fixes it really loaded (2026-12-
 patch/add-on has been applied ingame", "list only for now"). Design and plan:
 `docs/superpowers/specs/2026-12-22-vanguard-mods-list-design.md`, `docs/superpowers/plans/2026-12-22-vanguard-mods-list.md`.
 
-`tools/vanguard_exe/mods-list.patch` (two commits, `git am`) adds a small **MODS** button at the bottom left of the main
+`tools/vanguard_exe/mods-list.patch` (three commits, `git am`; squash them for a PR) adds a small **MODS** button at the bottom left of the main
 menu. It opens a list of what this start loaded, in groups:
 
 - **Mod**: the mod picked in the launcher. Chaos's own 13 archives are one row, "Shockwave Chaos 49 (13 archives)".
@@ -66,7 +66,10 @@ Close it with the X or Esc. It is a list only: nothing is switched there, and a 
   A line for an archive that is not loaded is ignored, so the list never shows something that is not there.
 - Any other mod, with no names file, shows its folder name and its archives' file names.
 - The file is read with limits (64 KB, 256 lines, 96 characters a field, other bytes as `?`).
-- Screen code only; the simulation id is still `0x6F0DE24F`.
+- Screen code only; the simulation id is still `0x6F0DE24F`. The panel is one header (`GXModsPanel.h`) on purpose: a new
+  `.cpp` needs a line in the engine's `CMakeLists.txt`, a file that id is computed from, and the first build (2026-12-22)
+  came out as `0x91193FA5` because of it. The id can be read without building: the `cmake -P` command in Vanguard's
+  `SOURCE.md`.
 - The rules (`GXModList.h`) have their own test: `tools/vanguard_exe/gxmodlist_test.cpp`, run on GitHub with
   `gh workflow run test-modlist.yml -R Broo37/GeneralsVanguard -f ref=mods-list` (both files live on the fork's `main`).
 - Fork branch `mods-list` = Vanguard's source plus this change only; `my-build` now holds all three changes.
@@ -84,7 +87,7 @@ GitHub compiles it, in the fork `Broo37/GeneralsVanguard` (public):
 
 1. `main` = Vanguard's source plus one file, `.github/workflows/build-win64.yml` (copy in `tools/vanguard_exe/`).
    `sidebar-power-fix` and `player-hud-solo-maps` = Vanguard's source plus that one change only, so each can be a PR.
-   `my-build` = both together: the one to build and play.
+   `my-build` = all of them together: the one to build and play.
 2. Start a build: `gh workflow run build-win64.yml -R Broo37/GeneralsVanguard -f ref=my-build`.
    With `-f target=g_gameengine` it compiles the original Generals engine library instead (nothing to download).
 3. Download it: `gh run download <run id> -R Broo37/GeneralsVanguard -D C:\dev\gx-artifacts\<run id>`.
