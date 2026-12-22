@@ -105,6 +105,17 @@ asks "made by a different build, load it anyway?" first: Yes.
 **After a Vanguard update:** the launcher updates only the installed game. Apply the three patches to the new release's source,
 build and stage again, until Vanguard ships them; then delete the shortcut and `C:\dev\GeneralsX-run`.
 
+## As built: the Mods list (2026-12-22)
+
+- GitHub run `51025092451`, fork commit `c8fefdf` (`my-build`), exe `22FB83F5...3726`, source id `0x6F0DE24F`. Staged in
+  `C:\dev\GeneralsX-run`; the build before it (`AEAF3778`) is still in `C:\dev\gx-artifacts\51007440002`.
+- `GXModList.h`'s test passes on GitHub (run `51022874586`); the builder's names tests pass.
+- `gxmodlist.txt` written into the installed mod folder: 23 of its 24 archives have a name. The one without,
+  `V024_StartingBaseTest.big` (a test archive from 2026-12-17), will show under Other.
+- `tests/test_vanguard_mod.py` `test_real_layout` fails, and did before this work: the Chaos Private Tweaks add-on folder
+  also holds `!!!!StartingBaseTest.gib`, which that test does not expect.
+- Not done yet: the no-window load check of this exe and in-game checks 7 to 10 (nothing has started the game).
+
 ## In-game checks
 
 Load check passed 2026-12-22 (no window): main menu in 8 s, save `00000034` in 11 s, no crash. The checks below need
