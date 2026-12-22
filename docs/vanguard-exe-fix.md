@@ -76,6 +76,47 @@ Close it with the X or Esc. It is a list only: nothing is switched there, and a 
 - The rules (`GXModList.h`) have their own test: `tools/vanguard_exe/gxmodlist_test.cpp`, run on GitHub with
   `gh workflow run test-modlist.yml -R Broo37/GeneralsVanguard -f ref=mods-list` (both files live on the fork's `main`).
 - Fork branch `mods-list` = Vanguard's source plus this change only; `my-build` now holds all three changes.
+## The powers side bar: a second column
+
+Chaos's side bar has 11 buttons. A general with 11 powers of their own had no room for an extra one (USA Laser lost the
+ship bombardment after taking Paradrop; user, 2026-12-23, picked "a second column"). Design:
+`docs/superpowers/specs/2026-12-23-vanguard-sidebar-second-column-design.md`.
+
+`tools/vanguard_exe/sidebar-second-column.patch` loads the side's own bar layout a second time and stands it one bar
+width toward the middle of the screen; powers that do not fit the first column go there. It shows only while it holds a
+button. Only `ControlBar.cpp` changes: `ControlBar.h` is part of the source id, so the second column's state is
+file-static.
+
+## Tooltips: a colour per part, colour pictures
+
+Cameo Names packs role, strong/weak, numbers, weapons and cooldowns into one build tooltip, and the game draws it all in
+one colour. In our build each part has its own (user, 2026-12-22/23; table approved "its good bro"). Design and plan:
+`docs/superpowers/specs/2026-12-23-vanguard-tooltip-colours-design.md`,
+`docs/superpowers/plans/2026-12-23-vanguard-tooltip-colours.md`.
+
+| Part | Colour |
+|---|---|
+| Role (first line) | white |
+| Description | grey |
+| STRONG vs. / WEAK vs. | green / red |
+| HP, Speed, Build, Power | gold |
+| Weapon lines | light blue, the label (`Ground:`, `Air:`, `Inside:`) white |
+| Cooldown, Research, Affects, Seats, Garrison, Max | light purple |
+| Requires | orange |
+| The number after an upgrade arrow | bright green |
+
+`tools/vanguard_exe/tooltip-colours.patch` adds two headers and three lines in `ControlBarPopupDescription.cpp`:
+
+- `GXTooltipParts.h` recognises the parts from the words and icon letters already in the text (nothing in
+  `Generals.str` changes, so the official exe and GenLauncher show the same files as before). A text with none of them
+  is drawn in the stock colour. Tested on GitHub: `gxtooltipparts_test.cpp` + `test-tooltip-parts.yml` (both live on
+  the fork's `main`).
+- `GXTooltipDraw.h` draws it: one string per coloured run, a thin grey line for the blank row above the numbers, and a
+  colour picture where the Tactical look has an icon letter. A line too long for one row is drawn in its main colour
+  only, exactly as the box was measured, so the last row stays inside the box.
+- The pictures: 16 Noto Emoji (`tools/pictures/emoji/`, licence beside them), packed by `build_vanguard_chaos.py` as
+  `V0NN_TooltipEmoji.big` (`vm.emoji_files()`), listed in the MODS list. Without that archive the icon letters show as
+  before. The money bag (cost) and warning sign (Requires) show only beside the Tactical look's other pictures.
 ## Finding the hiccup when a unit enters a bunker or a Humvee
 
 Not found yet. In the source, the step that puts a unit inside does only small things (hide it, drop it from its group
@@ -105,7 +146,7 @@ GitHub compiles it, in the fork `Broo37/GeneralsVanguard` (public):
 Both games share the same maps, saves, options and mods (`Documents\GeneralsX\GeneralsZH`). A save made by the other one
 asks "made by a different build, load it anyway?" first: Yes.
 
-**After a Vanguard update:** the launcher updates only the installed game. Apply the three patches to the new release's source,
+**After a Vanguard update:** the launcher updates only the installed game. Apply the patches in `tools/vanguard_exe` to the new release's source,
 build and stage again, until Vanguard ships them; then delete the shortcut and `C:\dev\GeneralsX-run`.
 
 ## As built: the Mods list (2026-12-22)
@@ -127,6 +168,20 @@ build and stage again, until Vanguard ships them; then delete the shortcut and `
   Not started yet (no load check); the build before it (`22FB83F5`) is in `C:\dev\gx-artifacts\51025092451`. To see in
   game: a grey line under each row.
 
+## As built: second column and tooltip colours (2026-12-23)
+
+- Fork branches `sidebar-col2` and `tooltip-colours` (each off `my-build`); test branch `try-all` = both merged.
+- Second column alone (with the throwaway tooltip test): run `51157070271`, commit `fd6c512`, exe `654E075C...6AE9`,
+  staged 2026-12-23. A first build (run `51155041352`) had edited `ControlBar.h` and its source id changed; rejected.
+- Both: run `51196749316`, commit `3586790`, exe `5BE221F8...FD1B`, source id `ZH=0x6F0DE24F G=0xB3732330` in the
+  build log. In `C:\dev\gx-artifacts\51196749316`.
+- `GXTooltipParts.h` test on GitHub: failed first without the header (run `51196297035`), passes (run `51196675715`).
+- `tests/test_vanguard_mod.py`: 60 tests, the 7 new picture tests pass; `test_real_layout` still fails as before.
+- In the installed mod folder: `V026_TooltipEmoji.big` written by hand from `vm.emoji_files()` (sha256
+  `f0b03d78...6ff1`), the test archive `V025_TooltipEmojiTest.big` removed, `gxmodlist.txt` rewritten. A full
+  `build_vanguard_chaos.py` run will renumber it.
+- Not seen in game yet: nothing of the second column or the colours of this build (four earlier throwaway tooltip
+  builds were; the last one showed the last row inside the box).
 ## In-game checks
 
 Load check passed 2026-12-22 (no window): main menu in 8 s, save `00000034` in 11 s, no crash. The checks below need
@@ -145,3 +200,14 @@ the user's eyes.
    patches and the Game row. An archive without a name shows under Other by its file name.
 9. The X and Esc close it. While it is open, the menu behind it does not react.
 10. The other menu buttons still work; start a skirmish, come back to the menu, open the list again.
+10. USA Laser save, after Paradrop: the ship bombardment button sits in a second column beside the side bar; it fires,
+    its countdown runs, its tooltip shows. A general with few powers still has one column.
+11. A unit's build tooltip (Laser Crusader): role white, description grey, a thin line, STRONG green, WEAK red, the
+    HP line gold, weapon lines light blue with a white label; colour pictures where the icon letters were.
+12. An upgrade tooltip: Research and Affects light purple; a weapon button with an upgrade: the number after the arrow
+    bright green.
+13. A general power: Cooldown light purple. A building: Power gold.
+14. A button of something not allowed yet: the Requires line orange with a warning sign; the cost has a money bag when
+    there is room.
+15. The longest tooltip you know: the last row is inside the box. A long line that wraps is one colour: that is meant.
+16. A button with none of our lines (a plain order button): reads as before.

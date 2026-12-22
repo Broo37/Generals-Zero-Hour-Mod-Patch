@@ -1,0 +1,806 @@
+diff --git a/Core/GameEngine/Include/GameClient/GXTooltipDraw.h b/Core/GameEngine/Include/GameClient/GXTooltipDraw.h
+new file mode 100644
+index 0000000..3335e79
+--- /dev/null
++++ b/Core/GameEngine/Include/GameClient/GXTooltipDraw.h
+@@ -0,0 +1,414 @@
++// Draws the build tooltip's description part by part: each line in the colour GXTooltipParts.h gives it, a label or an
++// upgraded number in its own colour inside a line, a colour picture where the Cameo Names Tactical look puts an icon
++// letter (when the mod ships the picture), and a thin line for the blank row above the numbers. A text without those
++// parts is drawn in the window's own colour, as the stock draw does.
++// Header-only and included by ControlBarPopupDescription.cpp alone, so no CMake file changes.
++#pragma once
++
++#include <string>
++#include <vector>
++
++#include "Common/NameKeyGenerator.h"
++#include "GameClient/Color.h"
++#include "GameClient/Display.h"
++#include "GameClient/DisplayString.h"
++#include "GameClient/DisplayStringManager.h"
++#include "GameClient/Gadget.h"
++#include "GameClient/GadgetStaticText.h"
++#include "GameClient/GameWindow.h"
++#include "GameClient/GameWindowManager.h"
++#include "GameClient/GXTooltipParts.h"
++#include "GameClient/Image.h"
++
++namespace GXTooltipDraw
++{
++	struct Piece
++	{
++		DisplayString *text;		// nullptr for a picture alone
++		Color color;
++		Bool stock;					// drawn in the window's own text colour
++		const Image *image;			// nullptr for text
++		Int x;						// from the line's left edge
++	};
++
++	struct Row
++	{
++		Int height;
++		Bool divider;
++		Bool empty;
++		std::vector<Piece> pieces;
++	};
++
++	struct Cache
++	{
++		UnicodeString source;
++		GameFont *font = nullptr;
++		Int wrap = 0;
++		Int lineHeight = 0;			// how far one row sits below the last inside ONE string
++		Int single = 0;				// height of a lone one-row string
++		Int pictureSize = 0;
++		Int pictureSpace = 0;		// width of the blanks a picture stands on
++		Int blanks = 1;				// how many blanks that is
++		Bool anyPicture = FALSE;	// the text had icon letters with pictures: the Tactical look
++		std::vector<Row> rows;
++	};
++
++	inline Cache &cache()
++	{
++		static Cache c;
++		return c;
++	}
++
++	inline void release()
++	{
++		Cache &c = cache();
++		for( size_t i = 0; i < c.rows.size(); ++i )
++		{
++			for( size_t k = 0; k < c.rows[i].pieces.size(); ++k )
++			{
++				if( c.rows[i].pieces[k].text && TheDisplayStringManager )
++					TheDisplayStringManager->freeDisplayString( c.rows[i].pieces[k].text );
++			}
++		}
++		c.rows.clear();
++		c.source.clear();
++		c.font = nullptr;
++		c.anyPicture = FALSE;
++	}
++
++	inline const Image *imageNamed( const char *name )
++	{
++		return ( TheMappedImageCollection && name ) ? TheMappedImageCollection->findImageByName( name ) : nullptr;
++	}
++
++	inline bool havePicture( const char *name )
++	{
++		return imageNamed( name ) != nullptr;
++	}
++
++	/// The width `text` takes in front of what follows it. Measured with a letter behind it, so blanks at its end count.
++	inline Int widthBefore( DisplayString *probe, const std::wstring &text, Int closer )
++	{
++		if( text.empty() )
++			return 0;
++		const std::wstring closed = text + L"|";
++		probe->setText( UnicodeString( closed.c_str() ) );
++		const Int w = probe->getWidth() - closer;
++		return w > 0 ? w : 0;
++	}
++
++	inline DisplayString *newString( GameFont *font, Int wrap, const std::wstring &text )
++	{
++		DisplayString *s = TheDisplayStringManager->newDisplayString();
++		s->setFont( font );
++		s->setWordWrap( wrap );
++		s->setWordWrapCentered( FALSE );
++		s->setUseHotkey( FALSE, 0 );
++		s->setText( UnicodeString( text.c_str() ) );
++		return s;
++	}
++
++	inline Color colorOf( GXTooltipParts::Tone tone )
++	{
++		const GXTooltipParts::Rgb c = GXTooltipParts::rgbOf( tone );
++		return GameMakeColor( c.r, c.g, c.b, 255 );
++	}
++
++	inline void rebuild( const UnicodeString &source, GameFont *font, Int wrap )
++	{
++		release();
++		Cache &c = cache();
++		c.source = source;
++		c.font = font;
++		c.wrap = wrap;
++
++		enum { NO_WRAP = 8192 };
++		DisplayString *probe = TheDisplayStringManager->newDisplayString();
++		probe->setFont( font );
++		probe->setWordWrap( NO_WRAP );
++		probe->setWordWrapCentered( FALSE );
++		probe->setUseHotkey( FALSE, 0 );
++		probe->setText( UnicodeString( L"Ag" ) );
++		Int w = 0, h = 0;
++		probe->getSize( &w, &h );
++		const Int single = h > 0 ? h : 12;
++		// The tooltip box is sized from the whole text as ONE string, so rows advance by the pitch inside one string, not by
++		// a lone string's height (which is taller and pushed the last row out of the box).
++		probe->setText( UnicodeString( L"Ag\nAg\nAg" ) );
++		Int w3 = 0, h3 = 0;
++		probe->getSize( &w3, &h3 );
++		Int pitch = ( h3 - single ) / 2;
++		if( pitch < 1 || pitch > single )
++			pitch = single;
++		c.lineHeight = pitch;
++		c.single = single;
++		probe->setText( UnicodeString( L"|" ) );
++		const Int closer = probe->getWidth();
++		Int blank = widthBefore( probe, L"    ", closer ) / 4;
++		if( blank < 1 )
++			blank = 1;
++		c.pictureSize = c.lineHeight - 2;
++		if( c.pictureSize < 4 )
++			c.pictureSize = c.lineHeight;
++		c.blanks = ( c.pictureSize + blank - 1 ) / blank;
++		if( c.blanks < 1 )
++			c.blanks = 1;
++		c.pictureSpace = c.blanks * blank;
++
++		const std::vector<GXTooltipParts::Line> lines = GXTooltipParts::parse( std::wstring( source.str(), (size_t)source.getLength() ), havePicture );
++		for( size_t i = 0; i < lines.size() && !c.anyPicture; ++i )
++		{
++			for( size_t k = 0; k < lines[i].runs.size(); ++k )
++			{
++				if( lines[i].runs[k].picture )
++				{
++					c.anyPicture = TRUE;
++					break;
++				}
++			}
++		}
++		// The requirement line has no icon letter; it gets its picture only beside the Tactical look's other pictures.
++		const Image *requiresImage = c.anyPicture ? imageNamed( "CCNEmoji_Requires" ) : nullptr;
++
++		c.rows.reserve( lines.size() );
++		for( size_t i = 0; i < lines.size(); ++i )
++		{
++			const GXTooltipParts::Line &line = lines[i];
++			Row row;
++			row.height = c.lineHeight;
++			row.divider = line.divider;
++			row.empty = line.runs.empty();
++			if( row.empty )
++			{
++				c.rows.push_back( row );
++				continue;
++			}
++
++			// The line as it is shown: a picture's letter becomes the blanks the picture stands on.
++			std::wstring shown;
++			Bool lead = FALSE;
++			if( requiresImage && line.part == GXTooltipParts::PART_REQUIRES )
++			{
++				lead = TRUE;
++				shown.append( (size_t)c.blanks + 1, L' ' );
++			}
++			const size_t leadLength = shown.size();
++			std::vector<size_t> starts;
++			for( size_t k = 0; k < line.runs.size(); ++k )
++			{
++				starts.push_back( shown.size() );
++				if( line.runs[k].picture )
++					shown.append( (size_t)c.blanks, L' ' );
++				else
++					shown += line.runs[k].text;
++			}
++
++			// Does it fit one row? A line that wraps is drawn as one string in one colour, exactly as the box was measured.
++			DisplayString *whole = newString( font, wrap, shown );
++			Int lw = 0, lh = 0;
++			whole->getSize( &lw, &lh );
++			TheDisplayStringManager->freeDisplayString( whole );
++			Int rowsTall = 1 + ( lh - c.single + c.lineHeight / 2 ) / c.lineHeight;
++			if( rowsTall < 1 )
++				rowsTall = 1;
++			const Bool fits = rowsTall == 1 && widthBefore( probe, shown, closer ) <= wrap;
++
++			if( !fits )
++			{
++				const GXTooltipParts::Line one = GXTooltipParts::collapsed( line );
++				Piece piece;
++				piece.text = newString( font, wrap, one.runs.empty() ? std::wstring() : one.runs[0].text );
++				piece.color = colorOf( line.main );
++				piece.stock = line.main == GXTooltipParts::TONE_STOCK;
++				piece.image = nullptr;
++				piece.x = 0;
++				Int cw = 0, ch = 0;
++				piece.text->getSize( &cw, &ch );
++				rowsTall = 1 + ( ch - c.single + c.lineHeight / 2 ) / c.lineHeight;
++				if( rowsTall < 1 )
++					rowsTall = 1;
++				row.height = rowsTall * c.lineHeight;
++				row.pieces.push_back( piece );
++				c.rows.push_back( row );
++				continue;
++			}
++
++			if( lead )
++			{
++				Piece piece;
++				piece.text = nullptr;
++				piece.color = 0;
++				piece.stock = FALSE;
++				piece.image = requiresImage;
++				piece.x = ( c.pictureSpace - c.pictureSize ) / 2;
++				row.pieces.push_back( piece );
++			}
++			for( size_t k = 0; k < line.runs.size(); ++k )
++			{
++				const GXTooltipParts::Run &run = line.runs[k];
++				Piece piece;
++				piece.text = nullptr;
++				piece.color = colorOf( run.tone );
++				piece.stock = run.tone == GXTooltipParts::TONE_STOCK;
++				piece.image = nullptr;
++				if( run.picture )
++				{
++					piece.image = imageNamed( run.picture );
++					piece.x = widthBefore( probe, shown.substr( 0, starts[k] ), closer ) + ( c.pictureSpace - c.pictureSize ) / 2;
++					if( piece.image )
++						row.pieces.push_back( piece );
++					continue;
++				}
++				// blanks at a run's start go into its position, so the string itself starts on ink
++				size_t ink = 0;
++				while( ink < run.text.size() && run.text[ink] == L' ' )
++					++ink;
++				if( ink == run.text.size() )
++					continue;
++				piece.x = widthBefore( probe, shown.substr( 0, starts[k] + ink ), closer );
++				piece.text = newString( font, NO_WRAP, run.text.substr( ink ) );
++				row.pieces.push_back( piece );
++			}
++			(void)leadLength;
++			c.rows.push_back( row );
++		}
++		TheDisplayStringManager->freeDisplayString( probe );
++	}
++
++	/// Where a static text gadget's own text starts (as W3DGadgetStaticTextDraw places it), and its size.
++	inline Bool textBox( GameWindow *window, IRegion2D *box )
++	{
++		if( !window || window->winIsHidden() )
++			return FALSE;
++		const TextData *data = (const TextData *)window->winGetUserData();
++		if( !data || !data->text || data->text->getTextLength() == 0 )
++			return FALSE;
++		ICoord2D origin, size;
++		window->winGetScreenPosition( &origin.x, &origin.y );
++		window->winGetSize( &size.x, &size.y );
++		Int w = 0, h = 0;
++		data->text->getSize( &w, &h );
++		box->lo.x = data->centered ? origin.x + size.x / 2 - w / 2 : origin.x + data->leftMargin;
++		box->lo.y = data->centeredVertically ? origin.y + size.y / 2 - h / 2 : origin.y + data->topMargin;
++		box->hi.x = box->lo.x + w;
++		box->hi.y = box->lo.y + h;
++		return TRUE;
++	}
++
++	/// The money picture left of the cost, only where there is room for it.
++	inline void drawCostPicture( GameWindow *costWindow )
++	{
++		const Cache &c = cache();
++		if( !c.anyPicture || !costWindow || !TheWindowManager || !TheNameKeyGenerator )
++			return;
++		const Image *image = imageNamed( "CCNEmoji_Cost" );
++		IRegion2D cost;
++		if( !image || !textBox( costWindow, &cost ) )
++			return;
++		const Int size = c.pictureSize;
++		const Int right = cost.lo.x - 2;
++		const Int left = right - size;
++		const Int top = cost.lo.y + ( cost.hi.y - cost.lo.y - size ) / 2;
++		GameWindow *parent = costWindow->winGetParent();
++		if( parent )
++		{
++			ICoord2D origin;
++			parent->winGetScreenPosition( &origin.x, &origin.y );
++			if( left < origin.x )
++				return;
++		}
++		static const NameKeyType nameKey = TheNameKeyGenerator->nameToKey( "ControlBarPopupDescription.wnd:StaticTextName" );
++		IRegion2D name;
++		if( parent && textBox( TheWindowManager->winGetWindowFromId( parent, nameKey ), &name ) )
++		{
++			const Bool sameRows = name.lo.y < top + size && name.hi.y > top;
++			if( sameRows && name.hi.x + 2 > left && name.lo.x < right )
++				return;
++		}
++		TheDisplay->drawImage( image, left, top, left + size, top + size );
++	}
++
++	/// The draw callback for ControlBarPopupDescription.wnd:StaticTextDescription.
++	inline void draw( GameWindow *window, WinInstanceData * )
++	{
++		if( !window || !TheDisplayStringManager || !TheDisplay )
++			return;
++		const UnicodeString source = GadgetStaticTextGetText( window );
++		// The font the gadget's own text draws with (the tooltip code sets it there), not the window's .wnd font.
++		const TextData *data = (const TextData *)window->winGetUserData();
++		GameFont *font = ( data && data->text ) ? data->text->getFont() : nullptr;
++		if( !font )
++			font = window->winGetFont();
++		if( source.isEmpty() || !font )
++			return;
++
++		ICoord2D origin, size;
++		window->winGetScreenPosition( &origin.x, &origin.y );
++		window->winGetSize( &size.x, &size.y );
++		const Int wrap = size.x - 10;
++
++		Cache &c = cache();
++		if( c.font != font || c.wrap != wrap || c.source.compare( source ) != 0 )
++			rebuild( source, font, wrap );
++
++		const Int left = origin.x + ( data ? data->leftMargin : 0 );
++		// Rows we draw, without empty rows at the end.
++		size_t used = c.rows.size();
++		while( used > 0 && c.rows[used - 1].empty )
++			--used;
++		Int total = 0;
++		for( size_t i = 0; i < used; ++i )
++			total += c.rows[i].height;
++		// Start where the gadget's own text starts, then pull up if the last row would leave the box: the box is exactly as
++		// tall as the measured text, so a top margin would push the last row out of it.
++		Int y = ( data && data->centeredVertically ) ? origin.y + ( size.y - total ) / 2 : origin.y + ( data ? data->topMargin : 0 );
++		if( y + total > origin.y + size.y )
++			y = origin.y + size.y - total;
++		if( y < origin.y )
++			y = origin.y;
++		IRegion2D clip;
++		clip.lo.x = origin.x;
++		clip.lo.y = origin.y;
++		clip.hi.x = origin.x + size.x;
++		clip.hi.y = origin.y + size.y;
++		const Color stock = window->winGetEnabledTextColor();
++		const Color drop = window->winGetEnabledTextBorderColor();
++		const Color rule = GameMakeColor( 176, 182, 192, 128 );
++
++		for( size_t i = 0; i < used; ++i )
++		{
++			Row &row = c.rows[i];
++			if( row.divider )
++			{
++				const Int mid = y + row.height / 2;
++				if( mid < clip.hi.y )
++					TheDisplay->drawLine( left, mid, left + wrap, mid, 1.0f, rule );
++			}
++			for( size_t k = 0; k < row.pieces.size(); ++k )
++			{
++				Piece &piece = row.pieces[k];
++				if( piece.text )
++				{
++					piece.text->setClipRegion( &clip );
++					piece.text->draw( left + piece.x, y, piece.stock ? stock : piece.color, drop );
++				}
++				else if( piece.image )
++				{
++					const Int x = left + piece.x;
++					const Int top = y + ( c.lineHeight - c.pictureSize ) / 2;
++					if( top + c.pictureSize <= clip.hi.y && x + c.pictureSize <= clip.hi.x )
++						TheDisplay->drawImage( piece.image, x, top, x + c.pictureSize, top + c.pictureSize );
++				}
++			}
++			// still taller than the box: squeeze the rows so the last one stays inside
++			y += ( total > size.y && total > 0 ) ? row.height * size.y / total : row.height;
++		}
++
++		GameWindow *parent = window->winGetParent();
++		if( parent && TheWindowManager && TheNameKeyGenerator )
++		{
++			static const NameKeyType costKey = TheNameKeyGenerator->nameToKey( "ControlBarPopupDescription.wnd:StaticTextCost" );
++			drawCostPicture( TheWindowManager->winGetWindowFromId( parent, costKey ) );
++		}
++	}
++}
+diff --git a/Core/GameEngine/Include/GameClient/GXTooltipParts.h b/Core/GameEngine/Include/GameClient/GXTooltipParts.h
+new file mode 100644
+index 0000000..4f48dbe
+--- /dev/null
++++ b/Core/GameEngine/Include/GameClient/GXTooltipParts.h
+@@ -0,0 +1,352 @@
++// Which part of a build tooltip each line is, and the coloured runs inside it. Pure text logic: no engine types, so it
++// is tested on its own (ci/gxtooltipparts_test.cpp on the fork's main branch). GXTooltipDraw.h draws what this returns.
++//
++// The parts are recognised from the words and icon letters the Cameo Names add-on writes ("STRONG vs.", "HP 480",
++// "Ground: Range 150", the Tactical look's Latin-1 icon letters). A text with none of them is returned as PART_PLAIN
++// lines in TONE_STOCK, so every other tooltip keeps the stock look.
++#pragma once
++
++#include <string>
++#include <vector>
++
++namespace GXTooltipParts
++{
++	enum Part { PART_PLAIN, PART_ROLE, PART_DESCRIPTION, PART_STRONG, PART_WEAK, PART_BODY, PART_WEAPON, PART_EXTRA, PART_REQUIRES, PART_BLANK };
++	enum Tone { TONE_STOCK, TONE_WHITE, TONE_GREY, TONE_GREEN, TONE_RED, TONE_GOLD, TONE_BLUE, TONE_PURPLE, TONE_ORANGE, TONE_BRIGHT_GREEN };
++
++	struct Rgb { unsigned char r, g, b; };
++
++	/// TONE_STOCK gives white; the drawer uses the window's own text colour for it.
++	inline Rgb rgbOf( Tone tone )
++	{
++		static const Rgb table[] = {
++			{ 255, 255, 255 },	// TONE_STOCK
++			{ 255, 255, 255 },	// TONE_WHITE
++			{ 176, 182, 192 },	// TONE_GREY
++			{ 96, 224, 96 },	// TONE_GREEN
++			{ 255, 96, 88 },	// TONE_RED
++			{ 255, 208, 64 },	// TONE_GOLD
++			{ 120, 200, 255 },	// TONE_BLUE
++			{ 200, 160, 255 },	// TONE_PURPLE
++			{ 255, 160, 48 },	// TONE_ORANGE
++			{ 144, 255, 144 } };	// TONE_BRIGHT_GREEN
++		const size_t count = sizeof( table ) / sizeof( table[0] );
++		return table[(size_t)tone < count ? (size_t)tone : 0];
++	}
++
++	/// The mapped image for one of the Tactical look's icon letters, or nullptr.
++	inline const char *pictureName( wchar_t iconLetter )
++	{
++		switch( iconLetter )
++		{
++			case 0x00A6: return "CCNEmoji_Strong";
++			case 0x00A8: return "CCNEmoji_Weak";
++			case 0x00AC: return "CCNEmoji_HP";
++			case 0x00AF: return "CCNEmoji_Speed";
++			case 0x00B4: return "CCNEmoji_Build";
++			case 0x00B6: return "CCNEmoji_Range";
++			case 0x00B8: return "CCNEmoji_Dmg";
++			case 0x00DE: return "CCNEmoji_Research";
++			case 0x00FE: return "CCNEmoji_Cooldown";
++			case 0x00D0: return "CCNEmoji_Power";
++			case 0x00A2: return "CCNEmoji_Seats";
++			case 0x00A5: return "CCNEmoji_Garrison";
++			case 0x00A7: return "CCNEmoji_Max";
++			case 0x00AA: return "CCNEmoji_Affects";
++			default: return nullptr;
++		}
++	}
++
++	struct Run
++	{
++		std::wstring text;
++		Tone tone;
++		const char *picture;		// not nullptr: the run is one icon letter and this image stands for it
++	};
++
++	struct Line
++	{
++		Part part;
++		Tone main;					// the line's own colour (a run may differ: label, upgraded number)
++		std::vector<Run> runs;
++		bool divider;				// a blank row drawn as a thin line
++	};
++
++	typedef bool (*HavePicture)( const char *name );
++
++	namespace detail
++	{
++		inline bool isBlankChar( wchar_t c ) { return c == L' ' || c == L'\t' || c == L'\r'; }
++		inline bool isDigit( wchar_t c ) { return c >= L'0' && c <= L'9'; }
++		inline bool isArrow( wchar_t c ) { return c == 0x00BB || c == 0x00A4; }
++
++		inline bool isBlank( const std::wstring &line )
++		{
++			for( size_t i = 0; i < line.size(); ++i )
++			{
++				if( !isBlankChar( line[i] ) )
++					return false;
++			}
++			return true;
++		}
++
++		inline bool startsAt( const std::wstring &line, size_t at, const wchar_t *word )
++		{
++			size_t i = 0;
++			for( ; word[i]; ++i )
++			{
++				if( at + i >= line.size() || line[at + i] != word[i] )
++					return false;
++			}
++			return true;
++		}
++
++		inline bool has( const std::wstring &line, const wchar_t *word )
++		{
++			return line.find( word ) != std::wstring::npos;
++		}
++
++		inline bool hasAny( const std::wstring &line, const wchar_t *letters )
++		{
++			return line.find_first_of( letters ) != std::wstring::npos;
++		}
++
++		inline size_t firstInk( const std::wstring &line )
++		{
++			size_t i = 0;
++			while( i < line.size() && isBlankChar( line[i] ) )
++				++i;
++			return i;
++		}
++
++		/// `word` as a number field: at the line's start or after a blank, and followed by a blank and a number.
++		inline bool hasField( const std::wstring &line, const wchar_t *word )
++		{
++			size_t length = 0;
++			while( word[length] )
++				++length;
++			for( size_t at = line.find( word ); at != std::wstring::npos; at = line.find( word, at + 1 ) )
++			{
++				if( at > 0 && !isBlankChar( line[at - 1] ) )
++					continue;
++				size_t next = at + length;
++				if( next >= line.size() || line[next] != L' ' )
++					continue;
++				++next;
++				if( next < line.size() && ( line[next] == L'-' || line[next] == L'+' ) )
++					++next;
++				if( next < line.size() && isDigit( line[next] ) )
++					return true;
++			}
++			return false;
++		}
++
++		/// The length of a weapon line's label with its colon ("Ground:", "Air:", "Ground + Air:", "Inside:"), or 0.
++		inline size_t weaponLabel( const std::wstring &line )
++		{
++			static const wchar_t *const labels[] = { L"Ground + Air:", L"Ground:", L"Air:", L"Inside:" };
++			const size_t at = firstInk( line );
++			for( size_t i = 0; i < sizeof( labels ) / sizeof( labels[0] ); ++i )
++			{
++				if( startsAt( line, at, labels[i] ) )
++				{
++					size_t length = 0;
++					while( labels[i][length] )
++						++length;
++					return at + length;
++				}
++			}
++			return 0;
++		}
++
++		/// The line's part by its own words; PART_PLAIN when it has none of them.
++		inline Part partOf( const std::wstring &line )
++		{
++			if( isBlank( line ) )
++				return PART_BLANK;
++			if( has( line, L"STRONG vs" ) || has( line, L"Strong vs" ) || hasAny( line, L"\x00A6" ) )
++				return PART_STRONG;
++			if( has( line, L"WEAK vs" ) || has( line, L"Weak vs" ) || hasAny( line, L"\x00A8" ) )
++				return PART_WEAK;
++			const size_t ink = firstInk( line );
++			if( hasAny( line, L"\x00B6\x00B8" ) || hasField( line, L"Range" ) || hasField( line, L"Dmg" ) || startsAt( line, ink, L"Inside:" ) )
++				return PART_WEAPON;
++			if( hasAny( line, L"\x00AC\x00AF\x00B4\x00D0" ) || hasField( line, L"HP" ) || hasField( line, L"Power" ) )
++				return PART_BODY;
++			if( hasAny( line, L"\x00DE\x00FE\x00A2\x00A5\x00A7\x00AA" ) || hasField( line, L"Cooldown" ) || hasField( line, L"Research" )
++					|| startsAt( line, ink, L"Affects:" ) || hasField( line, L"Seats" ) || hasField( line, L"Garrison" ) || hasField( line, L"Max" ) )
++				return PART_EXTRA;
++			if( startsAt( line, ink, L"Requires" ) )
++				return PART_REQUIRES;
++			return PART_PLAIN;
++		}
++
++		inline Tone toneOf( Part part )
++		{
++			switch( part )
++			{
++				case PART_ROLE: return TONE_WHITE;
++				case PART_DESCRIPTION: return TONE_GREY;
++				case PART_STRONG: return TONE_GREEN;
++				case PART_WEAK: return TONE_RED;
++				case PART_BODY: return TONE_GOLD;
++				case PART_WEAPON: return TONE_BLUE;
++				case PART_EXTRA: return TONE_PURPLE;
++				case PART_REQUIRES: return TONE_ORANGE;
++				default: return TONE_STOCK;
++			}
++		}
++
++		inline bool isOurs( Part part )
++		{
++			return part == PART_STRONG || part == PART_WEAK || part == PART_BODY || part == PART_WEAPON || part == PART_EXTRA;
++		}
++
++		inline void addRuns( Line &line, const std::wstring &raw, HavePicture havePicture )
++		{
++			// one tone per letter, then letters of one tone become a run
++			std::vector<Tone> tones( raw.size(), line.main );
++			if( line.part != PART_PLAIN )
++			{
++				if( line.part == PART_WEAPON )
++				{
++					const size_t label = weaponLabel( raw );
++					for( size_t i = 0; i < label; ++i )
++						tones[i] = TONE_WHITE;
++				}
++				for( size_t i = 0; i < raw.size(); ++i )
++				{
++					if( !isArrow( raw[i] ) )
++						continue;
++					size_t at = i + 1;
++					while( at < raw.size() && raw[at] == L' ' )
++						++at;
++					size_t end = at;
++					if( end < raw.size() && ( raw[end] == L'-' || raw[end] == L'+' ) )
++						++end;
++					if( end >= raw.size() || !isDigit( raw[end] ) )
++						continue;
++					while( end < raw.size() && ( isDigit( raw[end] ) || raw[end] == L'.' || raw[end] == L':' || raw[end] == L',' ) )
++						++end;
++					// a number never ends in punctuation ("100." at a sentence's end)
++					while( end > at && !isDigit( raw[end - 1] ) )
++						--end;
++					for( size_t k = at; k < end; ++k )
++						tones[k] = TONE_BRIGHT_GREEN;
++				}
++			}
++			for( size_t i = 0; i < raw.size(); ++i )
++			{
++				const char *picture = line.part != PART_PLAIN ? pictureName( raw[i] ) : nullptr;
++				if( picture && !( havePicture && havePicture( picture ) ) )
++					picture = nullptr;
++				if( picture )
++				{
++					Run run;
++					run.text.assign( 1, raw[i] );
++					run.tone = tones[i];
++					run.picture = picture;
++					line.runs.push_back( run );
++					continue;
++				}
++				if( line.runs.empty() || line.runs.back().picture || line.runs.back().tone != tones[i] )
++				{
++					Run run;
++					run.tone = tones[i];
++					run.picture = nullptr;
++					line.runs.push_back( run );
++				}
++				line.runs.back().text.push_back( raw[i] );
++			}
++		}
++	}
++
++	/// The tooltip text as lines (split at line breaks, a trailing break gives a last blank line) with their runs.
++	/// `havePicture` says whether a mapped image exists; without it (or with nullptr) every icon letter stays text.
++	inline std::vector<Line> parse( const std::wstring &text, HavePicture havePicture )
++	{
++		std::vector<Line> lines;
++		if( text.empty() )
++			return lines;
++		std::vector<std::wstring> raws;
++		size_t at = 0;
++		for( ;; )
++		{
++			const size_t end = text.find( L'\n', at );
++			std::wstring raw = text.substr( at, end == std::wstring::npos ? std::wstring::npos : end - at );
++			while( !raw.empty() && raw.back() == L'\r' )
++				raw.pop_back();
++			raws.push_back( raw );
++			if( end == std::wstring::npos )
++				break;
++			at = end + 1;
++		}
++
++		std::vector<Part> parts( raws.size() );
++		bool anyOurs = false;
++		for( size_t i = 0; i < raws.size(); ++i )
++		{
++			parts[i] = detail::partOf( raws[i] );
++			anyOurs = anyOurs || detail::isOurs( parts[i] );
++		}
++		// Only a text with our lines gets a role and a description colour; any other text stays stock.
++		size_t firstOurs = raws.size();
++		if( anyOurs )
++		{
++			bool first = true;
++			for( size_t i = 0; i < raws.size(); ++i )
++			{
++				if( parts[i] == PART_BLANK )
++					continue;
++				if( parts[i] == PART_PLAIN )
++					parts[i] = first ? PART_ROLE : PART_DESCRIPTION;
++				else if( firstOurs == raws.size() && parts[i] != PART_REQUIRES )
++					firstOurs = i;
++				first = false;
++			}
++		}
++		// The divider: the blank row right above the first of our lines, when text stands above it.
++		size_t divider = raws.size();
++		if( firstOurs < raws.size() && firstOurs > 0 && parts[firstOurs - 1] == PART_BLANK )
++		{
++			for( size_t i = 0; i + 1 < firstOurs; ++i )
++			{
++				if( parts[i] != PART_BLANK )
++				{
++					divider = firstOurs - 1;
++					break;
++				}
++			}
++		}
++
++		lines.reserve( raws.size() );
++		for( size_t i = 0; i < raws.size(); ++i )
++		{
++			Line line;
++			line.part = parts[i];
++			line.main = detail::toneOf( parts[i] );
++			line.divider = i == divider;
++			if( parts[i] != PART_BLANK )
++				detail::addRuns( line, raws[i], havePicture );
++			lines.push_back( line );
++		}
++		return lines;
++	}
++
++	/// The line as one run in its own colour, icon letters as text: how a line that wraps is drawn.
++	inline Line collapsed( const Line &line )
++	{
++		Line out;
++		out.part = line.part;
++		out.main = line.main;
++		out.divider = line.divider;
++		Run run;
++		run.tone = line.main;
++		run.picture = nullptr;
++		for( size_t i = 0; i < line.runs.size(); ++i )
++			run.text += line.runs[i].text;
++		if( !run.text.empty() )
++			out.runs.push_back( run );
++		return out;
++	}
++}
+diff --git a/Core/GameEngine/Source/GameClient/GUI/GUICallbacks/ControlBarPopupDescription.cpp b/Core/GameEngine/Source/GameClient/GUI/GUICallbacks/ControlBarPopupDescription.cpp
+index b12f537..a36f652 100644
+--- a/Core/GameEngine/Source/GameClient/GUI/GUICallbacks/ControlBarPopupDescription.cpp
++++ b/Core/GameEngine/Source/GameClient/GUI/GUICallbacks/ControlBarPopupDescription.cpp
+@@ -92,6 +92,7 @@
+ #include "GameClient/MetaEvent.h"
+ #include "GameClient/ControlBar.h"
+ #include "GameClient/DisplayStringManager.h"
++#include "GameClient/GXTooltipDraw.h"	// each part of the tooltip in its own colour
+ #include "GameLogic/GameLogic.h"
+ #include "GameLogic/Module/OverchargeBehavior.h"
+ #include "GameLogic/Module/ProductionUpdate.h"
+@@ -769,6 +770,7 @@ void ControlBar::populateBuildTooltipLayout( const CommandButton *commandButton,
+  		win->winSetSize(size.x, size.y + diffSize);
+ 
+ 		GadgetStaticTextSetText(win, descrip);
++		win->winSetDrawFunc( GXTooltipDraw::draw );
+ 	}
+ 	m_buildToolTipLayout->hide(FALSE);
+ }
+@@ -788,6 +790,7 @@ void ControlBar::hideBuildTooltipLayout()
+ 
+ void ControlBar::deleteBuildTooltipLayout()
+ {
++	GXTooltipDraw::release();	// its strings go before the layout
+ 	m_showBuildToolTipLayout = FALSE;
+ 	prevWindow= nullptr;
+ 	m_buildToolTipLayout->hide(TRUE);
