@@ -6,15 +6,22 @@ import tempfile
 import unittest
 
 import build_lend_lease_fix as ll
+import build_play_as_tao as tao
 from tests.paths import CHAOS_INI_GIB, GAME_DIR, HAVE_CHAOS_INI
-from tools import mapcopy, mapfile
+from tools import mapcopy, mapfile, mapswap, play_as
 
 CHAOS_DIR = os.path.dirname(CHAOS_INI_GIB)
 BLOCK = "Object ChinaCommandCenter\r\n  RemoveModule ModuleTag_18\r\nEnd\r\n"
+CHINA01 = "China01 Chaos Tank"
 
 
 def map_path(name):
     return os.path.join(mapcopy.source_folder(ll.MAPS_DIR, name), name + ".map")
+
+
+def shape_of(a):
+    """(name, type number, [(param type, int, real, string)]) of a condition or action."""
+    return (a.name, a.type_value, [(p.ptype, p.int_value, round(p.real_value, 4), p.str_value) for p in a.params])
 
 
 class FixMapIniTest(unittest.TestCase):
@@ -101,6 +108,81 @@ class WriteCopyTest(unittest.TestCase):
         dst = mapcopy.write_copy(self.maps, "Src", "Out", b"new", None)
         self.assertEqual(sorted(os.listdir(dst)), ["Out.map", "Out.tga"])
         self.assertEqual(self._read("Out", "Out.map"), b"new")
+
+
+@unittest.skipUnless(os.path.exists(map_path(CHINA01)) and os.path.exists(map_path("China02 Chaos Tank")),
+                     "udr's China01/02 Chaos Tank not installed")
+class TruckTest(unittest.TestCase):
+    """China01's intro waits for the GLA nuke truck to drive into its blast area; on Vanguard the truck dies on the way
+    and the intro stops on its last shot. The copy gets the Tao copy's spare truck (the user, 2026-12-22: "on kwai map
+    lend lease fix mission 1 it stuck too, please fix like tao map")."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.maps = tempfile.mkdtemp()
+        for name in (CHINA01, "China02 Chaos Tank"):
+            shutil.copytree(mapcopy.source_folder(ll.MAPS_DIR, name), os.path.join(cls.maps, name))
+        cls.dst = ll.build(cls.maps, CHINA01, CHINA01 + ll.SUFFIX)
+        cls.two = ll.build(cls.maps, "China02 Chaos Tank", "China02 Chaos Tank" + ll.SUFFIX)
+        cls.after = cls.read(cls.dst, CHINA01 + ll.SUFFIX + ".map")
+        with open(map_path(CHINA01), "rb") as f:
+            cls.udr = mapfile.decompress_map(f.read())
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.maps)
+
+    @staticmethod
+    def read(*parts):
+        with open(os.path.join(*parts), "rb") as f:
+            return f.read()
+
+    def test_names(self):
+        self.assertEqual(ll.truck_names().truck_scripts, ("LendLeaseFix_TruckArrived", "LendLeaseFix_TruckLateClock",
+                                                        "LendLeaseFix_TruckLate", "LendLeaseFix_SpareTruck"))
+        self.assertEqual(ll.truck_names().spare, "LendLeaseFix_SpareNukeTruck")
+
+    def test_only_china01(self):
+        self.assertEqual(play_as.TRUCK_MAPS & {src for src, _ in ll.COPIES}, {CHINA01})
+
+    def test_the_copy_is_udrs_map_with_the_spare_truck(self):
+        self.assertEqual(self.after, play_as.truck_fallback(ll.truck_names(), self.udr))
+
+    def test_four_scripts_first_and_udrs_as_they_were(self):
+        scripts, udr = list(mapfile.iter_scripts(self.after)), list(mapfile.iter_scripts(self.udr))
+        self.assertEqual([(s.side, s.name) for s in scripts[:4]], [("(neutral)", n) for n in ll.truck_names().truck_scripts])
+        self.assertEqual([(s.side, s.group, s.name, [shape_of(a) for a in s.actions]) for s in scripts[4:]],
+                         [(s.side, s.group, s.name, [shape_of(a) for a in s.actions]) for s in udr])
+        self.assertEqual(mapfile.placed(self.after), mapfile.placed(self.udr))
+        self.assertEqual(mapfile.teams(self.after), mapfile.teams(self.udr))
+        self.assertEqual(mapfile.waypoints(self.after), mapfile.waypoints(self.udr))
+        self.assertEqual(mapfile.polygons(self.after), mapfile.polygons(self.udr))
+        mapswap.check_chunks(self.after)
+
+    def test_the_scripts_are_the_tao_copys_renamed(self):
+        taos = {s.name.replace("PlayAsTao_", "LendLeaseFix_"): s
+                for s in mapfile.iter_scripts(play_as.truck_fallback(tao.TAO_GENERAL, self.udr))
+                if s.name in tao.TRUCK_SCRIPTS}
+        rename = lambda shape: (shape[0], shape[1], [(t, i, r, s.replace("PlayAsTao_", "LendLeaseFix_"))
+                                                     for t, i, r, s in shape[2]])
+        for s in list(mapfile.iter_scripts(self.after))[:4]:
+            with self.subTest(script=s.name):
+                t = taos[s.name]
+                self.assertEqual([[shape_of(c) for c in cl] for cl in s.conditions],
+                                 [[rename(shape_of(c)) for c in cl] for cl in t.conditions])
+                self.assertEqual([shape_of(a) for a in s.actions], [rename(shape_of(a)) for a in t.actions])
+                self.assertEqual((s.oneshot, s.active, s.difficulties, s.delay),
+                                 (t.oneshot, t.active, t.difficulties, t.delay))
+
+    def test_sidecars_and_map_ini_as_before(self):
+        src, out = os.path.join(self.maps, CHINA01), CHINA01 + ll.SUFFIX
+        self.assertEqual(sorted(os.listdir(self.dst)), [out + ".map", out + ".tga", "map.ini"])   # udr's has no .wak
+        self.assertEqual(self.read(self.dst, out + ".tga"), self.read(src, CHINA01 + ".tga"))
+        self.assertEqual(self.read(self.dst, "map.ini").decode("latin-1"), ll.fix_map_ini(mapcopy.read_map_ini(src)))
+
+    def test_other_copies_keep_udrs_map_as_it_is(self):
+        self.assertEqual(self.read(self.two, "China02 Chaos Tank" + ll.SUFFIX + ".map"),
+                         self.read(self.maps, "China02 Chaos Tank", "China02 Chaos Tank.map"))
 
 
 class CopiesTest(unittest.TestCase):

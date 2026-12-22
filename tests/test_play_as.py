@@ -44,6 +44,19 @@ class TaoTableTest(unittest.TestCase):
                          (g.truck_scripts, g.spare, g.arrived, g.late))
 
 
+class TruckNamesTest(unittest.TestCase):
+    def test_truck_names_for_a_copy_that_is_not_a_play_as_copy(self):   # build_lend_lease_fix.py's China01
+        n = play_as.TruckNames("LendLeaseFix_")
+        self.assertEqual(n.truck_scripts, ("LendLeaseFix_TruckArrived", "LendLeaseFix_TruckLateClock",
+                                           "LendLeaseFix_TruckLate", "LendLeaseFix_SpareTruck"))
+        self.assertEqual((n.spare, n.arrived, n.late),
+                         ("LendLeaseFix_SpareNukeTruck", "LendLeaseFix_TruckArrived", "LendLeaseFix_TruckLate"))
+
+    def test_a_general_names_them_the_same_way(self):
+        g, n = tao.TAO_GENERAL, play_as.TruckNames(tao.TAO_GENERAL.script_prefix)
+        self.assertEqual((g.truck_scripts, g.spare, g.arrived, g.late), (n.truck_scripts, n.spare, n.arrived, n.late))
+
+
 class SourceTest(unittest.TestCase):
     def test_kwai_source_is_the_module_facts(self):
         k = play_as.KWAI_SOURCE
