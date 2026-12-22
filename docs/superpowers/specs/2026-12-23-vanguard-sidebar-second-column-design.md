@@ -65,7 +65,10 @@ in a new `.wnd` file: that works for every general and every mod, and the mod sh
 
 ## As built (2026-12-23)
 
-- Fork branch `sidebar-col2` (off `my-build`), commit `d45c3b5`; files `ControlBar.h`, `ControlBar.cpp` only.
+- Fork branch `sidebar-col2` (off `my-build`), two commits (`d45c3b5` + "keep its state out of ControlBar.h"); only
+  `ControlBar.cpp` differs from `my-build`. The first build edited `ControlBar.h`, which is part of the source id, and
+  the id changed (run 51155041352, rejected). The second column's state is now file-static in `ControlBar.cpp`;
+  the rebuilt exe (run 51157070271, commit `fd6c512`) has the id `ZH=0x6F0DE24F G=0xB3732330`.
 - The second column is a **second instance of the side's own layout** (`winCreateLayout` on the same `.wnd`), not
   hand-made windows: its buttons, frames and tray are the mod's own. Its buttons take the array slots right after
   the first column's.
@@ -74,4 +77,4 @@ in a new `.wnd` file: that works for every general and every mod, and the mod sh
 - `gxSyncShortcutColumn2` runs every frame and after each fill: the second column sits one bar width toward the
   middle of the screen from wherever the first is (so it slides with it), hidden when the first is hidden or
   still has room.
-- Test build branch `try-all` = `sidebar-col2` + the throwaway tooltip test. Not checked in game yet.
+- Test build branch `try-all` = `sidebar-col2` + the throwaway tooltip test. Staged 2026-12-23 (exe 654E075C); not checked in game yet.
