@@ -39,7 +39,7 @@ class Api:
     def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
-                 picker=None):
+                 picker=None, folder_picker=None):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -54,6 +54,7 @@ class Api:
         self._gate = threading.Lock()      # pywebview runs every click in its own thread: one Apply or Play at a time
         self._warn = warn
         self._picker = picker or self._ask_picture
+        self._folder_picker = folder_picker or self._ask_folder
         self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
         self._busy, self._log, self._message = False, [], ""
         self._settings = cd.load_settings(settings_path)
@@ -87,6 +88,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False},
+                    "rings": True, "font": {"file": "", "name": "", "folder": "", "fonts": []},
                     "message": self._message}
 
     def _read_state(self):
@@ -118,6 +120,8 @@ class Api:
             "log": log,
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
             "hud": cd.hud_settings(self._user_dir),
+            "rings": cd.rings_on(self._user_dir),
+            "font": self._font_state(),
             "message": self._message,
         }
 
@@ -167,6 +171,39 @@ class Api:
 
     def set_hud(self, what, value):
         return self._do(lambda: cd.set_hud(self._user_dir, what, value, running=self._running))
+
+    def set_rings(self, on):
+        return self._do(lambda: cd.set_rings(self._user_dir, bool(on), running=self._running))
+
+    def _font_state(self):
+        """The font the game is told to use, and the font files of the folder the user last looked in."""
+        file = cd.font_file(self._user_dir)
+        folder = self._settings.get("font_folder") or (os.path.dirname(file) if file else "")
+        return {"file": file, "name": os.path.basename(file), "folder": folder, "fonts": cd.list_fonts(folder)}
+
+    def _ask_folder(self):
+        import webview
+        picked = self._window.create_file_dialog(webview.FOLDER_DIALOG) if self._window else None
+        return picked[0] if picked else None
+
+    def choose_font_folder(self):
+        def action():
+            folder = self._folder_picker()
+            if folder and os.path.isdir(folder):
+                self._settings["font_folder"] = folder
+                self._save()
+        return self._do(action)
+
+    def set_font(self, name):
+        """One of the listed font files by its name, or "" for the game's own fonts."""
+        def action():
+            if not name:
+                return cd.set_font(self._user_dir, "", running=self._running)
+            font = self._font_state()
+            if name not in font["fonts"]:
+                raise cd.DeskError(f"{name} is not a font file of that folder.")
+            cd.set_font(self._user_dir, os.path.join(font["folder"], name), running=self._running)
+        return self._do(action)
 
     def _ask_picture(self):
         """The file the user picks in the window's own dialog, or None."""

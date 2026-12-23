@@ -38,7 +38,7 @@ class DeskError(Exception):
 # ---------------------------------------------------------------- settings
 
 def _defaults():
-    return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None}
+    return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None}
 
 
 def _names(value):
@@ -61,6 +61,8 @@ def load_settings(path=SETTINGS):
     out["addons"] = _names(data.get("addons"))
     out["applied"] = _names(data.get("applied"))
     out["applying"] = _names(data.get("applying"))      # set while an Apply writes the mod folder; left = unfinished
+    if isinstance(data.get("font_folder"), str) and data["font_folder"]:
+        out["font_folder"] = data["font_folder"]        # where the Font row last looked for font files
     return out
 
 
@@ -68,7 +70,7 @@ def save_settings(settings, path=SETTINGS):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying")}, f, indent=2)
+        json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder")}, f, indent=2)
     os.replace(tmp, path)
 
 
@@ -270,11 +272,11 @@ HUD_SIDE = 512                                      # the picture is stretched o
 NO_USER_DIR = "The game's settings folder was not found."
 
 
-def _hud_lines(user_dir):
-    """{key in lower case: value} of GXHud.ini; a missing file is empty."""
+def _hud_lines(user_dir, file=HUD_FILE, encoding="latin-1"):
+    """{key in lower case: value} of one of the game's small settings files; a missing file is empty."""
     out = {}
     try:
-        with open(os.path.join(user_dir, HUD_FILE), encoding="latin-1") as f:
+        with open(os.path.join(user_dir, file), encoding=encoding, errors="replace") as f:
             for line in f:
                 key, sep, value = line.partition("=")
                 if sep and key.strip():
@@ -301,16 +303,17 @@ def hud_settings(user_dir):
             "picture": _number(lines.get("playerpicture")) > 0 and os.path.isfile(os.path.join(user_dir, HUD_PICTURE))}
 
 
-def _hud_write(user_dir, key, value):
-    """Set one line of GXHud.ini and leave every other line as it is (the game writes its own lines there too)."""
-    path = os.path.join(user_dir, HUD_FILE)
+def _hud_write(user_dir, key, value, file=HUD_FILE, encoding="latin-1"):
+    """Set one line of a settings file and leave every other line as it is (the game writes its own lines in
+    GXHud.ini too)."""
+    path = os.path.join(user_dir, file)
     try:
-        with open(path, encoding="latin-1", newline="") as f:
+        with open(path, encoding=encoding, errors="replace", newline="") as f:
             text = f.read()
     except FileNotFoundError:
         text = ""
     except OSError as e:
-        raise DeskError(f"Could not read {HUD_FILE}: {e}") from e
+        raise DeskError(f"Could not read {file}: {e}") from e
     eol = "\r\n" if "\r\n" in text or not text else "\n"
     lines, done = text.splitlines(), False
     for i, line in enumerate(lines):
@@ -320,11 +323,11 @@ def _hud_write(user_dir, key, value):
         lines.append(f"{key} = {value}")
     try:
         os.makedirs(user_dir, exist_ok=True)
-        with open(path + ".new", "w", encoding="latin-1", newline="") as f:
+        with open(path + ".new", "w", encoding=encoding, newline="") as f:
             f.write(eol.join(lines) + eol)
         os.replace(path + ".new", path)
     except OSError as e:
-        raise DeskError(f"Could not write {HUD_FILE}: {e}") from e
+        raise DeskError(f"Could not write {file}: {e}") from e
 
 
 def _hud_gate(user_dir, running):
@@ -385,6 +388,53 @@ def clear_picture(user_dir, running=None):
     except OSError as e:
         raise DeskError(f"Could not remove the picture: {e}") from e
     _hud_write(user_dir, "PlayerPicture", "0")
+
+# ---------------------------------------------------------------- range rings and the game's font (our build)
+
+RINGS_FILE = "GXRings.ini"                          # "Rings = On" / "Rings = Off"; no file = on (GXRangeRings.h)
+FONT_FILE = "GXFont.ini"                            # "FontFile = <full path>"; none = the game's own fonts (GXFontFile.h)
+FONT_KINDS = (".ttf", ".otf")                       # single fonts only: the game refuses collections (.ttc)
+
+
+def rings_on(user_dir):
+    """Range rings on selection and while placing: on unless the file says Off, No, False or 0."""
+    if not user_dir:
+        return True
+    return _hud_lines(user_dir, RINGS_FILE).get("rings", "on").strip().lower() not in ("off", "no", "false", "0")
+
+
+def set_rings(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Rings", "On" if on else "Off", RINGS_FILE, "ascii")
+
+
+def font_file(user_dir):
+    """The full path the game is told to take its font from, or "" for its own fonts."""
+    if not user_dir:
+        return ""
+    return _hud_lines(user_dir, FONT_FILE, "utf-8").get("fontfile", "").strip().strip('"')
+
+
+def list_fonts(folder):
+    """The font files of one folder (not its sub-folders), by name."""
+    try:
+        return sorted((n for n in os.listdir(folder)
+                       if n.lower().endswith(FONT_KINDS) and os.path.isfile(os.path.join(folder, n))), key=str.lower)
+    except OSError:
+        return []
+
+
+def set_font(user_dir, path, running=None):
+    """One font for the whole game: the full path of a .ttf / .otf, or "" for the game's own fonts."""
+    if path:
+        if not path.lower().endswith(FONT_KINDS):
+            raise DeskError("Pick a .ttf or .otf font file.")
+        if not os.path.isfile(path):
+            raise DeskError(f"{os.path.basename(path)} is not there any more.")
+        path = os.path.abspath(path)
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "FontFile", path or "", FONT_FILE, "utf-8")
+
 
 # ---------------------------------------------------------------- the game
 

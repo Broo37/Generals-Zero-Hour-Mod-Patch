@@ -118,3 +118,18 @@ Like every change here they are refused while the game runs, and they show from 
 - The Game screen box shows an example of the row for the current choice (six drawings in `ui\examples`, made from
   one of the user's screenshots: words or pictures, each with the old bar, the usage bar or no bar). The caption says
   it is a drawing.
+
+## Range rings and Font rows (2026-12-23)
+
+Two more rows in the Game screen box, for features of our own Vanguard build. Both write a small file next to
+`GXHud.ini` (`Documents\GeneralsX\GeneralsZH`), read by the game once at its start, and both are refused while the
+game runs.
+
+| Row | File | What is written |
+|---|---|---|
+| Range rings (switch) | `GXRings.ini` | `Rings = On` / `Rings = Off`. No file = on |
+| Font for the whole game | `GXFont.ini` | `FontFile = <full path>`; "Game default" leaves the value empty. Other lines (`Keep`, `Face`) are kept |
+
+The Font row: "Choose folder" opens a folder dialog; the `.ttf` / `.otf` files of that folder (not its sub-folders,
+no `.ttc`) show as buttons, plus "Game default". The folder is remembered in the launcher's settings (`font_folder`).
+The font contract is in `docs/vanguard-font-file.md` on branch `vanguard-font`.

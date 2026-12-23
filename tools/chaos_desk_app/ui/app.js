@@ -154,6 +154,27 @@
     $("picture-choose").disabled = state.busy;
     $("picture-remove").disabled = state.busy || !h.picture;
 
+    var rings = $("rings");
+    rings.innerHTML = "";
+    rings.appendChild(switchRow(state.rings !== false, false, "Range rings",
+      "Rings when you select a defense or place one. Holding Caps Lock shows all your defenses either way.", "",
+      function (on) { call("set_rings", on); }));
+    var f = state.font || { file: "", name: "", folder: "", fonts: [] };
+    $("font-state").textContent = f.name || "game default";
+    $("font-folder").disabled = state.busy;
+    var fonts = $("fonts");
+    fonts.innerHTML = "";
+    [""].concat(f.fonts).forEach(function (name) {
+      var btn = el("button", "", name || "Game default");
+      btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", (name ? name === f.name : !f.file) ? "true" : "false");
+      btn.disabled = state.busy;
+      btn.addEventListener("click", function () { call("set_font", name); });
+      fonts.appendChild(btn);
+    });
+    if (!f.fonts.length) fonts.appendChild(el("span", "empty", f.folder ? "No .ttf or .otf files in that folder." : "Choose a folder to see its font files."));
+
     $("hint").textContent = state.busy ? "Building the Chaos package. This takes a moment."
       : state.is_chaos && state.pending ? "Play uses the add-ons from the last finished Apply." : "";
     $("play").disabled = state.busy || !b.commit;
@@ -186,6 +207,7 @@
   $("open-maps").addEventListener("click", function () { call("open_folder", "maps"); });
   $("picture-choose").addEventListener("click", function () { call("choose_picture"); });
   $("picture-remove").addEventListener("click", function () { call("remove_picture"); });
+  $("font-folder").addEventListener("click", function () { call("choose_font_folder"); });
   $("message-close").addEventListener("click", function () { call("dismiss"); });
 
   if (sample || (api() && api().state)) call("state");

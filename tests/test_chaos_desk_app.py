@@ -58,8 +58,9 @@ class ApiTests(unittest.TestCase):
 
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
-        self.assertEqual(public, ["apply", "choose_picture", "dismiss", "open_folder", "open_settings", "pick_mod",
-                                  "play", "remove_picture", "set_hud", "set_patch", "state", "toggle_addon"])
+        self.assertEqual(public, ["apply", "choose_font_folder", "choose_picture", "dismiss", "open_folder",
+                                  "open_settings", "pick_mod", "play", "remove_picture", "set_font", "set_hud",
+                                  "set_patch", "set_rings", "state", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
         s = self.api().state()
@@ -293,6 +294,38 @@ class ApiTests(unittest.TestCase):
         s = api.choose_picture()
         self.assertEqual((s["message"], len(asked)), (cd.CLOSE_FIRST, 1))       # the dialog is not even opened
         self.assertFalse(os.path.exists(os.path.join(self.root, "Docs", "GXHud.ini")))
+
+    def test_range_rings_switch(self):
+        api = self.api()
+        self.assertTrue(api.state()["rings"])
+        s = api.set_rings(False)
+        self.assertEqual((s["rings"], s["message"]), (False, ""))
+        self.is_running = True
+        s = api.set_rings(True)
+        self.assertEqual((s["rings"], s["message"]), (False, cd.CLOSE_FIRST))
+
+    def test_font_folder_then_font_then_game_default(self):
+        fonts = os.path.join(self.root, "My Fonts")
+        os.makedirs(fonts)
+        for name in ("B.ttf", "a.otf"):
+            self.put(os.path.join(fonts, name))
+        api = self.api(folder_picker=lambda: fonts)
+        self.assertEqual(api.state()["font"], {"file": "", "name": "", "folder": "", "fonts": []})
+        s = api.choose_font_folder()
+        self.assertEqual((s["font"]["folder"], s["font"]["fonts"]), (fonts, ["a.otf", "B.ttf"]))
+        s = api.set_font("B.ttf")
+        self.assertEqual((s["font"]["name"], s["font"]["file"], s["message"]), ("B.ttf", os.path.join(fonts, "B.ttf"), ""))
+        self.assertIn("not a font file of that folder", api.set_font("..\\cfg.yaml")["message"])
+        self.assertEqual(self.api().state()["font"]["folder"], fonts)       # remembered for the next start
+        s = api.set_font("")
+        self.assertEqual((s["font"]["name"], s["font"]["file"], s["font"]["fonts"]), ("", "", ["a.otf", "B.ttf"]))
+        self.is_running = True
+        self.assertEqual(api.set_font("B.ttf")["message"], cd.CLOSE_FIRST)
+
+    def test_folder_dialog_closed_keeps_the_folder(self):
+        api = self.api(folder_picker=lambda: None)
+        s = api.choose_font_folder()
+        self.assertEqual((s["font"]["folder"], s["message"]), ("", ""))
 
     def test_open_settings_starts_vanguards_launcher(self):
         api = self.api()

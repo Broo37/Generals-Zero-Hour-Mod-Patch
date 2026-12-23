@@ -59,13 +59,13 @@ class Folders(unittest.TestCase):
 class SettingsTests(Folders):
     def test_defaults_when_there_is_no_file(self):
         self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
-                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None})
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None})
 
     def test_round_trip(self):
         path = self.path("ChaosDesk", "settings.json")
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
         self.assertEqual(cd.load_settings(path),
-                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None})
+                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None})
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": [], "applying": ["A"]}, path)
         self.assertEqual(cd.load_settings(path)["applying"], ["A"])
 
@@ -77,7 +77,7 @@ class SettingsTests(Folders):
         self.assertEqual(cd.load_settings(path)["addons"], None)
         with open(path, "w") as f:
             json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
-        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None})
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None})
 
 
 class ModTests(Folders):
@@ -506,6 +506,70 @@ class HudTests(unittest.TestCase):
     def test_a_line_without_its_file_is_no_picture(self):
         self.write("PlayerPicture = 750\r\n")
         self.assertFalse(cd.hud_settings(self.user)["picture"])
+
+
+class RingsAndFontTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.user = os.path.join(self.tmp.name, "user")
+        self.fonts = os.path.join(self.tmp.name, "My Fonts")
+        os.makedirs(self.user)
+        os.makedirs(os.path.join(self.fonts, "sub"))
+        for name in ("Zed.ttf", "alpha.OTF", "notes.txt", "set.ttc", os.path.join("sub", "deep.ttf")):
+            with open(os.path.join(self.fonts, name), "wb") as f:
+                f.write(b"x")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def text(self, name):
+        with open(os.path.join(self.user, name), encoding="utf-8", newline="") as f:
+            return f.read()
+
+    def test_rings_are_on_until_the_file_says_off(self):
+        self.assertTrue(cd.rings_on(self.user))
+        self.assertTrue(cd.rings_on(""))
+        cd.set_rings(self.user, False, running=lambda: False)
+        self.assertEqual(self.text(cd.RINGS_FILE), "Rings = Off\r\n")
+        self.assertFalse(cd.rings_on(self.user))
+        cd.set_rings(self.user, True, running=lambda: False)
+        self.assertEqual(self.text(cd.RINGS_FILE), "Rings = On\r\n")
+        for word in ("off", "NO", "False", "0"):
+            with open(os.path.join(self.user, cd.RINGS_FILE), "w") as f:
+                f.write(f"; note\nrings={word}\n")
+            self.assertFalse(cd.rings_on(self.user), word)
+
+    def test_fonts_of_a_folder(self):
+        self.assertEqual(cd.list_fonts(self.fonts), ["alpha.OTF", "Zed.ttf"])       # no .ttc, no sub-folders
+        self.assertEqual(cd.list_fonts(os.path.join(self.fonts, "gone")), [])
+
+    def test_font_line_and_back_to_the_games_own(self):
+        self.assertEqual(cd.font_file(self.user), "")
+        with open(os.path.join(self.user, cd.FONT_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write("; one font\r\nKeep = CCN*\r\n")
+        path = os.path.join(self.fonts, "Zed.ttf")
+        cd.set_font(self.user, path, running=lambda: False)
+        self.assertEqual(self.text(cd.FONT_FILE), f"; one font\r\nKeep = CCN*\r\nFontFile = {path}\r\n")
+        self.assertEqual(cd.font_file(self.user), path)
+        cd.set_font(self.user, "", running=lambda: False)
+        self.assertEqual(self.text(cd.FONT_FILE), "; one font\r\nKeep = CCN*\r\nFontFile = \r\n")
+        self.assertEqual(cd.font_file(self.user), "")
+
+    def test_a_quoted_path_reads_without_its_quotes(self):
+        with open(os.path.join(self.user, cd.FONT_FILE), "w", encoding="utf-8") as f:
+            f.write('fontfile = "D:\\Fonts\\A b.ttf"\n')
+        self.assertEqual(cd.font_file(self.user), "D:\\Fonts\\A b.ttf")
+
+    def test_refusals(self):
+        path = os.path.join(self.fonts, "Zed.ttf")
+        for change, words in ((lambda: cd.set_font(self.user, os.path.join(self.fonts, "set.ttc"), running=lambda: False), ".ttf or .otf"),
+                              (lambda: cd.set_font(self.user, os.path.join(self.fonts, "gone.ttf"), running=lambda: False), "not there"),
+                              (lambda: cd.set_font(self.user, path, running=lambda: True), cd.CLOSE_FIRST),
+                              (lambda: cd.set_rings(self.user, False, running=lambda: True), cd.CLOSE_FIRST)):
+            with self.assertRaises(cd.DeskError) as e:
+                change()
+            self.assertIn(words, str(e.exception))
+        self.assertEqual(os.listdir(self.user), [])
 
 
 class RealFolderTests(unittest.TestCase):
