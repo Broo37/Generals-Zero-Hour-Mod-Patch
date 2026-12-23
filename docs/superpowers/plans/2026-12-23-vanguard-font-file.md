@@ -41,7 +41,7 @@ The picker is not in this plan: the launcher session writes `GXFont.ini`.
 ### Task 1: The rules header and its test
 
 **Files:**
-- Create: `GeneralsMD/Code/GameEngine/Include/GameClient/GXFontFile.h` (branch `font-file`)
+- Create: `Core/GameEngine/Include/GameClient/GXFontFile.h` (branch `font-file`)
 - Create: `ci/gxfontfile_test.cpp`, `.github/workflows/test-font-file.yml` (fork `main`; copy `test-modlist.yml`,
   default ref `font-file`, exe name `gxfontfile_test.exe`)
 
@@ -87,7 +87,7 @@ bounds-checked against `size` before reading.
 - Modify: `Core/GameEngine/Source/GameClient/GlobalLanguage.cpp` (inside the existing `#if defined(_WIN32)` block
   that loads Russo One, after it)
 - Modify: `Core/GameEngine/Source/GameClient/GUI/GameFont.cpp` (`FontLibrary::getFont`, before the list search)
-- Modify: `GeneralsMD/Code/GameEngine/Include/GameClient/GXFontFile.h` (add the small Windows glue below, inside
+- Modify: `Core/GameEngine/Include/GameClient/GXFontFile.h` (add the small Windows glue below, inside
   `#if defined(_WIN32)`, `inline`)
 
 **Interfaces:**

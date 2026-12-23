@@ -62,7 +62,7 @@ your pick".
 - **Swapping:** one line at the top of `FontLibrary::getFont` (`Core/GameEngine/Source/GameClient/GUI/GameFont.cpp`):
   the asked-for name becomes the chosen face unless it is a kept face. All ~100 callers go through it.
 - **Code shape:** the rules (ini lines, kept-face match, reading the family name from a font file's `name` table) in one
-  header, `GeneralsMD/Code/GameEngine/Include/GameClient/GXFontFile.h`, with no engine types, so it compiles alone.
+  header, `Core/GameEngine/Include/GameClient/GXFontFile.h`, with no engine types, so it compiles alone.
   Header-only keeps the source id (a new `.cpp` moved it on the mods list).
 - **Log lines** (for the load check): `[GXFONT] user font face='<name>' file=<path> OK keep=<list>` or
   `[GXFONT] user font file=<path> REFUSED: <reason>`.
