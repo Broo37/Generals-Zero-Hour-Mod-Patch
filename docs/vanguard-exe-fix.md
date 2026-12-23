@@ -187,6 +187,20 @@ build and stage again, until Vanguard ships them; then delete the shortcut and `
   `build_vanguard_chaos.py` run will renumber it.
 - Not seen in game yet: nothing of the second column or the colours of this build (four earlier throwaway tooltip
   builds were; the last one showed the last row inside the box).
+## The player HUD row: INCOME and POWER share by need (2026-12-23)
+
+User, 2026-12-23, in a mission with the player HUD on (screenshot): **the second column works** (ship bombardment and
+ICBM sit side by side under the side bar), but in the HUD row `POWER USED 127 / 210` ran under the CASH box: the last
+digit was cut off. Income was `+$11,330 /MIN`.
+
+Cause (`GXSpectatorHud.inl::drawOwnStrip`): INCOME and POWER each got exactly half of the room left of the money box,
+whatever they held. Chaos's five-figure income leaves POWER too little.
+
+Fix, fork branch `hud-row-fit` (commit `611e76f`): the two cells share by what their text needs
+(`GXOwnRowFit.h::split`, pure, 7 checks in `ci/gxownrowfit_test.cpp` on the fork's `main`; RED run `51256809975`,
+GREEN `51256998749`). While both fit their even half nothing moves. When both are long the heading reads `POWER`
+instead of `POWER USED`. The `.inl` is on the source-id exclusion list and the header is new: source id unchanged
+(`ZH=0x6F0DE24F G=0xB3732330`, checked locally on the branch and on `try-all`).
 ## In-game checks
 
 Load check passed 2026-12-22 (no window): main menu in 8 s, save `00000034` in 11 s, no crash. The checks below need
@@ -205,7 +219,7 @@ the user's eyes.
    patches and the Game row. An archive without a name shows under Other by its file name.
 9. The X and Esc close it. While it is open, the menu behind it does not react.
 10. The other menu buttons still work; start a skirmish, come back to the menu, open the list again.
-11. USA Laser save, after Paradrop: the ship bombardment button sits in a second column beside the side bar; it fires,
+11. (SEEN by the user 2026-12-23: the second column shows; firing and count-down not reported.) USA Laser save, after Paradrop: the ship bombardment button sits in a second column beside the side bar; it fires,
     its countdown runs, its tooltip shows. A general with few powers still has one column.
 12. A unit's build tooltip (Laser Crusader): role white, description grey, a thin line, STRONG green, WEAK red, the
     HP line gold, weapon lines light blue with a white label; colour pictures where the icon letters were.
@@ -216,3 +230,4 @@ the user's eyes.
     there is room.
 16. The longest tooltip you know: the last row is inside the box. A long line that wraps is one colour: that is meant.
 17. A button with none of our lines (a plain order button): reads as before.
+18. Player HUD row with a big income (Chaos mission): INCOME, POWER and CASH all read in full, nothing runs under the money box.
