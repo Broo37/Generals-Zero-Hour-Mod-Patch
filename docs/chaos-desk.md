@@ -1,4 +1,7 @@
-# Chaos Desk: a small launcher for our own Vanguard build
+# Field Desk: a small launcher for our own Vanguard build
+
+Renamed on 2026-12-23 (the user's pick): it was first called Chaos Desk, and the files, the settings folder
+(`%LOCALAPPDATA%\ChaosDesk`) and the older notes below keep that name.
 
 Not an add-on. A window of our own (Python + pywebview, this PC only) that picks the mod, shows what is in it,
 switches Chaos's add-ons and Vanguard's optional patches, and starts **our own Vanguard build**
@@ -9,7 +12,7 @@ Design: [specs/2026-12-23-vanguard-launcher-design.md](superpowers/specs/2026-12
 
 ## Start it
 
-Desktop shortcut **Chaos Desk** (made by `tools\chaos_desk_app\make_shortcut.ps1`), or:
+Desktop shortcut **Field Desk** (icon `tools\chaos_desk_app\field-desk.ico`: a star over two stripes) (made by `tools\chaos_desk_app\make_shortcut.ps1`), or:
 
 ```powershell
 pythonw -I tools\chaos_desk_app\app.py
@@ -106,3 +109,12 @@ Three choices for how our build draws the player HUD (details in `docs/vanguard-
 They are written to the game's own settings folder (Documents\GeneralsX\GeneralsZH: `GXHud.ini`, and
 `Textures\GXOwnPicture.tga`), never to the official install or GenLauncher. Every other line of `GXHud.ini` is kept.
 Like every change here they are refused while the game runs, and they show from the next time the game starts.
+
+## Ours apart from Vanguard's (2026-12-23)
+
+- Left list: "Our mods" are the mod folders our tools built (they hold `gxmodlist.txt`); "From Vanguard" is plain
+  Zero Hour and every other folder of the Mods folder.
+- Sheet: under "Ours" the add-ons, the Game screen box and what is in the mod; under "From Vanguard" its patches.
+- The Game screen box shows an example of the row for the current choice (six drawings in `ui\examples`, made from
+  one of the user's screenshots: words or pictures, each with the old bar, the usage bar or no bar). The caption says
+  it is a drawing.

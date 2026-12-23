@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chaos Desk</title>
+<title>Field Desk</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <h1>Chaos Desk</h1>
+  <h1>Field Desk</h1>
   <p class="build" id="build"></p>
 </header>
 
@@ -19,8 +19,12 @@
 
 <main class="desk">
   <nav class="mods" aria-label="Mod">
-    <h2>Play with</h2>
-    <ul id="mods"></ul>
+    <div class="modlists">
+      <h2 id="mods-ours-head">Our mods</h2>
+      <ul id="mods-ours"></ul>
+      <h2>From Vanguard</h2>
+      <ul id="mods"></ul>
+    </div>
     <div class="folders">
       <button type="button" class="quiet" id="open-mod">Open mod folder</button>
       <button type="button" class="quiet" id="open-maps">Open maps folder</button>
@@ -33,6 +37,8 @@
       <p id="mod-facts"></p>
     </div>
 
+    <p class="owner ours">Ours</p>
+
     <div id="chaos-only">
       <div class="heading">
         <h3>Add-ons</h3>
@@ -43,20 +49,26 @@
       <ul class="switches" id="addons"></ul>
     </div>
 
-    <div id="contents">
-      <div class="heading"><h3>In this mod</h3></div>
-      <ul class="rows" id="rows"></ul>
-    </div>
-
     <div class="heading"><h3>Game screen</h3><p class="aside">Shows from the next time the game starts</p></div>
     <ul class="switches" id="hud"></ul>
     <div class="choice" id="hud-bar" role="radiogroup" aria-label="Power bar"></div>
+    <figure class="example">
+      <img id="hud-example" alt="">
+      <figcaption id="hud-example-note"></figcaption>
+    </figure>
     <div class="picture">
       <span class="name">Your picture in the emblem box</span>
       <span class="tag" id="picture-state"></span>
       <button type="button" class="quiet" id="picture-choose">Choose picture</button>
       <button type="button" class="quiet" id="picture-remove">Remove picture</button>
     </div>
+
+    <div id="contents">
+      <div class="heading"><h3>In this mod</h3></div>
+      <ul class="rows" id="rows"></ul>
+    </div>
+
+    <p class="owner">From Vanguard</p>
 
     <div class="heading"><h3>Vanguard patches</h3><p class="aside">Only for this copy of the game</p></div>
     <ul class="switches" id="patches"></ul>

@@ -85,13 +85,15 @@ class ModTests(Folders):
         os.makedirs(self.path("Mods", "Shockwave Chaos"))
         os.makedirs(self.path("Mods", "Another Mod"))
         self.write("Mods\\notes.txt")
+        self.write("Mods\\Shockwave Chaos\\" + vm.MOD_LIST)        # our builder's list: this one is ours
         self.assertEqual(cd.list_mods(self.path("Mods")),
-                         [{"name": cd.ZERO_HOUR, "path": None},
-                          {"name": "Another Mod", "path": self.path("Mods", "Another Mod")},
-                          {"name": "Shockwave Chaos", "path": self.path("Mods", "Shockwave Chaos")}])
+                         [{"name": cd.ZERO_HOUR, "path": None, "ours": False},
+                          {"name": "Another Mod", "path": self.path("Mods", "Another Mod"), "ours": False},
+                          {"name": "Shockwave Chaos", "path": self.path("Mods", "Shockwave Chaos"),
+                           "ours": True}])
 
     def test_list_mods_no_folder(self):
-        self.assertEqual(cd.list_mods(self.path("nothing")), [{"name": cd.ZERO_HOUR, "path": None}])
+        self.assertEqual(cd.list_mods(self.path("nothing")), [{"name": cd.ZERO_HOUR, "path": None, "ours": False}])
 
     def test_details_from_the_list_file(self):
         mod = self.path("Mods", "Chaos")

@@ -21,7 +21,7 @@
   var state = {
     build: { ref: "try-all", commit: "2244d4e538cae4545581d39f2b3b62cb7d957357", sha256: "16BB9825" },
     zero_hour: "Zero Hour",
-    mods: [{ name: "Zero Hour" }, { name: "Contra X" }, { name: "Shockwave Chaos" }],
+    mods: [{ name: "Zero Hour" }, { name: "Contra X" }, { name: "Shockwave Chaos", ours: true }],
     mod: "Shockwave Chaos",
     is_chaos: true,
     details: {

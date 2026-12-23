@@ -82,7 +82,7 @@ class Api:
             return self._read_state()
         except OSError as e:               # a folder that cannot be read must not leave the page without an answer
             self._message = f"Could not read a folder: {e}"
-            return {"build": {}, "zero_hour": cd.ZERO_HOUR, "mods": [{"name": cd.ZERO_HOUR}],
+            return {"build": {}, "zero_hour": cd.ZERO_HOUR, "mods": [{"name": cd.ZERO_HOUR, "ours": False}],
                     "mod": self._settings["mod"], "is_chaos": False,
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
@@ -106,7 +106,7 @@ class Api:
         return {
             "build": cd.build_info(self._run_dir),
             "zero_hour": cd.ZERO_HOUR,
-            "mods": [{"name": m["name"]} for m in mods],
+            "mods": [{"name": m["name"], "ours": m["ours"]} for m in mods],
             "mod": self._settings["mod"],
             "is_chaos": self._settings["mod"] == vm.MOD_NAME,
             "details": cd.mod_details(self._mod_path()),
@@ -283,7 +283,7 @@ class Api:
 def main():
     import webview
     api = Api()
-    api._window = webview.create_window("Chaos Desk", url=UI, js_api=api, width=1100, height=720,
+    api._window = webview.create_window(cd.APP_NAME, url=UI, js_api=api, width=1100, height=720,
                                         min_size=(820, 560), background_color="#1d2520")
     webview.start()
 

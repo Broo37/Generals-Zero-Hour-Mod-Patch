@@ -22,6 +22,7 @@ from tools import vanguard_mod as vm
 RUN_DIR = r"C:\dev\GeneralsX-run"                 # our own build, staged by tools\vanguard_exe\stage.ps1
 PATCH_DIR = os.path.join(RUN_DIR, "GeneralsXPatch")
 SETTINGS = os.path.join(os.environ.get("LOCALAPPDATA", ""), "ChaosDesk", "settings.json")
+APP_NAME = "Field Desk"                            # the window and the shortcut; files keep the first name
 ZERO_HOUR = "Zero Hour"                           # the entry that plays without a mod
 EXE = "generalszh.exe"
 OFF = ".off"
@@ -74,13 +75,14 @@ def save_settings(settings, path=SETTINGS):
 # ---------------------------------------------------------------- mods
 
 def list_mods(mods_dir):
-    """Zero Hour, then every folder of the Mods folder by name."""
-    out = [{"name": ZERO_HOUR, "path": None}]
+    """Zero Hour, then every folder of the Mods folder by name. `ours`: our tools built it (it holds the list our
+    build's MODS screen reads); the rest came with Vanguard or its own launcher."""
+    out = [{"name": ZERO_HOUR, "path": None, "ours": False}]
     if os.path.isdir(mods_dir):
         for name in sorted(os.listdir(mods_dir), key=str.lower):
             full = os.path.join(mods_dir, name)
             if os.path.isdir(full):
-                out.append({"name": name, "path": full})
+                out.append({"name": name, "path": full, "ours": os.path.isfile(os.path.join(full, vm.MOD_LIST))})
     return out
 
 

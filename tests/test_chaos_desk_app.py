@@ -68,6 +68,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(cd.load_settings(self.settings)["applied"], ["Chaos Zoom Out", "Ctrl Bar Pro"])
         self.assertEqual((s["mod"], s["is_chaos"], s["build"]["commit"]), (vm.MOD_NAME, True, "abc1234"))
         self.assertEqual([m["name"] for m in s["mods"]], [cd.ZERO_HOUR, "Other", vm.MOD_NAME])
+        self.assertEqual([m["ours"] for m in s["mods"]], [False, False, False])     # no list file of ours in them
         self.assertEqual([a["look"] for a in s["addons"]], [True, True, False, False, False])
         self.assertEqual([a["name"] for a in s["addons"] if not a["ready"]], ["Empty One"])
 

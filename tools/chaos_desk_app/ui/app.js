@@ -61,17 +61,22 @@
     $("message").hidden = !state.message;
     $("message-text").textContent = state.message || "";
 
-    var mods = $("mods");
+    var mods = $("mods"), ours = $("mods-ours"), anyOurs = false;
     mods.innerHTML = "";
+    ours.innerHTML = "";
     state.mods.forEach(function (m) {
+      anyOurs = anyOurs || !!m.ours;
       var li = el("li"), btn = el("button", "", m.name);
       btn.type = "button";
       btn.disabled = state.busy;
       if (m.name === state.mod) btn.setAttribute("aria-current", "true");
       btn.addEventListener("click", function () { call("pick_mod", m.name); });
       li.appendChild(btn);
-      mods.appendChild(li);
+      (m.ours ? ours : mods).appendChild(li);
     });
+
+    $("mods-ours-head").hidden = !anyOurs;
+    ours.hidden = !anyOurs;
 
     var d = state.details, plain = state.mod === state.zero_hour;
     $("mod-name").textContent = state.mod;
@@ -141,6 +146,10 @@
       btn.addEventListener("click", function () { call("set_hud", "bar", c[0]); });
       bar.appendChild(btn);
     });
+    var barName = { old: "the old bar", usage: "the usage bar", off: "no bar" }[h.bar] || "the old bar";
+    $("hud-example").src = "examples/row-" + (h.icons ? "icons" : "words") + "-" + (barName === "no bar" ? "off" : h.bar === "usage" ? "usage" : "old") + ".png";
+    $("hud-example").alt = "Example of the row with " + (h.icons ? "pictures" : "words") + " and " + barName;
+    $("hud-example-note").textContent = "Example with " + (h.icons ? "pictures" : "words") + " and " + barName + " (a drawing, not your game)";
     $("picture-state").textContent = h.picture ? "chosen" : "none";
     $("picture-choose").disabled = state.busy;
     $("picture-remove").disabled = state.busy || !h.picture;
@@ -164,7 +173,7 @@
     api()[name].apply(null, args).then(function (next) { if (next) draw(next); }, function (err) {
       // Python raised: say so, and keep asking while an Apply may still run, so the page never stays stuck
       $("message").hidden = false;
-      $("message-text").textContent = "Chaos Desk hit an error: " + (err && err.message ? err.message : err);
+      $("message-text").textContent = "Field Desk hit an error: " + (err && err.message ? err.message : err);
       clearTimeout(timer);
       timer = setTimeout(function () { call("state"); }, 1500);
     });
