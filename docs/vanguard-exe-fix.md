@@ -10,7 +10,7 @@ the same kind. When you own a building with another power of that kind, the side
 ready, shows no clock, and a click does nothing.
 
 - Laser General, USA07: **Executioner** has the same kind as Cluster Mines, which the captured Abandoned Chinese HQ has.
-- Tank General: **Lend Lease Artillery**, same kind again (the "- Lend Lease Fix" map copies work around it, per map).
+- Tank General: **Lend Lease Artillery**, same kind again (our copies of udr's Kwai missions work around it, per map).
 - Vanguard also adds side-bar buttons for buildings of other factions, and picks those by kind too, so it can show dead
   buttons (Communications Download, Battleship Bombardment).
 

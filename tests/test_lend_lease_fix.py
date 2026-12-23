@@ -85,20 +85,19 @@ class WriteCopyTest(unittest.TestCase):
     def test_copies_map_and_sidecars_under_the_new_name(self):
         self._source("Src", {"Src.map": b"CkMp-map", "Src.tga": b"tga", "Src.wak": b"wak", "map.ini": b"Object X\r\nEnd",
                              "Srca.map": b"stray", "map.ini.bak-2026-11-30": b"old"})
-        dst = ll.build(self.maps, "Src", "Src - Lend Lease Fix")
-        self.assertEqual(dst, os.path.join(self.maps, "Src - Lend Lease Fix"))
-        self.assertEqual(sorted(os.listdir(dst)), ["Src - Lend Lease Fix.map", "Src - Lend Lease Fix.tga",
-                                                   "Src - Lend Lease Fix.wak", "map.ini"])
-        self.assertEqual(self._read("Src - Lend Lease Fix", "Src - Lend Lease Fix.map"), b"CkMp-map")
-        self.assertEqual(self._read("Src - Lend Lease Fix", "Src - Lend Lease Fix.wak"), b"wak")
-        self.assertEqual(self._read("Src - Lend Lease Fix", "map.ini"), ll.fix_map_ini("Object X\r\nEnd").encode("latin-1"))
+        dst = ll.build(self.maps, "Src", "Out")
+        self.assertEqual(dst, os.path.join(self.maps, "Out"))
+        self.assertEqual(sorted(os.listdir(dst)), ["Out.map", "Out.tga", "Out.wak", "map.ini"])
+        self.assertEqual(self._read("Out", "Out.map"), b"CkMp-map")
+        self.assertEqual(self._read("Out", "Out.wak"), b"wak")
+        self.assertEqual(self._read("Out", "map.ini"), ll.fix_map_ini("Object X\r\nEnd").encode("latin-1"))
         self.assertEqual(self._read("Src", "map.ini"), b"Object X\r\nEnd")          # the original is only read
 
     def test_capital_map_ini_and_no_map_ini(self):
         self._source("Twelve", {"Twelve.map": b"m", "Twelve.tga": b"t", "Map.ini": b"Object X\r\nEnd\r\n"})
         self._source("Eleven", {"Eleven.map": b"m", "Eleven.tga": b"t"})
-        twelve = ll.build(self.maps, "Twelve", "Twelve - Lend Lease Fix")
-        eleven = ll.build(self.maps, "Eleven", "Eleven - Lend Lease Fix")
+        twelve = ll.build(self.maps, "Twelve", "Twelve Out")
+        eleven = ll.build(self.maps, "Eleven", "Eleven Out")
         self.assertIn("map.ini", os.listdir(twelve))
         self.assertTrue(self._read(twelve, "map.ini").startswith(b"Object X\r\nEnd\r\n"))
         self.assertEqual(self._read(eleven, "map.ini").decode("latin-1"), ll.fix_map_ini(None))
@@ -119,18 +118,19 @@ class TruckTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.maps = tempfile.mkdtemp()
+        cls.top = tempfile.mkdtemp()   # like the user's folder: udr's maps in the backup, our copies in Maps
+        cls.maps, cls.backup = os.path.join(cls.top, "Maps"), os.path.join(cls.top, mapcopy.BACKUPS[0])
+        os.makedirs(cls.maps)
         for name in (CHINA01, "China02 Chaos Tank"):
-            shutil.copytree(mapcopy.source_folder(ll.MAPS_DIR, name), os.path.join(cls.maps, name))
-        cls.dst = ll.build(cls.maps, CHINA01, CHINA01 + ll.SUFFIX)
-        cls.two = ll.build(cls.maps, "China02 Chaos Tank", "China02 Chaos Tank" + ll.SUFFIX)
-        cls.after = cls.read(cls.dst, CHINA01 + ll.SUFFIX + ".map")
+            shutil.copytree(mapcopy.source_folder(ll.MAPS_DIR, name), os.path.join(cls.backup, name))
+        cls.dst, cls.two = (ll.build(cls.maps, src, out) for src, out in ll.COPIES[:2])
+        cls.after = cls.read(cls.dst, CHINA01 + ".map")
         with open(map_path(CHINA01), "rb") as f:
             cls.udr = mapfile.decompress_map(f.read())
 
     @classmethod
     def tearDownClass(cls):
-        shutil.rmtree(cls.maps)
+        shutil.rmtree(cls.top)
 
     @staticmethod
     def read(*parts):
@@ -175,14 +175,15 @@ class TruckTest(unittest.TestCase):
                                  (t.oneshot, t.active, t.difficulties, t.delay))
 
     def test_sidecars_and_map_ini_as_before(self):
-        src, out = os.path.join(self.maps, CHINA01), CHINA01 + ll.SUFFIX
-        self.assertEqual(sorted(os.listdir(self.dst)), [out + ".map", out + ".tga", "map.ini"])   # udr's has no .wak
-        self.assertEqual(self.read(self.dst, out + ".tga"), self.read(src, CHINA01 + ".tga"))
+        src = os.path.join(self.backup, CHINA01)
+        self.assertEqual(self.dst, os.path.join(self.maps, CHINA01))
+        self.assertEqual(sorted(os.listdir(self.dst)), [CHINA01 + ".map", CHINA01 + ".tga", "map.ini"])   # udr's has no .wak
+        self.assertEqual(self.read(self.dst, CHINA01 + ".tga"), self.read(src, CHINA01 + ".tga"))
         self.assertEqual(self.read(self.dst, "map.ini").decode("latin-1"), ll.fix_map_ini(mapcopy.read_map_ini(src)))
 
     def test_other_copies_keep_udrs_map_as_it_is(self):
-        self.assertEqual(self.read(self.two, "China02 Chaos Tank" + ll.SUFFIX + ".map"),
-                         self.read(self.maps, "China02 Chaos Tank", "China02 Chaos Tank.map"))
+        self.assertEqual(self.read(self.two, "China02 Chaos Tank.map"),
+                         self.read(self.backup, "China02 Chaos Tank", "China02 Chaos Tank.map"))
 
 
 class CopiesTest(unittest.TestCase):
@@ -190,7 +191,8 @@ class CopiesTest(unittest.TestCase):
         # China04, 06 and 08 hide SCIENCE_V4ArtilleryDrop; China10's fix rides on its No Opinion Drain copy
         self.assertEqual([src for src, _ in ll.COPIES],
                          [f"China{n:02d} Chaos Tank" for n in (1, 2, 3, 5, 7, 9, 11, 12)])
-        self.assertTrue(all(out == src + " - Lend Lease Fix" for src, out in ll.COPIES))
+        # udr's names since 2026-12-23 (the user: "rename the kwai map no lend lease fix bro")
+        self.assertTrue(all(out == src for src, out in ll.COPIES))
 
 
 @unittest.skipUnless(HAVE_CHAOS_INI, "Chaos archive not installed")

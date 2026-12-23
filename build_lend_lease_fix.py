@@ -25,8 +25,10 @@ nuke truck"): on Vanguard udr's truck dies before its blast area and the intro s
 uncompressed with 4 more scripts; every other copy keeps udr's map byte for byte.
 
 usage: python -I build_lend_lease_fix.py [--maps <Maps folder>]
-For each (source, copy) in COPIES: reads Maps\\<source>\\ (only read) and writes Maps\\<copy>\\ (map, preview, wave
-file, map.ini), which the game lists under the folder's name after its next start.
+For each (source, copy) in COPIES: reads udr's folder (only read) and writes Maps\\<copy>\\ (map, preview, wave file,
+map.ini), which the game lists under the folder's name after its next start. The copies have udr's own names since
+2026-12-23 (the user: "rename the kwai map no lend lease fix bro"; before, "<name> - Lend Lease Fix"), so udr's folders
+must be in the backup next to Maps (mapcopy.BACKUPS); one still in Maps stops the build (mapcopy.SourceInTheWay).
 """
 import argparse
 import os
@@ -41,8 +43,7 @@ MAPS_DIR = os.path.join(os.path.expanduser("~"), "Documents", "Command and Conqu
 GAME_DIR = r"C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
 CHAOS_DIR = os.path.join(GAME_DIR, "GLM", "Shockwave Chaos Mod", "49")
 
-SUFFIX = " - Lend Lease Fix"
-COPIES = tuple((src, src + SUFFIX) for src in (f"China{n:02d} Chaos Tank" for n in (1, 2, 3, 5, 7, 9, 11, 12)))
+COPIES = tuple((src, src) for src in (f"China{n:02d} Chaos Tank" for n in (1, 2, 3, 5, 7, 9, 11, 12)))
 
 CC, TANK_CC, TAG = "ChinaCommandCenter", "Tank_ChinaCommandCenter", "ModuleTag_18"
 LEND_LEASE, CLUSTER_MINES = "SuperweaponV4Paradrop", "SuperweaponClusterMines"
