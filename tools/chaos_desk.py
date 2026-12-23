@@ -1,0 +1,276 @@
+"""Chaos Desk: the logic behind the small launcher for our own Vanguard build (docs/chaos-desk.md).
+
+No window code here, and every folder is a parameter, so all of it is tested on temp folders (tests/test_chaos_desk.py).
+tools/chaos_desk_app/app.py shows the page and forwards its clicks to these functions.
+
+- which mods there are (the folders of Vanguard's Mods folder, plus plain Zero Hour) and what is in one;
+- which Chaos add-ons there are (GenLauncher's add-on folders) and which are chosen. The choice is ours from the first
+  start on (settings.json); GenLauncher's own file is only read, once;
+- Apply: build the Chaos-for-Vanguard package with the chosen add-ons (tools/vanguard_mod.py);
+- Vanguard's own optional patch archives of OUR copy of the game, switched as the official launcher switches its own:
+  name.big <-> name.big.off;
+- how to start our build.
+
+Nothing here changes a file while the game runs.
+"""
+import json
+import os
+import subprocess
+
+from tools import vanguard_mod as vm
+
+RUN_DIR = r"C:\dev\GeneralsX-run"                 # our own build, staged by tools\vanguard_exe\stage.ps1
+PATCH_DIR = os.path.join(RUN_DIR, "GeneralsXPatch")
+SETTINGS = os.path.join(os.environ.get("LOCALAPPDATA", ""), "ChaosDesk", "settings.json")
+ZERO_HOUR = "Zero Hour"                           # the entry that plays without a mod
+EXE = "generalszh.exe"
+OFF = ".off"
+# the three looks of Cameo Names ship the same files: one at most
+LOOKS = ("Chaos Cameo Names", "Chaos Cameo Names Classic", "Chaos Cameo Names Tactical")
+CLOSE_FIRST = "Close the game first."
+
+
+class DeskError(Exception):
+    """Something the page tells the user, in one plain sentence."""
+
+
+# ---------------------------------------------------------------- settings
+
+def _defaults():
+    return {"mod": vm.MOD_NAME, "addons": None, "applied": None}
+
+
+def _names(value):
+    return list(value) if isinstance(value, list) and all(isinstance(n, str) for n in value) else None
+
+
+def load_settings(path=SETTINGS):
+    """{"mod": name, "addons": chosen add-ons or None (not chosen yet), "applied": the set the package was last built
+    with, or None}. A missing or broken file gives the defaults."""
+    out = _defaults()
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return out
+    if not isinstance(data, dict):
+        return out
+    if isinstance(data.get("mod"), str) and data["mod"]:
+        out["mod"] = data["mod"]
+    out["addons"] = _names(data.get("addons"))
+    out["applied"] = _names(data.get("applied"))
+    return out
+
+
+def save_settings(settings, path=SETTINGS):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({k: settings.get(k) for k in ("mod", "addons", "applied")}, f, indent=2)
+    os.replace(tmp, path)
+
+
+# ---------------------------------------------------------------- mods
+
+def list_mods(mods_dir):
+    """Zero Hour, then every folder of the Mods folder by name."""
+    out = [{"name": ZERO_HOUR, "path": None}]
+    if os.path.isdir(mods_dir):
+        for name in sorted(os.listdir(mods_dir), key=str.lower):
+            full = os.path.join(mods_dir, name)
+            if os.path.isdir(full):
+                out.append({"name": name, "path": full})
+    return out
+
+
+def _archives(folder):
+    return sorted((n for n in os.listdir(folder)
+                   if n.lower().endswith(".big") and os.path.isfile(os.path.join(folder, n))), key=str.lower)
+
+
+def mod_details(path):
+    """What is in a mod folder: how many archives, their size, the newest one's time, and rows as the in-game MODS list
+    shows them (gxmodlist.txt: archive | group | name | note; archives sharing group and name fold into one row). An
+    archive the list does not name is a row of its own under Other."""
+    out = {"archives": 0, "bytes": 0, "built": None, "rows": []}
+    if not path or not os.path.isdir(path):
+        return out
+    names = _archives(path)
+    if not names:
+        return out
+    stats = [os.stat(os.path.join(path, n)) for n in names]
+    out["archives"], out["bytes"] = len(names), sum(s.st_size for s in stats)
+    out["built"] = max(int(s.st_mtime) for s in stats)
+    known = {}
+    try:
+        with open(os.path.join(path, vm.MOD_LIST), encoding="ascii", errors="replace") as f:
+            for line in f:
+                fields = [x.strip() for x in line.split("|")]
+                if line.lstrip().startswith(";") or len(fields) < 3 or not all(fields[:3]):
+                    continue
+                known[fields[0].lower()] = (fields[1], fields[2], fields[3] if len(fields) > 3 else "")
+    except OSError:
+        pass
+    rows, at = [], {}
+    for n in names:
+        group, name, note = known.get(n.lower(), ("Other", n, ""))
+        key = (group, name) if n.lower() in known else ("Other", n, "file")
+        if key in at:
+            rows[at[key]]["archives"] += 1
+        else:
+            at[key] = len(rows)
+            rows.append({"group": group, "name": name, "note": note, "archives": 1})
+    listed = [r for r, k in zip(rows, at) if len(k) == 2]
+    out["rows"] = listed + [r for r, k in zip(rows, at) if len(k) == 3]
+    return out
+
+
+# ---------------------------------------------------------------- Chaos add-ons
+
+def list_addons(game_dir=vm.GAME_DIR):
+    """Every add-on folder GenLauncher has for Chaos, with what it changes where we know it."""
+    folder = os.path.join(game_dir, "GLM", vm.CHAOS, "Addons")
+    if not os.path.isdir(folder):
+        return []
+    return [{"name": n, "note": vm.ADDON_NOTES.get(n.lower(), "")}
+            for n in sorted(os.listdir(folder), key=str.lower) if os.path.isdir(os.path.join(folder, n))]
+
+
+def clean_addons(chosen, available):
+    """(the chosen add-ons that still exist, in `available`'s order; the ones that are gone)."""
+    wanted = set(chosen)
+    kept = [n for n in available if n in wanted]
+    return kept, [n for n in dict.fromkeys(chosen) if n not in set(available)]
+
+
+def toggle_addon(chosen, name, on):
+    """The chosen list with `name` switched. Switching one look of Cameo Names on switches the other looks off."""
+    out = [n for n in chosen if n != name and not (on and name in LOOKS and n in LOOKS)]
+    if on:
+        out.append(name)
+    return out
+
+
+def first_addons(available, yaml_path=vm.YAML):
+    """The first start's choice: what GenLauncher has switched on, of the add-ons that exist. Read once, never written."""
+    try:
+        with open(yaml_path, encoding="utf-8") as f:
+            selected = vm.selected_addons(f.read())
+    except (OSError, ValueError):
+        return []
+    return clean_addons(selected, available)[0]
+
+
+def pending(settings):
+    """True when the chosen add-ons differ from the set the package was last built with."""
+    chosen, applied = settings.get("addons"), settings.get("applied")
+    if chosen is None:
+        return False
+    return applied is None or sorted(chosen) != sorted(applied)
+
+
+def apply_addons(chosen, mod_dir=None, log=print, running=None, builder=vm):
+    """Build the Chaos-for-Vanguard package with these add-ons, as build_vanguard_chaos.py does with GenLauncher's.
+    Returns `chosen`; the caller records it as applied only then."""
+    if (running or game_running)():
+        raise DeskError(CLOSE_FIRST)
+    try:
+        if mod_dir is None:
+            mod_dir = os.path.join(builder.vanguard_mods_dir(), builder.MOD_NAME)
+        paths = builder.chaos_archives(builder.GAME_DIR, list(chosen))
+        loose = builder.chaos_loose_files(builder.GAME_DIR)
+        fixes = builder.vanguard_fixes(builder.GAME_DIR, builder.OVERLAY_DIR, paths)
+        emoji = builder.emoji_files()
+        if b"LocalFontFile" in fixes.get(builder.LANGUAGE_INI, b""):
+            builder.write_caption_font(log)      # first: the Language.ini in the fixes archive names this file
+        builder.build(mod_dir, paths, loose, fixes, log=log, emoji=emoji)
+    except (builder.VanguardMismatch, OSError) as e:
+        raise DeskError(str(e)) from e
+    return list(chosen)
+
+
+# ---------------------------------------------------------------- Vanguard's optional patches (our copy)
+
+def list_patches(patch_dir=PATCH_DIR):
+    """The patch archives of our copy: optional ones (optional.txt: file|label|default) as listed, then the required
+    ones (required.txt: file). `on`: the archive is there under its own name; `missing`: neither on nor off."""
+    def lines(name):
+        try:
+            with open(os.path.join(patch_dir, name), encoding="utf-8-sig", errors="replace") as f:   # they carry a BOM
+                return [line.strip() for line in f if line.strip() and not line.startswith("#")]
+        except OSError:
+            return []
+
+    out = []
+    for required, rows in ((False, lines("optional.txt")), (True, lines("required.txt"))):
+        for row in rows:
+            fields = [x.strip() for x in row.split("|")]
+            file = fields[0]
+            if not file or os.path.basename(file) != file:
+                continue
+            on = os.path.isfile(os.path.join(patch_dir, file))
+            out.append({"file": file, "label": fields[1] if len(fields) > 1 and fields[1] else file, "on": on,
+                        "required": required,
+                        "missing": not on and not os.path.isfile(os.path.join(patch_dir, file + OFF))})
+    return out
+
+
+def set_patch(file, on, patch_dir=PATCH_DIR, running=None):
+    """Switch one optional patch archive of our copy: name.big <-> name.big.off."""
+    patch = next((p for p in list_patches(patch_dir) if p["file"] == file), None)
+    if patch is None:
+        raise DeskError(f"{file or 'That'} is not one of Vanguard's patches.")
+    if patch["required"]:
+        raise DeskError(f"{patch['label']} is required and stays on.")
+    if patch["missing"]:
+        raise DeskError(f"{patch['label']} is not in this copy of the game.")
+    if patch["on"] == bool(on):
+        return
+    if (running or game_running)():
+        raise DeskError(CLOSE_FIRST)
+    there, away = os.path.join(patch_dir, file), os.path.join(patch_dir, file + OFF)
+    try:
+        os.replace(away, there) if on else os.replace(there, away)
+    except OSError as e:
+        raise DeskError(f"Could not switch {patch['label']}: {e}") from e
+
+
+# ---------------------------------------------------------------- the game
+
+def game_running(run=subprocess.run):
+    """True while a generalszh.exe runs (ours or the official one: they share the mod folder). When that cannot be
+    found out, True: nothing is changed on a guess."""
+    try:
+        done = run(["tasklist", "/FI", f"IMAGENAME eq {EXE}", "/FO", "CSV", "/NH"], capture_output=True, text=True,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError:
+        return True
+    return f'"{EXE}"' in (done.stdout or "").lower()
+
+
+def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR):
+    """How to start our build with this mod folder (None: plain Zero Hour), the way Vanguard's launcher starts its own:
+    the Zero Hour folder as the working folder, the mod by its full path."""
+    exe = os.path.join(run_dir, EXE)
+    if not os.path.isfile(exe):
+        raise DeskError(f"Our build is not in {run_dir}.")
+    if not os.path.isdir(game_dir):
+        raise DeskError(f"Zero Hour is not in {game_dir}.")
+    if mod_path is not None and not os.path.isdir(mod_path):
+        raise DeskError(f"The mod folder {mod_path} is gone.")
+    args = [exe] + (["-mod", mod_path] if mod_path is not None else []) + ["-useCwd"]
+    return {"args": args, "cwd": game_dir, "env": {"CNC_GENERALS_ZH_PATH": game_dir + "\\"}}
+
+
+def build_info(run_dir=RUN_DIR):
+    """{"ref", "commit", "sha256"} of the staged build (its BUILD.txt), or {}."""
+    out = {}
+    try:
+        with open(os.path.join(run_dir, "BUILD.txt"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                key, sep, value = line.partition(":")
+                if sep and key.strip() in ("ref", "commit", "sha256"):
+                    out[key.strip()] = value.strip()
+    except OSError:
+        pass
+    return out

@@ -1,0 +1,395 @@
+import json
+import os
+import tempfile
+import unittest
+
+from tools import bigfile, chaos_desk as cd, vanguard_mod as vm
+
+YAML = """FirstStart: false
+Modifications:
+- IsSelected: true
+  Name: Shockwave Chaos Mod
+  DependenceName: ''
+Addons:
+- IsSelected: true
+  ModificationVersions:
+  - IsSelected: true
+    Name: Ctrl Bar Pro
+  Name: Ctrl Bar Pro
+  DependenceName: Shockwave Chaos Mod
+- IsSelected: false
+  Name: Chaos Cameo Names
+  DependenceName: Shockwave Chaos Mod
+- IsSelected: true
+  Name: Chaos Zoom Out
+  DependenceName: Shockwave Chaos Mod
+- IsSelected: true
+  Name: Gone Add-on
+  DependenceName: Shockwave Chaos Mod
+"""
+
+
+def not_running():
+    return False
+
+
+def running():
+    return True
+
+
+class Folders(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = self.tmp.name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def path(self, *parts):
+        return os.path.join(self.root, *parts)
+
+    def write(self, rel, data=b"x"):
+        full = self.path(rel)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "wb") as f:
+            f.write(data)
+        return full
+
+
+class SettingsTests(Folders):
+    def test_defaults_when_there_is_no_file(self):
+        self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None})
+
+    def test_round_trip(self):
+        path = self.path("ChaosDesk", "settings.json")
+        cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
+        self.assertEqual(cd.load_settings(path), {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]})
+
+    def test_settings_bad_json_gives_defaults(self):
+        path = self.write("settings.json", b"{not json")
+        self.assertEqual(cd.load_settings(path)["mod"], "Shockwave Chaos")
+        with open(path, "w") as f:
+            json.dump(["a list"], f)
+        self.assertEqual(cd.load_settings(path)["addons"], None)
+        with open(path, "w") as f:
+            json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None})
+
+
+class ModTests(Folders):
+    def test_list_mods(self):
+        os.makedirs(self.path("Mods", "Shockwave Chaos"))
+        os.makedirs(self.path("Mods", "Another Mod"))
+        self.write("Mods\\notes.txt")
+        self.assertEqual(cd.list_mods(self.path("Mods")),
+                         [{"name": cd.ZERO_HOUR, "path": None},
+                          {"name": "Another Mod", "path": self.path("Mods", "Another Mod")},
+                          {"name": "Shockwave Chaos", "path": self.path("Mods", "Shockwave Chaos")}])
+
+    def test_list_mods_no_folder(self):
+        self.assertEqual(cd.list_mods(self.path("nothing")), [{"name": cd.ZERO_HOUR, "path": None}])
+
+    def test_details_from_the_list_file(self):
+        mod = self.path("Mods", "Chaos")
+        self.write("Mods\\Chaos\\V001_a.big", b"12345")
+        self.write("Mods\\Chaos\\V002_b.big", b"123")
+        self.write("Mods\\Chaos\\V003_c.big", b"1")
+        self.write("Mods\\Chaos\\V004_unlisted.big", b"1")
+        self.write("Mods\\Chaos\\" + vm.MOD_LIST,
+                   b"; comment\r\nV001_a.big | Mod | Chaos 49 | The mod itself\r\nV002_b.big | Mod | Chaos 49 | The mod itself\r\n"
+                   b"V003_c.big | Add-ons | Zoom Out\r\nV009_gone.big | Add-ons | Gone | not here\r\nbroken line\r\n")
+        os.utime(os.path.join(mod, "V001_a.big"), (1000, 1000))
+        os.utime(os.path.join(mod, "V002_b.big"), (3000, 3000))
+        os.utime(os.path.join(mod, "V003_c.big"), (2000, 2000))
+        os.utime(os.path.join(mod, "V004_unlisted.big"), (500, 500))
+        d = cd.mod_details(mod)
+        self.assertEqual((d["archives"], d["bytes"], d["built"]), (4, 10, 3000))
+        self.assertEqual(d["rows"], [
+            {"group": "Mod", "name": "Chaos 49", "note": "The mod itself", "archives": 2},
+            {"group": "Add-ons", "name": "Zoom Out", "note": "", "archives": 1},
+            {"group": "Other", "name": "V004_unlisted.big", "note": "", "archives": 1}])
+
+    def test_details_without_list_file(self):
+        self.write("Mods\\Plain\\b.big", b"12")
+        self.write("Mods\\Plain\\A.BIG", b"1")
+        self.write("Mods\\Plain\\readme.txt", b"123456")
+        d = cd.mod_details(self.path("Mods", "Plain"))
+        self.assertEqual((d["archives"], d["bytes"]), (2, 3))
+        self.assertEqual(d["rows"], [{"group": "Other", "name": "A.BIG", "note": "", "archives": 1},
+                                     {"group": "Other", "name": "b.big", "note": "", "archives": 1}])
+
+    def test_details_empty_folder(self):
+        os.makedirs(self.path("Mods", "Empty"))
+        self.assertEqual(cd.mod_details(self.path("Mods", "Empty")),
+                         {"archives": 0, "bytes": 0, "built": None, "rows": []})
+
+    def test_details_zero_hour_and_missing_folder(self):
+        empty = {"archives": 0, "bytes": 0, "built": None, "rows": []}
+        self.assertEqual(cd.mod_details(None), empty)
+        self.assertEqual(cd.mod_details(self.path("gone")), empty)
+
+
+class AddonTests(Folders):
+    def setUp(self):
+        super().setUp()
+        for name in ("Chaos Zoom Out", "Ctrl Bar Pro", "Chaos Cameo Names", "Somebody's"):
+            os.makedirs(self.path("GLM", vm.CHAOS, "Addons", name, "1"))
+        self.write(os.path.join("GLM", vm.CHAOS, "Addons", "stray.txt"))
+
+    def test_list_addons(self):
+        self.assertEqual(cd.list_addons(self.root), [
+            {"name": "Chaos Cameo Names", "note": vm.ADDON_NOTES["chaos cameo names"]},
+            {"name": "Chaos Zoom Out", "note": vm.ADDON_NOTES["chaos zoom out"]},
+            {"name": "Ctrl Bar Pro", "note": vm.ADDON_NOTES["ctrl bar pro"]},
+            {"name": "Somebody's", "note": ""}])
+
+    def test_list_addons_no_folder(self):
+        self.assertEqual(cd.list_addons(self.path("nowhere")), [])
+
+    def test_clean_addons_drops_missing(self):
+        available = ["Chaos Cameo Names", "Chaos Zoom Out", "Ctrl Bar Pro"]
+        self.assertEqual(cd.clean_addons(["Ctrl Bar Pro", "Gone", "Chaos Zoom Out", "Ctrl Bar Pro"], available),
+                         (["Chaos Zoom Out", "Ctrl Bar Pro"], ["Gone"]))
+        self.assertEqual(cd.clean_addons([], available), ([], []))
+
+    def test_toggle(self):
+        self.assertEqual(cd.toggle_addon(["A"], "B", True), ["A", "B"])
+        self.assertEqual(cd.toggle_addon(["A", "B"], "A", False), ["B"])
+        self.assertEqual(cd.toggle_addon(["A"], "A", True), ["A"])
+        self.assertEqual(cd.toggle_addon(["A"], "B", False), ["A"])
+
+    def test_toggle_looks_exclude(self):
+        chosen = ["Ctrl Bar Pro", "Chaos Cameo Names Classic"]
+        self.assertEqual(cd.toggle_addon(chosen, "Chaos Cameo Names Tactical", True),
+                         ["Ctrl Bar Pro", "Chaos Cameo Names Tactical"])
+        self.assertEqual(cd.toggle_addon(["Chaos Cameo Names", "Chaos Cameo Names Classic"], "Chaos Cameo Names", True),
+                         ["Chaos Cameo Names"])
+        self.assertEqual(cd.toggle_addon(["Chaos Cameo Names Tactical"], "Chaos Cameo Names Tactical", False), [])
+        self.assertEqual(chosen, ["Ctrl Bar Pro", "Chaos Cameo Names Classic"])     # the caller's list is not changed
+
+    def test_first_addons_from_yaml(self):
+        yaml = self.write("cfg.yaml", YAML.encode())
+        available = [a["name"] for a in cd.list_addons(self.root)]
+        self.assertEqual(cd.first_addons(available, yaml), ["Chaos Zoom Out", "Ctrl Bar Pro"])
+
+    def test_first_addons_unreadable_yaml(self):
+        self.assertEqual(cd.first_addons(["A"], self.path("no.yaml")), [])
+
+
+class PatchTests(Folders):
+    def setUp(self):
+        super().setUp()
+        self.dir = self.path("GeneralsXPatch")
+        self.write("GeneralsXPatch\\optional.txt",
+                   b"\xef\xbb\xbf340_Bar.big|ControlBar Pro|on\r\n!GXUI.big|UI layouts (adds a field)|on\r\nnope.big|Not shipped|on\r\n\r\n")
+        self.write("GeneralsXPatch\\required.txt", b"\xef\xbb\xbf500_Core.big\r\n!!HD.big\r\n")
+        self.write("GeneralsXPatch\\340_Bar.big", b"bar")
+        self.write("GeneralsXPatch\\!GXUI.big.off", b"ui")
+        self.write("GeneralsXPatch\\500_Core.big", b"core")
+
+    def test_list_patches(self):
+        self.assertEqual(cd.list_patches(self.dir), [
+            {"file": "340_Bar.big", "label": "ControlBar Pro", "on": True, "required": False, "missing": False},
+            {"file": "!GXUI.big", "label": "UI layouts (adds a field)", "on": False, "required": False, "missing": False},
+            {"file": "nope.big", "label": "Not shipped", "on": False, "required": False, "missing": True},
+            {"file": "500_Core.big", "label": "500_Core.big", "on": True, "required": True, "missing": False},
+            {"file": "!!HD.big", "label": "!!HD.big", "on": False, "required": True, "missing": True}])
+
+    def test_list_patches_no_folder(self):
+        self.assertEqual(cd.list_patches(self.path("none")), [])
+
+    def test_set_patch_round_trip(self):
+        cd.set_patch("340_Bar.big", False, self.dir, running=not_running)
+        self.assertEqual(sorted(n for n in os.listdir(self.dir) if n.startswith("340")), ["340_Bar.big.off"])
+        cd.set_patch("340_Bar.big", False, self.dir, running=not_running)         # already off: nothing happens
+        cd.set_patch("340_Bar.big", True, self.dir, running=not_running)
+        with open(os.path.join(self.dir, "340_Bar.big"), "rb") as f:
+            self.assertEqual(f.read(), b"bar")
+        self.assertFalse(os.path.exists(os.path.join(self.dir, "340_Bar.big.off")))
+        cd.set_patch("!GXUI.big", True, self.dir, running=not_running)
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "!GXUI.big")))
+
+    def test_set_patch_refuses_required(self):
+        with self.assertRaises(cd.DeskError):
+            cd.set_patch("500_Core.big", False, self.dir, running=not_running)
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "500_Core.big")))
+
+    def test_set_patch_refuses_unknown_names(self):
+        self.write("GeneralsXPatch\\other.big")
+        for name in ("other.big", "..\\optional.txt", "optional.txt", ""):
+            with self.assertRaises(cd.DeskError):
+                cd.set_patch(name, False, self.dir, running=not_running)
+
+    def test_patch_missing_file(self):
+        with self.assertRaises(cd.DeskError):
+            cd.set_patch("nope.big", True, self.dir, running=not_running)
+
+    def test_set_patch_refuses_while_running(self):
+        with self.assertRaises(cd.DeskError) as caught:
+            cd.set_patch("340_Bar.big", False, self.dir, running=running)
+        self.assertEqual(str(caught.exception), "Close the game first.")
+        self.assertTrue(os.path.exists(os.path.join(self.dir, "340_Bar.big")))
+
+
+class PlayTests(Folders):
+    def setUp(self):
+        super().setUp()
+        self.run = self.path("run")
+        self.exe = self.write("run\\generalszh.exe")
+        self.game = self.path("Zero Hour")
+        os.makedirs(self.game)
+        self.mod = self.path("Mods", "Shockwave Chaos")
+        os.makedirs(self.mod)
+
+    def test_play_command(self):
+        self.assertEqual(cd.play_command(self.mod, self.run, self.game),
+                         {"args": [self.exe, "-mod", self.mod, "-useCwd"], "cwd": self.game,
+                          "env": {"CNC_GENERALS_ZH_PATH": self.game + "\\"}})
+
+    def test_play_command_zero_hour(self):
+        self.assertEqual(cd.play_command(None, self.run, self.game)["args"], [self.exe, "-useCwd"])
+
+    def test_play_command_missing_things(self):
+        for args in ((self.path("Mods", "Gone"), self.run, self.game), (self.mod, self.path("norun"), self.game),
+                     (self.mod, self.run, self.path("nogame"))):
+            with self.assertRaises(cd.DeskError):
+                cd.play_command(*args)
+
+    def test_build_info(self):
+        self.write("run\\BUILD.txt", b"ref    : try-all\r\ncommit : 2244d4e538ca\r\nsha256 : 16BB98\r\n")
+        self.assertEqual(cd.build_info(self.run), {"ref": "try-all", "commit": "2244d4e538ca", "sha256": "16BB98"})
+        self.assertEqual(cd.build_info(self.path("norun")), {})
+
+    def test_game_running_parses_tasklist(self):
+        class Done:
+            def __init__(self, out):
+                self.stdout = out
+
+        seen = []
+
+        def fake(out):
+            def run(args, **kw):
+                seen.append(args)
+                return Done(out)
+            return run
+
+        self.assertTrue(cd.game_running(fake('"generalszh.exe","123","Console","1","900,000 K"\r\n')))
+        self.assertTrue(cd.game_running(fake('"GeneralsZH.exe","123","Console","1","900,000 K"\r\n')))
+        self.assertFalse(cd.game_running(fake("INFO: No tasks are running which match the specified criteria.\r\n")))
+        self.assertFalse(cd.game_running(fake("")))
+        self.assertIn("IMAGENAME eq generalszh.exe", seen[0])
+
+        def broken(args, **kw):
+            raise OSError("no tasklist")
+
+        self.assertTrue(cd.game_running(broken))         # cannot tell: act as if it runs, change nothing
+
+
+class FakeBuilder:
+    """Stands in for tools.vanguard_mod: records what Apply asks of it."""
+    GAME_DIR, OVERLAY_DIR, MOD_NAME, LANGUAGE_INI = "G", "O", "Shockwave Chaos", vm.LANGUAGE_INI
+    VanguardMismatch = vm.VanguardMismatch
+
+    def __init__(self, language=b"", fail=None):
+        self.calls, self.language, self.fail = [], language, fail
+
+    def _note(self, name, *args):
+        self.calls.append((name,) + args)
+        if self.fail == name:
+            raise vm.VanguardMismatch(f"{name} went wrong")
+
+    def chaos_archives(self, game_dir, addons):
+        self._note("chaos_archives", game_dir, tuple(addons))
+        return ["p1", "p2"]
+
+    def chaos_loose_files(self, game_dir):
+        self._note("chaos_loose_files", game_dir)
+        return {"l": "s"}
+
+    def vanguard_fixes(self, game_dir, overlay, paths):
+        self._note("vanguard_fixes", game_dir, overlay, tuple(paths))
+        return {vm.LANGUAGE_INI: self.language}
+
+    def emoji_files(self):
+        self._note("emoji_files")
+        return {"e": b"1"}
+
+    def write_caption_font(self, log):
+        self._note("write_caption_font")
+
+    def vanguard_mods_dir(self):
+        return "M"
+
+    def build(self, mod_dir, paths, loose, fixes, log, emoji):
+        self._note("build", mod_dir, tuple(paths), tuple(loose), tuple(emoji))
+        log("copy   V001_x.big")
+
+
+class ApplyTests(unittest.TestCase):
+    def test_apply_calls_the_builder_in_order(self):
+        b, log = FakeBuilder(language=b"  LocalFontFile = C:\\f.otf\r\n"), []
+        self.assertEqual(cd.apply_addons(["A", "B"], log=log.append, running=not_running, builder=b), ["A", "B"])
+        self.assertEqual(b.calls, [("chaos_archives", "G", ("A", "B")), ("chaos_loose_files", "G"),
+                                   ("vanguard_fixes", "G", "O", ("p1", "p2")), ("emoji_files",),
+                                   ("write_caption_font",),
+                                   ("build", os.path.join("M", "Shockwave Chaos"), ("p1", "p2"), ("l",), ("e",))])
+        self.assertEqual(log, ["copy   V001_x.big"])
+
+    def test_apply_skips_the_font_when_the_fixes_do_not_name_it(self):
+        b = FakeBuilder()
+        cd.apply_addons([], mod_dir="X", log=lambda _l: None, running=not_running, builder=b)
+        self.assertNotIn(("write_caption_font",), b.calls)
+        self.assertEqual(b.calls[-1][1], "X")
+
+    def test_apply_refuses_while_running(self):
+        b = FakeBuilder()
+        with self.assertRaises(cd.DeskError) as caught:
+            cd.apply_addons(["A"], running=running, builder=b)
+        self.assertEqual(str(caught.exception), "Close the game first.")
+        self.assertEqual(b.calls, [])
+
+    def test_apply_failure_keeps_pending(self):
+        settings = {"mod": "Shockwave Chaos", "addons": ["A"], "applied": []}
+        for step in ("chaos_archives", "vanguard_fixes", "build"):
+            with self.assertRaises(cd.DeskError) as caught:
+                settings["applied"] = cd.apply_addons(settings["addons"], running=not_running,
+                                                      builder=FakeBuilder(fail=step), log=lambda _l: None)
+            self.assertIn("went wrong", str(caught.exception))
+            self.assertTrue(cd.pending(settings))
+        settings["applied"] = cd.apply_addons(settings["addons"], running=not_running, builder=FakeBuilder(),
+                                              log=lambda _l: None)
+        self.assertFalse(cd.pending(settings))
+
+    def test_apply_turns_a_file_error_into_a_message(self):
+        class Locked(FakeBuilder):
+            def build(self, *a, **k):
+                raise PermissionError(13, "Permission denied", "V001_x.big")
+
+        with self.assertRaises(cd.DeskError) as caught:
+            cd.apply_addons([], running=not_running, builder=Locked(), log=lambda _l: None)
+        self.assertIn("V001_x.big", str(caught.exception))
+
+    def test_pending(self):
+        self.assertFalse(cd.pending({"addons": ["A", "B"], "applied": ["B", "A"]}))    # order does not matter
+        self.assertTrue(cd.pending({"addons": ["A"], "applied": ["A", "B"]}))
+        self.assertTrue(cd.pending({"addons": ["A"], "applied": None}))
+        self.assertFalse(cd.pending({"addons": None, "applied": None}))
+
+
+class RealFolderTests(unittest.TestCase):
+    """Against this PC's own folders, read only; skipped where they are not there."""
+
+    def test_real_patch_list(self):
+        folder = os.path.join(cd.RUN_DIR, "GeneralsXPatch")
+        if not os.path.isfile(os.path.join(folder, "optional.txt")):
+            self.skipTest("no staged build")
+        patches = cd.list_patches(folder)
+        self.assertTrue(any(p["required"] and p["on"] for p in patches))
+        self.assertTrue(any(not p["required"] for p in patches))
+        self.assertFalse([p["file"] for p in patches if p["missing"]])
+        self.assertTrue(all(p["label"] for p in patches))
+
+
+if __name__ == "__main__":
+    unittest.main()
