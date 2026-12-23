@@ -432,8 +432,8 @@ class HudTests(unittest.TestCase):
         return path
 
     def test_no_file_is_vanguards_own_look(self):
-        self.assertEqual(cd.hud_settings(self.user), {"icons": False, "bar": "old", "picture": False})
-        self.assertEqual(cd.hud_settings(""), {"icons": False, "bar": "old", "picture": False})
+        self.assertEqual(cd.hud_settings(self.user), {"icons": False, "bar": "old", "picture": False, "theme": False})
+        self.assertEqual(cd.hud_settings(""), {"icons": False, "bar": "old", "picture": False, "theme": False})
 
     def test_a_choice_changes_its_line_and_keeps_the_rest(self):
         self.write("MessageDelaySeconds = 10\r\nSpectatorUI = generalsx\r\nPlayerHudInSoloMaps = 1\r\n")
@@ -445,7 +445,7 @@ class HudTests(unittest.TestCase):
         cd.set_hud(self.user, "icons", False, running=lambda: False)
         self.assertEqual(self.read(), "MessageDelaySeconds = 10\r\nSpectatorUI = generalsx\r\nPlayerHudInSoloMaps = 1\r\n"
                                       "PlayerHudIcons = 0\r\nPlayerPowerBar = 2\r\n")
-        self.assertEqual(cd.hud_settings(self.user), {"icons": False, "bar": "off", "picture": False})
+        self.assertEqual(cd.hud_settings(self.user), {"icons": False, "bar": "off", "picture": False, "theme": False})
 
     def test_a_key_in_other_letters_is_the_same_line(self):
         self.write("playerhudicons=0\n")
@@ -506,6 +506,22 @@ class HudTests(unittest.TestCase):
     def test_a_line_without_its_file_is_no_picture(self):
         self.write("PlayerPicture = 750\r\n")
         self.assertFalse(cd.hud_settings(self.user)["picture"])
+
+
+class HudThemeTests(unittest.TestCase):
+    def test_faction_colours_switch(self):
+        with tempfile.TemporaryDirectory() as user:
+            with open(os.path.join(user, cd.HUD_FILE), "w", newline="") as f:
+                f.write("PlayerHudIcons = 1\r\n")
+            cd.set_hud(user, "theme", True, running=lambda: False)
+            with open(os.path.join(user, cd.HUD_FILE), newline="") as f:
+                self.assertEqual(f.read(), "PlayerHudIcons = 1\r\nPlayerHudTheme = 1\r\n")
+            self.assertEqual(cd.hud_settings(user), {"icons": True, "bar": "old", "picture": False, "theme": True})
+            cd.set_hud(user, "theme", False, running=lambda: False)
+            self.assertFalse(cd.hud_settings(user)["theme"])
+            with self.assertRaises(cd.DeskError) as e:
+                cd.set_hud(user, "theme", True, running=lambda: True)
+            self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
 
 
 class RingsAndFontTests(unittest.TestCase):

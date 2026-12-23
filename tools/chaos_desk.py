@@ -294,12 +294,13 @@ def _number(text):
 
 
 def hud_settings(user_dir):
-    """What the launcher last chose for the player HUD: {"icons", "bar", "picture"}."""
+    """What the launcher last chose for the player HUD: {"icons", "bar", "picture", "theme"}."""
     if not user_dir:
-        return {"icons": False, "bar": HUD_BARS[0], "picture": False}
+        return {"icons": False, "bar": HUD_BARS[0], "picture": False, "theme": False}
     lines = _hud_lines(user_dir)
     bar = min(max(_number(lines.get("playerpowerbar")), 0), len(HUD_BARS) - 1)
     return {"icons": _number(lines.get("playerhudicons")) != 0, "bar": HUD_BARS[bar],
+            "theme": _number(lines.get("playerhudtheme")) != 0,
             "picture": _number(lines.get("playerpicture")) > 0 and os.path.isfile(os.path.join(user_dir, HUD_PICTURE))}
 
 
@@ -338,9 +339,11 @@ def _hud_gate(user_dir, running):
 
 
 def set_hud(user_dir, what, value, running=None):
-    """One choice for the player HUD: "icons" (pictures for words, on/off) or "bar" (one of HUD_BARS)."""
+    """One choice for the player HUD: "icons" (pictures for words, on/off), "theme" (faction colours, on/off) or "bar" (one of HUD_BARS)."""
     if what == "icons":
         key, text = "PlayerHudIcons", "1" if value else "0"
+    elif what == "theme":
+        key, text = "PlayerHudTheme", "1" if value else "0"
     elif what == "bar" and value in HUD_BARS:
         key, text = "PlayerPowerBar", str(HUD_BARS.index(value))
     else:

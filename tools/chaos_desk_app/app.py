@@ -87,7 +87,7 @@ class Api:
                     "mod": self._settings["mod"], "is_chaos": False,
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
-                    "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False},
+                    "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "font": {"file": "", "name": "", "folder": "", "fonts": []},
                     "message": self._message}
 

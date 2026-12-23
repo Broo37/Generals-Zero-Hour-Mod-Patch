@@ -133,3 +133,10 @@ game runs.
 The Font row: "Choose folder" opens a folder dialog; the `.ttf` / `.otf` files of that folder (not its sub-folders,
 no `.ttc`) show as buttons, plus "Game default". The folder is remembered in the launcher's settings (`font_folder`).
 The font contract is in `docs/vanguard-font-file.md` on branch `vanguard-font`.
+
+## Faction colours switch (2026-12-23)
+
+A second switch in the Game screen box, under "Pictures instead of words": it writes `PlayerHudTheme = 1` / `0` in
+`GXHud.ini`. Our build then tints the command panel in the player's faction colour (USA blue, China red, GLA green),
+frames the bar in it, and ends the economy row with a plate: faction crest, the general's lobby badge, name and title.
+Fork branch `faction-theme`; the crest and the badge are the game's own pictures, so the mod folder needs nothing new.

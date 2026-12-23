@@ -134,6 +134,9 @@
     hud.appendChild(switchRow(h.icons, false, "Pictures instead of words",
       "Income, power, cash and XP wear a small picture, and the figures sit in the middle of their boxes.", "",
       function (on) { call("set_hud", "icons", on); }));
+    hud.appendChild(switchRow(!!h.theme, false, "Faction colours",
+      "The bar wears your faction's colour (USA blue, China red, GLA green), and the row ends with the crest, your general's badge and name.", "",
+      function (on) { call("set_hud", "theme", on); }));
     var bar = $("hud-bar");
     bar.innerHTML = "";
     bar.appendChild(el("span", "name", "Power bar"));

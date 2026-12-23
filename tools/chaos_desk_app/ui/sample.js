@@ -49,7 +49,7 @@
       { file: "!!GXEmblemHD.big", label: "HD faction emblems (upscaled, original colours)", on: true, required: false, missing: false },
       { file: "500_900_CommunityPatch_CoreINI.big", label: "500_900_CommunityPatch_CoreINI.big", on: true, required: true, missing: false }
     ],
-    hud: { icons: true, bar: "usage", picture: false },
+    hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,
     font: { file: "D:\\Fonts\\Rajdhani-Bold.ttf", name: "Rajdhani-Bold.ttf", folder: "D:\\Fonts", fonts: ["ComicShannsMonoNerdFont-Regular.otf", "Rajdhani-Bold.ttf", "Tiny5-Regular.ttf"] },
     message: want === "refused" ? "Close the game first." : ""
@@ -61,7 +61,7 @@
     }
     if (name === "pick_mod") { state.mod = args[0]; state.is_chaos = args[0] === "Shockwave Chaos"; }
     if (name === "dismiss") state.message = "";
-    if (name === "set_hud") { if (args[0] === "icons") state.hud.icons = args[1]; else state.hud.bar = args[1]; }
+    if (name === "set_hud") { if (args[0] === "icons") state.hud.icons = args[1]; else if (args[0] === "theme") state.hud.theme = args[1]; else state.hud.bar = args[1]; }
     if (name === "choose_picture") state.hud.picture = true;
     if (name === "set_rings") state.rings = args[0];
     if (name === "set_font") { state.font.name = args[0]; state.font.file = args[0] ? "D:\\Fonts\\" + args[0] : ""; }

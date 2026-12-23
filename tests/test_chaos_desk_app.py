@@ -260,10 +260,10 @@ class ApiTests(unittest.TestCase):
 
     def test_hud_choices_go_to_the_games_own_settings_file(self):
         api = self.api()
-        self.assertEqual(api.state()["hud"], {"icons": False, "bar": "old", "picture": False})
+        self.assertEqual(api.state()["hud"], {"icons": False, "bar": "old", "picture": False, "theme": False})
         api.set_hud("icons", True)
         s = api.set_hud("bar", "usage")
-        self.assertEqual((s["hud"], s["message"]), ({"icons": True, "bar": "usage", "picture": False}, ""))
+        self.assertEqual((s["hud"], s["message"]), ({"icons": True, "bar": "usage", "picture": False, "theme": False}, ""))
         with open(os.path.join(self.root, "Docs", "GXHud.ini"), encoding="latin-1") as f:
             self.assertEqual(f.read().split(), "PlayerHudIcons = 1 PlayerPowerBar = 1".split())
         self.assertIn("not a HUD choice", api.set_hud("bar", "thick")["message"])
