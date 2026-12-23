@@ -35,7 +35,8 @@
       ]
     },
     addons: Object.keys(notes).map(function (n) {
-      return { name: n, note: notes[n], on: on.indexOf(n) >= 0, look: n.indexOf("Chaos Cameo Names") === 0 };
+      return { name: n, note: notes[n], on: on.indexOf(n) >= 0, look: n.indexOf("Chaos Cameo Names") === 0,
+               ready: n !== "Classic Cameos for SW" };
     }),
     pending: want !== "normal",
     busy: want === "busy",

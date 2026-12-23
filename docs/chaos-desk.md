@@ -24,7 +24,7 @@ Needs Python with `pywebview` (`python -m pip install pywebview`) and the staged
 | Play with | Zero Hour (no mod) or a folder of `Documents\GeneralsX\GeneralsZH\Mods` | `%LOCALAPPDATA%\ChaosDesk\settings.json` |
 | In this mod | The rows the in-game MODS list shows (`gxmodlist.txt`); archives the list does not name come last, under Other | nothing |
 | Add-ons (Chaos only) | Every folder of GenLauncher's `GLM\Shockwave Chaos Mod\Addons`. One look of Cameo Names at a time | only `settings.json`, until Apply |
-| Apply changes | Rebuilds the Chaos-for-Vanguard package with the chosen add-ons (same code as `build_vanguard_chaos.py`). About 8 seconds here when little changed | the mod folder `Mods\Shockwave Chaos` |
+| Apply changes / Build again | Rebuilds the Chaos-for-Vanguard package with the chosen add-ons, with the functions `build_vanguard_chaos.py` uses, and prints that script's warnings at the end. It does **not** copy maps (the script does). With no switch changed the button says "Build again": use it after an add-on was rebuilt. About 8 seconds here when little changed | the mod folder `Mods\Shockwave Chaos` |
 | Vanguard patches | The optional patch archives of **our copy** (`C:\dev\GeneralsX-run\GeneralsXPatch`): `name.big` <-> `name.big.off`. Required ones are shown locked | that folder only |
 | Game settings | Opens Vanguard's own launcher | nothing |
 | Play | Starts `C:\dev\GeneralsX-run\generalszh.exe -mod <folder> -useCwd` in the Zero Hour folder, then closes | nothing |
@@ -36,7 +36,14 @@ Rules it keeps:
 - **The official install and GenLauncher's files are only read.** GenLauncher's choice of add-ons is read once, at
   the first start, and taken as what the package already holds; from then on the choice is Chaos Desk's own.
   Switching an add-on here does not switch it in GenLauncher.
-- Play uses the add-ons from the last Apply; the page says so while changes wait.
+- Play uses the add-ons from the last finished Apply; the page says so while changes wait.
+- **An Apply that did not finish** (it failed, or the window was closed half way) is remembered in `settings.json`
+  (`applying`): the change stays pending whatever the switches say, and Play refuses Chaos with "The last Apply did
+  not finish. Press Apply changes first." until an Apply ends with "Done.".
+- An add-on folder without exactly one version folder holding an archive is shown locked, "not installed"
+  (today: Classic Cameos for SW).
+- The add-on switches are Chaos Desk's own record. Running `build_vanguard_chaos.py` by hand builds from
+  GenLauncher's choice instead, and Chaos Desk does not notice: press Build again afterwards.
 - A patch switched here stays switched when the build is staged again: `stage.ps1` remembers which optional
   archives were on and off before it mirrors the folder.
 
@@ -66,6 +73,12 @@ Rules it keeps:
   `2244d4e`. Play, Apply and the switches were not pressed in that check.
 - Vanguard's `optional.txt` and `required.txt` start with a byte-order mark; without reading it away two patches
   showed as missing.
+
+- One fresh reviewer read the whole change: no Critical finding, 9 Important. Fixed with tests: a double click
+  could start two builds or two games; a half-built folder was invisible; Apply could not rebuild; a folder error
+  during the half-second poll could freeze the page; the real window could draw the sample data when the bridge was
+  slow; Apply skipped the script's warnings; a failed `tasklist` read as "not running"; a not-installed add-on was
+  offered. The shortcut pointing into the worktree is not fixed, only warned about (rerun the script after a merge).
 
 ## Checks for the user
 

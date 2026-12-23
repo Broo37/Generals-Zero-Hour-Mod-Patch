@@ -1,10 +1,12 @@
 // Chaos Desk: draws one state object and sends every click to Python (tools/chaos_desk_app/app.py).
-// Opened in a browser, without Python behind it, it shows sample.js instead.
+// Opened with ?state=normal (or pending, busy, refused) it draws sample.js instead: that is for looking at the page in
+// a browser. Without that it waits for Python, however long the bridge takes.
 (function () {
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var state = null;
   var timer = null;
+  var sample = /[?&]state=/.test(location.search);
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -84,13 +86,14 @@
     $("pending").hidden = !state.pending || state.busy;
     var apply = $("apply");
     apply.className = "apply" + (state.busy ? " busy" : state.pending ? " ready" : "");
-    apply.textContent = state.busy ? "Applying..." : "Apply changes";
-    apply.disabled = state.busy || !state.pending;
+    apply.textContent = state.busy ? "Applying..." : state.pending ? "Apply changes" : "Build again";
+    apply.disabled = state.busy;
 
     var addons = $("addons");
     addons.innerHTML = "";
     state.addons.forEach(function (a) {
-      addons.appendChild(switchRow(a.on, false, a.name, a.note, a.look ? "one look at a time" : "",
+      addons.appendChild(switchRow(a.on, !a.ready && !a.on, a.name, a.note,
+        !a.ready ? "not installed" : a.look ? "one look at a time" : "",
         function (on) { call("toggle_addon", a.name, on); }));
     });
 
@@ -121,7 +124,7 @@
     });
 
     $("hint").textContent = state.busy ? "Building the Chaos package. This takes a moment."
-      : state.is_chaos && state.pending ? "Play uses the add-ons from the last Apply." : "";
+      : state.is_chaos && state.pending ? "Play uses the add-ons from the last finished Apply." : "";
     $("play").disabled = state.busy || !b.commit;
     $("settings").disabled = state.busy;
 
@@ -133,8 +136,16 @@
 
   function call(name) {
     var args = Array.prototype.slice.call(arguments, 1);
-    if (!api()) { draw(window.sampleCall(name, args)); return; }
-    api()[name].apply(null, args).then(function (next) { if (next) draw(next); });
+    if (sample) { draw(window.sampleCall(name, args)); return; }
+    if (!api() || !api()[name]) return;
+    if (name === "apply" || name === "play") $(name).disabled = true;      // a second click must not start a second one
+    api()[name].apply(null, args).then(function (next) { if (next) draw(next); }, function (err) {
+      // Python raised: say so, and keep asking while an Apply may still run, so the page never stays stuck
+      $("message").hidden = false;
+      $("message-text").textContent = "Chaos Desk hit an error: " + (err && err.message ? err.message : err);
+      clearTimeout(timer);
+      timer = setTimeout(function () { call("state"); }, 1500);
+    });
   }
 
   $("apply").addEventListener("click", function () { call("apply"); });
@@ -144,9 +155,9 @@
   $("open-maps").addEventListener("click", function () { call("open_folder", "maps"); });
   $("message-close").addEventListener("click", function () { call("dismiss"); });
 
-  if (window.pywebview) call("state");
+  if (sample || (api() && api().state)) call("state");
   else {
+    $("mod-name").textContent = "Starting...";
     window.addEventListener("pywebviewready", function () { call("state"); });
-    setTimeout(function () { if (!api()) call("state"); }, 300);
   }
 })();

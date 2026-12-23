@@ -16,6 +16,21 @@ if __name__ == "__main__":      # started as a file: the repo is two folders up
 from tools import chaos_desk as cd, vanguard_mod as vm  # noqa: E402
 
 UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "index.html")
+UNFINISHED = "The last Apply did not finish. Press Apply changes first."
+
+
+def build_warnings(mod_dir):
+    """What build_vanguard_chaos.py warns about after a build (loose files, a unit file that hides Chaos's units,
+    clashes in the game folder), as lines."""
+    import contextlib
+    import io
+    import build_vanguard_chaos as script
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        script.warn(mod_dir, vm.mod_archives(mod_dir))
+    return out.getvalue().splitlines()
+
+
 OFFICIAL_LAUNCHER = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "GeneralsVanguard",
                                  "GeneralsXLauncher.exe")
 
@@ -23,7 +38,7 @@ OFFICIAL_LAUNCHER = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs",
 class Api:
     def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
-                 official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True):
+                 official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -35,6 +50,8 @@ class Api:
         self._yaml_path, self._threaded = yaml_path, threaded
         self._window = None
         self._lock = threading.Lock()
+        self._gate = threading.Lock()      # pywebview runs every click in its own thread: one Apply or Play at a time
+        self._warn = warn
         self._busy, self._log, self._message = False, [], ""
         self._settings = cd.load_settings(settings_path)
         available = [a["name"] for a in cd.list_addons(game_dir)]
@@ -58,6 +75,17 @@ class Api:
         return next((m["path"] for m in self._mods() if m["name"] == self._settings["mod"]), None)
 
     def _state(self):
+        try:
+            return self._read_state()
+        except OSError as e:               # a folder that cannot be read must not leave the page without an answer
+            self._message = f"Could not read a folder: {e}"
+            return {"build": {}, "zero_hour": cd.ZERO_HOUR, "mods": [{"name": cd.ZERO_HOUR}],
+                    "mod": self._settings["mod"], "is_chaos": False,
+                    "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
+                    "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
+                    "message": self._message}
+
+    def _read_state(self):
         mods = self._mods()
         if self._settings["mod"] not in [m["name"] for m in mods]:
             self._settings["mod"] = cd.ZERO_HOUR
@@ -78,7 +106,8 @@ class Api:
             "mod": self._settings["mod"],
             "is_chaos": self._settings["mod"] == vm.MOD_NAME,
             "details": cd.mod_details(self._mod_path()),
-            "addons": [{"name": a["name"], "note": a["note"], "on": a["name"] in chosen, "look": a["name"] in cd.LOOKS}
+            "addons": [{"name": a["name"], "note": a["note"], "on": a["name"] in chosen, "look": a["name"] in cd.LOOKS,
+                        "ready": a["ready"]}
                        for a in addons],
             "pending": cd.pending(self._settings),
             "busy": self._busy,
@@ -115,9 +144,12 @@ class Api:
 
     def toggle_addon(self, name, on):
         def action():
-            available = [a["name"] for a in cd.list_addons(self._game_dir)]
+            addons = cd.list_addons(self._game_dir)
+            available = [a["name"] for a in addons]
             if name not in available:
                 raise cd.DeskError(f"{name} is not an add-on of Chaos.")
+            if on and not next(a["ready"] for a in addons if a["name"] == name):
+                raise cd.DeskError(f"{name} is not installed (GenLauncher has no files for it).")
             chosen = cd.toggle_addon(self._settings["addons"] or [], name, bool(on))
             # always in the folder's order: the package's archives are numbered in the order they are asked for
             self._settings["addons"] = cd.clean_addons(chosen, available)[0]
@@ -129,15 +161,23 @@ class Api:
                                               running=self._running))
 
     def apply(self):
-        if self._busy or not cd.pending(self._settings):
+        """Build the package with the chosen add-ons; with nothing changed, build it again (a new add-on build)."""
+        if not self._gate.acquire(blocking=False):
             return self._state()
-        if self._running():
-            self._message = cd.CLOSE_FIRST
-            return self._state()
-        chosen = list(self._settings["addons"] or [])
-        self._busy, self._message = True, ""
-        with self._lock:
-            self._log = []
+        try:
+            if self._busy or self._settings["mod"] != vm.MOD_NAME:
+                return self._state()
+            if self._running():
+                self._message = cd.CLOSE_FIRST
+                return self._state()
+            chosen = list(self._settings["addons"] or [])
+            self._busy, self._message = True, ""
+            with self._lock:
+                self._log = []
+            self._settings["applying"] = chosen      # stays in the file if the window is closed half way
+            self._save()
+        finally:
+            self._gate.release()
 
         def log(line):
             with self._lock:
@@ -147,8 +187,13 @@ class Api:
             try:
                 done = cd.apply_addons(chosen, mod_dir=os.path.join(self._mods_dir, vm.MOD_NAME), log=log,
                                        running=self._running, builder=self._builder)
-                self._settings["applied"] = done
+                self._settings["applied"], self._settings["applying"] = done, None
                 self._save()
+                try:
+                    for line in self._warn(os.path.join(self._mods_dir, vm.MOD_NAME)):
+                        log(line)
+                except Exception as e:
+                    log(f"(the after-build checks did not run: {e})")
                 log("Done.")
             except cd.DeskError as e:
                 self._message = str(e)
@@ -167,8 +212,18 @@ class Api:
 
     def play(self):
         def action():
+            if not self._gate.acquire(blocking=False):
+                return
+            try:
+                start()
+            finally:
+                self._gate.release()
+
+        def start():
             if self._running():
                 raise cd.DeskError("The game is already running.")
+            if self._settings["mod"] == vm.MOD_NAME and self._settings.get("applying") is not None:
+                raise cd.DeskError(UNFINISHED)
             cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir)
             try:
                 self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})

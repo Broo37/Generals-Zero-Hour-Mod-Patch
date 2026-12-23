@@ -59,12 +59,15 @@ class Folders(unittest.TestCase):
 class SettingsTests(Folders):
     def test_defaults_when_there_is_no_file(self):
         self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
-                         {"mod": "Shockwave Chaos", "addons": None, "applied": None})
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None})
 
     def test_round_trip(self):
         path = self.path("ChaosDesk", "settings.json")
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
-        self.assertEqual(cd.load_settings(path), {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]})
+        self.assertEqual(cd.load_settings(path),
+                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None})
+        cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": [], "applying": ["A"]}, path)
+        self.assertEqual(cd.load_settings(path)["applying"], ["A"])
 
     def test_settings_bad_json_gives_defaults(self):
         path = self.write("settings.json", b"{not json")
@@ -74,7 +77,7 @@ class SettingsTests(Folders):
         self.assertEqual(cd.load_settings(path)["addons"], None)
         with open(path, "w") as f:
             json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
-        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None})
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None})
 
 
 class ModTests(Folders):
@@ -124,6 +127,23 @@ class ModTests(Folders):
         self.assertEqual(cd.mod_details(self.path("Mods", "Empty")),
                          {"archives": 0, "bytes": 0, "built": None, "rows": []})
 
+    def test_details_survive_an_archive_that_vanishes(self):
+        self.write("Mods\\Busy\\a.big", b"12")
+        self.write("Mods\\Busy\\b.big", b"123")
+        real = os.stat
+
+        def stat(path, *a, **k):
+            if str(path).endswith("a.big"):
+                raise FileNotFoundError(path)       # Apply removed it between the listing and the look
+            return real(path, *a, **k)
+
+        cd.os.stat = stat
+        try:
+            d = cd.mod_details(self.path("Mods", "Busy"))
+        finally:
+            cd.os.stat = real
+        self.assertEqual((d["archives"], d["bytes"], [r["name"] for r in d["rows"]]), (1, 3, ["b.big"]))
+
     def test_details_zero_hour_and_missing_folder(self):
         empty = {"archives": 0, "bytes": 0, "built": None, "rows": []}
         self.assertEqual(cd.mod_details(None), empty)
@@ -135,14 +155,20 @@ class AddonTests(Folders):
         super().setUp()
         for name in ("Chaos Zoom Out", "Ctrl Bar Pro", "Chaos Cameo Names", "Somebody's"):
             os.makedirs(self.path("GLM", vm.CHAOS, "Addons", name, "1"))
+            if name != "Somebody's":
+                self.write(os.path.join("GLM", vm.CHAOS, "Addons", name, "1", "!!x.gib"))
         self.write(os.path.join("GLM", vm.CHAOS, "Addons", "stray.txt"))
 
     def test_list_addons(self):
         self.assertEqual(cd.list_addons(self.root), [
-            {"name": "Chaos Cameo Names", "note": vm.ADDON_NOTES["chaos cameo names"]},
-            {"name": "Chaos Zoom Out", "note": vm.ADDON_NOTES["chaos zoom out"]},
-            {"name": "Ctrl Bar Pro", "note": vm.ADDON_NOTES["ctrl bar pro"]},
-            {"name": "Somebody's", "note": ""}])
+            {"name": "Chaos Cameo Names", "note": vm.ADDON_NOTES["chaos cameo names"], "ready": True},
+            {"name": "Chaos Zoom Out", "note": vm.ADDON_NOTES["chaos zoom out"], "ready": True},
+            {"name": "Ctrl Bar Pro", "note": vm.ADDON_NOTES["ctrl bar pro"], "ready": True},
+            {"name": "Somebody's", "note": "", "ready": False}])          # its version folder holds no archive
+
+    def test_addon_with_two_version_folders_is_not_ready(self):
+        os.makedirs(self.path("GLM", vm.CHAOS, "Addons", "Ctrl Bar Pro", "2"))
+        self.assertEqual([a["ready"] for a in cd.list_addons(self.root)], [True, True, False, False])
 
     def test_list_addons_no_folder(self):
         self.assertEqual(cd.list_addons(self.path("nowhere")), [])
@@ -263,21 +289,23 @@ class PlayTests(Folders):
 
     def test_game_running_parses_tasklist(self):
         class Done:
-            def __init__(self, out):
-                self.stdout = out
+            def __init__(self, out, code=0):
+                self.stdout, self.returncode = out, code
 
         seen = []
 
-        def fake(out):
+        def fake(out, code=0):
             def run(args, **kw):
                 seen.append(args)
-                return Done(out)
+                return Done(out, code)
             return run
 
         self.assertTrue(cd.game_running(fake('"generalszh.exe","123","Console","1","900,000 K"\r\n')))
         self.assertTrue(cd.game_running(fake('"GeneralsZH.exe","123","Console","1","900,000 K"\r\n')))
         self.assertFalse(cd.game_running(fake("INFO: No tasks are running which match the specified criteria.\r\n")))
-        self.assertFalse(cd.game_running(fake("")))
+        # tasklist ran but did not answer: cannot tell, so act as if the game runs
+        self.assertTrue(cd.game_running(fake("")))
+        self.assertTrue(cd.game_running(fake("INFO: No tasks are running which match the specified criteria.\r\n", 1)))
         self.assertIn("IMAGENAME eq generalszh.exe", seen[0])
 
         def broken(args, **kw):
@@ -375,6 +403,7 @@ class ApplyTests(unittest.TestCase):
         self.assertTrue(cd.pending({"addons": ["A"], "applied": ["A", "B"]}))
         self.assertTrue(cd.pending({"addons": ["A"], "applied": None}))
         self.assertFalse(cd.pending({"addons": None, "applied": None}))
+        self.assertTrue(cd.pending({"addons": ["A"], "applied": ["A"], "applying": ["A"]}))   # an Apply did not finish
 
 
 class RealFolderTests(unittest.TestCase):

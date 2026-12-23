@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -22,7 +23,9 @@ class ApiTests(unittest.TestCase):
                   os.path.join(self.run, "GeneralsXPatch"), os.path.dirname(self.official)):
             os.makedirs(d)
         for name in ("Chaos Zoom Out", "Ctrl Bar Pro", "Chaos Cameo Names", "Chaos Cameo Names Classic"):
-            os.makedirs(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", name))
+            os.makedirs(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", name, "1"))
+            self.put(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", name, "1", "!!x.gib"))
+        os.makedirs(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Empty One"))
         self.put(self.yaml, YAML.encode())
         self.put(os.path.join(self.run, "generalszh.exe"))
         self.put(os.path.join(self.run, "BUILD.txt"), b"ref    : try-all\ncommit : abc1234\n")
@@ -32,6 +35,7 @@ class ApiTests(unittest.TestCase):
         self.is_running = False
         self.started, self.opened = [], []
         self.builder = FakeBuilder()
+        self.warned = []
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -47,7 +51,8 @@ class ApiTests(unittest.TestCase):
 
         args = dict(settings_path=self.settings, mods_dir=self.mods, game_dir=self.game, run_dir=self.run,
                     running=lambda: self.is_running, builder=self.builder, start=start, opener=self.opened.append,
-                    official=self.official, yaml_path=self.yaml, threaded=False)
+                    official=self.official, yaml_path=self.yaml, threaded=False,
+                    warn=lambda mod_dir: self.warned.append(mod_dir) or ["WARNING: loose file"])
         args.update(kw)
         return desk_app.Api(**args)
 
@@ -63,7 +68,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(cd.load_settings(self.settings)["applied"], ["Chaos Zoom Out", "Ctrl Bar Pro"])
         self.assertEqual((s["mod"], s["is_chaos"], s["build"]["commit"]), (vm.MOD_NAME, True, "abc1234"))
         self.assertEqual([m["name"] for m in s["mods"]], [cd.ZERO_HOUR, "Other", vm.MOD_NAME])
-        self.assertEqual([a["look"] for a in s["addons"]], [True, True, False, False])
+        self.assertEqual([a["look"] for a in s["addons"]], [True, True, False, False, False])
+        self.assertEqual([a["name"] for a in s["addons"] if not a["ready"]], ["Empty One"])
 
     def test_second_start_does_not_read_genlauncher_again(self):
         self.api().toggle_addon("Ctrl Bar Pro", False)
@@ -81,15 +87,69 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.toggle_addon("Nope", True)["message"], "Nope is not an add-on of Chaos.")
         s = api.apply()
         self.assertEqual((s["pending"], s["busy"], s["message"]), (False, False, ""))
-        self.assertEqual(s["log"][-1], "Done.")
+        self.assertEqual(s["log"][-2:], ["WARNING: loose file", "Done."])
+        self.assertEqual(self.warned, [os.path.join(self.mods, vm.MOD_NAME)])
         build = self.builder.calls[-1]
         self.assertEqual((build[0], build[1]), ("build", os.path.join(self.mods, vm.MOD_NAME)))
         self.assertEqual(self.builder.calls[0][2], ("Chaos Cameo Names Classic", "Chaos Zoom Out", "Ctrl Bar Pro"))
         self.assertFalse(self.api().state()["pending"])                 # remembered on disk
 
-    def test_apply_does_nothing_without_changes(self):
-        self.api().apply()
-        self.assertEqual(self.builder.calls, [])
+    def test_apply_without_changes_rebuilds(self):
+        s = self.api().apply()
+        self.assertEqual(self.builder.calls[-1][0], "build")
+        self.assertEqual(s["log"][-1], "Done.")
+
+    def test_a_second_apply_or_play_while_one_starts_does_nothing(self):
+        api = self.api()
+        self.assertTrue(api._gate.acquire(blocking=False))       # the first click is still inside apply()
+        api.apply()
+        api.play()
+        self.assertEqual((self.builder.calls, self.started), ([], []))
+        api._gate.release()
+        api.apply()
+        self.assertEqual(self.builder.calls[-1][0], "build")
+
+    def test_an_apply_that_did_not_finish_stays_pending_and_holds_play(self):
+        self.builder.fail = "build"
+        api = self.api()
+        api.toggle_addon("Ctrl Bar Pro", False)
+        api.apply()
+        s = api.toggle_addon("Ctrl Bar Pro", True)               # switch put back: the folder is still half built
+        self.assertTrue(s["pending"])
+        self.assertEqual(api.play()["message"], "The last Apply did not finish. Press Apply changes first.")
+        self.assertEqual(self.started, [])
+        again = self.api()                                        # and after closing the window
+        self.assertTrue(again.state()["pending"])
+        self.assertIn("did not finish", again.play()["message"])
+        again.pick_mod("Other")
+        again.play()                                              # another mod is not held back
+        self.assertEqual(len(self.started), 1)
+        again.pick_mod(vm.MOD_NAME)
+        self.builder.fail = None
+        s = again.apply()
+        self.assertFalse(s["pending"])
+        self.assertEqual(cd.load_settings(self.settings)["applying"], None)
+        again.play()
+        self.assertEqual(len(self.started), 2)
+
+    def test_an_addon_that_is_not_installed_cannot_be_switched_on(self):
+        s = self.api().toggle_addon("Empty One", True)
+        self.assertEqual(s["message"], "Empty One is not installed (GenLauncher has no files for it).")
+        self.assertFalse(s["pending"])
+
+    def test_state_survives_a_folder_error(self):
+        api = self.api()
+
+        def broken(_path):
+            raise PermissionError(13, "denied")
+
+        real, cd.mod_details = cd.mod_details, broken
+        try:
+            s = api.state()
+        finally:
+            cd.mod_details = real
+        self.assertEqual(s["details"]["rows"], [])
+        self.assertIn("denied", s["message"])
 
     def test_apply_refused_while_the_game_runs(self):
         api = self.api()
@@ -132,7 +192,7 @@ class ApiTests(unittest.TestCase):
 
     def test_a_removed_addon_leaves_the_list_with_a_message(self):
         api = self.api()
-        os.rmdir(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Ctrl Bar Pro"))
+        shutil.rmtree(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Ctrl Bar Pro"))
         s = api.state()
         self.assertEqual(s["message"], "Ctrl Bar Pro is no longer installed and left the list.")
         self.assertTrue(s["pending"])

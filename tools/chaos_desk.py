@@ -37,7 +37,7 @@ class DeskError(Exception):
 # ---------------------------------------------------------------- settings
 
 def _defaults():
-    return {"mod": vm.MOD_NAME, "addons": None, "applied": None}
+    return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None}
 
 
 def _names(value):
@@ -59,6 +59,7 @@ def load_settings(path=SETTINGS):
         out["mod"] = data["mod"]
     out["addons"] = _names(data.get("addons"))
     out["applied"] = _names(data.get("applied"))
+    out["applying"] = _names(data.get("applying"))      # set while an Apply writes the mod folder; left = unfinished
     return out
 
 
@@ -66,7 +67,7 @@ def save_settings(settings, path=SETTINGS):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({k: settings.get(k) for k in ("mod", "addons", "applied")}, f, indent=2)
+        json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying")}, f, indent=2)
     os.replace(tmp, path)
 
 
@@ -95,10 +96,19 @@ def mod_details(path):
     out = {"archives": 0, "bytes": 0, "built": None, "rows": []}
     if not path or not os.path.isdir(path):
         return out
-    names = _archives(path)
+    names, stats = [], []
+    try:
+        listed = _archives(path)
+    except OSError:
+        return out
+    for n in listed:
+        try:                                  # an Apply may remove an archive between the listing and this look
+            stats.append(os.stat(os.path.join(path, n)))
+            names.append(n)
+        except OSError:
+            pass
     if not names:
         return out
-    stats = [os.stat(os.path.join(path, n)) for n in names]
     out["archives"], out["bytes"] = len(names), sum(s.st_size for s in stats)
     out["built"] = max(int(s.st_mtime) for s in stats)
     known = {}
@@ -128,12 +138,24 @@ def mod_details(path):
 # ---------------------------------------------------------------- Chaos add-ons
 
 def list_addons(game_dir=vm.GAME_DIR):
-    """Every add-on folder GenLauncher has for Chaos, with what it changes where we know it."""
+    """Every add-on folder GenLauncher has for Chaos, with what it changes where we know it. `ready`: it can be
+    built in, which takes exactly one version folder with an archive in it (as vanguard_mod.chaos_archives asks)."""
     folder = os.path.join(game_dir, "GLM", vm.CHAOS, "Addons")
-    if not os.path.isdir(folder):
+    try:
+        names = sorted((n for n in os.listdir(folder) if os.path.isdir(os.path.join(folder, n))), key=str.lower)
+    except OSError:
         return []
-    return [{"name": n, "note": vm.ADDON_NOTES.get(n.lower(), "")}
-            for n in sorted(os.listdir(folder), key=str.lower) if os.path.isdir(os.path.join(folder, n))]
+    return [{"name": n, "note": vm.ADDON_NOTES.get(n.lower(), ""), "ready": _ready(os.path.join(folder, n))}
+            for n in names]
+
+
+def _ready(addon_dir):
+    try:
+        versions = [v for v in os.listdir(addon_dir) if os.path.isdir(os.path.join(addon_dir, v))]
+        return len(versions) == 1 and any(n.lower().endswith((".gib", ".big"))
+                                          for n in os.listdir(os.path.join(addon_dir, versions[0])))
+    except OSError:
+        return False
 
 
 def clean_addons(chosen, available):
@@ -162,8 +184,10 @@ def first_addons(available, yaml_path=vm.YAML):
 
 
 def pending(settings):
-    """True when the chosen add-ons differ from the set the package was last built with."""
+    """True when the chosen add-ons differ from the set the package was last built with, or an Apply did not finish."""
     chosen, applied = settings.get("addons"), settings.get("applied")
+    if settings.get("applying") is not None:
+        return True
     if chosen is None:
         return False
     return applied is None or sorted(chosen) != sorted(applied)
@@ -245,7 +269,10 @@ def game_running(run=subprocess.run):
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError:
         return True
-    return f'"{EXE}"' in (done.stdout or "").lower()
+    out = (done.stdout or "").strip().lower()
+    if getattr(done, "returncode", 1) != 0 or not out:
+        return True                              # tasklist ran but gave no answer
+    return f'"{EXE}"' in out
 
 
 def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR):

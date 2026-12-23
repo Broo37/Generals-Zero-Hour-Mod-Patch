@@ -14,3 +14,6 @@ $s.IconLocation = "C:\dev\GeneralsX-run\generalszh.exe,0"
 $s.Description = "Pick the mod and its add-ons, then play our own Vanguard build"
 $s.Save()
 "shortcut: $link -> $pythonw -I $app"
+if ($repo -like '*\.claude\worktrees\*') {
+    Write-Warning "This shortcut points into a worktree. Run this script again from the main checkout before that worktree is removed, or the shortcut will do nothing."
+}
