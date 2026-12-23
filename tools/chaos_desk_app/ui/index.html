@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chaos Desk</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>Chaos Desk</h1>
+  <p class="build" id="build"></p>
+</header>
+
+<div class="message" id="message" role="status" hidden>
+  <span id="message-text"></span>
+  <button type="button" id="message-close" aria-label="Dismiss">Dismiss</button>
+</div>
+
+<main class="desk">
+  <nav class="mods" aria-label="Mod">
+    <h2>Play with</h2>
+    <ul id="mods"></ul>
+    <div class="folders">
+      <button type="button" class="quiet" id="open-mod">Open mod folder</button>
+      <button type="button" class="quiet" id="open-maps">Open maps folder</button>
+    </div>
+  </nav>
+
+  <section class="sheet" aria-live="polite">
+    <div class="title">
+      <h2 id="mod-name"></h2>
+      <p id="mod-facts"></p>
+    </div>
+
+    <div id="chaos-only">
+      <div class="heading">
+        <h3>Add-ons</h3>
+        <p class="pending" id="pending" hidden>Changes not applied yet</p>
+        <button type="button" class="apply" id="apply">Apply changes</button>
+      </div>
+      <pre class="log" id="log" hidden></pre>
+      <ul class="switches" id="addons"></ul>
+    </div>
+
+    <div id="contents">
+      <div class="heading"><h3>In this mod</h3></div>
+      <ul class="rows" id="rows"></ul>
+    </div>
+
+    <div class="heading"><h3>Vanguard patches</h3><p class="aside">Only for this copy of the game</p></div>
+    <ul class="switches" id="patches"></ul>
+  </section>
+</main>
+
+<footer class="bottom">
+  <button type="button" class="quiet" id="settings">Game settings</button>
+  <p class="hint" id="hint"></p>
+  <button type="button" class="play" id="play">Play</button>
+</footer>
+
+<script src="sample.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

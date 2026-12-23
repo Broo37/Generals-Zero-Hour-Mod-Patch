@@ -1,0 +1,152 @@
+// Chaos Desk: draws one state object and sends every click to Python (tools/chaos_desk_app/app.py).
+// Opened in a browser, without Python behind it, it shows sample.js instead.
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var state = null;
+  var timer = null;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function size(bytes) {
+    if (bytes >= 1073741824) return (bytes / 1073741824).toFixed(1) + " GB";
+    if (bytes >= 1048576) return Math.round(bytes / 1048576) + " MB";
+    return Math.max(1, Math.round(bytes / 1024)) + " KB";
+  }
+
+  function day(seconds) {
+    var d = new Date(seconds * 1000);
+    return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  }
+
+  function lever(on, locked, label, onchange) {
+    var b = el("button", "lever" + (locked ? " locked" : ""));
+    b.type = "button";
+    b.setAttribute("role", "switch");
+    b.setAttribute("aria-checked", on ? "true" : "false");
+    b.setAttribute("aria-label", label);
+    b.disabled = !!locked || state.busy;
+    b.addEventListener("click", function () { onchange(!on); });
+    return b;
+  }
+
+  function switchRow(on, locked, name, note, tag, onchange) {
+    var li = el("li", on ? "" : "off");
+    li.appendChild(lever(on, locked, name, onchange));
+    li.appendChild(el("span", "name", name));
+    li.appendChild(el("span", "tag", tag || ""));
+    if (note) li.appendChild(el("span", "note", note));
+    return li;
+  }
+
+  function draw(next) {
+    state = next;
+    var b = state.build || {};
+    $("build").innerHTML = "";
+    if (b.commit) {
+      $("build").appendChild(document.createTextNode("Our build "));
+      $("build").appendChild(el("b", "", b.commit.slice(0, 7)));
+      if (b.ref) $("build").appendChild(document.createTextNode(" from " + b.ref));
+    } else {
+      $("build").textContent = "Our build is not staged";
+    }
+
+    $("message").hidden = !state.message;
+    $("message-text").textContent = state.message || "";
+
+    var mods = $("mods");
+    mods.innerHTML = "";
+    state.mods.forEach(function (m) {
+      var li = el("li"), btn = el("button", "", m.name);
+      btn.type = "button";
+      btn.disabled = state.busy;
+      if (m.name === state.mod) btn.setAttribute("aria-current", "true");
+      btn.addEventListener("click", function () { call("pick_mod", m.name); });
+      li.appendChild(btn);
+      mods.appendChild(li);
+    });
+
+    var d = state.details, plain = state.mod === state.zero_hour;
+    $("mod-name").textContent = state.mod;
+    $("mod-facts").textContent = plain
+      ? "The game as Vanguard ships it, with no mod."
+      : d.archives
+        ? d.archives + (d.archives === 1 ? " archive, " : " archives, ") + size(d.bytes) + ", built " + day(d.built)
+        : "No archives in this folder yet.";
+    $("open-mod").disabled = plain;
+
+    $("chaos-only").hidden = !state.is_chaos;
+    $("pending").hidden = !state.pending || state.busy;
+    var apply = $("apply");
+    apply.className = "apply" + (state.busy ? " busy" : state.pending ? " ready" : "");
+    apply.textContent = state.busy ? "Applying..." : "Apply changes";
+    apply.disabled = state.busy || !state.pending;
+
+    var addons = $("addons");
+    addons.innerHTML = "";
+    state.addons.forEach(function (a) {
+      addons.appendChild(switchRow(a.on, false, a.name, a.note, a.look ? "one look at a time" : "",
+        function (on) { call("toggle_addon", a.name, on); }));
+    });
+
+    var log = $("log");
+    log.hidden = !(state.log && state.log.length);
+    log.textContent = (state.log || []).join("\n");
+    if (state.busy) log.scrollTop = log.scrollHeight;
+
+    $("contents").hidden = plain;
+    var rows = $("rows");
+    rows.innerHTML = "";
+    if (!d.rows.length) rows.appendChild(el("li")).appendChild(el("span", "empty", "Nothing here."));
+    d.rows.forEach(function (r) {
+      var li = el("li");
+      li.appendChild(el("span", "group", r.group));
+      li.appendChild(el("span", "name", r.name));
+      li.appendChild(el("span", "count", r.archives > 1 ? r.archives + " archives" : ""));
+      if (r.note) li.appendChild(el("span", "note", r.note));
+      rows.appendChild(li);
+    });
+
+    var patches = $("patches");
+    patches.innerHTML = "";
+    state.patches.forEach(function (p) {
+      patches.appendChild(switchRow(p.on, p.required || p.missing, p.label, "",
+        p.required ? "required" : p.missing ? "not in this copy" : "",
+        function (on) { call("set_patch", p.file, on); }));
+    });
+
+    $("hint").textContent = state.busy ? "Building the Chaos package. This takes a moment."
+      : state.is_chaos && state.pending ? "Play uses the add-ons from the last Apply." : "";
+    $("play").disabled = state.busy || !b.commit;
+    $("settings").disabled = state.busy;
+
+    clearTimeout(timer);
+    if (state.busy) timer = setTimeout(function () { call("state"); }, 500);
+  }
+
+  function api() { return window.pywebview && window.pywebview.api; }
+
+  function call(name) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (!api()) { draw(window.sampleCall(name, args)); return; }
+    api()[name].apply(null, args).then(function (next) { if (next) draw(next); });
+  }
+
+  $("apply").addEventListener("click", function () { call("apply"); });
+  $("play").addEventListener("click", function () { call("play"); });
+  $("settings").addEventListener("click", function () { call("open_settings"); });
+  $("open-mod").addEventListener("click", function () { call("open_folder", "mod"); });
+  $("open-maps").addEventListener("click", function () { call("open_folder", "maps"); });
+  $("message-close").addEventListener("click", function () { call("dismiss"); });
+
+  if (window.pywebview) call("state");
+  else {
+    window.addEventListener("pywebviewready", function () { call("state"); });
+    setTimeout(function () { if (!api()) call("state"); }, 300);
+  }
+})();

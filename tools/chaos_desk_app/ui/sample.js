@@ -1,0 +1,62 @@
+// Sample data for looking at the page in a browser, without Python. ?state=pending or ?state=busy show those states.
+(function () {
+  "use strict";
+  var want = (location.search.match(/state=(\w+)/) || [])[1] || "normal";
+  var notes = {
+    "Chaos Avenger Reach": "Avengers shoot down missiles out to 180 instead of 100",
+    "Chaos Cameo Names": "Names and icons on the buttons, unit numbers in tooltips",
+    "Chaos Cameo Names Classic": "Names and icons on the buttons, unit numbers in tooltips (Classic look)",
+    "Chaos Cameo Names Tactical": "Names and icons on the buttons, unit numbers in tooltips (Tactical look)",
+    "Chaos Heavy Weapons Plant": "New building with Crazy Mod tanks and V4 Launchers; tidy China dozer menus",
+    "Chaos Private Tweaks": "Generals Challenge only: money, a truce, strike warnings, a defense checklist",
+    "Chaos Range Rings Test": "Test: range rings around defenses",
+    "Chaos Tooltip Marks": "Tooltips: the + STRONG vs. and - WEAK vs. lines stand out",
+    "Chaos Zoom Out": "Camera rises to 450 (on Vanguard, Options.ini sets this instead)",
+    "Classic Cameos for SW": "",
+    "Ctrl Bar Pro": "The look of the bottom control bar"
+  };
+  var on = ["Chaos Avenger Reach", "Chaos Cameo Names Tactical", "Chaos Heavy Weapons Plant", "Chaos Private Tweaks",
+            "Chaos Tooltip Marks", "Chaos Zoom Out", "Ctrl Bar Pro"];
+  if (want !== "normal") on.splice(on.indexOf("Chaos Zoom Out"), 1);
+  var state = {
+    build: { ref: "try-all", commit: "2244d4e538cae4545581d39f2b3b62cb7d957357", sha256: "16BB9825" },
+    zero_hour: "Zero Hour",
+    mods: [{ name: "Zero Hour" }, { name: "Contra X" }, { name: "Shockwave Chaos" }],
+    mod: "Shockwave Chaos",
+    is_chaos: true,
+    details: {
+      archives: 24, bytes: 2254857830, built: 1797984000,
+      rows: [
+        { group: "Mod", name: "Shockwave Chaos 49", note: "The mod itself: generals, units, maps, sounds and menus", archives: 13 },
+        { group: "Add-ons", name: "Chaos Cameo Names Tactical", note: notes["Chaos Cameo Names Tactical"], archives: 2 },
+        { group: "Add-ons", name: "Chaos Heavy Weapons Plant", note: notes["Chaos Heavy Weapons Plant"], archives: 1 },
+        { group: "Add-ons", name: "Tooltip pictures", note: "Colour pictures for the tooltips (our own Vanguard build only)", archives: 1 },
+        { group: "Fixes", name: "Chaos for Vanguard fixes", note: "Lets Vanguard load Chaos's units and rules; straight bullets; fonts", archives: 1 }
+      ]
+    },
+    addons: Object.keys(notes).map(function (n) {
+      return { name: n, note: notes[n], on: on.indexOf(n) >= 0, look: n.indexOf("Chaos Cameo Names") === 0 };
+    }),
+    pending: want !== "normal",
+    busy: want === "busy",
+    log: want === "busy" ? ["same   V001_!ShwW3D.big", "same   V002_!ShwVoice.big", "same   V008_!Shw_ini.big",
+                            "remove V014_!!ChaosZoomOut.big (no longer wanted)", "copy   V014_!!ChaosTooltipMarks.big"] : [],
+    patches: [
+      { file: "340_ControlBarProZH.big", label: "ControlBar Pro", on: true, required: false, missing: false },
+      { file: "340_ControlBarPro-Fix1440ZH.big", label: "ControlBar Pro - 1440 fixes", on: true, required: false, missing: false },
+      { file: "!GXUI.big", label: "Generals Vanguard UI layouts (adds the Confirm Password field to Host Game)", on: false, required: false, missing: false },
+      { file: "!!GXEmblemHD.big", label: "HD faction emblems (upscaled, original colours)", on: true, required: false, missing: false },
+      { file: "500_900_CommunityPatch_CoreINI.big", label: "500_900_CommunityPatch_CoreINI.big", on: true, required: true, missing: false }
+    ],
+    message: want === "refused" ? "Close the game first." : ""
+  };
+  window.sampleCall = function (name, args) {
+    if (name === "toggle_addon") {
+      state.addons.forEach(function (a) { if (a.name === args[0]) a.on = args[1]; });
+      state.pending = true;
+    }
+    if (name === "pick_mod") { state.mod = args[0]; state.is_chaos = args[0] === "Shockwave Chaos"; }
+    if (name === "dismiss") state.message = "";
+    return state;
+  };
+})();
