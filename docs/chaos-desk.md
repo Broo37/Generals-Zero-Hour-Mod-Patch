@@ -82,6 +82,10 @@ Rules it keeps:
 
 ## Checks for the user
 
+User, 2026-12-23: opened it from the shortcut and pressed Play; the game started and the window closed (first half of
+check 4). The MODS list and the other checks are not reported yet.
+
+
 1. The shortcut opens the window; Shockwave Chaos is picked, 7 add-ons are on.
 2. Switch Chaos Zoom Out off: "Changes not applied yet" shows and Apply turns orange. Switch it on again: both go.
 3. Switch Cameo Names Classic on: Tactical goes off by itself. Apply (game closed): the lines run, it ends with
