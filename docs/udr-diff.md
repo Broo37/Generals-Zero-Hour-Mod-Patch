@@ -23,9 +23,10 @@ map.ini and the 47 swapped objects).
 
 ## Where the maps come from
 
-Folders are looked up under `Documents\Command and Conquer Generals Zero Hour Data\` in this order: `Maps`,
+Folders are looked up under `Documents\Command and Conquer Generals Zero Hour Data\` in this order:
 `Maps_backup_2026-12-15_china_tank_originals` (udr's China Chaos Tank 01-03, 05, 07, 09-12, moved out of the game's
-list the same day, `docs/lend-lease-fix.md`), `Maps_backup_2026-12-15_md_pack` (MD_CHI01-12, MD_GLA01-12,
+list the same day; first since 2026-12-23, when our copies in `Maps` took the same names, `docs/lend-lease-fix.md`),
+`Maps`, `Maps_backup_2026-12-15_md_pack` (MD_CHI01-12, MD_GLA01-12,
 MD_USA08-12, the Reborn copies; the user archived the pack on 2026-12-15) and `Maps_backup_2026-11-25_old_udr_USA01-07` (MD_USA01-07). Leave those backups where they are.
 
 Pairs: every folder in `Maps` (or in the China Tank originals backup) named `ChinaNN`, `China NN`, `GLANN` or

@@ -1,5 +1,6 @@
-"""tools/mapcopy.py: a source map folder is read from Maps, or from the backup next to Maps the user moved it to
-(udr's China Chaos Tank originals, 2026-12-15: only the fixed copy of each mission shows in the game)."""
+"""tools/mapcopy.py: a source map folder is read from the backup next to Maps the user moved it to, or from Maps (udr's
+China Chaos Tank originals, 2026-12-15: only the fixed copy of each mission shows in the game; since 2026-12-23 the
+fixed copy has udr's name, so the backup comes first)."""
 import contextlib
 import io
 import os
@@ -46,9 +47,13 @@ class SourceFolderTest(Layout):
     def test_the_backup_is_the_one_the_user_made(self):
         self.assertEqual(mapcopy.BACKUPS, (BACKUP,))
 
-    def test_maps_comes_first(self):
+    def test_the_backup_comes_first(self):   # Maps has our fixed copy under udr's name, the backup udr's own map
+        self.folder(self.maps, "X", {"X.map": b"ours"})
+        self.folder(self.backup, "X", {"X.map": b"udr"})
+        self.assertEqual(mapcopy.source_folder(self.maps, "X"), os.path.join(self.backup, "X"))
+
+    def test_a_folder_only_in_maps_is_read_there(self):
         self.folder(self.maps, "X", {"X.map": b"m"})
-        self.folder(self.backup, "X", {"X.map": b"old"})
         self.assertEqual(mapcopy.source_folder(self.maps, "X"), os.path.join(self.maps, "X"))
 
     def test_a_moved_folder_is_found_in_the_backup(self):
@@ -69,11 +74,25 @@ class SourceFolderTest(Layout):
         self.assertEqual(sorted(os.listdir(dst)), ["Out.map", "Out.tga", "map.ini"])
         self.assertEqual(os.listdir(self.backup), ["Src"])                 # the backup is only read
 
+    def test_write_copy_under_the_sources_own_name(self):
+        self.folder(self.backup, "Src", {"Src.map": b"udr"})
+        for _ in range(2):                                                  # a rebuild reads udr's map again
+            mapcopy.write_copy(self.maps, "Src", "Src", None, "ini")
+            self.assertEqual(sorted(os.listdir(os.path.join(self.maps, "Src"))), ["Src.map", "map.ini"])
+        self.assertEqual(os.listdir(os.path.join(self.backup, "Src")), ["Src.map"])
+
+    def test_write_copy_never_writes_over_its_source(self):   # udr's original still in Maps, no backup
+        self.folder(self.maps, "Src", {"Src.map": b"udr", "map.ini": b"udr's"})
+        with self.assertRaises(mapcopy.SourceInTheWay):
+            mapcopy.write_copy(self.maps, "Src", "Src", b"new", "new")
+        with open(os.path.join(self.maps, "Src", "Src.map"), "rb") as f:
+            self.assertEqual(f.read(), b"udr")
+
 
 class BuildersReadTheBackupTest(Layout):
     def test_lend_lease_fix(self):
         self.folder(self.backup, "Src", {"Src.map": b"m", "map.ini": b"Object X\r\nEnd"})
-        dst = ll.build(self.maps, "Src", "Src - Lend Lease Fix")
+        dst = ll.build(self.maps, "Src", "Src")
         with open(os.path.join(dst, "map.ini"), "rb") as f:
             self.assertEqual(f.read(), ll.fix_map_ini("Object X\r\nEnd").encode("latin-1"))
 
@@ -113,10 +132,10 @@ class BuildersReadTheBackupTest(Layout):
 
     def test_udr_diff_pairs_list_the_backup(self):
         os.makedirs(os.path.join(self.maps, "GLA01 Chaos Stealth Ver2"))
-        os.makedirs(os.path.join(self.maps, "China01 Chaos Tank - Lend Lease Fix"))
+        os.makedirs(os.path.join(self.maps, "China01 Chaos Tank"))   # our fixed copy, under udr's name
         os.makedirs(os.path.join(self.backup, "China01 Chaos Tank"))
         self.assertEqual(udr.pairs(self.maps),
                          [("China01 Chaos Tank", "MD_CHI01"), ("GLA01 Chaos Stealth Ver2", "MD_GLA01")])
 
     def test_udr_diff_searches_the_backup(self):
-        self.assertIn(BACKUP, udr.SEARCH)
+        self.assertLess(udr.SEARCH.index(BACKUP), udr.SEARCH.index("Maps"))   # Maps has our copy under that name

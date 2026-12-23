@@ -15,7 +15,7 @@ removes archives of add-ons switched off. To remove it, delete that folder.
 
 **Maps.** Vanguard has its own Maps folder (`Documents\GeneralsX\GeneralsZH\Maps`); it copied GenLauncher's maps
 once, when it was installed. The build also copies every file of GenLauncher's map folders that Vanguard lacks or
-holds different, so our changed mission copies (`- Warned`, `- Lend Lease Fix`, `Chaos Nuke`, ...) reach Vanguard
+holds different, so our changed mission copies (`- Warned`, `- No Opinion Drain`, `Chaos Nuke`, ...) reach Vanguard
 too. A file it replaces is first moved to `Documents\GeneralsX\GeneralsZH\Maps_backup_<date time>\`; nothing is
 deleted, maps only Vanguard has (Battle for Arthandir) stay, and each game keeps its own `MapCache.ini`. Re-run
 after building a mission copy. First run (2026-12-09): 50 files, the 12 `China0N Chaos Tank - Tao` copies (made

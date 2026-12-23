@@ -218,7 +218,8 @@ Start the game again so the new maps show in the list (Skirmish).
    map is running well, I just finished it").
 9. `China06 Chaos Nuke`: the civilian base in the corner near the GLA Arms Dealer shows Tao's Power Plant,
    Propaganda Center and a **Nuclear Research Plant** (no Industrial Plant). Capture it with a soldier: it sells
-   Radiation Warheads, Isotope Stability, Fusion Reactors and the rest of his nuke upgrades. _pending_
+   Radiation Warheads, Isotope Stability, Fusion Reactors and the rest of his nuke upgrades.
+   **Passed 2026-12-23** (user, on our Vanguard build; the game log shows a fresh start of this map).
 
 ## As built (2026-12-09)
 

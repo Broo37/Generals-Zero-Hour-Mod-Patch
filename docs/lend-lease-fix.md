@@ -1,11 +1,12 @@
 # China Chaos Tank - Lend Lease Fix
 
 Copies of udr's China Chaos Tank missions where **Lend Lease Artillery works from the side bar** (2026-12-08, the
-user's pick: "fixed the copies bro"). udr's own maps are left as they are.
+user's pick: "fixed the copies bro"). udr's own maps are left as they are, in a backup folder next to Maps.
 
 Build: `python -I build_lend_lease_fix.py` writes eight folders into
 `Documents\Command and Conquer Generals Zero Hour Data\Maps`:
-`China01`, `02`, `03`, `05`, `07`, `09`, `11` and `China12 Chaos Tank - Lend Lease Fix`.
+`China01`, `02`, `03`, `05`, `07`, `09`, `11` and `China12 Chaos Tank` (named `... - Lend Lease Fix` until 2026-12-23,
+see "Plain names" below).
 China10's fix is in its **No Opinion Drain** copy (`python -I build_china10_no_drain.py`), the one the user plays.
 Tests: `tests/test_lend_lease_fix.py`, `tests/test_china10_no_drain.py`.
 
@@ -88,16 +89,17 @@ Vanguard's mod folder; it fails on main too.
 
 Start the game again so the new maps show in the list (Skirmish).
 
-1. `China05 Chaos Tank - Lend Lease Fix` (or any copy you're on), as the Tank General, any difficulty. Buy Lend
+1. `China05 Chaos Tank` (or any copy you're on), as the Tank General, any difficulty. Buy Lend
    Lease Artillery (rank 3). Its side-bar button shows the 4:00 clock, and once ready a click on the ground drops
    the V4s. _pending_
 2. Same map: the Tank Command Center's own Lend Lease button counts down together with the side bar's. _pending_
 3. `China10 Chaos Tank - No Opinion Drain`: the meter still stays put, and Lend Lease works from the side bar.
    _pending_
 4. Artillery Barrage from the side bar still works (it never clashed). _pending_
-5. `China01 Chaos Tank - Lend Lease Fix`, fresh game (a save made before 2026-12-22 keeps the old map): the intro
+5. `China01 Chaos Tank`, fresh game (a save made before 2026-12-22 keeps the old map): the intro
    gets past the parade. The nuke goes off, the screen flashes white, the camera pans over the ruins and you get
-   control of your base. Either udr's truck or the spare sets the nuke off; both look the same. _pending_
+   control of your base. Either udr's truck or the spare sets the nuke off; both look the same.
+   **Passed 2026-12-23** (user, on our Vanguard build; the game log shows a fresh start of this map).
 
 ## As built (2026-12-08)
 
@@ -119,4 +121,21 @@ China10's No Opinion Drain copy, and udr's own China04, 06 and 08 (no Lend Lease
 The builds still read udr's originals. `tools/mapcopy.source_folder(maps, name)` gives `Maps\<name>`, else the same
 folder in a backup next to Maps (`mapcopy.BACKUPS`). The Lend Lease Fix, No Opinion Drain, play-as (Nuke, Infantry),
 Scout Report and udr diff builds and their tests read through it (`tests/test_mapcopy.py`); copies are still written
-into Maps. To put an original back in the game, move its folder from the backup into Maps.
+into Maps.
+
+## Plain names (2026-12-23)
+
+The user: "please rename the kwai map no lend lease fix bro, also we use vanguard so the lend lease fix is no more
+problem isnt it bro?" The eight copies now have udr's own names (`China01 Chaos Tank`, ...) in both Maps folders; only
+the names changed, every file is byte for byte the same. China10 keeps `- No Opinion Drain`, which is a different change.
+
+The fix stays inside the copies:
+
+- Our own Vanguard build fires the exact power from the side bar (`docs/vanguard-exe-fix.md`), so there the `map.ini`
+  block is no longer needed, and it does no harm. The official Vanguard and GenLauncher's game still have the bug.
+- China01's spare nuke truck is needed on every Vanguard, ours too: that intro stop is in the map, not the side bar.
+
+A folder in Maps can now have the same name as udr's original in the backup, so the tools read the backup first
+(`mapcopy.source_folder`, `build_udr_diff.SEARCH`), and `mapcopy.write_copy` stops (`SourceInTheWay`) instead of writing
+over an original that is still in Maps. To put an original back in the game, move our copy out of Maps, then **copy** the
+folder from the backup into Maps; the builders keep reading the one in the backup.

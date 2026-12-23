@@ -6,7 +6,8 @@
 udr's per-general maps (China Chaos Tank, China Chaos Artillery, GLA Chaos Stealth Ver2, USA Chaos Laser) are each
 built on a map of the older MD_ pack (the original EA campaign for Chaos, plain factions): same terrain and waypoints,
 every base script kept. Only reads maps. The reports list udr's map content, so they stay in git-ignored dist\\.
-Folders are looked up in Maps, then the two backups the user moved the MD_ maps to (docs/udr-diff.md).
+Folders are looked up in the backup with udr's China Chaos Tank originals (Maps has our copies under those names), then
+in Maps, then in the two backups the user moved the MD_ maps to (docs/udr-diff.md).
 """
 import argparse
 import os
@@ -18,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from tools import map_diff, mapcopy, mapfile  # noqa: E402
 
 DATA = os.path.join(os.path.expanduser("~"), "Documents", "Command and Conquer Generals Zero Hour Data")
-SEARCH = ("Maps",) + mapcopy.BACKUPS + ("Maps_backup_2026-12-15_md_pack", "Maps_backup_2026-11-25_old_udr_USA01-07")
+SEARCH = mapcopy.BACKUPS + ("Maps",) + ("Maps_backup_2026-12-15_md_pack", "Maps_backup_2026-11-25_old_udr_USA01-07")
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "dist", "udr-diff")
 MIN_OVERLAP = 0.9  # waypoint names two maps of the same mission share (udr's: 98-100% of his base's)
 
