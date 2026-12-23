@@ -1,0 +1,218 @@
+import os
+import tempfile
+import unittest
+
+from tools import chaos_desk as cd, vanguard_mod as vm
+from tools.chaos_desk_app import app as desk_app
+from tests.test_chaos_desk import FakeBuilder, YAML
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        r = self.root = self.tmp.name
+        self.mods = os.path.join(r, "Docs", "Mods")
+        self.maps = os.path.join(r, "Docs", "Maps")
+        self.game = os.path.join(r, "ZH")
+        self.run = os.path.join(r, "run")
+        self.settings = os.path.join(r, "desk", "settings.json")
+        self.yaml = os.path.join(r, "cfg.yaml")
+        self.official = os.path.join(r, "official", "GeneralsXLauncher.exe")
+        for d in (os.path.join(self.mods, vm.MOD_NAME), os.path.join(self.mods, "Other"), self.maps,
+                  os.path.join(self.run, "GeneralsXPatch"), os.path.dirname(self.official)):
+            os.makedirs(d)
+        for name in ("Chaos Zoom Out", "Ctrl Bar Pro", "Chaos Cameo Names", "Chaos Cameo Names Classic"):
+            os.makedirs(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", name))
+        self.put(self.yaml, YAML.encode())
+        self.put(os.path.join(self.run, "generalszh.exe"))
+        self.put(os.path.join(self.run, "BUILD.txt"), b"ref    : try-all\ncommit : abc1234\n")
+        self.put(os.path.join(self.run, "GeneralsXPatch", "optional.txt"), b"a.big|Patch A|on\n")
+        self.put(os.path.join(self.run, "GeneralsXPatch", "a.big"))
+        self.put(self.official)
+        self.is_running = False
+        self.started, self.opened = [], []
+        self.builder = FakeBuilder()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @staticmethod
+    def put(path, data=b"x"):
+        with open(path, "wb") as f:
+            f.write(data)
+
+    def api(self, **kw):
+        def start(args, **more):
+            self.started.append((args, more))
+
+        args = dict(settings_path=self.settings, mods_dir=self.mods, game_dir=self.game, run_dir=self.run,
+                    running=lambda: self.is_running, builder=self.builder, start=start, opener=self.opened.append,
+                    official=self.official, yaml_path=self.yaml, threaded=False)
+        args.update(kw)
+        return desk_app.Api(**args)
+
+    def test_only_page_methods_are_public(self):
+        public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
+        self.assertEqual(public, ["apply", "dismiss", "open_folder", "open_settings", "pick_mod", "play", "set_patch",
+                                  "state", "toggle_addon"])
+
+    def test_first_start_takes_genlaunchers_choice_as_applied(self):
+        s = self.api().state()
+        self.assertEqual([a["name"] for a in s["addons"] if a["on"]], ["Chaos Zoom Out", "Ctrl Bar Pro"])
+        self.assertFalse(s["pending"])
+        self.assertEqual(cd.load_settings(self.settings)["applied"], ["Chaos Zoom Out", "Ctrl Bar Pro"])
+        self.assertEqual((s["mod"], s["is_chaos"], s["build"]["commit"]), (vm.MOD_NAME, True, "abc1234"))
+        self.assertEqual([m["name"] for m in s["mods"]], [cd.ZERO_HOUR, "Other", vm.MOD_NAME])
+        self.assertEqual([a["look"] for a in s["addons"]], [True, True, False, False])
+
+    def test_second_start_does_not_read_genlauncher_again(self):
+        self.api().toggle_addon("Ctrl Bar Pro", False)
+        s = self.api().state()
+        self.assertEqual([a["name"] for a in s["addons"] if a["on"]], ["Chaos Zoom Out"])
+        self.assertTrue(s["pending"])
+
+    def test_toggle_then_apply(self):
+        api = self.api()
+        s = api.toggle_addon("Chaos Cameo Names", True)
+        self.assertTrue(s["pending"])
+        s = api.toggle_addon("Chaos Cameo Names Classic", True)      # the other look leaves
+        self.assertEqual([a["name"] for a in s["addons"] if a["on"]],
+                         ["Chaos Cameo Names Classic", "Chaos Zoom Out", "Ctrl Bar Pro"])
+        self.assertEqual(api.toggle_addon("Nope", True)["message"], "Nope is not an add-on of Chaos.")
+        s = api.apply()
+        self.assertEqual((s["pending"], s["busy"], s["message"]), (False, False, ""))
+        self.assertEqual(s["log"][-1], "Done.")
+        build = self.builder.calls[-1]
+        self.assertEqual((build[0], build[1]), ("build", os.path.join(self.mods, vm.MOD_NAME)))
+        self.assertEqual(self.builder.calls[0][2], ("Chaos Cameo Names Classic", "Chaos Zoom Out", "Ctrl Bar Pro"))
+        self.assertFalse(self.api().state()["pending"])                 # remembered on disk
+
+    def test_apply_does_nothing_without_changes(self):
+        self.api().apply()
+        self.assertEqual(self.builder.calls, [])
+
+    def test_apply_refused_while_the_game_runs(self):
+        api = self.api()
+        api.toggle_addon("Ctrl Bar Pro", False)
+        self.is_running = True
+        s = api.apply()
+        self.assertEqual((s["message"], s["pending"], s["busy"]), (cd.CLOSE_FIRST, True, False))
+        self.assertEqual(self.builder.calls, [])
+
+    def test_apply_failure_stays_pending_and_says_why(self):
+        self.builder.fail = "build"
+        api = self.api()
+        api.toggle_addon("Ctrl Bar Pro", False)
+        s = api.apply()
+        self.assertEqual((s["pending"], s["busy"]), (True, False))
+        self.assertIn("went wrong", s["message"])
+        self.assertTrue(s["log"][-1].startswith("Stopped:"))
+
+    def test_apply_survives_a_bug_in_the_builder(self):
+        class Buggy(FakeBuilder):
+            def build(self, *a, **k):
+                raise KeyError("oops")
+
+        api = self.api(builder=Buggy())
+        api.toggle_addon("Ctrl Bar Pro", False)
+        s = api.apply()
+        self.assertEqual((s["pending"], s["busy"]), (True, False))
+        self.assertIn("oops", s["message"])
+
+    def test_clicks_are_ignored_while_busy(self):
+        api = self.api()
+        api._busy = True
+        self.assertEqual([a["name"] for a in api.toggle_addon("Ctrl Bar Pro", False)["addons"] if a["on"]],
+                         ["Chaos Zoom Out", "Ctrl Bar Pro"])
+        api.pick_mod("Other")
+        api.play()
+        api.set_patch("a.big", False)
+        self.assertEqual((api.state()["mod"], self.started), (vm.MOD_NAME, []))
+        self.assertTrue(os.path.exists(os.path.join(self.run, "GeneralsXPatch", "a.big")))
+
+    def test_a_removed_addon_leaves_the_list_with_a_message(self):
+        api = self.api()
+        os.rmdir(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Ctrl Bar Pro"))
+        s = api.state()
+        self.assertEqual(s["message"], "Ctrl Bar Pro is no longer installed and left the list.")
+        self.assertTrue(s["pending"])
+        self.assertEqual(cd.load_settings(self.settings)["addons"], ["Chaos Zoom Out"])
+
+    def test_pick_mod(self):
+        api = self.api()
+        s = api.pick_mod("Other")
+        self.assertEqual((s["mod"], s["is_chaos"]), ("Other", False))
+        self.assertEqual(api.pick_mod("Not there")["mod"], "Other")
+        self.assertEqual(self.api().state()["mod"], "Other")
+        os.rmdir(os.path.join(self.mods, "Other"))
+        self.assertEqual(self.api().state()["mod"], cd.ZERO_HOUR)        # a mod that is gone falls back
+
+    def test_play_starts_our_build_and_closes_the_window(self):
+        class Window:
+            closed = False
+
+            def destroy(self):
+                self.closed = True
+
+        api = self.api()
+        api._window = Window()
+        s = api.play()
+        self.assertEqual(s["message"], "")
+        args, more = self.started[0]
+        mod = os.path.join(self.mods, vm.MOD_NAME)
+        self.assertEqual(args, [os.path.join(self.run, "generalszh.exe"), "-mod", mod, "-useCwd"])
+        self.assertEqual((more["cwd"], more["env"]["CNC_GENERALS_ZH_PATH"]), (self.game, self.game + "\\"))
+        self.assertIn("PATH", {k.upper() for k in more["env"]})         # the rest of the environment is kept
+        self.assertTrue(api._window.closed)
+
+    def test_play_zero_hour(self):
+        api = self.api()
+        api.pick_mod(cd.ZERO_HOUR)
+        api.play()
+        self.assertEqual(self.started[0][0], [os.path.join(self.run, "generalszh.exe"), "-useCwd"])
+
+    def test_play_refused(self):
+        api = self.api()
+        self.is_running = True
+        self.assertEqual(api.play()["message"], "The game is already running.")
+        self.is_running = False
+        os.remove(os.path.join(self.run, "generalszh.exe"))
+        self.assertIn("Our build is not in", api.play()["message"])
+        self.assertEqual(self.started, [])
+
+    def test_play_that_cannot_start(self):
+        def start(args, **more):
+            raise OSError("blocked")
+
+        self.assertIn("blocked", self.api(start=start).play()["message"])
+
+    def test_set_patch(self):
+        api = self.api()
+        s = api.set_patch("a.big", False)
+        self.assertEqual((s["patches"][0]["on"], s["message"]), (False, ""))
+        self.is_running = True
+        s = api.set_patch("a.big", True)
+        self.assertEqual((s["patches"][0]["on"], s["message"]), (False, cd.CLOSE_FIRST))
+        self.assertIn("not one of", api.set_patch("..\\BUILD.txt", False)["message"])
+        self.assertEqual(api.dismiss()["message"], "")
+
+    def test_open_settings_starts_vanguards_launcher(self):
+        api = self.api()
+        self.assertEqual(api.open_settings()["message"], "")
+        self.assertEqual(self.started[0][0], [self.official])
+        os.remove(self.official)
+        self.assertEqual(api.open_settings()["message"], "Vanguard's own launcher is not installed here.")
+
+    def test_open_folder(self):
+        api = self.api()
+        api.open_folder("mod")
+        api.open_folder("maps")
+        self.assertEqual(self.opened, [os.path.join(self.mods, vm.MOD_NAME), self.maps])
+        api.pick_mod(cd.ZERO_HOUR)
+        self.assertEqual(api.open_folder("mod")["message"], "That folder is not there.")
+        api.open_folder("C:\\Windows")                                   # anything else is the maps folder
+        self.assertEqual(self.opened[-1], self.maps)
+
+
+if __name__ == "__main__":
+    unittest.main()

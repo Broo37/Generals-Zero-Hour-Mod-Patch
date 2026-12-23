@@ -1,0 +1,79 @@
+# Chaos Desk: a small launcher for our own Vanguard build
+
+Not an add-on. A window of our own (Python + pywebview, this PC only) that picks the mod, shows what is in it,
+switches Chaos's add-ons and Vanguard's optional patches, and starts **our own Vanguard build**
+([vanguard-exe-fix.md](vanguard-exe-fix.md)). Game settings stay with Vanguard's own launcher: the "Game settings"
+button opens it, and our build reads the same settings files.
+
+Design: [specs/2026-12-23-vanguard-launcher-design.md](superpowers/specs/2026-12-23-vanguard-launcher-design.md).
+
+## Start it
+
+Desktop shortcut **Chaos Desk** (made by `tools\chaos_desk_app\make_shortcut.ps1`), or:
+
+```powershell
+pythonw -I tools\chaos_desk_app\app.py
+```
+
+Needs Python with `pywebview` (`python -m pip install pywebview`) and the staged build in `C:\dev\GeneralsX-run`.
+
+## What each part does
+
+| Part | What it does | What it changes on disk |
+|---|---|---|
+| Play with | Zero Hour (no mod) or a folder of `Documents\GeneralsX\GeneralsZH\Mods` | `%LOCALAPPDATA%\ChaosDesk\settings.json` |
+| In this mod | The rows the in-game MODS list shows (`gxmodlist.txt`); archives the list does not name come last, under Other | nothing |
+| Add-ons (Chaos only) | Every folder of GenLauncher's `GLM\Shockwave Chaos Mod\Addons`. One look of Cameo Names at a time | only `settings.json`, until Apply |
+| Apply changes | Rebuilds the Chaos-for-Vanguard package with the chosen add-ons (same code as `build_vanguard_chaos.py`). About 8 seconds here when little changed | the mod folder `Mods\Shockwave Chaos` |
+| Vanguard patches | The optional patch archives of **our copy** (`C:\dev\GeneralsX-run\GeneralsXPatch`): `name.big` <-> `name.big.off`. Required ones are shown locked | that folder only |
+| Game settings | Opens Vanguard's own launcher | nothing |
+| Play | Starts `C:\dev\GeneralsX-run\generalszh.exe -mod <folder> -useCwd` in the Zero Hour folder, then closes | nothing |
+
+Rules it keeps:
+
+- **Nothing is changed while `generalszh.exe` runs** (ours or the official one): the page says "Close the game first."
+  When it cannot find out whether the game runs, it acts as if it does.
+- **The official install and GenLauncher's files are only read.** GenLauncher's choice of add-ons is read once, at
+  the first start, and taken as what the package already holds; from then on the choice is Chaos Desk's own.
+  Switching an add-on here does not switch it in GenLauncher.
+- Play uses the add-ons from the last Apply; the page says so while changes wait.
+- A patch switched here stays switched when the build is staged again: `stage.ps1` remembers which optional
+  archives were on and off before it mirrors the folder.
+
+## Things to know
+
+- Apply removes every archive of the mod folder that the package does not hold. On 2026-12-23 that is one file,
+  the hand-placed `V024_StartingBaseTest.big` (shown under Other). Private Tweaks ships its own
+  `!!!!StartingBaseTest.gib`, with different content, and Apply writes that one instead.
+- The patch switches are for our copy. The official install keeps its own switches (Vanguard's launcher).
+- `Classic Cameos for SW` has no description yet (`ADDON_NOTES` in `tools/vanguard_mod.py`).
+
+## Files
+
+| File | What it is |
+|---|---|
+| `tools/chaos_desk.py` | All the logic; every folder is a parameter (tests: `tests/test_chaos_desk.py`) |
+| `tools/chaos_desk_app/app.py` | The window and the `Api` the page calls (tests: `tests/test_chaos_desk_app.py`) |
+| `tools/chaos_desk_app/ui/` | The page. Opened in a browser it draws `sample.js` (`?state=pending`, `busy`, `refused`) |
+| `tools/chaos_desk_app/make_shortcut.ps1` | The desktop shortcut |
+| `previews/chaos-desk-*.png` | The look, from sample data |
+
+## As built (2026-12-23)
+
+- Apply into a scratch folder with GenLauncher's 7 add-ons: 8 s (7 s when nothing changed). All 24 archives it
+  shares with the installed mod folder have the same SHA-256.
+- The window was opened once on real data: Shockwave Chaos, 25 archives, 11 add-ons (7 on), 11 patches, build
+  `2244d4e`. Play, Apply and the switches were not pressed in that check.
+- Vanguard's `optional.txt` and `required.txt` start with a byte-order mark; without reading it away two patches
+  showed as missing.
+
+## Checks for the user
+
+1. The shortcut opens the window; Shockwave Chaos is picked, 7 add-ons are on.
+2. Switch Chaos Zoom Out off: "Changes not applied yet" shows and Apply turns orange. Switch it on again: both go.
+3. Switch Cameo Names Classic on: Tactical goes off by itself. Apply (game closed): the lines run, it ends with
+   "Done.", and the rows under "In this mod" show Classic.
+4. Play: the game starts with Chaos, the window closes, the menu's MODS list shows the same add-ons.
+5. With the game running, open Chaos Desk and press Apply or a patch switch: "Close the game first.", nothing changes.
+6. Switch a Vanguard patch off, play, and see the difference; switch it on again.
+7. Game settings opens Vanguard's own launcher.

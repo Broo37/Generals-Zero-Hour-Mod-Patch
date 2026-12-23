@@ -1,0 +1,209 @@
+"""Chaos Desk's window: shows ui/index.html and hands its clicks to tools/chaos_desk.py (docs/chaos-desk.md).
+
+Start it with the desktop shortcut (make_shortcut.ps1), or:  pythonw -I tools\\chaos_desk_app\\app.py
+
+Every Api method returns the whole state the page draws. pywebview offers the page every public method of the object,
+and walks its public attributes too, so everything that is not for the page starts with an underscore.
+"""
+import os
+import subprocess
+import sys
+import threading
+
+if __name__ == "__main__":      # started as a file: the repo is two folders up
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from tools import chaos_desk as cd, vanguard_mod as vm  # noqa: E402
+
+UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "index.html")
+OFFICIAL_LAUNCHER = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "GeneralsVanguard",
+                                 "GeneralsXLauncher.exe")
+
+
+class Api:
+    def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
+                 running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
+                 official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True):
+        if mods_dir is None:
+            try:
+                mods_dir = vm.vanguard_mods_dir()
+            except vm.VanguardMismatch:
+                mods_dir = ""
+        self._settings_path, self._mods_dir, self._game_dir, self._run_dir = settings_path, mods_dir, game_dir, run_dir
+        self._running, self._builder, self._start, self._official = running, builder, start, official
+        self._opener = opener or getattr(os, "startfile", None)
+        self._yaml_path, self._threaded = yaml_path, threaded
+        self._window = None
+        self._lock = threading.Lock()
+        self._busy, self._log, self._message = False, [], ""
+        self._settings = cd.load_settings(settings_path)
+        available = [a["name"] for a in cd.list_addons(game_dir)]
+        if self._settings["addons"] is None:       # first start: what GenLauncher has on is what the package holds
+            first = cd.first_addons(available, yaml_path)
+            self._settings["addons"], self._settings["applied"] = list(first), list(first)
+            self._save()
+
+    # ------------------------------------------------------------ helpers
+
+    def _save(self):
+        try:
+            cd.save_settings(self._settings, self._settings_path)
+        except OSError as e:
+            self._message = f"Could not save the settings: {e}"
+
+    def _mods(self):
+        return cd.list_mods(self._mods_dir)
+
+    def _mod_path(self):
+        return next((m["path"] for m in self._mods() if m["name"] == self._settings["mod"]), None)
+
+    def _state(self):
+        mods = self._mods()
+        if self._settings["mod"] not in [m["name"] for m in mods]:
+            self._settings["mod"] = cd.ZERO_HOUR
+        addons = cd.list_addons(self._game_dir)
+        kept, dropped = cd.clean_addons(self._settings["addons"] or [], [a["name"] for a in addons])
+        if dropped and not self._busy:
+            self._settings["addons"] = kept
+            self._save()
+            self._message = (", ".join(dropped) + (" is" if len(dropped) == 1 else " are")
+                             + " no longer installed and left the list.")
+        chosen = set(self._settings["addons"] or [])
+        with self._lock:
+            log = list(self._log)
+        return {
+            "build": cd.build_info(self._run_dir),
+            "zero_hour": cd.ZERO_HOUR,
+            "mods": [{"name": m["name"]} for m in mods],
+            "mod": self._settings["mod"],
+            "is_chaos": self._settings["mod"] == vm.MOD_NAME,
+            "details": cd.mod_details(self._mod_path()),
+            "addons": [{"name": a["name"], "note": a["note"], "on": a["name"] in chosen, "look": a["name"] in cd.LOOKS}
+                       for a in addons],
+            "pending": cd.pending(self._settings),
+            "busy": self._busy,
+            "log": log,
+            "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
+            "message": self._message,
+        }
+
+    def _do(self, action):
+        """Run one click: a DeskError becomes the page's message; nothing is done while Apply runs."""
+        if not self._busy:
+            self._message = ""
+            try:
+                action()
+            except cd.DeskError as e:
+                self._message = str(e)
+        return self._state()
+
+    # ------------------------------------------------------------ for the page
+
+    def state(self):
+        return self._state()
+
+    def dismiss(self):
+        self._message = ""
+        return self._state()
+
+    def pick_mod(self, name):
+        def action():
+            if name in [m["name"] for m in self._mods()]:
+                self._settings["mod"] = name
+                self._save()
+        return self._do(action)
+
+    def toggle_addon(self, name, on):
+        def action():
+            available = [a["name"] for a in cd.list_addons(self._game_dir)]
+            if name not in available:
+                raise cd.DeskError(f"{name} is not an add-on of Chaos.")
+            chosen = cd.toggle_addon(self._settings["addons"] or [], name, bool(on))
+            # always in the folder's order: the package's archives are numbered in the order they are asked for
+            self._settings["addons"] = cd.clean_addons(chosen, available)[0]
+            self._save()
+        return self._do(action)
+
+    def set_patch(self, file, on):
+        return self._do(lambda: cd.set_patch(file, bool(on), os.path.join(self._run_dir, "GeneralsXPatch"),
+                                              running=self._running))
+
+    def apply(self):
+        if self._busy or not cd.pending(self._settings):
+            return self._state()
+        if self._running():
+            self._message = cd.CLOSE_FIRST
+            return self._state()
+        chosen = list(self._settings["addons"] or [])
+        self._busy, self._message = True, ""
+        with self._lock:
+            self._log = []
+
+        def log(line):
+            with self._lock:
+                self._log.append(str(line))
+
+        def work():
+            try:
+                done = cd.apply_addons(chosen, mod_dir=os.path.join(self._mods_dir, vm.MOD_NAME), log=log,
+                                       running=self._running, builder=self._builder)
+                self._settings["applied"] = done
+                self._save()
+                log("Done.")
+            except cd.DeskError as e:
+                self._message = str(e)
+                log("Stopped: " + str(e))
+            except Exception as e:      # a bug must not leave the page busy for ever
+                self._message = f"Apply stopped on an error: {e}"
+                log("Stopped: " + repr(e))
+            finally:
+                self._busy = False
+
+        if self._threaded:
+            threading.Thread(target=work, daemon=True).start()
+        else:
+            work()
+        return self._state()
+
+    def play(self):
+        def action():
+            if self._running():
+                raise cd.DeskError("The game is already running.")
+            cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir)
+            try:
+                self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
+            except OSError as e:
+                raise cd.DeskError(f"The game did not start: {e}") from e
+            if self._window is not None:
+                self._window.destroy()
+        return self._do(action)
+
+    def open_settings(self):
+        def action():
+            if not os.path.isfile(self._official):
+                raise cd.DeskError("Vanguard's own launcher is not installed here.")
+            try:
+                self._start([self._official], cwd=os.path.dirname(self._official))
+            except OSError as e:
+                raise cd.DeskError(f"Vanguard's launcher did not start: {e}") from e
+        return self._do(action)
+
+    def open_folder(self, kind):
+        def action():
+            folder = self._mod_path() if kind == "mod" else os.path.join(os.path.dirname(self._mods_dir), "Maps")
+            if not folder or not os.path.isdir(folder):
+                raise cd.DeskError("That folder is not there.")
+            self._opener(folder)
+        return self._do(action)
+
+
+def main():
+    import webview
+    api = Api()
+    api._window = webview.create_window("Chaos Desk", url=UI, js_api=api, width=1100, height=720,
+                                        min_size=(820, 560), background_color="#1d2520")
+    webview.start()
+
+
+if __name__ == "__main__":
+    main()
