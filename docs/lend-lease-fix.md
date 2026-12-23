@@ -98,7 +98,8 @@ Start the game again so the new maps show in the list (Skirmish).
 4. Artillery Barrage from the side bar still works (it never clashed). _pending_
 5. `China01 Chaos Tank`, fresh game (a save made before 2026-12-22 keeps the old map): the intro
    gets past the parade. The nuke goes off, the screen flashes white, the camera pans over the ruins and you get
-   control of your base. Either udr's truck or the spare sets the nuke off; both look the same. _pending_
+   control of your base. Either udr's truck or the spare sets the nuke off; both look the same.
+   **Passed 2026-12-23** (user, on our Vanguard build; the game log shows a fresh start of this map).
 
 ## As built (2026-12-08)
 
