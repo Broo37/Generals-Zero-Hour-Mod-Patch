@@ -201,6 +201,23 @@ Fix, fork branch `hud-row-fit` (commit `611e76f`): the two cells share by what t
 GREEN `51256998749`). While both fit their even half nothing moves. When both are long the heading reads `POWER`
 instead of `POWER USED`. The `.inl` is on the source-id exclusion list and the header is new: source id unchanged
 (`ZH=0x6F0DE24F G=0xB3732330`, checked locally on the branch and on `try-all`).
+## The player HUD: income per second, rank marks (2026-12-23)
+
+Asked for by the user on 2026-12-23. Both are display only; the source id stays `ZH=0x6F0DE24F G=0xB3732330`.
+
+- **Income per second.** Fork branch `income-per-second` (on top of `hud-row-fit`), header `GXIncomeRate.h`. The engine
+  keeps one figure per player: the money received in the last 60 seconds. The HUD now shows it divided by 60, with the
+  label `/SEC`: whole dollars from $100 a second (`+$189`), one decimal below that (`+$2.5`). It is still a one-minute
+  average, so it moves smoothly and takes up to a minute to settle after a supply source is added or lost. A faster
+  figure would need a change in the game's money code, which changes the source id. Changed on every screen that
+  shows income (own row, own stats panel, spectator cards and boards, the customise panel's wording).
+- **Rank marks.** Fork branch `rank-marks`, header `GXRankMark.h`. The HUD drew one gold star per rank level (ten in
+  Chaos). It now draws one short mark and the level number: levels 1-3 one to three stripes, 4-6 one to three bars,
+  7-9 one to three stars, level 10 three stars in a gold frame, then `RANK 10`. A data set with fewer levels (plain
+  Zero Hour has 5) is spread over the same ladder and ends on three stars. The stripes and bars are drawn by the
+  game; the stars are the game's own star picture. The three stars on the general-points button are unchanged.
+- Tests (fork only): `ci/gxincomerate_test.cpp`, `ci/gxrankmark_test.cpp`; both failed without the headers and pass
+  with them (runs 51274382983, 51274388156).
 ## In-game checks
 
 Load check passed 2026-12-22 (no window): main menu in 8 s, save `00000034` in 11 s, no crash. The checks below need
@@ -231,3 +248,5 @@ the user's eyes.
 16. The longest tooltip you know: the last row is inside the box. A long line that wraps is one colour: that is meant.
 17. A button with none of our lines (a plain order button): reads as before.
 18. Player HUD row with a big income (Chaos mission): INCOME, POWER and CASH all read in full, nothing runs under the money box.
+19. Income reads per second: the label says `/SEC`, and the figure is about the old per-minute one divided by 60.
+20. Rank: one mark and `RANK n` beside the XP figure, no long row of stars. Level 10 in Chaos is three stars in a gold frame. Hold Tab: the board shows the same mark.
