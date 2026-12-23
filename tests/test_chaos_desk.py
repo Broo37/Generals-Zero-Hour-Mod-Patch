@@ -406,6 +406,106 @@ class ApplyTests(unittest.TestCase):
         self.assertTrue(cd.pending({"addons": ["A"], "applied": ["A"], "applying": ["A"]}))   # an Apply did not finish
 
 
+class HudTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.user = self.tmp.name
+        self.ini = os.path.join(self.user, cd.HUD_FILE)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, text):
+        with open(self.ini, "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def read(self):
+        with open(self.ini, encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def picture(self, size=(300, 400), name="girl.png"):
+        from PIL import Image
+        path = os.path.join(self.user, name)
+        Image.new("RGB", size, (200, 40, 90)).save(path)
+        return path
+
+    def test_no_file_is_vanguards_own_look(self):
+        self.assertEqual(cd.hud_settings(self.user), {"icons": False, "bar": "old", "picture": False})
+        self.assertEqual(cd.hud_settings(""), {"icons": False, "bar": "old", "picture": False})
+
+    def test_a_choice_changes_its_line_and_keeps_the_rest(self):
+        self.write("MessageDelaySeconds = 10\r\nSpectatorUI = generalsx\r\nPlayerHudInSoloMaps = 1\r\n")
+        cd.set_hud(self.user, "icons", True, running=lambda: False)
+        cd.set_hud(self.user, "bar", "usage", running=lambda: False)
+        self.assertEqual(self.read(), "MessageDelaySeconds = 10\r\nSpectatorUI = generalsx\r\nPlayerHudInSoloMaps = 1\r\n"
+                                      "PlayerHudIcons = 1\r\nPlayerPowerBar = 1\r\n")
+        cd.set_hud(self.user, "bar", "off", running=lambda: False)
+        cd.set_hud(self.user, "icons", False, running=lambda: False)
+        self.assertEqual(self.read(), "MessageDelaySeconds = 10\r\nSpectatorUI = generalsx\r\nPlayerHudInSoloMaps = 1\r\n"
+                                      "PlayerHudIcons = 0\r\nPlayerPowerBar = 2\r\n")
+        self.assertEqual(cd.hud_settings(self.user), {"icons": False, "bar": "off", "picture": False})
+
+    def test_a_key_in_other_letters_is_the_same_line(self):
+        self.write("playerhudicons=0\n")
+        cd.set_hud(self.user, "icons", True, running=lambda: False)
+        self.assertEqual(self.read(), "PlayerHudIcons = 1\n")
+
+    def test_nothing_changes_while_the_game_runs(self):
+        self.write("SpectatorUI = generalsx\r\n")
+        for change in (lambda: cd.set_hud(self.user, "icons", True, running=lambda: True),
+                       lambda: cd.set_picture(self.user, self.picture(), running=lambda: True),
+                       lambda: cd.clear_picture(self.user, running=lambda: True)):
+            with self.assertRaises(cd.DeskError) as e:
+                change()
+            self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertEqual(self.read(), "SpectatorUI = generalsx\r\n")
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_PICTURE)))
+
+    def test_odd_choices_are_refused(self):
+        for what, value in (("bar", "thick"), ("colour", "red")):
+            with self.assertRaises(cd.DeskError):
+                cd.set_hud(self.user, what, value, running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_hud(os.path.join(self.user, "gone"), "icons", True, running=lambda: False)
+        self.assertEqual(str(e.exception), cd.NO_USER_DIR)
+        self.assertFalse(os.path.exists(self.ini))
+
+    def test_picture_becomes_a_square_tga_and_its_shape_a_line(self):
+        cd.set_picture(self.user, self.picture((300, 400)), running=lambda: False)
+        with open(os.path.join(self.user, cd.HUD_PICTURE), "rb") as f:
+            tga = f.read()
+        self.assertEqual(tga[:3], bytes([0, 0, 2]))
+        self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little")), (512, 512))
+        self.assertEqual((tga[16], len(tga)), (32, 18 + 512 * 512 * 4))
+        self.assertEqual(tga[18:22], bytes([90, 40, 200, 255]))        # blue, green, red, solid
+        self.assertEqual(self.read(), "PlayerPicture = 750\r\n")
+        self.assertTrue(cd.hud_settings(self.user)["picture"])
+
+    def test_not_a_picture_is_refused_and_nothing_is_written(self):
+        bad = os.path.join(self.user, "notes.txt")
+        with open(bad, "w") as f:
+            f.write("hello")
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_picture(self.user, bad, running=lambda: False)
+        self.assertIn("notes.txt could not be read as a picture", str(e.exception))
+        with self.assertRaises(cd.DeskError):
+            cd.set_picture(self.user, self.picture((8, 8), "dot.png"), running=lambda: False)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_PICTURE)))
+        self.assertFalse(os.path.exists(self.ini))
+
+    def test_remove_picture(self):
+        cd.set_picture(self.user, self.picture(), running=lambda: False)
+        cd.clear_picture(self.user, running=lambda: False)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_PICTURE)))
+        self.assertEqual(self.read(), "PlayerPicture = 0\r\n")
+        self.assertFalse(cd.hud_settings(self.user)["picture"])
+        cd.clear_picture(self.user, running=lambda: False)             # twice is fine
+
+    def test_a_line_without_its_file_is_no_picture(self):
+        self.write("PlayerPicture = 750\r\n")
+        self.assertFalse(cd.hud_settings(self.user)["picture"])
+
+
 class RealFolderTests(unittest.TestCase):
     """Against this PC's own folders, read only; skipped where they are not there."""
 

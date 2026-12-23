@@ -38,7 +38,8 @@ OFFICIAL_LAUNCHER = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs",
 class Api:
     def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
-                 official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings):
+                 official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
+                 picker=None):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -52,6 +53,8 @@ class Api:
         self._lock = threading.Lock()
         self._gate = threading.Lock()      # pywebview runs every click in its own thread: one Apply or Play at a time
         self._warn = warn
+        self._picker = picker or self._ask_picture
+        self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
         self._busy, self._log, self._message = False, [], ""
         self._settings = cd.load_settings(settings_path)
         available = [a["name"] for a in cd.list_addons(game_dir)]
@@ -83,6 +86,7 @@ class Api:
                     "mod": self._settings["mod"], "is_chaos": False,
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
+                    "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False},
                     "message": self._message}
 
     def _read_state(self):
@@ -113,6 +117,7 @@ class Api:
             "busy": self._busy,
             "log": log,
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
+            "hud": cd.hud_settings(self._user_dir),
             "message": self._message,
         }
 
@@ -159,6 +164,29 @@ class Api:
     def set_patch(self, file, on):
         return self._do(lambda: cd.set_patch(file, bool(on), os.path.join(self._run_dir, "GeneralsXPatch"),
                                               running=self._running))
+
+    def set_hud(self, what, value):
+        return self._do(lambda: cd.set_hud(self._user_dir, what, value, running=self._running))
+
+    def _ask_picture(self):
+        """The file the user picks in the window's own dialog, or None."""
+        import webview
+        picked = self._window.create_file_dialog(
+            webview.OPEN_DIALOG, allow_multiple=False,
+            file_types=("Pictures (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif)",)) if self._window else None
+        return picked[0] if picked else None
+
+    def choose_picture(self):
+        def action():
+            if self._running():                     # before the dialog: no point picking a file that will be refused
+                raise cd.DeskError(cd.CLOSE_FIRST)
+            source = self._picker()
+            if source:
+                cd.set_picture(self._user_dir, source, running=self._running)
+        return self._do(action)
+
+    def remove_picture(self):
+        return self._do(lambda: cd.clear_picture(self._user_dir, running=self._running))
 
     def apply(self):
         """Build the package with the chosen add-ons; with nothing changed, build it again (a new add-on build)."""

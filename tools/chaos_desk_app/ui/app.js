@@ -123,6 +123,28 @@
         function (on) { call("set_patch", p.file, on); }));
     });
 
+    var h = state.hud || { icons: false, bar: "old", picture: false };
+    var hud = $("hud");
+    hud.innerHTML = "";
+    hud.appendChild(switchRow(h.icons, false, "Pictures instead of words",
+      "Income, power, cash and XP wear a small picture, and the figures sit in the middle of their boxes.", "",
+      function (on) { call("set_hud", "icons", on); }));
+    var bar = $("hud-bar");
+    bar.innerHTML = "";
+    bar.appendChild(el("span", "name", "Power bar"));
+    [["old", "Old bar"], ["usage", "Usage bar"], ["off", "No bar"]].forEach(function (c) {
+      var btn = el("button", "", c[1]);
+      btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", h.bar === c[0] ? "true" : "false");
+      btn.disabled = state.busy;
+      btn.addEventListener("click", function () { call("set_hud", "bar", c[0]); });
+      bar.appendChild(btn);
+    });
+    $("picture-state").textContent = h.picture ? "chosen" : "none";
+    $("picture-choose").disabled = state.busy;
+    $("picture-remove").disabled = state.busy || !h.picture;
+
     $("hint").textContent = state.busy ? "Building the Chaos package. This takes a moment."
       : state.is_chaos && state.pending ? "Play uses the add-ons from the last finished Apply." : "";
     $("play").disabled = state.busy || !b.commit;
@@ -153,6 +175,8 @@
   $("settings").addEventListener("click", function () { call("open_settings"); });
   $("open-mod").addEventListener("click", function () { call("open_folder", "mod"); });
   $("open-maps").addEventListener("click", function () { call("open_folder", "maps"); });
+  $("picture-choose").addEventListener("click", function () { call("choose_picture"); });
+  $("picture-remove").addEventListener("click", function () { call("remove_picture"); });
   $("message-close").addEventListener("click", function () { call("dismiss"); });
 
   if (sample || (api() && api().state)) call("state");

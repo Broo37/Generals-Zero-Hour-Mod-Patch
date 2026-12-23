@@ -259,6 +259,131 @@ def set_patch(file, on, patch_dir=PATCH_DIR, running=None):
         raise DeskError(f"Could not switch {patch['label']}: {e}") from e
 
 
+# ---------------------------------------------------------------- the player HUD's look (our build reads GXHud.ini)
+
+HUD_FILE = "GXHud.ini"                              # in the game's own settings folder, beside Maps
+HUD_PICTURE = os.path.join("Textures", "GXOwnPicture.tga")
+HUD_BARS = ("old", "usage", "off")                  # PlayerPowerBar = 0 / 1 / 2
+HUD_SIDE = 512                                      # the picture is stretched over a square; the game crops it back
+NO_USER_DIR = "The game's settings folder was not found."
+
+
+def _hud_lines(user_dir):
+    """{key in lower case: value} of GXHud.ini; a missing file is empty."""
+    out = {}
+    try:
+        with open(os.path.join(user_dir, HUD_FILE), encoding="latin-1") as f:
+            for line in f:
+                key, sep, value = line.partition("=")
+                if sep and key.strip():
+                    out[key.strip().lower()] = value.strip()
+    except OSError:
+        pass
+    return out
+
+
+def _number(text):
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return 0
+
+
+def hud_settings(user_dir):
+    """What the launcher last chose for the player HUD: {"icons", "bar", "picture"}."""
+    if not user_dir:
+        return {"icons": False, "bar": HUD_BARS[0], "picture": False}
+    lines = _hud_lines(user_dir)
+    bar = min(max(_number(lines.get("playerpowerbar")), 0), len(HUD_BARS) - 1)
+    return {"icons": _number(lines.get("playerhudicons")) != 0, "bar": HUD_BARS[bar],
+            "picture": _number(lines.get("playerpicture")) > 0 and os.path.isfile(os.path.join(user_dir, HUD_PICTURE))}
+
+
+def _hud_write(user_dir, key, value):
+    """Set one line of GXHud.ini and leave every other line as it is (the game writes its own lines there too)."""
+    path = os.path.join(user_dir, HUD_FILE)
+    try:
+        with open(path, encoding="latin-1", newline="") as f:
+            text = f.read()
+    except FileNotFoundError:
+        text = ""
+    except OSError as e:
+        raise DeskError(f"Could not read {HUD_FILE}: {e}") from e
+    eol = "\r\n" if "\r\n" in text or not text else "\n"
+    lines, done = text.splitlines(), False
+    for i, line in enumerate(lines):
+        if line.partition("=")[1] and line.partition("=")[0].strip().lower() == key.lower():
+            lines[i], done = f"{key} = {value}", True
+    if not done:
+        lines.append(f"{key} = {value}")
+    try:
+        os.makedirs(user_dir, exist_ok=True)
+        with open(path + ".new", "w", encoding="latin-1", newline="") as f:
+            f.write(eol.join(lines) + eol)
+        os.replace(path + ".new", path)
+    except OSError as e:
+        raise DeskError(f"Could not write {HUD_FILE}: {e}") from e
+
+
+def _hud_gate(user_dir, running):
+    if not user_dir or not os.path.isdir(user_dir):
+        raise DeskError(NO_USER_DIR)
+    if (running or game_running)():
+        raise DeskError(CLOSE_FIRST)                  # the game reads the file at a match's start and writes it too
+
+
+def set_hud(user_dir, what, value, running=None):
+    """One choice for the player HUD: "icons" (pictures for words, on/off) or "bar" (one of HUD_BARS)."""
+    if what == "icons":
+        key, text = "PlayerHudIcons", "1" if value else "0"
+    elif what == "bar" and value in HUD_BARS:
+        key, text = "PlayerPowerBar", str(HUD_BARS.index(value))
+    else:
+        raise DeskError("That is not a HUD choice.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, text)
+
+
+def set_picture(user_dir, source, running=None):
+    """Put the user's picture where our build looks for it: a 512x512 32-bit TGA (bottom row first), the picture
+    stretched over it, and its real shape (width over height, times 1000) in GXHud.ini so the game can crop it back."""
+    _hud_gate(user_dir, running)
+    from PIL import Image
+    try:
+        with Image.open(source) as opened:
+            opened.seek(0)
+            picture = opened.convert("RGBA")
+    except Exception as e:                          # PIL raises many kinds for a file that is not a picture
+        raise DeskError(f"{os.path.basename(str(source))} could not be read as a picture.") from e
+    width, height = picture.size
+    if width < 16 or height < 16:
+        raise DeskError("That picture is too small.")
+    square = picture.resize((HUD_SIDE, HUD_SIDE), Image.LANCZOS)
+    header = (bytes([0, 0, 2]) + bytes(9) + HUD_SIDE.to_bytes(2, "little") + HUD_SIDE.to_bytes(2, "little")
+              + bytes([32, 8]))
+    rows = [square.crop((0, y, HUD_SIDE, y + 1)).tobytes("raw", "BGRA") for y in range(HUD_SIDE - 1, -1, -1)]
+    target = os.path.join(user_dir, HUD_PICTURE)
+    try:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target + ".new", "wb") as f:
+            f.write(header + b"".join(rows))
+        os.replace(target + ".new", target)
+    except OSError as e:
+        raise DeskError(f"Could not save the picture: {e}") from e
+    _hud_write(user_dir, "PlayerPicture", str(min(max(round(1000 * width / height), 1), 100000)))
+
+
+def clear_picture(user_dir, running=None):
+    """Back to the faction emblem: the picture file goes, the line says none."""
+    _hud_gate(user_dir, running)
+    try:
+        os.remove(os.path.join(user_dir, HUD_PICTURE))
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        raise DeskError(f"Could not remove the picture: {e}") from e
+    _hud_write(user_dir, "PlayerPicture", "0")
+
 # ---------------------------------------------------------------- the game
 
 def game_running(run=subprocess.run):

@@ -813,8 +813,9 @@ class TooltipEmojiTests(unittest.TestCase):
         self.assertEqual(vm.EMOJI_NAMES, ("Cost", "Strong", "Weak", "HP", "Speed", "Build", "Range", "Dmg", "Power",
                                           "Cooldown", "Research", "Seats", "Garrison", "Max", "Affects", "Requires"))
         files = vm.emoji_files()
-        self.assertEqual(sorted(files), ["Art\\Textures\\CCNEmoji.tga",
-                                         "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmoji.ini"])
+        self.assertEqual(sorted(files), ["Art\\Textures\\CCNEmoji.tga", "Art\\Textures\\CCNEmojiHud.tga",
+                                         "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmoji.ini",
+                                         "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmojiHud.ini"])
         ini = files["Data\\INI\\MappedImages\\TextureSize_512\\CCNEmoji.ini"].decode("ascii")
         blocks = ini.split("MappedImage ")[1:]
         self.assertEqual([b.split()[0] for b in blocks], ["CCNEmoji_" + n for n in vm.EMOJI_NAMES])
@@ -824,6 +825,22 @@ class TooltipEmojiTests(unittest.TestCase):
         self.assertIn("Coords = Left:0 Top:0 Right:64 Bottom:64", blocks[0])
         self.assertIn("Coords = Left:192 Top:192 Right:256 Bottom:256", blocks[15])
         self.assertIn("Coords = Left:0 Top:64 Right:64 Bottom:128", blocks[4])   # row by row, four to a row
+
+    def test_hud_pictures_have_their_own_sheet(self):
+        self.assertEqual(vm.HUD_EMOJI_NAMES, ("HudIncome", "HudPower", "HudCash", "HudXP"))     # GXSpectatorHud.inl ownIcon
+        files = vm.emoji_files()
+        ini = files["Data\\INI\\MappedImages\\TextureSize_512\\CCNEmojiHud.ini"].decode("ascii")
+        blocks = ini.split("MappedImage ")[1:]
+        self.assertEqual([b.split()[0] for b in blocks], ["CCNEmoji_" + n for n in vm.HUD_EMOJI_NAMES])
+        for block in blocks:
+            self.assertIn("  Texture = CCNEmojiHud.tga\r\n  TextureWidth = 256\r\n  TextureHeight = 64\r\n", block)
+        self.assertIn("Coords = Left:192 Top:0 Right:256 Bottom:64", blocks[3])
+        tga = files["Art\\Textures\\CCNEmojiHud.tga"]
+        self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little")), (256, 64))
+        self.assertEqual(len(tga), 18 + 256 * 64 * 4)
+        for i in range(4):
+            solid = sum(tga[18 + (y * 256 + i * 64 + x) * 4 + 3] == 255 for x in range(64) for y in range(64))
+            self.assertGreater(solid, 200, vm.HUD_EMOJI_NAMES[i])
 
     def test_emoji_texture_is_256_tga(self):
         tga = vm.emoji_files()["Art\\Textures\\CCNEmoji.tga"]

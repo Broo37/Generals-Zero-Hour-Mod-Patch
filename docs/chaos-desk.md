@@ -94,3 +94,15 @@ check 4). The MODS list and the other checks are not reported yet.
 5. With the game running, open Chaos Desk and press Apply or a patch switch: "Close the game first.", nothing changes.
 6. Switch a Vanguard patch off, play, and see the difference; switch it on again.
 7. Game settings opens Vanguard's own launcher.
+
+## Game screen box (2026-12-23)
+
+Three choices for how our build draws the player HUD (details in `docs/vanguard-exe-fix.md`, "Our own HUD look"):
+
+- **Pictures instead of words**: on / off.
+- **Power bar**: Old bar, Usage bar, No bar.
+- **Your picture in the emblem box**: Choose picture (PNG, JPG, WebP, BMP, GIF) / Remove picture.
+
+They are written to the game's own settings folder (Documents\GeneralsX\GeneralsZH: `GXHud.ini`, and
+`Textures\GXOwnPicture.tga`), never to the official install or GenLauncher. Every other line of `GXHud.ini` is kept.
+Like every change here they are refused while the game runs, and they show from the next time the game starts.

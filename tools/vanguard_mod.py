@@ -855,14 +855,17 @@ EMOJI_CELL = 64     # one picture's cell on the sheet, four to a row
 EMOJI_SHEET = 256
 
 
-def emoji_files(folder=EMOJI_DIR):
-    """{archive name: bytes} of the tooltip pictures: one 256x256 sheet with see-through (32-bit TGA, bottom row
-    first) and its mapped-image names. Our own Vanguard build draws them where the Tactical look has an icon letter;
-    every other exe never asks for them."""
+HUD_EMOJI_NAMES = ("HudIncome", "HudPower", "HudCash", "HudXP")     # the player HUD's picture look (GXSpectatorHud.inl)
+HUD_EMOJI_TEXTURE = "Art\\Textures\\CCNEmojiHud.tga"
+HUD_EMOJI_INI = "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmojiHud.ini"
+
+
+def _emoji_sheet(folder, names, texture, width, height):
+    """(tga bytes, ini bytes) of one sheet: `names` four to a row in 64-pixel cells, see-through around each."""
     from PIL import Image
-    sheet = Image.new("RGBA", (EMOJI_SHEET, EMOJI_SHEET), (0, 0, 0, 0))
+    sheet = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     ini = []
-    for i, name in enumerate(EMOJI_NAMES):
+    for i, name in enumerate(names):
         path = os.path.join(folder, name + ".png")
         if not os.path.isfile(path):
             raise VanguardMismatch(f"{path}: tooltip picture missing")
@@ -872,14 +875,22 @@ def emoji_files(folder=EMOJI_DIR):
             small = png.convert("RGBA").resize((EMOJI_CELL - 4, EMOJI_CELL - 4), Image.LANCZOS)
         x, y = (i % 4) * EMOJI_CELL, (i // 4) * EMOJI_CELL
         sheet.paste(small, (x + 2, y + 2))      # a see-through edge, so a neighbour never bleeds in when scaled
-        ini += [f"MappedImage CCNEmoji_{name}", f"  Texture = {os.path.basename(EMOJI_TEXTURE)}",
-                f"  TextureWidth = {EMOJI_SHEET}", f"  TextureHeight = {EMOJI_SHEET}",
+        ini += [f"MappedImage CCNEmoji_{name}", f"  Texture = {os.path.basename(texture)}",
+                f"  TextureWidth = {width}", f"  TextureHeight = {height}",
                 f"  Coords = Left:{x} Top:{y} Right:{x + EMOJI_CELL} Bottom:{y + EMOJI_CELL}", "  Status = NONE", "End", ""]
-    header = (bytes([0, 0, 2]) + bytes(9) + EMOJI_SHEET.to_bytes(2, "little") + EMOJI_SHEET.to_bytes(2, "little")
+    header = (bytes([0, 0, 2]) + bytes(9) + width.to_bytes(2, "little") + height.to_bytes(2, "little")
               + bytes([32, 8]))
-    rows = [sheet.crop((0, y, EMOJI_SHEET, y + 1)).tobytes("raw", "BGRA") for y in range(EMOJI_SHEET - 1, -1, -1)]
-    return {EMOJI_TEXTURE: header + b"".join(rows), EMOJI_INI: "\r\n".join(ini).encode("ascii")}
+    rows = [sheet.crop((0, y, width, y + 1)).tobytes("raw", "BGRA") for y in range(height - 1, -1, -1)]
+    return header + b"".join(rows), "\r\n".join(ini).encode("ascii")
 
+
+def emoji_files(folder=EMOJI_DIR):
+    """{archive name: bytes} of the pictures our own Vanguard build draws: the tooltip sheet (256x256, where the
+    Tactical look has an icon letter) and the player HUD's sheet (256x64), each a 32-bit TGA with see-through, bottom
+    row first, and its mapped-image names. Every other exe never asks for them."""
+    tip = _emoji_sheet(folder, EMOJI_NAMES, EMOJI_TEXTURE, EMOJI_SHEET, EMOJI_SHEET)
+    hud = _emoji_sheet(folder, HUD_EMOJI_NAMES, HUD_EMOJI_TEXTURE, EMOJI_SHEET, EMOJI_CELL)
+    return {EMOJI_TEXTURE: tip[0], EMOJI_INI: tip[1], HUD_EMOJI_TEXTURE: hud[0], HUD_EMOJI_INI: hud[1]}
 
 def extra_names(paths, loose, fixes, emoji=None):
     """{"emoji": name, "loose": name, "fixes": name} of the archives after the copies: the tooltip pictures, the loose

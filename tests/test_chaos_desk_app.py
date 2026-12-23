@@ -58,8 +58,8 @@ class ApiTests(unittest.TestCase):
 
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
-        self.assertEqual(public, ["apply", "dismiss", "open_folder", "open_settings", "pick_mod", "play", "set_patch",
-                                  "state", "toggle_addon"])
+        self.assertEqual(public, ["apply", "choose_picture", "dismiss", "open_folder", "open_settings", "pick_mod",
+                                  "play", "remove_picture", "set_hud", "set_patch", "state", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
         s = self.api().state()
@@ -255,6 +255,43 @@ class ApiTests(unittest.TestCase):
         self.assertEqual((s["patches"][0]["on"], s["message"]), (False, cd.CLOSE_FIRST))
         self.assertIn("not one of", api.set_patch("..\\BUILD.txt", False)["message"])
         self.assertEqual(api.dismiss()["message"], "")
+
+    def test_hud_choices_go_to_the_games_own_settings_file(self):
+        api = self.api()
+        self.assertEqual(api.state()["hud"], {"icons": False, "bar": "old", "picture": False})
+        api.set_hud("icons", True)
+        s = api.set_hud("bar", "usage")
+        self.assertEqual((s["hud"], s["message"]), ({"icons": True, "bar": "usage", "picture": False}, ""))
+        with open(os.path.join(self.root, "Docs", "GXHud.ini"), encoding="latin-1") as f:
+            self.assertEqual(f.read().split(), "PlayerHudIcons = 1 PlayerPowerBar = 1".split())
+        self.assertIn("not a HUD choice", api.set_hud("bar", "thick")["message"])
+        self.is_running = True
+        s = api.set_hud("bar", "off")
+        self.assertEqual((s["hud"]["bar"], s["message"]), ("usage", cd.CLOSE_FIRST))
+
+    def test_choose_and_remove_picture(self):
+        from PIL import Image
+        source = os.path.join(self.root, "girl.png")
+        Image.new("RGB", (200, 400), (10, 20, 30)).save(source)
+        asked = []
+        api = self.api(picker=lambda: asked.append(1) or source)
+        s = api.choose_picture()
+        self.assertEqual((s["hud"]["picture"], s["message"]), (True, ""))
+        self.assertTrue(os.path.isfile(os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")))
+        s = api.remove_picture()
+        self.assertEqual((s["hud"]["picture"], s["message"]), (False, ""))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")))
+        self.assertEqual(api.choose_picture.__self__ is api and len(asked), 1)
+
+    def test_picture_dialog_closed_or_game_running_changes_nothing(self):
+        asked = []
+        api = self.api(picker=lambda: asked.append(1) and None)
+        s = api.choose_picture()
+        self.assertEqual((s["hud"]["picture"], s["message"], len(asked)), (False, "", 1))
+        self.is_running = True
+        s = api.choose_picture()
+        self.assertEqual((s["message"], len(asked)), (cd.CLOSE_FIRST, 1))       # the dialog is not even opened
+        self.assertFalse(os.path.exists(os.path.join(self.root, "Docs", "GXHud.ini")))
 
     def test_open_settings_starts_vanguards_launcher(self):
         api = self.api()

@@ -218,6 +218,26 @@ Asked for by the user on 2026-12-23. Both are display only; the source id stays 
   game; the stars are the game's own star picture. The three stars on the general-points button are unchanged.
 - Tests (fork only): `ci/gxincomerate_test.cpp`, `ci/gxrankmark_test.cpp`; both failed without the headers and pass
   with them (runs 51274382983, 51274388156).
+## Our own HUD look: pictures for words, a power bar choice, your picture (2026-12-23)
+
+Asked for by the user on 2026-12-23 ("new hud base on vanguard ... reduce using word", "i want picture in the emblem
+box", the bar "as choice in launcher"). Previews they saw: `previews/vanguard-hud-icons*.png`. Fork branch `hud-icons`
+(on top of `income-per-second` and `rank-marks`), header `GXOwnLook.h`. Display only, source id unchanged.
+
+Vanguard's own look stays the default. Three lines in the game's `GXHud.ini` (Documents\GeneralsX\GeneralsZH) switch
+ours on; Chaos Desk writes them (its "Game screen" box), the game reads them when it starts and leaves them alone when
+it saves its own lines.
+
+| Line | Values | What it does |
+|---|---|---|
+| `PlayerHudIcons` | 0 / 1 | The row shows a picture for INCOME, POWER, CASH and XP, the figures centred, the rank mark with just its number. Needs the four pictures (`CCNEmoji_Hud*`, in the tooltip pictures archive); without them the words stay. |
+| `PlayerPowerBar` | 0 / 1 / 2 | 0 the game's own green bar; 1 our slim bar that fills by power used out of power made (green, yellow from 90 %, red when over); 2 no bar. |
+| `PlayerPicture` | 0 or the picture's width / height x 1000 | Your picture in the box where the faction emblem is, while nothing is selected. The file is `Textures\GXOwnPicture.tga` in the same Documents folder (512 x 512, stretched; the game crops it back so it fills the box, keeping the top of a tall picture). |
+
+- The Tab board and the stats panel still use words; pictures there are a later round.
+- Not known until seen in game: whether the emblem box is exactly the window the picture is drawn in
+  (`ControlBar.wnd:RightHUD`), and whether hiding the old bar leaves a gap in the bar's art.
+- Tests (fork only): `ci/gxownlook_test.cpp` (bar fill and colours, centring, picture crop, the three lines).
 ## In-game checks
 
 Load check passed 2026-12-22 (no window): main menu in 8 s, save `00000034` in 11 s, no crash. The checks below need
@@ -250,3 +270,6 @@ the user's eyes.
 18. Player HUD row with a big income (Chaos mission): INCOME, POWER and CASH all read in full, nothing runs under the money box.
 19. Income reads per second: the label says `/SEC`, and the figure is about the old per-minute one divided by 60.
 20. Rank: one mark and `RANK n` beside the XP figure, no long row of stars. Level 10 in Chaos is three stars in a gold frame. Hold Tab: the board shows the same mark.
+21. Chaos Desk, Game screen: "Pictures instead of words" on. In a match the row shows four small pictures, no words, figures in the middle of their boxes.
+22. Power bar: Usage bar = a slim bar under the row, about as full as used / made; No bar = nothing there; Old bar = the green bar as before.
+23. Choose picture: with nothing selected your picture fills the emblem box, not squashed; select a unit and its portrait shows as before.
