@@ -395,16 +395,21 @@ def _caption_font_fix(language, path):
 
 
 def write_caption_font(log=print):
-    """Write the caption font file (only when it changed)."""
+    """Write the caption font file, only when the font changed. Each build of it carries a new time stamp, so the
+    bytes always differ; and once the game has loaded the file, Windows keeps it locked until the user signs out."""
     path, data = caption_font_path(), tip_font.build_caption_font()
     if os.path.exists(path):
         with open(path, "rb") as f:
-            if f.read() == data:
+            if tip_font.same_font(f.read(), data):
                 log(f"same   {path}")
                 return path
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as f:
-        f.write(data)
+    try:
+        with open(path, "wb") as f:
+            f.write(data)
+    except PermissionError:
+        raise VanguardMismatch(f"{path}: the caption font changed but Windows still holds the old file. Close the "
+                               f"game; if it is closed, sign out of Windows and in again, then build again") from None
     log(f"write  {path}")
     return path
 

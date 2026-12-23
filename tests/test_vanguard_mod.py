@@ -710,6 +710,93 @@ class CaptionFontTests(unittest.TestCase):
             vm._caption_font_fix(b"; nothing\r\n", "C:\\f.otf")
 
 
+class CaptionFontWriteTests(unittest.TestCase):
+    """The caption font file is rewritten only when the font really changed: each build of it carries a new time stamp,
+    and Windows keeps the file locked once the game has loaded it (a rebuild stopped on that, 2026-12-23)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import io
+        from fontTools.ttLib import TTFont
+        from tools import tip_font
+        cls.tip_font = tip_font
+        cls.font = tip_font.build_caption_font()
+        again = TTFont(io.BytesIO(cls.font))
+        again["head"].modified += 86400            # the same font, built a day later
+        again.recalcTimestamp = False
+        out = io.BytesIO()
+        again.save(out)
+        cls.later = out.getvalue()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "Fonts", "CCNCaption.otf")
+        os.makedirs(os.path.dirname(self.path))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write(self, **patches):
+        from unittest import mock
+        log = []
+        with mock.patch.object(vm, "caption_font_path", return_value=self.path), \
+                mock.patch.object(self.tip_font, "build_caption_font", return_value=self.font):
+            with mock.patch.multiple(vm, **patches) if patches else mock.patch.object(vm, "MANIFEST", vm.MANIFEST):
+                vm.write_caption_font(log.append)
+        return log
+
+    def test_same_font_ignores_the_time_stamp(self):
+        self.assertNotEqual(self.font, self.later)
+        self.assertTrue(self.tip_font.same_font(self.font, self.later))
+        self.assertTrue(self.tip_font.same_font(self.font, self.font))
+
+    def test_same_font_sees_a_real_change(self):
+        import io
+        from fontTools.ttLib import TTFont
+        other = TTFont(io.BytesIO(self.font))
+        other["hhea"].ascent += 1
+        out = io.BytesIO()
+        other.save(out)
+        self.assertFalse(self.tip_font.same_font(self.font, out.getvalue()))
+        self.assertFalse(self.tip_font.same_font(self.font, b"not a font"))
+        self.assertFalse(self.tip_font.same_font(self.font, b""))
+
+    def test_a_font_built_at_another_time_is_left_alone(self):
+        with open(self.path, "wb") as f:
+            f.write(self.later)
+        log = self._write()
+        with open(self.path, "rb") as f:
+            self.assertEqual(f.read(), self.later)
+        self.assertTrue(log[0].startswith("same "))
+
+    def test_a_changed_or_missing_font_is_written(self):
+        log = self._write()
+        with open(self.path, "rb") as f:
+            self.assertEqual(f.read(), self.font)
+        self.assertTrue(log[0].startswith("write "))
+        with open(self.path, "wb") as f:
+            f.write(b"junk")
+        self._write()
+        with open(self.path, "rb") as f:
+            self.assertEqual(f.read(), self.font)
+
+    def test_a_locked_font_says_what_to_do(self):
+        from unittest import mock
+        with open(self.path, "wb") as f:
+            f.write(b"junk")
+        real = open
+
+        def locked(path, mode="r", *a, **k):
+            if "w" in mode and os.path.normcase(path) == os.path.normcase(self.path):
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, mode, *a, **k)
+
+        with mock.patch("builtins.open", locked):
+            with self.assertRaises(vm.VanguardMismatch) as caught:
+                self._write()
+        self.assertIn("CCNCaption.otf", str(caught.exception))
+        self.assertIn("sign out", str(caught.exception))
+
 class TooltipEmojiTests(unittest.TestCase):
     """The colour pictures our own Vanguard build draws in tooltips (GXTooltipParts.h names them CCNEmoji_<Name>)."""
 
