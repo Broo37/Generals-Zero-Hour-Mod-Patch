@@ -54,9 +54,12 @@ A font that works logs `[GXFONT] user font face='<name>' file=<path> OK keep=CCN
 
 | # | Check | Result |
 |---|---|---|
-| F1 | Load check, `FontFile` = `tools\fonts\Rajdhani-Bold.ttf`: OK line, main menu reached, no crash | pending |
-| F2 | Load check, `FontFile` = a path that does not exist: REFUSED line, main menu reached | pending |
+| F1 | Load check, `FontFile` = `tools\fonts\Rajdhani-Bold.ttf`: OK line, main menu reached, no crash | PASSED 2026-12-23 (test build CDA8BF71, run 51240318877: `face='Rajdhani' ... OK keep=CCN*`, menu in 8 s) |
+| F2 | Load check, `FontFile` = a path that does not exist: REFUSED line, main menu reached | PASSED 2026-12-23 (`REFUSED: the file cannot be opened`, menu in 7 s) |
 | F3 | In game: main menu and a skirmish (buttons, messages, countdown clock) show the chosen font | pending (user) |
 | F4 | In game: a Tactical tooltip still shows its icons, not `¦ ¨ ¬` | pending (user) |
 | F5 | In game: a narrow or odd font (Tiny5): text still readable, nothing important cut off; note what spills | pending (user) |
 | F6 | Delete the `FontFile` line, restart: the normal fonts are back | pending (user) |
+
+The load checks ran with no window, so they prove the font file loads and the game starts; that the text is really
+drawn in the font is checks F3-F6 (the user's eyes), on a combined build that includes branch `font-file`.
