@@ -608,4 +608,5 @@ Fan Truck boost (2026-12-22), skirmish as any USA general, plant add-on and a Ca
   tooltip box are byte-identical, so they were not reinstalled. Vanguard load check reached the menu in 8 s, no crash
   report. Suite on the branch: 1704 ran, only `test_real_layout` fails (known). Checks 33-43 pending.
 - 2026-12-24 the user, after playing with the missile and the parked trucks: "looks ok to me". A general OK, with
-  nothing reported wrong; checks 27-39 were not reported one by one. The Fan Truck boost (checks 40-43) not tried yet.
+  nothing reported wrong; checks 27-39 were not reported one by one. The same day, after trying the Fan Truck boost
+  against the four checks: "ALL ok bro how hilarious this is". Checks 40-43 PASSED.
