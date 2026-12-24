@@ -79,6 +79,9 @@ Play any Chaos mission or skirmish on our Vanguard build with the Live look on.
 | L10 | A plain-game picture (e.g. Nuke launch button, RPG Trooper portrait) | Sharper than before (HD) |
 | L11 | `Names = Off` in GXNames.ini, new match | No names, badges still there |
 | L12 | Frame rate on a busy save (USA08) | No drop against Tactical |
+| L13 | A dozer's build buttons | A building that uses power shows a yellow number (like -4) where its house icon was; a power plant a green one (like +5); a building that uses none keeps the house |
+| L14 | Have less spare power than a building needs | That building's number sits on a red box; build a power plant and it goes back to yellow |
+| L15 | Run short of power | Powered buildings' numbers sit on the yellow box |
 
 Results go here once played.
 
