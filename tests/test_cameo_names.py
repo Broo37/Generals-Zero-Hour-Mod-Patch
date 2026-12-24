@@ -3714,7 +3714,8 @@ class CameoBuildTests(unittest.TestCase):
         self.assertTrue(set(PLANT_TIPS) <= set(ours))
         self.assertIn("ccn_tip:command_chinadragontankunignitednapalmspray", ours)
         self.assertEqual(len(ours), 744 + 409 + 143 + 1 + 135 + 1 + len(PLANT_TIPS))
-        self.assertEqual(len(PLANT_TIPS), 32)        # 12 plants, the V4, 17 Crazy units, 2 of the 3 copied buttons
+        self.assertEqual(len(PLANT_TIPS), 33)        # 12 plants, the V4, 17 Crazy units, 2 of the 3 copied buttons,
+        # the Typhoon Truck (2026-12-24)
 
     def test_load_order(self):
         # the game keeps the first copy in lower-case name order: ours over Tooltip Marks' and Chaos's Generals.str
@@ -3869,7 +3870,8 @@ class CameoBuildTests(unittest.TestCase):
         new = {cn.cell_key(r) for r in self.redraws} - cells
         where = collections.Counter(w for r in self.redraws for w in r.where)
         self.assertEqual((len(self.redraws), len(self.left), dict(where), len(new)),
-                         (965, 86, {"portrait": 475, "unit": 462, "upgrade": 102}, 592))
+                         (967, 86, {"portrait": 476, "unit": 463, "upgrade": 102}, 593))
+        # 2026-12-24 the Typhoon Truck: its button picture and its portrait (2 redraws, 1 new cell: the portrait's)
 
     def test_crew_file_shipped(self):                  # 2026-12-19 vehicle crew design
         crew = "Data\\INI\\Object\\GLA\\Vanilla\\Infantry\\TankCrew.ini"
