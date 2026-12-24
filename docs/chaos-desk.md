@@ -29,7 +29,8 @@ Needs Python with `pywebview` (`python -m pip install pywebview`) and the staged
 | Add-ons (Chaos only) | Every folder of GenLauncher's `GLM\Shockwave Chaos Mod\Addons`. One look of Cameo Names at a time | only `settings.json`, until Apply |
 | Apply changes / Build again | Rebuilds the Chaos-for-Vanguard package with the chosen add-ons, with the functions `build_vanguard_chaos.py` uses, and prints that script's warnings at the end. It does **not** copy maps (the script does). With no switch changed the button says "Build again": use it after an add-on was rebuilt. About 8 seconds here when little changed | the mod folder `Mods\Shockwave Chaos` |
 | Vanguard patches | The optional patch archives of **our copy** (`C:\dev\GeneralsX-run\GeneralsXPatch`): `name.big` <-> `name.big.off`. Required ones are shown locked | that folder only |
-| Game settings | Opens Vanguard's own launcher | nothing |
+| Graphics | The game's own graphics settings: screen size, window mode, renderer, smooth edges, detail and its rows, Vanguard's water and ground looks | `Options.ini` in the game's settings folder (one line per click); the window mode in `settings.json` |
+| Game settings (now "Sound, keys, updates: Vanguard's launcher") | Opens Vanguard's own launcher | nothing |
 | Play | Starts `C:\dev\GeneralsX-run\generalszh.exe -mod <folder> -useCwd` in the Zero Hour folder, then closes | nothing |
 
 Rules it keeps:
@@ -169,3 +170,43 @@ frame split, `[GXGFX]`) and `GX_HITCH=100`. The lines go to `generals-stderr.log
 before each Play the last session's log is copied to `FlightRecorder\session-<time>.log` (newest 20 kept).
 The recorder's pictures land in the game's Screenshots folder. The `[GXREC]` lines need a build with the fork branch
 `flight-rec`; the `[GXGFX]` lines work with any Vanguard build.
+
+## Graphics box (2026-12-24)
+
+Design `docs/superpowers/specs/2026-12-24-field-desk-graphics-design.md`, plan beside it in `plans/`. The box sits
+under "From Vanguard", above the patches. Look: `previews/field-desk-graphics.png` (sample data).
+
+| Group | Rows | Written |
+|---|---|---|
+| Screen | Screen size (dropdown: the monitor's sizes, 800 x 600 or larger, plus the current one) | `Resolution = W H` |
+| | Window: Borderless / Window / Fullscreen | not a file key: `display_mode` in Field Desk's `settings.json`; Play adds nothing / `-win` / `-fullscreen` |
+| | New renderer: Classic / Native | `GXRenderer = classic` / `native` |
+| | Smooth edges: Off / 2x / 4x / 8x | `AntiAliasing = 0` / `2` / `4` / `8` |
+| Detail | Detail: Low / Medium / High / Very high / Custom | `StaticGameLOD` |
+| | Ten switches, Particles, Textures | `UseShadowVolumes`, `UseShadowDecals`, `UseCloudMap`, `UseLightMap`, `ShowSoftWaterEdge`, `ShowTrees`, `ExtraAnimations`, `HeatEffects`, `DynamicLOD`, `BuildingOcclusion`, `MaxParticleCount`, `TextureReduction` |
+| Water and ground | Seven switches | `GXWaterRA3`, `GXWaterLive`, `GXWaterClear`, `GXGround`, `GXFogInterpolation`, `GXFxLight`, `GXLookGovernor` |
+
+- Switches are written `yes` / `no`. One line changes per click; every other line of `Options.ini` stays, also
+  `GXDisplayMode` (Vanguard's launcher's own note) and keys we do not know.
+- The Detail rows only count with Detail = Custom: with a preset they are greyed ("Pick Custom to change").
+  Switching to Custom first writes `TextureReduction` (the file's 0, 1 or 2, else 0), then `StaticGameLOD`: without
+  that line the game's default is -1.
+- Fullscreen guard: with Window = Fullscreen and a screen size the monitor does not list, the row warns and Play
+  refuses ("Pick a screen size your monitor has."). When Windows lists no sizes at all, nothing is refused.
+- Never written: `GXGraphicsBackend`, `GXDisplayMode`, `IdealStaticGameLOD`, `Gamma`, `FPSLimit`, `gxgraphics.txt`
+  (the game's own note of its graphics route; its first line is shown under the box).
+- Left to Vanguard's launcher: sound, keys, camera, network, updates. `GXGraphics.ini` (remastered look, shadow map,
+  upscaler) is a second round.
+- As the other rows: refused while the game runs or without the settings folder.
+- Checked: 113 launcher tests; the page with sample data in a browser (plain and `?state=fullscreen`); the reader on
+  the real settings folder gave 2560 x 1600, native, 2x, Custom, particles 2500, route `dxvk vulkan-ok`. The real
+  window and the game were not opened.
+
+Checks for the user:
+
+1. The Graphics box shows your real values: 2560 x 1600, Borderless, Native, Smooth edges 2x, Detail Custom.
+2. Switch Moving water on, Play, look at a map with water; switch it off again.
+3. Pick Detail High: the Custom rows grey out. Pick Custom again: your old switches are back.
+4. With the game running, change a row: "Close the game first.", nothing changes.
+5. Open Vanguard's launcher afterwards: it shows the same graphics values (its Window choice is its own note and
+   may differ from ours).
