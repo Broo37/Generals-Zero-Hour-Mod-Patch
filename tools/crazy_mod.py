@@ -556,6 +556,71 @@ def boost_fan_truck(blocks):
     return out
 
 
+# The Typhoon Truck (2026-12-24, the user: "can we make it flying like parabole so it fly opposite from fan truck?",
+# then "can you make copied unit so the old fan truck still there"): a copy of the boosted Fan Truck whose gun has no
+# projectile. Weapon.cpp dealDamageInternal takes the push direction from the damage's source object to the victim:
+# the Fan Truck's hit is its missile's detonation, so the source sits on the victim and Object::attemptDamage, which
+# puts an up push equal to the sideways one on top, throws straight up. Without a projectile the source is the truck:
+# the throw is truck -> victim plus the same push up, an arc away from the truck. The taper is measured over that
+# same vector (now the truck-victim distance) against ShockWaveRadius, so it goes to 1.0 (no taper), and the circle
+# round the target grows to what the missile's wind covered. A direct target ignores RadiusDamageAffects: a
+# force-fire at an own unit throws that one. Spec: docs/superpowers/specs/2026-12-24-fan-truck-arc-copy-design.md
+TYPHOON = "PRIV_AmericaVehicleTyphoonTruck"
+TYPHOON_GUN = "PRIVTyphoonTruckGun"
+TYPHOON_NAME = "OBJECT:PRIVTyphoonTruck"
+TYPHOON_PROJECTILE = ("ProjectileObject", "FanTruckMissile")      # the line that goes
+TYPHOON_RADIUS = ("PrimaryDamageRadius", "5.0", "15.0")
+TYPHOON_TAPER = ("ShockWaveTaperOff", "0.33", "1.0")
+TYPHOON_WEAPON = ("Weapon", "PRIMARY FanTruckGun", "PRIMARY " + TYPHOON_GUN)
+
+
+def _renamed(block, name):
+    """The block under another name (its header line; the kind and the rest kept)."""
+    head, rest = block.text.split("\n", 1)
+    m = _HEAD.match(head)
+    return block._replace(name=name, text=head[:m.start(2)] + name + head[m.end(2):] + "\n" + rest)
+
+
+def _drop_field(block, field, old):
+    """The block without its one `field = old` line; CrazyMismatch unless exactly one `field = ...` line exists and
+    it holds `old`."""
+    lines = block.text.splitlines(keepends=True)
+    pat = re.compile(r"^\s*" + re.escape(field) + r"\s*=\s*(\S+)", re.I)
+    hits = [i for i, line in enumerate(lines) if pat.match(_code(line))]
+    if len(hits) != 1:
+        raise CrazyMismatch(f"{block.name}: {field} found {len(hits)} time(s), expected 1")
+    if pat.match(_code(lines[hits[0]])).group(1) != old:
+        raise CrazyMismatch(f"{block.name}: {field} = {pat.match(_code(lines[hits[0]])).group(1)}, expected {old}")
+    del lines[hits[0]]
+    return block._replace(text="".join(lines))
+
+
+def typhoon_truck(blocks):
+    """The blocks plus the Typhoon Truck's two, made from the boosted Fan Truck's: its gun (no projectile, circle 15,
+    no taper) right after FanTruckGun and the truck (our name, DisplayName and gun) right after the Fan Truck, so the
+    weapon stays above the object (ORDER). The Fan Truck's own blocks are not touched. CrazyMismatch if a block is
+    missing, a value is not the expected one or the copy is already there."""
+    by = {(b.kind.lower(), b.name.lower()): i for i, b in enumerate(blocks)}
+    for kind, name in (("weapon", TYPHOON_GUN), ("object", TYPHOON)):
+        if (kind, name.lower()) in by:
+            raise CrazyMismatch(f"{kind} {name} is already among the blocks")
+    for kind, name in (("weapon", FAN_WEAPONS[0]), ("object", FAN_TRUCK)):
+        if (kind, name.lower()) not in by:
+            raise CrazyMismatch(f"{kind} {name} is not among the copied blocks")
+    gun = _renamed(blocks[by[("weapon", FAN_WEAPONS[0].lower())]], TYPHOON_GUN)
+    gun = _set_field(_set_field(_drop_field(gun, *TYPHOON_PROJECTILE), *TYPHOON_RADIUS), *TYPHOON_TAPER)
+    truck = _renamed(blocks[by[("object", FAN_TRUCK.lower())]], TYPHOON)
+    truck = _set_any(_set_value(truck, *TYPHOON_WEAPON), "DisplayName", TYPHOON_NAME)
+    out = []
+    for b in blocks:
+        out.append(b)
+        if (b.kind.lower(), b.name.lower()) == ("weapon", FAN_WEAPONS[0].lower()):
+            out.append(gun)
+        elif (b.kind.lower(), b.name.lower()) == ("object", FAN_TRUCK.lower()):
+            out.append(truck)
+    return out
+
+
 def object_ini(blocks):
     """Our INI file for Data\\INI\\Object: the comment, then every block (blank line between), CRLF, Latin-1."""
     return (COMMENT + EOL + EOL + EOL.join(b.text for b in blocks)).encode("latin-1")

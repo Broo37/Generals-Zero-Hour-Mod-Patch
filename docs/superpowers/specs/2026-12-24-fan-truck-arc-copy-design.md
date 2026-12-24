@@ -55,15 +55,14 @@ The angle is the engine's (up push = sideways push); no INI value changes it.
   infantry \n Weak vs. buildings, aircraft" (Crazy's strong / weak lines kept).
 - **Button:** `PRIV_Command_ConstructTyphoonTruck`, slot 4 on the five USA plants (plain USA, Air Force, Super Weapon,
   Laser, Armor), right after the Fan Truck.
-- **Picture:** `PRIVHWP_TyphoonTruck`, a copy of the picture the Fan Truck's copies (`SAPowTruck`); Cameo Names writes
-  the unit's own name on it, as it does for the Battletank and the Buzzsaw Paladin, which share one picture.
+- **Picture:** `PRIVHWP_TyphoonTruck` (+ `_L`), a drawing of its own (Codex, the user's ask on approving: "you can make
+  the new pic then with codex"), on its own sheet like the plants' pictures; Cameo Names writes the name on it.
 - **Rebuilt and installed together:** the plant, every Cameo Names look in use and Tooltip Marks (a look ships the
   whole CommandButton.ini, and a button list naming a button the look lacks stops the game at load).
 
 ## Not in this change
 
 - Any change to the old Fan Truck or to the parked truck on the USA plants.
-- A picture of its own (a tint or a redraw): later, if the two buttons are hard to tell apart.
 
 ## Checks the user runs (Vanguard)
 
