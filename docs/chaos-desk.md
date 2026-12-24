@@ -434,3 +434,18 @@ add-on row can show a small picture; a click opens it large (Esc, the cross, or 
 
 User checks: (1) Library -> Add-ons: six rows show a picture, the rest an empty box; (2) click a picture: it opens
 large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
+
+## Faction girls
+
+Game screen has two switches and one row for the faction girls (our build, branch `faction-girls`; design in
+`docs/superpowers/specs/2026-12-25-vanguard-faction-girls-design.md`).
+
+- **Faction girls**: on or off. Off leaves the strike box exactly as it was.
+- **Good news too**: off keeps the warnings and drops buildings ready, upgrades, rank, own superweapon, the greeting.
+- **Her pictures, Choose folder**: takes every file named `<side>_<face>.png` from the folder (`usa`, `china`, `gla`;
+  `calm`, `happy`, `worried`, `panic`, `angry`), fits each into a 512 x 512 see-through square and writes it as
+  `Textures\GXGirl_<side>_<face>.tga` in the game's own folder. Other files are left out and named in the row.
+  A missing face falls back to the nearest one the side has; with no picture the cards show without a face.
+
+The switches are lines in `GXGirl.ini` (`Girls`, `GoodNews`), the file that also holds her own lines
+(`Line.<Moment> = ...`, UTF-8), which the switches never touch. Nothing changes while the game runs.

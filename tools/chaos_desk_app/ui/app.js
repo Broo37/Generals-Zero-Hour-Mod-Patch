@@ -407,6 +407,17 @@
       btn.addEventListener("click", function () { call("set_strikes", "seconds", s); });
       early.appendChild(btn);
     });
+    var g = state.girls || { on: true, good_news: true, have: [], missing: [], note: "" };
+    var girls = $("girls");
+    girls.innerHTML = "";
+    girls.appendChild(switchRow(g.on, false, "Faction girls",
+      "A small drawn aide of your side: her face and a line on strike warnings, a note at the screen's edge for news, the whole girl for special moments.", "",
+      function (on) { call("set_girls", on); }));
+    girls.appendChild(switchRow(g.on && g.good_news, !g.on, "Good news too",
+      "Buildings and upgrades ready, a new rank, your superweapon ready, the greeting. Off keeps the warnings only.", "",
+      function (on) { call("set_girl_news", on); }));
+    $("girls-state").textContent = g.note || (g.have.length + " of " + (g.have.length + g.missing.length) + " pictures (named like usa_happy.png)");
+    $("girls-folder").disabled = state.busy;
     var hk = state.hotkeys || { on: true, corner: "BottomLeft", corners: [] };
     var keys = $("hotkeys");
     keys.innerHTML = "";
@@ -727,6 +738,7 @@
   $("picture-choose").addEventListener("click", function () { call("choose_picture"); });
   $("picture-remove").addEventListener("click", function () { call("remove_picture"); });
   $("font-folder").addEventListener("click", function () { call("choose_font_folder"); });
+  $("girls-folder").addEventListener("click", function () { call("choose_girls_folder"); });
   $("page-mods").addEventListener("click", function () { page = "mods"; showPage(); });
   $("page-keys").addEventListener("click", function () { page = "keys"; showPage(); call("state"); });   // a fresh read
   $("keys-search").addEventListener("input", filterKeys);

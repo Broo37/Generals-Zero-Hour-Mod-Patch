@@ -58,6 +58,7 @@
     ],
     hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,
+    girls: { on: true, good_news: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
     zoom: { height: 450, choices: [310, 350, 400, 450, 500, 600] },
     hotkeys: { on: true, corner: "BottomLeft", corners: ["BottomLeft", "BottomRight", "TopLeft", "TopRight"] },
@@ -156,6 +157,9 @@
     if (name === "set_hud") { if (args[0] === "icons") state.hud.icons = args[1]; else if (args[0] === "theme") state.hud.theme = args[1]; else state.hud.bar = args[1]; }
     if (name === "choose_picture") state.hud.picture = true;
     if (name === "set_rings") state.rings = args[0];
+    if (name === "set_girls") state.girls.on = args[0];
+    if (name === "set_girl_news") state.girls.good_news = args[0];
+    if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
     if (name === "set_names") state.names[args[0]] = args[1];
     if (name === "set_strikes") state.strikes[args[0]] = args[1];
     if (name === "set_hotkeys") state.hotkeys[args[0]] = args[1];
