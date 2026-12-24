@@ -40,7 +40,7 @@ class Api:
     def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
-                 picker=None, folder_picker=None):
+                 picker=None, folder_picker=None, modes=cd.monitor_modes):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -58,6 +58,10 @@ class Api:
         self._folder_picker = folder_picker or self._ask_folder
         self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
         self._busy, self._log, self._message = False, [], ""
+        try:
+            self._modes = list(modes())    # the monitor's screen sizes, asked once: the list does not change while we run
+        except Exception:                  # noqa: BLE001 - a failed question must not stop the window
+            self._modes = []
         self._settings = cd.load_settings(settings_path)
         available = [a["name"] for a in cd.list_addons(game_dir)]
         if self._settings["addons"] is None:       # first start: what GenLauncher has on is what the package holds
@@ -89,7 +93,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "font": {"file": "", "name": "", "folder": "", "fonts": []},
+                    "rings": True, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "message": self._message}
 
     def _read_state(self):
@@ -131,6 +135,7 @@ class Api:
             "hotkeys": dict(cd.hotkey_settings(self._user_dir), corners=list(cd.KEY_CORNERS)),
             "strikes": dict(cd.strikes_settings(self._user_dir), choices=list(cd.STRIKE_SECONDS)),
             "font": self._font_state(),
+            "graphics": self._graphics_state(),
             "message": self._message,
         }
 
@@ -192,6 +197,25 @@ class Api:
     def set_recorder(self, on):
         def action():
             self._settings["recorder"] = bool(on)
+            self._save()
+        return self._do(action)
+
+    def _graphics_state(self):
+        g = cd.graphics_settings(self._user_dir, self._modes)
+        return dict(g, display_mode=self._settings.get("display_mode", cd.DISPLAY_MODES[0]),
+                    display_modes=list(cd.DISPLAY_MODES), fullscreen_ok=cd.fullscreen_ok(g["size"], self._modes))
+
+    def set_graphics(self, what, value):
+        return self._do(lambda: cd.set_graphics(self._user_dir, what, value, running=self._running,
+                                                 modes=self._modes))
+
+    def set_display_mode(self, mode):
+        def action():
+            if not isinstance(mode, str) or mode not in cd.DISPLAY_MODES:
+                raise cd.DeskError("That is not a window choice.")
+            if self._running():
+                raise cd.DeskError(cd.CLOSE_FIRST)
+            self._settings["display_mode"] = mode
             self._save()
         return self._do(action)
 
@@ -320,10 +344,15 @@ class Api:
                 raise cd.DeskError(UNFINISHED)
             if self._settings["mod"] == vm.MOD_NAME and cd.pending(self._settings):
                 raise cd.DeskError(NOT_BUILT)
+            mode = self._settings.get("display_mode", cd.DISPLAY_MODES[0])
+            if mode == "fullscreen" and not cd.fullscreen_ok(
+                    cd.graphics_settings(self._user_dir, self._modes)["size"], self._modes):
+                raise cd.DeskError(cd.BAD_FULLSCREEN)
             recorder = bool(self._settings.get("recorder", True))
             if recorder:
                 cd.keep_log(self._user_dir)             # the last session's diary, before the game replaces its log
-            cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir, recorder=recorder)
+            cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir, recorder=recorder,
+                                  display_mode=mode)
             try:
                 self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
             except OSError as e:

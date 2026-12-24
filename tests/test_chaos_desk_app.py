@@ -56,10 +56,54 @@ class ApiTests(unittest.TestCase):
         args.update(kw)
         return desk_app.Api(**args)
 
+    def graphics_api(self):
+        return self.api(modes=lambda: [(800, 600), (1920, 1080)])
+
+    def write_options(self, text):
+        with open(os.path.join(os.path.dirname(self.mods), "Options.ini"), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def test_graphics_in_the_state_and_a_click(self):
+        api = self.graphics_api()
+        s = api.state()["graphics"]
+        self.assertEqual((s["display_mode"], s["display_modes"], s["fullscreen_ok"]),
+                         ("borderless", ["borderless", "window", "fullscreen"], True))
+        self.assertEqual(s["sizes"], [[800, 600], [1920, 1080]])
+        s = api.set_graphics("smooth", 4)
+        self.assertEqual((s["graphics"]["smooth"], s["message"]), (4, ""))
+        self.assertEqual(api.set_graphics("smooth", 5)["message"], "That is not a graphics choice.")
+
+    def test_window_mode_reaches_play(self):
+        api = self.graphics_api()
+        self.assertEqual(api.set_display_mode("sideways")["message"], "That is not a window choice.")
+        api.set_display_mode("window")
+        self.assertEqual(cd.load_settings(self.settings)["display_mode"], "window")
+        api.play()
+        self.assertEqual(self.started[0][0][-1], "-win")
+
+    def test_fullscreen_needs_a_size_the_monitor_has(self):
+        api = self.graphics_api()
+        self.write_options("Resolution = 1234 777\r\n")
+        api.set_display_mode("fullscreen")
+        self.assertFalse(api.state()["graphics"]["fullscreen_ok"])
+        self.assertEqual(api.play()["message"], cd.BAD_FULLSCREEN)
+        self.assertEqual(self.started, [])
+        api.set_graphics("size", [1920, 1080])
+        api.play()
+        self.assertEqual(self.started[0][0][-1], "-fullscreen")
+
+    def test_graphics_changes_wait_for_the_game_to_close(self):
+        api = self.graphics_api()
+        self.is_running = True
+        self.assertEqual(api.set_graphics("trees", False)["message"], cd.CLOSE_FIRST)
+        self.assertEqual(api.set_display_mode("window")["message"], cd.CLOSE_FIRST)
+        self.assertEqual(cd.load_settings(self.settings)["display_mode"], "borderless")
+
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
         self.assertEqual(public, ["apply", "choose_font_folder", "choose_picture", "dismiss", "open_folder",
-                                  "open_settings", "pick_mod", "play", "remove_picture", "set_font", "set_hotkeys", "set_hud",
+                                  "open_settings", "pick_mod", "play", "remove_picture", "set_display_mode", "set_font", "set_graphics",
+                                  "set_hotkeys", "set_hud",
                                   "set_names", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom", "state", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
