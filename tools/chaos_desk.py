@@ -519,6 +519,79 @@ def set_picture(user_dir, source, running=None):
     _hud_write(user_dir, "PlayerPicture", str(min(max(round(1000 * width / height), 1), 100000)))
 
 
+# ---------------------------------------------------------------- faction girls (our build reads GXGirl.ini)
+
+GIRLS_FILE = "GXGirl.ini"                           # "Girls = Off", "GoodNews = Off", and her own lines (UTF-8)
+GIRL_NAMES = ("usa", "china", "gla")
+GIRL_FACES = ("calm", "happy", "worried", "panic", "angry")
+GIRL_PICTURE = os.path.join("Textures", "GXGirl_{}.tga")      # GXGirl_usa_happy.tga: 512 x 512, see-through around her
+_SAYS_OFF = ("off", "no", "false", "0")
+
+
+def girls_state(user_dir):
+    """The two switches and which of the 15 pictures the game's folder holds (as "usa_happy")."""
+    lines = _hud_lines(user_dir, GIRLS_FILE, "utf-8") if user_dir else {}
+    wanted = [f"{girl}_{face}" for girl in GIRL_NAMES for face in GIRL_FACES]
+    have = [n for n in wanted if user_dir and os.path.isfile(os.path.join(user_dir, GIRL_PICTURE.format(n)))]
+    return {"on": lines.get("girls", "on").strip().lower() not in _SAYS_OFF,
+            "good_news": lines.get("goodnews", "on").strip().lower() not in _SAYS_OFF,
+            "have": have, "missing": [n for n in wanted if n not in have]}
+
+
+def set_girls(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Girls", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def set_girl_news(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "GoodNews", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def import_girls(user_dir, folder, running=None):
+    """Take the pictures named <side>_<face>.png from a folder of the user's into the game's Textures folder, each
+    fitted into a 512 x 512 see-through square (never stretched). {"copied": [...], "skipped": [(file, why), ...]}."""
+    _hud_gate(user_dir, running)
+    if not folder or not os.path.isdir(folder):
+        raise DeskError("That folder was not found.")
+    from PIL import Image
+    wanted = {f"{girl}_{face}" for girl in GIRL_NAMES for face in GIRL_FACES}
+    copied, skipped = [], []
+    for name in sorted(os.listdir(folder), key=str.lower):
+        stem, ext = os.path.splitext(name)
+        if not os.path.isfile(os.path.join(folder, name)):
+            continue
+        if ext.lower() != ".png":
+            skipped.append((name, "not a .png picture"))
+            continue
+        if stem.lower() not in wanted:
+            skipped.append((name, "its name is not <side>_<face>, such as usa_happy"))
+            continue
+        try:
+            with Image.open(os.path.join(folder, name)) as opened:
+                picture = opened.convert("RGBA")
+            scale = HUD_SIDE / max(picture.size)
+            size = (max(1, round(picture.size[0] * scale)), max(1, round(picture.size[1] * scale)))
+            square = Image.new("RGBA", (HUD_SIDE, HUD_SIDE), (0, 0, 0, 0))
+            square.paste(picture.resize(size, Image.LANCZOS), ((HUD_SIDE - size[0]) // 2, (HUD_SIDE - size[1]) // 2))
+        except Exception:                           # PIL raises many kinds for a file that is not a picture
+            skipped.append((name, "could not be read as a picture"))
+            continue
+        header = (bytes([0, 0, 2]) + bytes(9) + HUD_SIDE.to_bytes(2, "little") + HUD_SIDE.to_bytes(2, "little")
+                  + bytes([32, 8]))
+        rows = [square.crop((0, y, HUD_SIDE, y + 1)).tobytes("raw", "BGRA") for y in range(HUD_SIDE - 1, -1, -1)]
+        target = os.path.join(user_dir, GIRL_PICTURE.format(stem.lower()))
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target + ".new", "wb") as f:
+                f.write(header + b"".join(rows))
+            os.replace(target + ".new", target)
+        except OSError as e:
+            raise DeskError(f"Could not save {name}: {e}") from e
+        copied.append(stem.lower())
+    return {"copied": copied, "skipped": skipped}
+
+
 def clear_picture(user_dir, running=None):
     """Back to the faction emblem: the picture file goes, the line says none."""
     _hud_gate(user_dir, running)

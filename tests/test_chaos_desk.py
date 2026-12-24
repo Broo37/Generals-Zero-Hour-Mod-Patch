@@ -869,6 +869,104 @@ class RingsAndFontTests(unittest.TestCase):
 quiet = lambda: False
 
 
+class GirlTests(unittest.TestCase):
+    """The faction girls: two switches in GXGirl.ini and her pictures in the game's Textures folder."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.user = os.path.join(self.tmp.name, "user")
+        self.pics = os.path.join(self.tmp.name, "my girls")
+        os.makedirs(self.user)
+        os.makedirs(self.pics)
+        self.closed = lambda: False
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def png(self, name, size=(300, 400)):
+        from PIL import Image
+        Image.new("RGBA", size, (10, 200, 30, 128)).save(os.path.join(self.pics, name), "PNG")
+
+    def text(self):
+        with open(os.path.join(self.user, cd.GIRLS_FILE), encoding="utf-8", newline="") as f:
+            return f.read()
+
+    def test_no_file_means_on_with_nothing_there(self):
+        s = cd.girls_state(self.user)
+        self.assertEqual((s["on"], s["good_news"], s["have"]), (True, True, []))
+        self.assertEqual(len(s["missing"]), 15)
+        self.assertEqual(s["missing"][:6], ["usa_calm", "usa_happy", "usa_worried", "usa_panic", "usa_angry", "china_calm"])
+        self.assertEqual(cd.girls_state("")["on"], True)
+
+    def test_the_switches_keep_her_own_lines(self):
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write("Line.BuildingDone = Yay \u2665\r\n")
+        cd.set_girls(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "Line.BuildingDone = Yay \u2665\r\nGirls = Off\r\n")
+        cd.set_girl_news(self.user, False, running=self.closed)
+        cd.set_girls(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "Line.BuildingDone = Yay \u2665\r\nGirls = On\r\nGoodNews = Off\r\n")
+        s = cd.girls_state(self.user)
+        self.assertEqual((s["on"], s["good_news"]), (True, False))
+        for word in ("off", "NO", "False", "0"):
+            with open(os.path.join(self.user, cd.GIRLS_FILE), "w") as f:
+                f.write(f"girls={word}\n")
+            self.assertFalse(cd.girls_state(self.user)["on"], word)
+
+    def test_import_takes_the_named_pictures_and_says_why_not_the_rest(self):
+        self.png("usa_happy.png")
+        self.png("USA_Panic.PNG")
+        self.png("usa_sad.png")
+        self.png("mars_happy.png")
+        with open(os.path.join(self.pics, "notes.txt"), "w") as f:
+            f.write("x")
+        with open(os.path.join(self.pics, "gla_calm.png"), "wb") as f:
+            f.write(b"not a picture")
+        out = cd.import_girls(self.user, self.pics, running=self.closed)
+        self.assertEqual(out["copied"], ["usa_happy", "usa_panic"])
+        self.assertEqual(sorted(name for name, why in out["skipped"]),
+                         ["gla_calm.png", "mars_happy.png", "notes.txt", "usa_sad.png"])
+        self.assertTrue(all(why for name, why in out["skipped"]))
+        for name in ("GXGirl_usa_happy.tga", "GXGirl_usa_panic.tga"):
+            with open(os.path.join(self.user, "Textures", name), "rb") as f:
+                data = f.read()
+            self.assertEqual((data[2], int.from_bytes(data[12:14], "little"), int.from_bytes(data[14:16], "little"), data[16]),
+                             (2, 512, 512, 32))
+            self.assertEqual(len(data), 18 + 512 * 512 * 4)
+            middle = 18 + (256 * 512 + 256) * 4
+            for got, want in zip(data[middle:middle + 4], (30, 200, 10, 128)):      # blue, green, red, how see-through
+                self.assertLessEqual(abs(got - want), 2)                             # resizing may round by one
+            self.assertEqual(data[18:22], bytes(4))                # a tall picture is not stretched: clear at its sides
+        self.assertFalse(os.path.exists(os.path.join(self.user, "Textures", "GXGirl_gla_calm.tga")))
+        s = cd.girls_state(self.user)
+        self.assertEqual((s["have"], len(s["missing"])), (["usa_happy", "usa_panic"], 13))
+
+    def test_a_second_import_replaces(self):
+        self.png("china_angry.png")
+        cd.import_girls(self.user, self.pics, running=self.closed)
+        from PIL import Image
+        Image.new("RGBA", (64, 64), (1, 2, 3, 255)).save(os.path.join(self.pics, "china_angry.png"), "PNG")
+        cd.import_girls(self.user, self.pics, running=self.closed)
+        with open(os.path.join(self.user, "Textures", "GXGirl_china_angry.tga"), "rb") as f:
+            self.assertEqual(f.read()[18:22], bytes([3, 2, 1, 255]))
+
+    def test_nothing_changes_while_the_game_runs_or_without_a_folder(self):
+        self.png("usa_happy.png")
+        running = lambda: True
+        for change in (lambda: cd.set_girls(self.user, False, running=running),
+                       lambda: cd.set_girl_news(self.user, False, running=running),
+                       lambda: cd.import_girls(self.user, self.pics, running=running)):
+            with self.assertRaises(cd.DeskError) as e:
+                change()
+            self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.GIRLS_FILE)))
+        self.assertFalse(os.path.exists(os.path.join(self.user, "Textures")))
+        with self.assertRaises(cd.DeskError):
+            cd.import_girls(self.user, os.path.join(self.tmp.name, "nowhere"), running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_girls("", True, running=self.closed)
+
+
 class GraphicsTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

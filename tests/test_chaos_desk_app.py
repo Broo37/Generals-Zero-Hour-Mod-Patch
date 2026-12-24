@@ -130,9 +130,10 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(asked, [os.path.join(self.mods, vm.MOD_NAME), self.game])
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
-        self.assertEqual(public, ["apply", "choose_font_folder", "choose_picture", "dismiss", "mod_picture", "open_folder",
-                                  "open_settings", "pick_mod", "play", "remove_picture", "set_display_mode", "set_font", "set_graphics",
-                                  "set_hotkeys", "set_hud",
+        self.assertEqual(public, ["apply", "choose_font_folder", "choose_girls_folder", "choose_picture", "dismiss",
+                                  "mod_picture", "open_folder",
+                                  "open_settings", "pick_mod", "play", "remove_picture", "set_display_mode", "set_font",
+                                  "set_girl_news", "set_girls", "set_graphics", "set_hotkeys", "set_hud",
                                   "set_names", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom", "state", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -504,6 +505,27 @@ class ApiTests(unittest.TestCase):
         self.is_running = True
         s = api.set_names("names", False)
         self.assertEqual((s["names"]["names"], s["message"]), (True, cd.CLOSE_FIRST))
+
+    def test_faction_girls_switches_and_pictures(self):
+        from PIL import Image
+        pics = os.path.join(self.root, "my girls")
+        os.makedirs(pics)
+        Image.new("RGBA", (64, 64), (1, 2, 3, 255)).save(os.path.join(pics, "gla_happy.png"), "PNG")
+        self.put(os.path.join(pics, "readme.txt"))
+        api = self.api(folder_picker=lambda: pics)
+        g = api.state()["girls"]
+        self.assertEqual((g["on"], g["good_news"], g["have"], g["note"]), (True, True, [], ""))
+        self.assertFalse(api.set_girls(False)["girls"]["on"])
+        self.assertFalse(api.set_girl_news(False)["girls"]["good_news"])
+        s = api.choose_girls_folder()
+        self.assertEqual((s["girls"]["have"], s["message"]), (["gla_happy"], ""))
+        self.assertEqual(s["girls"]["note"], "1 picture taken, 1 file left out: readme.txt")
+        self.is_running = True
+        s = api.set_girls(True)
+        self.assertEqual((s["girls"]["on"], s["message"]), (False, cd.CLOSE_FIRST))
+        self.assertEqual(api.choose_girls_folder()["message"], cd.CLOSE_FIRST)
+        self.is_running = False
+        self.assertEqual(self.api(folder_picker=lambda: None).choose_girls_folder()["message"], "")     # the dialog was closed
 
     def test_range_rings_switch(self):
         api = self.api()

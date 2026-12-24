@@ -53,6 +53,7 @@ class Api:
         self._yaml_path, self._threaded = yaml_path, threaded
         self._window = None
         self._sleep = sleep
+        self._girls_note = ""                       # what the last picture import did
         self._lock = threading.Lock()
         self._gate = threading.Lock()      # pywebview runs every click in its own thread: one Apply or Play at a time
         self._warn = warn
@@ -97,7 +98,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "rings": True, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "progress": None, "message": self._message}
 
     def _read_state(self):
@@ -136,6 +137,7 @@ class Api:
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
             "hud": cd.hud_settings(self._user_dir),
             "rings": cd.rings_on(self._user_dir),
+            "girls": dict(cd.girls_state(self._user_dir), note=self._girls_note),
             "zoom": {"height": cd.zoom_height(self._user_dir), "choices": list(cd.ZOOM_HEIGHTS)},
             "recorder": bool(self._settings.get("recorder", True)),
             "hotkeys": dict(cd.hotkey_settings(self._user_dir), corners=list(cd.KEY_CORNERS)),
@@ -248,6 +250,32 @@ class Api:
         file = cd.font_file(self._user_dir)
         folder = self._settings.get("font_folder") or (os.path.dirname(file) if file else "")
         return {"file": file, "name": os.path.basename(file), "folder": folder, "fonts": cd.list_fonts(folder)}
+
+    def set_girls(self, on):
+        return self._do(lambda: cd.set_girls(self._user_dir, bool(on), running=self._running))
+
+    def set_girl_news(self, on):
+        return self._do(lambda: cd.set_girl_news(self._user_dir, bool(on), running=self._running))
+
+    def choose_girls_folder(self):
+        """Take the faction girls' pictures from a folder the user picks."""
+        def action():
+            if self._running():
+                raise cd.DeskError(cd.CLOSE_FIRST)        # before the dialog, not after it
+            folder = self._folder_picker()
+            if not folder:
+                return
+            out = cd.import_girls(self._user_dir, folder, running=self._running)
+
+            def count(n, word):
+                return f"{n} {word}" + ("" if n == 1 else "s")
+            note = count(len(out["copied"]), "picture") + " taken"
+            if out["skipped"]:
+                names = [name for name, why in out["skipped"]]
+                note += (", " + count(len(names), "file") + " left out: " + ", ".join(names[:5])
+                         + (" and more" if len(names) > 5 else ""))
+            self._girls_note = note
+        return self._do(action)
 
     def _ask_folder(self):
         import webview
