@@ -406,3 +406,5 @@ User checks:
 
 1. Play: the Field Desk window disappears and the game starts. Quit the game: Field Desk is back within a few seconds.
 2. Open Keys after that: the time in the first line is the time of that game start.
+
+User, 2026-12-24: hide on Play and the return after the game work ("okay bro its work"). Check 2 (the Keys time) was not named.
