@@ -236,6 +236,15 @@ class PatchTests(Folders):
             {"file": "500_Core.big", "label": "500_Core.big", "on": True, "required": True, "missing": False},
             {"file": "!!HD.big", "label": "!!HD.big", "on": False, "required": True, "missing": True}])
 
+    def test_required_patches_we_know_get_words(self):
+        self.write("GeneralsXPatch\\required.txt", b"\xef\xbb\xbf!!GXCameoHD.big\r\n500_900_CommunityPatch_CoreINI.big\r\nOther.big\r\n")
+        self.write("GeneralsXPatch\\!!GXCameoHD.big", b"hd")
+        rows = {r["file"]: r["label"] for r in cd.list_patches(self.dir) if r["required"]}
+        self.assertEqual(rows["!!GXCameoHD.big"], "HD button pictures for the plain game's units and buildings")
+        self.assertIn("Community patch", rows["500_900_CommunityPatch_CoreINI.big"])
+        self.assertEqual(rows["Other.big"], "Other.big")                # an unknown one keeps its file name
+        self.assertEqual(set(cd.PATCH_NOTES), {k.lower() for k in cd.PATCH_NOTES})
+
     def test_list_patches_no_folder(self):
         self.assertEqual(cd.list_patches(self.path("none")), [])
 

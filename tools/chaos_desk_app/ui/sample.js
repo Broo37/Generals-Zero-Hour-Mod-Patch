@@ -52,7 +52,7 @@
       { file: "340_ControlBarPro-Fix1440ZH.big", label: "ControlBar Pro - 1440 fixes", on: true, required: false, missing: false },
       { file: "!GXUI.big", label: "Generals Vanguard UI layouts (adds the Confirm Password field to Host Game)", on: false, required: false, missing: false },
       { file: "!!GXEmblemHD.big", label: "HD faction emblems (upscaled, original colours)", on: true, required: false, missing: false },
-      { file: "500_900_CommunityPatch_CoreINI.big", label: "500_900_CommunityPatch_CoreINI.big", on: true, required: true, missing: false }
+      { file: "500_900_CommunityPatch_CoreINI.big", label: "Community patch: the plain game's unit and building rules, with its fixes", on: true, required: true, missing: false }
     ],
     hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,

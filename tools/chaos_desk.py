@@ -230,6 +230,16 @@ def apply_addons(chosen, mod_dir=None, log=print, running=None, builder=vm):
 
 # ---------------------------------------------------------------- Vanguard's optional patches (our copy)
 
+# What a patch archive holds, for the rows Vanguard's own lists give no words (required.txt names files only).
+# Read from the archives of Vanguard 0.9.96 on 2026-12-24.
+PATCH_NOTES = {
+    "!!gxcameohd.big": "HD button pictures for the plain game's units and buildings",
+    "!!gxpropshd.big": "HD textures for terrain, props and buildings",
+    "!!gxmodelshd.big": "HD 3D models of units and buildings",
+    "500_900_communitypatch_coreini.big": "Community patch: the plain game's unit and building rules, with its fixes",
+}
+
+
 def list_patches(patch_dir=PATCH_DIR):
     """The patch archives of our copy: optional ones (optional.txt: file|label|default) as listed, then the required
     ones (required.txt: file). `on`: the archive is there under its own name; `missing`: neither on nor off."""
@@ -248,7 +258,8 @@ def list_patches(patch_dir=PATCH_DIR):
             if not file or os.path.basename(file) != file:
                 continue
             on = os.path.isfile(os.path.join(patch_dir, file))
-            out.append({"file": file, "label": fields[1] if len(fields) > 1 and fields[1] else file, "on": on,
+            label = fields[1] if len(fields) > 1 and fields[1] else PATCH_NOTES.get(file.lower(), file)
+            out.append({"file": file, "label": label, "on": on,
                         "required": required,
                         "missing": not on and not os.path.isfile(os.path.join(patch_dir, file + OFF))})
     return out

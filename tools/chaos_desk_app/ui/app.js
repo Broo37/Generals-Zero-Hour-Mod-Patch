@@ -129,7 +129,7 @@
     var patches = $("patches");
     patches.innerHTML = "";
     state.patches.forEach(function (p) {
-      patches.appendChild(switchRow(p.on, p.required || p.missing, p.label, "",
+      patches.appendChild(switchRow(p.on, p.required || p.missing, p.label, p.label !== p.file ? p.file : "",
         p.required ? "required" : p.missing ? "not in this copy" : "",
         function (on) { call("set_patch", p.file, on); }));
     });
