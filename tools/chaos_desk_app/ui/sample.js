@@ -59,7 +59,7 @@
     recorder: true,
     zoom: { height: 450, choices: [310, 350, 400, 450, 500, 600] },
     hotkeys: { on: true, corner: "BottomLeft", corners: ["BottomLeft", "BottomRight", "TopLeft", "TopRight"] },
-    strikes: { on: true, seconds: 60, choices: [30, 60, 90, 120] },
+    strikes: { on: true, seconds: 60, attacks: true, choices: [30, 60, 90, 120] },
     font: { file: "D:\\Fonts\\Rajdhani-Bold.ttf", name: "Rajdhani-Bold.ttf", folder: "D:\\Fonts", fonts: ["ComicShannsMonoNerdFont-Regular.otf", "Rajdhani-Bold.ttf", "Tiny5-Regular.ttf"] },
     message: want === "refused" ? "Close the game first." : ""
   };

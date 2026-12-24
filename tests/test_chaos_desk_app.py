@@ -343,7 +343,7 @@ class ApiTests(unittest.TestCase):
 
     def test_strike_warnings_row(self):
         api = self.api()
-        self.assertEqual(api.state()["strikes"], {"on": True, "seconds": 60, "choices": [30, 60, 90, 120]})
+        self.assertEqual(api.state()["strikes"], {"on": True, "seconds": 60, "attacks": True, "choices": [30, 60, 90, 120]})
         s = api.set_strikes("seconds", 120)
         s = api.set_strikes("on", False)
         self.assertEqual((s["strikes"]["on"], s["strikes"]["seconds"], s["message"]), (False, 120, ""))

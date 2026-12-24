@@ -175,6 +175,9 @@
     rings.appendChild(switchRow(k.on, false, "Strike warnings",
       "A box and a siren before an enemy superweapon is ready, and a red ring where an enemy power lands.", "",
       function (on) { call("set_strikes", "on", on); }));
+    rings.appendChild(switchRow(k.attacks !== false, false, "Attack alerts",
+      "Every fight over your things is told, also a second one elsewhere, with an arrow on the screen's edge. Space twice goes to the fight before.", "",
+      function (on) { call("set_strikes", "attacks", on); }));
     var early = $("strike-seconds");
     early.innerHTML = "";
     early.appendChild(el("span", "name", "Early warning"));

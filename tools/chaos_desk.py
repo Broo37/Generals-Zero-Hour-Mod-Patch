@@ -516,16 +516,20 @@ STRIKE_SECONDS = (30, 60, 90, 120)
 
 
 def strikes_settings(user_dir):
-    """The strike warnings' choices: {"on", "seconds"}. No file, or no line, is on with 60 seconds."""
+    """The strike warnings' and attack alerts' choices: {"on", "seconds", "attacks"}. No file, or no line, is on
+    with 60 seconds."""
     lines = _hud_lines(user_dir, STRIKES_FILE, "ascii") if user_dir else {}
     seconds = _number(lines.get("warnseconds")) or 60
-    return {"on": _is_on(lines.get("strikes", "on")), "seconds": min(max(seconds, 10), 300)}
+    return {"on": _is_on(lines.get("strikes", "on")), "seconds": min(max(seconds, 10), 300),
+            "attacks": _is_on(lines.get("attacks", "on"))}
 
 
 def set_strikes(user_dir, what, value, running=None):
     """One choice for the strike warnings: "on" (on/off) or "seconds" (one of STRIKE_SECONDS)."""
     if what == "on":
         key, text = "Strikes", "On" if value else "Off"
+    elif what == "attacks":
+        key, text = "Attacks", "On" if value else "Off"     # the attack alerts (GXAttackAlert.h), same file
     elif what == "seconds" and value in STRIKE_SECONDS:
         key, text = "WarnSeconds", str(value)
     else:
