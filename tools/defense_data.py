@@ -18,7 +18,8 @@ Gate = collections.namedtuple("Gate", "key name centre radius area", defaults=(N
 # gate: a Gate key; count 1..4; deadline: seconds after the truce (0 or less: before it ends); reason: short
 # ("tanks"); fallback: the note for the gate when the general has no building for the role ("hunt Nurgle").
 Task = collections.namedtuple("Task", "gate role count deadline reason fallback", defaults=("",))
-# kind "Air" / "Tank" / "Infantry"; after: seconds after the truce.
+# kind "Air" / "Tank" / "Infantry"; after: seconds after the truce; gate: a Gate key, or None when the attack's road is
+# picked at random (the "attack now" caption then names no gate).
 Attack = collections.namedtuple("Attack", "kind gate after")
 Plan = collections.namedtuple("Plan", "enemy gates tasks attacks")
 # One line of a general's task list: gate is the Gate itself.
@@ -101,6 +102,48 @@ PLANS["maps\\GC_ChemGeneral\\GC_ChemGeneral.map"] = {
 }
 
 
+# ---------------------------------------------------------------- General Tao (GC_NukeGeneral)
+# The user picked this map for Phase 2 (2026-12-25) and agreed to the two gates from the map reading; they gave no
+# attack directions of their own. The player's base is the south-west corner (Player_1_Start (807, 820)).
+# - Every attack team's OnCreate script runs 'SEQ-SUB-Basic Attack': follow the waypoint path 'Center', then hunt.
+#   'Center' forks at Waypoint 70 (1838, 2395) into five ends, and the engine takes a random link at a fork
+#   (AIFollowWaypointPathState::getNextWaypoint, GameLogicRandomValue), so no attack has a gate of its own:
+#   Waypoint 54 (759, 1367) and 76 (845, 1226) north of the base's north-east corner, Waypoint 57 (980, 984),
+#   73 (1031, 757) and 61 (1108, 685) east of it (the corner of 'The Player's OuterPerimeter' is (834, 1094)).
+# - Two gates on either side of that corner, 449 apart; radius 200 so the two counting areas do not overlap.
+# Times: 'Build Delay Timer' (held to the truce end) starts the teams' build conditions: 180 s 'Attack_Basic
+# Infantry'; 300 s 'Attack_Basic Tank' and 'Attack_Strong Infantry'; 600 s, Normal and Hard only, the air teams
+# (Kirov, MiG Bombers), 'Attack_Strong Tank (Prop)' (Overlord, ECM, Inferno) and the Nuke Cannon siege teams; 720 s,
+# Hard only, 'Attack_Strong Tank (Gatt)' (Devastators), the Helix team, more siege teams and the stealthed 'Random
+# Convoy Truck'. First arrival (an estimate) = timer + the team's build time + about 3000 of road at its fastest
+# unit's speed (Red Guard 25, Battlemaster 45, MiG Bomber 150, ECM Tank 40, Nuke Cannon 20, Helix 75); deadline =
+# first arrival - 60 s, rounded down to 30 s. Nuke Cannons (range 450) and Heavy Artillery outrange base defenses:
+# they get a clock line of their own ("Nuke Cannon attack in:") and no task. His six neutron missile silos are the
+# strike warnings' business.
+_NUKE_GATES = (Gate("N", "North gate", (790, 1180), 200),
+               Gate("E", "East gate", (1030, 800), 200))
+_NUKE = "General Tao"
+
+
+def _nuke_plan(n, normal, hard):
+    tasks = [Task(g, "anti_infantry", n, 240, "infantry") for g in ("N", "E")]  # 180 + 15 + 120 = 5:15
+    tasks += [Task(g, "anti_tank", n, 330, "tanks") for g in ("N", "E")]  # 300 + 25 + 67 = 6:32
+    attacks = [Attack("Infantry", None, 315), Attack("Tank", None, 390)]
+    if normal:
+        tasks += [Task(g, "anti_air", n, 570, "air") for g in ("N", "E")]  # MiG Bombers 600 + 20 + 20 = 10:40
+        tasks += [Task(g, "anti_tank", 1, 630, "Overlords") for g in ("N", "E")]  # 600 + 30 + 75 = 11:45
+        attacks += [Attack("Air", None, 640), Attack("Tank", None, 705),
+                    Attack("Nuke Cannon", None, 770)]  # 600 + 20 + 150 = 12:50
+    if hard:
+        tasks += [Task(g, "detector", 1, 720, "stealth trucks") for g in ("N", "E")]  # Convoy Truck 720 + 35 + 75
+        attacks += [Attack("Air", None, 780), Attack("Tank", None, 825)]  # Helix; Devastators
+    return Plan(_NUKE, _NUKE_GATES, tuple(tasks), tuple(attacks))
+
+
+PLANS["maps\\GC_NukeGeneral\\GC_NukeGeneral.map"] = {
+    "Easy": _nuke_plan(1, False, False), "Normal": _nuke_plan(2, True, False), "Hard": _nuke_plan(3, True, True)}
+
+
 def resolve(plan, general):
     """The plan's task list for one general. A task whose role the general has no building for is dropped and leaves
     its fallback note on the gate's first line; tasks at a gate that name the same building merge into the first."""
@@ -173,6 +216,8 @@ def clock_text(a):
 
 
 def now_text(a, plan):
+    if a.gate is None:
+        return f"{a.kind} attack now"
     gate = next(g for g in plan.gates if g.key == a.gate)
     return f"{a.kind} attack now: {gate.name}"
 
@@ -204,7 +249,7 @@ def _check_data(plan):
             problems.append(f"task {n}: deadline {t.deadline} is before the task above it")
         problems += [f"task {n}: not ASCII: {s!r}" for s in (t.reason, t.fallback) if not s.isascii()]
     for n, a in enumerate(plan.attacks, 1):
-        if a.gate not in gates:
+        if a.gate is not None and a.gate not in gates:
             problems.append(f"attack {n}: unknown gate {a.gate!r}")
         if n > 1 and a.after < plan.attacks[n - 2].after:
             problems.append(f"attack {n}: time {a.after} is before the attack above it")

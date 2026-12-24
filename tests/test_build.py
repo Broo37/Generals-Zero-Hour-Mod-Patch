@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from tests.paths import CHAOS_GIB, HAVE_CHAOS, INI_NAME, MAP_NAME
-from tools import bigfile, mapfile
+from tools import bigfile, defense_data, mapfile
 from tools.defense_scripts import counters_used
 from tools.patch_money import MAPS, PatchMismatch
 
@@ -114,7 +114,7 @@ class BuildTests(unittest.TestCase):
     def test_maps_have_truce(self):
         for path in MAPS:
             names = [s.name for s in mapfile.iter_scripts(bigfile.read_file(self.out, path))]
-            if path == CHEM_MAP:
+            if path in defense_data.PLANS:
                 # the defense plan's loose scripts go in front (they must fire before the map's captions); only those
                 # leading ones are skipped, the truce block right behind them must stay contiguous
                 lead = 0
@@ -151,7 +151,7 @@ class BuildTests(unittest.TestCase):
         for path in MAPS:
             names = [s.name for s in mapfile.iter_scripts(bigfile.read_file(self.out, path))]
             with self.subTest(map=path):
-                if path == CHEM_MAP:
+                if path in defense_data.PLANS:           # Dr. Thrax's and General Tao's maps
                     self.assertIn("PRIV DP Start", names)
                     self.assertEqual(len([n for n in names if n.startswith("PRIV DP Find ")]), 36)  # 12 x 3
                 else:

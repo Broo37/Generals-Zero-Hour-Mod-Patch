@@ -341,3 +341,53 @@ every line is at most 60 characters.
 ### Results
 
 (fill in after testing)
+
+## Defense plan (Phase 2: General Tao)
+
+Built 2026-12-25 on the user's pick ("defense checklist check general nuke tao bro", then "yes bro go"). It works the
+same way as Dr. Thrax's plan above; only the differences are listed here. Picture: `previews/defense-plan-tao-1.png`.
+
+### The gates
+
+Your base is the south-west corner. Every attack team follows the path `Center` and then hunts. The path forks into
+five roads that all end on the north-east side of your base, and the game picks the road at random at the fork
+(checked in the engine source, `AIFollowWaypointPathState::getNextWaypoint`). So both gates get the same tasks, and
+the "attack now" caption names no gate on this map.
+
+| Gate | Centre | Ring radius | Roads that end here |
+|---|---|---|---|
+| North gate | (790, 1180) | 200 | round the mountain, and one down the middle |
+| East gate | (1030, 800) | 200 | two down the middle, and the east road |
+
+### The plan (each line at both gates)
+
+| Role | Easy | Normal | Hard | Deadline | For |
+|---|---|---|---|---|---|
+| anti-infantry | 1 | 2 | 3 | truce + 4:00 | Red Guards, Tank Hunters, Siege Soldiers |
+| anti-tank | 1 | 2 | 3 | truce + 5:30 | Battlemasters, Siege Cannons, Gattling Tanks |
+| anti-air | - | 2 | 3 | truce + 9:30 | Kirovs, MiG Bombers |
+| anti-tank, one more | - | 1 | 1 | truce + 10:30 | Overlords |
+| detector | - | - | 1 | truce + 12:00 | the stealthed Convoy Trucks |
+
+Lines that name the same building merge, as on Dr. Thrax's map, so a general whose one building does two jobs sees a
+bigger number (playing General Tao on Hard: 7 x Gattling Cannon per gate).
+
+Clocks, counted from the truce end: Infantry 5:15, Tank 6:30; Normal and Hard also Air 10:40, Tank 11:45 and
+Nuke Cannon 12:50; Hard also Air 13:00 and Tank 13:45. These are estimates (the build timer, plus the build time, plus
+about 3000 of road at the team's fastest unit). Nuke Cannons and Heavy Artillery outrange base defenses, so they get a
+clock and no task: go and hunt them.
+
+### In-game checklist (Generals Challenge, General Tao, Normal first)
+
+| # | Check | If it fails |
+|---|---|---|
+| T1 | The Objectives window shows "Defense plan (General Tao, Normal)" with the buildings of the general you play | Tell me what it shows |
+| T2 | Two green rings on the north-east side of your base, not overlapping | Tell me where they are |
+| T3 | His armies come in through or next to the two rings | Tell me where they really came in |
+| T4 | The corner clock: "Infantry attack in:" after the truce, and infantry arrive about when it runs out | Tell me the clock and when they really came |
+| T5 | The "attack now" captions name no gate | Tell me what the caption said |
+| T6 | "Nuke Cannon attack in:" shows on Normal, and Nuke Cannons come about then | Tell me what you saw |
+
+### Results
+
+Not played yet.

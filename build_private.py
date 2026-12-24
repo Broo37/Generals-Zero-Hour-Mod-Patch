@@ -16,7 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from tools import bigfile, mapfile, markers  # noqa: E402
+from tools import bigfile, defense_data, mapfile, markers  # noqa: E402
 from tools.defense_scripts import DefenseMismatch, defense_strings, gate_diameters, patch_defense  # noqa: E402
 from tools.mapini import merge_map_ini  # noqa: E402
 from tools.patch_money import MAPS, PatchMismatch, patch_map  # noqa: E402
@@ -32,7 +32,7 @@ RING_TGA = "Art\\Textures\\" + markers.RING_TEXTURE + ".tga"
 SPOT_TGA = "Art\\Textures\\" + markers.SPOT_TEXTURE + ".tga"  # the amber marks on every strike spot
 GATE_TGA = "Art\\Textures\\" + markers.GATE_TEXTURE + ".tga"  # the defense plan's green gate rings
 # The Defense Checklist (tools/defense_*.py): a plan in the Objectives window, live counts in the corner, a top clock
-# and green gate rings. Only maps that have a plan in tools/defense_data.PLANS get it (Dr. Thrax's so far).
+# and green gate rings. Only maps that have a plan in tools/defense_data.PLANS get it (Dr. Thrax's and General Tao's so far).
 DEFENSE_PLAN = True
 
 # (archive path of Chaos's map.ini, our additions file)
@@ -91,7 +91,7 @@ def main():
         print(f"  {path.split(chr(92))[1]:<24} {len(ops)} money edits, truce")
     print(f"  truce: {TRUCE_SECONDS // 60} minutes")
     if DEFENSE_PLAN:
-        print("  defense plan: GC_ChemGeneral")
+        print("  defense plan: " + ", ".join(p.split(chr(92))[1] for p in MAPS if p in defense_data.PLANS))
     print("  map.ini additions: " + ", ".join(n.split("\\")[1] for n, _ in INI_MERGES))
     print(f"Wrote {args.out}")
     return 0
