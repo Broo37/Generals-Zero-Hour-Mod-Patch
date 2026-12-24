@@ -815,8 +815,203 @@ def set_names(user_dir, what, value, running=None):
     _hud_write(user_dir, key, text, NAMES_FILE, "ascii")
 
 
-# ---------------------------------------------------------------- the game
+# ---------------------------------------------------------------- the Keys page (read only)
 
+# Our game build writes its final key table to <user data>\GXKeyList.txt at every start (the contract is in
+# docs/superpowers/specs/2026-12-24-field-desk-keys-page-design.md, Part 1). Field Desk only shows it.
+KEYS_LIST = "GXKeyList.txt"
+KEYS_MARK = b"GXKeyList.txt"                 # a game build that writes the list names the file
+KEYS_HEAD = "# GXKeyList 1"
+USER_KEYS = "GXUserKeys.ini"
+KEY_FIELDS = ("source", "action", "key", "mods", "transition", "usable", "category", "name", "description")
+KEY_HIDDEN = ("DEMO_", "DEBUG_", "CHEAT_")   # debug-only records
+
+KEY_SECTIONS = ("Camera", "Saved views", "Groups", "Selecting", "Orders", "Screen", "Chat and beacons",
+                "Speed and replay", "Vanguard extras", "Our build", "Other")
+# The first pattern an action matches names its section (an action is read without BEGIN_ / END_ and its number).
+KEY_SECTION_OF = (
+    (r"SAVE_VIEW|VIEW_VIEW", "Saved views"),
+    (r"(CREATE|SELECT|ADD|VIEW)_TEAM", "Groups"),
+    (r"CAMERA|VIEW_COMMAND_CENTER|VIEW_LAST_RADAR_EVENT|SCROLL|ZOOM|ROTATE", "Camera"),
+    (r"CHAT|BEACON", "Chat and beacons"),
+    (r"REPLAY|PAUSE|SPEED|FAST_FORWARD|FRAME", "Speed and replay"),
+    (r"SELECT|PREFER_SELECTION", "Selecting"),
+    (r"STOP|FORMATION|FORCEATTACK|FORCEMOVE|WAYPOINTS|CHEER|SCATTER|GUARD|ATTACK_MOVE|DEPLOY|FOLLOW", "Orders"),
+    (r"OPTIONS|TOGGLE|SCREENSHOT|DIPLOMACY|HUD|CONTROL_BAR", "Screen"),
+)
+KEY_CATEGORY_SECTION = {"TEAM": "Groups", "SELECTION": "Selecting", "CONTROL": "Orders", "INTERFACE": "Screen",
+                        "MISC": "Screen"}
+# Plain names for the records that ship without one.
+KEY_PLAIN_NAMES = {
+    "CAMERA_ZOOM_IN": "Zoom in", "CAMERA_ZOOM_OUT": "Zoom out", "CAMERA_ROTATE_LEFT": "Turn the camera left",
+    "CAMERA_ROTATE_RIGHT": "Turn the camera right", "CAMERA_RESET": "Reset the camera",
+    "TOGGLE_CAMERA_TRACKING_DRAWABLE": "Camera follows the selected unit",
+    "FORCEATTACK": "Force attack", "FORCEMOVE": "Force move", "WAYPOINTS": "Set waypoints",
+    "PREFER_SELECTION": "Select only, give no order",
+    "CHAT_ALLIES": "Chat with allies", "CHAT_EVERYONE": "Chat with everyone", "CHAT_PLAYERS": "Chat with players",
+    "DIPLOMACY": "Diplomacy screen", "PLACE_BEACON": "Place a beacon", "DELETE_BEACON": "Delete the beacon",
+    "TOGGLE_FAST_FORWARD_REPLAY": "Fast forward a replay", "TOGGLE_PAUSE": "Pause",
+    "TOGGLE_GAME_HUD": "Show or hide the Vanguard HUD", "TOGGLE_HUD_OVERLAY": "Show or hide the HUD overlay",
+    "TOGGLE_CONTROL_BAR": "Show or hide the control bar", "TAKE_SCREENSHOT": "Take a screenshot",
+    "OPTIONS": "Options menu", "SELECT_HERO": "Select the hero",
+}
+KEY_WORDS = {
+    "TICK": "`", "ESC": "Esc", "BACKSPACE": "Backspace", "DEL": "Delete", "INS": "Insert", "ENTER": "Enter",
+    "TAB": "Tab", "SPACE": "Space", "CAPSLOCK": "Caps Lock", "COMMA": ",", "PERIOD": ".", "SLASH": "/",
+    "BACKSLASH": "\\", "MINUS": "-", "EQUAL": "=", "SEMICOLON": ";", "APOSTROPHE": "'", "LBRACKET": "[",
+    "RBRACKET": "]", "LEFT": "Left arrow", "RIGHT": "Right arrow", "UP": "Up arrow", "DOWN": "Down arrow",
+    "HOME": "Home", "END": "End", "PGUP": "Page Up", "PGDN": "Page Down", "KPPLUS": "Numpad +",
+    "KPMINUS": "Numpad -", "KPSTAR": "Numpad *", "KPSLASH": "Numpad /", "KPENTER": "Numpad Enter",
+    "KPDEL": "Numpad .", "NUMLOCK": "Num Lock", "SCROLL": "Scroll Lock", "PAUSE": "Pause",
+    "SYSREQ": "Print Screen", "LSHIFT": "Left Shift", "RSHIFT": "Right Shift", "LCTRL": "Left Ctrl",
+    "RCTRL": "Right Ctrl", "LALT": "Left Alt", "RALT": "Right Alt",
+}
+
+
+def read_key_list(user_dir):
+    """The game's own key list: {"found", "mod", "when", "rows"}. A missing or headerless file is found False;
+    a row without its nine fields is skipped; nothing here raises."""
+    none = {"found": False, "mod": "", "when": None, "rows": []}
+    path = os.path.join(user_dir or "", KEYS_LIST)
+    try:
+        when = os.path.getmtime(path)
+        with open(path, "rb") as f:
+            lines = f.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return none
+    if not lines or lines[0].lstrip("\ufeff").strip() != KEYS_HEAD:
+        return none
+    mod, rows = "", []
+    for line in lines[1:]:
+        if line.startswith("#"):
+            if line.startswith("# mod="):
+                mod = line[len("# mod="):].strip()
+            continue
+        parts = line.split("\t")
+        if len(parts) == len(KEY_FIELDS) and parts[0] and parts[1]:
+            rows.append(dict(zip(KEY_FIELDS, (p.strip() for p in parts))))
+    return {"found": True, "mod": mod, "when": float(when), "rows": rows}
+
+
+def user_key_actions(user_dir):
+    """The actions the user rebound themselves: the CommandMap block names of GXUserKeys.ini, upper case."""
+    import re
+    try:
+        with open(os.path.join(user_dir or "", USER_KEYS), encoding="latin-1") as f:
+            return {m.upper() for m in re.findall(r"(?mi)^\s*CommandMap\s+(\S+)", f.read())}
+    except OSError:
+        return set()
+
+
+def _key_word(key):
+    """`KEY_KP8` -> ("Numpad 8", "Numpad ", 8): the plain word, and for a numbered key its stem and number."""
+    import re
+    bare = key.upper()[4:] if key.upper().startswith("KEY_") else key.upper()
+    if bare in KEY_WORDS:
+        return KEY_WORDS[bare], None, None
+    m = re.fullmatch(r"(KP|F|)(\d+)", bare)
+    if m:
+        stem = {"KP": "Numpad ", "F": "F", "": ""}[m.group(1)]
+        return stem + m.group(2), stem, int(m.group(2))
+    return (bare if len(bare) == 1 else bare.capitalize()), None, None
+
+
+def _mod_caps(mods):
+    parts = set(mods.upper().split("_"))
+    return [word for name, word in (("CTRL", "Ctrl"), ("ALT", "Alt"), ("SHIFT", "Shift")) if name in parts]
+
+
+def _key_name(row, action):
+    return row["name"] or KEY_PLAIN_NAMES.get(action) or action.replace("_", " ").capitalize()
+
+
+def _key_section(row, action):
+    import re
+    if row["source"] == "general":
+        return "Vanguard extras"
+    if row["source"] == "ours":
+        return "Our build"
+    for pattern, title in KEY_SECTION_OF:
+        if re.search(pattern, action):
+            return title
+    return KEY_CATEGORY_SECTION.get(row["category"].upper(), "Other")
+
+
+def keys_page(user_dir, picked_mod, run_dir=RUN_DIR):
+    """What the Keys page shows: sections of rows (runs and hold pairs folded), the names of actions without a key,
+    and whether the list is there, is from the picked mod, and can be written by the staged game build at all."""
+    import re
+    got = read_key_list(user_dir)
+    last = os.path.basename(got["mod"].replace("\\", "/").rstrip("/")).lower()
+    page = {"can": build_has(KEYS_MARK, run_dir), "found": got["found"], "mod": got["mod"], "when": got["when"],
+            "same_mod": got["found"] and (last == (picked_mod or "").lower() if last else picked_mod == ZERO_HOUR),
+            "sections": [], "unbound": [], "shown": 0}
+    yours = user_key_actions(user_dir)
+    rows = [r for r in got["rows"] if not r["action"].upper().startswith(KEY_HIDDEN)]
+    begun = {r["action"].upper()[6:] for r in rows if r["action"].upper().startswith("BEGIN_")}
+
+    # one entry per thing the player can press: END_X goes with its BEGIN_X
+    entries = []
+    for r in rows:
+        action, hold = r["action"].upper(), False
+        if action.startswith("BEGIN_"):
+            action, hold = action[6:], True
+        elif action.startswith("END_"):
+            if action[4:] in begun:
+                continue
+            action, hold = action[4:], True
+        no_key, no_mods = r["key"].upper() in ("KEY_NONE", ""), r["mods"].upper() in ("NONE", "")
+        if no_key and no_mods:
+            page["unbound"].append(_key_name(r, action))
+            continue
+        word, stem, number = ("", None, None) if no_key else _key_word(r["key"])
+        m = re.fullmatch(r"(.*?)(\d+)", action)
+        entries.append({"row": r, "action": action, "hold": hold or no_key, "mods": _mod_caps(r["mods"]),
+                        "word": word, "stem": stem, "number": number,
+                        "base": m.group(1) if m else None, "n": int(m.group(2)) if m else None,
+                        "yours": r["action"].upper() in yours or action in yours})
+
+    # runs: the same action with a rising number on keys with the same rising number ("Ctrl + 0-9")
+    out, done = [], set()
+    for i, e in enumerate(entries):
+        if i in done:
+            continue
+        family = [i]
+        if e["base"] and e["row"]["source"] == "map":
+            family = sorted((j for j, o in enumerate(entries) if j not in done and o["base"] == e["base"]
+                             and o["row"]["source"] == "map"), key=lambda j: entries[j]["n"])
+        run = []
+        for j in family + [None]:
+            o = entries[j] if j is not None else None
+            fits = (o and run and o["stem"] is not None and run[-1]["stem"] == o["stem"]
+                    and o["mods"] == run[-1]["mods"] and o["hold"] == run[-1]["hold"] and o["yours"] == run[-1]["yours"]
+                    and o["n"] == run[-1]["n"] + 1 and o["number"] == run[-1]["number"] + 1)
+            if run and not fits:
+                out.append(run)
+                run = []
+            if o:
+                run.append(o)
+                done.add(j)
+
+    by_section = {}
+    for run in out:
+        first, row = run[0], run[0]["row"]
+        if len(run) > 1:
+            key = f"{first['stem']}{first['number']}-{first['stem'].strip() if first['stem'] == 'F' else ''}{run[-1]['number']}"
+            name = re.sub(r"\s*\d+$", "", _key_name(row, first["action"])) or _key_name(row, first["base"])
+            texts = {re.sub(r"\d+", "", o["row"]["description"]) for o in run}
+            description = re.sub(r"\s*\d+", "", row["description"]).strip() if len(texts) == 1 else ""
+        else:
+            key, name, description = first["word"], _key_name(row, first["action"]), row["description"]
+        caps = first["mods"] + ([key] if key else [])
+        by_section.setdefault(_key_section(row, first["action"]), []).append(
+            {"keys": caps, "hold": first["hold"], "name": name, "description": description, "yours": first["yours"]})
+        page["shown"] += 1
+    page["sections"] = [{"title": t, "rows": by_section[t]} for t in KEY_SECTIONS if t in by_section]
+    return page
+
+
+# ---------------------------------------------------------------- the game
 _marks = {}
 
 

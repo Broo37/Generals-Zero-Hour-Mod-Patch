@@ -1026,5 +1026,123 @@ class RealFolderTests(unittest.TestCase):
         self.assertTrue(all(p["label"] for p in patches))
 
 
+ROW = "{}\t{}\t{}\t{}\tDOWN\tGAME\t{}\t{}\t{}\n"
+
+
+class KeyListTests(unittest.TestCase):
+    """The Keys page: the list our game build writes at every start, shaped into sections of rows."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.user = os.path.join(self.tmp.name, "user")
+        self.rundir = os.path.join(self.tmp.name, "run")          # (the plan's self.run would hide TestCase.run)
+        os.makedirs(self.user)
+        os.makedirs(self.rundir)
+        with open(os.path.join(self.rundir, "generalszh.exe"), "wb") as f:
+            f.write(b"MZ..GXKeyList.txt..")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def keys(self, text):
+        with open(os.path.join(self.user, "GXKeyList.txt"), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+
+    def rows(self, picked=None):
+        page = cd.keys_page(self.user, picked or cd.ZERO_HOUR, self.rundir)
+        return [r for s in page["sections"] for r in s["rows"]]
+
+    def test_no_file_and_wrong_header(self):
+        self.assertEqual(cd.read_key_list(self.user), {"found": False, "mod": "", "when": None, "rows": []})
+        self.keys("something else\n")
+        self.assertFalse(cd.read_key_list(self.user)["found"])
+        page = cd.keys_page(self.user, cd.ZERO_HOUR, self.rundir)
+        self.assertEqual((page["can"], page["found"], page["sections"], page["unbound"], page["shown"]),
+                         (True, False, [], [], 0))
+
+    def test_a_build_without_the_list_says_so(self):
+        with open(os.path.join(self.rundir, "generalszh.exe"), "wb") as f:
+            f.write(b"MZ..an older build..")
+        self.assertFalse(cd.keys_page(self.user, cd.ZERO_HOUR, self.rundir)["can"])
+
+    def test_rows_and_bad_rows(self):
+        self.keys("# GXKeyList 1\n# mod=C:\\Mods\\Shockwave Chaos\n"
+                  + ROW.format("map", "SAVE_VIEW1", "KEY_F1", "CTRL", "INTERFACE", "Set Bookmark 1", "Saves a view")
+                  + "map\tBROKEN\tKEY_F2\n" + ROW.format("map", "STOP", "KEY_S", "NONE", "CONTROL", "Stop Object", ""))
+        got = cd.read_key_list(self.user)
+        self.assertEqual((got["found"], got["mod"], len(got["rows"])), (True, "C:\\Mods\\Shockwave Chaos", 2))
+        self.assertEqual(got["rows"][0]["name"], "Set Bookmark 1")
+        self.assertIsInstance(got["when"], float)
+
+    def test_runs_fold_and_a_gap_breaks_the_run(self):
+        rows = "".join(ROW.format("map", f"CREATE_TEAM{n}", f"KEY_{n}", "CTRL", "TEAM", f"Create Team {n}", "")
+                       for n in (0, 1, 2, 3, 4, 6, 7, 8, 9))
+        rows += ROW.format("map", "CREATE_TEAM5", "KEY_G", "CTRL", "TEAM", "Create Team 5", "")
+        self.keys("# GXKeyList 1\n# mod=\n" + rows)
+        groups = [s for s in cd.keys_page(self.user, cd.ZERO_HOUR, self.rundir)["sections"] if s["title"] == "Groups"][0]
+        self.assertEqual([r["keys"] for r in groups["rows"]],
+                         [["Ctrl", "0-4"], ["Ctrl", "G"], ["Ctrl", "6-9"]])
+        self.assertEqual([r["name"] for r in groups["rows"]], ["Create Team", "Create Team 5", "Create Team"])
+
+    def test_function_keys_fold_too(self):
+        self.keys("# GXKeyList 1\n# mod=\n" + "".join(
+            ROW.format("map", f"VIEW_VIEW{n}", f"KEY_F{n}", "NONE", "INTERFACE", f"View {n}", "") for n in range(1, 9)))
+        self.assertEqual([(r["keys"], r["name"]) for r in self.rows()], [(["F1-F8"], "View")])
+
+    def test_hold_pairs_and_modifier_only(self):
+        self.keys("# GXKeyList 1\n# mod=\n"
+                  + ROW.format("map", "BEGIN_CAMERA_ZOOM_IN", "KEY_KP8", "NONE", "-", "", "")
+                  + ROW.format("map", "END_CAMERA_ZOOM_IN", "KEY_KP8", "NONE", "-", "", "")
+                  + ROW.format("map", "BEGIN_FORCEATTACK", "KEY_NONE", "CTRL", "-", "", "")
+                  + ROW.format("map", "END_FORCEATTACK", "KEY_NONE", "CTRL", "-", "", ""))
+        rows = self.rows()
+        self.assertEqual([(r["keys"], r["hold"]) for r in rows], [(["Numpad 8"], True), (["Ctrl"], True)])
+        self.assertEqual([r["name"] for r in rows], ["Zoom in", "Force attack"])
+
+    def test_same_key_twice_keeps_both_and_yours_is_marked(self):
+        self.keys("# GXKeyList 1\n# mod=\n"
+                  + ROW.format("map", "TOGGLE_GAME_HUD", "KEY_F10", "NONE", "MISC", "", "")
+                  + ROW.format("map", "OPTIONS", "KEY_F10", "NONE", "INTERFACE", "OPTIONS", ""))
+        with open(os.path.join(self.user, "GXUserKeys.ini"), "w") as f:
+            f.write("; note\nCommandMap TOGGLE_GAME_HUD\n  Key = KEY_F10\nEnd\n")
+        self.assertEqual(cd.user_key_actions(self.user), {"TOGGLE_GAME_HUD"})
+        rows = self.rows()
+        self.assertEqual(sorted(r["yours"] for r in rows), [False, True])
+
+    def test_unbound_debug_and_other_mod(self):
+        self.keys("# GXKeyList 1\n# mod=D:\\x\\Shockwave Chaos\n"
+                  + ROW.format("map", "SELECT_HERO", "KEY_NONE", "NONE", "SELECTION", "Select Hero", "")
+                  + ROW.format("map", "DEMO_INSTANT_QUIT", "KEY_BACKSPACE", "SHIFT_CTRL", "-", "", "")
+                  + ROW.format("ours", "RingsHoldKey", "KEY_CAPSLOCK", "NONE", "-", "Range rings", "Hold to see ranges"))
+        page = cd.keys_page(self.user, cd.ZERO_HOUR, self.rundir)
+        self.assertEqual((page["found"], page["same_mod"], page["unbound"], page["shown"]),
+                         (True, False, ["Select Hero"], 1))
+        self.assertEqual(page["sections"][-1]["title"], "Our build")
+        self.assertEqual(page["sections"][-1]["rows"][0]["keys"], ["Caps Lock"])
+        self.assertTrue(cd.keys_page(self.user, "Shockwave Chaos", self.rundir)["same_mod"])
+
+    def test_an_empty_mod_is_zero_hour(self):
+        self.keys("# GXKeyList 1\n# mod=\n" + ROW.format("map", "STOP", "KEY_S", "NONE", "CONTROL", "Stop", ""))
+        self.assertTrue(cd.keys_page(self.user, cd.ZERO_HOUR, self.rundir)["same_mod"])
+        self.assertFalse(cd.keys_page(self.user, "Shockwave Chaos", self.rundir)["same_mod"])
+
+    def test_sections_keep_their_order_and_unknown_actions_go_last(self):
+        self.keys("# GXKeyList 1\n# mod=\n"
+                  + ROW.format("map", "BRAND_NEW_THING", "KEY_Z", "SHIFT_ALT_CTRL", "-", "", "")
+                  + ROW.format("general", "GXSelectAllKey", "KEY_A", "CTRL", "-", "Select all units", "")
+                  + ROW.format("map", "STOP", "KEY_S", "NONE", "CONTROL", "Stop Object", "")
+                  + ROW.format("map", "CHAT_ALLIES", "KEY_BACKSPACE", "NONE", "-", "", "")
+                  + ROW.format("map", "CAMERA_RESET", "KEY_KP5", "NONE", "-", "", ""))
+        page = cd.keys_page(self.user, cd.ZERO_HOUR, self.rundir)
+        self.assertEqual([s["title"] for s in page["sections"]],
+                         ["Camera", "Orders", "Chat and beacons", "Vanguard extras", "Other"])
+        other = page["sections"][-1]["rows"][0]
+        self.assertEqual((other["keys"], other["name"]), (["Ctrl", "Alt", "Shift", "Z"], "Brand new thing"))
+
+    def test_odd_bytes_do_not_raise(self):
+        with open(os.path.join(self.user, "GXKeyList.txt"), "wb") as f:
+            f.write(b"# GXKeyList 1\n# mod=\nmap\tSTOP\tKEY_S\tNONE\tDOWN\tGAME\tCONTROL\t\xff\xfe<b>Stop</b>\t\n")
+        self.assertEqual(len(self.rows()), 1)
+
 if __name__ == "__main__":
     unittest.main()
