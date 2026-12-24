@@ -834,7 +834,7 @@ KEY_SECTION_OF = (
     (r"(CREATE|SELECT|ADD|VIEW)_TEAM", "Groups"),
     (r"CAMERA|VIEW_COMMAND_CENTER|VIEW_LAST_RADAR_EVENT|SCROLL|ZOOM|ROTATE", "Camera"),
     (r"CHAT|BEACON", "Chat and beacons"),
-    (r"REPLAY|PAUSE|SPEED|FAST_FORWARD|FRAME", "Speed and replay"),
+    (r"REPLAY|PAUSE|SPEED|FAST_FORWARD|FRAME|TIME_SCALE|RENDER_FPS", "Speed and replay"),
     (r"SELECT|PREFER_SELECTION", "Selecting"),
     (r"STOP|FORMATION|FORCEATTACK|FORCEMOVE|WAYPOINTS|CHEER|SCATTER|GUARD|ATTACK_MOVE|DEPLOY|FOLLOW", "Orders"),
     (r"OPTIONS|TOGGLE|SCREENSHOT|DIPLOMACY|HUD|CONTROL_BAR", "Screen"),
@@ -854,6 +854,12 @@ KEY_PLAIN_NAMES = {
     "TOGGLE_GAME_HUD": "Show or hide the Vanguard HUD", "TOGGLE_HUD_OVERLAY": "Show or hide the HUD overlay",
     "TOGGLE_CONTROL_BAR": "Show or hide the control bar", "TAKE_SCREENSHOT": "Take a screenshot",
     "OPTIONS": "Options menu", "SELECT_HERO": "Select the hero",
+    "ALT_CAMERA_ROTATE_LEFT": "Turn the camera left, a step", "ALT_CAMERA_ROTATE_RIGHT": "Turn the camera right, a step",
+    "DECREASE_LOGIC_TIME_SCALE": "Slow the game down", "INCREASE_LOGIC_TIME_SCALE": "Speed the game up",
+    "DECREASE_MAX_RENDER_FPS": "Lower the FPS limit", "INCREASE_MAX_RENDER_FPS": "Raise the FPS limit",
+    "TAKE_SCREENSHOT_PNG": "Take a screenshot (PNG)", "TOGGLE_PLAYER_OBSERVER": "Switch between player and observer",
+    "STEP_FRAME": "Step one frame", "STEP_FRAME_ALT": "Step one frame (other key)",
+    "TOGGLE_PAUSE_ALT": "Pause (other key)",
 }
 KEY_WORDS = {
     "TICK": "`", "ESC": "Esc", "BACKSPACE": "Backspace", "DEL": "Delete", "INS": "Insert", "ENTER": "Enter",
@@ -889,7 +895,11 @@ def read_key_list(user_dir):
             continue
         parts = line.split("\t")
         if len(parts) == len(KEY_FIELDS) and parts[0] and parts[1]:
-            rows.append(dict(zip(KEY_FIELDS, (p.strip() for p in parts))))
+            row = dict(zip(KEY_FIELDS, (p.strip() for p in parts)))
+            for text in ("name", "description"):          # the game's words for a label the mod never wrote
+                if row[text].startswith("MISSING:"):
+                    row[text] = ""
+            rows.append(row)
     return {"found": True, "mod": mod, "when": float(when), "rows": rows}
 
 

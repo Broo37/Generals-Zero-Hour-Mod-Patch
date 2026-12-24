@@ -1139,6 +1139,20 @@ class KeyListTests(unittest.TestCase):
         other = page["sections"][-1]["rows"][0]
         self.assertEqual((other["keys"], other["name"]), (["Ctrl", "Alt", "Shift", "Z"], "Brand new thing"))
 
+    def test_what_the_real_list_taught(self):
+        # seen in the first list a real game start wrote (2026-12-24)
+        self.keys("# GXKeyList 1\n# mod=\n"
+                  + ROW.format("map", "SELECT_HERO", "KEY_H", "CTRL", "SELECTION", "MISSING: 'GUI:SelectHero'", "MISSING: 'x'")
+                  + ROW.format("map", "DECREASE_LOGIC_TIME_SCALE", "KEY_KPMINUS", "SHIFT_CTRL", "MISC", "", "")
+                  + ROW.format("map", "INCREASE_MAX_RENDER_FPS", "KEY_KPPLUS", "CTRL", "MISC", "", "")
+                  + ROW.format("map", "TOGGLE_PAUSE", "KEY_P", "NONE", "MISC", "", ""))
+        page = cd.keys_page(self.user, cd.ZERO_HOUR, self.rundir)
+        self.assertEqual([(s["title"], [(r["keys"], r["name"], r["description"]) for r in s["rows"]]) for s in page["sections"]], [
+            ("Selecting", [(["Ctrl", "H"], "Select the hero", "")]),
+            ("Speed and replay", [(["Ctrl", "Shift", "Numpad -"], "Slow the game down", ""),
+                                  (["Ctrl", "Numpad +"], "Raise the FPS limit", ""),
+                                  (["P"], "Pause", "")])])
+
     def test_odd_bytes_do_not_raise(self):
         with open(os.path.join(self.user, "GXKeyList.txt"), "wb") as f:
             f.write(b"# GXKeyList 1\n# mod=\nmap\tSTOP\tKEY_S\tNONE\tDOWN\tGAME\tCONTROL\t\xff\xfe<b>Stop</b>\t\n")
