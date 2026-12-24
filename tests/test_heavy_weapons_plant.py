@@ -654,6 +654,24 @@ class CrazyTanksPlantTests(unittest.TestCase):
         cls.buttons = retail_parse(([bigfile.read_file(*default).decode("latin-1")] if default else []) +
                                    [_text(cls.files, hwp.COMMAND_BUTTON_INI)])["CommandButton"]
 
+    def test_usa_units_get_the_whole_drone_package(self):
+        # the user, 2026-12-24: the plant's USA units showed one drone where Chaos's vehicles get three
+        def drones(text):
+            out = []
+            for m in re.finditer(r"(?ms)^\s*Behavior\s*=\s*ObjectCreationUpgrade\s+\S+.*?^\s*End\b", text):
+                f = dict(re.findall(r"(?m)^\s*(UpgradeObject|TriggeredBy|ConflictsWith)\s*=\s*([^;\r\n]*)", m.group(0)))
+                if "Drone" in f.get("UpgradeObject", ""):
+                    out.append((f["UpgradeObject"].strip(), f["TriggeredBy"].strip(), "ConflictsWith" in f))
+            return sorted(out)
+        crusader = self.chaos.ini["Object"]["americatankcrusader"]
+        want = drones("\n".join(crusader["lines"]))
+        self.assertEqual(len(want), 3)
+        blocks = {b.name: b for b in hwp.crazy_blocks(self.chaos, self.crazy) if b.kind.lower() == "object"}
+        for name in ("AmericaTankSuper", "AmericaTankPaladinBuzzSaw", crazy_mod.FAN_TRUCK, crazy_mod.TYPHOON):
+            self.assertEqual(drones(blocks[name].text), want, name)
+        for name in hwp.KWAI_TANKS:
+            self.assertEqual(drones(blocks[name].text), [], name)
+
     def test_both_plant_lists_have_the_tanks(self):
         for name, mines in ((hwp.PLANT_SET, "Command_UpgradeChinaMines"),
                             (hwp.PLANT_SET_UPGRADE, "Command_UpgradeEMPMines")):

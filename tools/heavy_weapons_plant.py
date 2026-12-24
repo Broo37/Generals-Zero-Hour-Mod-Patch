@@ -163,7 +163,8 @@ GENERAL_PREFIXES = ("AirF_", "SupW_", "Lazr_", "Armor_", "Infa_", "Nuke_", "Tank
                     "Salv_", "Cook_")
 # buttons the copied unit lists name that go from them: the Crawler's Doughball Wheels come built in; Chaos points its
 # Scout and Hellfire Drone buttons at the Battle Drone upgrade (it removed those drones), so on the Fan Truck they
-# would read "Scout Drone" / "Hellfire Drone" and buy a Battle Drone: it keeps Battle Drone only, like Chaos's Paladin
+# would read "Scout Drone" / "Hellfire Drone" and buy the package again: it keeps the Battle Drone button only, like
+# Chaos's Paladin (the one button brings all three drones: crazy_mod.drone_package)
 DROP_BUTTONS = ("Cook_Command_UpgradeGLADoughballWheels", "Command_ConstructAmericaVehicleScoutDrone",
                 "Command_ConstructAmericaVehicleHellfireDrone")
 KWAI_TANKS = ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling")
@@ -409,6 +410,8 @@ def crazy_blocks(chaos, crazy):
             block = crazy_mod.swap_prerequisites(block, unit_requirements(chaos, crazy, roots[block.name.lower()]))
             if block.name.lower() == crazy_mod.CRAWLER.lower():
                 block = crazy_mod.doughball_built_in(block)       # before the drop: it removes the upgrade's modules
+        if block.kind.lower() == "object":
+            block = crazy_mod.drone_package(block)                # before the drop: it keeps the other two drones
         return crazy_mod.drop_unknown_upgrades(block, known)
 
     blocks = crazy_mod.closure(crazy, chaos, roots=[u.object for u in CRAZY_UNITS if u.object not in DERIVED],
