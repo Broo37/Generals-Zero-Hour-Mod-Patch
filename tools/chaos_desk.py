@@ -1040,6 +1040,21 @@ def build_has(mark, run_dir=RUN_DIR):
         return False
 
 
+def wait_for_game_over(running, sleep=time.sleep, poll=2.0, appear=30.0):
+    """Return when the game is over: it was seen running (or `appear` seconds passed without it, for a game that
+    never came up) and then was gone on two checks in a row. One check every `poll` seconds."""
+    waited, seen, gone = 0.0, False, 0
+    while True:
+        if running():
+            seen, gone = True, 0
+        elif seen or waited >= appear:
+            gone += 1
+            if gone >= 2:
+                return
+        sleep(poll)
+        waited += poll
+
+
 def game_running(run=subprocess.run):
     """True while a generalszh.exe runs (ours or the official one: they share the mod folder). When that cannot be
     found out, True: nothing is changed on a guess."""

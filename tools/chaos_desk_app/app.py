@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 
 if __name__ == "__main__":      # started as a file: the repo is two folders up
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -40,7 +41,7 @@ class Api:
     def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
-                 picker=None, folder_picker=None, modes=cd.monitor_modes, picture=cd.mod_picture):
+                 picker=None, folder_picker=None, modes=cd.monitor_modes, picture=cd.mod_picture, sleep=time.sleep):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -51,6 +52,7 @@ class Api:
         self._opener = opener or getattr(os, "startfile", None)
         self._yaml_path, self._threaded = yaml_path, threaded
         self._window = None
+        self._sleep = sleep
         self._lock = threading.Lock()
         self._gate = threading.Lock()      # pywebview runs every click in its own thread: one Apply or Play at a time
         self._warn = warn
@@ -377,12 +379,57 @@ class Api:
             cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir, recorder=recorder,
                                   display_mode=mode)
             try:
-                self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
+                game = self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
             except OSError as e:
                 raise cd.DeskError(f"The game did not start: {e}") from e
-            if self._window is not None:
-                self._window.destroy()
+            self._step_aside(game)
         return self._do(action)
+
+    def _step_aside(self, game):
+        """The game started: hide the window and bring it back when the game is over. A window that cannot hide
+        closes, as it always did."""
+        window = self._window
+        if window is None:
+            return
+        try:
+            window.hide()
+        except Exception:
+            window.destroy()
+            return
+
+        def running():
+            # our own process costs nothing to ask; the task list only once it has ended (it may have handed over)
+            if game is not None and getattr(game, "poll", None) and game.poll() is None:
+                return True
+            return self._running()
+
+        def watch():
+            try:
+                cd.wait_for_game_over(running, sleep=self._sleep)
+            except Exception:
+                pass                                  # whatever went wrong, the user gets the launcher back
+            self._come_back(window)
+
+        if self._threaded:
+            threading.Thread(target=watch, daemon=True).start()
+        else:
+            watch()
+
+    @staticmethod
+    def _come_back(window):
+        try:
+            window.show()
+        except Exception:
+            try:
+                window.destroy()                      # a window that will not show: end, so the shortcut opens a new one
+            except Exception:
+                pass
+            return
+        for more in (window.restore, lambda: window.evaluate_js("window.fieldDeskRefresh && window.fieldDeskRefresh()")):
+            try:
+                more()
+            except Exception:
+                pass
 
     def open_settings(self):
         def action():

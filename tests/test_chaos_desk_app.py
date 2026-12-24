@@ -284,15 +284,83 @@ class ApiTests(unittest.TestCase):
         os.rmdir(os.path.join(self.mods, "Other"))
         self.assertEqual(self.api().state()["mod"], cd.ZERO_HOUR)        # a mod that is gone falls back
 
-    def test_play_starts_our_build_and_closes_the_window(self):
-        class Window:
-            closed = False
+    class Window:
+        """Stands in for the pywebview window: records what Field Desk asks of it."""
 
-            def destroy(self):
-                self.closed = True
+        def __init__(self, fail=()):
+            self.did, self.fail = [], fail
 
+        def _note(self, what):
+            self.did.append(what)
+            if what in self.fail:
+                raise RuntimeError(what + " went wrong")
+
+        def hide(self): self._note("hide")
+        def show(self): self._note("show")
+        def restore(self): self._note("restore")
+        def destroy(self): self._note("destroy")
+        def evaluate_js(self, code): self._note("js")
+
+    def test_play_hide_and_return(self):
+        answers = [False, True, True, False, False]        # Play's own check, then the watcher's
+        api = self.api(running=lambda: answers.pop(0) if answers else False, sleep=lambda s: None)
+        api._window = self.Window()
+        self.assertEqual(api.play()["message"], "")
+        self.assertEqual(api._window.did, ["hide", "show", "restore", "js"])
+        self.assertEqual(answers, [])
+        self.assertEqual(len(self.started), 1)
+
+    def test_a_refused_or_failed_play_leaves_the_window_alone(self):
+        self.is_running = True
+        api = self.api(sleep=lambda s: None)
+        api._window = self.Window()
+        self.assertIn("already running", api.play()["message"])
+        self.is_running = False
+
+        def broken(args, **more):
+            raise OSError("no such file")
+        api = self.api(start=broken, sleep=lambda s: None)
+        api._window = self.Window()
+        self.assertIn("did not start", api.play()["message"])
+        self.assertEqual(api._window.did, [])
+
+    def test_a_window_that_cannot_hide_closes_as_before(self):
+        api = self.api(sleep=lambda s: None)
+        api._window = self.Window(fail=("hide",))
+        api.play()
+        self.assertEqual(api._window.did, ["hide", "destroy"])
+
+    def test_a_watcher_that_breaks_still_shows_the_window(self):
+        answers = [False]
+
+        def running():
+            if answers:
+                return answers.pop(0)
+            raise RuntimeError("cannot ask")
+        api = self.api(running=running, sleep=lambda s: None)
+        api._window = self.Window()
+        api.play()
+        self.assertEqual(api._window.did[:2], ["hide", "show"])
+
+    def test_a_started_process_is_asked_before_the_task_list(self):
+        class Proc:
+            polls = [None, None, 0]
+
+            def poll(self):
+                return self.polls.pop(0) if self.polls else 0
+        asked = []
+
+        def running():
+            asked.append(1)
+            return False
+        api = self.api(start=lambda args, **more: Proc(), running=running, sleep=lambda s: None)
+        api._window = self.Window()
+        api.play()
+        self.assertEqual(len(asked), 3)                    # Play's own check, then only after the process ended
+        self.assertEqual(api._window.did, ["hide", "show", "restore", "js"])
+
+    def test_play_starts_our_build(self):
         api = self.api()
-        api._window = Window()
         s = api.play()
         self.assertEqual(s["message"], "")
         args, more = self.started[0]
@@ -300,7 +368,6 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(args, [os.path.join(self.run, "generalszh.exe"), "-mod", mod, "-useCwd"])
         self.assertEqual((more["cwd"], more["env"]["CNC_GENERALS_ZH_PATH"]), (self.game, self.game + "\\"))
         self.assertIn("PATH", {k.upper() for k in more["env"]})         # the rest of the environment is kept
-        self.assertTrue(api._window.closed)
 
     def test_play_zero_hour(self):
         api = self.api()

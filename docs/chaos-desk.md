@@ -378,3 +378,31 @@ user's go for this one change). No Python change; no click does anything new.
 - Checked with sample data in a browser at 1300 x 900 (normal, changes waiting, building, refused, Settings):
   `previews/field-desk-button-icons.png`, `previews/field-desk-button-icons-settings.png`. Not yet seen by the user
   in the real window (Field Desk must be restarted first).
+
+## Hide while the game runs, come back after (2026-12-24)
+
+The user asked whether the launcher closes on Play and why it is gone after the game; they picked "hide, then come
+back".
+
+- **Play** starts the game as before. Only when the start worked, the window hides (it used to close for good). A
+  refused or failed Play leaves the window where it is, with its message.
+- **A watcher** (`chaos_desk.wait_for_game_over`) waits until the game is over: seen running, or 30 s without it for
+  a game that never came up, and then gone on two checks in a row, one check every 2 s. While the process Field Desk
+  started is alive only that process is asked, which costs nothing; the task list is read only after it has ended.
+- **Back:** the window shows again in front and reads its state fresh (`window.fieldDeskRefresh`), so the Keys page
+  and the rest are up to date.
+- **Never without a launcher:** an error in the watcher shows the window; a window that cannot hide, or cannot show
+  again, closes as it did before, so the desktop shortcut opens a new one.
+- While hidden nothing is written and nothing is built.
+- The desktop shortcut pressed while Field Desk is hidden opens a second copy. Its Play is refused ("The game is
+  already running."); when the game ends the first one comes back too, so one of the two can be closed.
+- Not covered: if Windows cannot be asked for its task list at all, Field Desk reads that as "still running" (it
+  never changes anything on a guess) and stays hidden; the shortcut opens a fresh copy.
+
+Checked 2026-12-24: 149 launcher tests; hide, show and the fresh read tried on a small real test window. Play itself
+was not pressed.
+
+User checks:
+
+1. Play: the Field Desk window disappears and the game starts. Quit the game: Field Desk is back within a few seconds.
+2. Open Keys after that: the time in the first line is the time of that game start.

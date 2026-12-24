@@ -472,6 +472,31 @@ class FakeBuilder:
         log("copy   V001_x.big")
 
 
+class GameOverTests(unittest.TestCase):
+    """Field Desk hides while the game runs: when is the game over?"""
+
+    def over(self, seen, appear=30.0):
+        """Feed `seen` (one answer per check) and return how many checks it took; the list must be long enough."""
+        answers, naps = list(seen), []
+        cd.wait_for_game_over(lambda: answers.pop(0), sleep=naps.append, poll=2.0, appear=appear)
+        return len(seen) - len(answers), naps
+
+    def test_running_then_gone_twice(self):
+        checks, naps = self.over([True, True, False, False, True])
+        self.assertEqual((checks, naps), (4, [2.0, 2.0, 2.0]))
+
+    def test_one_gone_between_two_running_is_not_the_end(self):
+        self.assertEqual(self.over([True, False, True, False, False, True])[0], 5)
+
+    def test_a_game_that_is_slow_to_appear_is_waited_for(self):
+        self.assertEqual(self.over([False, False, False, True, False, False, True])[0], 6)
+
+    def test_a_game_that_never_appears_ends_after_the_wait(self):
+        checks, naps = self.over([False] * 40, appear=30.0)
+        self.assertEqual(checks, 17)                  # 15 checks cover the 30 s, then two more say gone
+        self.assertEqual(sum(naps), 32.0)
+
+
 class ApplyTests(unittest.TestCase):
     def test_apply_calls_the_builder_in_order(self):
         b, log = FakeBuilder(language=b"  LocalFontFile = C:\\f.otf\r\n"), []

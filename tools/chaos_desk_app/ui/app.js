@@ -693,6 +693,7 @@
   }
   $("message-close").addEventListener("click", function () { call("dismiss"); });
 
+  window.fieldDeskRefresh = function () { call("state"); };       // the window came back after a game
   if (sample || (api() && api().state)) call("state");
   else {
     $("mod-name").textContent = "Starting...";
