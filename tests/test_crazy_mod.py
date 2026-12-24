@@ -294,6 +294,91 @@ class FanTruckBoostTest(unittest.TestCase):
 
 
 @unittest.skipUnless(HAVE_CRAZY, NEED)
+class TyphoonTruckTest(unittest.TestCase):
+    """The user, 2026-12-24: "can we make it flying like parabole so it fly opposite from fan truck?", then "go with 1
+    bro, can you make copied unit so the old fan truck still there": a copy of the boosted Fan Truck whose gun has no
+    projectile, so the push comes from the truck (docs/superpowers/specs/2026-12-24-fan-truck-arc-copy-design.md)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.old = cm.boost_fan_truck(cm.closure(cm.Crazy(CRAZY_DIR), chaos(), roots=(cm.FAN_TRUCK,)))
+        cls.new = cm.typhoon_truck(cls.old)
+        cls.names = [(b.kind.lower(), b.name.lower()) for b in cls.new]
+        cls.by = {(b.kind.lower(), b.name.lower()): b for b in cls.new}
+
+    def lines(self, kind, name):
+        return self.by[(kind, name.lower())].text.splitlines()
+
+    def values(self, kind, name, field):
+        return [cm._code(l).split("=", 1)[1].split() for l in self.lines(kind, name)
+                if re.match(r"^\s*" + field + r"\s*=", cm._code(l), re.I)]
+
+    def test_old_blocks_untouched(self):
+        kept = [b for b in self.new if b.name not in (cm.TYPHOON, cm.TYPHOON_GUN)]
+        self.assertEqual(kept, list(self.old))
+        self.assertEqual(len(self.new), len(self.old) + 2)
+
+    def test_gun(self):
+        g = ("weapon", cm.TYPHOON_GUN)
+        self.assertEqual(self.values(*g, "ProjectileObject"), [])
+        self.assertEqual(self.values(*g, "PrimaryDamageRadius"), [["15.0"]])
+        self.assertEqual(self.values(*g, "ShockWaveTaperOff"), [["1.0"]])
+        self.assertEqual(self.values(*g, "AttackRange"), [["300.0"]])
+        self.assertEqual(self.values(*g, "RadiusDamageAffects"), [["ENEMIES", "NEUTRALS"]])
+        # the brake comes off: STATUS damage that sets IS_BRAKING for a frame, then clears it; shots every 2nd
+        # frame so it is off between hits, the push doubled to keep the push per second
+        self.assertEqual(self.values(*g, "DamageType"), [["STATUS"]])
+        self.assertEqual(self.values(*g, "DamageStatusType"), [["IS_BRAKING"]])
+        self.assertEqual(self.values(*g, "DelayBetweenShots"), [["60"]])
+        self.assertEqual(self.values(*g, "ShockWaveAmount"), [["60.0"]])
+        self.assertEqual(self.values("weapon", "FanTruckGun", "DamageType"), [["SMALL_ARMS"]])
+        old, new = self.lines("weapon", "FanTruckGun"), self.lines(*g)
+        self.assertEqual(new[0], "Weapon " + cm.TYPHOON_GUN)
+        self.assertEqual(len(new), len(old))              # the projectile line went, the status line came
+        gone = [l for l in old if l not in new]
+        self.assertEqual(len(gone), 7, gone)              # header, radius, taper, projectile, type, delay, push
+        at = [i for i, l in enumerate(new) if re.match(r"\s*DamageType\s*=", l)]
+        self.assertEqual(len(at), 1)
+        self.assertEqual(new[at[0] + 1].strip(), cm.TYPHOON_STATUS)     # right under DamageType, same indent
+        self.assertEqual(new[at[0] + 1].index("D"), new[at[0]].index("D"))
+        self.assertIn("; 0.33 means", [l for l in new if "ShockWaveTaperOff" in l][0])   # Crazy's comment kept
+
+    def test_truck(self):
+        t = ("object", cm.TYPHOON)
+        old, new = self.lines("object", cm.FAN_TRUCK), self.lines(*t)
+        self.assertEqual(len(old), len(new))
+        changed = [(a, b) for a, b in zip(old, new) if a != b]
+        self.assertEqual(len(changed), 3, changed)
+        self.assertEqual(new[0], "Object " + cm.TYPHOON)
+        self.assertEqual(self.values(*t, "DisplayName"), [[cm.TYPHOON_NAME]])
+        self.assertEqual(self.values(*t, "Weapon"), [["PRIMARY", cm.TYPHOON_GUN]])
+        self.assertEqual(self.values(*t, "VisionRange"), [["300"]])
+
+    def test_order(self):
+        at = self.names.index
+        self.assertEqual(at(("weapon", cm.TYPHOON_GUN.lower())), at(("weapon", "fantruckgun")) + 1)
+        self.assertEqual(at(("object", cm.TYPHOON.lower())), at(("object", cm.FAN_TRUCK.lower())) + 1)
+        self.assertLess(at(("weapon", cm.TYPHOON_GUN.lower())), at(("object", cm.TYPHOON.lower())))
+
+    def test_wrong_source_stops(self):
+        def swapped(name, old, new):
+            return [b._replace(text=b.text.replace(old, new)) if b.name == name else b for b in self.old]
+        gun = self.by[("weapon", "fantruckgun")].text
+        self.assertIn("PrimaryDamageRadius = 5.0", gun)
+        self.assertIn("ShockWaveTaperOff = 0.33", gun)
+        self.assertIn("ProjectileObject = FanTruckMissile", gun)
+        for bad in (swapped("FanTruckGun", "PrimaryDamageRadius = 5.0", "PrimaryDamageRadius = 6.0"),
+                    swapped("FanTruckGun", "ShockWaveTaperOff = 0.33", "ShockWaveTaperOff = 0.5"),
+                    swapped("FanTruckGun", "ProjectileObject = FanTruckMissile", "; no projectile"),
+                    swapped(cm.FAN_TRUCK, "Weapon = PRIMARY FanTruckGun",
+                            "Weapon = PRIMARY FanTruckGun\r\n    Weapon = PRIMARY FanTruckGun"),
+                    [b for b in self.old if b.name != cm.FAN_TRUCK],
+                    list(self.new)):                                    # run twice: the copy is already there
+            with self.assertRaises(cm.CrazyMismatch):
+                cm.typhoon_truck(bad)
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
 class AssetsTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

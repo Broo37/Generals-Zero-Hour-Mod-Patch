@@ -326,7 +326,7 @@ if __name__ == "__main__":
 # ---------------------------------------------------------------- the Crazy units (plan Task 4)
 UNITS_PER_PLANT = {
     "Tank": ("V4", "LeadBeam", "Gattlinglord"),
-    **{k: ("Battletank", "BuzzsawPaladin", "FanTruck") for k in ("USA", "AirF", "SupW", "Lazr", "Armor")},
+    **{k: ("Battletank", "BuzzsawPaladin", "FanTruck", "TyphoonTruck") for k in ("USA", "AirF", "SupW", "Lazr", "Armor")},
     "China": ("LeadBeam", "NunchakuTank"),
     "Infa": ("MRLS", "PropagandaTruck"),
     "Nuke": ("GattlingNukeCannon", "MajorNuker"),
@@ -340,6 +340,7 @@ REQUIREMENTS = {
     "LeadBeam": ["Tank_ChinaWarFactory ChinaWarFactory", "Tank_ChinaPropagandaCenter ChinaPropagandaCenter"],
     "Gattlinglord": ["Tank_ChinaWarFactory", "Tank_ChinaPropagandaCenter"],
     "Battletank": [_USA_FACTORIES], "BuzzsawPaladin": [_USA_FACTORIES], "FanTruck": [_USA_FACTORIES],
+    "TyphoonTruck": [_USA_FACTORIES],
     "NunchakuTank": ["ChinaWarFactory"],
     "MRLS": ["Infa_ChinaWarFactory"], "PropagandaTruck": ["Infa_ChinaWarFactory", "Infa_ChinaPropagandaCenter"],
     "GattlingNukeCannon": ["Nuke_ChinaWarFactory", "Nuke_ChinaPropagandaCenter"], "MajorNuker": ["Nuke_ChinaBarracks"],
@@ -395,7 +396,7 @@ class CrazyUnitsTests(unittest.TestCase):
     def test_units_per_plant(self):
         self.assertEqual({p.key: p.units for p in hwp.PLANTS}, UNITS_PER_PLANT)
         self.assertEqual([u.key for u in hwp.CRAZY_UNITS][:2], ["LeadBeam", "Gattlinglord"])
-        self.assertEqual(len(hwp.CRAZY_UNITS), 17)
+        self.assertEqual(len(hwp.CRAZY_UNITS), 18)            # 17 of Crazy's + the Typhoon Truck (DERIVED)
         for u in hwp.CRAZY_UNITS:
             self.assertEqual(u.button, f"PRIV_Command_Construct{u.key}")
             self.assertEqual([p.key for p in hwp.plants_of(u.key)],
@@ -507,6 +508,47 @@ class CrazyUnitsTests(unittest.TestCase):
         self.assertEqual(cn._first(weapons, "FanTruckMissileAmbientDamage", "RadiusDamageAffects").split(),
                          ["ENEMIES", "NEUTRALS"])
         self.assertEqual(cn._first(objects, "AmericaVehicleFanTruck", "VisionRange"), "300")
+
+    def test_typhoon_truck(self):
+        # the user, 2026-12-24: a copy of the Fan Truck that throws in an arc, the old one kept
+        # (spec 2026-12-24-fan-truck-arc-copy-design.md)
+        from tools import crazy_mod
+        weapons, objects = self.ini["Weapon"], self.ini["Object"]
+        gun, truck = crazy_mod.TYPHOON_GUN, crazy_mod.TYPHOON
+        self.assertIsNone(cn._first(weapons, gun, "ProjectileObject"))
+        self.assertEqual(cn._first(weapons, "FanTruckGun", "ProjectileObject"), "FanTruckMissile")
+        self.assertEqual(cn._first(weapons, gun, "PrimaryDamageRadius"), "15.0")
+        self.assertEqual(cn._first(weapons, gun, "ShockWaveTaperOff"), "1.0")
+        self.assertEqual(cn._first(weapons, gun, "ShockWaveAmount"), "60.0")       # 2x, at half the shots
+        self.assertEqual(cn._first(weapons, gun, "DelayBetweenShots"), "60")
+        self.assertEqual((cn._first(weapons, gun, "DamageType"), cn._first(weapons, gun, "DamageStatusType")),
+                         ("STATUS", "IS_BRAKING"))                                  # takes the victim's brake off
+        self.assertEqual(cn._first(weapons, "FanTruckGun", "DelayBetweenShots"), "1")
+        self.assertEqual(cn._first(weapons, gun, "AttackRange"), "300.0")
+        self.assertEqual(cn._first(weapons, gun, "RadiusDamageAffects").split(), ["ENEMIES", "NEUTRALS"])
+        self.assertEqual(cn._first(objects, truck, "Weapon"), "PRIMARY " + gun)
+        self.assertEqual(cn._first(objects, "AmericaVehicleFanTruck", "Weapon"), "PRIMARY FanTruckGun")
+        self.assertEqual(cn._first(objects, truck, "DisplayName"), "OBJECT:PRIVTyphoonTruck")
+        self.assertEqual(cn._first(objects, truck, "ButtonImage"), "PRIVHWP_TyphoonTruck")
+        self.assertEqual(cn._first(objects, truck, "SelectPortrait"), "PRIVHWP_TyphoonTruck_L")
+        self.assertEqual(cn._first(objects, "AmericaVehicleFanTruck", "ButtonImage"), "PRIVHWP_FanTruck")
+        self.assertLess(self.text.index("Weapon " + gun), self.text.index("Object " + truck))   # ORDER
+        # the copy differs from the built Fan Truck in its name, DisplayName, gun and the two pictures: nothing else
+        old = _object_block(self.text, "AmericaVehicleFanTruck").splitlines()
+        new = _object_block(self.text, truck).splitlines()
+        self.assertEqual(len(old), len(new))
+        self.assertEqual(len([1 for a, b in zip(old, new) if a != b]), 5)
+        labels = hwp.labels(self.chaos.strings)
+        self.assertEqual(labels["OBJECT:PRIVTyphoonTruck"], "Typhoon Truck")
+        self.assertEqual(labels["CONTROLBAR:PRIVConstructTyphoonTruck"], "Typhoon Truck")
+        self.assertTrue(labels["CONTROLBAR:PRIVToolTipTyphoonTruck"].startswith("A Fan Truck with its fan aimed low"))
+        self.assertTrue(labels["CONTROLBAR:PRIVToolTipTyphoonTruck"].endswith(
+            "\\n \\n Strong vs. tanks, light vehicles, infantry \\n Weak vs. buildings, aircraft"))
+        buttons = cn.parse_ini([_text(self.files, hwp.COMMAND_BUTTON_INI)])["CommandButton"]
+        b = dict(cn._fields(buttons["priv_command_constructtyphoontruck"]["lines"]))
+        self.assertEqual((b["Object"], b["TextLabel"], b["DescriptLabel"], b["ButtonImage"]),
+                         (truck, "CONTROLBAR:PRIVConstructTyphoonTruck", "CONTROLBAR:PRIVToolTipTyphoonTruck",
+                          "PRIVHWP_TyphoonTruck"))
 
     def test_kwai_tanks(self):
         objects = self.ini["Object"]
@@ -652,7 +694,7 @@ class PanelTests(unittest.TestCase):
     def test_unit_labels(self):
         want = set(hwp.OUR_TEXTS)
         for u in hwp.CRAZY_UNITS:
-            name = re.search(r"(?m)^\s*DisplayName\s*=\s*(\S+)", self.crazy.blocks[("object", u.object.lower())].text)
+            name = re.search(r"(?m)^\s*DisplayName\s*=\s*(\S+)", hwp._crazy_object(self.crazy, u.object).text)   # a DERIVED unit: its Crazy unit's
             want |= {label for label, src in ((name.group(1), "="), (u.text_label, u.text_from),
                                               (u.tip_label, u.tip_from))
                      if label.lower() not in self.chaos.strings and (src or label in hwp.OUR_TEXTS)}
@@ -685,7 +727,7 @@ class PanelTests(unittest.TestCase):
                     users.setdefault(d[f].lower(), set()).add(o["name"].lower())
         shipped = {k.rsplit("\\", 1)[-1].lower() for k in self.files}
         for u in hwp.CRAZY_UNITS:
-            portrait = u.picture + "_L" if u.picture_from else u.picture
+            portrait = u.picture + "_L" if u.picture_from or u.picture in hwp.OWN_UNIT_PICTURES else u.picture
             self.assertEqual((cn._first(objects, u.object, "ButtonImage"), cn._first(objects, u.object, "SelectPortrait")),
                              (u.picture, portrait), u.key)
             body = _object_block(self.object_text, u.object)
@@ -735,7 +777,8 @@ class PictureTests(unittest.TestCase):
     """The USA and GLA plants' own pictures (Codex drawings, the user's picks USA A / GLA A, 2026-12-19), on their own
     sheets like Kwai's."""
     SHEETS = {"PlantUSA": ("PRIVHWP_PlantUSA.tga", "heavy_weapons_plant_usa.png"),
-              "PlantGLA": ("PRIVHWP_PlantGLA.tga", "heavy_weapons_plant_gla.png")}
+              "PlantGLA": ("PRIVHWP_PlantGLA.tga", "heavy_weapons_plant_gla.png"),
+              "TyphoonTruck": ("PRIVHWP_TyphoonTruck.tga", "typhoon_truck.png")}   # the unit's (Codex, 2026-12-24)
 
     @classmethod
     def setUpClass(cls):

@@ -32,7 +32,7 @@ def _unit_label_keys():
     crazy = hwp._crazy()
     keys = set(hwp.OUR_TEXTS)
     for u in hwp.CRAZY_UNITS:
-        name = re.search(r"(?m)^\s*DisplayName\s*=\s*(\S+)", crazy.blocks[("object", u.object.lower())].text)
+        name = re.search(r"(?m)^\s*DisplayName\s*=\s*(\S+)", hwp._crazy_object(crazy, u.object).text)
         keys |= {name.group(1), u.text_label, u.tip_label}
     for b in hwp._crazy_unit_buttons(crazy):             # the copied Crazy buttons' texts (M.R.L.S., Major Nuker...)
         keys |= {v for k, v in hwp._crazy_fields(b) if k in ("TextLabel", "DescriptLabel")}

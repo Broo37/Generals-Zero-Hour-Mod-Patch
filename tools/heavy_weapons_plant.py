@@ -105,6 +105,9 @@ CRAZY_UNITS = (
         _C + "ToolTipUSABuildBuzzsawPaladin", "=", "PRIVHWP_BuzzsawPaladin", "SAPaladin"),
     _cu("FanTruck", "AmericaVehicleFanTruck", _C + "ConstructAmericaFanTruck", "=", _C + "ToolTipUSABuildFanTruck", "=",
         "PRIVHWP_FanTruck", "SAPowTruck"),
+    # a unit of ours made from the built Fan Truck (DERIVED, crazy_mod.typhoon_truck), on a picture of its own
+    _cu("TyphoonTruck", crazy_mod.TYPHOON, _C + "PRIVConstructTyphoonTruck", None, _C + "PRIVToolTipTyphoonTruck", None,
+        "PRIVHWP_TyphoonTruck", None),
     _cu("NunchakuTank", "ChinaTankNunchaku", _C + "PRIVConstructNunchakuTank", None, _C + "PRIVToolTipNunchakuTank",
         _C + "ToolTipChinaBuildGattlingTank", "PRIVHWP_NunchakuTank", "SNGatlingTank"),
     _cu("MRLS", "Infa_ChinaVehicleMRLS", _C + "PRIVConstructMRLS", None, _C + "ToolTipChinaBuildMRLS", "=", "SNMLRS",
@@ -138,6 +141,12 @@ OUR_TEXTS = {
     "CONTROLBAR:PRIVToolTipCFO": "Hovering gunship with an autocannon and a twin-shot railgun. \\n \\n Strong vs. "
                                  "vehicles, infantry \\n Weak vs. anti-air",
     "CONTROLBAR:PRIVConstructJordan": "&Jordan",
+    # the Typhoon Truck (2026-12-24): Crazy's Fan Truck texts have no hotkey, ours neither; its strong / weak lines kept
+    crazy_mod.TYPHOON_NAME: "Typhoon Truck",
+    "CONTROLBAR:PRIVConstructTyphoonTruck": "Typhoon Truck",
+    "CONTROLBAR:PRIVToolTipTyphoonTruck": "A Fan Truck with its fan aimed low: blows enemy units away from it in a long "
+                                          "arc.  Cannot damage structures.\\n \\n Strong vs. tanks, light vehicles, "
+                                          "infantry \\n Weak vs. buildings, aircraft",
     # the Major Nuker's strike beacons (Crazy's Nuke_NuclearStrikeBeacon / ...Fake) name a text no Generals.str has,
     # not even Crazy's: it showed MISSING on hover there too
     "OBJECT:NuclearStrikeBeacon": "Nuclear Strike Beacon",
@@ -158,6 +167,12 @@ GENERAL_PREFIXES = ("AirF_", "SupW_", "Lazr_", "Armor_", "Infa_", "Nuke_", "Tank
 DROP_BUTTONS = ("Cook_Command_UpgradeGLADoughballWheels", "Command_ConstructAmericaVehicleScoutDrone",
                 "Command_ConstructAmericaVehicleHellfireDrone")
 KWAI_TANKS = ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling")
+# units of ours made from a Crazy unit's built block (2026-12-24, the Typhoon Truck): {our object: Crazy's}. What is
+# read from Crazy for such a unit (requirements, button lists, their buttons) is the Crazy unit's; its blocks are
+# added after the closure (crazy_blocks), so they carry everything done to the Crazy unit's (requirements, boost)
+DERIVED = {crazy_mod.TYPHOON: crazy_mod.FAN_TRUCK}
+# units whose picture is a drawing of our own on its own sheet, like the plants' (PICTURE_SOURCES): {picture: its key}
+OWN_UNIT_PICTURES = {"PRIVHWP_TyphoonTruck": "TyphoonTruck"}
 
 # ---------------------------------------------------------------- one plant per general (2026-12-19)
 # docs/superpowers/specs/2026-12-18-heavy-weapons-plant-every-general-design.md: each general's plant is a renamed copy
@@ -184,7 +199,7 @@ KWAI = Plant("Tank", "Tank_", "China", PLANT, PLANT_BUTTON, CHAOS_FACTORY, WAR_F
 _V, _Y, _P, _N = BUTTON_LABEL, BUTTON_LABEL_Y, TIP_POWER_LABEL, TIP_NO_POWER_LABEL
 # the user's option 1 (2026-12-18): a general without Crazy units of his own gets his side's; plain GLA the Cookie
 # General's
-_USA_UNITS = ("Battletank", "BuzzsawPaladin", "FanTruck")
+_USA_UNITS = ("Battletank", "BuzzsawPaladin", "FanTruck", "TyphoonTruck")
 PLANTS = (
     KWAI,
     _plant("USA", "USA", "AmericaWarFactory", "USA\\Vanilla\\Buildings\\Warfactory.ini", "AmericaDozerCommandSet",
@@ -305,6 +320,8 @@ def plants_of(unit_key):
 
 
 def _crazy_object(crazy, obj):
+    """Crazy's Object block of a unit; for a unit of ours made from one (DERIVED), that Crazy unit's."""
+    obj = DERIVED.get(obj, obj)
     key = ("object", obj.lower())
     if key not in crazy.blocks:
         raise PlantMismatch(f"Crazy Mod has no Object {obj}")
@@ -369,18 +386,22 @@ def crazy_unit_sets(chaos, crazy):
 
 
 def _portrait(u):
-    return u.picture + "_L" if u.picture_from else u.picture
+    return u.picture + "_L" if u.picture_from or u.picture in OWN_UNIT_PICTURES else u.picture
 
 
 def crazy_blocks(chaos, crazy):
     """Every Crazy block the units need, ready for the Object file: the closure over the units (and the SpecialPowers
     their copied buttons fire), each unit's requirements swapped to its plants' buildings, the Crawler's Doughball
     Wheels built in, upgrades Chaos lacks dropped; then Kwai's tanks toughened and unheroed, the Fan Truck boosted
-    (3x push, range and vision 300, only enemies fly: 2026-12-22), every unit on our pictures and the limited ones
+    (3x push, range and vision 300, only enemies fly: 2026-12-22) and copied as the Typhoon Truck (2026-12-24), every unit on our pictures and the limited ones
     without their limit."""
     _sets, buttons = crazy_unit_sets(chaos, crazy)
     powers = [v for b in buttons for k, v in _crazy_fields(b) if k.lower() == "specialpower"]
-    roots = {u.object.lower(): u for u in CRAZY_UNITS}
+    roots = {u.object.lower(): u for u in CRAZY_UNITS if u.object not in DERIVED}
+    for ours, theirs in DERIVED.items():            # one requirement swap serves both: they must share their plants
+        a, b = (next(u for u in CRAZY_UNITS if u.object == o) for o in (ours, theirs))
+        if plants_of(a.key) != plants_of(b.key):
+            raise PlantMismatch(f"{a.key} and {b.key} are not on the same plants")
     known = set(chaos.ini["Upgrade"])
 
     def fix(block):
@@ -390,8 +411,9 @@ def crazy_blocks(chaos, crazy):
                 block = crazy_mod.doughball_built_in(block)       # before the drop: it removes the upgrade's modules
         return crazy_mod.drop_unknown_upgrades(block, known)
 
-    blocks = crazy_mod.closure(crazy, chaos, roots=[u.object for u in CRAZY_UNITS], fix=fix, powers=powers)
-    blocks = crazy_mod.boost_fan_truck(crazy_mod.toughen(blocks))
+    blocks = crazy_mod.closure(crazy, chaos, roots=[u.object for u in CRAZY_UNITS if u.object not in DERIVED],
+                               fix=fix, powers=powers)
+    blocks = crazy_mod.typhoon_truck(crazy_mod.boost_fan_truck(crazy_mod.toughen(blocks)))
     by = {b.name.lower(): i for i, b in enumerate(blocks) if b.kind.lower() == "object"}
     for u in CRAZY_UNITS:
         i = by[u.object.lower()]
@@ -414,7 +436,7 @@ def _trim_lists(block):
 def _crazy_pictures(chaos, crazy):
     """Crazy's MappedImage blocks of the pictures Chaos lacks that we use: the units' own Crazy pictures and the
     copied Crazy buttons' pictures (their sheets ship through crazy_mod.assets)."""
-    names = [u.picture for u in CRAZY_UNITS if not u.picture_from]
+    names = [u.picture for u in CRAZY_UNITS if not u.picture_from and u.picture not in OWN_UNIT_PICTURES]
     names += [v for b in crazy_unit_sets(chaos, crazy)[1] for k, v in _crazy_fields(b) if k == "ButtonImage"]
     out = []
     for name in names:
@@ -451,7 +473,8 @@ def _crazy_unit_buttons(crazy):
 _PICTURES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pictures")
 PICTURE_SOURCES = {"Plant": os.path.join(_PICTURES_DIR, "heavy_weapons_plant.png"),
                    "PlantUSA": os.path.join(_PICTURES_DIR, "heavy_weapons_plant_usa.png"),
-                   "PlantGLA": os.path.join(_PICTURES_DIR, "heavy_weapons_plant_gla.png")}
+                   "PlantGLA": os.path.join(_PICTURES_DIR, "heavy_weapons_plant_gla.png"),
+                   "TyphoonTruck": os.path.join(_PICTURES_DIR, "typhoon_truck.png")}    # a unit's (OWN_UNIT_PICTURES)
 TEXTURES = {name: "PRIVHWP_" + name + ".tga" for name in PICTURE_SOURCES}
 TEXTURE_PATHS = {name: "Art\\Textures\\" + t for name, t in TEXTURES.items()}
 PICTURE_SOURCE, TEXTURE, TEXTURE_PATH = PICTURE_SOURCES["Plant"], TEXTURES["Plant"], TEXTURE_PATHS["Plant"]   # Kwai's
@@ -710,8 +733,9 @@ def _portrait_copies():
 
 
 def _pictures():
-    return ([PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS + CRAZY_UNITS] + [p for p, _ in _portrait_copies()]
-            + [n for p in (PIC_PLANT_USA, PIC_PLANT_GLA) for n in (p, p + "_L")])
+    return ([PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS + CRAZY_UNITS if u.picture not in OWN_UNIT_PICTURES]
+            + [p for p, _ in _portrait_copies()]
+            + [n for p in (PIC_PLANT_USA, PIC_PLANT_GLA) + tuple(OWN_UNIT_PICTURES) for n in (p, p + "_L")])
 
 
 def mapped_images(chaos, crazy=None):
@@ -728,7 +752,7 @@ def mapped_images(chaos, crazy=None):
                  [("MappedImage", p, cn._fields(_block(chaos, "MappedImage", src)["lines"])) for p, src in _portrait_copies()] +
                  [("MappedImage", b.name, _crazy_fields(b)) for b in _crazy_pictures(chaos, _crazy(crazy))] +
                  [("MappedImage", "PRIVHWP_" + name + end, ours(name))
-                  for name in ("PlantUSA", "PlantGLA") for end in ("", "_L")])
+                  for name in ("PlantUSA", "PlantGLA") + tuple(OWN_UNIT_PICTURES.values()) for end in ("", "_L")])
 
 
 def plant_picture(name="Plant"):
