@@ -201,3 +201,29 @@ Each step ends with something the user can see in game.
 - Name size as in the preview, scaled with the button, adjustable by `NameSize`.
 - Tab-separated text for the list (easy to diff and to read in a crash report).
 - The live look is a fourth look of the existing builder, not a new builder.
+
+## After the builder check (2026-12-24)
+
+A fresh reviewer read this design against the code. What changed:
+
+- **A row with an empty name means "draw no name".** Under Chaos the builder writes a row for every button in a
+  used command set and for every object and upgrade that has a display name, so the game-text fallback is only
+  reached on a mod with no list at all. Buttons the picture looks leave plain today (shared pictures whose users
+  disagree, test labels, "-- Capture to..." sentences) get an empty-name row. (My call.)
+- **`T` and `U` rows carry the object's or upgrade's own display name**, tidied as the unit panel is today
+  (`_object_name`), not the name of whichever button builds it. The check is "every `B` row of a build button
+  whose object has one name agrees with its `T` row"; the 36 own-art buttons are exempt. (My call.)
+- **Font: Rajdhani Bold, as the Tactical look and the preview use**, shipped with our build's `fonts` folder;
+  a font set in `GXFont.ini` replaces it. Arial Bold is the last fallback. `GXNames.ini` gets a fourth key,
+  `NameFont = <face>`. (My call; the engine's plain bold UI face is wider and would wrap more names.)
+- **Install on Vanguard** is unchanged from the wording above: the add-on folder in Chaos's `Addons` folder is
+  what Field Desk lists and what `tools/vanguard_mod.py` copies into the mod folder; the live look takes the
+  Tactical look's place in the exclusive LOOKS group.
+- **Power levels:** `CommandButton::copyImagesFrom` changes the shared shortcut button and has no window, and
+  `ControlBar.h` is inside the source id, so the level link is a side table in the new client header (shortcut
+  button -> the level's button), filled at the two call sites.
+- **Portrait:** `CameoWindow` is drawn by `W3DCameoMovieDraw`, not the push-button code. The strip-and-name
+  drawing is one shared function, called from both.
+- **HD rows** go in `Data\INI\MappedImages\HandCreated\`, which loads after `TextureSize_512` and overwrites.
+- **Tests:** there is no host-test harness for the GX headers; the plan adds a small one (a standalone C++ file
+  compiled in CI or locally) for the list parser and the fit rule.
