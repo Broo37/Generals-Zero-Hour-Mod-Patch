@@ -563,6 +563,23 @@ class RingsAndFontTests(unittest.TestCase):
         with open(os.path.join(self.user, name), encoding="utf-8", newline="") as f:
             return f.read()
 
+    def test_shortcut_letter_changes_only_its_own_lines(self):
+        self.assertEqual(cd.hotkey_settings(self.user), {"on": True, "corner": "BottomLeft"})
+        own = b"; GeneralsX key bindings\n\nShowHotKeyIndicators = yes\nGXHotKeyBadgeSize = Small\nCommand_Foo = F\n"
+        with open(os.path.join(self.user, cd.KEYS_FILE), "wb") as f:
+            f.write(own)
+        cd.set_hotkeys(self.user, "on", False, running=lambda: False)
+        cd.set_hotkeys(self.user, "corner", "BottomRight", running=lambda: False)
+        with open(os.path.join(self.user, cd.KEYS_FILE), "rb") as f:
+            self.assertEqual(f.read(), own.replace(b"= yes", b"= no") + b"GXHotKeyBadgeCorner = BottomRight\n")
+        self.assertEqual(cd.hotkey_settings(self.user), {"on": False, "corner": "BottomRight"})
+        for what, value in (("corner", "Middle"), ("size", "Small")):
+            with self.assertRaises(cd.DeskError):
+                cd.set_hotkeys(self.user, what, value, running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_hotkeys(self.user, "on", True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
     def test_strikes_file(self):
         self.assertEqual(cd.strikes_settings(self.user), {"on": True, "seconds": 60})
         self.assertEqual(cd.strikes_settings(""), {"on": True, "seconds": 60})

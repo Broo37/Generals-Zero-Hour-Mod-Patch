@@ -126,6 +126,7 @@ class Api:
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
             "hud": cd.hud_settings(self._user_dir),
             "rings": cd.rings_on(self._user_dir),
+            "hotkeys": dict(cd.hotkey_settings(self._user_dir), corners=list(cd.KEY_CORNERS)),
             "strikes": dict(cd.strikes_settings(self._user_dir), choices=list(cd.STRIKE_SECONDS)),
             "font": self._font_state(),
             "message": self._message,
@@ -182,6 +183,9 @@ class Api:
 
     def set_rings(self, on):
         return self._do(lambda: cd.set_rings(self._user_dir, bool(on), running=self._running))
+
+    def set_hotkeys(self, what, value):
+        return self._do(lambda: cd.set_hotkeys(self._user_dir, what, value, running=self._running))
 
     def set_strikes(self, what, value):
         return self._do(lambda: cd.set_strikes(self._user_dir, what, value, running=self._running))

@@ -59,7 +59,7 @@ class ApiTests(unittest.TestCase):
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
         self.assertEqual(public, ["apply", "choose_font_folder", "choose_picture", "dismiss", "open_folder",
-                                  "open_settings", "pick_mod", "play", "remove_picture", "set_font", "set_hud",
+                                  "open_settings", "pick_mod", "play", "remove_picture", "set_font", "set_hotkeys", "set_hud",
                                   "set_names", "set_patch", "set_rings", "set_strikes", "state", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):

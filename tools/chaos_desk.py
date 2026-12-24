@@ -461,6 +461,30 @@ def set_font(user_dir, path, running=None):
     _hud_write(user_dir, "FontFile", path or "", FONT_FILE, "utf-8")
 
 
+KEYS_FILE = "CommandButtonHotKeys.ini"              # the game's own key file: the user's key bindings live here too
+KEY_CORNERS = ("BottomLeft", "BottomRight", "TopLeft", "TopRight")     # the game's own words (HotKey.cpp)
+
+
+def hotkey_settings(user_dir):
+    """The shortcut letter on buttons: {"on", "corner"}. The game's defaults are on and BottomLeft."""
+    lines = _hud_lines(user_dir, KEYS_FILE) if user_dir else {}
+    corner = {c.lower(): c for c in KEY_CORNERS}.get(lines.get("gxhotkeybadgecorner", "").lower(), KEY_CORNERS[0])
+    return {"on": lines.get("showhotkeyindicators", "yes").strip().lower() not in ("no", "off", "false", "0"),
+            "corner": corner}
+
+
+def set_hotkeys(user_dir, what, value, running=None):
+    """One choice for the shortcut letter: "on" (on/off) or "corner" (one of KEY_CORNERS). Only that line changes."""
+    if what == "on":
+        key, text = "ShowHotKeyIndicators", "yes" if value else "no"
+    elif what == "corner" and value in KEY_CORNERS:
+        key, text = "GXHotKeyBadgeCorner", value
+    else:
+        raise DeskError("That is not a shortcut letter choice.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, text, KEYS_FILE)
+
+
 STRIKES_FILE = "GXStrikes.ini"                      # strike warnings: Strikes = On / Off, WarnSeconds (GXStrikeWarn.h)
 STRIKE_SECONDS = (30, 60, 90, 120)
 

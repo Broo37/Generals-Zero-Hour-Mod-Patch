@@ -187,6 +187,25 @@
       btn.addEventListener("click", function () { call("set_strikes", "seconds", s); });
       early.appendChild(btn);
     });
+    var hk = state.hotkeys || { on: true, corner: "BottomLeft", corners: [] };
+    var keys = $("hotkeys");
+    keys.innerHTML = "";
+    keys.appendChild(switchRow(hk.on, false, "Shortcut letter on buttons",
+      "The small key letter on each command button. Your key bindings stay as they are.", "",
+      function (on) { call("set_hotkeys", "on", on); }));
+    var corner = $("hotkey-corner");
+    corner.innerHTML = "";
+    corner.appendChild(el("span", "name", "Letter corner"));
+    var cornerWords = { BottomLeft: "Bottom left", BottomRight: "Bottom right", TopLeft: "Top left", TopRight: "Top right" };
+    hk.corners.forEach(function (c) {
+      var btn = el("button", "", cornerWords[c] || c);
+      btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", hk.corner === c ? "true" : "false");
+      btn.disabled = state.busy || !hk.on;
+      btn.addEventListener("click", function () { call("set_hotkeys", "corner", c); });
+      corner.appendChild(btn);
+    });
     var f = state.font || { file: "", name: "", folder: "", fonts: [] };
     $("font-state").textContent = f.name || "game default";
     $("font-folder").disabled = state.busy;
