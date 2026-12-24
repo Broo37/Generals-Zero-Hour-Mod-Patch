@@ -18,7 +18,7 @@
   };
   var on = ["Chaos Avenger Reach", "Chaos Cameo Names Tactical", "Chaos Heavy Weapons Plant", "Chaos Private Tweaks",
             "Chaos Tooltip Marks", "Chaos Zoom Out", "Ctrl Bar Pro"];
-  if (want !== "normal") on.splice(on.indexOf("Chaos Zoom Out"), 1);
+  if (want !== "normal" && want !== "fullscreen") on.splice(on.indexOf("Chaos Zoom Out"), 1);
   var state = {
     build: { ref: "try-all", commit: "2244d4e538cae4545581d39f2b3b62cb7d957357", sha256: "16BB9825" },
     zero_hour: "Zero Hour",
@@ -43,7 +43,7 @@
     }),
     groups: ["Button names", "Bottom bar"],
     names: { names: true, badges: true, size: 100, sizes: [60, 80, 100, 120, 140, 160], live: false },
-    pending: want !== "normal",
+    pending: want !== "normal" && want !== "fullscreen",
     busy: want === "busy",
     log: want === "busy" ? ["same   V001_!ShwW3D.big", "same   V002_!ShwVoice.big", "same   V008_!Shw_ini.big",
                             "remove V014_!!ChaosZoomOut.big (no longer wanted)", "copy   V014_!!ChaosTooltipMarks.big"] : [],
@@ -61,6 +61,21 @@
     hotkeys: { on: true, corner: "BottomLeft", corners: ["BottomLeft", "BottomRight", "TopLeft", "TopRight"] },
     strikes: { on: true, seconds: 60, attacks: true, choices: [30, 60, 90, 120] },
     font: { file: "D:\\Fonts\\Rajdhani-Bold.ttf", name: "Rajdhani-Bold.ttf", folder: "D:\\Fonts", fonts: ["ComicShannsMonoNerdFont-Regular.otf", "Rajdhani-Bold.ttf", "Tiny5-Regular.ttf"] },
+    graphics: {
+      size: want === "fullscreen" ? [1234, 777] : [2560, 1600],
+      sizes: [[800, 600], [1024, 768], [1234, 777], [1280, 720], [1920, 1080], [1920, 1200], [2560, 1440], [2560, 1600]],
+      display_mode: want === "fullscreen" ? "fullscreen" : "borderless", display_modes: ["borderless", "window", "fullscreen"],
+      fullscreen_ok: want !== "fullscreen",
+      renderer: "native", smooth: 2, detail: "Custom", particles: 2500, textures: 0,
+      shadows3d: false, shadows_flat: true, clouds: true, ground_light: true, soft_shore: true, trees: true, animations: true,
+      heat: true, auto_particles: true, outlines: true,
+      water_ra3: false, water_live: false, water_clear: false, ground: true, soft_fog: true, fx_light: false, governor: true,
+      custom_only: ["shadows3d", "shadows_flat", "clouds", "ground_light", "soft_shore", "trees", "animations", "heat",
+                    "auto_particles", "outlines", "particles", "textures"],
+      choices: { renderer: ["classic", "native"], smooth: [0, 2, 4, 8], detail: ["Low", "Medium", "High", "VeryHigh", "Custom"],
+                 particles: [500, 1500, 2500, 3000, 5000], textures: [0, 1, 2] },
+      route: "dxvk vulkan-ok"
+    },
     message: want === "refused" ? "Close the game first." : ""
   };
   window.sampleCall = function (name, args) {
@@ -81,6 +96,11 @@
     if (name === "set_zoom") state.zoom.height = args[0];
     if (name === "set_font") { state.font.name = args[0]; state.font.file = args[0] ? "D:\\Fonts\\" + args[0] : ""; }
     if (name === "remove_picture") state.hud.picture = false;
+    if (name === "set_graphics") {
+      state.graphics[args[0]] = args[1];
+      if (args[0] === "size") state.graphics.fullscreen_ok = !(args[1][0] === 1234);
+    }
+    if (name === "set_display_mode") state.graphics.display_mode = args[0];
     return state;
   };
 })();

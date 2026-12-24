@@ -46,6 +46,139 @@
     return li;
   }
 
+  // A row of the Graphics box that is not a switch: its name, then a dropdown or a few buttons, its note underneath.
+  function pickRow(name, note, tag, control, locked) {
+    var li = el("li", "pick" + (locked ? " off" : ""));
+    li.appendChild(el("span", "gap"));
+    li.appendChild(el("span", "name", name));
+    var right = el("span", "ctl");
+    if (tag) right.appendChild(el("span", "tag", tag));
+    right.appendChild(control);
+    li.appendChild(right);
+    if (note) li.appendChild(el("span", "note", note));
+    return li;
+  }
+
+  // options: [value, words, shown but not pickable]
+  function dropdown(label, options, current, locked, onchange) {
+    var s = el("select");
+    s.setAttribute("aria-label", label);
+    s.disabled = !!locked || state.busy;
+    options.forEach(function (o, i) {
+      var opt = el("option", "", o[1]);
+      opt.value = String(i);
+      opt.disabled = !!o[2];
+      opt.selected = String(o[0]) === String(current);
+      s.appendChild(opt);
+    });
+    s.addEventListener("change", function () { onchange(options[Number(s.value)][0]); });
+    return s;
+  }
+
+  function buttons(label, options, current, onchange) {
+    var box = el("span", "choice inline");
+    box.setAttribute("role", "radiogroup");
+    box.setAttribute("aria-label", label);
+    options.forEach(function (o) {
+      var btn = el("button", "", o[1]);
+      btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", o[0] === current ? "true" : "false");
+      btn.disabled = state.busy;
+      btn.addEventListener("click", function () { onchange(o[0]); });
+      box.appendChild(btn);
+    });
+    return box;
+  }
+
+  var DETAIL_NOTES = {
+    Low: "Low: 500 particles, half-size textures; shadows, clouds, ground lighting and soft shoreline off.",
+    Medium: "Medium: 1500 particles, everything on but 3D shadows.",
+    High: "High: 3000 particles, everything on.",
+    VeryHigh: "Very high: 5000 particles, everything on.",
+    Custom: "Custom: you set each row below yourself."
+  };
+  var GRAPHICS_ROWS = [      // [what, name, note]; a what without a switch in the state is a dropdown or a head
+    ["shadows3d", "3D shadows", "Real shadows from units and buildings. The most costly row here."],
+    ["shadows_flat", "Flat shadows", "Simple dark patches under units. Cheap."],
+    ["clouds", "Cloud shadows", "Cloud shadows that drift over the ground."],
+    ["ground_light", "Ground lighting", "Light and shade painted on the terrain."],
+    ["soft_shore", "Soft shoreline", "Water fades into the shore instead of ending in a hard line."],
+    ["trees", "Trees", "Draws the trees on the map."],
+    ["animations", "Extra animations", "Small extra movements on units and scenery."],
+    ["heat", "Heat haze", "The shimmer over fire and jet exhaust. Can cost FPS in big fights."],
+    ["auto_particles", "Fewer particles when FPS drops", "The game thins smoke and sparks by itself when the frame rate falls."],
+    ["outlines", "Outline units behind buildings", "Shows the outline of a unit that a building hides."],
+    ["particles"], ["textures"], ["#water"],
+    ["water_ra3", "RA3-style water", "Vanguard\u2019s new water look. Its tint needs Soft shoreline."],
+    ["water_live", "Moving water", "Waves that move."],
+    ["water_clear", "Clearer water", "See through the water to the ground below. Has no effect while RA3-style water is on."],
+    ["ground", "Remastered ground", "Vanguard\u2019s reworked ground look."],
+    ["soft_fog", "Soft fog of war", "The edge of the fog fades smoothly instead of in steps."],
+    ["fx_light", "Bigger explosion light", "Explosions light up more of the ground around them."],
+    ["governor", "Lower effects when FPS is low", "The game turns its new looks down by itself when the frame rate falls. It never changes your saved settings."]
+  ];
+
+  function drawGraphics(g) {
+    $("graphics-box").hidden = !g;
+    $("settings").textContent = g ? "Sound, keys, updates: Vanguard\u2019s launcher" : "Game settings";
+    if (!g) return;
+    var list = $("graphics");
+    list.innerHTML = "";
+    var set = function (what) { return function (value) { call("set_graphics", what, value); }; };
+    var custom = g.detail === "Custom";
+    var locked = function (what) { return !custom && g.custom_only.indexOf(what) >= 0; };
+    var lockTag = function (what) { return locked(what) ? "Pick Custom to change" : ""; };
+    var withNow = function (options, current) {       // a value in the file that is not one of the choices stays visible
+      var known = options.some(function (o) { return String(o[0]) === String(current); });
+      return known ? options : [[current, "now " + current, true]].concat(options);
+    };
+
+    list.appendChild(el("li", "head", "Screen"));
+    var sizes = g.sizes.map(function (s) { return [s.join(" "), s[0] + " x " + s[1]]; });
+    if (!g.size) sizes.unshift(["", "Monitor\u2019s own size", true]);
+    var badSize = g.display_mode === "fullscreen" && !g.fullscreen_ok;
+    var sizeRow = pickRow("Screen size", badSize ? "Your monitor does not have this size. Pick one from the list."
+      : "The size the game draws at. Smaller is faster and less sharp.", "",
+      dropdown("Screen size", sizes, g.size ? g.size.join(" ") : "", false,
+        function (v) { call("set_graphics", "size", v.split(" ").map(Number)); }));
+    if (badSize) sizeRow.className += " warn";
+    list.appendChild(sizeRow);
+    list.appendChild(pickRow("Window", "Borderless fills the screen and lets you switch to other windows quickly.", "",
+      buttons("Window", [["borderless", "Borderless"], ["window", "Window"], ["fullscreen", "Fullscreen"]], g.display_mode,
+        function (v) { call("set_display_mode", v); })));
+    list.appendChild(pickRow("New renderer", "Vanguard\u2019s new way of drawing the game. Go back to Classic if something looks wrong.", "",
+      buttons("New renderer", [["classic", "Classic"], ["native", "Native"]], g.renderer, set("renderer"))));
+    list.appendChild(pickRow("Smooth edges", "Smooths the jagged edges of units and buildings. Higher costs more FPS.", "",
+      dropdown("Smooth edges", [[0, "Off"], [2, "2x"], [4, "4x"], [8, "8x"]], g.smooth, false, set("smooth"))));
+
+    list.appendChild(el("li", "head", "Detail"));
+    var details = [["Low", "Low"], ["Medium", "Medium"], ["High", "High"], ["VeryHigh", "Very high"], ["Custom", "Custom"]];
+    if (!g.detail) details.unshift(["", "Game\u2019s pick", true]);
+    list.appendChild(pickRow("Detail", DETAIL_NOTES[g.detail] || "The game picks for your PC until you choose.", "",
+      dropdown("Detail", details, g.detail || "", false, set("detail"))));
+
+    GRAPHICS_ROWS.forEach(function (r) {
+      var what = r[0];
+      if (what === "#water") list.appendChild(el("li", "head", "Water and ground"));
+      else if (what === "particles")
+        list.appendChild(pickRow("Particles", "The most smoke, fire and spark pieces at once. Lower is faster in big fights.", lockTag(what),
+          dropdown("Particles", withNow(g.choices.particles.map(function (n) { return [n, String(n)]; }), g.particles),
+            g.particles, locked(what), set(what)), locked(what)));
+      else if (what === "textures")
+        list.appendChild(pickRow("Textures", "How sharp the pictures on units and ground are. Lower saves memory.", lockTag(what),
+          dropdown("Textures", [[0, "Full"], [1, "Half"], [2, "Quarter"]], g.textures, locked(what), set(what)), locked(what)));
+      else list.appendChild(switchRow(!!g[what], locked(what), r[1], r[2], lockTag(what), set(what)));
+    });
+
+    var words = g.route.split(/\s+/), route = "";
+    if (g.route === "dxvk vulkan-ok") route = "Graphics route: DXVK (Vulkan works)";
+    else if (words[0] === "compat") route = "Graphics route: safe mode";
+    else if (g.route) route = "Graphics route: " + g.route;
+    $("graphics-route").textContent = route;
+    $("graphics-route").hidden = !route;
+  }
+
   function draw(next) {
     state = next;
     var b = state.build || {};
@@ -263,6 +396,8 @@
       btn.addEventListener("click", function () { call("set_names", "size", s); });
       nameSize.appendChild(btn);
     });
+
+    drawGraphics(state.graphics);
 
     if (!f.fonts.length) fonts.appendChild(el("span", "empty", f.folder ? "No .ttf or .otf files in that folder." : "Choose a folder to see its font files."));
 
