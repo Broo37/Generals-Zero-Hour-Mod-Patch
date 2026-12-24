@@ -393,7 +393,7 @@ def crazy_blocks(chaos, crazy):
     """Every Crazy block the units need, ready for the Object file: the closure over the units (and the SpecialPowers
     their copied buttons fire), each unit's requirements swapped to its plants' buildings, the Crawler's Doughball
     Wheels built in, upgrades Chaos lacks dropped; then Kwai's tanks toughened and unheroed, the Fan Truck boosted
-    (3x push, range and vision 300, only enemies fly: 2026-12-22), every unit on our pictures and the limited ones
+    (3x push, range and vision 300, only enemies fly: 2026-12-22) and copied as the Typhoon Truck (2026-12-24), every unit on our pictures and the limited ones
     without their limit."""
     _sets, buttons = crazy_unit_sets(chaos, crazy)
     powers = [v for b in buttons for k, v in _crazy_fields(b) if k.lower() == "specialpower"]

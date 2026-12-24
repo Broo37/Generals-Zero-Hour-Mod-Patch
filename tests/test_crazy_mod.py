@@ -324,13 +324,23 @@ class TyphoonTruckTest(unittest.TestCase):
         self.assertEqual(self.values(*g, "PrimaryDamageRadius"), [["15.0"]])
         self.assertEqual(self.values(*g, "ShockWaveTaperOff"), [["1.0"]])
         self.assertEqual(self.values(*g, "AttackRange"), [["300.0"]])
-        self.assertEqual(self.values(*g, "ShockWaveAmount"), [["30.0"]])
         self.assertEqual(self.values(*g, "RadiusDamageAffects"), [["ENEMIES", "NEUTRALS"]])
+        # the brake comes off: STATUS damage that sets IS_BRAKING for a frame, then clears it; shots every 2nd
+        # frame so it is off between hits, the push doubled to keep the push per second
+        self.assertEqual(self.values(*g, "DamageType"), [["STATUS"]])
+        self.assertEqual(self.values(*g, "DamageStatusType"), [["IS_BRAKING"]])
+        self.assertEqual(self.values(*g, "DelayBetweenShots"), [["60"]])
+        self.assertEqual(self.values(*g, "ShockWaveAmount"), [["60.0"]])
+        self.assertEqual(self.values("weapon", "FanTruckGun", "DamageType"), [["SMALL_ARMS"]])
         old, new = self.lines("weapon", "FanTruckGun"), self.lines(*g)
         self.assertEqual(new[0], "Weapon " + cm.TYPHOON_GUN)
-        self.assertEqual(len(new), len(old) - 1)
+        self.assertEqual(len(new), len(old))              # the projectile line went, the status line came
         gone = [l for l in old if l not in new]
-        self.assertEqual(len(gone), 4, gone)              # header, radius, taper, projectile
+        self.assertEqual(len(gone), 7, gone)              # header, radius, taper, projectile, type, delay, push
+        at = [i for i, l in enumerate(new) if re.match(r"\s*DamageType\s*=", l)]
+        self.assertEqual(len(at), 1)
+        self.assertEqual(new[at[0] + 1].strip(), cm.TYPHOON_STATUS)     # right under DamageType, same indent
+        self.assertEqual(new[at[0] + 1].index("D"), new[at[0]].index("D"))
         self.assertIn("; 0.33 means", [l for l in new if "ShockWaveTaperOff" in l][0])   # Crazy's comment kept
 
     def test_truck(self):

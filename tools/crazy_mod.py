@@ -565,6 +565,12 @@ def boost_fan_truck(blocks):
 # same vector (now the truck-victim distance) against ShockWaveRadius, so it goes to 1.0 (no taper), and the circle
 # round the target grows to what the missile's wind covered. A direct target ignores RadiusDamageAffects: a
 # force-fire at an own unit throws that one. Spec: docs/superpowers/specs/2026-12-24-fan-truck-arc-copy-design.md
+# The brake (final review 2026-12-24): a vehicle that drove to a spot and stopped keeps OBJECT_STATUS_BRAKING
+# (Locomotor.cpp sets it on arrival; only its next drive clears it), and PhysicsBehavior::update moves a braking
+# object up and down only: it would still go straight up. So the gun's damage is of type STATUS with status
+# IS_BRAKING: ActiveBody::attemptDamage hands that to the victim's StatusDamageHelper, which sets the status for the
+# damage amount in msec (next to nothing: 1 frame) and then CLEARS it. The shots come every 2 frames instead of every
+# frame, so the status is off between two hits, and the push doubles to keep the same push per second.
 TYPHOON = "PRIV_AmericaVehicleTyphoonTruck"
 TYPHOON_GUN = "PRIVTyphoonTruckGun"
 TYPHOON_NAME = "OBJECT:PRIVTyphoonTruck"
@@ -572,6 +578,10 @@ TYPHOON_PROJECTILE = ("ProjectileObject", "FanTruckMissile")      # the line tha
 TYPHOON_RADIUS = ("PrimaryDamageRadius", "5.0", "15.0")
 TYPHOON_TAPER = ("ShockWaveTaperOff", "0.33", "1.0")
 TYPHOON_WEAPON = ("Weapon", "PRIMARY FanTruckGun", "PRIMARY " + TYPHOON_GUN)
+TYPHOON_DAMAGE = ("DamageType", "SMALL_ARMS", "STATUS")
+TYPHOON_STATUS = "DamageStatusType = IS_BRAKING"                  # the line added under DamageType
+TYPHOON_DELAY = ("DelayBetweenShots", "1", "60")                  # msec: every 2nd frame
+TYPHOON_PUSH = ("ShockWaveAmount", "30.0", "60.0")
 
 
 def _renamed(block, name):
@@ -598,7 +608,7 @@ def _drop_field(block, field, old):
 def typhoon_truck(blocks):
     """The blocks plus the Typhoon Truck's two, made from the boosted Fan Truck's: its gun (no projectile, circle 15,
     no taper) right after FanTruckGun and the truck (our name, DisplayName and gun) right after the Fan Truck, so the
-    weapon stays above the object (ORDER). The Fan Truck's own blocks are not touched. CrazyMismatch if a block is
+    weapon stays above the object (ORDER); the gun also takes the brake off its victims (STATUS damage, see above). The Fan Truck's own blocks are not touched. CrazyMismatch if a block is
     missing, a value is not the expected one or the copy is already there."""
     by = {(b.kind.lower(), b.name.lower()): i for i, b in enumerate(blocks)}
     for kind, name in (("weapon", TYPHOON_GUN), ("object", TYPHOON)):
@@ -609,6 +619,12 @@ def typhoon_truck(blocks):
             raise CrazyMismatch(f"{kind} {name} is not among the copied blocks")
     gun = _renamed(blocks[by[("weapon", FAN_WEAPONS[0].lower())]], TYPHOON_GUN)
     gun = _set_field(_set_field(_drop_field(gun, *TYPHOON_PROJECTILE), *TYPHOON_RADIUS), *TYPHOON_TAPER)
+    gun = _set_field(_set_field(_set_field(gun, *TYPHOON_DAMAGE), *TYPHOON_DELAY), *TYPHOON_PUSH)
+    lines = gun.text.splitlines(keepends=True)
+    at = next(i for i, line in enumerate(lines) if re.match(r"^\s*DamageType\s*=", _code(line)))
+    indent = re.match(r"^\s*", lines[at]).group(0)
+    lines.insert(at + 1, indent + TYPHOON_STATUS + EOL)
+    gun = gun._replace(text="".join(lines))
     truck = _renamed(blocks[by[("object", FAN_TRUCK.lower())]], TYPHOON)
     truck = _set_any(_set_value(truck, *TYPHOON_WEAPON), "DisplayName", TYPHOON_NAME)
     out = []

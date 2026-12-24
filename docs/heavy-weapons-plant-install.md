@@ -351,10 +351,23 @@ the design, "YES BRO, you can make the new pic then with codex" (picked drawing 
   - `PrimaryDamageRadius` 5 -> 15: what the missile's wind covered, so a group round the target flies together;
   - `ShockWaveTaperOff` 0.33 -> 1.0: the taper is measured over the truck-victim distance now, so without this every
     hit would get a third of the push.
-  - Range 300, push 30, vision 300, price 800, 12 s, the Battle Drone button: as the Fan Truck.
+  - **The brake comes off** (final review 2026-12-24, checked in the source). A vehicle that drove to a spot and
+    stopped keeps the status `IS_BRAKING` until its next drive (`Locomotor.cpp`), and the physics move a braking
+    object up and down only (`PhysicsBehavior::update`): it would still go straight up (this may also be part of why
+    the Fan Truck throws straight up). So the gun's damage is `DamageType = STATUS` with
+    `DamageStatusType = IS_BRAKING`: the victim's status helper sets that status for the damage amount in msec (next
+    to nothing: one frame) and then clears it (`ActiveBody::attemptDamage`, `StatusDamageHelper`).
+  - `DelayBetweenShots` 1 -> 60 msec (every 2nd frame, so the status is off between two hits) and `ShockWaveAmount`
+    30 -> 60 (the same push per second).
+  - Range 300, vision 300, price 800, 12 s, the Battle Drone button: as the Fan Truck.
+  - Not measured, only estimated from the source: the arc can be very long (a light vehicle may leave the map, where
+    the game destroys it); the heaviest tanks (weight 200 and up) barely lift. A 45 degree throw does no fall damage
+    (the game wants a steep fall): victims die only by landing upside down, off the map, on a cliff, in water or on
+    a building. The numbers to tune are `TYPHOON_PUSH` and `TYPHOON_DELAY` in tools/crazy_mod.py.
 - **Own units:** units of the player's next to the target stay put (`RadiusDamageAffects = ENEMIES NEUTRALS`). A
   Ctrl force-fire at an own unit throws that one: a weapon's direct target ignores that list (the Fan Truck's hits
-  have no direct target, the Typhoon Truck's do).
+  have no direct target, the Typhoon Truck's do). If the truck dies with shots still on their way (up to 0.6 s),
+  those throw whatever they reach straight up, own units too (no source: the engine skips the friend check).
 - **The old Fan Truck is untouched:** its object, weapons, button, texts and picture rows are byte-identical to the
   build before (`test_against_the_build_before` in tests/test_hwp_missile.py and test_hwp_parked.py take the Typhoon
   Truck's additions out and compare).
@@ -367,9 +380,10 @@ the design, "YES BRO, you can make the new pic then with codex" (picked drawing 
 - **In the code:** `crazy_mod.typhoon_truck` makes the 2 blocks; `heavy_weapons_plant.DERIVED` sends what is read
   from Crazy for the unit (requirements, button list) to the Fan Truck; `OWN_UNIT_PICTURES` puts its picture on its
   own sheet.
-- **As built:** plant 18,583,195 bytes `BEF45648`. Against the installed `28532183`: the Object file gains 2 blocks,
+- **As built:** plant PLANTSIZE bytes `PLANTHASH`. Against the installed `28532183`: the Object file gains 2 blocks,
   CommandSet.ini 5 lines (slot 4), CommandButton.ini 1 button, the picture file 2 names, plus the sheet. A look ships
-  the whole CommandButton.ini, so Cameo Names (Modern `19BD3B5F`, Classic `3B324B72`, Tactical `E50612F6`: the new
+  the whole CommandButton.ini, so Cameo Names (Modern `MODHASH`, Classic `CLAHASH`, Tactical `TACHASH`, Live `LIVEHASH`, built on the
+  build-only branch `typhoon-live` = `vanguard-live-names` + this branch: the new
   button, its picture cell, and the cells after it move along) and Tooltip Marks (`8DB4BCF3`: the 3 texts) are
   rebuilt and installed with it. A look built before this change does not define the button the plant's lists name:
   never install the plant without the look.
@@ -558,9 +572,9 @@ Typhoon Truck (2026-12-24), Generals Vanguard, skirmish as any USA general:
 | # | Do | If it fails |
 |---|---|---|
 | 44 | The plant's panel shows 4 buttons; the 4th is "Typhoon Truck" with its own picture (truck, storm sky, flying tank). Build one and a Fan Truck | Game didn't start, or the 4th button is missing: tell Claude |
-| 45 | Aim the Typhoon Truck at enemy vehicles: they fly away from the truck in an arc; enemies close round the target fly with it. The Fan Truck still throws straight up | Straight up, or nothing flies: tell Claude; say roughly how far they land |
+| 45 | Aim the Typhoon Truck at enemy vehicles that are parked (they drove there and stopped) and at ones driving past: both fly away from the truck in an arc; enemies close round the target fly with it. The Fan Truck still throws straight up | Straight up, nothing flies, or they fly off the map every time: tell Claude; say roughly how far they land (the push is one number) |
 | 46 | Your own units next to its target stay put; a Ctrl force-fire at one of your own units throws that one (known) | Own units near the target fly: tell Claude |
-| 47 | Its tooltip reads "A Fan Truck with its fan aimed low..." and ends "Range 300" | Note what it says |
+| 47 | Its tooltip reads "A Fan Truck with its fan aimed low..."; it has no "Range" line (Cameo Names lists no range for a weapon that only sets a status; its range is 300, like the Fan Truck's) | Note what it says |
 
 ## Results
 

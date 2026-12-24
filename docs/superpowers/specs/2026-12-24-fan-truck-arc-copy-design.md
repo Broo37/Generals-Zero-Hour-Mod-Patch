@@ -60,6 +60,13 @@ The angle is the engine's (up push = sideways push); no INI value changes it.
 - **Rebuilt and installed together:** the plant, every Cameo Names look in use and Tooltip Marks (a look ships the
   whole CommandButton.ini, and a button list naming a button the look lacks stops the game at load).
 
+## Final review, 2026-12-24
+
+The direction is not the whole story: a vehicle that drove to a spot and stopped keeps `OBJECT_STATUS_BRAKING`, and a
+braking object is moved up and down only. The gun therefore also clears that status (STATUS damage `IS_BRAKING`, one
+frame), fires every 2nd frame (`DelayBetweenShots` 60) and pushes 60 instead of 30. The arc's length and the lift of
+the heaviest tanks are estimates until seen in game. Details: docs/heavy-weapons-plant-install.md, "Typhoon Truck".
+
 ## Not in this change
 
 - Any change to the old Fan Truck or to the parked truck on the USA plants.

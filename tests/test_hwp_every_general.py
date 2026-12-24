@@ -519,7 +519,11 @@ class CrazyUnitsTests(unittest.TestCase):
         self.assertEqual(cn._first(weapons, "FanTruckGun", "ProjectileObject"), "FanTruckMissile")
         self.assertEqual(cn._first(weapons, gun, "PrimaryDamageRadius"), "15.0")
         self.assertEqual(cn._first(weapons, gun, "ShockWaveTaperOff"), "1.0")
-        self.assertEqual(cn._first(weapons, gun, "ShockWaveAmount"), "30.0")
+        self.assertEqual(cn._first(weapons, gun, "ShockWaveAmount"), "60.0")       # 2x, at half the shots
+        self.assertEqual(cn._first(weapons, gun, "DelayBetweenShots"), "60")
+        self.assertEqual((cn._first(weapons, gun, "DamageType"), cn._first(weapons, gun, "DamageStatusType")),
+                         ("STATUS", "IS_BRAKING"))                                  # takes the victim's brake off
+        self.assertEqual(cn._first(weapons, "FanTruckGun", "DelayBetweenShots"), "1")
         self.assertEqual(cn._first(weapons, gun, "AttackRange"), "300.0")
         self.assertEqual(cn._first(weapons, gun, "RadiusDamageAffects").split(), ["ENEMIES", "NEUTRALS"])
         self.assertEqual(cn._first(objects, truck, "Weapon"), "PRIMARY " + gun)
