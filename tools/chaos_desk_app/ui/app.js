@@ -528,7 +528,82 @@
     });
   }
 
+  // ---- the Keys page: what the game wrote at its last start; nothing here changes anything
+  var keysDrawn = null;
+
+  function modWord(path) {
+    var last = String(path || "").replace(/[\\\/]+$/, "").split(/[\\\/]/).pop();
+    return last || (state ? state.zero_hour : "Zero Hour");
+  }
+
+  function drawKeys() {
+    var k = state && state.keys, mark = JSON.stringify([k, state && state.mod]);
+    if (mark === keysDrawn) return;                        // a redraw would lose the place and the search text
+    keysDrawn = mark;
+    var list = $("keys-list"), lead = $("keys-lead");
+    list.innerHTML = "";
+    var found = !!(k && k.found);
+    $("keys-find").hidden = !found;
+    if (!k) lead.textContent = "The key list could not be read.";
+    else if (!found) lead.textContent = k.can ? "Start the game once to fill this list."
+      : "This game build cannot list its keys yet. Stage a newer build.";
+    else if (!k.same_mod) lead.textContent = "This list is from " + modWord(k.mod) + ". Start the game with "
+      + state.mod + " to refresh it.";
+    else lead.textContent = "Keys of " + modWord(k.mod) + ", as the game had them at its last start ("
+      + new Date(k.when * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) + ").";
+    lead.className = found && !k.same_mod ? "stale" : "";
+    (found ? k.sections : []).forEach(function (s) {
+      var box = el("section", "keysec"), ul = el("ul");
+      box.appendChild(el("h3", "", s.title));
+      s.rows.forEach(function (r) {
+        var li = el("li"), caps = el("span", "caps"), what = el("span", "what");
+        if (r.hold) caps.appendChild(el("span", "hold", "Hold"));
+        r.keys.forEach(function (c, i) {
+          if (i) caps.appendChild(el("span", "plus", "+"));
+          caps.appendChild(el("kbd", "", c));
+        });
+        what.appendChild(el("span", "name", r.name));
+        if (r.yours) what.appendChild(el("span", "tag", "changed by you"));
+        if (r.description) what.appendChild(el("small", "", r.description));
+        li.setAttribute("data-find", ((r.hold ? "hold " : "") + r.keys.join(" + ") + " " + r.name + " " + r.description
+          + " " + s.title + (r.yours ? " changed by you" : "")).toLowerCase());
+        li.appendChild(caps);
+        li.appendChild(what);
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      list.appendChild(box);
+    });
+    var free = found ? k.unbound : [];
+    $("keys-unbound").hidden = !free.length;
+    $("keys-unbound-head").textContent = free.length + (free.length === 1 ? " action has no key" : " actions have no key");
+    $("keys-unbound-names").textContent = free.join(", ");
+    filterKeys();
+  }
+
+  function filterKeys() {
+    var k = state && state.keys, words = $("keys-search").value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0;
+    Array.prototype.forEach.call(document.querySelectorAll("#keys-list .keysec"), function (box) {
+      var any = false;
+      Array.prototype.forEach.call(box.querySelectorAll("li"), function (li) {
+        var text = li.getAttribute("data-find");
+        var hit = words.every(function (w) { return text.indexOf(w) >= 0; });
+        li.hidden = !hit;
+        if (hit) { any = true; shown++; }
+      });
+      box.hidden = !any;
+    });
+    var found = !!(k && k.found), free = found ? k.unbound.length : 0;
+    $("keys-count").textContent = !found ? "" : shown + (shown === 1 ? " key shown" : " keys shown")
+      + (free ? ", " + free + (free === 1 ? " action has no key" : " actions have no key") : "") + ".";
+    $("keys-nomatch").hidden = !(found && words.length && !shown);
+    $("keys-unbound").hidden = !free || words.length > 0;     // the folded list is not searched
+  }
+
   function showPage() {
+    drawKeys();
+    $("keys-page").hidden = page !== "keys";
+    $("page-keys").setAttribute("aria-pressed", page === "keys" ? "true" : "false");
     // Library: Chaos has add-ons and a contents list, another mod only the list, Zero Hour neither
     var chaos = !!(state && state.is_chaos), plain = !!state && state.mod === state.zero_hour;
     var shown = chaos ? tab : "contents";
@@ -577,6 +652,8 @@
   $("picture-remove").addEventListener("click", function () { call("remove_picture"); });
   $("font-folder").addEventListener("click", function () { call("choose_font_folder"); });
   $("page-mods").addEventListener("click", function () { page = "mods"; showPage(); });
+  $("page-keys").addEventListener("click", function () { page = "keys"; showPage(); call("state"); });   // a fresh read
+  $("keys-search").addEventListener("input", filterKeys);
   $("page-settings").addEventListener("click", function () { page = page === "settings" ? "mods" : "settings"; showPage(); });
   $("settings-back").addEventListener("click", function () { page = "mods"; showPage(); $("page-settings").focus(); });
   $("log-toggle").addEventListener("click", function () { showLog = !showLog; draw(state); });
@@ -586,7 +663,9 @@
     $("section-" + s).addEventListener("click", function () { section = s; showPage(); });
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
-    page = (location.search.match(/page=(\w+)/) || [])[1] === "settings" ? "settings" : "mods";
+    page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
+    if (["mods", "settings", "keys"].indexOf(page) < 0) page = "mods";
+    $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|screen|patches)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
   }

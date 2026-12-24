@@ -104,6 +104,10 @@ class ApiTests(unittest.TestCase):
         s = api.set_graphics("upscaler", "fsr1")["graphics"]
         self.assertEqual((s["upscaler"], s["upscale_level"], s["upscale_percent"]), ("fsr1", "quality", 67))
         self.assertEqual(api.set_graphics("upscaler", "dlss")["message"], "That is not a graphics choice.")
+    def test_the_state_carries_the_keys_page(self):
+        keys = self.api().state()["keys"]
+        self.assertEqual((keys["found"], keys["sections"], keys["can"]), (False, [], False))
+
     def test_the_state_carries_the_build_step_only_while_building(self):
         seen = []
 

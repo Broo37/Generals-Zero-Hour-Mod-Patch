@@ -96,7 +96,7 @@ class Api:
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
-                    "message": self._message}
+                    "keys": None, "progress": None, "message": self._message}
 
     def _read_state(self):
         mods = self._mods()
@@ -140,6 +140,7 @@ class Api:
             "strikes": dict(cd.strikes_settings(self._user_dir), choices=list(cd.STRIKE_SECONDS)),
             "font": self._font_state(),
             "graphics": self._graphics_state(),
+            "keys": cd.keys_page(self._user_dir, self._settings["mod"], self._run_dir),
             "message": self._message,
         }
 

@@ -11,6 +11,7 @@
   <div class="mark">FIELD DESK</div>
   <nav class="nav" aria-label="Page">
     <button type="button" id="page-mods" aria-pressed="true">Library<span class="dot" id="mods-dot" hidden title="Changes not built yet"></span></button>
+    <button type="button" id="page-keys" aria-pressed="false">Keys</button>
   </nav>
   <p class="build" id="build"></p>
   <button type="button" class="gear" id="page-settings" aria-pressed="false" aria-label="Settings" title="Settings">
@@ -75,6 +76,27 @@
 
     <p class="panel plain" id="plain-note" hidden>Zero Hour has no add-ons to choose and nothing to build.</p>
   </section>
+ </div>
+
+ <div class="keys" id="keys-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>Keys</h2>
+      <p id="keys-lead"></p>
+    </div>
+    <div class="find" id="keys-find">
+      <label for="keys-search">Find a key or an action</label>
+      <input type="search" id="keys-search" placeholder="F9, group, camera" autocomplete="off" spellcheck="false">
+      <p class="count" id="keys-count" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="keycols" id="keys-list"></div>
+  <p class="none" id="keys-nomatch" hidden>No key or action matches that. Clear the box to see them all.</p>
+  <details class="unbound" id="keys-unbound" hidden>
+    <summary id="keys-unbound-head"></summary>
+    <p id="keys-unbound-names"></p>
+  </details>
+  <p class="keysnote">This page only shows the keys. To change one, use Vanguard&#8217;s launcher.</p>
  </div>
 
  <div class="desk" id="settings-page" hidden>

@@ -320,3 +320,35 @@ While a build runs the page shows what is going on:
   move the bar, so it rests just short of full until "Checking the result".
 
 User check: press Build (or Build again) and watch the step text and bar move; Show details opens the lines.
+
+## Keys page (2026-12-24)
+
+A second page in the top bar, **Keys**, lists the keys and key combinations the game really has. It only shows:
+no control on it changes anything, so it also opens while the game runs. To change a key, use Vanguard's launcher.
+
+- **Where the list comes from:** our game build writes its final key table to `<user data>\GXKeyList.txt` at every
+  start (fork branch `key-list`). Field Desk reads that file (`chaos_desk.read_key_list`, `keys_page`). Contract:
+  UTF-8, header `# GXKeyList 1`, then `# mod=...`, then nine tab-separated fields per row (source, action, key,
+  mods, transition, usable, category, name, description); see
+  `docs/superpowers/specs/2026-12-24-field-desk-keys-page-design.md`, Part 1.
+- **Rows:** key caps, the name (the mod's own words; a plain name from `KEY_PLAIN_NAMES` when the mod gives none),
+  the description. Runs fold ("Ctrl + 0-9, Create Team"), BEGIN_/END_ pairs become one "Hold" row, actions without a
+  key are listed folded at the end, DEMO_/DEBUG_/CHEAT_ records are hidden, a key set in `GXUserKeys.ini` carries
+  "changed by you". Sections: Camera, Saved views, Groups, Selecting, Orders, Screen, Chat and beacons, Speed and
+  replay, Vanguard extras, Our build, Other.
+- **The first line says what you are looking at:** "Keys of <mod>, as the game had them at its last start (...)";
+  in amber "This list is from <mod>. Start the game with <picked mod> to refresh it."; "Start the game once to fill
+  this list." (no file yet); "This game build cannot list its keys yet. Stage a newer build." (the staged exe does
+  not hold the bytes `GXKeyList.txt`).
+- The search box filters by key or text as you type.
+- Page checked with sample data only (`?state=normal&page=keys`, `&keys=none|old|nobuild`, `&find=group`) until the
+  game build with `key-list` is staged.
+
+User checks (Keys page):
+
+1. With the new game build staged: start Chaos once, close it, open Field Desk -> Keys shows "Keys of Shockwave
+   Chaos".
+2. F10 and F11 carry "changed by you"; Caps Lock (range rings) is under Our build.
+3. Type "group" in the search box: only the four group rows stay.
+4. Pick Zero Hour in Library, open Keys: it says the list is from Shockwave Chaos.
+5. With the game running, the Keys page still opens and shows the list.

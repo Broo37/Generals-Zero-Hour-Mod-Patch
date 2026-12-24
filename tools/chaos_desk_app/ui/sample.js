@@ -106,6 +106,35 @@
   if (want === "plain") { state.mod = "Zero Hour"; state.is_chaos = false; }
   if (want === "nobuild") state.build = {};
 
+  // The Keys page: rows as chaos_desk.keys_page shapes the real Chaos list.
+  var wantKeys = (location.search.match(/keys=(\w+)/) || [])[1] || "";
+  function kr(keys, name, more) { return Object.assign({ keys: keys, hold: false, name: name, description: "", yours: false }, more || {}); }
+  state.keys = {
+    can: wantKeys !== "nobuild", found: wantKeys !== "none" && wantKeys !== "nobuild",
+    mod: wantKeys === "old" ? "C:\\Mods\\Contra X" : "C:\\Users\\you\\Documents\\GeneralsX\\GeneralsZH\\Mods\\Shockwave Chaos",
+    same_mod: wantKeys !== "old", when: 1798116300, shown: 31,
+    sections: [
+      { title: "Camera", rows: [kr(["Numpad 8"], "Zoom in", { hold: true }), kr(["Numpad 2"], "Zoom out", { hold: true }),
+        kr(["Numpad 4"], "Turn the camera left", { hold: true }), kr(["Numpad 6"], "Turn the camera right", { hold: true }),
+        kr(["Numpad 5"], "Reset the camera"), kr(["H"], "Center on Command Center", { description: "Jumps to your Command Center." }),
+        kr(["Space"], "Go to last radar event"), kr(["Ctrl", "Alt", "Shift", "T"], "Camera follows the selected unit")] },
+      { title: "Saved views", rows: [kr(["Ctrl", "F1-F8"], "Set Bookmark"), kr(["F1-F8"], "View Bookmark")] },
+      { title: "Groups", rows: [kr(["Ctrl", "0-9"], "Create Team"), kr(["0-9"], "Select Team"), kr(["Shift", "0-9"], "Add Team To Selection"), kr(["Alt", "0-9"], "View Team")] },
+      { title: "Selecting", rows: [kr(["E"], "Select Matching Units"), kr(["Q"], "Select All"), kr(["Ctrl", "Right arrow"], "Select Next Unit"),
+        kr(["Ctrl", "Left arrow"], "Select Previous Unit"), kr(["`"], "Select Next Worker"), kr(["Shift"], "Select only, give no order", { hold: true })] },
+      { title: "Orders", rows: [kr(["S"], "Stop Object"), kr(["X"], "Scatter"), kr(["Ctrl", "F"], "Create Formation"), kr(["Ctrl", "C"], "Cheer"),
+        kr(["Ctrl"], "Force attack", { hold: true }), kr(["Alt"], "Set waypoints", { hold: true })] },
+      { title: "Screen", rows: [kr(["Esc"], "Options"), kr(["F9"], "Toggle Control Bar"), kr(["F10"], "Show or hide the Vanguard HUD", { yours: true }),
+        kr(["F11"], "Show or hide the HUD overlay", { yours: true }), kr(["F12"], "Screenshot"), kr(["Tab"], "Diplomacy screen")] },
+      { title: "Chat and beacons", rows: [kr(["Enter"], "Chat with everyone"), kr(["Backspace"], "Chat with allies"), kr(["Ctrl", "B"], "Place a beacon"), kr(["Delete"], "Delete the beacon")] },
+      { title: "Speed and replay", rows: [kr(["F"], "Fast forward a replay")] },
+      { title: "Vanguard extras", rows: [kr(["Ctrl", "A"], "Select all units"), kr(["Ctrl", "I"], "Select all infantry")] },
+      { title: "Our build", rows: [kr(["Caps Lock"], "Range rings", { hold: true, description: "Shows the range of all your defenses." })] }
+    ],
+    unbound: ["Select the hero", "Select Previous Worker", "Chat with players"]
+  };
+  if (!state.keys.found) { state.keys.sections = []; state.keys.unbound = []; state.keys.shown = 0; }
+
   window.sampleCall = function (name, args) {
     if (name === "toggle_addon") {
       var group = ""; state.addons.forEach(function (a) { if (a.name === args[0]) group = a.group; });
