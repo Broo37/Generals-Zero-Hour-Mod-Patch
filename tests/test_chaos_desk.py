@@ -196,6 +196,18 @@ class AddonTests(Folders):
         self.assertEqual(cd.toggle_addon(["Chaos Cameo Names Tactical"], "Chaos Cameo Names Tactical", False), [])
         self.assertEqual(chosen, ["Ctrl Bar Pro", "Chaos Cameo Names Classic"])     # the caller's list is not changed
 
+    def test_live_look_and_bottom_bars_are_pick_one_groups(self):
+        self.assertEqual(cd.toggle_addon(["Chaos Cameo Names Tactical", "Chaos Zoom Out"], cd.LIVE_LOOK, True),
+                         ["Chaos Zoom Out", cd.LIVE_LOOK])
+        self.assertEqual(cd.toggle_addon(["Ctrl Bar Pro", "Chaos Zoom Out", cd.LIVE_LOOK], "Chaos Vanguard Bar", True),
+                         ["Chaos Zoom Out", cd.LIVE_LOOK, "Chaos Vanguard Bar"])     # a bar leaves, the look stays
+        self.assertEqual(cd.toggle_addon(["Chaos Vanguard Bar"], "Ctrl Bar Pro", True), ["Ctrl Bar Pro"])
+        self.assertEqual(cd.toggle_addon(["Ctrl Bar Pro", "Chaos Vanguard Bar"], "Ctrl Bar Pro", False),
+                         ["Chaos Vanguard Bar"])                                 # switching off touches nothing else
+        self.assertEqual([cd.group_of(n) for n in (cd.LIVE_LOOK, "Chaos Cameo Names", "Ctrl Bar Pro",
+                                                   "Chaos Vanguard Bar", "Chaos Zoom Out")],
+                         ["Button names", "Button names", "Bottom bar", "Bottom bar", ""])
+
     def test_first_addons_from_yaml(self):
         yaml = self.write("cfg.yaml", YAML.encode())
         available = [a["name"] for a in cd.list_addons(self.root)]
@@ -541,6 +553,40 @@ class RingsAndFontTests(unittest.TestCase):
     def text(self, name):
         with open(os.path.join(self.user, name), encoding="utf-8", newline="") as f:
             return f.read()
+
+    def test_names_file(self):
+        self.assertEqual(cd.names_settings(self.user), {"names": True, "badges": True, "size": 100})
+        self.assertEqual(cd.names_settings(""), {"names": True, "badges": True, "size": 100})
+        cd.set_names(self.user, "names", False, running=lambda: False)
+        cd.set_names(self.user, "size", 140, running=lambda: False)
+        self.assertEqual(self.text(cd.NAMES_FILE), "Names = Off\r\nNameSize = 140\r\n")
+        cd.set_names(self.user, "badges", False, running=lambda: False)
+        cd.set_names(self.user, "names", True, running=lambda: False)
+        self.assertEqual(self.text(cd.NAMES_FILE), "Names = On\r\nNameSize = 140\r\nBadges = Off\r\n")
+        self.assertEqual(cd.names_settings(self.user), {"names": True, "badges": False, "size": 140})
+        with open(os.path.join(self.user, cd.NAMES_FILE), "w") as f:
+            f.write("NameFont = Rajdhani\nNameSize = 900\nnames = no\n")
+        self.assertEqual(cd.names_settings(self.user), {"names": False, "badges": True, "size": 160})
+        cd.set_names(self.user, "size", 60, running=lambda: False)
+        self.assertEqual(self.text(cd.NAMES_FILE), "NameFont = Rajdhani\r\nNameSize = 60\r\nnames = no\r\n")   # other lines stay
+        for what, value in (("size", 75), ("font", "x"), ("size", "100")):
+            with self.assertRaises(cd.DeskError):
+                cd.set_names(self.user, what, value, running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_names(self.user, "names", True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_build_has_reads_the_exe_again_only_when_it_changes(self):
+        run = os.path.join(self.tmp.name, "run")
+        os.makedirs(run)
+        self.assertFalse(cd.build_has(cd.LIVE_MARK, run))              # no exe
+        exe = os.path.join(run, cd.EXE)
+        with open(exe, "wb") as f:
+            f.write(b"old game")
+        self.assertFalse(cd.build_has(cd.LIVE_MARK, run))
+        with open(exe, "wb") as f:
+            f.write(b"new game that reads GXNames.ini at a match's start")
+        self.assertTrue(cd.build_has(cd.LIVE_MARK, run))
 
     def test_rings_are_on_until_the_file_says_off(self):
         self.assertTrue(cd.rings_on(self.user))

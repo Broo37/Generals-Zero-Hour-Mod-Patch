@@ -96,10 +96,16 @@
 
     var addons = $("addons");
     addons.innerHTML = "";
-    state.addons.forEach(function (a) {
-      addons.appendChild(switchRow(a.on, !a.ready && !a.on, a.name, a.note,
-        !a.ready ? "not installed" : a.look ? "one look at a time" : "",
-        function (on) { call("toggle_addon", a.name, on); }));
+    // the pick-one groups first, each under its own line, then everything that goes together
+    (state.groups || []).concat([""]).forEach(function (group) {
+      var members = state.addons.filter(function (a) { return (a.group || "") === group; });
+      if (!members.length) return;
+      addons.appendChild(el("li", "head", group ? group + ": one at a time" : "On together"));
+      members.forEach(function (a) {
+        addons.appendChild(switchRow(a.on, (!a.ready || a.needs_build) && !a.on, a.name, a.note,
+          !a.ready ? "not installed" : a.needs_build ? "needs a newer game build" : "",
+          function (on) { call("toggle_addon", a.name, on); }));
+      });
     });
 
     var log = $("log");
@@ -176,6 +182,29 @@
       btn.addEventListener("click", function () { call("set_font", name); });
       fonts.appendChild(btn);
     });
+    var n = state.names || { names: true, badges: true, size: 100, sizes: [], live: false };
+    var names = $("names");
+    names.innerHTML = "";
+    names.appendChild(switchRow(n.names, false, "Names on buttons",
+      "With the Chaos Cameo Names Live add-on the game writes each unit's name on its button.",
+      n.live ? "" : "needs a newer game build",
+      function (on) { call("set_names", "names", on); }));
+    names.appendChild(switchRow(n.badges, false, "Badges on buttons",
+      "The small marks beside the name: what it can hit, stealth, low power.", "",
+      function (on) { call("set_names", "badges", on); }));
+    var nameSize = $("name-size");
+    nameSize.innerHTML = "";
+    nameSize.appendChild(el("span", "name", "Name size"));
+    n.sizes.forEach(function (s) {
+      var btn = el("button", "", s + "%");
+      btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", n.size === s ? "true" : "false");
+      btn.disabled = state.busy;
+      btn.addEventListener("click", function () { call("set_names", "size", s); });
+      nameSize.appendChild(btn);
+    });
+
     if (!f.fonts.length) fonts.appendChild(el("span", "empty", f.folder ? "No .ttf or .otf files in that folder." : "Choose a folder to see its font files."));
 
     $("hint").textContent = state.busy ? "Building the Chaos package. This takes a moment."

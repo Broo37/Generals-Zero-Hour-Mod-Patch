@@ -60,7 +60,7 @@ class ApiTests(unittest.TestCase):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
         self.assertEqual(public, ["apply", "choose_font_folder", "choose_picture", "dismiss", "open_folder",
                                   "open_settings", "pick_mod", "play", "remove_picture", "set_font", "set_hud",
-                                  "set_patch", "set_rings", "state", "toggle_addon"])
+                                  "set_names", "set_patch", "set_rings", "state", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
         s = self.api().state()
@@ -71,6 +71,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([m["name"] for m in s["mods"]], [cd.ZERO_HOUR, "Other", vm.MOD_NAME])
         self.assertEqual([m["ours"] for m in s["mods"]], [False, False, False])     # no list file of ours in them
         self.assertEqual([a["look"] for a in s["addons"]], [True, True, False, False, False])
+        self.assertEqual([a["group"] for a in s["addons"]], ["Button names", "Button names", "", "Bottom bar", ""])
+        self.assertEqual(s["groups"], ["Button names", "Bottom bar"])
         self.assertEqual([a["name"] for a in s["addons"] if not a["ready"]], ["Empty One"])
 
     def test_second_start_does_not_read_genlauncher_again(self):
@@ -294,6 +296,38 @@ class ApiTests(unittest.TestCase):
         s = api.choose_picture()
         self.assertEqual((s["message"], len(asked)), (cd.CLOSE_FIRST, 1))       # the dialog is not even opened
         self.assertFalse(os.path.exists(os.path.join(self.root, "Docs", "GXHud.ini")))
+
+    def test_live_look_waits_for_a_build_that_draws_names(self):
+        folder = os.path.join(self.game, "GLM", vm.CHAOS, "Addons", cd.LIVE_LOOK, "1")
+        os.makedirs(folder)
+        self.put(os.path.join(folder, "!!x.gib"))
+        api = self.api()
+        api.toggle_addon("Chaos Cameo Names", True)
+        s = api.toggle_addon(cd.LIVE_LOOK, True)
+        self.assertEqual(s["message"], cd.NEEDS_BUILD)
+        live = next(a for a in s["addons"] if a["name"] == cd.LIVE_LOOK)
+        self.assertEqual((live["on"], live["needs_build"], live["group"], s["names"]["live"]),
+                         (False, True, "Button names", False))
+        self.assertIn("Chaos Cameo Names", [a["name"] for a in s["addons"] if a["on"]])   # the old look stays on
+
+        self.put(os.path.join(self.run, "generalszh.exe"), b"a longer exe that reads GXNames.ini")
+        s = api.toggle_addon(cd.LIVE_LOOK, True)
+        live = next(a for a in s["addons"] if a["name"] == cd.LIVE_LOOK)
+        self.assertEqual((s["message"], live["on"], live["needs_build"], s["names"]["live"]), ("", True, False, True))
+        self.assertNotIn("Chaos Cameo Names", [a["name"] for a in s["addons"] if a["on"]])
+
+    def test_names_row(self):
+        api = self.api()
+        s = api.state()
+        self.assertEqual((s["names"]["names"], s["names"]["badges"], s["names"]["size"], s["names"]["sizes"]),
+                         (True, True, 100, [60, 80, 100, 120, 140, 160]))
+        s = api.set_names("badges", False)
+        s = api.set_names("size", 120)
+        self.assertEqual((s["names"]["badges"], s["names"]["size"], s["message"]), (False, 120, ""))
+        self.assertEqual(api.set_names("size", 7)["message"], "That is not a names choice.")
+        self.is_running = True
+        s = api.set_names("names", False)
+        self.assertEqual((s["names"]["names"], s["message"]), (True, cd.CLOSE_FIRST))
 
     def test_range_rings_switch(self):
         api = self.api()

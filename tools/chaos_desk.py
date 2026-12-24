@@ -27,7 +27,12 @@ ZERO_HOUR = "Zero Hour"                           # the entry that plays without
 EXE = "generalszh.exe"
 OFF = ".off"
 # the three looks of Cameo Names ship the same files: one at most
-LOOKS = ("Chaos Cameo Names", "Chaos Cameo Names Classic", "Chaos Cameo Names Tactical")
+LIVE_LOOK = "Chaos Cameo Names Live"              # names drawn by the game itself: needs a build that can
+LOOKS = ("Chaos Cameo Names", "Chaos Cameo Names Classic", "Chaos Cameo Names Tactical", LIVE_LOOK)
+BARS = ("Ctrl Bar Pro", "Chaos Vanguard Bar")
+GROUPS = (("Button names", LOOKS), ("Bottom bar", BARS))    # of each group one add-on at a time; the rest go together
+LIVE_MARK = b"GXNames.ini"                         # a game build that draws names reads this file, so it names it
+NEEDS_BUILD = "The game build in the run folder cannot draw live names yet. Stage a newer build first."
 CLOSE_FIRST = "Close the game first."
 
 
@@ -169,9 +174,15 @@ def clean_addons(chosen, available):
     return kept, [n for n in dict.fromkeys(chosen) if n not in set(available)]
 
 
+def group_of(name):
+    """The title of the pick-one group an add-on belongs to, or "" when it goes together with anything."""
+    return next((title for title, members in GROUPS if name in members), "")
+
+
 def toggle_addon(chosen, name, on):
-    """The chosen list with `name` switched. Switching one look of Cameo Names on switches the other looks off."""
-    out = [n for n in chosen if n != name and not (on and name in LOOKS and n in LOOKS)]
+    """The chosen list with `name` switched. Switching one of a pick-one group on switches the others of it off."""
+    rivals = next((members for _, members in GROUPS if name in members), ()) if on else ()
+    out = [n for n in chosen if n != name and n not in rivals]
     if on:
         out.append(name)
     return out
@@ -439,7 +450,53 @@ def set_font(user_dir, path, running=None):
     _hud_write(user_dir, "FontFile", path or "", FONT_FILE, "utf-8")
 
 
+NAMES_FILE = "GXNames.ini"                          # live button names: Names, Badges = On / Off, NameSize = percent
+NAME_SIZES = (60, 80, 100, 120, 140, 160)
+
+
+def _is_on(text):
+    return text.strip().lower() not in ("off", "no", "false", "0")
+
+
+def names_settings(user_dir):
+    """The live button names' choices: {"names", "badges", "size"}. No file, or no line, is on at 100 percent."""
+    lines = _hud_lines(user_dir, NAMES_FILE, "ascii") if user_dir else {}
+    size = _number(lines.get("namesize")) or 100
+    return {"names": _is_on(lines.get("names", "on")), "badges": _is_on(lines.get("badges", "on")),
+            "size": min(max(size, NAME_SIZES[0]), NAME_SIZES[-1])}
+
+
+def set_names(user_dir, what, value, running=None):
+    """One choice for the live button names: "names" or "badges" (on/off), or "size" (one of NAME_SIZES)."""
+    if what in ("names", "badges"):
+        key, text = what.capitalize(), "On" if value else "Off"
+    elif what == "size" and value in NAME_SIZES:
+        key, text = "NameSize", str(value)
+    else:
+        raise DeskError("That is not a names choice.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, text, NAMES_FILE, "ascii")
+
+
 # ---------------------------------------------------------------- the game
+
+_marks = {}
+
+
+def build_has(mark, run_dir=RUN_DIR):
+    """True when the staged game's exe holds these bytes. Asked again only after the exe changes."""
+    path = os.path.join(run_dir, EXE)
+    try:
+        stat = os.stat(path)
+        key = (path, mark, stat.st_mtime_ns, stat.st_size)
+        if key not in _marks:
+            with open(path, "rb") as f:
+                _marks.clear()
+                _marks[key] = mark in f.read()
+        return _marks[key]
+    except OSError:
+        return False
+
 
 def game_running(run=subprocess.run):
     """True while a generalszh.exe runs (ours or the official one: they share the mod folder). When that cannot be

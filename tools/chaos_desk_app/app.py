@@ -103,6 +103,7 @@ class Api:
             self._message = (", ".join(dropped) + (" is" if len(dropped) == 1 else " are")
                              + " no longer installed and left the list.")
         chosen = set(self._settings["addons"] or [])
+        live = cd.build_has(cd.LIVE_MARK, self._run_dir)
         with self._lock:
             log = list(self._log)
         return {
@@ -113,8 +114,11 @@ class Api:
             "is_chaos": self._settings["mod"] == vm.MOD_NAME,
             "details": cd.mod_details(self._mod_path()),
             "addons": [{"name": a["name"], "note": a["note"], "on": a["name"] in chosen, "look": a["name"] in cd.LOOKS,
-                        "ready": a["ready"]}
+                        "group": cd.group_of(a["name"]), "ready": a["ready"],
+                        "needs_build": a["name"] == cd.LIVE_LOOK and not live}
                        for a in addons],
+            "groups": [title for title, _ in cd.GROUPS],
+            "names": dict(cd.names_settings(self._user_dir), sizes=list(cd.NAME_SIZES), live=live),
             "pending": cd.pending(self._settings),
             "busy": self._busy,
             "log": log,
@@ -159,6 +163,8 @@ class Api:
                 raise cd.DeskError(f"{name} is not an add-on of Chaos.")
             if on and not next(a["ready"] for a in addons if a["name"] == name):
                 raise cd.DeskError(f"{name} is not installed (GenLauncher has no files for it).")
+            if on and name == cd.LIVE_LOOK and not cd.build_has(cd.LIVE_MARK, self._run_dir):
+                raise cd.DeskError(cd.NEEDS_BUILD)
             chosen = cd.toggle_addon(self._settings["addons"] or [], name, bool(on))
             # always in the folder's order: the package's archives are numbered in the order they are asked for
             self._settings["addons"] = cd.clean_addons(chosen, available)[0]
@@ -174,6 +180,9 @@ class Api:
 
     def set_rings(self, on):
         return self._do(lambda: cd.set_rings(self._user_dir, bool(on), running=self._running))
+
+    def set_names(self, what, value):
+        return self._do(lambda: cd.set_names(self._user_dir, what, value, running=self._running))
 
     def _font_state(self):
         """The font the game is told to use, and the font files of the folder the user last looked in."""

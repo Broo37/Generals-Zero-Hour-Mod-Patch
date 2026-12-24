@@ -140,3 +140,16 @@ A second switch in the Game screen box, under "Pictures instead of words": it wr
 `GXHud.ini`. Our build then tints the command panel in the player's faction colour (USA blue, China red, GLA green),
 frames the bar in it, and ends the economy row with a plate: faction crest, the general's lobby badge, name and title.
 Fork branch `faction-theme`; the crest and the badge are the game's own pictures, so the mod folder needs nothing new.
+
+## Pick-one groups, the Live look and the Names row (2026-12-24)
+
+- The add-on list is drawn in groups: "Button names: one at a time" (the Cameo Names looks, now also
+  `Chaos Cameo Names Live`), "Bottom bar: one at a time" (`Ctrl Bar Pro`, `Chaos Vanguard Bar`), then "On together"
+  for everything else. Switching one of a group on switches the others of that group off (`chaos_desk.GROUPS`).
+- `Chaos Cameo Names Live` needs a game build that draws the names itself. Field Desk looks for the bytes
+  `GXNames.ini` in the staged `generalszh.exe` (`build_has`); without them the row says "needs a newer game build"
+  and cannot be switched on.
+- Game screen has a Names row: "Names on buttons", "Badges on buttons" and "Name size" (60 to 160 percent). They
+  write `Names`, `Badges` and `NameSize` to `GXNames.ini` in the game's settings folder. `NameFont` is left to the
+  file (empty = the bundled font).
+- Not seen in the real window yet; the page was checked with sample data (`previews\field-desk-groups.png`).

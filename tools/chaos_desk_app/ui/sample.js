@@ -9,7 +9,8 @@
     "Chaos Cameo Names Tactical": "Names and icons on the buttons, unit numbers in tooltips (Tactical look)",
     "Chaos Heavy Weapons Plant": "New building with Crazy Mod tanks and V4 Launchers; tidy China dozer menus",
     "Chaos Private Tweaks": "Generals Challenge only: money, a truce, strike warnings, a defense checklist",
-    "Chaos Range Rings Test": "Test: range rings around defenses",
+    "Chaos Cameo Names Live": "Names written on the buttons by the game itself (small, no redrawn pictures)",
+    "Chaos Vanguard Bar": "Vanguard's own sharp bottom bar, themed per faction",
     "Chaos Tooltip Marks": "Tooltips: the + STRONG vs. and - WEAK vs. lines stand out",
     "Chaos Zoom Out": "Camera rises to 450 (on Vanguard, Options.ini sets this instead)",
     "Classic Cameos for SW": "",
@@ -35,9 +36,13 @@
       ]
     },
     addons: Object.keys(notes).map(function (n) {
-      return { name: n, note: notes[n], on: on.indexOf(n) >= 0, look: n.indexOf("Chaos Cameo Names") === 0,
-               ready: n !== "Classic Cameos for SW" };
+      var look = n.indexOf("Chaos Cameo Names") === 0, bar = n === "Ctrl Bar Pro" || n === "Chaos Vanguard Bar";
+      return { name: n, note: notes[n], on: on.indexOf(n) >= 0, look: look,
+               group: look ? "Button names" : bar ? "Bottom bar" : "",
+               ready: n !== "Classic Cameos for SW", needs_build: n === "Chaos Cameo Names Live" };
     }),
+    groups: ["Button names", "Bottom bar"],
+    names: { names: true, badges: true, size: 100, sizes: [60, 80, 100, 120, 140, 160], live: false },
     pending: want !== "normal",
     busy: want === "busy",
     log: want === "busy" ? ["same   V001_!ShwW3D.big", "same   V002_!ShwVoice.big", "same   V008_!Shw_ini.big",
@@ -56,7 +61,8 @@
   };
   window.sampleCall = function (name, args) {
     if (name === "toggle_addon") {
-      state.addons.forEach(function (a) { if (a.name === args[0]) a.on = args[1]; });
+      var group = ""; state.addons.forEach(function (a) { if (a.name === args[0]) group = a.group; });
+      state.addons.forEach(function (a) { if (a.name === args[0]) a.on = args[1]; else if (args[1] && group && a.group === group) a.on = false; });
       state.pending = true;
     }
     if (name === "pick_mod") { state.mod = args[0]; state.is_chaos = args[0] === "Shockwave Chaos"; }
@@ -64,6 +70,7 @@
     if (name === "set_hud") { if (args[0] === "icons") state.hud.icons = args[1]; else if (args[0] === "theme") state.hud.theme = args[1]; else state.hud.bar = args[1]; }
     if (name === "choose_picture") state.hud.picture = true;
     if (name === "set_rings") state.rings = args[0];
+    if (name === "set_names") state.names[args[0]] = args[1];
     if (name === "set_font") { state.font.name = args[0]; state.font.file = args[0] ? "D:\\Fonts\\" + args[0] : ""; }
     if (name === "remove_picture") state.hud.picture = false;
     return state;
