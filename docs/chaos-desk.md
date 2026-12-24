@@ -306,3 +306,17 @@ User checks (new look):
 4. Pick Zero Hour: its own picture, no tabs, Build gone, Play starts plain Zero Hour.
 
 Result 2026-12-24: the user looked at the real window and reported all four new-look checks okay.
+
+## Build progress (2026-12-24)
+
+While a build runs the page shows what is going on:
+
+- In the Add-ons tab: the step in plain words ("Reading the chosen add-ons", "Making the fixes for Vanguard",
+  "Copying V014_x.big", "Already up to date: ...", "Writing ...", "Checking the result"), "Step n of m", a bar, and
+  **Show details** for the builder's own lines. When the build ends the lines stay open, so a "Stopped: ..." shows.
+- On every page: a thin bar along the top of the bottom bar, and the same step in its amber line.
+- The count is 3 reading steps plus one per archive (`apply_addons(..., progress=)`; the state key is `progress`,
+  None when no build runs). Archives written at the end (fixes, loose files, pictures) show their name but do not
+  move the bar, so it rests just short of full until "Checking the result".
+
+User check: press Build (or Build again) and watch the step text and bar move; Show details opens the lines.

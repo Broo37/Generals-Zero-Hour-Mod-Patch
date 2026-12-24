@@ -104,6 +104,19 @@ class ApiTests(unittest.TestCase):
         s = api.set_graphics("upscaler", "fsr1")["graphics"]
         self.assertEqual((s["upscaler"], s["upscale_level"], s["upscale_percent"]), ("fsr1", "quality", 67))
         self.assertEqual(api.set_graphics("upscaler", "dlss")["message"], "That is not a graphics choice.")
+    def test_the_state_carries_the_build_step_only_while_building(self):
+        seen = []
+
+        class Watching(FakeBuilder):
+            def build(inner, mod_dir, paths, loose, fixes, log, emoji):
+                log("copy   V001_x.big")
+                seen.append(api.state()["progress"])
+        api = self.api(builder=Watching())
+        self.assertIsNone(api.state()["progress"])
+        api.apply()
+        self.assertEqual(seen, [{"what": "Copying V001_x.big", "done": 3, "total": 5}])
+        self.assertIsNone(api.state()["progress"])
+
     def test_a_mods_picture_comes_from_its_own_folder_and_zero_hours_from_the_game(self):
         asked = []
         api = self.api(picture=lambda folder: asked.append(folder) or "data:x")

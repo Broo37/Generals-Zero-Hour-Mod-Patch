@@ -301,8 +301,26 @@
       });
     });
 
-    var log = $("log");
-    log.hidden = !(state.log && state.log.length);
+    // While a build runs: the step in plain words, a bar, and the builder's own lines behind "Show details".
+    // After it: the lines stay open, so a "Stopped: ..." is never hidden.
+    var log = $("log"), pr = state.busy ? (state.progress || { what: "Starting", done: 0, total: null }) : null;
+    var part = pr && pr.total ? Math.max(0.03, Math.min(1, pr.done / pr.total)) : null;
+    $("building").hidden = !pr;
+    $("bar-meter").hidden = !pr;
+    if (pr) {
+      $("build-step").textContent = pr.what;
+      $("build-count").textContent = pr.total ? "Step " + Math.min(pr.done + 1, pr.total) + " of " + pr.total : "";
+      [$("build-meter"), $("bar-meter")].forEach(function (m) {
+        m.classList.toggle("unknown", part === null);
+        m.firstElementChild.style.width = part === null ? "" : Math.round(part * 100) + "%";
+      });
+      if (part === null) $("build-meter").removeAttribute("aria-valuenow");
+      else $("build-meter").setAttribute("aria-valuenow", String(Math.round(part * 100)));
+      $("build-meter").setAttribute("aria-valuetext", pr.what);
+    }
+    $("log-toggle").textContent = showLog ? "Hide details" : "Show details";
+    $("log-toggle").setAttribute("aria-expanded", showLog ? "true" : "false");
+    log.hidden = !(state.log && state.log.length) || (state.busy && !showLog);
     log.textContent = (state.log || []).join("\n");
     if (state.busy) log.scrollTop = log.scrollHeight;
 
@@ -460,7 +478,8 @@
     // The bar under every page: what Play will start, and when it cannot, why.
     var g = state.graphics;
     var badSize = !!g && g.display_mode === "fullscreen" && !g.fullscreen_ok;
-    var why = state.busy ? "Building the Chaos package. This takes a moment."
+    var bp = state.busy && state.progress;
+    var why = state.busy ? "Building: " + (bp ? bp.what + (bp.total ? " (step " + Math.min(bp.done + 1, bp.total) + " of " + bp.total + ")" : "") : "starting") + "."
       : !b.commit ? "Our game build is not staged, so there is nothing to start."
       : state.is_chaos && state.pending ? "Add-on changes are not built yet. Press Build, then Play."
       : badSize ? "Fullscreen needs a screen size your monitor has. Pick one in Settings, Graphics." : "";
@@ -484,6 +503,7 @@
 
   // Which page and which settings section is open. Kept here, not in the state: every draw calls showPage again.
   var page = "mods", section = "graphics", tab = "addons";
+  var showLog = false;                              // the builder's own lines, while a build runs
 
   // The big picture of each mod: asked from Python once per mod, kept here. null = asked, "" = it has none.
   var pictures = {};
@@ -559,6 +579,7 @@
   $("page-mods").addEventListener("click", function () { page = "mods"; showPage(); });
   $("page-settings").addEventListener("click", function () { page = page === "settings" ? "mods" : "settings"; showPage(); });
   $("settings-back").addEventListener("click", function () { page = "mods"; showPage(); $("page-settings").focus(); });
+  $("log-toggle").addEventListener("click", function () { showLog = !showLog; draw(state); });
   $("tab-addons").addEventListener("click", function () { tab = "addons"; showPage(); });
   $("tab-contents").addEventListener("click", function () { tab = "contents"; showPage(); });
   ["graphics", "screen", "patches"].forEach(function (s) {

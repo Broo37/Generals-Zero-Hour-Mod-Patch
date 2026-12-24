@@ -60,6 +60,11 @@
     </div>
 
     <div class="panel" id="chaos-only" role="tabpanel" aria-labelledby="tab-addons">
+      <div class="building" id="building" hidden>
+        <p class="step"><span id="build-step"></span><span class="count" id="build-count"></span></p>
+        <div class="meter" id="build-meter" role="progressbar" aria-label="Build progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <button type="button" class="quiet" id="log-toggle" aria-expanded="false" aria-controls="log">Show details</button>
+      </div>
       <pre class="log" id="log" hidden></pre>
       <ul class="switches" id="addons"></ul>
     </div>
@@ -139,6 +144,7 @@
 </main>
 
 <footer class="bar">
+  <div class="meter edge" id="bar-meter" hidden><i></i></div>
   <button type="button" class="play" id="play">Play</button>
   <p class="hint" id="hint"></p>
   <button type="button" class="apply" id="apply">Build</button>

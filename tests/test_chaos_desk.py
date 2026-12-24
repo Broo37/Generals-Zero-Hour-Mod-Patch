@@ -482,6 +482,25 @@ class ApplyTests(unittest.TestCase):
                                    ("build", os.path.join("M", "Shockwave Chaos"), ("p1", "p2"), ("l",), ("e",))])
         self.assertEqual(log, ["copy   V001_x.big"])
 
+    def test_apply_tells_each_step_and_counts_the_archives(self):
+        class Two(FakeBuilder):
+            def build(self, mod_dir, paths, loose, fixes, log, emoji):
+                log("remove V009_old.big (no longer wanted)")
+                log("same   V001_a.big")
+                log("copy   V002_b.big")
+                log("write  V003_fixes.big (12 fixes)")
+        steps = []
+        cd.apply_addons(["A"], mod_dir="X", log=lambda _l: None, running=not_running, builder=Two(),
+                        progress=lambda what, done, total: steps.append((what, done, total)))
+        self.assertEqual(steps, [
+            ("Reading the chosen add-ons", 0, None),
+            ("Reading Chaos's loose files", 1, 5),
+            ("Making the fixes for Vanguard", 2, 5),
+            ("Removing V009_old.big", 2, 5),
+            ("Already up to date: V001_a.big", 3, 5),
+            ("Copying V002_b.big", 4, 5),
+            ("Writing V003_fixes.big", 4, 5)])
+
     def test_apply_skips_the_font_when_the_fixes_do_not_name_it(self):
         b = FakeBuilder()
         cd.apply_addons([], mod_dir="X", log=lambda _l: None, running=not_running, builder=b)

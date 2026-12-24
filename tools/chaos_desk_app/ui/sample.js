@@ -45,6 +45,7 @@
     names: { names: true, badges: true, size: 100, sizes: [60, 80, 100, 120, 140, 160], live: false },
     pending: ["pending", "busy", "refused"].indexOf(want) >= 0,
     busy: want === "busy",
+    progress: want === "busy" ? { what: "Copying V014_!!ChaosTooltipMarks.big", done: 16, total: 27 } : null,
     log: want === "busy" ? ["same   V001_!ShwW3D.big", "same   V002_!ShwVoice.big", "same   V008_!Shw_ini.big",
                             "remove V014_!!ChaosZoomOut.big (no longer wanted)", "copy   V014_!!ChaosTooltipMarks.big"] : [],
     patches: [

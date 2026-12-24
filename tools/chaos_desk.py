@@ -304,17 +304,37 @@ def pending(settings):
     return applied is None or sorted(chosen) != sorted(applied)
 
 
-def apply_addons(chosen, mod_dir=None, log=print, running=None, builder=vm):
+BUILD_WORDS = {"same": "Already up to date: ", "copy": "Copying ", "write": "Writing ", "remove": "Removing "}
+
+
+def apply_addons(chosen, mod_dir=None, log=print, running=None, builder=vm, progress=None):
     """Build the Chaos-for-Vanguard package with these add-ons, as build_vanguard_chaos.py does with GenLauncher's.
-    Returns `chosen`; the caller records it as applied only then."""
+    Returns `chosen`; the caller records it as applied only then. `progress(what, done, total)` hears each step in
+    plain words: three steps of reading, then one per archive (total is None until the archives are known)."""
     if (running or game_running)():
         raise DeskError(CLOSE_FIRST)
+    tell = progress or (lambda what, done, total: None)
+    at = {"done": 0, "total": None}
+    plain_log = log
+
+    def log(line):                                # the builder's own lines, also read for the step and the count
+        plain_log(line)
+        word, _, rest = str(line).partition(" ")
+        if word in BUILD_WORDS and rest.strip():
+            if at["total"] is not None and at["done"] < at["total"] and word in ("same", "copy"):
+                at["done"] += 1
+            tell(BUILD_WORDS[word] + rest.split()[0], at["done"], at["total"])
     try:
         if mod_dir is None:
             mod_dir = os.path.join(builder.vanguard_mods_dir(), builder.MOD_NAME)
+        tell("Reading the chosen add-ons", 0, None)
         paths = builder.chaos_archives(builder.GAME_DIR, list(chosen))
+        at["total"] = 3 + len(paths)
+        tell("Reading Chaos's loose files", 1, at["total"])
         loose = builder.chaos_loose_files(builder.GAME_DIR)
+        tell("Making the fixes for Vanguard", 2, at["total"])
         fixes = builder.vanguard_fixes(builder.GAME_DIR, builder.OVERLAY_DIR, paths)
+        at["done"] = 2
         emoji = builder.emoji_files()
         if b"LocalFontFile" in fixes.get(builder.LANGUAGE_INI, b""):
             builder.write_caption_font(log)      # first: the Language.ini in the fixes archive names this file

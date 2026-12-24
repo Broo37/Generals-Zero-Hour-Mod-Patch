@@ -59,6 +59,7 @@ class Api:
         self._folder_picker = folder_picker or self._ask_folder
         self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
         self._busy, self._log, self._message = False, [], ""
+        self._progress = None                       # {"what", "done", "total"} while a build runs
         try:
             self._modes = list(modes())    # the monitor's screen sizes, asked once: the list does not change while we run
         except Exception:                  # noqa: BLE001 - a failed question must not stop the window
@@ -112,7 +113,9 @@ class Api:
         live = cd.build_has(cd.LIVE_MARK, self._run_dir)
         with self._lock:
             log = list(self._log)
+            progress = dict(self._progress) if self._busy and self._progress else None
         return {
+            "progress": progress,
             "build": cd.build_info(self._run_dir),
             "zero_hour": cd.ZERO_HOUR,
             "mods": [{"name": m["name"], "ours": m["ours"]} for m in mods],
@@ -301,6 +304,7 @@ class Api:
             self._busy, self._message = True, ""
             with self._lock:
                 self._log = []
+                self._progress = {"what": "Starting", "done": 0, "total": None}
             self._settings["applying"] = chosen      # stays in the file if the window is closed half way
             self._save()
         finally:
@@ -310,10 +314,17 @@ class Api:
             with self._lock:
                 self._log.append(str(line))
 
+        def step(what, done, total):
+            with self._lock:
+                self._progress = {"what": what, "done": done, "total": total}
+
         def work():
             try:
                 done = cd.apply_addons(chosen, mod_dir=os.path.join(self._mods_dir, vm.MOD_NAME), log=log,
-                                       running=self._running, builder=self._builder)
+                                       running=self._running, builder=self._builder, progress=step)
+                with self._lock:
+                    total = (self._progress or {}).get("total")
+                step("Checking the result", total, total)
                 self._settings["applied"], self._settings["applying"] = done, None
                 self._save()
                 try:
@@ -330,6 +341,8 @@ class Api:
                 log("Stopped: " + repr(e))
             finally:
                 self._busy = False
+                with self._lock:
+                    self._progress = None
 
         if self._threaded:
             threading.Thread(target=work, daemon=True).start()
