@@ -60,7 +60,7 @@ class ApiTests(unittest.TestCase):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
         self.assertEqual(public, ["apply", "choose_font_folder", "choose_picture", "dismiss", "open_folder",
                                   "open_settings", "pick_mod", "play", "remove_picture", "set_font", "set_hotkeys", "set_hud",
-                                  "set_names", "set_patch", "set_rings", "set_strikes", "state", "toggle_addon"])
+                                  "set_names", "set_patch", "set_recorder", "set_rings", "set_strikes", "state", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
         s = self.api().state()
@@ -325,6 +325,21 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.started, [])
         api.toggle_addon(first["name"], first["on"])                    # back to what was built
         self.assertEqual(api.play()["message"], "")
+
+    def test_flight_recorder_switch(self):
+        api = self.api()
+        self.assertTrue(api.state()["recorder"])                        # on unless switched off
+        user = os.path.dirname(self.mods)
+        with open(os.path.join(user, cd.GAME_LOG), "wb") as f:
+            f.write(b"[GXREC] f=9 hud.row at 1,2 3x4\n")
+        api.play()
+        self.assertEqual(self.started[-1][1]["env"].get("GX_REC"), "1")
+        self.assertEqual(len(os.listdir(os.path.join(user, cd.RECORDER_DIR))), 1)
+        again = self.api()
+        self.assertFalse(again.set_recorder(False)["recorder"])
+        self.assertFalse(self.api().state()["recorder"])                # remembered on disk
+        again.play()
+        self.assertNotIn("GX_REC", self.started[-1][1]["env"])
 
     def test_strike_warnings_row(self):
         api = self.api()

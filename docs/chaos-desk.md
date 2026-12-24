@@ -159,3 +159,13 @@ Fork branch `faction-theme`; the crest and the badge are the game's own pictures
 Game screen has a "Strike warnings" switch and an "Early warning" choice (30, 60, 90 or 120 seconds). They write
 `Strikes = On/Off` and `WarnSeconds` to `GXStrikes.ini` in the game's settings folder; no file means on with 60
 seconds. The game build needs the strike warnings (fork branch `strike-warn`). Page checked with sample data only.
+
+## Flight recorder (2026-12-24)
+
+Game screen has a "Flight recorder" switch (a launcher setting, on unless switched off). With it on, Play starts the
+game with `GX_REC=1` (our `[GXREC]` diary lines: first-time lines of the new features, a screenshot after each, a
+MARK line for the player's screenshot key, timing of our own drawing), `GX_GFX=1` (Vanguard's own once-a-second
+frame split, `[GXGFX]`) and `GX_HITCH=100`. The lines go to `generals-stderr.log` in the game's settings folder;
+before each Play the last session's log is copied to `FlightRecorder\session-<time>.log` (newest 20 kept).
+The recorder's pictures land in the game's Screenshots folder. The `[GXREC]` lines need a build with the fork branch
+`flight-rec`; the `[GXGFX]` lines work with any Vanguard build.

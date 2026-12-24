@@ -16,6 +16,7 @@ Nothing here changes a file while the game runs.
 import json
 import os
 import subprocess
+import time
 
 from tools import vanguard_mod as vm
 
@@ -43,7 +44,7 @@ class DeskError(Exception):
 # ---------------------------------------------------------------- settings
 
 def _defaults():
-    return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None}
+    return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True}
 
 
 def _names(value):
@@ -68,6 +69,8 @@ def load_settings(path=SETTINGS):
     out["applying"] = _names(data.get("applying"))      # set while an Apply writes the mod folder; left = unfinished
     if isinstance(data.get("font_folder"), str) and data["font_folder"]:
         out["font_folder"] = data["font_folder"]        # where the Font row last looked for font files
+    if isinstance(data.get("recorder"), bool):
+        out["recorder"] = data["recorder"]              # the flight recorder switch; on unless switched off
     return out
 
 
@@ -75,7 +78,7 @@ def save_settings(settings, path=SETTINGS):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder")}, f, indent=2)
+        json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder")}, f, indent=2)
     os.replace(tmp, path)
 
 
@@ -570,7 +573,41 @@ def game_running(run=subprocess.run):
     return f'"{EXE}"' in out
 
 
-def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR):
+# The flight recorder: what the game is started with so it keeps a diary in its own log (generals-stderr.log).
+# GX_REC = our [GXREC] lines (first-time lines of the new features, pictures, marks; GameClient/GXRecorder.h);
+# GX_GFX = Vanguard's own once-a-second frame split [GXGFX]; GX_HITCH = its line for a frame slower than 0.7 x that many ms.
+RECORDER_ENV = {"GX_REC": "1", "GX_GFX": "1", "GX_HITCH": "100"}
+GAME_LOG = "generals-stderr.log"
+RECORDER_DIR = "FlightRecorder"
+RECORDER_KEEP = 20
+
+
+def keep_log(user_dir, keep=RECORDER_KEEP):
+    """Before the game starts and replaces its log: copy the last session's log into FlightRecorder\\ under the time
+    it was written, when it holds recorder lines and is not there yet. The oldest go past `keep`. Returns the copy's
+    path, or "" when nothing was copied. Never raises: a diary must not stop Play."""
+    try:
+        source = os.path.join(user_dir, GAME_LOG)
+        with open(source, "rb") as f:
+            data = f.read()
+        if b"[GXREC]" not in data and b"[GXGFX] frame=" not in data:
+            return ""
+        folder = os.path.join(user_dir, RECORDER_DIR)
+        os.makedirs(folder, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(os.path.getmtime(source)))
+        target = os.path.join(folder, f"session-{stamp}.log")
+        if not os.path.exists(target):
+            with open(target, "wb") as f:
+                f.write(data)
+        logs = sorted(n for n in os.listdir(folder) if n.startswith("session-") and n.endswith(".log"))
+        for old in logs[:-keep] if keep > 0 else []:
+            os.remove(os.path.join(folder, old))
+        return target
+    except OSError:
+        return ""
+
+
+def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False):
     """How to start our build with this mod folder (None: plain Zero Hour), the way Vanguard's launcher starts its own:
     the Zero Hour folder as the working folder, the mod by its full path."""
     exe = os.path.join(run_dir, EXE)
@@ -581,7 +618,10 @@ def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR):
     if mod_path is not None and not os.path.isdir(mod_path):
         raise DeskError(f"The mod folder {mod_path} is gone.")
     args = [exe] + (["-mod", mod_path] if mod_path is not None else []) + ["-useCwd"]
-    return {"args": args, "cwd": game_dir, "env": {"CNC_GENERALS_ZH_PATH": game_dir + "\\"}}
+    env = {"CNC_GENERALS_ZH_PATH": game_dir + "\\"}
+    if recorder:
+        env.update(RECORDER_ENV)
+    return {"args": args, "cwd": game_dir, "env": env}
 
 
 def build_info(run_dir=RUN_DIR):

@@ -126,6 +126,7 @@ class Api:
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
             "hud": cd.hud_settings(self._user_dir),
             "rings": cd.rings_on(self._user_dir),
+            "recorder": bool(self._settings.get("recorder", True)),
             "hotkeys": dict(cd.hotkey_settings(self._user_dir), corners=list(cd.KEY_CORNERS)),
             "strikes": dict(cd.strikes_settings(self._user_dir), choices=list(cd.STRIKE_SECONDS)),
             "font": self._font_state(),
@@ -183,6 +184,12 @@ class Api:
 
     def set_rings(self, on):
         return self._do(lambda: cd.set_rings(self._user_dir, bool(on), running=self._running))
+
+    def set_recorder(self, on):
+        def action():
+            self._settings["recorder"] = bool(on)
+            self._save()
+        return self._do(action)
 
     def set_hotkeys(self, what, value):
         return self._do(lambda: cd.set_hotkeys(self._user_dir, what, value, running=self._running))
@@ -309,7 +316,10 @@ class Api:
                 raise cd.DeskError(UNFINISHED)
             if self._settings["mod"] == vm.MOD_NAME and cd.pending(self._settings):
                 raise cd.DeskError(NOT_BUILT)
-            cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir)
+            recorder = bool(self._settings.get("recorder", True))
+            if recorder:
+                cd.keep_log(self._user_dir)             # the last session's diary, before the game replaces its log
+            cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir, recorder=recorder)
             try:
                 self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
             except OSError as e:

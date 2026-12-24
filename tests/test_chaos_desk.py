@@ -59,13 +59,13 @@ class Folders(unittest.TestCase):
 class SettingsTests(Folders):
     def test_defaults_when_there_is_no_file(self):
         self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
-                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None})
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True})
 
     def test_round_trip(self):
         path = self.path("ChaosDesk", "settings.json")
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
         self.assertEqual(cd.load_settings(path),
-                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None})
+                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True})
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": [], "applying": ["A"]}, path)
         self.assertEqual(cd.load_settings(path)["applying"], ["A"])
 
@@ -77,7 +77,7 @@ class SettingsTests(Folders):
         self.assertEqual(cd.load_settings(path)["addons"], None)
         with open(path, "w") as f:
             json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
-        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None})
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True})
 
 
 class ModTests(Folders):
@@ -295,6 +295,12 @@ class PlayTests(Folders):
         self.assertEqual(cd.play_command(self.mod, self.run, self.game),
                          {"args": [self.exe, "-mod", self.mod, "-useCwd"], "cwd": self.game,
                           "env": {"CNC_GENERALS_ZH_PATH": self.game + "\\"}})
+
+    def test_play_command_with_the_flight_recorder(self):
+        env = cd.play_command(self.mod, self.run, self.game, recorder=True)["env"]
+        self.assertEqual({k: env.get(k) for k in ("GX_REC", "GX_GFX", "GX_HITCH")},
+                         {"GX_REC": "1", "GX_GFX": "1", "GX_HITCH": "100"})
+        self.assertNotIn("GX_REC", cd.play_command(self.mod, self.run, self.game)["env"])
 
     def test_play_command_zero_hour(self):
         self.assertEqual(cd.play_command(None, self.run, self.game)["args"], [self.exe, "-useCwd"])
@@ -579,6 +585,28 @@ class RingsAndFontTests(unittest.TestCase):
         with self.assertRaises(cd.DeskError) as e:
             cd.set_hotkeys(self.user, "on", True, running=lambda: True)
         self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_keep_log_copies_a_session_with_recorder_lines_once(self):
+        log = os.path.join(self.user, cd.GAME_LOG)
+        self.assertEqual(cd.keep_log(self.user), "")                    # no log yet
+        with open(log, "wb") as f:
+            f.write(b"plain start\n")
+        self.assertEqual(cd.keep_log(self.user), "")                    # nothing of the recorder in it
+        with open(log, "wb") as f:
+            f.write(b"x\n[GXREC] f=120 strike.soon SCUD STORM in 60s\n")
+        os.utime(log, (1766556000, 1766556000))
+        kept = cd.keep_log(self.user)
+        self.assertEqual(os.path.dirname(kept), os.path.join(self.user, cd.RECORDER_DIR))
+        with open(kept, "rb") as f:
+            self.assertIn(b"strike.soon", f.read())
+        self.assertEqual(cd.keep_log(self.user), kept)                  # the same session is not copied twice
+        self.assertEqual(len(os.listdir(os.path.dirname(kept))), 1)
+        for i in range(1, 5):                                           # older ones go past the limit
+            os.utime(log, (1766556000 + 100 * i, 1766556000 + 100 * i))
+            last = cd.keep_log(self.user, keep=3)
+        names = sorted(os.listdir(os.path.dirname(kept)))
+        self.assertEqual((len(names), os.path.basename(last)), (3, names[-1]))
+        self.assertEqual(cd.keep_log(os.path.join(self.user, "none")), "")
 
     def test_strikes_file(self):
         self.assertEqual(cd.strikes_settings(self.user), {"on": True, "seconds": 60})
