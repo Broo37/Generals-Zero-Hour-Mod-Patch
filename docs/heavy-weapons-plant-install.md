@@ -683,3 +683,5 @@ Typhoon Truck (2026-12-24), Generals Vanguard, skirmish as any USA general:
   first. Load check: Vanguard's own exe reached the menu in 13 s, our build in 8 s, no crash report. Suite on the
   branch: 1710 ran; besides `test_real_layout`, 4 map test files fail here because the branch is older than main's
   map renames (to be checked on main after the merge). Checks 44-47 pending.
+- 2026-12-24 the user, in game on Vanguard after the four checks: "all checked ok bro". Checks 44-47 PASSED (how far
+  the vehicles land was not reported).
