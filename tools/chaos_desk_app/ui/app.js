@@ -201,7 +201,34 @@
     $("graphics-route").hidden = !route;
   }
 
+  // Every draw rebuilds the lists, which would drop the keyboard's place. Remember it as "the n-th control inside the
+  // nearest part with an id" and put it back afterwards.
+  var CONTROLS = "button, select";
+
+  function focusMark() {
+    var at = document.activeElement, home = at;
+    if (!at || at === document.body || !at.matches(CONTROLS)) return null;
+    if (at.id) return { id: at.id };
+    while (home && !home.id) home = home.parentElement;
+    if (!home) return null;
+    return { home: home.id, n: Array.prototype.indexOf.call(home.querySelectorAll(CONTROLS), at) };
+  }
+
+  function focusBack(mark) {
+    if (!mark || (document.activeElement && document.activeElement !== document.body
+                  && document.body.contains(document.activeElement))) return;
+    var home = $(mark.id || mark.home);
+    var to = mark.id ? home : home && home.querySelectorAll(CONTROLS)[mark.n];
+    if (to && !to.disabled) to.focus({ preventScroll: true });
+  }
+
   function draw(next) {
+    var mark = focusMark();
+    drawAll(next);
+    focusBack(mark);
+  }
+
+  function drawAll(next) {
     state = next;
     var b = state.build || {};
     $("build").innerHTML = "";
@@ -489,6 +516,7 @@
     $("chaos-only").hidden = !chaos || shown !== "addons";
     $("contents").hidden = plain || shown !== "contents";
     $("plain-note").hidden = !plain;
+    document.querySelector(".mod").classList.toggle("bare", plain);
     $("tab-addons").setAttribute("aria-selected", shown === "addons" ? "true" : "false");
     $("tab-contents").setAttribute("aria-selected", shown === "contents" ? "true" : "false");
     $("mods-page").hidden = page !== "mods";
