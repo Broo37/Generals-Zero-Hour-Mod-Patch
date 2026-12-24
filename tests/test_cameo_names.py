@@ -4068,7 +4068,7 @@ class CameoBuildTests(unittest.TestCase):
         self.assertEqual(os.path.basename(self.bcn.CLASSIC_OUT), "!!ChaosCameoNamesClassic.gib")
         self.assertEqual(os.path.basename(self.bcn.TACTICAL_OUT), "!!ChaosCameoNamesTactical.gib")
         self.assertEqual(self.bcn.OUTS, {"modern": self.bcn.DEFAULT_OUT, "classic": self.bcn.CLASSIC_OUT,
-                                         "tactical": self.bcn.TACTICAL_OUT})
+                                         "tactical": self.bcn.TACTICAL_OUT, "live": self.bcn.LIVE_OUT})
 
     def test_output_name_wins_over_chaos(self):
         self.assertEqual(os.path.basename(self.bcn.DEFAULT_OUT), "!!ChaosCameoNames.gib")
