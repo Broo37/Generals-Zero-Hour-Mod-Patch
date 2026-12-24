@@ -520,6 +520,11 @@ CUSTOM_ONLY = ("shadows3d", "shadows_flat", "clouds", "ground_light", "soft_shor
                "auto_particles", "outlines", "particles", "textures")     # the game reads these only with Detail = Custom
 GRAPHICS_STATUS = "gxgraphics.txt"                  # the game's own note of the graphics route it took; never written
 MIN_SIZE = (800, 600)
+# Round two: the settings Vanguard keeps in a second file, because the game's Options screen rewrites Options.ini.
+GRAPHICS_FILE = "GXGraphics.ini"                 # GXGraphicsSettings.cpp: same Key = value format, read once at start
+UPSCALERS = ("off", "bilinear", "fsr1")          # the kinds this build can run (GXGraphicsSettings.h resolveUpscaler)
+UPSCALE_LEVELS = {"native": 100, "quality": 67, "balanced": 59, "performance": 50, "ultra": 33}
+SHARPNESS = (0, 20, 40, 60, 80, 100)
 NOT_GRAPHICS = "That is not a graphics choice."
 _GX_YES = ("1", "t", "true", "y", "yes", "ok")
 
@@ -566,6 +571,20 @@ def graphics_settings(user_dir, modes=()):
     out["sizes"] = [list(s) for s in sorted(sizes)]
     out["custom_only"] = list(CUSTOM_ONLY)
     out["choices"] = {what: list(values) for what, (_, values, _) in GRAPHICS_CHOICES.items()}
+    extras = _hud_lines(user_dir, GRAPHICS_FILE) if user_dir else {}
+    asked = extras.get("gxupscaler", "").strip().lower()
+    out["upscaler"] = asked if asked in UPSCALERS else "off"
+    out["upscaler_asked"] = asked if asked and asked not in UPSCALERS else ""
+    level = extras.get("gxupscalequality", "").strip().lower()
+    out["upscale_level"] = level if level in UPSCALE_LEVELS else "custom"      # absent is the game's default: custom
+    scale = _whole(extras.get("gxrenderscale"))
+    out["upscale_percent"] = UPSCALE_LEVELS.get(level, min(max(67 if scale is None else scale, 33), 100))
+    sharp = _whole(extras.get("gxupscalesharpness"))
+    out["sharpness"] = 20 if sharp is None else min(max(sharp, 0), 100)
+    out["shadow_map"] = extras.get("gxshadowmap", "").strip().lower() in ("on", "1", "yes")
+    leaf = extras.get("gxalphatocoverage")
+    out["leaf_edges"] = True if leaf is None else leaf.strip().lower() in ("yes", "on", "1")
+    out["choices"].update(upscaler=list(UPSCALERS), upscale_level=list(UPSCALE_LEVELS), sharpness=list(SHARPNESS))
     out["route"] = ""
     if user_dir:
         try:
@@ -580,8 +599,22 @@ def set_graphics(user_dir, what, value, running=None, modes=()):
     """One row of the Graphics box: a switch (a real bool), a choice (one of its values) or "size" ([w, h] from the
     list the box shows). Detail = Custom also writes TextureReduction, first: without that line the game's default
     is -1."""
-    writes = []
-    if what in GRAPHICS_SWITCHES and isinstance(value, bool):
+    writes, file = [], OPTIONS_FILE
+    plain = isinstance(value, (int, str)) and not isinstance(value, bool)
+    if what == "upscaler" and plain and value in UPSCALERS:
+        file = GRAPHICS_FILE
+        if value != "off" and graphics_settings(user_dir)["upscale_level"] == "custom":
+            writes.append(("GXUpscaleQuality", "quality"))     # never leave the game on the hidden custom + scale pair
+        writes.append(("GXUpscaler", value))
+    elif what == "upscale_level" and plain and value in UPSCALE_LEVELS:
+        writes, file = [("GXUpscaleQuality", value)], GRAPHICS_FILE
+    elif what == "sharpness" and plain and value in SHARPNESS:
+        writes, file = [("GXUpscaleSharpness", str(value))], GRAPHICS_FILE
+    elif what == "shadow_map" and isinstance(value, bool):
+        writes, file = [("GXShadowMap", "on" if value else "off")], GRAPHICS_FILE
+    elif what == "leaf_edges" and isinstance(value, bool):
+        writes, file = [("GXAlphaToCoverage", "yes" if value else "no")], GRAPHICS_FILE
+    elif what in GRAPHICS_SWITCHES and isinstance(value, bool):
         writes.append((GRAPHICS_SWITCHES[what][0], "yes" if value else "no"))
     elif (what in GRAPHICS_CHOICES and not isinstance(value, bool) and isinstance(value, (int, str))
           and value in GRAPHICS_CHOICES[what][1]):
@@ -596,7 +629,7 @@ def set_graphics(user_dir, what, value, running=None, modes=()):
         raise DeskError(NOT_GRAPHICS)
     _hud_gate(user_dir, running)
     for key, text in writes:
-        _hud_write(user_dir, key, text, OPTIONS_FILE)
+        _hud_write(user_dir, key, text, file)
 
 
 KEYS_FILE = "CommandButtonHotKeys.ini"              # the game's own key file: the user's key bindings live here too

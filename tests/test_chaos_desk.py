@@ -863,6 +863,73 @@ class GraphicsTests(unittest.TestCase):
             with open(os.path.join(self.user, "gxgraphics.txt"), "w") as f:
                 f.write(text)
             self.assertEqual(cd.graphics_settings(self.user)["route"], want)
+    def extras(self, text):
+        with open(os.path.join(self.user, "GXGraphics.ini"), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def read_extras(self):
+        with open(os.path.join(self.user, "GXGraphics.ini"), encoding="latin-1", newline="") as f:
+            return f.read()
+    def test_extras_defaults_with_no_file(self):
+        g = cd.graphics_settings(self.user)
+        self.assertEqual((g["upscaler"], g["upscaler_asked"], g["upscale_level"], g["upscale_percent"], g["sharpness"],
+                          g["shadow_map"], g["leaf_edges"]), ("off", "", "custom", 67, 20, False, True))
+        self.assertEqual(g["choices"]["upscale_level"], ["native", "quality", "balanced", "performance", "ultra"])
+
+    def test_extras_write_their_exact_text(self):
+        for what, value, line in (("upscale_level", "balanced", "GXUpscaleQuality = balanced"),
+                                  ("upscaler", "fsr1", "GXUpscaler = fsr1"), ("upscaler", "off", "GXUpscaler = off"),
+                                  ("sharpness", 60, "GXUpscaleSharpness = 60"),
+                                  ("shadow_map", True, "GXShadowMap = on"), ("shadow_map", False, "GXShadowMap = off"),
+                                  ("leaf_edges", False, "GXAlphaToCoverage = no"),
+                                  ("leaf_edges", True, "GXAlphaToCoverage = yes")):
+            cd.set_graphics(self.user, what, value, running=quiet)
+            self.assertIn(line, self.read_extras().splitlines())
+            self.assertEqual(cd.graphics_settings(self.user)[what], value)
+
+    def test_the_first_upscaler_click_sets_a_level(self):
+        cd.set_graphics(self.user, "upscaler", "fsr1", running=quiet)
+        self.assertEqual(self.read_extras(), "GXUpscaleQuality = quality\r\nGXUpscaler = fsr1\r\n")
+        self.extras("GXUpscaleQuality = custom\r\nGXRenderScale = 45\r\nGXUpscaler = off\r\n")
+        g = cd.graphics_settings(self.user)
+        self.assertEqual((g["upscale_level"], g["upscale_percent"]), ("custom", 45))
+        cd.set_graphics(self.user, "upscaler", "bilinear", running=quiet)
+        self.assertEqual(self.read_extras(), "GXUpscaleQuality = quality\r\nGXRenderScale = 45\r\nGXUpscaler = bilinear\r\n")
+        cd.set_graphics(self.user, "upscale_level", "ultra", running=quiet)
+        cd.set_graphics(self.user, "upscaler", "fsr1", running=quiet)
+        self.assertIn("GXUpscaleQuality = ultra", self.read_extras().splitlines())     # a chosen level is kept
+
+    def test_extras_odd_values_are_read_as_the_game_reads_them(self):
+        self.extras("GXUpscaler = DLSS\r\nGXUpscaleQuality = Performance\r\nGXUpscaleSharpness = 250\r\n"
+                    "GXShadowMap = YES\r\nGXAlphaToCoverage = maybe\r\nGXRemastered = 1\r\n")
+        g = cd.graphics_settings(self.user)
+        self.assertEqual((g["upscaler"], g["upscaler_asked"], g["upscale_level"], g["upscale_percent"], g["sharpness"],
+                          g["shadow_map"], g["leaf_edges"]), ("off", "dlss", "performance", 50, 100, True, False))
+        for text, want in (("abc", 20), ("35", 35), ("-4", 0)):
+            self.extras(f"GXUpscaleSharpness = {text}\r\n")
+            self.assertEqual(cd.graphics_settings(self.user)["sharpness"], want)
+        self.extras("GXUpscaler = DLSS\r\nGXRemastered = 1\r\n")
+        cd.set_graphics(self.user, "upscaler", "off", running=quiet)
+        self.assertEqual(self.read_extras(), "GXUpscaler = off\r\nGXRemastered = 1\r\n")
+
+    def test_extras_refusals(self):
+        for what, value in (("upscaler", "dlss"), ("upscaler", "FSR1"), ("upscale_level", "custom"), ("sharpness", 35),
+                            ("sharpness", True), ("shadow_map", "on"), ("leaf_edges", 1), ("remastered", True),
+                            ("framegen", 2)):
+            with self.assertRaises(cd.DeskError):
+                cd.set_graphics(self.user, what, value, running=quiet)
+        with self.assertRaisesRegex(cd.DeskError, cd.CLOSE_FIRST):
+            cd.set_graphics(self.user, "shadow_map", True, running=lambda: True)
+        self.assertFalse(os.path.exists(os.path.join(self.user, "GXGraphics.ini")))
+
+    def test_each_round_keeps_to_its_own_file(self):
+        self.options("Resolution = 2560 1600\r\n")
+        cd.set_graphics(self.user, "trees", False, running=quiet)
+        self.assertFalse(os.path.exists(os.path.join(self.user, "GXGraphics.ini")))
+        before = self.read()
+        cd.set_graphics(self.user, "sharpness", 40, running=quiet)
+        self.assertEqual(self.read(), before)
+
 
 class RealFolderTests(unittest.TestCase):
     """Against this PC's own folders, read only; skipped where they are not there."""

@@ -99,6 +99,11 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.set_display_mode("window")["message"], cd.CLOSE_FIRST)
         self.assertEqual(cd.load_settings(self.settings)["display_mode"], "borderless")
 
+    def test_extras_reach_the_state_through_set_graphics(self):
+        api = self.graphics_api()
+        s = api.set_graphics("upscaler", "fsr1")["graphics"]
+        self.assertEqual((s["upscaler"], s["upscale_level"], s["upscale_percent"]), ("fsr1", "quality", 67))
+        self.assertEqual(api.set_graphics("upscaler", "dlss")["message"], "That is not a graphics choice.")
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
         self.assertEqual(public, ["apply", "choose_font_folder", "choose_picture", "dismiss", "open_folder",
