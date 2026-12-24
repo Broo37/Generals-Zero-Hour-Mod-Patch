@@ -450,6 +450,29 @@ def set_font(user_dir, path, running=None):
     _hud_write(user_dir, "FontFile", path or "", FONT_FILE, "utf-8")
 
 
+STRIKES_FILE = "GXStrikes.ini"                      # strike warnings: Strikes = On / Off, WarnSeconds (GXStrikeWarn.h)
+STRIKE_SECONDS = (30, 60, 90, 120)
+
+
+def strikes_settings(user_dir):
+    """The strike warnings' choices: {"on", "seconds"}. No file, or no line, is on with 60 seconds."""
+    lines = _hud_lines(user_dir, STRIKES_FILE, "ascii") if user_dir else {}
+    seconds = _number(lines.get("warnseconds")) or 60
+    return {"on": _is_on(lines.get("strikes", "on")), "seconds": min(max(seconds, 10), 300)}
+
+
+def set_strikes(user_dir, what, value, running=None):
+    """One choice for the strike warnings: "on" (on/off) or "seconds" (one of STRIKE_SECONDS)."""
+    if what == "on":
+        key, text = "Strikes", "On" if value else "Off"
+    elif what == "seconds" and value in STRIKE_SECONDS:
+        key, text = "WarnSeconds", str(value)
+    else:
+        raise DeskError("That is not a strike warning choice.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, text, STRIKES_FILE, "ascii")
+
+
 NAMES_FILE = "GXNames.ini"                          # live button names: Names, Badges = On / Off, NameSize = percent
 NAME_SIZES = (60, 80, 100, 120, 140, 160)
 

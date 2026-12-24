@@ -168,6 +168,22 @@
     rings.appendChild(switchRow(state.rings !== false, false, "Range rings",
       "Rings when you select a defense or place one. Holding Caps Lock shows all your defenses either way.", "",
       function (on) { call("set_rings", on); }));
+    var k = state.strikes || { on: true, seconds: 60, choices: [] };
+    rings.appendChild(switchRow(k.on, false, "Strike warnings",
+      "A box and a siren before an enemy superweapon is ready, and a red ring where an enemy power lands.", "",
+      function (on) { call("set_strikes", "on", on); }));
+    var early = $("strike-seconds");
+    early.innerHTML = "";
+    early.appendChild(el("span", "name", "Early warning"));
+    k.choices.forEach(function (s) {
+      var btn = el("button", "", s + " s");
+      btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", k.seconds === s ? "true" : "false");
+      btn.disabled = state.busy || !k.on;
+      btn.addEventListener("click", function () { call("set_strikes", "seconds", s); });
+      early.appendChild(btn);
+    });
     var f = state.font || { file: "", name: "", folder: "", fonts: [] };
     $("font-state").textContent = f.name || "game default";
     $("font-folder").disabled = state.busy;

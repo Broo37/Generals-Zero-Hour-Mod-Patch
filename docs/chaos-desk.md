@@ -153,3 +153,9 @@ Fork branch `faction-theme`; the crest and the badge are the game's own pictures
   write `Names`, `Badges` and `NameSize` to `GXNames.ini` in the game's settings folder. `NameFont` is left to the
   file (empty = the bundled font).
 - Not seen in the real window yet; the page was checked with sample data (`previews\field-desk-groups.png`).
+
+## Strike warnings row (2026-12-24)
+
+Game screen has a "Strike warnings" switch and an "Early warning" choice (30, 60, 90 or 120 seconds). They write
+`Strikes = On/Off` and `WarnSeconds` to `GXStrikes.ini` in the game's settings folder; no file means on with 60
+seconds. The game build needs the strike warnings (fork branch `strike-warn`). Page checked with sample data only.

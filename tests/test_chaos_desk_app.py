@@ -60,7 +60,7 @@ class ApiTests(unittest.TestCase):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
         self.assertEqual(public, ["apply", "choose_font_folder", "choose_picture", "dismiss", "open_folder",
                                   "open_settings", "pick_mod", "play", "remove_picture", "set_font", "set_hud",
-                                  "set_names", "set_patch", "set_rings", "state", "toggle_addon"])
+                                  "set_names", "set_patch", "set_rings", "set_strikes", "state", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
         s = self.api().state()
@@ -315,6 +315,17 @@ class ApiTests(unittest.TestCase):
         live = next(a for a in s["addons"] if a["name"] == cd.LIVE_LOOK)
         self.assertEqual((s["message"], live["on"], live["needs_build"], s["names"]["live"]), ("", True, False, True))
         self.assertNotIn("Chaos Cameo Names", [a["name"] for a in s["addons"] if a["on"]])
+
+    def test_strike_warnings_row(self):
+        api = self.api()
+        self.assertEqual(api.state()["strikes"], {"on": True, "seconds": 60, "choices": [30, 60, 90, 120]})
+        s = api.set_strikes("seconds", 120)
+        s = api.set_strikes("on", False)
+        self.assertEqual((s["strikes"]["on"], s["strikes"]["seconds"], s["message"]), (False, 120, ""))
+        self.assertEqual(api.set_strikes("seconds", 7)["message"], "That is not a strike warning choice.")
+        self.is_running = True
+        s = api.set_strikes("on", True)
+        self.assertEqual((s["strikes"]["on"], s["message"]), (False, cd.CLOSE_FIRST))
 
     def test_names_row(self):
         api = self.api()

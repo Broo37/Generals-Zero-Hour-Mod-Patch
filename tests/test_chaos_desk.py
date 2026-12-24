@@ -554,6 +554,25 @@ class RingsAndFontTests(unittest.TestCase):
         with open(os.path.join(self.user, name), encoding="utf-8", newline="") as f:
             return f.read()
 
+    def test_strikes_file(self):
+        self.assertEqual(cd.strikes_settings(self.user), {"on": True, "seconds": 60})
+        self.assertEqual(cd.strikes_settings(""), {"on": True, "seconds": 60})
+        cd.set_strikes(self.user, "seconds", 90, running=lambda: False)
+        cd.set_strikes(self.user, "on", False, running=lambda: False)
+        self.assertEqual(self.text(cd.STRIKES_FILE), "WarnSeconds = 90\r\nStrikes = Off\r\n")
+        self.assertEqual(cd.strikes_settings(self.user), {"on": False, "seconds": 90})
+        cd.set_strikes(self.user, "on", True, running=lambda: False)
+        self.assertEqual(self.text(cd.STRIKES_FILE), "WarnSeconds = 90\r\nStrikes = On\r\n")
+        with open(os.path.join(self.user, cd.STRIKES_FILE), "w") as f:
+            f.write("warnseconds = 5000\nstrikes = no\n")
+        self.assertEqual(cd.strikes_settings(self.user), {"on": False, "seconds": 300})    # as the game clamps it
+        for what, value in (("seconds", 45), ("seconds", "60"), ("siren", True)):
+            with self.assertRaises(cd.DeskError):
+                cd.set_strikes(self.user, what, value, running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_strikes(self.user, "on", True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
     def test_names_file(self):
         self.assertEqual(cd.names_settings(self.user), {"names": True, "badges": True, "size": 100})
         self.assertEqual(cd.names_settings(""), {"names": True, "badges": True, "size": 100})
