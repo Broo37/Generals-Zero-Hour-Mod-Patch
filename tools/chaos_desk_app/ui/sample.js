@@ -18,7 +18,7 @@
   };
   var on = ["Chaos Avenger Reach", "Chaos Cameo Names Tactical", "Chaos Heavy Weapons Plant", "Chaos Private Tweaks",
             "Chaos Tooltip Marks", "Chaos Zoom Out", "Ctrl Bar Pro"];
-  if (want !== "normal" && want !== "fullscreen") on.splice(on.indexOf("Chaos Zoom Out"), 1);
+  if (want !== "normal" && want !== "fullscreen" && want !== "upscaled") on.splice(on.indexOf("Chaos Zoom Out"), 1);
   var state = {
     build: { ref: "try-all", commit: "2244d4e538cae4545581d39f2b3b62cb7d957357", sha256: "16BB9825" },
     zero_hour: "Zero Hour",
@@ -43,7 +43,7 @@
     }),
     groups: ["Button names", "Bottom bar"],
     names: { names: true, badges: true, size: 100, sizes: [60, 80, 100, 120, 140, 160], live: false },
-    pending: want !== "normal" && want !== "fullscreen",
+    pending: want !== "normal" && want !== "fullscreen" && want !== "upscaled",
     busy: want === "busy",
     log: want === "busy" ? ["same   V001_!ShwW3D.big", "same   V002_!ShwVoice.big", "same   V008_!Shw_ini.big",
                             "remove V014_!!ChaosZoomOut.big (no longer wanted)", "copy   V014_!!ChaosTooltipMarks.big"] : [],
@@ -73,7 +73,11 @@
       custom_only: ["shadows3d", "shadows_flat", "clouds", "ground_light", "soft_shore", "trees", "animations", "heat",
                     "auto_particles", "outlines", "particles", "textures"],
       choices: { renderer: ["classic", "native"], smooth: [0, 2, 4, 8], detail: ["Low", "Medium", "High", "VeryHigh", "Custom"],
-                 particles: [500, 1500, 2500, 3000, 5000], textures: [0, 1, 2] },
+                 particles: [500, 1500, 2500, 3000, 5000], textures: [0, 1, 2],
+                 upscaler: ["off", "bilinear", "fsr1"], upscale_level: ["native", "quality", "balanced", "performance", "ultra"],
+                 sharpness: [0, 20, 40, 60, 80, 100] },
+      upscaler: want === "upscaled" ? "fsr1" : "off", upscaler_asked: "", upscale_level: want === "upscaled" ? "balanced" : "custom",
+      upscale_percent: want === "upscaled" ? 59 : 67, sharpness: 20, shadow_map: false, leaf_edges: true,
       route: "dxvk vulkan-ok"
     },
     message: want === "refused" ? "Close the game first." : ""
@@ -98,6 +102,7 @@
     if (name === "remove_picture") state.hud.picture = false;
     if (name === "set_graphics") {
       state.graphics[args[0]] = args[1];
+      if (args[0] === "upscaler" && args[1] !== "off" && state.graphics.upscale_level === "custom") state.graphics.upscale_level = "quality";
       if (args[0] === "size") state.graphics.fullscreen_ok = !(args[1][0] === 1234);
     }
     if (name === "set_display_mode") state.graphics.display_mode = args[0];

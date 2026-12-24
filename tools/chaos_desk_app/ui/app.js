@@ -171,6 +171,28 @@
       else list.appendChild(switchRow(!!g[what], locked(what), r[1], r[2], lockTag(what), set(what)));
     });
 
+    list.appendChild(el("li", "head", "Speed and extras"));
+    var noUp = g.upscaler === "off", upTag = noUp ? "Pick an upscaler first" : "";
+    list.appendChild(pickRow("Upscaler",
+      (g.upscaler_asked ? "Off (this build cannot run " + g.upscaler_asked + "). " : "")
+        + "Draws the 3D world smaller and stretches it: more FPS, a softer picture. The bars and text stay sharp.", "",
+      buttons("Upscaler", [["off", "Off"], ["bilinear", "Simple"], ["fsr1", "FSR"]], g.upscaler, set("upscaler"))));
+    var levelWords = { native: "Full size", quality: "Quality", balanced: "Balanced", performance: "Performance", ultra: "Fastest" };
+    var levelPercent = { native: 100, quality: 67, balanced: 59, performance: 50, ultra: 33 };
+    var levels = g.choices.upscale_level.map(function (l) { return [l, (levelWords[l] || l) + " (" + levelPercent[l] + " %)"]; });
+    if (g.upscale_level === "custom") levels.unshift(["custom", "Custom (" + g.upscale_percent + " %)", true]);
+    list.appendChild(pickRow("Upscale level", "How small the world is drawn, per side, before it is stretched. Smaller is faster and softer.", upTag,
+      dropdown("Upscale level", levels, g.upscale_level, noUp, set("upscale_level")), noUp));
+    list.appendChild(pickRow("Upscale sharpness", "Sharpens the stretched picture. Too much looks grainy.", upTag,
+      dropdown("Upscale sharpness", withNow(g.choices.sharpness.map(function (n) { return [n, String(n)]; }), g.sharpness),
+        g.sharpness, noUp, set("sharpness")), noUp));
+    var classic = g.renderer === "classic";
+    list.appendChild(switchRow(g.shadow_map, classic, "Sun shadow map", "A newer kind of shadow from the sun. Needs a game restart.",
+      classic ? "New renderer only" : "", set("shadow_map")));
+    var noLeaf = classic || g.smooth === 0;
+    list.appendChild(switchRow(g.leaf_edges, noLeaf, "Smooth leaf and fence edges", "Softens the cut-out edges of leaves, fences and wires.",
+      noLeaf ? "New renderer and Smooth edges 2x or more" : "", set("leaf_edges")));
+
     var words = g.route.split(/\s+/), route = "";
     if (g.route === "dxvk vulkan-ok") route = "Graphics route: DXVK (Vulkan works)";
     else if (words[0] === "compat") route = "Graphics route: safe mode";

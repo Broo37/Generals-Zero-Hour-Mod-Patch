@@ -210,3 +210,35 @@ Checks for the user:
 4. With the game running, change a row: "Close the game first.", nothing changes.
 5. Open Vanguard's launcher afterwards: it shows the same graphics values (its Window choice is its own note and
    may differ from ours).
+
+### Speed and extras (round two, 2026-12-24)
+
+Design `docs/superpowers/specs/2026-12-24-field-desk-graphics-round2-design.md`. A fourth group in the Graphics box,
+after Water and ground, for the settings Vanguard keeps in a second file, `GXGraphics.ini` (same folder, same
+`Key = value` format, read once at game start). Look: `previews/field-desk-graphics-extras.png` (sample data).
+
+| Row | Control | Written to `GXGraphics.ini` |
+|---|---|---|
+| Upscaler | Off / Simple / FSR | `GXUpscaler = off` / `bilinear` / `fsr1` |
+| Upscale level | Full size 100 % / Quality 67 % / Balanced 59 % / Performance 50 % / Fastest 33 % | `GXUpscaleQuality = native` / `quality` / `balanced` / `performance` / `ultra` |
+| Upscale sharpness | 0 / 20 / 40 / 60 / 80 / 100 | `GXUpscaleSharpness` |
+| Sun shadow map | switch | `GXShadowMap = on` / `off` |
+| Smooth leaf and fence edges | switch | `GXAlphaToCoverage = yes` / `no` |
+
+- Switching the upscaler on while the level is the game's hidden default (`custom` with `GXRenderScale`) first
+  writes `GXUpscaleQuality = quality`. A `custom` already in the file shows as "Custom (NN %)" until a level is picked.
+- Level and sharpness are greyed while the upscaler is Off; Sun shadow map while New renderer is Classic; Smooth leaf
+  edges while New renderer is Classic or Smooth edges is Off.
+- An upscaler this build cannot run (`dlss`, `fsr3`, ...) shows as "Off (this build cannot run dlss)".
+- These rows never touch `Options.ini`, and the round-one rows never touch `GXGraphics.ini`.
+- Left out: `GXRemastered` (the remastered look is not drawn yet in the game source), `GXFrameGen` and `GXReflex`
+  (not in this build), `GXRenderScale` (the levels cover it).
+- Checked: 120 launcher tests; the page with sample data (plain and `?state=upscaled`). Not checked in game: whether
+  the upscaler also works on the Classic renderer, and how much FPS each level gives.
+
+Checks for the user:
+
+1. Upscaler FSR + Balanced, play a heavy map: FPS up, picture a bit softer, bars and text as sharp as before.
+2. Upscale level Fastest: clearly blurry world. Back to Quality.
+3. Sun shadow map on (New renderer Native): shadows look different; say if you like it and what FPS does.
+4. Upscaler Off again: the picture is exactly as before.
