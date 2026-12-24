@@ -242,3 +242,32 @@ Checks for the user:
 2. Upscale level Fastest: clearly blurry world. Back to Quality.
 3. Sun shadow map on (New renderer Native): shadows look different; say if you like it and what FPS does.
 4. Upscaler Off again: the picture is exactly as before.
+
+## Mods and Settings pages (2026-12-24)
+
+Design `docs/superpowers/specs/2026-12-24-field-desk-settings-page-design.md`. The user: "the settings is mixed with
+mod bro i rather have setting outside the mods because it is global setting for game". Page only: no Python change,
+nothing saved differently. Look: `previews/field-desk-settings-page.png` (sample data). **Lines above that place a
+box "under Ours / From Vanguard" on one sheet describe the older layout.**
+
+| Page | Left list | Sheet |
+|---|---|---|
+| Mods (opens here every start) | Our mods / From Vanguard, the two folder buttons | The mod's name and facts, Add-ons (Chaos only, with the build log and "Build again"), In this mod |
+| Settings | Graphics / Game screen / Patches, one shown at a time | Graphics (with Speed and extras); Game screen (HUD rows and example, your picture, range rings, strike warnings, attack alerts, shortcut letter, zoom-out, flight recorder, font, names); Vanguard patches |
+
+- The switch (Mods / Settings) is at the top beside the title; Build and Play stay in the footer of both pages.
+- While a build is waiting and Settings is open, the Mods button carries an orange dot.
+- The footer button that opens Vanguard's launcher is now "Vanguard's launcher", caption "Sound, keys, updates".
+- The "Ours" / "From Vanguard" lines on the sheet are gone.
+- The open page and section live in the page's script, so a redraw (every click, the half-second poll while
+  building) keeps them. They are not saved: the window opens on Mods.
+- Without the settings folder the Graphics section says "The game's settings folder was not found."
+- For looking at a page in a browser: `?state=normal&page=settings&section=screen` (also `graphics`, `patches`).
+- Checked: 120 launcher tests (unchanged); the four pages with sample data. The real window was not looked at by me.
+
+Checks for the user:
+
+1. Field Desk opens on Mods: only the mod list, Add-ons and "In this mod".
+2. Settings shows Graphics; the left list switches to Game screen and Patches; every row still shows your values.
+3. Change one setting, switch to Mods and back: it kept the value, and you are still on Settings while you work.
+4. Play works from both pages.

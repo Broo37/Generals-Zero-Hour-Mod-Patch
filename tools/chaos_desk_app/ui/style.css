@@ -48,8 +48,25 @@ button:disabled { cursor: default; opacity: .45; }
 .message[hidden] { display: none; }
 .message button { background: none; border: 0; color: var(--warn); text-decoration: underline; }
 
-/* the desk */
+/* the two pages: Mods and Settings, one shown at a time */
+.host { min-height: 0; display: grid; }
 .desk { display: grid; grid-template-columns: 250px 1fr; min-height: 0; }
+.desk[hidden] { display: none; }
+.top { align-items: center; }
+.pages { display: flex; gap: 6px; margin: 0 auto 0 34px; }
+.pages button {
+  position: relative; padding: 7px 20px; background: none; border: 1px solid var(--line); border-radius: 3px;
+  font-size: 17px; font-stretch: 85%; color: var(--dim);
+}
+.pages button:hover { color: var(--ink); border-color: var(--dim); }
+.pages button[aria-pressed="true"] { color: var(--brass); border-color: var(--brass); font-weight: 600; box-shadow: inset 0 -3px 0 var(--brass); }
+.pages .dot { position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--warn); }
+.pages .dot[hidden] { display: none; }
+.sheet > div[hidden] { display: none; }
+.title + .switches.first, .title + div > .switches.first { margin-top: 18px; border-top: 1px solid var(--line); }
+.none { color: var(--dim); margin-top: 18px; }
+.none[hidden] { display: none; }
+.bottom .aside { margin-left: -6px; }
 
 .mods { display: flex; flex-direction: column; padding: 22px 0 18px 28px; border-right: 1px solid var(--line); min-height: 0; }
 .mods h2 { font-size: 13px; font-weight: 400; color: var(--dim); margin-bottom: 10px; }

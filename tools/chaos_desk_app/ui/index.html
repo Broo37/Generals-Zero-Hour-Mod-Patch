@@ -9,6 +9,10 @@
 <body>
 <header class="top">
   <h1>Field Desk</h1>
+  <div class="pages" role="group" aria-label="Page">
+    <button type="button" id="page-mods" aria-pressed="true">Mods<span class="dot" id="mods-dot" hidden title="Changes not built yet"></span></button>
+    <button type="button" id="page-settings" aria-pressed="false">Settings</button>
+  </div>
   <p class="build" id="build"></p>
 </header>
 
@@ -17,7 +21,8 @@
   <button type="button" id="message-close" aria-label="Dismiss">Dismiss</button>
 </div>
 
-<main class="desk">
+<main class="host">
+ <div class="desk" id="mods-page">
   <nav class="mods" aria-label="Mod">
     <div class="modlists">
       <h2 id="mods-ours-head">Our mods</h2>
@@ -37,8 +42,6 @@
       <p id="mod-facts"></p>
     </div>
 
-    <p class="owner ours">Ours</p>
-
     <div id="chaos-only">
       <div class="heading">
         <h3>Add-ons</h3>
@@ -49,8 +52,29 @@
       <ul class="switches" id="addons"></ul>
     </div>
 
-    <div class="heading"><h3>Game screen</h3><p class="aside">Shows from the next time the game starts</p></div>
-    <ul class="switches" id="hud"></ul>
+    <div id="contents">
+      <div class="heading"><h3>In this mod</h3></div>
+      <ul class="rows" id="rows"></ul>
+    </div>
+  </section>
+ </div>
+
+ <div class="desk" id="settings-page" hidden>
+  <nav class="mods sections" aria-label="Settings section">
+    <div class="modlists">
+      <h2>For every mod</h2>
+      <ul>
+        <li><button type="button" id="section-graphics">Graphics</button></li>
+        <li><button type="button" id="section-screen">Game screen</button></li>
+        <li><button type="button" id="section-patches">Patches</button></li>
+      </ul>
+    </div>
+  </nav>
+
+  <section class="sheet" aria-live="polite">
+   <div id="settings-screen">
+    <div class="title"><h2>Game screen</h2><p>Our build's extras. They show from the next time the game starts.</p></div>
+    <ul class="switches first" id="hud"></ul>
     <div class="choice" id="hud-bar" role="radiogroup" aria-label="Power bar"></div>
     <figure class="example">
       <img id="hud-example" src="examples/row-words-old.png" alt="Example of the row with words and the old bar">
@@ -79,26 +103,28 @@
     <ul class="switches" id="names"></ul>
     <div class="choice" id="name-size" role="radiogroup" aria-label="Name size"></div>
 
-    <div id="contents">
-      <div class="heading"><h3>In this mod</h3></div>
-      <ul class="rows" id="rows"></ul>
-    </div>
+   </div>
 
-    <p class="owner">From Vanguard</p>
-
+   <div id="settings-graphics">
+    <div class="title"><h2>Graphics</h2><p>Vanguard's own settings. They show from the next time the game starts.</p></div>
     <div id="graphics-box">
-      <div class="heading"><h3>Graphics</h3><p class="aside">Shows from the next time the game starts</p></div>
-      <ul class="switches" id="graphics"></ul>
+      <ul class="switches first" id="graphics"></ul>
       <p class="aside route" id="graphics-route"></p>
     </div>
+    <p class="none" id="graphics-none" hidden>The game's settings folder was not found.</p>
+   </div>
 
-    <div class="heading"><h3>Vanguard patches</h3><p class="aside">Only for this copy of the game</p></div>
-    <ul class="switches" id="patches"></ul>
+   <div id="settings-patches">
+    <div class="title"><h2>Vanguard patches</h2><p>Only for this copy of the game.</p></div>
+    <ul class="switches first" id="patches"></ul>
+   </div>
   </section>
+ </div>
 </main>
 
 <footer class="bottom">
-  <button type="button" class="quiet" id="settings">Game settings</button>
+  <button type="button" class="quiet" id="settings">Vanguard's launcher</button>
+  <p class="aside">Sound, keys, updates</p>
   <p class="hint" id="hint"></p>
   <button type="button" class="apply" id="apply">Build</button>
   <button type="button" class="play" id="play">Play</button>

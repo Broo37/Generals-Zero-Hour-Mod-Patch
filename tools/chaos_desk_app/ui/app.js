@@ -121,7 +121,7 @@
 
   function drawGraphics(g) {
     $("graphics-box").hidden = !g;
-    $("settings").textContent = g ? "Sound, keys, updates: Vanguard\u2019s launcher" : "Game settings";
+    $("graphics-none").hidden = !!g;
     if (!g) return;
     var list = $("graphics");
     list.innerHTML = "";
@@ -428,8 +428,26 @@
     $("play").disabled = state.busy || !b.commit || (state.is_chaos && state.pending);
     $("settings").disabled = state.busy;
 
+    showPage();
+
     clearTimeout(timer);
     if (state.busy) timer = setTimeout(function () { call("state"); }, 500);
+  }
+
+  // Which page and which settings section is open. Kept here, not in the state: every draw calls showPage again.
+  var page = "mods", section = "graphics";
+
+  function showPage() {
+    $("mods-page").hidden = page !== "mods";
+    $("settings-page").hidden = page !== "settings";
+    $("page-mods").setAttribute("aria-pressed", page === "mods" ? "true" : "false");
+    $("page-settings").setAttribute("aria-pressed", page === "settings" ? "true" : "false");
+    $("mods-dot").hidden = !(state && state.pending && page === "settings");
+    ["graphics", "screen", "patches"].forEach(function (s) {
+      $("settings-" + s).hidden = s !== section;
+      if (s === section) $("section-" + s).setAttribute("aria-current", "true");
+      else $("section-" + s).removeAttribute("aria-current");
+    });
   }
 
   function api() { return window.pywebview && window.pywebview.api; }
@@ -457,6 +475,15 @@
   $("picture-choose").addEventListener("click", function () { call("choose_picture"); });
   $("picture-remove").addEventListener("click", function () { call("remove_picture"); });
   $("font-folder").addEventListener("click", function () { call("choose_font_folder"); });
+  $("page-mods").addEventListener("click", function () { page = "mods"; showPage(); });
+  $("page-settings").addEventListener("click", function () { page = "settings"; showPage(); });
+  ["graphics", "screen", "patches"].forEach(function (s) {
+    $("section-" + s).addEventListener("click", function () { section = s; showPage(); });
+  });
+  if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
+    page = (location.search.match(/page=(\w+)/) || [])[1] === "settings" ? "settings" : "mods";
+    section = (location.search.match(/section=(graphics|screen|patches)/) || [])[1] || "graphics";
+  }
   $("message-close").addEventListener("click", function () { call("dismiss"); });
 
   if (sample || (api() && api().state)) call("state");
