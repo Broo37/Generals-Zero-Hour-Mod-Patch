@@ -126,6 +126,7 @@ class Api:
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
             "hud": cd.hud_settings(self._user_dir),
             "rings": cd.rings_on(self._user_dir),
+            "zoom": {"height": cd.zoom_height(self._user_dir), "choices": list(cd.ZOOM_HEIGHTS)},
             "recorder": bool(self._settings.get("recorder", True)),
             "hotkeys": dict(cd.hotkey_settings(self._user_dir), corners=list(cd.KEY_CORNERS)),
             "strikes": dict(cd.strikes_settings(self._user_dir), choices=list(cd.STRIKE_SECONDS)),
@@ -184,6 +185,9 @@ class Api:
 
     def set_rings(self, on):
         return self._do(lambda: cd.set_rings(self._user_dir, bool(on), running=self._running))
+
+    def set_zoom(self, height):
+        return self._do(lambda: cd.set_zoom_height(self._user_dir, height, running=self._running))
 
     def set_recorder(self, on):
         def action():

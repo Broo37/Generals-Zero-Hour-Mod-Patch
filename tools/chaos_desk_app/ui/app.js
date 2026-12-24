@@ -209,6 +209,19 @@
       btn.addEventListener("click", function () { call("set_hotkeys", "corner", c); });
       corner.appendChild(btn);
     });
+    var z = state.zoom || { height: 310, choices: [] };
+    var zoom = $("zoom-height");
+    zoom.innerHTML = "";
+    zoom.appendChild(el("span", "name", "Zoom-out height" + (z.choices.indexOf(z.height) < 0 ? " (now " + z.height + ")" : "")));
+    z.choices.forEach(function (h) {
+      var btn = el("button", "", h === 310 ? "310 (normal)" : String(h));
+      btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", z.height === h ? "true" : "false");
+      btn.disabled = state.busy;
+      btn.addEventListener("click", function () { call("set_zoom", h); });
+      zoom.appendChild(btn);
+    });
     var f = state.font || { file: "", name: "", folder: "", fonts: [] };
     $("font-state").textContent = f.name || "game default";
     $("font-folder").disabled = state.busy;

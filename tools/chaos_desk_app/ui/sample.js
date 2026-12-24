@@ -57,6 +57,7 @@
     hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,
     recorder: true,
+    zoom: { height: 450, choices: [310, 350, 400, 450, 500, 600] },
     hotkeys: { on: true, corner: "BottomLeft", corners: ["BottomLeft", "BottomRight", "TopLeft", "TopRight"] },
     strikes: { on: true, seconds: 60, choices: [30, 60, 90, 120] },
     font: { file: "D:\\Fonts\\Rajdhani-Bold.ttf", name: "Rajdhani-Bold.ttf", folder: "D:\\Fonts", fonts: ["ComicShannsMonoNerdFont-Regular.otf", "Rajdhani-Bold.ttf", "Tiny5-Regular.ttf"] },
@@ -77,6 +78,7 @@
     if (name === "set_strikes") state.strikes[args[0]] = args[1];
     if (name === "set_hotkeys") state.hotkeys[args[0]] = args[1];
     if (name === "set_recorder") state.recorder = args[0];
+    if (name === "set_zoom") state.zoom.height = args[0];
     if (name === "set_font") { state.font.name = args[0]; state.font.file = args[0] ? "D:\\Fonts\\" + args[0] : ""; }
     if (name === "remove_picture") state.hud.picture = false;
     return state;

@@ -464,6 +464,29 @@ def set_font(user_dir, path, running=None):
     _hud_write(user_dir, "FontFile", path or "", FONT_FILE, "utf-8")
 
 
+OPTIONS_FILE = "Options.ini"                        # the game's own options; Vanguard reads MaxCameraHeight there
+ZOOM_HEIGHTS = (310, 350, 400, 450, 500, 600)       # 310 is Vanguard's own; View.h allows 100 to 1000
+ZOOM_DEFAULT = 310
+
+
+def zoom_height(user_dir):
+    """How far the camera may zoom out (Options.ini MaxCameraHeight), kept inside the game's own 100 to 1000."""
+    lines = _hud_lines(user_dir, OPTIONS_FILE) if user_dir else {}
+    try:
+        height = int(float(lines.get("maxcameraheight", "")))
+    except ValueError:
+        return ZOOM_DEFAULT
+    return min(max(height, 100), 1000)
+
+
+def set_zoom_height(user_dir, height, running=None):
+    """One of ZOOM_HEIGHTS into Options.ini; every other line of the game's options stays as it is."""
+    if isinstance(height, bool) or height not in ZOOM_HEIGHTS:
+        raise DeskError("That is not a zoom-out choice.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "MaxCameraHeight", str(height), OPTIONS_FILE)
+
+
 KEYS_FILE = "CommandButtonHotKeys.ini"              # the game's own key file: the user's key bindings live here too
 KEY_CORNERS = ("BottomLeft", "BottomRight", "TopLeft", "TopRight")     # the game's own words (HotKey.cpp)
 

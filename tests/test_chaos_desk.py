@@ -608,6 +608,29 @@ class RingsAndFontTests(unittest.TestCase):
         self.assertEqual((len(names), os.path.basename(last)), (3, names[-1]))
         self.assertEqual(cd.keep_log(os.path.join(self.user, "none")), "")
 
+    def test_zoom_height_changes_only_its_line_of_the_options(self):
+        self.assertEqual(cd.zoom_height(self.user), 310)                # no file: Vanguard's own
+        own = b"UseShadowVolumes = no\r\nMaxCameraHeight = 450\r\nGXDisplayMode = borderless\r\n"
+        with open(os.path.join(self.user, cd.OPTIONS_FILE), "wb") as f:
+            f.write(own)
+        self.assertEqual(cd.zoom_height(self.user), 450)
+        cd.set_zoom_height(self.user, 600, running=lambda: False)
+        with open(os.path.join(self.user, cd.OPTIONS_FILE), "rb") as f:
+            self.assertEqual(f.read(), own.replace(b"450", b"600"))
+        self.assertEqual(cd.zoom_height(self.user), 600)
+        for bad in (700, "450", True, None):
+            with self.assertRaises(cd.DeskError):
+                cd.set_zoom_height(self.user, bad, running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_zoom_height(self.user, 350, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        with open(os.path.join(self.user, cd.OPTIONS_FILE), "wb") as f:
+            f.write(b"MaxCameraHeight = 99999.0\r\n")
+        self.assertEqual(cd.zoom_height(self.user), 1000)               # as the game clamps it
+        with open(os.path.join(self.user, cd.OPTIONS_FILE), "wb") as f:
+            f.write(b"MaxCameraHeight = far\r\n")
+        self.assertEqual(cd.zoom_height(self.user), 310)
+
     def test_strikes_file(self):
         self.assertEqual(cd.strikes_settings(self.user), {"on": True, "seconds": 60})
         self.assertEqual(cd.strikes_settings(""), {"on": True, "seconds": 60})
