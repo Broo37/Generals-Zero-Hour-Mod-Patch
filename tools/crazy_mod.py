@@ -389,6 +389,46 @@ def drop_unknown_upgrades(block, known):
     return block._replace(text="".join(line for k, line in enumerate(lines) if k not in drop))
 
 
+# Chaos sells ONE Drone Package: its vehicles make a Battle, a Scout and a Hellfire Drone at Upgrade_AmericaBattleDrone
+# (Crusader.ini), and the button's text says so. Crazy's units sell the three one at a time, each module shutting out
+# the other two; Chaos has no Scout / Hellfire upgrade, so the upgrade drop left Crazy's units one drone (the user,
+# 2026-12-24: "only 1 drone appear?").
+DRONE_PACKAGE = ("OCL_AmericanBattleDrone", "OCL_AmericanScoutDrone", "OCL_AmericanHellfireDrone")
+DRONE_UPGRADE = "Upgrade_AmericaBattleDrone"
+
+
+def drone_package(block):
+    """The block with its three drone modules all triggered by the Battle Drone upgrade and none shutting out another
+    (their ConflictsWith lines go), as Chaos's own vehicles have them. A block that makes none of the three comes back
+    unchanged; one that makes some of them, or one twice, raises CrazyMismatch. Run it before drop_unknown_upgrades."""
+    lines = block.text.splitlines(keepends=True)
+    found = {}
+    for i, j in _module_spans(lines):
+        if not re.match(r"^\s*Behavior\s*=\s*ObjectCreationUpgrade\b", _code(lines[i]), re.I):
+            continue
+        made = [n for k in range(i + 1, j) for n in _value_words(lines[k], "UpgradeObject")]
+        for name in DRONE_PACKAGE:
+            if name in made:
+                if name in found:
+                    raise CrazyMismatch(f"{block.name} makes {name} in two modules")
+                found[name] = (i, j)
+    if not found:
+        return block
+    if len(found) != len(DRONE_PACKAGE):
+        raise CrazyMismatch(f"{block.name} makes only {sorted(found)} of the drone package")
+    drop = set()
+    for i, j in found.values():
+        triggers = [k for k in range(i + 1, j) if _value_words(lines[k], "TriggeredBy")]
+        if len(triggers) != 1:
+            raise CrazyMismatch(f"{block.name}: a drone module with {len(triggers)} TriggeredBy lines")
+        k = triggers[0]
+        m = re.match(r"^(\s*TriggeredBy\s*=\s*)(\S+)", lines[k], re.I)
+        if m.group(2) != DRONE_UPGRADE:
+            lines[k] = m.group(1) + DRONE_UPGRADE + lines[k][m.end():]
+        drop.update(k for k in range(i + 1, j) if re.match(r"^\s*ConflictsWith\s*=", _code(lines[k]), re.I))
+    return block._replace(text="".join(line for k, line in enumerate(lines) if k not in drop))
+
+
 # the Cookie Crawler's Doughball Wheels come built in (the user, 2026-12-19: "built in bro, keep $1000"): its faster
 # locomotor and ball-wheel models from the start, without the upgrade (Upgrade blocks can't be shipped)
 CRAWLER = "Cook_GLAVehicleBattleBus"

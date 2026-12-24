@@ -619,6 +619,55 @@ class DropUnknownUpgradesTest(unittest.TestCase):
         self.assertEqual(cm.drop_unknown_upgrades(lord, self.known), lord)
 
 
+def _drone_modules(text):
+    """[(what it makes, what triggers it, its ConflictsWith names)] of a unit's ObjectCreationUpgrade modules."""
+    out = []
+    for m in re.finditer(r"(?ms)^\s*Behavior\s*=\s*ObjectCreationUpgrade\s+\S+.*?^\s*End\b", text):
+        f = {k.lower(): v for k, v in re.findall(r"(?m)^\s*(\w+)\s*=\s*([^;\r\n]*)", m.group(0)) if k != "Behavior"}
+        out.append((f.get("upgradeobject", "").strip(), f.get("triggeredby", "").strip(),
+                    f.get("conflictswith", "").strip()))
+    return out
+
+
+@unittest.skipUnless(HAVE_CRAZY, NEED)
+class DronePackageTest(unittest.TestCase):
+    """Chaos sells one Drone Package (Battle + Scout + Hellfire Drone at Upgrade_AmericaBattleDrone); Crazy's units
+    sell the three one at a time. Without this the Scout and Hellfire modules name upgrades Chaos lacks and go."""
+
+    def test_three_drones_at_the_one_upgrade(self):
+        for name in ("americatanksuper", "americatankpaladinbuzzsaw", "americavehiclefantruck"):
+            got = cm.drone_package(crazy().blocks[("object", name)])
+            drones = [d for d in _drone_modules(got.text) if "Drone" in d[0]]
+            self.assertEqual(drones, [("OCL_AmericanBattleDrone", "Upgrade_AmericaBattleDrone", ""),
+                                      ("OCL_AmericanScoutDrone", "Upgrade_AmericaBattleDrone", ""),
+                                      ("OCL_AmericanHellfireDrone", "Upgrade_AmericaBattleDrone", "")], name)
+
+    def test_survives_the_upgrade_drop(self):
+        known = set(chaos().ini["Upgrade"])
+        tank = crazy().blocks[("object", "americatanksuper")]
+        got = cm.drop_unknown_upgrades(cm.drone_package(tank), known)
+        self.assertEqual([d[0] for d in _drone_modules(got.text) if "Drone" in d[0]],
+                         ["OCL_AmericanBattleDrone", "OCL_AmericanScoutDrone", "OCL_AmericanHellfireDrone"])
+
+    def test_only_those_lines_change(self):
+        import difflib
+        tank = crazy().blocks[("object", "americatanksuper")]
+        got = cm.drone_package(tank)
+        diff = [d for d in difflib.ndiff(tank.text.splitlines(), got.text.splitlines()) if d[:1] in "+-"]
+        self.assertEqual(sorted(d[2:].split()[0] for d in diff),
+                         ["ConflictsWith"] * 3 + ["TriggeredBy"] * 4)       # 2 lines rewritten = 2 gone + 2 new
+
+    def test_other_units_come_back_unchanged(self):
+        lord = crazy().blocks[("object", "tank_chinatankubergattling")]
+        self.assertEqual(cm.drone_package(lord), lord)
+
+    def test_half_a_package_stops(self):
+        tank = crazy().blocks[("object", "americatanksuper")]
+        broken = tank._replace(text=tank.text.replace("OCL_AmericanHellfireDrone", "OCL_SomethingElse"))
+        with self.assertRaises(cm.CrazyMismatch):
+            cm.drone_package(broken)
+
+
 @unittest.skipUnless(HAVE_CRAZY, NEED)
 class DoughballTest(unittest.TestCase):
     @classmethod
