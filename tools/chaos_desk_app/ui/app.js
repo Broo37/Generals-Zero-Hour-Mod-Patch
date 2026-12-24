@@ -91,8 +91,11 @@
     $("pending").hidden = !state.pending || state.busy;
     var apply = $("apply");
     apply.className = "apply" + (state.busy ? " busy" : state.pending ? " ready" : "");
-    apply.textContent = state.busy ? "Applying..." : state.pending ? "Apply changes" : "Build again";
-    apply.disabled = state.busy;
+    apply.textContent = state.busy ? "Building..." : "Build";
+    apply.disabled = state.busy || !state.pending;            // nothing to build: Play is the button
+    apply.hidden = !state.is_chaos;
+    $("again").hidden = state.pending || state.busy;          // the same build once more, e.g. after an add-on's files changed
+    $("again").disabled = state.busy;
 
     var addons = $("addons");
     addons.innerHTML = "";
@@ -224,8 +227,8 @@
     if (!f.fonts.length) fonts.appendChild(el("span", "empty", f.folder ? "No .ttf or .otf files in that folder." : "Choose a folder to see its font files."));
 
     $("hint").textContent = state.busy ? "Building the Chaos package. This takes a moment."
-      : state.is_chaos && state.pending ? "Play uses the add-ons from the last finished Apply." : "";
-    $("play").disabled = state.busy || !b.commit;
+      : state.is_chaos && state.pending ? "Add-on changes are not built yet. Press Build, then Play." : "";
+    $("play").disabled = state.busy || !b.commit || (state.is_chaos && state.pending);
     $("settings").disabled = state.busy;
 
     clearTimeout(timer);
@@ -249,6 +252,7 @@
   }
 
   $("apply").addEventListener("click", function () { call("apply"); });
+  $("again").addEventListener("click", function () { call("apply"); });
   $("play").addEventListener("click", function () { call("play"); });
   $("settings").addEventListener("click", function () { call("open_settings"); });
   $("open-mod").addEventListener("click", function () { call("open_folder", "mod"); });

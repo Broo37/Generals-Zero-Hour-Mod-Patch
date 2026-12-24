@@ -120,7 +120,7 @@ class ApiTests(unittest.TestCase):
         api.apply()
         s = api.toggle_addon("Ctrl Bar Pro", True)               # switch put back: the folder is still half built
         self.assertTrue(s["pending"])
-        self.assertEqual(api.play()["message"], "The last Apply did not finish. Press Apply changes first.")
+        self.assertEqual(api.play()["message"], "The last build did not finish. Press Build first.")
         self.assertEqual(self.started, [])
         again = self.api()                                        # and after closing the window
         self.assertTrue(again.state()["pending"])
@@ -315,6 +315,16 @@ class ApiTests(unittest.TestCase):
         live = next(a for a in s["addons"] if a["name"] == cd.LIVE_LOOK)
         self.assertEqual((s["message"], live["on"], live["needs_build"], s["names"]["live"]), ("", True, False, True))
         self.assertNotIn("Chaos Cameo Names", [a["name"] for a in s["addons"] if a["on"]])
+
+    def test_play_waits_for_unbuilt_add_on_changes(self):
+        api = self.api()
+        first = api.state()["addons"][0]
+        s = api.toggle_addon(first["name"], not first["on"])
+        self.assertTrue(s["pending"])
+        self.assertEqual(api.play()["message"], "Your add-on changes are not built yet. Press Build first.")
+        self.assertEqual(self.started, [])
+        api.toggle_addon(first["name"], first["on"])                    # back to what was built
+        self.assertEqual(api.play()["message"], "")
 
     def test_strike_warnings_row(self):
         api = self.api()

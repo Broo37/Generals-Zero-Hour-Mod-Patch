@@ -16,7 +16,8 @@ if __name__ == "__main__":      # started as a file: the repo is two folders up
 from tools import chaos_desk as cd, vanguard_mod as vm  # noqa: E402
 
 UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "index.html")
-UNFINISHED = "The last Apply did not finish. Press Apply changes first."
+UNFINISHED = "The last build did not finish. Press Build first."
+NOT_BUILT = "Your add-on changes are not built yet. Press Build first."
 
 
 def build_warnings(mod_dir):
@@ -302,6 +303,8 @@ class Api:
                 raise cd.DeskError("The game is already running.")
             if self._settings["mod"] == vm.MOD_NAME and self._settings.get("applying") is not None:
                 raise cd.DeskError(UNFINISHED)
+            if self._settings["mod"] == vm.MOD_NAME and cd.pending(self._settings):
+                raise cd.DeskError(NOT_BUILT)
             cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir)
             try:
                 self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
