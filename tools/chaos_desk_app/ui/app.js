@@ -193,7 +193,9 @@
     keys.appendChild(switchRow(hk.on, false, "Shortcut letter on buttons",
       "The small key letter on each command button. Your key bindings stay as they are.", "",
       function (on) { call("set_hotkeys", "on", on); }));
-    keys.appendChild(switchRow(state.recorder !== false, false, "Flight recorder",
+    var rec = $("recorder");
+    rec.innerHTML = "";
+    rec.appendChild(switchRow(state.recorder !== false, false, "Flight recorder",
       "The game keeps a diary while you play: what the new features did, pictures of them, and frame timing. Your screenshot key leaves a mark in it.", "",
       function (on) { call("set_recorder", on); }));
     var corner = $("hotkey-corner");
