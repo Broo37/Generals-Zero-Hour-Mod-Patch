@@ -548,7 +548,7 @@
   }
 
   function addonThumb(a) {
-    if (!a.picture) return el("span", "shot none");
+    if (!a.picture) return a.wanted ? el("span", "shot none", "Screenshot wanted") : el("span", "shot gap");
     var b = el("button", "shot");
     b.type = "button";
     b.setAttribute("data-addon", a.name);

@@ -432,7 +432,12 @@ add-on row can show a small picture; a click opens it large (Esc, the cross, or 
 - Checked with sample data in a browser (list at 1300 px, large view) and the real files through
   `cd.addon_picture` (sizes above). Not yet seen by the user in the real window.
 
-User checks: (1) Library -> Add-ons: six rows show a picture, the rest an empty box; (2) click a picture: it opens
+- **Screenshot wanted (user, 2026-12-25):** Avenger Reach, Private Tweaks and Tooltip Marks wait for the user's
+  in-game screenshots: their row shows a dashed box with "Screenshot wanted" (set `ADDON_WANTED`, state key
+  `wanted`) until a `preview.png` is in their folder. Zoom Out, Classic Cameos for SW and Ctrl Bar Pro are skipped on
+  the user's word: no box, no picture.
+
+User checks: (1) Library -> Add-ons: six rows show a picture, three say "Screenshot wanted", three show nothing; (2) click a picture: it opens
 large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 
 ## Faction girls

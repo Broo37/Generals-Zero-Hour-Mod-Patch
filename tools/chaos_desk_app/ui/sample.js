@@ -40,7 +40,8 @@
       return { name: n, note: notes[n], on: on.indexOf(n) >= 0, look: look,
                group: look ? "Button names" : bar ? "Bottom bar" : "",
                ready: n !== "Classic Cameos for SW", needs_build: n === "Chaos Cameo Names Live",
-               picture: look || n === "Chaos Heavy Weapons Plant" || n === "Chaos Vanguard Bar" };
+               picture: look || n === "Chaos Heavy Weapons Plant" || n === "Chaos Vanguard Bar",
+               wanted: ["Chaos Avenger Reach", "Chaos Private Tweaks", "Chaos Tooltip Marks"].indexOf(n) >= 0 };
     }),
     groups: ["Button names", "Bottom bar"],
     names: { names: true, badges: true, size: 100, sizes: [60, 80, 100, 120, 140, 160], live: false },

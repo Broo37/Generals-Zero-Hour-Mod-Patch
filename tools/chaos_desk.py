@@ -256,6 +256,9 @@ ADDON_PICTURES = {       # add-on folder name, lower case -> a file in the repos
     "chaos heavy weapons plant": "previews/heavy-weapons-plant.png",
     "chaos vanguard bar": "previews/vanguard-bar-theme-4-mix.png",
 }
+# Add-ons the user will send an in-game screenshot for (2026-12-25): their row says so until a picture is there.
+# An add-on in neither table shows no picture box at all.
+ADDON_WANTED = {"chaos avenger reach", "chaos private tweaks", "chaos tooltip marks"}
 ADDON_OWN = ("preview.png", "preview.jpg", "preview.jpeg", "preview.webp")
 ADDON_SMALL, ADDON_LARGE = 480, 1600      # widest, in pixels: the row's picture and the one a click opens
 

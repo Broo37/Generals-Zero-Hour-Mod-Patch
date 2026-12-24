@@ -128,6 +128,7 @@ class Api:
             "addons": [{"name": a["name"], "note": a["note"], "on": a["name"] in chosen, "look": a["name"] in cd.LOOKS,
                         "group": cd.group_of(a["name"]), "ready": a["ready"],
                         "picture": bool(cd.addon_picture_file(a["name"], self._game_dir)),
+                        "wanted": a["name"].lower() in cd.ADDON_WANTED,
                         "needs_build": a["name"] == cd.LIVE_LOOK and not live}
                        for a in addons],
             "groups": [title for title, _ in cd.GROUPS],

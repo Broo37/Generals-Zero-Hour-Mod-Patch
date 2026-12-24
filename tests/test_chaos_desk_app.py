@@ -2,6 +2,7 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 from tools import chaos_desk as cd, vanguard_mod as vm
 from tools.chaos_desk_app import app as desk_app
@@ -134,6 +135,11 @@ class ApiTests(unittest.TestCase):
         Image.new("RGB", (40, 20), (9, 9, 9)).save(os.path.join(folder, "preview.png"))
         api = self.api()
         self.assertEqual({a["name"]: a["picture"] for a in api.state()["addons"]}["Ctrl Bar Pro"], True)
+        self.assertEqual({a["name"]: a["wanted"] for a in api.state()["addons"]},
+                         {"Chaos Cameo Names": False, "Chaos Cameo Names Classic": False, "Chaos Zoom Out": False,
+                          "Ctrl Bar Pro": False, "Empty One": False})
+        with mock.patch.object(cd, "ADDON_WANTED", {"chaos zoom out"}):
+            self.assertTrue({a["name"]: a["wanted"] for a in api.state()["addons"]}["Chaos Zoom Out"])
         self.assertEqual(api.addon_picture("..\\Addons"), "")        # (a real picture would be cached beside our settings)
         self.assertEqual(api.addon_picture("Empty One"), "")
 
