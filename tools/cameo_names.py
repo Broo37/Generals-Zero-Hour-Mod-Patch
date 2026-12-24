@@ -2491,11 +2491,38 @@ def live_art_sheet(names):
     return tga_bytes(sheet), "\r\n".join(ini)
 
 
-def _live_row(tag, key, name, kind="", hit=None, stealth=None, power=None):
+def energy(chaos, obj):
+    """The power an object gives (+) or uses (-) once built: its EnergyProduction; a build stub's when its variations
+    agree. 0 for none, a missing object or variations that disagree. Upgrades' bonuses (Control Rods) are not in it."""
+    OB = chaos.ini["Object"]
+    if (obj or "").lower() not in OB:
+        return 0
+
+    def one(o):
+        try:
+            return int(_first(OB, o, "EnergyProduction") or 0) if o.lower() in OB else None
+        except ValueError:
+            return None
+    variations = (_first(OB, obj, "BuildVariations") or "").split()
+    got = {one(v) for v in variations} if variations else {one(obj)}
+    value = got.pop() if len(got) == 1 else None
+    return value or 0
+
+
+def button_energy(chaos, button):
+    """energy() of what a build button builds (DOZER_CONSTRUCT / UNIT_BUILD), else 0."""
+    b = chaos.ini["CommandButton"].get((button or "").lower())
+    f = dict(_fields(b["lines"])) if b else {}
+    return energy(chaos, f.get("Object")) if f.get("Command", "").upper() in ("DOZER_CONSTRUCT", "UNIT_BUILD") else 0
+
+
+def _live_row(tag, key, name, kind="", hit=None, stealth=None, power=None, energy=0):
     """One list row. A kind without an icon is left out; the power flag is only set where the yellow badge has an
-    icon to sit on. Raises LiveNameMismatch for a tab or a line break in a field."""
+    icon to sit on; the power number (the user's pick D, 2026-12-24: the badge shows it in place of its icon) only
+    where there is a badge. Raises LiveNameMismatch for a tab or a line break in a field."""
     kind = kind if kind in LIVE_KINDS else ""
-    fields = [tag, key, name, kind, *_live_hit_fields(hit, stealth), "1" if power is True and kind else ""]
+    fields = [tag, key, name, kind, *_live_hit_fields(hit, stealth), "1" if power is True and kind else "",
+              "%+d" % energy if energy and kind else ""]
     for f in fields:
         if "\t" in f or "\r" in f or "\n" in f:
             raise LiveNameMismatch(f"{key}: a tab or a line break in {f!r}")
@@ -2503,12 +2530,13 @@ def _live_row(tag, key, name, kind="", hit=None, stealth=None, power=None):
 
 
 def live_rows(chaos, entries, skipped):
-    """The list's rows as tuples (tag, key, name, kind, air, ground, detect, hide, power): a B row per button of a
+    """The list's rows as tuples (tag, key, name, kind, air, ground, detect, hide, power, energy): a B row per button of a
     used command set (a skipped one with an empty name: the game then draws none, as the picture looks leave it
     plain), a T row per object the player can have that has a name (collect_redraws's objects: build queues,
     passengers, garrisons and the portrait show a unit, not a button), a U row per upgrade with a name."""
     OB, UP = chaos.ini["Object"], chaos.ini["Upgrade"]
-    rows = [_live_row("B", e.button, e.name, e.kind, e.hit, e.stealth, e.power) for e in entries]
+    rows = [_live_row("B", e.button, e.name, e.kind, e.hit, e.stealth, e.power, button_energy(chaos, e.button))
+            for e in entries]
     rows += [_live_row("B", e.button, "") for e in skipped]
     built = built_objects(chaos)
     for k in sorted(OB):
@@ -2518,7 +2546,7 @@ def live_rows(chaos, entries, skipped):
         name = _object_name(chaos, k)
         if name:
             rows.append(_live_row("T", OB[k]["name"], name, chaos.kind(k), can_hit(chaos, k), stealth_levels(chaos, k),
-                                  low_power(chaos, k)))
+                                  low_power(chaos, k), energy(chaos, k)))
     for k in sorted(UP):
         name = _short(_clean(chaos.strings.get((_first(UP, k, "DisplayName") or "").lower(), "")))
         if name:
@@ -2536,7 +2564,8 @@ def live_rows(chaos, entries, skipped):
 def names_list(rows):
     """The text of LIVE_LIST for live_rows' rows (UTF-8 when encoded; the game cuts fields at tabs)."""
     head = ["# Cameo Names Live: the names and badges our Generals Vanguard build draws on buttons.",
-            "# B button / T object / U upgrade, then: name, kind, air, ground, detect, hide, power. Tab separated.",
+            "# B button / T object / U upgrade, then: name, kind, air, ground, detect, hide, power, energy. Tab "
+            "separated.",
             "# Generated, do not edit."]
     return "\n".join(head + ["\t".join(r) for r in rows]) + "\n"
 

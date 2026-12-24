@@ -115,10 +115,10 @@ class BadgeTests(unittest.TestCase):
 class RowTests(unittest.TestCase):
     def test_row(self):
         self.assertEqual(cn._live_row("B", "Cmd", "Overlord", "Vehicle", ("later", "now"), ("off", "now"), True),
-                         "B\tCmd\tOverlord\tVehicle\tlater\tnow\t\tnow\t1")
-        self.assertEqual(cn._live_row("B", "Cmd", ""), "B\tCmd\t\t\t\t\t\t\t")
+                         "B\tCmd\tOverlord\tVehicle\tlater\tnow\t\tnow\t1\t")
+        self.assertEqual(cn._live_row("B", "Cmd", ""), "B\tCmd\t\t\t\t\t\t\t\t")
         # no icon: no kind, and no yellow badge to show either
-        self.assertEqual(cn._live_row("T", "Obj", "Supply Pile", "Other", None, None, True), "T\tObj\tSupply Pile\t\t\t\t\t\t")
+        self.assertEqual(cn._live_row("T", "Obj", "Supply Pile", "Other", None, None, True), "T\tObj\tSupply Pile\t\t\t\t\t\t\t")
         self.assertEqual(cn._live_row("T", "Obj", "Bunker", "Building", None, None, False).split("\t")[8], "")
 
     def test_row_refuses_a_tab_or_line_break(self):
@@ -178,7 +178,7 @@ class LiveBuildTests(unittest.TestCase):
     def test_every_field_is_clean(self):
         for line in self.text.split("\n"):
             if line and not line.startswith("#"):
-                self.assertEqual(line.count("\t"), 8, line)
+                self.assertEqual(line.count("\t"), 9, line)
                 self.assertNotIn("\r", line)
 
     def test_every_shown_button_has_its_name(self):
@@ -205,6 +205,30 @@ class LiveBuildTests(unittest.TestCase):
                 self.assertEqual(self.rows["T"][obj][0], name, obj)
         overlord = self.rows["T"]["chinatankoverlord"]
         self.assertEqual(overlord[:2], ("Overlord", "vehicle"))
+
+    def test_power_numbers(self):
+        # the user's pick D, 2026-12-24: a building's badge shows the power it uses or gives
+        import re as _re
+        OB = self.chaos.ini["Object"]
+        self.assertEqual(cn._live_row("B", "Cmd", "Reactor", "Building", energy=5).split("\t")[9], "+5")
+        self.assertEqual(cn._live_row("B", "Cmd", "Turret", "Building", energy=-4).split("\t")[9], "-4")
+        self.assertEqual(cn._live_row("B", "Cmd", "Odd", "", energy=-4).split("\t")[9], "")     # no badge, no number
+        self.assertEqual(cn.energy(self.chaos, "AmericaPowerPlant"), int(cn._first(OB, "americapowerplant", "EnergyProduction")))
+        self.assertGreater(cn.energy(self.chaos, "AmericaPowerPlant"), 0)
+        self.assertLess(cn.energy(self.chaos, "AmericaPatriotBattery"), 0)
+        self.assertEqual(cn.energy(self.chaos, "AmericaTankCrusader"), 0)
+        self.assertEqual(cn.energy(self.chaos, "NoSuchObject"), 0)
+        self.assertEqual(cn.button_energy(self.chaos, "Command_ConstructAmericaPowerPlant"),
+                         cn.energy(self.chaos, "AmericaPowerPlant"))
+        self.assertEqual(cn.button_energy(self.chaos, "Command_Stop"), 0)
+        text = bigfile.read_file(self.out, cn.LIVE_LIST).decode("utf-8")
+        numbers = [l.split("\t") for l in text.splitlines() if l[:1] in "BT" and l.split("\t")[9]]
+        self.assertGreater(len(numbers), 100)
+        for f in numbers:
+            self.assertRegex(f[9], r"^[+-][1-9]\d*$", f[1])
+            self.assertTrue(f[3], f[1])
+        row = next(f for f in numbers if f[0] == "B" and f[1] == "Command_ConstructAmericaPowerPlant")
+        self.assertEqual(row[9], "%+d" % cn.energy(self.chaos, "AmericaPowerPlant"))
 
     def test_upgrades(self):
         UP = self.chaos.ini["Upgrade"]
