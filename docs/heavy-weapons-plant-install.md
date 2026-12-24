@@ -675,3 +675,11 @@ Typhoon Truck (2026-12-24), Generals Vanguard, skirmish as any USA general:
 - 2026-12-24 the user, after playing with the missile and the parked trucks: "looks ok to me". A general OK, with
   nothing reported wrong; checks 27-39 were not reported one by one. The same day, after trying the Fan Truck boost
   against the four checks: "ALL ok bro how hilarious this is". Checks 40-43 PASSED.
+- 2026-12-24 Typhoon Truck (branch `hwp-missile`, dcd72f9, after the final review's brake fix) INSTALLED on the user's
+  "install bro": plant `06D59044`, Tooltip Marks `8DB4BCF3`, Cameo Names Modern `795D04C8` / Classic `C83FAF9A` /
+  Tactical `8531B28E` / Live `41B7CF21` (the look in use; built on `typhoon-live`) into their add-on folders, and the
+  plant, Tooltip Marks and Live as Vanguard's `V015` / `V014` / `V016`; all 9 copies match by sha256 (old ones in
+  `dist\backup\2026-12-24-before-typhoon\` and `...-vanguard-before-typhoon\`). The game was running and was closed
+  first. Load check: Vanguard's own exe reached the menu in 13 s, our build in 8 s, no crash report. Suite on the
+  branch: 1710 ran; besides `test_real_layout`, 4 map test files fail here because the branch is older than main's
+  map renames (to be checked on main after the merge). Checks 44-47 pending.
