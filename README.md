@@ -20,6 +20,7 @@ Each add-on is a small `.gib` archive that GenLauncher loads next to its mod; th
 | Add-on | In one line |
 |---|---|
 | [Chaos Cameo Names](docs/cameo-names-install.md) | The name and an icon on every button picture, and each unit's numbers (HP, Range, Dmg, Cooldown...) in its tooltip. Three looks: Modern, Classic, Tactical |
+| [Cameo Names Live](docs/vanguard-live-names-install.md) | A fourth look for our own Vanguard build only: the game draws the names and badges itself, sharp at any size; 6.5 MB instead of 75 MB of pictures; 192 plain-game pictures in HD. Built, not played yet |
 | [Chaos Tooltip Marks](docs/tooltip-marks-install.md) | `+ STRONG vs.` / `- WEAK vs.` so those tooltip lines stand out |
 | [Chaos Private Tweaks](docs/private-tweaks-install.md) | Generals Challenge missions only: money, a truce, strike warnings, a defense checklist |
 | [Chaos Avenger Reach](docs/avenger-reach-install.md) | Avengers shoot down missiles out to 180 instead of 100 |
@@ -49,6 +50,8 @@ Details: [cameo-names-install.md](docs/cameo-names-install.md)
   paid upgrade.
 - **Three looks**, one add-on each (turn on only one): **Modern** (Arial Narrow Bold), **Classic** (Tiny5 pixel
   capitals, old C&C style), **Tactical** (Rajdhani Bold, long names wrap).
+- **Live** (our own Generals Vanguard build only): a fourth look where the game draws the names and badges itself.
+  Details: [vanguard-live-names-install.md](docs/vanguard-live-names-install.md).
 - **Tooltip numbers:** every build tooltip ends with that unit's own numbers: HP, Speed, Power, Build time, then one
   line per target it can hit (`Ground:`, `Air:` or `Ground + Air:`, each with Range and Damage per shot [per second])
   and the soldiers a vehicle comes with (`Inside: Missile Defender ×2`), with Tooltip Marks' marks included.

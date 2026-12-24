@@ -3,8 +3,10 @@ superweapon, paid upgrade). Three looks, one add-on each (turn on only one in Ge
   --style modern   -> dist\\!!ChaosCameoNames.gib          (Arial Narrow Bold names on a dark strip)
   --style classic  -> dist\\!!ChaosCameoNamesClassic.gib   (Tiny5 pixel capitals on a dark band, old C&C style)
   --style tactical -> dist\\!!ChaosCameoNamesTactical.gib  (Rajdhani Bold names on a dark strip, long names wrap)
+  --style live     -> dist\\!!ChaosCameoNamesLive.gib      (our Generals Vanguard build only: the game draws the
+                      names and badges itself from Data\\GXButtonNames.txt; no name sheets; Tactical's tooltips)
 
-usage: python -I build_cameo_names.py [--style modern|classic|tactical] [--out <file>]
+usage: python -I build_cameo_names.py [--style modern|classic|tactical|live] [--out <file>]
                                       [--chaos <Chaos v49 folder>] [--game <ZH folder>]
 Each look also carries Chaos's Data\\Generals.str: Tooltip Marks' marked copy plus one text per build, power,
 upgrade and weapon button with that button's own lines (a build button's numbers, a power's Cooldown, an upgrade's
@@ -28,7 +30,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from tools import bigfile, heavy_weapons_plant, tip_font  # noqa: E402
-from tools.cameo_names import (Chaos, build_files, cell_key, own_button_pictures, own_pictures,  # noqa: E402
+from tools.cameo_names import (HD_INI, Chaos, build_files, cell_key, own_button_pictures, own_pictures,  # noqa: E402
                                str_entries)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,27 +50,34 @@ CTRL_BAR_PRO = ctrl_bar_pro_path(CHAOS_DIR)
 DEFAULT_OUT = os.path.join(HERE, "dist", "!!ChaosCameoNames.gib")
 CLASSIC_OUT = os.path.join(HERE, "dist", "!!ChaosCameoNamesClassic.gib")   # same internal files: never both on
 TACTICAL_OUT = os.path.join(HERE, "dist", "!!ChaosCameoNamesTactical.gib")
-OUTS = {"modern": DEFAULT_OUT, "classic": CLASSIC_OUT, "tactical": TACTICAL_OUT}
+LIVE_OUT = os.path.join(HERE, "dist", "!!ChaosCameoNamesLive.gib")
+# Vanguard's HD button pictures, in our own Vanguard build's game folder (Live only; skipped when not there)
+HD_CAMEOS = r"C:\dev\GeneralsX-run\GeneralsXPatch\!!GXCameoHD.big"
+OUTS = {"modern": DEFAULT_OUT, "classic": CLASSIC_OUT, "tactical": TACTICAL_OUT, "live": LIVE_OUT}
 
 
-def build(chaos_dir, game_dir, out_path, style="modern", ctrl_bar_pro=None):
+def build(chaos_dir, game_dir, out_path, style="modern", ctrl_bar_pro=None, hd_cameos=HD_CAMEOS):
     """Write the add-on archive in the given look; returns (entries, skipped, redraws, left). Tactical also writes
     its tooltip box archive (tip_font.ARCHIVE, from Ctrl Bar Pro's copy: ctrl_bar_pro, default the one next to
     chaos_dir) and font (tip_font.FONT_FILE) in the same folder. Raises before writing if anything is missing
     (FileNotFoundError without Ctrl Bar Pro's archive)."""
     chaos = Chaos(chaos_dir, game_dir)
     plant_files, plant_labels = heavy_weapons_plant.overlay(chaos)  # always in: unused labels and pictures cost nothing
-    own_files, own_images = own_pictures(chaos)            # 2026-12-19 vehicle crew: its own picture, our file copy
+    # 2026-12-19 vehicle crew: its own picture, our file copy. Not in Live: the game names a unit by what it is, so
+    # a picture two units share needs no copy
+    own_files, own_images = own_pictures(chaos) if style != "live" else ({}, {})
     art_files, buttons = own_button_pictures(chaos)        # 2026-12-20 own button art: read here, never shipped
     paths = [{p.lower() for p in f} for f in (plant_files, own_files, art_files)]
     clash = (paths[0] & paths[1]) | (paths[0] & paths[2]) | (paths[1] & paths[2])
     if clash:
         raise ValueError(f"two overlays ship {sorted(clash)}")
     chaos.add_overlay({**plant_files, **own_files, **art_files}, plant_labels, own_images, buttons)
-    files, entries, skipped, redraws, left = build_files(chaos, style)
+    # Live: Chaos's unchanged plain-game pictures point at Vanguard's HD ones (hd_cameos: its archive, None for none)
+    hd = hd_cameos if style == "live" and hd_cameos and os.path.exists(hd_cameos) else None
+    files, entries, skipped, redraws, left = build_files(chaos, style, hd)
     files.update(own_files)
     extras = {}
-    if style == "tactical":
+    if style in ("tactical", "live"):
         box = bigfile.read_file(ctrl_bar_pro or ctrl_bar_pro_path(chaos_dir), tip_font.WND_NAME).decode("latin-1")
         extras = {tip_font.ARCHIVE: {tip_font.WND_NAME: tip_font.popup_wnd(box).encode("latin-1")},
                   tip_font.FONT_FILE: tip_font.build_font()}
@@ -88,12 +97,27 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--style", choices=sorted(OUTS), default="modern")
     ap.add_argument("--out", help="default: dist\\!!ChaosCameoNames.gib (modern) / !!ChaosCameoNamesClassic.gib / "
-                                  "!!ChaosCameoNamesTactical.gib")
+                                  "!!ChaosCameoNamesTactical.gib / !!ChaosCameoNamesLive.gib")
     ap.add_argument("--chaos", default=CHAOS_DIR)
     ap.add_argument("--game", default=GAME_DIR)
     args = ap.parse_args()
     args.out = args.out or OUTS[args.style]
     entries, skipped, redraws, left = build(args.chaos, args.game, args.out, args.style)
+    if args.style == "live":
+        rows = [line.split("\t") for line in bigfile.read_file(args.out, "Data\\GXButtonNames.txt").decode("utf-8")
+                .splitlines() if line and not line.startswith("#")]
+        count = collections.Counter(r[0] for r in rows)
+        print(f"  {len(entries)} buttons; list: {count['B']} buttons ({len(skipped)} without a name), "
+              f"{count['T']} units and buildings, {count['U']} upgrades")
+        try:
+            print("  HD pictures" + bigfile.read_file(args.out, HD_INI).decode("latin-1").splitlines()[1][1:])
+        except KeyError:
+            print(f"  no HD pictures: {HD_CAMEOS} not found")
+        print(f"  {os.path.getsize(args.out) / 1e6:.1f} MB")
+        print(f"Wrote {args.out}")
+        folder = os.path.dirname(os.path.abspath(args.out))
+        print(f"Wrote {os.path.join(folder, tip_font.ARCHIVE)} (tooltip box: Live add-on folder)")
+        return 0
     pictures = {cell_key(e) for e in entries}
     kinds = collections.Counter(k or "no icon" for _p, _n, k, _h, _s, _w in pictures)
     sheets = sum(1 for e in bigfile.read_entries(args.out) if e[0].startswith("Art\\"))

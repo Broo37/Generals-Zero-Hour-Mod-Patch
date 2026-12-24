@@ -20,3 +20,6 @@ HAVE_CONTRA = os.path.exists(os.path.join(CONTRA_DIR, "!ContraXBeta2_INI.gib")) 
 CRAZY_DIR = r"D:\PROJECTFILE\Project_AI\cnc-generals\sources\crazy-mod"
 HAVE_CRAZY = os.path.exists(os.path.join(CRAZY_DIR, "00CrazyMod55.big")) and os.path.exists(
     os.path.join(CRAZY_DIR, "CrazyMod.big"))
+# Vanguard's HD button pictures in our own Vanguard build's game folder (Cameo Names Live, 2026-12-24)
+VANGUARD_HD_GIB = r"C:\dev\GeneralsX-run\GeneralsXPatch\!!GXCameoHD.big"
+HAVE_VANGUARD_HD = os.path.exists(VANGUARD_HD_GIB)

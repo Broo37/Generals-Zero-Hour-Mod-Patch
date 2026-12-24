@@ -21,7 +21,7 @@ import os
 import re
 import struct
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageStat
 
 from tools import bigfile, tip_font, tooltip_marks
 
@@ -2267,12 +2267,15 @@ def cell_key(x):
     return x.picture.lower(), x.name, x.kind, x.hit, x.stealth, x.power
 
 
-def build_files(chaos, style="modern"):
+def build_files(chaos, style="modern", hd_archive=None):
     """({archive path: bytes}, entries, skipped, redraws, left) for the add-on in the given look ("modern", "classic"
     or "tactical"). All looks give the same INI files and only the picture sheets differ, but for Tactical's
     Generals.str, whose own lines and marks carry its tooltip font's icons (tip_font). Button cells come first in a
     fixed order (CCN_CameoNames.ini does not change when redraws are added); a redraw reuses a button's cell when
-    picture, name and icon match, else gets a new cell after them."""
+    picture, name and icon match, else gets a new cell after them. "live" is the look whose names the game draws
+    itself (build_live_files): no name sheets, no redraws; hd_archive (Vanguard's HD picture archive) is its alone."""
+    if style == "live":
+        return build_live_files(chaos, hd_archive)
     painter = PAINTERS[style]
     entries, skipped = collect(chaos)
     redraws, left = collect_redraws(chaos, skipped)
@@ -2300,6 +2303,16 @@ def build_files(chaos, style="modern"):
     files[IMAGES_INI] = mapped_images_ini([(names[k], *pos[k]) for k in button_keys], buttons_title).encode("latin-1")
     files[REDRAW_INI] = mapped_images_ini([(r.picture, *pos[cell_key(r)]) for r in redraws],
                                           redraw_title).encode("latin-1")
+    files.update(_texts_and_buttons(chaos, entries, style == "tactical",
+                                    {e.button: names[cell_key(e)] for e in entries}))
+    return files, entries, skipped, redraws, left
+
+
+def _texts_and_buttons(chaos, entries, icons, pictures):
+    """{archive path: bytes} of a look's Data\\Generals.str and Data\\INI\\CommandButton.ini: the tooltip texts (with
+    the Tactical tooltip font's icons when `icons`) and the buttons, each pointing at its text and, for `pictures`
+    ({button: MappedImage name}), at its picture."""
+    files = {}
     # tooltip numbers (2026-11-29): Tooltip Marks' marked copy of Chaos's Generals.str, byte for byte but for the
     # promotion-screen texts that get a Cooldown line (2026-12-02), plus one text per build, power and upgrade button;
     # each of those buttons' DescriptLabel points at its own text
@@ -2309,7 +2322,7 @@ def build_files(chaos, style="modern"):
     if chaos.overlay_strings:          # an overlay's own labels (add_overlay), before Tactical's icon step checks the text
         marked = append_tips(marked, chaos.overlay_strings)
     iconize = None
-    if style == "tactical":   # its own tooltip font draws icons on Latin-1 characters (tip_font.ICONS, 2026-12-03)
+    if icons:                 # its own tooltip font draws icons on Latin-1 characters (tip_font.ICONS, 2026-12-03)
         tip_font.check_unused(marked)
         marked, iconize = tip_font.mark_icons(marked), tip_font.iconize
     texts = str_entries(marked)
@@ -2323,10 +2336,310 @@ def build_files(chaos, style="modern"):
     science = {label: tip_text(texts[label], [iconize(line) if iconize else line])
                for label, line in science_cooldowns(chaos).items() if label in texts and label not in plain}
     files[tooltip_marks.STR_NAME] = append_tips(edit_entries(marked, science), dict(tips.values())).encode("latin-1")
-    buttons = patch_buttons(chaos.command_button_ini(),
-                            {e.button: names[cell_key(e)] for e in entries})
+    buttons = patch_buttons(chaos.command_button_ini(), pictures)
     has_label = {b for b in tips if "DescriptLabel" in dict(_fields(CB[b.lower()]["lines"]))}
     buttons = patch_buttons(buttons, {b: label for b, (label, _t) in tips.items() if b in has_label}, "DescriptLabel")
     files["Data\\INI\\CommandButton.ini"] = add_field(    # a button Chaos left without one gets the line (2026-12-02)
         buttons, {b: label for b, (label, _t) in tips.items() if b not in has_label}, "DescriptLabel")
-    return files, entries, skipped, redraws, left
+    return files
+
+
+# ---------------------------------------------------------------- the Live look (2026-12-24 vanguard live names)
+
+# docs/superpowers/specs/2026-12-24-vanguard-live-names-design.md: our Generals Vanguard build draws each button's
+# name and badges itself (GXButtonNames.h), so this look ships no name sheets: a list of names (LIVE_LIST), one small
+# sheet of badge pictures, Tactical's tooltips, and the pictures of the buttons that got their own art.
+LIVE_LIST = "Data\\GXButtonNames.txt"
+LIVE_BADGES_TGA = "Art\\Textures\\GXBadges.tga"
+LIVE_BADGES_INI = "Data\\INI\\MappedImages\\HandCreated\\GXBadges.ini"
+LIVE_ART_TGA = "Art\\Textures\\CCN_OwnArtLive.tga"
+LIVE_ART_INI = "Data\\INI\\MappedImages\\HandCreated\\CCN_OwnArtLive.ini"
+LIVE_SCALE = 2                    # badges are drawn at twice their size on a 120 x 96 picture: sharp at 160 x 128
+LIVE_ART_CELL = (240, 192)        # an own-art picture as shipped: the size of Vanguard's HD button pictures
+LIVE_SHEET_W = 512
+LIVE_KINDS = ("Aircraft", "Building", "Infantry", "Vehicle", "General", "Superweapon", "Upgrade")
+
+
+class LiveNameMismatch(ValueError):
+    """A name or key that cannot go into the list: it holds a tab or a line break, or two rows share a key."""
+
+
+def live_kind_badge(kind, power=False, scale=LIVE_SCALE):
+    """_badge's box alone, RGBA, `scale` times its size on a CELL picture (18 px): the white kind icon on the dark
+    rounded box, or with `power` a dark icon on the yellow one. None for a kind without an icon."""
+    q = scale * 2                                  # drawn at twice the result, scaled down for smooth corners
+    mask = icon_mask(kind, round(CELL[1] * ICON) * q)
+    if not mask:
+        return None
+    pad = max(2, round(CELL[1] * .03)) * q
+    bw = mask.width + 2 * pad
+    im = Image.new("RGBA", (bw, bw), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rounded_rectangle((0, 0, bw - 1, bw - 1), radius=pad * 1.5,
+                                         fill=POWERED_BADGE + (255,) if power else (0, 0, 0, 150))
+    im.paste(Image.new("RGBA", mask.size, (ON_TILE if power else (255, 255, 255)) + (255,)), (pad, pad), mask)
+    return im.resize((bw // 2, bw // 2), Image.LANCZOS)
+
+
+def live_hit_badge(hit, stealth=None, scale=LIVE_SCALE):
+    """attack_badge's block alone, RGBA, `scale` times its size on a CELL picture (20 x 36, or 36 x 36 with both
+    columns): hit = (air, ground) or None, stealth = (detect, hide) or None, as on an Entry. None when neither shows
+    anything."""
+    shown = [(row, level, colour, kind) for row, (level, colour, kind)
+             in enumerate(zip(stealth or (), (STEALTH_EYE, STEALTH_GHOST), ("eye", "ghost"))) if level in ("now", "later")]
+    if not hit and not shown:
+        return None
+    q = scale * 2
+    box = _STEALTH_BOX if hit and shown else ATTACK_BOX
+    w, h = box[2] - box[0] + 1, box[3] - box[1] + 1
+    im = Image.new("RGBA", (w * q, h * q), (0, 0, 0, 0))
+    ImageDraw.Draw(im).rounded_rectangle((0, 0, w * q - 1, h * q - 1), radius=4.5 * q, fill=(0, 0, 0, 150))
+
+    def tile(x, y, level, colour, mask):
+        x, y, t = (x - box[0]) * q, (y - box[1]) * q, _TILE * q
+        if level != "off":
+            layer = Image.new("RGBA", (t, t), (0, 0, 0, 0))
+            d = ImageDraw.Draw(layer)
+            if level == "now":
+                d.rounded_rectangle((0, 0, t - 1, t - 1), radius=2.5 * q, fill=colour + (255,))
+            else:
+                d.rounded_rectangle((q // 2, q // 2, t - 1 - q // 2, t - 1 - q // 2), radius=2.5 * q,
+                                    outline=colour + (255,), width=max(1, round(1.25 * q)))
+            im.alpha_composite(layer, (x, y))
+        tint = ON_TILE if level == "now" else colour if level == "later" else DIM
+        im.paste(Image.new("RGBA", mask.size, tint + (255,)), (x + 2 * q, y + 2 * q), mask)
+
+    for (x, y), level, colour, kind in zip(_TILES, hit or (), (AIR, GROUND), ("Aircraft", "Vehicle")):
+        tile(x, y, level, colour, icon_mask(kind, 11 * q))
+    x = _STEALTH_X if hit else _TILES[0][0]
+    for row, level, colour, kind in shown:
+        tile(x, _TILES[row][1], level, colour, stealth_mask(kind, 11 * q))
+    return im.resize((w * scale, h * scale), Image.LANCZOS)
+
+
+def tga_bytes_alpha(img):
+    """32-bit uncompressed TGA with bottom-left origin and 8 alpha bits."""
+    img = img.convert("RGBA")
+    w, h = img.size
+    header = bytes([0, 0, 2]) + bytes(9) + w.to_bytes(2, "little") + h.to_bytes(2, "little") + bytes([32, 8])
+    rows = [img.crop((0, y, w, y + 1)).tobytes("raw", "BGRA") for y in range(h - 1, -1, -1)]
+    return header + b"".join(rows)
+
+
+def _live_hit_fields(hit, stealth):
+    """(air, ground, detect, hide) as the list holds them: "" for a tile that is not there; a stealth tile that is
+    off is not drawn, so it is not there either."""
+    air, ground = hit or ("", "")
+    detect, hide = ("" if v == "off" else v for v in (stealth or ("", "")))
+    return air, ground, detect, hide
+
+
+def live_badge_name(air, ground, detect, hide):
+    """The MappedImage the game looks for: GXBadge_hit_<air>_<ground>_<detect>_<hide>, x for a tile not there."""
+    return "GXBadge_hit_" + "_".join(v or "x" for v in (air, ground, detect, hide))
+
+
+def badge_sheet(hits=()):
+    """(TGA bytes, MappedImage INI text) of the badge pictures the game draws on buttons: GXBadge_kind_<kind> and
+    GXBadge_kind_<kind>_power for every LIVE_KINDS icon, and one GXBadge_hit_... block per (air, ground, detect, hide)
+    in `hits`. Shelf-packed with a 2 px gap on a LIVE_SHEET_W wide sheet whose height is a power of two."""
+    images = []
+    for kind in LIVE_KINDS:
+        images.append((f"GXBadge_kind_{kind.lower()}", live_kind_badge(kind)))
+        images.append((f"GXBadge_kind_{kind.lower()}_power", live_kind_badge(kind, power=True)))
+    for air, ground, detect, hide in sorted(set(hits)):
+        im = live_hit_badge((air, ground) if air or ground else None, (detect or "off", hide or "off"))
+        if im is not None:
+            images.append((live_badge_name(air, ground, detect, hide), im))
+    x = y = shelf = 0
+    places = []
+    for name, im in images:
+        if x + im.width > LIVE_SHEET_W:
+            x, y, shelf = 0, y + shelf + 2, 0
+        places.append((name, im, x, y))
+        x, shelf = x + im.width + 2, max(shelf, im.height)
+    height = 64
+    while height < y + shelf:
+        height *= 2
+    sheet = Image.new("RGBA", (LIVE_SHEET_W, height), (0, 0, 0, 0))
+    ini = ["; Cameo Names Live: the badges the game draws on buttons (generated, do not edit)", ""]
+    for name, im, left, top in places:
+        sheet.paste(im, (left, top))
+        ini += [f"MappedImage {name}", "  Texture = GXBadges.tga", f"  TextureWidth = {LIVE_SHEET_W}",
+                f"  TextureHeight = {height}",
+                f"  Coords = Left:{left} Top:{top} Right:{left + im.width} Bottom:{top + im.height}",
+                "  Status = NONE", "End", ""]
+    return tga_bytes_alpha(sheet), "\r\n".join(ini)
+
+
+def live_art_sheet(names):
+    """(TGA bytes, MappedImage INI text) for the OWN_ART pictures in `names`, each LIVE_ART_CELL, four to a row on a
+    1024 wide sheet: in the other looks these are painted into the name sheets; here the game shows them as they are."""
+    names = sorted(names)
+    cw, ch = LIVE_ART_CELL
+    height = 256
+    while height < ((len(names) + 3) // 4) * (ch + 2):
+        height *= 2
+    sheet = Image.new("RGB", (SHEET, height), (0, 0, 0))
+    ini = ["; Cameo Names Live: own button pictures (generated, do not edit)", ""]
+    for i, name in enumerate(names):
+        left, top = (i % 4) * (cw + 2), (i // 4) * (ch + 2)
+        with Image.open(os.path.join(PICTURES_DIR, OWN_ART[name])) as im:
+            sheet.paste(im.convert("RGB").resize(LIVE_ART_CELL, Image.LANCZOS), (left, top))
+        ini += [f"MappedImage {name}", "  Texture = CCN_OwnArtLive.tga", f"  TextureWidth = {SHEET}",
+                f"  TextureHeight = {height}", f"  Coords = Left:{left} Top:{top} Right:{left + cw} Bottom:{top + ch}",
+                "  Status = NONE", "End", ""]
+    return tga_bytes(sheet), "\r\n".join(ini)
+
+
+def energy(chaos, obj):
+    """The power an object gives (+) or uses (-) once built: its EnergyProduction; a build stub's when its variations
+    agree. 0 for none, a missing object or variations that disagree. Upgrades' bonuses (Control Rods) are not in it."""
+    OB = chaos.ini["Object"]
+    if (obj or "").lower() not in OB:
+        return 0
+
+    def one(o):
+        try:
+            return int(_first(OB, o, "EnergyProduction") or 0) if o.lower() in OB else None
+        except ValueError:
+            return None
+    variations = (_first(OB, obj, "BuildVariations") or "").split()
+    got = {one(v) for v in variations} if variations else {one(obj)}
+    value = got.pop() if len(got) == 1 else None
+    return value or 0
+
+
+def button_energy(chaos, button):
+    """energy() of what a build button builds (DOZER_CONSTRUCT / UNIT_BUILD), else 0."""
+    b = chaos.ini["CommandButton"].get((button or "").lower())
+    f = dict(_fields(b["lines"])) if b else {}
+    return energy(chaos, f.get("Object")) if f.get("Command", "").upper() in ("DOZER_CONSTRUCT", "UNIT_BUILD") else 0
+
+
+def _live_row(tag, key, name, kind="", hit=None, stealth=None, power=None, energy=0):
+    """One list row. A kind without an icon is left out; the power flag is only set where the yellow badge has an
+    icon to sit on; the power number (the user's pick D, 2026-12-24: the badge shows it in place of its icon) only
+    where there is a badge. Raises LiveNameMismatch for a tab or a line break in a field."""
+    kind = kind if kind in LIVE_KINDS else ""
+    fields = [tag, key, name, kind, *_live_hit_fields(hit, stealth), "1" if power is True and kind else "",
+              "%+d" % energy if energy and kind else ""]
+    for f in fields:
+        if "\t" in f or "\r" in f or "\n" in f:
+            raise LiveNameMismatch(f"{key}: a tab or a line break in {f!r}")
+    return "\t".join(fields)
+
+
+def live_rows(chaos, entries, skipped):
+    """The list's rows as tuples (tag, key, name, kind, air, ground, detect, hide, power, energy): a B row per button of a
+    used command set (a skipped one with an empty name: the game then draws none, as the picture looks leave it
+    plain), a T row per object the player can have that has a name (collect_redraws's objects: build queues,
+    passengers, garrisons and the portrait show a unit, not a button), a U row per upgrade with a name."""
+    OB, UP = chaos.ini["Object"], chaos.ini["Upgrade"]
+    rows = [_live_row("B", e.button, e.name, e.kind, e.hit, e.stealth, e.power, button_energy(chaos, e.button))
+            for e in entries]
+    rows += [_live_row("B", e.button, "") for e in skipped]
+    built = built_objects(chaos)
+    for k in sorted(OB):
+        ko = (_first(OB, k, "KindOf") or "").split()
+        if k not in built and not _first(OB, k, "CommandSet") and not ("SELECTABLE" in ko and "NO_SELECT" not in ko):
+            continue
+        name = _object_name(chaos, k)
+        if name:
+            rows.append(_live_row("T", OB[k]["name"], name, chaos.kind(k), can_hit(chaos, k), stealth_levels(chaos, k),
+                                  low_power(chaos, k), energy(chaos, k)))
+    for k in sorted(UP):
+        name = _short(_clean(chaos.strings.get((_first(UP, k, "DisplayName") or "").lower(), "")))
+        if name:
+            rows.append(_live_row("U", UP[k]["name"], name, "Upgrade" if _paid(chaos, k) else ""))
+    out, seen = [], set()
+    for row in rows:
+        r = tuple(row.split("\t"))
+        if (r[0], r[1].lower()) in seen:
+            raise LiveNameMismatch(f"two {r[0]} rows for {r[1]}")
+        seen.add((r[0], r[1].lower()))
+        out.append(r)
+    return out
+
+
+def names_list(rows):
+    """The text of LIVE_LIST for live_rows' rows (UTF-8 when encoded; the game cuts fields at tabs)."""
+    head = ["# Cameo Names Live: the names and badges our Generals Vanguard build draws on buttons.",
+            "# B button / T object / U upgrade, then: name, kind, air, ground, detect, hide, power, energy. Tab "
+            "separated.",
+            "# Generated, do not edit."]
+    return "\n".join(head + ["\t".join(r) for r in rows]) + "\n"
+
+
+def build_live_files(chaos, hd_archive=None):
+    """({archive path: bytes}, entries, skipped, [], []) for the Live look: the list, the badge sheet, Tactical's
+    Generals.str and tooltip pointers, and a CommandButton.ini whose only picture changes are the buttons with their
+    own art (chaos.button_pictures), with that art on one sheet. With hd_archive (Vanguard's !!GXCameoHD.big) also
+    HD_INI, which points Chaos's unchanged plain-game pictures at the HD ones (hd_rows)."""
+    entries, skipped = collect(chaos)
+    rows = live_rows(chaos, entries, skipped)
+    tga, ini = badge_sheet({r[4:8] for r in rows if r[0] != "U" and any(r[4:8])})
+    files = {LIVE_LIST: names_list(rows).encode("utf-8"), LIVE_BADGES_TGA: tga, LIVE_BADGES_INI: ini.encode("latin-1")}
+    own = {e.button: e.picture for e in entries if e.button.lower() in chaos.button_pictures}
+    art = {p for p in own.values() if p in OWN_ART}
+    if art:
+        tga, ini = live_art_sheet(art)
+        files[LIVE_ART_TGA], files[LIVE_ART_INI] = tga, ini.encode("latin-1")
+    files.update(_texts_and_buttons(chaos, entries, True, own))
+    if hd_archive:
+        files[HD_INI] = hd_rows(chaos, hd_archive)[0].encode("latin-1")
+    return files, entries, skipped, [], []
+
+
+# HD pictures (the user, 2026-12-24: "can we use the HD upscaled by vanguard?"): Vanguard ships 240 x 192 versions of
+# the plain game's button pictures (GeneralsXPatch\\!!GXCameoHD.big), under the plain game's MappedImage file paths,
+# which Chaos ships too, so under Chaos they never load. A picture Chaos kept as the plain game drew it can point at
+# the HD one; Chaos repainted many under the same name (team colours, new art), and those must stay Chaos's.
+HD_INI = "Data\\INI\\MappedImages\\HandCreated\\zz_CCN_HDCameos.ini"   # zz: after Chaos's HandCreated file
+HD_TEXTURES = "gxcameohd_"
+HD_SAME = 6.0     # picture_distance under this: the same picture. Looked at side by side, 2026-12-24: every pair
+                  # under 6 is one picture (some cut a little differently), repaints start at 7 (APC and tractor
+                  # stripes, the dozer); 192 of the 387 same-name pictures were under it
+
+
+def picture_distance(a, b):
+    """Mean absolute difference per channel (0..255) of two pictures, each averaged down to 12 x 10 blocks: blind to
+    the fine detail an upscaler adds, sensitive to a repaint."""
+    a, b = (x.convert("RGB").resize((12, 10), Image.BOX) for x in (a, b))
+    return sum(ImageStat.Stat(ImageChops.difference(a, b)).mean) / 3
+
+
+def hd_rows(chaos, hd_archive, same=HD_SAME):
+    """(MappedImage INI text, matched, repainted) for Vanguard's HD picture archive: every Chaos picture with the name
+    of an HD one is cut out beside it; where they are the same picture (picture_distance under `same`) the INI
+    defines Chaos's name again, pointing at the HD sheet. matched and repainted are Chaos's picture names, sorted."""
+    names = [e[0] for e in bigfile.read_entries(hd_archive)]
+    inis = [n for n in names if n.lower().endswith(".ini") and "\\mappedimages\\" in n.lower()]
+    hd = {k: dict(_fields(b["lines"])) for k, b in
+          parse_ini(bigfile.read_file(hd_archive, n).decode("latin-1") for n in sorted(inis))["MappedImage"].items()}
+    hd = {k: d for k, d in hd.items() if d.get("Texture", "").lower().startswith(HD_TEXTURES) and "Coords" in d}
+    sheets = {}
+
+    def cut(d):
+        key = d["Texture"].lower()
+        if key not in sheets:
+            entry = next(n for n in names if n.lower() == "art\\textures\\" + key)
+            sheets[key] = Image.open(io.BytesIO(bigfile.read_file(hd_archive, entry))).convert("RGB")
+        c = {k: int(v) for k, v in re.findall(r"(\w+):\s*(-?\d+)", d["Coords"])}
+        sx, sy = sheets[key].width / int(d["TextureWidth"]), sheets[key].height / int(d["TextureHeight"])
+        return sheets[key].crop((round(c["Left"] * sx), round(c["Top"] * sy), round(c["Right"] * sx),
+                                 round(c["Bottom"] * sy)))
+    MI = chaos.ini["MappedImage"]
+    matched, repainted, rows = [], [], []
+    for k in sorted(set(hd) & set(MI)):
+        ours = chaos.picture(dict(_fields(MI[k]["lines"])))
+        if picture_distance(ours, cut(hd[k])) < same:
+            matched.append(MI[k]["name"])
+            rows += [f"MappedImage {MI[k]['name']}"] + [f"  {f} = {hd[k][f]}" for f in
+                                                        ("Texture", "TextureWidth", "TextureHeight", "Coords")]
+            rows += ["  Status = NONE", "End", ""]
+        else:
+            repainted.append(MI[k]["name"])
+    head = ["; Cameo Names Live: Chaos pictures that are the plain game's, pointed at Vanguard's HD ones (generated)",
+            f"; {len(matched)} of {len(matched) + len(repainted)} same-name pictures match; the other "
+            f"{len(repainted)} are Chaos's own and stay", ""]
+    return "\r\n".join(head + rows), matched, repainted
