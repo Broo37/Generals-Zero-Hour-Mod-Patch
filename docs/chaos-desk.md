@@ -304,3 +304,5 @@ User checks (new look):
 2. The bottom bar reads what will start; after an add-on switch it turns amber and Play is off until Build.
 3. The gear opens Settings; Back to Library returns; Play and Build are on both pages.
 4. Pick Zero Hour: its own picture, no tabs, Build gone, Play starts plain Zero Hour.
+
+Result 2026-12-24: the user looked at the real window and reported all four new-look checks okay.
