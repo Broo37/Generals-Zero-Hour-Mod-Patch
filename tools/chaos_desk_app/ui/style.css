@@ -227,6 +227,37 @@ kbd {
 .switches li.warn .note { color: var(--wait); }
 .switches li.warn select { border-color: var(--wait); }
 
+/* an add-on row with its preview picture: switch, picture, name, tag; a click on the picture opens it large */
+.switches li.pic { grid-template-columns: 48px 124px minmax(0, 1fr) auto; }
+.switches li.pic .lever { grid-column: 1; grid-row: 1; }
+.switches li.pic .name { grid-column: 3; grid-row: 1; }
+.switches li.pic .tag { grid-column: 4; grid-row: 1; }
+.switches li.pic .note { grid-column: 3 / 5; grid-row: 2; }
+.switches li.pic { grid-template-rows: auto 1fr; min-height: 95px; }
+.shot {
+  grid-column: 2; grid-row: 1 / 3; align-self: start; width: 124px; height: 70px; padding: 0; border: 1px solid var(--line); border-radius: 5px;
+  background: var(--panel) center top / cover no-repeat; transition: border-color .15s ease;
+}
+button.shot { cursor: zoom-in; }
+button.shot:hover { border-color: var(--blue); }
+.shot.none { border-style: dashed; border-color: #232c38; background: none; }
+.switches li.off .shot { opacity: .7; }
+
+.viewer {
+  width: min(1500px, 94vw); max-height: 92vh; padding: 0; overflow: hidden;
+  background: var(--lib); color: var(--ink); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .8);
+}
+.viewer[open] { display: flex; flex-direction: column; }
+.viewer::backdrop { background: rgba(6, 8, 11, .78); }
+.viewhead { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--line); }
+.viewhead h2 { font-size: 18px; font-weight: 700; }
+.viewhead p { margin-top: 2px; color: var(--soft); font-size: 13.5px; }
+.viewhead button { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; background: var(--panel); border: 0; border-radius: 6px; }
+.viewhead button:hover { background: var(--line); }
+.viewbody { min-height: 0; overflow: auto; padding: 16px; background: var(--bar); text-align: center; }
+.viewbody img { max-width: 100%; height: auto; border-radius: 4px; }
+
 /* the switch */
 .lever {
   position: relative; width: 38px; height: 22px; margin-top: 1px; padding: 0;

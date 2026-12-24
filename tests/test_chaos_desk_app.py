@@ -128,9 +128,18 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.mod_picture(cd.ZERO_HOUR), "data:x")
         self.assertEqual(api.mod_picture("No Such Mod"), "")
         self.assertEqual(asked, [os.path.join(self.mods, vm.MOD_NAME), self.game])
+    def test_addon_pictures(self):
+        from PIL import Image
+        folder = os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Ctrl Bar Pro")
+        Image.new("RGB", (40, 20), (9, 9, 9)).save(os.path.join(folder, "preview.png"))
+        api = self.api()
+        self.assertEqual({a["name"]: a["picture"] for a in api.state()["addons"]}["Ctrl Bar Pro"], True)
+        self.assertEqual(api.addon_picture("..\\Addons"), "")        # (a real picture would be cached beside our settings)
+        self.assertEqual(api.addon_picture("Empty One"), "")
+
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
-        self.assertEqual(public, ["apply", "choose_font_folder", "choose_girls_folder", "choose_picture", "dismiss",
+        self.assertEqual(public, ["addon_picture", "apply", "choose_font_folder", "choose_girls_folder", "choose_picture", "dismiss",
                                   "mod_picture", "open_folder",
                                   "open_settings", "pick_mod", "play", "remove_picture", "set_display_mode", "set_font",
                                   "set_girl_news", "set_girls", "set_graphics", "set_hotkeys", "set_hud",

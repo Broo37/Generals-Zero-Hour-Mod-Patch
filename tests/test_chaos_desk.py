@@ -472,6 +472,77 @@ class FakeBuilder:
         log("copy   V001_x.big")
 
 
+class AddonPictureTests(Folders):
+    """A preview picture per add-on: one dropped in its folder, else one of the repository's previews."""
+
+    def setUp(self):
+        super().setUp()
+        self.game, self.repo, self.cache = self.path("ZH"), self.path("repo"), self.path("cache")
+        self.addons = os.path.join(self.game, "GLM", vm.CHAOS, "Addons")
+        os.makedirs(os.path.join(self.addons, "Chaos Zoom Out", "1"))
+        os.makedirs(os.path.join(self.repo, "previews"))
+
+    def png(self, path, size, colour=(200, 40, 40)):
+        from PIL import Image
+        Image.new("RGB", size, colour).save(path)
+
+    def picture(self, uri):
+        import base64
+        import io
+        from PIL import Image
+        self.assertTrue(uri.startswith("data:image/jpeg;base64,"))
+        return Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1])))
+
+    def get(self, name, large=False, table=None):
+        return cd.addon_picture(name, large, game_dir=self.game, repo=self.repo, cache_dir=self.cache,
+                                table=table or {})
+
+    def test_none_without_a_picture(self):
+        self.assertEqual(cd.addon_picture_file("Chaos Zoom Out", self.game, self.repo, {}), "")
+        self.assertEqual(self.get("Chaos Zoom Out"), "")
+
+    def test_small_and_large_from_the_folder(self):
+        self.png(os.path.join(self.addons, "Chaos Zoom Out", "preview.png"), (3000, 1500))
+        self.assertEqual(self.picture(self.get("Chaos Zoom Out")).size, (cd.ADDON_SMALL, cd.ADDON_SMALL // 2))
+        self.assertEqual(self.picture(self.get("Chaos Zoom Out", True)).size, (cd.ADDON_LARGE, cd.ADDON_LARGE // 2))
+        self.assertEqual(len(os.listdir(self.cache)), 2)
+
+    def test_a_small_picture_is_not_blown_up(self):
+        self.png(os.path.join(self.addons, "Chaos Zoom Out", "preview.jpg"), (100, 60))
+        self.assertEqual(self.picture(self.get("Chaos Zoom Out", True)).size, (100, 60))
+
+    def test_the_table_is_used_and_the_folder_wins(self):
+        self.png(os.path.join(self.repo, "previews", "zoom.png"), (64, 64), (0, 0, 255))
+        table = {"chaos zoom out": "previews/zoom.png"}
+        self.assertEqual(cd.addon_picture_file("Chaos Zoom Out", self.game, self.repo, table),
+                         os.path.join(self.repo, "previews", "zoom.png"))
+        r, g, b = self.picture(self.get("Chaos Zoom Out", table=table)).getpixel((5, 5))
+        self.assertGreater(b, 200)
+        self.png(os.path.join(self.addons, "Chaos Zoom Out", "preview.png"), (64, 64), (255, 0, 0))
+        r, g, b = self.picture(self.get("Chaos Zoom Out", table=table)).getpixel((5, 5))
+        self.assertGreater(r, 200)
+
+    def test_a_changed_file_is_cut_again(self):
+        path = os.path.join(self.addons, "Chaos Zoom Out", "preview.png")
+        self.png(path, (64, 64), (255, 0, 0))
+        self.get("Chaos Zoom Out")
+        self.png(path, (80, 64), (0, 255, 0))
+        self.assertEqual(self.picture(self.get("Chaos Zoom Out")).size, (80, 64))
+
+    def test_odd_names_and_broken_files_give_nothing(self):
+        self.write(os.path.join("ZH", "GLM", vm.CHAOS, "Addons", "Chaos Zoom Out", "preview.png"), b"not a picture")
+        self.assertEqual(self.get("Chaos Zoom Out"), "")
+        self.png(os.path.join(self.addons, "preview.png"), (10, 10))
+        for name in ("", ".", "..", "..\\Addons", "Chaos Zoom Out/..", "C:\\Windows", None, 7):
+            self.assertEqual(cd.addon_picture_file(name, self.game, self.repo, {}), "", name)
+            self.assertEqual(self.get(name), "", name)
+
+    def test_the_table_is_lower_case_and_stays_in_previews(self):
+        for name, rel in cd.ADDON_PICTURES.items():        # a named file may be missing (kept off the public repo)
+            self.assertEqual(name, name.lower())
+            self.assertRegex(rel, r"^previews/[a-z0-9-]+\.png$")
+
+
 class GameOverTests(unittest.TestCase):
     """Field Desk hides while the game runs: when is the game over?"""
 

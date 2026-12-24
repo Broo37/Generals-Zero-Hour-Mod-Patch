@@ -408,3 +408,29 @@ User checks:
 2. Open Keys after that: the time in the first line is the time of that game start.
 
 User, 2026-12-24: hide on Play and the return after the game work ("okay bro its work"). Check 2 (the Keys time) was not named.
+
+## Add-on preview pictures (2026-12-25)
+
+User: "on our addons can we add image preview? is this will making the app heavy?", then "you build it here". Each
+add-on row can show a small picture; a click opens it large (Esc, the cross, or a click on the dark closes it).
+
+- **Where a picture comes from:** a file named `preview.png` / `.jpg` / `.jpeg` / `.webp` in the add-on's own folder
+  (`<ZH>\GLM\Shockwave Chaos Mod\Addons\<Name>\`) wins; else the table `ADDON_PICTURES` in `tools/chaos_desk.py`
+  (add-on name -> a file under `previews/`). Today the table covers the four button-name looks, Heavy Weapons Plant
+  and Vanguard Bar. An add-on with neither shows an empty dashed box.
+- **Two of the table's files are not in the repository** (`previews/vanguard-live-names-1-compare.png`,
+  `previews/vanguard-bar-theme-4-mix.png`): the repo is public and they show game art, so they stay on this PC,
+  untracked. On another checkout those two add-ons simply show no picture.
+- **Weight:** nothing is read when Field Desk opens. The state only says `"picture": true / false` per add-on. The
+  page asks `Api.addon_picture(name, large)` once per add-on when the list is first drawn (small: at most 480 px
+  wide, 17 to 96 KB each today, about 320 KB for all six) and once more when a picture is opened (at most 1600 px
+  wide). The shrunk copies are kept as `addon-*.jpg` beside the mod pictures in `%LOCALAPPDATA%\ChaosDesk\pictures`
+  and made again when the source file changes. Nothing goes into the built mod or to the game.
+- A name that is not a plain add-on folder name, a missing folder, or a file that is not a picture gives no picture
+  and no error.
+- `?view=1` on the sample page opens the large view (for looking at it in a browser).
+- Checked with sample data in a browser (list at 1300 px, large view) and the real files through
+  `cd.addon_picture` (sizes above). Not yet seen by the user in the real window.
+
+User checks: (1) Library -> Add-ons: six rows show a picture, the rest an empty box; (2) click a picture: it opens
+large and sharp, Esc closes it; (3) Field Desk opens as fast as before.

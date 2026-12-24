@@ -289,6 +289,8 @@
     $("again").disabled = state.busy;
 
     var addons = $("addons");
+    var anyPicture = state.addons.some(function (a) { return a.picture; });
+    var held = document.activeElement && document.activeElement.getAttribute("data-addon");   // the list is redrawn
     addons.innerHTML = "";
     // the pick-one groups first, each under its own line, then everything that goes together
     (state.groups || []).concat([""]).forEach(function (group) {
@@ -296,10 +298,16 @@
       if (!members.length) return;
       addons.appendChild(el("li", "head", group ? group + ": one at a time" : "On together"));
       members.forEach(function (a) {
-        addons.appendChild(switchRow(a.on, (!a.ready || a.needs_build) && !a.on, a.name, a.note,
+        var row = switchRow(a.on, (!a.ready || a.needs_build) && !a.on, a.name, a.note,
           !a.ready ? "not installed" : a.needs_build ? "needs a newer game build" : "",
-          function (on) { call("toggle_addon", a.name, on); }));
+          function (on) { call("toggle_addon", a.name, on); });
+        if (anyPicture) { row.classList.add("pic"); row.insertBefore(addonThumb(a), row.children[1]); }
+        addons.appendChild(row);
       });
+    });
+
+    if (held) Array.prototype.forEach.call(addons.querySelectorAll("button.shot"), function (b) {
+      if (b.getAttribute("data-addon") === held) b.focus();
     });
 
     // While a build runs: the step in plain words, a bar, and the builder's own lines behind "Show details".
@@ -519,6 +527,52 @@
     else delete pictures[name];
   }
 
+  // The preview picture of each add-on: the small one asked once per add-on, the large one when it is opened.
+  var addonPics = {};
+
+  function askAddonPicture(name, large, got) {
+    if (sample) got(window.sampleAddonPicture ? window.sampleAddonPicture(name, large) : "");
+    else if (api() && api().addon_picture) api().addon_picture(name, large).then(got, function () { got(""); });
+    else got(null);
+  }
+
+  function addonThumb(a) {
+    if (!a.picture) return el("span", "shot none");
+    var b = el("button", "shot");
+    b.type = "button";
+    b.setAttribute("data-addon", a.name);
+    b.setAttribute("aria-label", "Picture of " + a.name);
+    b.title = "See the picture";
+    if (addonPics[a.name]) b.style.backgroundImage = "url(" + JSON.stringify(addonPics[a.name]) + ")";
+    else if (!(a.name in addonPics)) {
+      addonPics[a.name] = "";
+      askAddonPicture(a.name, false, function (uri) {
+        if (uri === null) { delete addonPics[a.name]; return; }
+        addonPics[a.name] = uri || "";
+        if (uri) b.style.backgroundImage = "url(" + JSON.stringify(uri) + ")";      // b may not be on the page yet
+        Array.prototype.forEach.call(document.querySelectorAll("button.shot"), function (s) {
+          if (s.getAttribute("data-addon") === a.name && uri) s.style.backgroundImage = "url(" + JSON.stringify(uri) + ")";
+        });
+      });
+    }
+    b.addEventListener("click", function () { openViewer(a.name, a.note); });
+    return b;
+  }
+
+  function openViewer(name, note) {
+    var box = $("viewer"), img = $("viewer-picture");
+    $("viewer-name").textContent = name;
+    $("viewer-note").textContent = note || "";
+    img.removeAttribute("src");
+    img.alt = "Picture of " + name;
+    if (addonPics[name]) img.src = addonPics[name];             // the small one at once, the sharp one when it comes
+    box.setAttribute("data-addon", name);
+    if (!box.open) box.showModal();
+    askAddonPicture(name, true, function (uri) {
+      if (uri && box.open && box.getAttribute("data-addon") === name) img.src = uri;
+    });
+  }
+
   function showPictures() {
     if (!state) return;
     var hero = $("hero-picture"), uri = pictures[state.mod] || "";
@@ -690,8 +744,13 @@
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|screen|patches)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
+    if (/view=1/.test(location.search)) window.addEventListener("load", function () {      // ?view=1: the large picture, open
+      setTimeout(function () { openViewer("Chaos Cameo Names Tactical", "Names and icons on the buttons"); }, 50);
+    });
   }
   $("message-close").addEventListener("click", function () { call("dismiss"); });
+  $("viewer-close").addEventListener("click", function () { $("viewer").close(); });
+  $("viewer").addEventListener("click", function (e) { if (e.target === $("viewer")) $("viewer").close(); });   // the dark around it
 
   window.fieldDeskRefresh = function () { call("state"); };       // the window came back after a game
   if (sample || (api() && api().state)) call("state");

@@ -127,6 +127,7 @@ class Api:
             "details": cd.mod_details(self._mod_path()),
             "addons": [{"name": a["name"], "note": a["note"], "on": a["name"] in chosen, "look": a["name"] in cd.LOOKS,
                         "group": cd.group_of(a["name"]), "ready": a["ready"],
+                        "picture": bool(cd.addon_picture_file(a["name"], self._game_dir)),
                         "needs_build": a["name"] == cd.LIVE_LOOK and not live}
                        for a in addons],
             "groups": [title for title, _ in cd.GROUPS],
@@ -170,6 +171,11 @@ class Api:
             return self._picture(self._game_dir)
         path = next((m["path"] for m in self._mods() if m["name"] == name and m["path"]), None)
         return self._picture(path) if path else ""
+
+    def addon_picture(self, name, large=False):
+        """One add-on's preview picture as a data URI ("" when it has none): small for its row, large for a look.
+        Not part of the state: the page asks once and keeps the answer."""
+        return cd.addon_picture(name, bool(large), game_dir=self._game_dir)
 
     def dismiss(self):
         self._message = ""

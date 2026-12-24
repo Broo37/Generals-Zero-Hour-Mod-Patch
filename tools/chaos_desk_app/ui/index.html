@@ -165,6 +165,14 @@
  </div>
 </main>
 
+<dialog class="viewer" id="viewer" aria-labelledby="viewer-name">
+  <div class="viewhead">
+    <div><h2 id="viewer-name"></h2><p id="viewer-note"></p></div>
+    <button type="button" id="viewer-close" aria-label="Close" title="Close"><span class="ic" data-icon="cross" data-size="20"></span></button>
+  </div>
+  <div class="viewbody"><img id="viewer-picture" alt=""></div>
+</dialog>
+
 <footer class="bar">
   <div class="meter edge" id="bar-meter" hidden><i></i></div>
   <button type="button" class="play" id="play"><span class="ic" data-icon="play" data-size="22"></span>Play</button>

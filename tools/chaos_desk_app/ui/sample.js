@@ -39,7 +39,8 @@
       var look = n.indexOf("Chaos Cameo Names") === 0, bar = n === "Ctrl Bar Pro" || n === "Chaos Vanguard Bar";
       return { name: n, note: notes[n], on: on.indexOf(n) >= 0, look: look,
                group: look ? "Button names" : bar ? "Bottom bar" : "",
-               ready: n !== "Classic Cameos for SW", needs_build: n === "Chaos Cameo Names Live" };
+               ready: n !== "Classic Cameos for SW", needs_build: n === "Chaos Cameo Names Live",
+               picture: look || n === "Chaos Heavy Weapons Plant" || n === "Chaos Vanguard Bar" };
     }),
     groups: ["Button names", "Bottom bar"],
     names: { names: true, badges: true, size: 100, sizes: [60, 80, 100, 120, 140, 160], live: false },
@@ -84,6 +85,15 @@
     message: want === "refused" ? "Close the game first." : ""
   };
   // Stand-in pictures for looking at the page in a browser: drawn here, never the game's own art.
+  window.sampleAddonPicture = function (name, large) {       // a drawing, so the page can be looked at without files
+    var hue = (name.length * 47) % 360, w = large ? 1200 : 480, h = large ? 900 : 270;
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " + w + " " + h + "'>"
+      + "<rect width='100%' height='100%' fill='hsl(" + hue + ",30%,22%)'/>";
+    for (var i = 0; i < 6; i++) svg += "<rect x='" + (w * (0.06 + i * 0.15)) + "' y='" + h * 0.2 + "' width='" + w * 0.12
+      + "' height='" + w * 0.1 + "' rx='4' fill='hsl(" + hue + ",45%," + (38 + i * 5) + "%)'/>";
+    return "data:image/svg+xml," + encodeURIComponent(svg + "</svg>");
+  };
+
   window.samplePicture = function (name) {
     if (name === "Contra X") return "";
     var real = (location.search.match(/pic=([^&]+)/) || [])[1];           // a local file, to try a real picture

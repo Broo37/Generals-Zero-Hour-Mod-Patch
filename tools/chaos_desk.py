@@ -242,6 +242,76 @@ def mod_details(path):
 
 # ---------------------------------------------------------------- Chaos add-ons
 
+# ---------------------------------------------------------------- add-on pictures
+
+# A preview picture per add-on, so the list shows what a switch does. A picture named preview.png / .jpg / .jpeg /
+# .webp dropped in the add-on's own folder wins; else ADDON_PICTURES names one of the repository's previews. The page
+# gets a shrunk copy (kept in PICTURE_DIR) only when it asks: nothing here is read at start, built in, or sent to the game.
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ADDON_PICTURES = {       # add-on folder name, lower case -> a file in the repository
+    "chaos cameo names": "previews/cameo-names-preview-3.png",
+    "chaos cameo names classic": "previews/cameo-names-classic-final.png",
+    "chaos cameo names tactical": "previews/cameo-names-tactical-final.png",
+    "chaos cameo names live": "previews/vanguard-live-names-1-compare.png",
+    "chaos heavy weapons plant": "previews/heavy-weapons-plant.png",
+    "chaos vanguard bar": "previews/vanguard-bar-theme-4-mix.png",
+}
+ADDON_OWN = ("preview.png", "preview.jpg", "preview.jpeg", "preview.webp")
+ADDON_SMALL, ADDON_LARGE = 480, 1600      # widest, in pixels: the row's picture and the one a click opens
+
+
+def addon_picture_file(name, game_dir=vm.GAME_DIR, repo=REPO, table=None):
+    """The picture file of one add-on, or "". `name` must be a plain folder name of an add-on that is there."""
+    if not isinstance(name, str) or not name or name in (".", "..") or name != os.path.basename(name) \
+            or any(c in name for c in '\\/:'):
+        return ""
+    folder = os.path.join(game_dir, "GLM", vm.CHAOS, "Addons", name)
+    if not os.path.isdir(folder):
+        return ""
+    for own in ADDON_OWN:
+        if os.path.isfile(os.path.join(folder, own)):
+            return os.path.join(folder, own)
+    rel = (ADDON_PICTURES if table is None else table).get(name.lower())
+    full = os.path.join(repo, *rel.split("/")) if rel else ""
+    return full if full and os.path.isfile(full) else ""
+
+
+def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=PICTURE_DIR, table=None):
+    """One add-on's picture as a JPEG data URI, at most ADDON_SMALL (or ADDON_LARGE) wide; "" when it has none or
+    anything goes wrong. The shrunk copy is kept in `cache_dir` until the file changes."""
+    import base64
+    import hashlib
+    try:
+        source = addon_picture_file(name, game_dir, repo, table)
+        if not source:
+            return ""
+        widest = ADDON_LARGE if large else ADDON_SMALL
+        stat = os.stat(source)
+        mark = hashlib.sha1(repr((os.path.normcase(os.path.abspath(source)), stat.st_size, stat.st_mtime_ns,
+                                  widest)).encode("utf-8")).hexdigest()[:20]
+        cached = os.path.join(cache_dir, "addon-" + mark + ".jpg")
+        try:
+            with open(cached, "rb") as f:
+                data = f.read()
+        except FileNotFoundError:
+            import io
+            from PIL import Image
+            with Image.open(source) as im:
+                im = im.convert("RGB")
+                if im.width > widest:
+                    im = im.resize((widest, max(1, round(im.height * widest / im.width))), Image.LANCZOS)
+                out = io.BytesIO()
+                im.save(out, format="JPEG", quality=86)
+            data = out.getvalue()
+            os.makedirs(cache_dir, exist_ok=True)
+            with open(cached + ".new", "wb") as f:
+                f.write(data)
+            os.replace(cached + ".new", cached)
+    except Exception:                                  # noqa: BLE001 - a picture must never stop the window
+        return ""
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii") if data else ""
+
+
 def list_addons(game_dir=vm.GAME_DIR):
     """Every add-on folder GenLauncher has for Chaos, with what it changes where we know it. `ready`: it can be
     built in, which takes exactly one version folder with an archive in it (as vanguard_mod.chaos_archives asks)."""
