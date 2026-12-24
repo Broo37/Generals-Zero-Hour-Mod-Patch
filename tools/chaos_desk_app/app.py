@@ -40,7 +40,7 @@ class Api:
     def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
-                 picker=None, folder_picker=None, modes=cd.monitor_modes):
+                 picker=None, folder_picker=None, modes=cd.monitor_modes, picture=cd.mod_picture):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -54,6 +54,7 @@ class Api:
         self._lock = threading.Lock()
         self._gate = threading.Lock()      # pywebview runs every click in its own thread: one Apply or Play at a time
         self._warn = warn
+        self._picture = picture
         self._picker = picker or self._ask_picture
         self._folder_picker = folder_picker or self._ask_folder
         self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
@@ -153,6 +154,14 @@ class Api:
 
     def state(self):
         return self._state()
+
+    def mod_picture(self, name):
+        """The big picture of one mod as a data URI ("" when it has none). Not part of the state: the page asks once
+        per mod and keeps the answer."""
+        if name == cd.ZERO_HOUR:
+            return self._picture(self._game_dir)
+        path = next((m["path"] for m in self._mods() if m["name"] == name and m["path"]), None)
+        return self._picture(path) if path else ""
 
     def dismiss(self):
         self._message = ""
@@ -383,8 +392,8 @@ class Api:
 def main():
     import webview
     api = Api()
-    api._window = webview.create_window(cd.APP_NAME, url=UI, js_api=api, width=1100, height=720,
-                                        min_size=(820, 560), background_color="#1d2520")
+    api._window = webview.create_window(cd.APP_NAME, url=UI, js_api=api, width=1300, height=900,
+                                        min_size=(900, 620), background_color="#12161c")
     webview.start()
 
 

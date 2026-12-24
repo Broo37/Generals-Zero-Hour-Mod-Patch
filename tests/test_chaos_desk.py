@@ -370,6 +370,68 @@ class PlayTests(Folders):
         self.assertTrue(cd.fullscreen_ok(None, [(1920, 1080)]))
 
 
+class PictureTests(Folders):
+    """The big picture of a mod: its own menu or loading picture, cut from its archives into a local cache."""
+
+    def tga(self, size, colour):
+        import io
+        from PIL import Image
+        out = io.BytesIO()
+        Image.new("RGB", size, colour).save(out, format="TGA")
+        return out.getvalue()
+
+    def picture(self, uri):
+        import base64
+        import io
+        from PIL import Image
+        self.assertTrue(uri.startswith("data:image/jpeg;base64,"))
+        return Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1])))
+
+    def test_the_menu_picture_wins_over_a_loading_picture(self):
+        mod, cache = self.path("Mods", "Chaos"), self.path("cache")
+        os.makedirs(mod)
+        bigfile.write_big(os.path.join(mod, "V010_art.big"), {
+            "Art\\Textures\\SWLoadPageUserInterface_001.tga": self.tga((64, 48), (0, 0, 255)),
+            "Art\\Textures\\SWMainMenuBackdropuserinterface.tga": self.tga((64, 48), (255, 0, 0)),
+            "Art\\Textures\\tank.tga": self.tga((8, 8), (0, 255, 0))})
+        im = self.picture(cd.mod_picture(mod, cache))
+        self.assertEqual(im.size, (64, 48))
+        r, g, b = im.convert("RGB").getpixel((30, 20))
+        self.assertTrue(r > 200 and g < 60 and b < 60)
+        self.assertEqual(len(os.listdir(cache)), 1)
+
+    def test_the_games_square_sheet_is_cut_to_its_800_by_600_picture(self):
+        mod, cache = self.path("Mods", "Sheet"), self.path("cache")
+        os.makedirs(mod)
+        bigfile.write_big(os.path.join(mod, "a.big"),
+                          {"Data\\English\\Art\\Textures\\loadpageuserinterface.tga": self.tga((1024, 1024), (9, 9, 9))})
+        self.assertEqual(self.picture(cd.mod_picture(mod, cache)).size, (800, 600))
+
+    def test_the_cache_answers_until_the_archives_change(self):
+        mod, cache = self.path("Mods", "Chaos"), self.path("cache")
+        os.makedirs(mod)
+        arc = os.path.join(mod, "a.big")
+        bigfile.write_big(arc, {"Art\\Textures\\XMainMenuBackdrop.tga": self.tga((40, 30), (255, 0, 0))})
+        first = cd.mod_picture(mod, cache)
+        seen = []
+        self.assertEqual(cd.mod_picture(mod, cache, entries=lambda path: seen.append(path) or []), first)
+        self.assertEqual(seen, [])                                    # the archives were not opened again
+        bigfile.write_big(arc, {"Art\\Textures\\XMainMenuBackdrop.tga": self.tga((44, 30), (0, 0, 255))})
+        os.utime(arc, (1, 1))
+        self.assertEqual(self.picture(cd.mod_picture(mod, cache)).size, (44, 30))
+
+    def test_no_picture_is_an_empty_answer_and_never_an_error(self):
+        cache = self.path("cache")
+        self.assertEqual(cd.mod_picture(self.path("gone"), cache), "")
+        self.assertEqual(cd.mod_picture(None, cache), "")
+        mod = self.path("Mods", "Plain")
+        os.makedirs(mod)
+        bigfile.write_big(os.path.join(mod, "a.big"), {"Art\\Textures\\tank.tga": self.tga((8, 8), (1, 2, 3)),
+                                                       "Art\\Textures\\BadMainMenuBackdrop.tga": b"not a picture"})
+        self.write("Mods\\Plain\\broken.big", b"nonsense")
+        self.assertEqual(cd.mod_picture(mod, cache), "")
+        self.assertEqual(cd.mod_picture(mod, cache), "")              # the empty answer is remembered too
+
 class FakeBuilder:
     """Stands in for tools.vanguard_mod: records what Apply asks of it."""
     GAME_DIR, OVERLAY_DIR, MOD_NAME, LANGUAGE_INI = "G", "O", "Shockwave Chaos", vm.LANGUAGE_INI

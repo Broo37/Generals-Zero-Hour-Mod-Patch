@@ -271,3 +271,36 @@ Checks for the user:
 2. Settings shows Graphics; the left list switches to Game screen and Patches; every row still shows your values.
 3. Change one setting, switch to Mods and back: it kept the value, and you are still on Settings while you work.
 4. Play works from both pages.
+
+## New look: "The usual" (2026-12-24)
+
+The page was redrawn as a dark game launcher. Nothing a click saves has changed; every row is still there.
+
+- **Top bar:** the name, **Library**, the build line, and a gear. The gear opens Settings; pressing it again, or
+  **Back to Library**, goes back. The amber dot beside Library still means "changes not built yet".
+- **Library:** the mods on the left (Our mods / From Vanguard), each with a small picture. On the right the picked
+  mod's own picture, its name and one line of facts. Chaos has two tabs, **Add-ons** (the three groups, as before)
+  and **In this mod** (the list of what the folder holds). Another mod shows the list only; Zero Hour shows neither.
+- **Settings:** Graphics, Game screen and Patches, one at a time, picked on the left.
+- **Bottom bar, on every page:** Play, then one line that says what will start ("Shockwave Chaos with 7 add-ons /
+  Borderless, 2560 x 1600. Everything is built.") or, in amber, why Play is off (building, changes not built, no game
+  build staged, a fullscreen size the monitor lacks). Then Build and Vanguard's launcher.
+- **Pictures:** `chaos_desk.mod_picture(folder)` cuts the mod's own menu or loading picture out of its archives
+  (first of `PICTURE_NAMES`: main menu backdrop, load page, title screen), cuts the game's 1024 x 1024 sheet down to
+  its 800 x 600 picture, and keeps a JPEG in `%LOCALAPPDATA%\ChaosDesk\pictures` until the folder's archives change.
+  Zero Hour's picture comes from the game folder. A mod with no such picture gets a plain panel with its name. No
+  game picture is in the repository; the browser preview (`?state=...`) uses drawn stand-ins.
+- **Font:** Roboto, bundled in `ui/fonts` (SIL Open Font License); the window needs no internet.
+- The window now opens at 1300 x 900 (smallest 900 x 620).
+- The direction is written down in `.impeccable/surfaces/tools-chaos-desk-app-ui-index-html.md`; the brief is
+  `docs/superpowers/specs/2026-12-24-field-desk-new-look-brief.md`. Maps and Saves pages are not built.
+- Older sections above still describe the olive look and the former page names in places.
+
+Browser preview states added: `?state=many` (12 mods, a long name), `plain` (Zero Hour), `nobuild`; `&tab=contents`.
+
+User checks (new look):
+
+1. Field Desk opens dark, with Chaos's own picture behind its name and small pictures in the mod list.
+2. The bottom bar reads what will start; after an add-on switch it turns amber and Play is off until Build.
+3. The gear opens Settings; Back to Library returns; Play and Build are on both pages.
+4. Pick Zero Hour: its own picture, no tabs, Build gone, Play starts plain Zero Hour.

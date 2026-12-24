@@ -8,12 +8,14 @@
 </head>
 <body>
 <header class="top">
-  <h1>Field Desk</h1>
-  <div class="pages" role="group" aria-label="Page">
-    <button type="button" id="page-mods" aria-pressed="true">Mods<span class="dot" id="mods-dot" hidden title="Changes not built yet"></span></button>
-    <button type="button" id="page-settings" aria-pressed="false">Settings</button>
-  </div>
+  <div class="mark">FIELD DESK</div>
+  <nav class="nav" aria-label="Page">
+    <button type="button" id="page-mods" aria-pressed="true">Library<span class="dot" id="mods-dot" hidden title="Changes not built yet"></span></button>
+  </nav>
   <p class="build" id="build"></p>
+  <button type="button" class="gear" id="page-settings" aria-pressed="false" aria-label="Settings" title="Settings">
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3M4 4l2.1 2.1M13.9 13.9 16 16M16 4l-2.1 2.1M6.1 13.9 4 16"/></svg>
+  </button>
 </header>
 
 <div class="message" id="message" role="status" hidden>
@@ -23,7 +25,7 @@
 
 <main class="host">
  <div class="desk" id="mods-page">
-  <nav class="mods" aria-label="Mod">
+  <nav class="lib" aria-label="Mod">
     <div class="modlists">
       <h2 id="mods-ours-head">Our mods</h2>
       <ul id="mods-ours"></ul>
@@ -36,37 +38,50 @@
     </div>
   </nav>
 
-  <section class="sheet" aria-live="polite">
-    <div class="title">
-      <h2 id="mod-name"></h2>
-      <p id="mod-facts"></p>
+  <section class="mod" aria-live="polite">
+    <div class="hero">
+      <img id="hero-picture" alt="" hidden>
+      <div class="shade"></div>
+      <div class="info">
+        <h1 id="mod-name"></h1>
+        <p id="mod-facts"></p>
+      </div>
     </div>
 
-    <div id="chaos-only">
-      <div class="heading">
-        <h3>Add-ons</h3>
+    <div class="tabs" id="tabs" role="tablist" aria-label="About this mod">
+      <button type="button" role="tab" id="tab-addons" aria-controls="chaos-only">Add-ons</button>
+      <button type="button" role="tab" id="tab-contents" aria-controls="contents">In this mod</button>
+    </div>
+
+    <div class="panel" id="chaos-only" role="tabpanel" aria-labelledby="tab-addons">
+      <div class="panelhead">
         <p class="pending" id="pending" hidden>Changes not built yet</p>
-        <button type="button" class="apply" id="again">Build again</button>
+        <button type="button" class="quiet" id="again">Build again</button>
       </div>
       <pre class="log" id="log" hidden></pre>
       <ul class="switches" id="addons"></ul>
     </div>
 
-    <div id="contents">
-      <div class="heading"><h3>In this mod</h3></div>
+    <div class="panel" id="contents" role="tabpanel" aria-labelledby="tab-contents">
       <ul class="rows" id="rows"></ul>
     </div>
+
+    <p class="panel plain" id="plain-note" hidden>Zero Hour has no add-ons to choose and nothing to build.</p>
   </section>
  </div>
 
  <div class="desk" id="settings-page" hidden>
-  <nav class="mods sections" aria-label="Settings section">
+  <nav class="lib sections" aria-label="Settings section">
+    <button type="button" class="back" id="settings-back">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg>
+      Back to Library
+    </button>
     <div class="modlists">
-      <h2>For every mod</h2>
+      <h2>Settings for every mod</h2>
       <ul>
-        <li><button type="button" id="section-graphics">Graphics</button></li>
-        <li><button type="button" id="section-screen">Game screen</button></li>
-        <li><button type="button" id="section-patches">Patches</button></li>
+        <li><button type="button" id="section-graphics"><span>Graphics<small>Vanguard's own settings</small></span></button></li>
+        <li><button type="button" id="section-screen"><span>Game screen<small>Our build's extras</small></span></button></li>
+        <li><button type="button" id="section-patches"><span>Patches<small>Only for this copy of the game</small></span></button></li>
       </ul>
     </div>
   </nav>
@@ -74,7 +89,7 @@
   <section class="sheet" aria-live="polite">
    <div id="settings-screen">
     <div class="title"><h2>Game screen</h2><p>Our build's extras. They show from the next time the game starts.</p></div>
-    <ul class="switches first" id="hud"></ul>
+    <ul class="switches" id="hud"></ul>
     <div class="choice" id="hud-bar" role="radiogroup" aria-label="Power bar"></div>
     <figure class="example">
       <img id="hud-example" src="examples/row-words-old.png" alt="Example of the row with words and the old bar">
@@ -102,32 +117,30 @@
 
     <ul class="switches" id="names"></ul>
     <div class="choice" id="name-size" role="radiogroup" aria-label="Name size"></div>
-
    </div>
 
    <div id="settings-graphics">
     <div class="title"><h2>Graphics</h2><p>Vanguard's own settings. They show from the next time the game starts.</p></div>
     <div id="graphics-box">
-      <ul class="switches first" id="graphics"></ul>
-      <p class="aside route" id="graphics-route"></p>
+      <ul class="switches" id="graphics"></ul>
+      <p class="route" id="graphics-route"></p>
     </div>
     <p class="none" id="graphics-none" hidden>The game's settings folder was not found.</p>
    </div>
 
    <div id="settings-patches">
     <div class="title"><h2>Vanguard patches</h2><p>Only for this copy of the game.</p></div>
-    <ul class="switches first" id="patches"></ul>
+    <ul class="switches" id="patches"></ul>
    </div>
   </section>
  </div>
 </main>
 
-<footer class="bottom">
-  <button type="button" class="quiet" id="settings">Vanguard's launcher</button>
-  <p class="aside">Sound, keys, updates</p>
+<footer class="bar">
+  <button type="button" class="play" id="play">Play</button>
   <p class="hint" id="hint"></p>
   <button type="button" class="apply" id="apply">Build</button>
-  <button type="button" class="play" id="play">Play</button>
+  <button type="button" class="quiet launcher" id="settings" title="Sound, keys, updates">Vanguard's launcher</button>
 </footer>
 
 <script src="sample.js"></script>

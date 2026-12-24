@@ -18,7 +18,7 @@
   };
   var on = ["Chaos Avenger Reach", "Chaos Cameo Names Tactical", "Chaos Heavy Weapons Plant", "Chaos Private Tweaks",
             "Chaos Tooltip Marks", "Chaos Zoom Out", "Ctrl Bar Pro"];
-  if (want !== "normal" && want !== "fullscreen" && want !== "upscaled") on.splice(on.indexOf("Chaos Zoom Out"), 1);
+  if (["pending", "busy", "refused"].indexOf(want) >= 0) on.splice(on.indexOf("Chaos Zoom Out"), 1);
   var state = {
     build: { ref: "try-all", commit: "2244d4e538cae4545581d39f2b3b62cb7d957357", sha256: "16BB9825" },
     zero_hour: "Zero Hour",
@@ -43,7 +43,7 @@
     }),
     groups: ["Button names", "Bottom bar"],
     names: { names: true, badges: true, size: 100, sizes: [60, 80, 100, 120, 140, 160], live: false },
-    pending: want !== "normal" && want !== "fullscreen" && want !== "upscaled",
+    pending: ["pending", "busy", "refused"].indexOf(want) >= 0,
     busy: want === "busy",
     log: want === "busy" ? ["same   V001_!ShwW3D.big", "same   V002_!ShwVoice.big", "same   V008_!Shw_ini.big",
                             "remove V014_!!ChaosZoomOut.big (no longer wanted)", "copy   V014_!!ChaosTooltipMarks.big"] : [],
@@ -82,6 +82,29 @@
     },
     message: want === "refused" ? "Close the game first." : ""
   };
+  // Stand-in pictures for looking at the page in a browser: drawn here, never the game's own art.
+  window.samplePicture = function (name) {
+    if (name === "Contra X") return "";
+    var real = (location.search.match(/pic=([^&]+)/) || [])[1];           // a local file, to try a real picture
+    if (real) return decodeURIComponent(real);
+    var warm = name === "Shockwave Chaos";
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 600'>"
+      + "<rect width='800' height='600' fill='" + (warm ? "#6b3a1f" : "#1d2f52") + "'/>"
+      + "<path d='M0 250 800 120v480H0z' fill='" + (warm ? "#a4532a" : "#2b477a") + "'/>"
+      + "<path d='M0 360 800 280v320H0z' fill='" + (warm ? "#3a2a24" : "#16233d") + "'/>"
+      + "<g fill='#14181e'><path d='M330 300h250l32 18-21 24H344l-32-21z'/><path d='M386 300l14-32h125l21 32z'/>"
+      + "<path d='M420 268l8-24h70l12 24z'/><path d='M500 252h160v10H503z'/></g></svg>";
+    return "data:image/svg+xml," + encodeURIComponent(svg);
+  };
+  if (want === "many") {
+    ["A Global Crisis", "Contra 009 Final Patch 3 Hotfix 2 with the very long folder name", "Operation Firestorm", "Project Raptor",
+     "Rise of the Reds", "ShockWave 1.201", "The End of Days", "Untitled", "Zero Hour Enhanced"].forEach(function (n) { state.mods.push({ name: n }); });
+    state.mod = "Contra 009 Final Patch 3 Hotfix 2 with the very long folder name";
+    state.is_chaos = false;
+  }
+  if (want === "plain") { state.mod = "Zero Hour"; state.is_chaos = false; }
+  if (want === "nobuild") state.build = {};
+
   window.sampleCall = function (name, args) {
     if (name === "toggle_addon") {
       var group = ""; state.addons.forEach(function (a) { if (a.name === args[0]) group = a.group; });

@@ -219,9 +219,16 @@
     var mods = $("mods"), ours = $("mods-ours"), anyOurs = false;
     mods.innerHTML = "";
     ours.innerHTML = "";
+    var addonsOn = (state.addons || []).filter(function (a) { return a.on; }).length;
     state.mods.forEach(function (m) {
       anyOurs = anyOurs || !!m.ours;
-      var li = el("li"), btn = el("button", "", m.name);
+      var li = el("li"), btn = el("button"), thumb = el("i", "thumb"), words = el("span", "", m.name);
+      thumb.setAttribute("data-mod", m.name);
+      words.appendChild(el("small", "", m.name === state.zero_hour ? "No mod"
+        : m.ours ? addonsOn + (addonsOn === 1 ? " add-on on" : " add-ons on") : "Mod"));
+      btn.appendChild(thumb);
+      btn.appendChild(words);
+      wantPicture(m.name);
       btn.type = "button";
       btn.disabled = state.busy;
       if (m.name === state.mod) btn.setAttribute("aria-current", "true");
@@ -238,11 +245,12 @@
     $("mod-facts").textContent = plain
       ? "The game as Vanguard ships it, with no mod."
       : d.archives
-        ? d.archives + (d.archives === 1 ? " archive, " : " archives, ") + size(d.bytes) + ", built " + day(d.built)
+        ? (state.is_chaos ? "With your " + addonsOn + (addonsOn === 1 ? " add-on. " : " add-ons. ") : "")
+          + d.archives + (d.archives === 1 ? " archive, " : " archives, ") + size(d.bytes) + ", built " + day(d.built) + "."
         : "No archives in this folder yet.";
+    showPictures();
     $("open-mod").disabled = plain;
 
-    $("chaos-only").hidden = !state.is_chaos;
     $("pending").hidden = !state.pending || state.busy;
     var apply = $("apply");
     apply.className = "apply" + (state.busy ? " busy" : state.pending ? " ready" : "");
@@ -271,7 +279,6 @@
     log.textContent = (state.log || []).join("\n");
     if (state.busy) log.scrollTop = log.scrollHeight;
 
-    $("contents").hidden = plain;
     var rows = $("rows");
     rows.innerHTML = "";
     if (!d.rows.length) rows.appendChild(el("li")).appendChild(el("span", "empty", "Nothing here."));
@@ -423,9 +430,23 @@
 
     if (!f.fonts.length) fonts.appendChild(el("span", "empty", f.folder ? "No .ttf or .otf files in that folder." : "Choose a folder to see its font files."));
 
-    $("hint").textContent = state.busy ? "Building the Chaos package. This takes a moment."
-      : state.is_chaos && state.pending ? "Add-on changes are not built yet. Press Build, then Play." : "";
-    $("play").disabled = state.busy || !b.commit || (state.is_chaos && state.pending);
+    // The bar under every page: what Play will start, and when it cannot, why.
+    var g = state.graphics;
+    var badSize = !!g && g.display_mode === "fullscreen" && !g.fullscreen_ok;
+    var why = state.busy ? "Building the Chaos package. This takes a moment."
+      : !b.commit ? "Our game build is not staged, so there is nothing to start."
+      : state.is_chaos && state.pending ? "Add-on changes are not built yet. Press Build, then Play."
+      : badSize ? "Fullscreen needs a screen size your monitor has. Pick one in Settings, Graphics." : "";
+    var hint = $("hint"), first = el("span"), second = el("span", why ? "why" : "");
+    hint.innerHTML = "";
+    first.appendChild(el("b", "", state.mod));
+    if (state.is_chaos) first.appendChild(document.createTextNode(" with " + addonsOn + (addonsOn === 1 ? " add-on" : " add-ons")));
+    var screen = g ? ({ borderless: "Borderless", window: "Window", fullscreen: "Fullscreen" }[g.display_mode] || "Borderless")
+      + ", " + (g.size ? g.size[0] + " x " + g.size[1] : "the monitor\u2019s own size") + ". " : "";
+    second.textContent = why || screen + (state.is_chaos ? "Everything is built." : "Ready.");
+    hint.appendChild(first);
+    hint.appendChild(second);
+    $("play").disabled = state.busy || !b.commit || (state.is_chaos && state.pending) || badSize;
     $("settings").disabled = state.busy;
 
     showPage();
@@ -435,9 +456,41 @@
   }
 
   // Which page and which settings section is open. Kept here, not in the state: every draw calls showPage again.
-  var page = "mods", section = "graphics";
+  var page = "mods", section = "graphics", tab = "addons";
+
+  // The big picture of each mod: asked from Python once per mod, kept here. null = asked, "" = it has none.
+  var pictures = {};
+
+  function wantPicture(name) {
+    if (name in pictures) return;
+    pictures[name] = null;
+    var got = function (uri) { pictures[name] = uri || ""; showPictures(); };
+    if (sample) got(window.samplePicture ? window.samplePicture(name) : "");
+    else if (api() && api().mod_picture) api().mod_picture(name).then(got, function () { got(""); });
+    else delete pictures[name];
+  }
+
+  function showPictures() {
+    if (!state) return;
+    var hero = $("hero-picture"), uri = pictures[state.mod] || "";
+    if (hero.getAttribute("src") !== uri) { if (uri) hero.src = uri; else hero.removeAttribute("src"); }
+    hero.hidden = !uri;
+    Array.prototype.forEach.call(document.querySelectorAll(".thumb"), function (t) {
+      var pic = pictures[t.getAttribute("data-mod")];
+      t.style.backgroundImage = pic ? "url(" + JSON.stringify(pic) + ")" : "";
+    });
+  }
 
   function showPage() {
+    // Library: Chaos has add-ons and a contents list, another mod only the list, Zero Hour neither
+    var chaos = !!(state && state.is_chaos), plain = !!state && state.mod === state.zero_hour;
+    var shown = chaos ? tab : "contents";
+    $("tabs").hidden = !chaos;
+    $("chaos-only").hidden = !chaos || shown !== "addons";
+    $("contents").hidden = plain || shown !== "contents";
+    $("plain-note").hidden = !plain;
+    $("tab-addons").setAttribute("aria-selected", shown === "addons" ? "true" : "false");
+    $("tab-contents").setAttribute("aria-selected", shown === "contents" ? "true" : "false");
     $("mods-page").hidden = page !== "mods";
     $("settings-page").hidden = page !== "settings";
     $("page-mods").setAttribute("aria-pressed", page === "mods" ? "true" : "false");
@@ -476,13 +529,17 @@
   $("picture-remove").addEventListener("click", function () { call("remove_picture"); });
   $("font-folder").addEventListener("click", function () { call("choose_font_folder"); });
   $("page-mods").addEventListener("click", function () { page = "mods"; showPage(); });
-  $("page-settings").addEventListener("click", function () { page = "settings"; showPage(); });
+  $("page-settings").addEventListener("click", function () { page = page === "settings" ? "mods" : "settings"; showPage(); });
+  $("settings-back").addEventListener("click", function () { page = "mods"; showPage(); $("page-settings").focus(); });
+  $("tab-addons").addEventListener("click", function () { tab = "addons"; showPage(); });
+  $("tab-contents").addEventListener("click", function () { tab = "contents"; showPage(); });
   ["graphics", "screen", "patches"].forEach(function (s) {
     $("section-" + s).addEventListener("click", function () { section = s; showPage(); });
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] === "settings" ? "settings" : "mods";
     section = (location.search.match(/section=(graphics|screen|patches)/) || [])[1] || "graphics";
+    tab = /tab=contents/.test(location.search) ? "contents" : "addons";
   }
   $("message-close").addEventListener("click", function () { call("dismiss"); });
 

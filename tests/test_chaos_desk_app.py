@@ -104,9 +104,16 @@ class ApiTests(unittest.TestCase):
         s = api.set_graphics("upscaler", "fsr1")["graphics"]
         self.assertEqual((s["upscaler"], s["upscale_level"], s["upscale_percent"]), ("fsr1", "quality", 67))
         self.assertEqual(api.set_graphics("upscaler", "dlss")["message"], "That is not a graphics choice.")
+    def test_a_mods_picture_comes_from_its_own_folder_and_zero_hours_from_the_game(self):
+        asked = []
+        api = self.api(picture=lambda folder: asked.append(folder) or "data:x")
+        self.assertEqual(api.mod_picture(vm.MOD_NAME), "data:x")
+        self.assertEqual(api.mod_picture(cd.ZERO_HOUR), "data:x")
+        self.assertEqual(api.mod_picture("No Such Mod"), "")
+        self.assertEqual(asked, [os.path.join(self.mods, vm.MOD_NAME), self.game])
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
-        self.assertEqual(public, ["apply", "choose_font_folder", "choose_picture", "dismiss", "open_folder",
+        self.assertEqual(public, ["apply", "choose_font_folder", "choose_picture", "dismiss", "mod_picture", "open_folder",
                                   "open_settings", "pick_mod", "play", "remove_picture", "set_display_mode", "set_font", "set_graphics",
                                   "set_hotkeys", "set_hud",
                                   "set_names", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom", "state", "toggle_addon"])

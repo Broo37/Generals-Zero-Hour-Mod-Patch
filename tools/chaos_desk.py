@@ -91,8 +91,92 @@ def save_settings(settings, path=SETTINGS):
     os.replace(tmp, path)
 
 
-# ---------------------------------------------------------------- mods
+# ---------------------------------------------------------------- pictures
 
+# The big picture of a mod on the page: the mod's own menu or loading picture. It is cut from the mod's archives into
+# a folder beside our settings and handed to the page as a data URI; no game picture is kept in the repository.
+PICTURE_DIR = os.path.join(os.path.dirname(SETTINGS), "pictures")
+PICTURE_NAMES = ("mainmenubackdrop", "loadpageuserinterface", "titlescreenuserinterface")     # first that is found
+PICTURE_SHEET, PICTURE_CUT = (1024, 1024), (800, 600)     # the game keeps an 800 x 600 picture on a square sheet
+PICTURE_WIDEST = 1600
+
+
+def _archive_list(folder):
+    """[(name, size, mtime)] of a folder's archives, by name; [] when the folder cannot be read."""
+    out = []
+    try:
+        for name in sorted(os.listdir(folder), key=str.lower):
+            full = os.path.join(folder, name)
+            if name.lower().endswith((".big", ".gib")) and os.path.isfile(full):
+                out.append((name, os.path.getsize(full), int(os.path.getmtime(full))))
+    except OSError:
+        return []
+    return out
+
+
+def _cut_picture(folder, archives, entries):
+    """JPEG bytes of the folder's picture, or b"": the first PICTURE_NAMES kind any archive holds, in archive order."""
+    import io
+    from tools import bigfile
+    from PIL import Image
+    listed = []
+    for name, _, _ in archives:
+        try:
+            listed.append((name, [e[0] for e in entries(os.path.join(folder, name))]))
+        except (OSError, ValueError, KeyError, IndexError):
+            continue                                   # an archive we cannot read holds no picture for us
+    for kind in PICTURE_NAMES:
+        for name, paths in listed:
+            for path in sorted(paths, key=lambda p: os.path.basename(p.replace("\\", "/")).lower()):
+                base = os.path.basename(path.replace("\\", "/")).lower()
+                if kind not in base or not base.endswith(".tga"):
+                    continue
+                try:
+                    im = Image.open(io.BytesIO(bigfile.read_file(os.path.join(folder, name), path)))
+                    im = im.convert("RGB")
+                except Exception:                      # noqa: BLE001 - a file that is not a picture: try the next
+                    continue
+                if im.size == PICTURE_SHEET:
+                    im = im.crop((0, 0) + PICTURE_CUT)
+                if im.width > PICTURE_WIDEST:
+                    im = im.resize((PICTURE_WIDEST, round(im.height * PICTURE_WIDEST / im.width)))
+                out = io.BytesIO()
+                im.save(out, format="JPEG", quality=88)
+                return out.getvalue()
+    return b""
+
+
+def mod_picture(folder, cache_dir=PICTURE_DIR, entries=None):
+    """The picture of a mod folder (or of the game's own folder, for Zero Hour) as a data URI; "" when it has none or
+    anything goes wrong. The answer is kept in `cache_dir` until the folder's archives change."""
+    import base64
+    import hashlib
+    if not folder or not os.path.isdir(folder):
+        return ""
+    archives = _archive_list(folder)
+    if not archives:
+        return ""
+    mark = hashlib.sha1(repr((os.path.normcase(os.path.abspath(folder)), archives)).encode("utf-8")).hexdigest()[:20]
+    cached = os.path.join(cache_dir, mark + ".jpg")
+    try:
+        try:
+            with open(cached, "rb") as f:
+                data = f.read()
+        except FileNotFoundError:
+            if entries is None:
+                from tools import bigfile
+                entries = bigfile.read_entries
+            data = _cut_picture(folder, archives, entries)
+            os.makedirs(cache_dir, exist_ok=True)
+            with open(cached + ".new", "wb") as f:
+                f.write(data)                          # an empty file remembers "no picture"
+            os.replace(cached + ".new", cached)
+    except Exception:                                  # noqa: BLE001 - a picture must never stop the window
+        return ""
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii") if data else ""
+
+
+# ---------------------------------------------------------------- mods
 def list_mods(mods_dir):
     """Zero Hour, then every folder of the Mods folder by name. `ours`: our tools built it (it holds the list our
     build's MODS screen reads); the rest came with Vanguard or its own launcher."""
