@@ -59,13 +59,13 @@ class Folders(unittest.TestCase):
 class SettingsTests(Folders):
     def test_defaults_when_there_is_no_file(self):
         self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
-                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True})
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless"})
 
     def test_round_trip(self):
         path = self.path("ChaosDesk", "settings.json")
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
         self.assertEqual(cd.load_settings(path),
-                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True})
+                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless"})
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": [], "applying": ["A"]}, path)
         self.assertEqual(cd.load_settings(path)["applying"], ["A"])
 
@@ -77,7 +77,16 @@ class SettingsTests(Folders):
         self.assertEqual(cd.load_settings(path)["addons"], None)
         with open(path, "w") as f:
             json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
-        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True})
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless"})
+
+
+    def test_display_mode_in_the_settings(self):
+        self.assertEqual(cd.load_settings(self.path("ChaosDesk", "settings.json"))["display_mode"], "borderless")
+        for junk in ("Fullscreen", 3, None, ""):
+            self.write("ChaosDesk\\settings.json", json.dumps({"display_mode": junk}).encode())
+            self.assertEqual(cd.load_settings(self.path("ChaosDesk", "settings.json"))["display_mode"], "borderless")
+        self.write("ChaosDesk\\settings.json", json.dumps({"display_mode": "window"}).encode())
+        self.assertEqual(cd.load_settings(self.path("ChaosDesk", "settings.json"))["display_mode"], "window")
 
 
 class ModTests(Folders):
@@ -341,6 +350,24 @@ class PlayTests(Folders):
             raise OSError("no tasklist")
 
         self.assertTrue(cd.game_running(broken))         # cannot tell: act as if it runs, change nothing
+
+
+    def test_play_command_window_modes(self):
+        for mode, flags in (("borderless", []), ("window", ["-win"]), ("fullscreen", ["-fullscreen"]), ("junk", [])):
+            args = cd.play_command(self.mod, self.run, self.game, display_mode=mode)["args"]
+            self.assertEqual(args, [self.exe, "-mod", self.mod, "-useCwd"] + flags)
+
+    def test_monitor_modes(self):
+        listed = [(800, 600), (1920, 1080), (1920, 1080)]
+        self.assertEqual(cd.monitor_modes(enum=lambda i: listed[i] if i < len(listed) else None), listed)
+        def broken(i): raise OSError("no display")
+        self.assertEqual(cd.monitor_modes(enum=broken), [])
+
+    def test_fullscreen_ok(self):
+        self.assertTrue(cd.fullscreen_ok([1920, 1080], [(1920, 1080)]))
+        self.assertFalse(cd.fullscreen_ok([1234, 777], [(1920, 1080)]))
+        self.assertTrue(cd.fullscreen_ok([1234, 777], []))      # no answer from Windows must not lock Play
+        self.assertTrue(cd.fullscreen_ok(None, [(1920, 1080)]))
 
 
 class FakeBuilder:
@@ -732,6 +759,110 @@ class RingsAndFontTests(unittest.TestCase):
             self.assertIn(words, str(e.exception))
         self.assertEqual(os.listdir(self.user), [])
 
+
+quiet = lambda: False
+
+
+class GraphicsTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.user = os.path.join(self.tmp.name, "user")
+        os.makedirs(self.user)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def options(self, text):
+        with open(os.path.join(self.user, "Options.ini"), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def read(self):
+        with open(os.path.join(self.user, "Options.ini"), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_no_file_gives_the_games_defaults(self):
+        g = cd.graphics_settings(self.user)
+        self.assertEqual((g["renderer"], g["smooth"], g["detail"], g["particles"], g["textures"], g["size"]),
+                         ("classic", 0, None, 2500, 0, None))
+        self.assertTrue(all(g[w] == d for w, (_, d, _) in cd.GRAPHICS_SWITCHES.items()))
+        self.assertEqual(g["route"], "")
+
+    def test_first_click_creates_the_file(self):
+        cd.set_graphics(self.user, "water_live", False, running=quiet)
+        self.assertEqual(self.read(), "GXWaterLive = no\r\n")
+
+    def test_switch_words(self):
+        self.options("UseShadowVolumes = 1\r\nShowTrees = YES\r\nGXGround = true\r\nGXWaterRA3 = on\r\nGXFxLight = ok\r\n")
+        g = cd.graphics_settings(self.user)
+        self.assertEqual((g["shadows3d"], g["trees"], g["ground"], g["water_ra3"], g["fx_light"]),
+                         (False, True, True, False, True))
+
+    def test_every_row_writes_its_exact_text(self):
+        for what, (key, _, _) in cd.GRAPHICS_SWITCHES.items():
+            for value, word in ((True, "yes"), (False, "no")):
+                cd.set_graphics(self.user, what, value, running=quiet)
+                self.assertIn(f"{key} = {word}", self.read().splitlines())
+        for what, (key, values, _) in cd.GRAPHICS_CHOICES.items():
+            for value in values:
+                cd.set_graphics(self.user, what, value, running=quiet)
+                self.assertIn(f"{key} = {value}", self.read().splitlines())
+                self.assertEqual(cd.graphics_settings(self.user)[what], value)
+
+    def test_other_lines_stay(self):
+        self.options("GXDisplayMode = borderless\r\nResolution = 2560 1600\r\nSomething = else\r\nAntiAliasing = 2\r\n")
+        cd.set_graphics(self.user, "smooth", 4, running=quiet)
+        self.assertEqual(self.read(),
+                         "GXDisplayMode = borderless\r\nResolution = 2560 1600\r\nSomething = else\r\nAntiAliasing = 4\r\n")
+
+    def test_odd_case_and_spaces_are_read(self):
+        self.options("StaticGameLOD = veryhigh\r\nGXRenderer = NATIVE \r\nAntiAliasing = 3\r\nMaxParticleCount = 4000\r\n"
+                     "TextureReduction = -1\r\n")
+        g = cd.graphics_settings(self.user)
+        self.assertEqual((g["detail"], g["renderer"], g["smooth"], g["particles"], g["textures"]),
+                         ("VeryHigh", "native", 2, 4000, 0))
+
+    def test_custom_writes_the_texture_line_first(self):
+        self.options("StaticGameLOD = High\r\n")
+        cd.set_graphics(self.user, "detail", "Custom", running=quiet)
+        self.assertEqual(self.read(), "StaticGameLOD = Custom\r\nTextureReduction = 0\r\n")
+        self.options("StaticGameLOD = High\r\nTextureReduction = 2\r\n")
+        cd.set_graphics(self.user, "detail", "Custom", running=quiet)
+        self.assertEqual(self.read(), "StaticGameLOD = Custom\r\nTextureReduction = 2\r\n")
+
+    def test_sizes(self):
+        modes = [(640, 480), (1920, 1080), (800, 600), (1920, 1080), (2560, 1600)]
+        for bad in ("1920x1080", "abc", "0 0", "1920", "-5 600"):
+            self.options(f"Resolution = {bad}\r\n")
+            self.assertIsNone(cd.graphics_settings(self.user, modes)["size"])
+        self.options("Resolution = 1234 777\r\n")
+        g = cd.graphics_settings(self.user, modes)
+        self.assertEqual(g["size"], [1234, 777])
+        self.assertEqual(g["sizes"], [[800, 600], [1234, 777], [1920, 1080], [2560, 1600]])
+        cd.set_graphics(self.user, "size", [1920, 1080], running=quiet, modes=modes)
+        self.assertEqual(self.read(), "Resolution = 1920 1080\r\n")
+
+    def test_a_wrong_case_key_ends_as_one_right_line(self):
+        self.options("resolution = 1024 768\r\n")
+        cd.set_graphics(self.user, "size", [800, 600], running=quiet, modes=[(800, 600)])
+        self.assertEqual(self.read(), "Resolution = 800 600\r\n")
+
+    def test_refusals(self):
+        for what, value in (("smooth", 3), ("smooth", True), ("detail", "Ultra"), ("trees", "yes"), ("trees", 1),
+                            ("size", [640, 480]), ("size", "800 600"), ("backend", "dxvk"), ("particles", 4000)):
+            with self.assertRaises(cd.DeskError):
+                cd.set_graphics(self.user, what, value, running=quiet, modes=[(800, 600), (640, 480)])
+        with self.assertRaisesRegex(cd.DeskError, cd.CLOSE_FIRST):
+            cd.set_graphics(self.user, "trees", False, running=lambda: True)
+        with self.assertRaisesRegex(cd.DeskError, cd.NO_USER_DIR):
+            cd.set_graphics(os.path.join(self.user, "gone"), "trees", False, running=quiet)
+        self.assertFalse(os.path.exists(os.path.join(self.user, "Options.ini")))
+
+    def test_route_line(self):
+        for text, want in (("dxvk vulkan-ok\r\n", "dxvk vulkan-ok"), ("", ""),
+                           ("compat crashed\r\npending=1\r\nfailures=2\r\n", "compat crashed")):
+            with open(os.path.join(self.user, "gxgraphics.txt"), "w") as f:
+                f.write(text)
+            self.assertEqual(cd.graphics_settings(self.user)["route"], want)
 
 class RealFolderTests(unittest.TestCase):
     """Against this PC's own folders, read only; skipped where they are not there."""

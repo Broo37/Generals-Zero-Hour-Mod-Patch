@@ -43,8 +43,14 @@ class DeskError(Exception):
 
 # ---------------------------------------------------------------- settings
 
+DISPLAY_MODES = ("borderless", "window", "fullscreen")
+DISPLAY_FLAGS = {"borderless": [], "window": ["-win"], "fullscreen": ["-fullscreen"]}     # W3DDisplay.cpp
+BAD_FULLSCREEN = "Pick a screen size your monitor has."
+
+
 def _defaults():
-    return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True}
+    return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
+            "display_mode": "borderless"}
 
 
 def _names(value):
@@ -71,6 +77,8 @@ def load_settings(path=SETTINGS):
         out["font_folder"] = data["font_folder"]        # where the Font row last looked for font files
     if isinstance(data.get("recorder"), bool):
         out["recorder"] = data["recorder"]              # the flight recorder switch; on unless switched off
+    if isinstance(data.get("display_mode"), str) and data["display_mode"] in DISPLAY_MODES:
+        out["display_mode"] = data["display_mode"]      # the Window row: a flag on the Play command, not a file key
     return out
 
 
@@ -78,7 +86,8 @@ def save_settings(settings, path=SETTINGS):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder")}, f, indent=2)
+        json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
+                                                    "display_mode")}, f, indent=2)
     os.replace(tmp, path)
 
 
@@ -487,6 +496,109 @@ def set_zoom_height(user_dir, height, running=None):
     _hud_write(user_dir, "MaxCameraHeight", str(height), OPTIONS_FILE)
 
 
+# The Graphics box: the game's own graphics settings in Options.ini (OptionPreferences.cpp). Switches are written
+# yes / no; a retail key is on only for "yes", a GX key also for 1 / t / true / y / ok.
+GRAPHICS_SWITCHES = {            # what: (key, default when the key is absent, is a GX key)
+    "shadows3d": ("UseShadowVolumes", True, False),   "shadows_flat": ("UseShadowDecals", True, False),
+    "clouds": ("UseCloudMap", True, False),           "ground_light": ("UseLightMap", True, False),
+    "soft_shore": ("ShowSoftWaterEdge", True, False), "trees": ("ShowTrees", True, False),
+    "animations": ("ExtraAnimations", True, False),   "heat": ("HeatEffects", True, False),
+    "auto_particles": ("DynamicLOD", True, False),    "outlines": ("BuildingOcclusion", True, False),
+    "water_ra3": ("GXWaterRA3", True, True),          "water_live": ("GXWaterLive", True, True),
+    "water_clear": ("GXWaterClear", True, True),      "ground": ("GXGround", True, True),
+    "soft_fog": ("GXFogInterpolation", True, True),   "fx_light": ("GXFxLight", False, True),
+    "governor": ("GXLookGovernor", True, True),
+}
+GRAPHICS_CHOICES = {             # what: (key, the values written, default when absent)
+    "renderer": ("GXRenderer", ("classic", "native"), "classic"),
+    "smooth": ("AntiAliasing", (0, 2, 4, 8), 0),
+    "detail": ("StaticGameLOD", ("Low", "Medium", "High", "VeryHigh", "Custom"), None),
+    "particles": ("MaxParticleCount", (500, 1500, 2500, 3000, 5000), 2500),
+    "textures": ("TextureReduction", (0, 1, 2), 0),
+}
+CUSTOM_ONLY = ("shadows3d", "shadows_flat", "clouds", "ground_light", "soft_shore", "trees", "animations", "heat",
+               "auto_particles", "outlines", "particles", "textures")     # the game reads these only with Detail = Custom
+GRAPHICS_STATUS = "gxgraphics.txt"                  # the game's own note of the graphics route it took; never written
+MIN_SIZE = (800, 600)
+NOT_GRAPHICS = "That is not a graphics choice."
+_GX_YES = ("1", "t", "true", "y", "yes", "ok")
+
+
+def _whole(text):
+    try:
+        return int(str(text).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _size_in(text):
+    parts = (text or "").split()
+    if len(parts) != 2:
+        return None
+    w, h = _whole(parts[0]), _whole(parts[1])
+    return [w, h] if w is not None and h is not None and w > 0 and h > 0 else None
+
+
+def graphics_settings(user_dir, modes=()):
+    """What the Graphics box shows: every GRAPHICS_SWITCHES and GRAPHICS_CHOICES row, "size" ([w, h] or None),
+    "sizes" (the monitor's, MIN_SIZE or larger, plus the current one), "custom_only", "choices", "route". A missing
+    file or key is the game's default."""
+    lines = _hud_lines(user_dir, OPTIONS_FILE) if user_dir else {}
+    out = {}
+    for what, (key, default, gx) in GRAPHICS_SWITCHES.items():
+        value = lines.get(key.lower())
+        out[what] = default if value is None else value.strip().lower() in (_GX_YES if gx else ("yes",))
+    renderer = lines.get("gxrenderer", "").strip().lower()
+    out["renderer"] = renderer if renderer in GRAPHICS_CHOICES["renderer"][1] else "classic"
+    smooth = _whole(lines.get("antialiasing"))
+    smooth = min(max(smooth if smooth is not None else 0, 0), 8)
+    out["smooth"] = max(v for v in GRAPHICS_CHOICES["smooth"][1] if v <= smooth)
+    detail = lines.get("staticgamelod", "").strip().lower()
+    out["detail"] = next((v for v in GRAPHICS_CHOICES["detail"][1] if v.lower() == detail), None)
+    particles = _whole(lines.get("maxparticlecount"))
+    out["particles"] = GRAPHICS_CHOICES["particles"][2] if particles is None else max(particles, 100)
+    textures = _whole(lines.get("texturereduction"))
+    out["textures"] = textures if textures in GRAPHICS_CHOICES["textures"][1] else 0
+    out["size"] = _size_in(lines.get("resolution"))
+    sizes = {(int(w), int(h)) for w, h in modes if w >= MIN_SIZE[0] and h >= MIN_SIZE[1]}
+    if out["size"]:
+        sizes.add(tuple(out["size"]))
+    out["sizes"] = [list(s) for s in sorted(sizes)]
+    out["custom_only"] = list(CUSTOM_ONLY)
+    out["choices"] = {what: list(values) for what, (_, values, _) in GRAPHICS_CHOICES.items()}
+    out["route"] = ""
+    if user_dir:
+        try:
+            with open(os.path.join(user_dir, GRAPHICS_STATUS), encoding="utf-8", errors="replace") as f:
+                out["route"] = f.readline().strip()
+        except OSError:
+            pass
+    return out
+
+
+def set_graphics(user_dir, what, value, running=None, modes=()):
+    """One row of the Graphics box: a switch (a real bool), a choice (one of its values) or "size" ([w, h] from the
+    list the box shows). Detail = Custom also writes TextureReduction, first: without that line the game's default
+    is -1."""
+    writes = []
+    if what in GRAPHICS_SWITCHES and isinstance(value, bool):
+        writes.append((GRAPHICS_SWITCHES[what][0], "yes" if value else "no"))
+    elif (what in GRAPHICS_CHOICES and not isinstance(value, bool) and isinstance(value, (int, str))
+          and value in GRAPHICS_CHOICES[what][1]):
+        if what == "detail" and value == "Custom":
+            writes.append(("TextureReduction", str(graphics_settings(user_dir)["textures"])))
+        writes.append((GRAPHICS_CHOICES[what][0], str(value)))
+    elif (what == "size" and isinstance(value, (list, tuple)) and len(value) == 2
+          and all(isinstance(n, int) and not isinstance(n, bool) for n in value)
+          and list(value) in graphics_settings(user_dir, modes)["sizes"]):
+        writes.append(("Resolution", f"{value[0]} {value[1]}"))
+    else:
+        raise DeskError(NOT_GRAPHICS)
+    _hud_gate(user_dir, running)
+    for key, text in writes:
+        _hud_write(user_dir, key, text, OPTIONS_FILE)
+
+
 KEYS_FILE = "CommandButtonHotKeys.ini"              # the game's own key file: the user's key bindings live here too
 KEY_CORNERS = ("BottomLeft", "BottomRight", "TopLeft", "TopRight")     # the game's own words (HotKey.cpp)
 
@@ -634,7 +746,61 @@ def keep_log(user_dir, keep=RECORDER_KEEP):
         return ""
 
 
-def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False):
+def monitor_modes(enum=None):
+    """The primary monitor's screen sizes as Windows lists them, [(w, h), ...] with doubles (one per refresh rate);
+    [] when Windows gives none. `enum` (i -> (w, h) or None) stands in for Windows in tests."""
+    out = []
+    try:
+        if enum is None:
+            import ctypes
+            from ctypes import wintypes
+
+            class DEVMODEW(ctypes.Structure):
+                _fields_ = [("dmDeviceName", wintypes.WCHAR * 32), ("dmSpecVersion", wintypes.WORD),
+                            ("dmDriverVersion", wintypes.WORD), ("dmSize", wintypes.WORD),
+                            ("dmDriverExtra", wintypes.WORD), ("dmFields", wintypes.DWORD),
+                            ("dmPosition", wintypes.LONG * 2), ("dmDisplayOrientation", wintypes.DWORD),
+                            ("dmDisplayFixedOutput", wintypes.DWORD), ("dmColor", ctypes.c_short),
+                            ("dmDuplex", ctypes.c_short), ("dmYResolution", ctypes.c_short),
+                            ("dmTTOption", ctypes.c_short), ("dmCollate", ctypes.c_short),
+                            ("dmFormName", wintypes.WCHAR * 32), ("dmLogPixels", wintypes.WORD),
+                            ("dmBitsPerPel", wintypes.DWORD), ("dmPelsWidth", wintypes.DWORD),
+                            ("dmPelsHeight", wintypes.DWORD), ("dmDisplayFlags", wintypes.DWORD),
+                            ("dmDisplayFrequency", wintypes.DWORD), ("dmICMMethod", wintypes.DWORD),
+                            ("dmICMIntent", wintypes.DWORD), ("dmMediaType", wintypes.DWORD),
+                            ("dmDitherType", wintypes.DWORD), ("dmReserved1", wintypes.DWORD),
+                            ("dmReserved2", wintypes.DWORD), ("dmPanningWidth", wintypes.DWORD),
+                            ("dmPanningHeight", wintypes.DWORD)]
+
+            user32 = ctypes.windll.user32
+
+            def enum(i):
+                mode = DEVMODEW()
+                mode.dmSize = ctypes.sizeof(DEVMODEW)
+                if not user32.EnumDisplaySettingsW(None, i, ctypes.byref(mode)):
+                    return None
+                return (int(mode.dmPelsWidth), int(mode.dmPelsHeight))
+        i = 0
+        while i < 10000:
+            size = enum(i)
+            if size is None:
+                break
+            out.append((int(size[0]), int(size[1])))
+            i += 1
+    except (OSError, AttributeError, ImportError):
+        return []
+    return out
+
+
+def fullscreen_ok(size, modes):
+    """Can Fullscreen start at this size? Yes when the monitor lists it; also when no size is set (the game takes the
+    monitor's own) or Windows listed nothing (a failed question must not lock Play)."""
+    if size is None or not modes:
+        return True
+    return (int(size[0]), int(size[1])) in {(int(w), int(h)) for w, h in modes}
+
+
+def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False, display_mode="borderless"):
     """How to start our build with this mod folder (None: plain Zero Hour), the way Vanguard's launcher starts its own:
     the Zero Hour folder as the working folder, the mod by its full path."""
     exe = os.path.join(run_dir, EXE)
@@ -645,6 +811,7 @@ def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False
     if mod_path is not None and not os.path.isdir(mod_path):
         raise DeskError(f"The mod folder {mod_path} is gone.")
     args = [exe] + (["-mod", mod_path] if mod_path is not None else []) + ["-useCwd"]
+    args += DISPLAY_FLAGS.get(display_mode if isinstance(display_mode, str) else "", [])
     env = {"CNC_GENERALS_ZH_PATH": game_dir + "\\"}
     if recorder:
         env.update(RECORDER_ENV)
