@@ -352,3 +352,29 @@ User checks (Keys page):
 3. Type "group" in the search box: only the four group rows stay.
 4. Pick Zero Hour in Library, open Keys: it says the list is from Shockwave Chaos.
 5. With the game running, the Keys page still opens and shows the list.
+
+## Button icons and colours (2026-12-24)
+
+User: "on the UI can you add symbol on button? also build button has no color". Every named button now carries a
+line drawing before its words, and a colour that says what the button does. Built in the field-desk-app chat (the
+user's go for this one change). No Python change; no click does anything new.
+
+| Colour | Means | On |
+|---|---|---|
+| Blue | Go, or the thing you are on | Play; the icon of the open page, tab and settings section; the gear when Settings is open |
+| Amber | Building | Build (outline when there is nothing to build, filled when changes wait, a turning mark while building), Build again |
+| Green | On | Switches (as before) |
+| Red | Takes something away | Remove picture |
+| Slate | Opens something outside Field Desk | Open mod folder, Open maps folder, Choose picture, Choose folder, Vanguard's launcher |
+
+- `ui/icons.js` holds the drawings (our own fixed table, 24 x 24, one line weight) and `window.setIcon(span, name)`.
+  A button carries `<span class="ic" data-icon="name"></span>`; `data-size` sets the pixels (17 when left out).
+- Classes on `.quiet`: `out` (slate), `make` (amber), `danger` (red).
+- Build and Show details keep their words in a `.label` span, because `app.js` changes those words; the icon swaps
+  with them (hammer / turning mark, arrow down / up).
+- Dismiss is now a cross with the word as its hover label and accessible name.
+- Choice buttons (Old bar / Usage bar ...) and font buttons have no icon: the picked one keeps its blue border.
+- The Keys page's group icons (`KEY_ICONS` in `app.js`) are unchanged.
+- Checked with sample data in a browser at 1300 x 900 (normal, changes waiting, building, refused, Settings):
+  `previews/field-desk-button-icons.png`, `previews/field-desk-button-icons-settings.png`. Not yet seen by the user
+  in the real window (Field Desk must be restarted first).

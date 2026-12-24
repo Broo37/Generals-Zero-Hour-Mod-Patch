@@ -10,8 +10,8 @@
 <header class="top">
   <div class="mark">FIELD DESK</div>
   <nav class="nav" aria-label="Page">
-    <button type="button" id="page-mods" aria-pressed="true">Library<span class="dot" id="mods-dot" hidden title="Changes not built yet"></span></button>
-    <button type="button" id="page-keys" aria-pressed="false">Keys</button>
+    <button type="button" id="page-mods" aria-pressed="true"><span class="ic" data-icon="library"></span>Library<span class="dot" id="mods-dot" hidden title="Changes not built yet"></span></button>
+    <button type="button" id="page-keys" aria-pressed="false"><span class="ic" data-icon="keyboard"></span>Keys</button>
   </nav>
   <p class="build" id="build"></p>
   <button type="button" class="gear" id="page-settings" aria-pressed="false" aria-label="Settings" title="Settings">
@@ -21,7 +21,7 @@
 
 <div class="message" id="message" role="status" hidden>
   <span id="message-text"></span>
-  <button type="button" id="message-close" aria-label="Dismiss">Dismiss</button>
+  <button type="button" id="message-close" aria-label="Dismiss" title="Dismiss"><span class="ic" data-icon="cross"></span></button>
 </div>
 
 <main class="host">
@@ -34,8 +34,8 @@
       <ul id="mods"></ul>
     </div>
     <div class="folders">
-      <button type="button" class="quiet" id="open-mod">Open mod folder</button>
-      <button type="button" class="quiet" id="open-maps">Open maps folder</button>
+      <button type="button" class="quiet out" id="open-mod"><span class="ic" data-icon="folder"></span>Open mod folder</button>
+      <button type="button" class="quiet out" id="open-maps"><span class="ic" data-icon="map"></span>Open maps folder</button>
     </div>
   </nav>
 
@@ -51,12 +51,12 @@
 
     <div class="tabs" id="tabs">
       <div class="tablist" role="tablist" aria-label="About this mod">
-        <button type="button" role="tab" id="tab-addons" aria-controls="chaos-only">Add-ons</button>
-        <button type="button" role="tab" id="tab-contents" aria-controls="contents">In this mod</button>
+        <button type="button" role="tab" id="tab-addons" aria-controls="chaos-only"><span class="ic" data-icon="puzzle"></span>Add-ons</button>
+        <button type="button" role="tab" id="tab-contents" aria-controls="contents"><span class="ic" data-icon="box"></span>In this mod</button>
       </div>
       <div class="tabside">
         <p class="pending" id="pending" hidden>Changes not built yet</p>
-        <button type="button" class="quiet" id="again">Build again</button>
+        <button type="button" class="quiet make" id="again"><span class="ic" data-icon="again"></span>Build again</button>
       </div>
     </div>
 
@@ -64,7 +64,7 @@
       <div class="building" id="building" hidden>
         <p class="step"><span id="build-step"></span><span class="count" id="build-count"></span></p>
         <div class="meter" id="build-meter" role="progressbar" aria-label="Build progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
-        <button type="button" class="quiet" id="log-toggle" aria-expanded="false" aria-controls="log">Show details</button>
+        <button type="button" class="quiet" id="log-toggle" aria-expanded="false" aria-controls="log"><span class="label">Show details</span><span class="ic" data-icon="down" data-size="15"></span></button>
       </div>
       <pre class="log" id="log" hidden></pre>
       <ul class="switches" id="addons"></ul>
@@ -102,15 +102,15 @@
  <div class="desk" id="settings-page" hidden>
   <nav class="lib sections" aria-label="Settings section">
     <button type="button" class="back" id="settings-back">
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg>
+      <span class="ic" data-icon="back"></span>
       Back to Library
     </button>
     <div class="modlists">
       <h2>Settings for every mod</h2>
       <ul>
-        <li><button type="button" id="section-graphics"><span>Graphics<small>Vanguard's own settings</small></span></button></li>
-        <li><button type="button" id="section-screen"><span>Game screen<small>Our build's extras</small></span></button></li>
-        <li><button type="button" id="section-patches"><span>Patches<small>Only for this copy of the game</small></span></button></li>
+        <li><button type="button" id="section-graphics"><span class="ic" data-icon="monitor" data-size="20"></span><span>Graphics<small>Vanguard's own settings</small></span></button></li>
+        <li><button type="button" id="section-screen"><span class="ic" data-icon="hud" data-size="20"></span><span>Game screen<small>Our build's extras</small></span></button></li>
+        <li><button type="button" id="section-patches"><span class="ic" data-icon="wrench" data-size="20"></span><span>Patches<small>Only for this copy of the game</small></span></button></li>
       </ul>
     </div>
   </nav>
@@ -127,8 +127,8 @@
     <div class="picture">
       <span class="name">Your picture in the emblem box</span>
       <span class="tag" id="picture-state"></span>
-      <button type="button" class="quiet" id="picture-choose">Choose picture</button>
-      <button type="button" class="quiet" id="picture-remove">Remove picture</button>
+      <button type="button" class="quiet out" id="picture-choose"><span class="ic" data-icon="picture"></span>Choose picture</button>
+      <button type="button" class="quiet danger" id="picture-remove"><span class="ic" data-icon="bin"></span>Remove picture</button>
     </div>
 
     <ul class="switches" id="rings"></ul>
@@ -140,7 +140,7 @@
     <div class="picture font">
       <span class="name">Font for the whole game</span>
       <span class="tag" id="font-state"></span>
-      <button type="button" class="quiet" id="font-folder">Choose folder</button>
+      <button type="button" class="quiet out" id="font-folder"><span class="ic" data-icon="folder"></span>Choose folder</button>
     </div>
     <div class="fonts" id="fonts" role="radiogroup" aria-label="Font"></div>
 
@@ -167,13 +167,14 @@
 
 <footer class="bar">
   <div class="meter edge" id="bar-meter" hidden><i></i></div>
-  <button type="button" class="play" id="play">Play</button>
+  <button type="button" class="play" id="play"><span class="ic" data-icon="play" data-size="22"></span>Play</button>
   <p class="hint" id="hint"></p>
-  <button type="button" class="apply" id="apply">Build</button>
-  <button type="button" class="quiet launcher" id="settings" title="Sound, keys, updates">Vanguard's launcher</button>
+  <button type="button" class="apply" id="apply"><span class="ic" data-icon="hammer" data-size="18"></span><span class="label">Build</span></button>
+  <button type="button" class="quiet launcher" id="settings" title="Sound, keys, updates"><span class="ic" data-icon="out"></span>Vanguard's launcher</button>
 </footer>
 
 <script src="sample.js"></script>
+<script src="icons.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

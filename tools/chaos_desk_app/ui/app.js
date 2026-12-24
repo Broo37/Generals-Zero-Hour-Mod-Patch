@@ -281,7 +281,8 @@
     $("pending").hidden = !state.pending || state.busy;
     var apply = $("apply");
     apply.className = "apply" + (state.busy ? " busy" : state.pending ? " ready" : "");
-    apply.textContent = state.busy ? "Building..." : "Build";
+    apply.querySelector(".label").textContent = state.busy ? "Building..." : "Build";
+    window.setIcon(apply.querySelector(".ic"), state.busy ? "wait" : "hammer");
     apply.disabled = state.busy || !state.pending;            // nothing to build: Play is the button
     apply.hidden = !state.is_chaos;
     $("again").hidden = state.pending || state.busy;          // the same build once more, e.g. after an add-on's files changed
@@ -318,7 +319,8 @@
       else $("build-meter").setAttribute("aria-valuenow", String(Math.round(part * 100)));
       $("build-meter").setAttribute("aria-valuetext", pr.what);
     }
-    $("log-toggle").textContent = showLog ? "Hide details" : "Show details";
+    $("log-toggle").querySelector(".label").textContent = showLog ? "Hide details" : "Show details";
+    window.setIcon($("log-toggle").querySelector(".ic"), showLog ? "up" : "down");
     $("log-toggle").setAttribute("aria-expanded", showLog ? "true" : "false");
     log.hidden = !(state.log && state.log.length) || (state.busy && !showLog);
     log.textContent = (state.log || []).join("\n");
