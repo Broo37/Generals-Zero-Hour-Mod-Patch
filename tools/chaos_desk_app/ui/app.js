@@ -530,6 +530,20 @@
 
   // ---- the Keys page: what the game wrote at its last start; nothing here changes anything
   var keysDrawn = null;
+  // One small drawing per group (our own fixed table, never text from the file; 24 x 24, one line weight).
+  var KEY_ICONS = {
+    "Camera": '<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
+    "Saved views": '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+    "Groups": '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    "Selecting": '<path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="M13 13l6 6"/>',
+    "Orders": '<circle cx="12" cy="12" r="10"/><path d="M22 12h-4M6 12H2M12 6V2M12 22v-4"/>',
+    "Screen": '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    "Chat and beacons": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+    "Speed and replay": '<path d="M13 19l9-7-9-7v14zM2 19l9-7-9-7v14z"/>',
+    "Vanguard extras": '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
+    "Our build": '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+    "Other": '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
+  };
 
   function modWord(path) {
     var last = String(path || "").replace(/[\\\/]+$/, "").split(/[\\\/]/).pop();
@@ -554,7 +568,13 @@
     lead.className = found && !k.same_mod ? "stale" : "";
     (found ? k.sections : []).forEach(function (s) {
       var box = el("section", "keysec"), ul = el("ul");
-      box.appendChild(el("h3", "", s.title));
+      var head = el("h3"), icon = el("span", "icon");
+      icon.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+        + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (KEY_ICONS[s.title] || KEY_ICONS.Other) + "</svg>";
+      head.appendChild(icon);
+      head.appendChild(el("span", "", s.title));
+      head.appendChild(el("span", "n", String(s.rows.length)));
+      box.appendChild(head);
       s.rows.forEach(function (r) {
         var li = el("li"), caps = el("span", "caps"), what = el("span", "what");
         if (r.hold) caps.appendChild(el("span", "hold", "Hold"));
