@@ -10,7 +10,8 @@ import unittest
 import numpy as np
 
 from tests.paths import HAVE_CHAOS_INI, HAVE_CRAZY
-from tests.test_hwp_missile import (CONSTRUCTION, _best, _chaos, _chaos_text, _cstr, _fan_boosted, _first_draw,
+from tests.test_hwp_missile import (CONSTRUCTION, TYPHOON_ADDED, TYPHOON_SHEET, _best, _chaos, _chaos_text, _cstr,
+                                    _fan_boosted, _first_draw, _without_typhoon,
                                     _mesh_headers, _pivots, _Reader, _states, _walk)
 from tools import cameo_names as cn
 from tools import crazy_mod
@@ -462,7 +463,9 @@ class PlantTests(unittest.TestCase):
             self.skipTest("the build before the parked vehicles not found")
         from tools import bigfile
         old = {name: bigfile.read_file(BEFORE, name) for name, _o, _s in bigfile.read_entries(BEFORE)}
-        self.assertEqual(set(self.files), set(old) | {p.path for p in self.m.PARKED.values()})
+        # + the Typhoon Truck since 2026-12-24 (its picture sheet; _without_typhoon takes its lines out below)
+        self.assertEqual(set(self.files), set(old) | {p.path for p in self.m.PARKED.values()} | {TYPHOON_SHEET})
+        self.assertEqual({p: _without_typhoon(p, self._text(p))[1] for p in TYPHOON_ADDED}, TYPHOON_ADDED)
         changed = {self.hwp.plant_ini(p): self.m.PARKED[p.side] for p in self.hwp.PLANTS
                    if p.key in self.hwp.PARKED_PLANTS}
         self.assertEqual(len(changed), 8)
@@ -473,8 +476,10 @@ class PlantTests(unittest.TestCase):
                 self.assertNotEqual(self.files[path], data, path)
             elif path == crazy_mod.OBJECT_INI:
                 # + the Fan Truck boost since 2026-12-22 (tests/test_crazy_mod FanTruckBoostTest)
-                self.assertEqual(self._text(path), _fan_boosted(data.decode("latin-1")), path)
+                self.assertEqual(_without_typhoon(path, self._text(path))[0], _fan_boosted(data.decode("latin-1")), path)
                 self.assertNotEqual(self.files[path], data, path)
+            elif path in TYPHOON_ADDED:
+                self.assertEqual(_without_typhoon(path, self._text(path))[0], data.decode("latin-1"), path)
             else:
                 self.assertEqual(self.files[path], data, path)
 

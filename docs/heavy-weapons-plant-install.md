@@ -333,6 +333,47 @@ add more range", then "push range to 300". Design `docs/superpowers/specs/2026-1
 - **Tests:** `tests/test_crazy_mod.py` `FanTruckBoostTest`, `tests/test_hwp_every_general.py`
   `test_fan_truck_boosted`, and the before-build comparisons in `test_hwp_missile.py` / `test_hwp_parked.py`.
 
+## Typhoon Truck (2026-12-24)
+
+The user, after the boost: "the fan truck make enemy flying vertically, can we make it flying like parabole so it fly
+opposite from fan truck?", then "go with 1 bro, can you make copied unit so the old fan truck still there bro?" and, on
+the design, "YES BRO, you can make the new pic then with codex" (picked drawing B). Design:
+`docs/superpowers/specs/2026-12-24-fan-truck-arc-copy-design.md`.
+
+- **Why the Fan Truck throws straight up** (EA source): the push direction runs from the damage's *source object* to
+  the victim (`WeaponTemplate::dealDamageInternal`). The Fan Truck's hit is the detonation of its invisible missile,
+  so the source sits on the victim, and `Object::attemptDamage`, which adds an up push as big as the sideways one, has
+  next to no sideways part to work with.
+- **The Typhoon Truck** (`PRIV_AmericaVehicleTyphoonTruck`) is a copy of the built Fan Truck (boost and all) with its
+  own name, its own picture and the gun `PRIVTyphoonTruckGun`: the boosted `FanTruckGun` without its
+  `ProjectileObject` line, so the hit comes from the truck itself and the throw is truck -> victim plus the same push
+  up: an arc of about 45 degrees away from the truck (the angle is the engine's). Also:
+  - `PrimaryDamageRadius` 5 -> 15: what the missile's wind covered, so a group round the target flies together;
+  - `ShockWaveTaperOff` 0.33 -> 1.0: the taper is measured over the truck-victim distance now, so without this every
+    hit would get a third of the push.
+  - Range 300, push 30, vision 300, price 800, 12 s, the Battle Drone button: as the Fan Truck.
+- **Own units:** units of the player's next to the target stay put (`RadiusDamageAffects = ENEMIES NEUTRALS`). A
+  Ctrl force-fire at an own unit throws that one: a weapon's direct target ignores that list (the Fan Truck's hits
+  have no direct target, the Typhoon Truck's do).
+- **The old Fan Truck is untouched:** its object, weapons, button, texts and picture rows are byte-identical to the
+  build before (`test_against_the_build_before` in tests/test_hwp_missile.py and test_hwp_parked.py take the Typhoon
+  Truck's additions out and compare).
+- **On the plants:** slot 4 of the five USA plants, after the Fan Truck. Button
+  `PRIV_Command_ConstructTyphoonTruck`, texts of our own ("Typhoon Truck"; the tooltip keeps Crazy's strong / weak
+  lines), no hotkey (the Fan Truck has none).
+- **Picture:** `tools/pictures/typhoon_truck.png` (Codex gpt-6.3-astra from a render of the real model, 2 drawings,
+  the user picked B; brief and both drawings in the git-ignored `dist\own-art\typhoon\`), on its own sheet
+  `Art\Textures\PRIVHWP_TyphoonTruck.tga` like the plants' pictures. Preview: `previews/typhoon-truck-built.png`.
+- **In the code:** `crazy_mod.typhoon_truck` makes the 2 blocks; `heavy_weapons_plant.DERIVED` sends what is read
+  from Crazy for the unit (requirements, button list) to the Fan Truck; `OWN_UNIT_PICTURES` puts its picture on its
+  own sheet.
+- **As built:** plant 18,583,195 bytes `BEF45648`. Against the installed `28532183`: the Object file gains 2 blocks,
+  CommandSet.ini 5 lines (slot 4), CommandButton.ini 1 button, the picture file 2 names, plus the sheet. A look ships
+  the whole CommandButton.ini, so Cameo Names (Modern `19BD3B5F`, Classic `3B324B72`, Tactical `E50612F6`: the new
+  button, its picture cell, and the cells after it move along) and Tooltip Marks (`8DB4BCF3`: the 3 texts) are
+  rebuilt and installed with it. A look built before this change does not define the button the plant's lists name:
+  never install the plant without the look.
+
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
@@ -343,7 +384,8 @@ add more range", then "push range to 300". Design `docs/superpowers/specs/2026-1
 | `Data\INI\CommandButton.ini` | Chaos's whole file, byte for byte, then the plants' dozer buttons, the units' build buttons and the 3 copied Crazy buttons at the end |
 | `Data\INI\Object\PRIVHeavyWeaponsPlant.ini` | `PRIV_Tank_ChinaHeavyWeaponsPlant`: Chaos's War Factory block with the name, text, time, requirement, button lists, pictures changed and `MaxSimultaneousOfType = 1` added |
 | `Data\INI\Object\PRIVHeavyWeaponsPlant_<key>.ini` (11) | The other plants, the same way from each general's own War Factory / Arms Dealer (`USA`, `AirF`, `SupW`, `Lazr`, `Armor`, `China`, `Infa`, `Nuke`, `GLA`, `Demo`, `Slth`) |
-| `Data\INI\Object\PRIVCrazyTanks.ini` | Every Crazy Mod block the 17 units need that Chaos lacks (sounds, particles, FX, OCLs, locomotors, weapons, special powers, the units), in load order; the Fan Truck's 6 boosted lines (see "Fan Truck boost") |
+| `Data\INI\Object\PRIVCrazyTanks.ini` | Every Crazy Mod block the 17 Crazy units need that Chaos lacks (sounds, particles, FX, OCLs, locomotors, weapons, special powers, the units), in load order; the Fan Truck's 6 boosted lines (see "Fan Truck boost"); the Typhoon Truck's 2 blocks made from the Fan Truck's (see "Typhoon Truck") |
+| `Art\Textures\PRIVHWP_TyphoonTruck.tga` | The Typhoon Truck's own picture (button and portrait), a 128 x 128 sheet like the plants' |
 | `Data\INI\MappedImages\TextureSize_512\PRIVHeavyWeaponsPlant.ini` | The 3 plant pictures (+ portraits) on our sheets; `PRIVHWP_V4` and the units' pictures (copies of Chaos pictures under our names, or Crazy's) |
 | `Art\Textures\PRIVHWP_Plant.tga`, `PRIVHWP_PlantUSA.tga`, `PRIVHWP_PlantGLA.tga` | The plant picture sheets: 128 x 128, 24-bit TGA, the picture at the top left, black around it; drawn from `tools\pictures\heavy_weapons_plant.png`, `_usa.png`, `_gla.png` |
 | `Art\W3D\`, `Art\Textures\`, `Data\Audio\Sounds\` | Crazy Mod's models, textures, button pictures and sounds the units use (private use) |
@@ -460,7 +502,7 @@ Every general (2026-12-19): skirmish, fresh game, $30k start, Cameo Names on:
 
 | # | General | Check |
 |---|---|---|
-| 14 | Any USA general (try Granger and plain USA) | Dozer: "Heavy Weapons Plant" (tank-in-a-hangar picture), key V, greyed until a Strategy Center exists. The plant builds Battletank / Buzzsaw Paladin / Fan Truck, greyed until a War Factory exists. The Battletank's turrets and lasers work. |
+| 14 | Any USA general (try Granger and plain USA) | Dozer: "Heavy Weapons Plant" (tank-in-a-hangar picture), key V, greyed until a Strategy Center exists. The plant builds Battletank / Buzzsaw Paladin / Fan Truck (and, since 2026-12-24, Typhoon Truck), greyed until a War Factory exists. The Battletank's turrets and lasers work. |
 | 15 | plain China | Plant on the dozer's **first page**, bottom row, next to Clear Mines (tidied menu). Lead Beam + Nunchaku Tank. |
 | 16 | Infantry | M.R.L.S. (key R, its ground-attack button works) + Propaganda Truck (no limit, speakers button). |
 | 17 | Tao | Plant on the **first page**, bottom row, next to Clear Mines (tidied menu). Gattling Nuke Cannon (no limit) + Major Nuker (walks out of the plant; strike beacon button). |
@@ -510,6 +552,15 @@ Fan Truck boost (2026-12-22), skirmish as any USA general, plant add-on and a Ca
 | 41 | Put your own tanks right next to an enemy it is blowing at: they stay on the ground; even force-firing (Ctrl) at one of your own tanks doesn't throw it | Your units fly: tell Claude |
 | 42 | It opens fire from about twice as far as before (300, an Overlord's gun reaches 175); its build button's tooltip ends "Range 300" | Tooltip says 140 = an old Cameo Names: tell Claude |
 | 43 | Aircraft and most soldiers (Rangers, Rebels) still don't fly; bikes do. A thrown vehicle that lands upside down, on a cliff, in water or past the map edge blows up (the game's own rule) | Note a unit that gets stuck for good (one landing on a building could) |
+
+Typhoon Truck (2026-12-24), Generals Vanguard, skirmish as any USA general:
+
+| # | Do | If it fails |
+|---|---|---|
+| 44 | The plant's panel shows 4 buttons; the 4th is "Typhoon Truck" with its own picture (truck, storm sky, flying tank). Build one and a Fan Truck | Game didn't start, or the 4th button is missing: tell Claude |
+| 45 | Aim the Typhoon Truck at enemy vehicles: they fly away from the truck in an arc; enemies close round the target fly with it. The Fan Truck still throws straight up | Straight up, or nothing flies: tell Claude; say roughly how far they land |
+| 46 | Your own units next to its target stay put; a Ctrl force-fire at one of your own units throws that one (known) | Own units near the target fly: tell Claude |
+| 47 | Its tooltip reads "A Fan Truck with its fan aimed low..." and ends "Range 300" | Note what it says |
 
 ## Results
 

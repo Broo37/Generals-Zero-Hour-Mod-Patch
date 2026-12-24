@@ -159,6 +159,31 @@ class ModelTests(unittest.TestCase):
 
 
 # ---------------------------------------------------------------- the missile on the China plants (plan Task 2)
+def _without_typhoon(path, text):
+    """(the built file's text without the Typhoon Truck's additions, how many were taken out): its 2 blocks in the
+    Object file, slot 4 on the 5 USA plant lists, its button, its 2 picture names (2026-12-24; what they hold:
+    tests/test_hwp_every_general test_typhoon_truck, tests/test_crazy_mod TyphoonTruckTest). Other files: (text, 0)."""
+    from tools import heavy_weapons_plant as hwp
+    block = r"\r\n%s[ \t]+%s\r\n(?:[ \t]+[^\r\n]*\r\n)*End\r\n"             # with the blank line above it
+    if path == crazy_mod.OBJECT_INI:
+        n = 0
+        for b in crazy_mod.split_blocks(text):
+            if b.name in (crazy_mod.TYPHOON, crazy_mod.TYPHOON_GUN):
+                assert text.count("\r\n" + b.text) == 1, b.name
+                text, n = text.replace("\r\n" + b.text, ""), n + 1
+        return text, n
+    pattern = {hwp.COMMAND_SET_INI: r"[ \t]+4 = PRIV_Command_ConstructTyphoonTruck\r\n",
+               hwp.COMMAND_BUTTON_INI: block % ("CommandButton", "PRIV_Command_ConstructTyphoonTruck"),
+               hwp.IMAGES_INI: block % ("MappedImage", "PRIVHWP_TyphoonTruck(?:_L)?")}.get(path)
+    return re.subn(pattern, "", text) if pattern else (text, 0)
+
+
+TYPHOON_SHEET = "Art\\Textures\\PRIVHWP_TyphoonTruck.tga"
+TYPHOON_ADDED = {"Data\\INI\\Object\\PRIVCrazyTanks.ini": 2, "Data\\INI\\CommandSet.ini": 5,
+                 "Data\\INI\\CommandButton.ini": 1,
+                 "Data\\INI\\MappedImages\\TextureSize_512\\PRIVHeavyWeaponsPlant.ini": 2}
+
+
 def _fan_boosted(text):
     """An installed build's Object file text with each block crazy_mod.boost_fan_truck changes swapped for its boosted
     text (the Fan Truck boost, 2026-12-22)."""
@@ -344,7 +369,9 @@ class PlantTests(unittest.TestCase):
         old = {name: bigfile.read_file(BEFORE, name) for name, _o, _s in bigfile.read_entries(BEFORE)}
         # + the USA / GLA plants' parked vehicles since 2026-12-22 (their models and modules: tests/test_hwp_parked)
         parked = {p.path for p in hwp_parked.PARKED.values()}
-        self.assertEqual(set(self.files), set(old) | {self.m.MODEL_PATH} | parked)
+        # + the Typhoon Truck since 2026-12-24 (its picture sheet; _without_typhoon takes its lines out below)
+        self.assertEqual(set(self.files), set(old) | {self.m.MODEL_PATH} | parked | {TYPHOON_SHEET})
+        self.assertEqual({p: _without_typhoon(p, self._text(p))[1] for p in TYPHOON_ADDED}, TYPHOON_ADDED)
         china = {self.hwp.plant_ini(p) for p in self.hwp.PLANTS if p.key in self.hwp.MISSILE_PLANTS}
         others = {self.hwp.plant_ini(p): hwp_parked.PARKED[p.side] for p in self.hwp.PLANTS
                   if p.key in self.hwp.PARKED_PLANTS}
@@ -360,8 +387,10 @@ class PlantTests(unittest.TestCase):
                 self.assertEqual(self._text(path), hwp_parked.on_plant(others[path], data.decode("latin-1")), path)
             elif path == crazy_mod.OBJECT_INI:
                 # + the Fan Truck boost since 2026-12-22 (tests/test_crazy_mod FanTruckBoostTest)
-                self.assertEqual(self._text(path), _fan_boosted(data.decode("latin-1")), path)
+                self.assertEqual(_without_typhoon(path, self._text(path))[0], _fan_boosted(data.decode("latin-1")), path)
                 self.assertNotEqual(self.files[path], data, path)
+            elif path in TYPHOON_ADDED:
+                self.assertEqual(_without_typhoon(path, self._text(path))[0], data.decode("latin-1"), path)
             else:
                 self.assertEqual(self.files[path], data, path)
 
