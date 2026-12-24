@@ -380,9 +380,9 @@ the design, "YES BRO, you can make the new pic then with codex" (picked drawing 
 - **In the code:** `crazy_mod.typhoon_truck` makes the 2 blocks; `heavy_weapons_plant.DERIVED` sends what is read
   from Crazy for the unit (requirements, button list) to the Fan Truck; `OWN_UNIT_PICTURES` puts its picture on its
   own sheet.
-- **As built:** plant PLANTSIZE bytes `PLANTHASH`. Against the installed `28532183`: the Object file gains 2 blocks,
+- **As built:** plant 18,583,225 bytes `06D59044`. Against the installed `28532183`: the Object file gains 2 blocks,
   CommandSet.ini 5 lines (slot 4), CommandButton.ini 1 button, the picture file 2 names, plus the sheet. A look ships
-  the whole CommandButton.ini, so Cameo Names (Modern `MODHASH`, Classic `CLAHASH`, Tactical `TACHASH`, Live `LIVEHASH`, built on the
+  the whole CommandButton.ini, so Cameo Names (Modern `795D04C8`, Classic `C83FAF9A`, Tactical `8531B28E`, Live `41B7CF21`, built on the
   build-only branch `typhoon-live` = `vanguard-live-names` + this branch: the new
   button, its picture cell, and the cells after it move along) and Tooltip Marks (`8DB4BCF3`: the 3 texts) are
   rebuilt and installed with it. A look built before this change does not define the button the plant's lists name:
