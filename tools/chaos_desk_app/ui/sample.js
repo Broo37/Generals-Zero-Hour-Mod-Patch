@@ -121,11 +121,11 @@
   // The Keys page: rows as chaos_desk.keys_page shapes the real Chaos list.
   var day0 = 1798153011;                                    // ?saves=none shows the page without a saves folder
   state.saves = /saves=none/.test(location.search) ? { found: false, rows: [] } : { found: true, rows: [
-    { file: "00000041.sav", name: "usa11 chaos laser - soft", map: "usa11 chaos laser - soft.map", when: day0, bytes: 7439324, between: false, read: true },
-    { file: "00000040.sav", name: "usa11 chaos laser - unlocked", map: "usa11 chaos laser - unlocked.map", when: day0 - 33000, bytes: 4187306, between: false, read: true },
-    { file: "00000039.sav", name: "before the big push", map: "usa09 chaos laser - unlocked.map", when: day0 - 53000, bytes: 8924776, between: false, read: true },
-    { file: "00000031.sav", name: "China 06 done", map: "China06 Chaos Nuke.map", when: day0 - 400000, bytes: 120344, between: true, read: true },
-    { file: "00000007.sav", name: "00000007.sav", map: "", when: day0 - 900000, bytes: 3245926, between: false, read: false }
+    { file: "00000041.sav", name: "usa11 chaos laser - soft", map: "usa11 chaos laser - soft.map", when: day0, bytes: 7439324, between: false, read: true, mod: "Shockwave Chaos", sure: true },
+    { file: "00000040.sav", name: "usa11 chaos laser - unlocked", map: "usa11 chaos laser - unlocked.map", when: day0 - 33000, bytes: 4187306, between: false, read: true, mod: "Shockwave Chaos", sure: true },
+    { file: "00000039.sav", name: "before the big push", map: "usa09 chaos laser - unlocked.map", when: day0 - 53000, bytes: 8924776, between: false, read: true, mod: "Shockwave Chaos", sure: false },
+    { file: "00000031.sav", name: "China 06 done", map: "China06 Chaos Nuke.map", when: day0 - 400000, bytes: 120344, between: true, read: true, mod: "Shockwave Chaos", sure: false },
+    { file: "00000007.sav", name: "00000007.sav", map: "", when: day0 - 900000, bytes: 3245926, between: false, read: false, mod: "", sure: false }
   ] };
   var wantKeys = (location.search.match(/keys=(\w+)/) || [])[1] || "";
   function kr(keys, name, more) { return Object.assign({ keys: keys, hold: false, name: name, description: "", yours: false }, more || {}); }

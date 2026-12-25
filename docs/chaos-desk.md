@@ -490,6 +490,13 @@ bar (= no bar add-on), Ctrl Bar Pro, Chaos Vanguard Bar; the picked one is marke
 before (`cd.BARS`, `toggle_addon`), so Build is needed afterwards as for any add-on. Page only: table `PICKERS` in
 `ui/app.js`. It changes no key: F10 (hide the game's bar) and F11 (hide the readouts) work with every choice.
 
+**Mod column on Saves (user, 2026-12-25: "add which mod from it save as column").** A save does not say which mod
+it was made with (checked: no mod path in the file, and mod unit names appear only in some saves). So Field Desk
+notes every Play (`cd.note_play` -> `plays.json` beside the settings: time and mod, the last 500). A save made after
+a noted Play, within a day of it, shows that mod for sure. An older save shows a guess from a word in its name or map
+("chaos" -> Shockwave Chaos, "contra" -> Contra X) with "probably" under it, or "not known". A game started from
+Vanguard's own launcher is not noted, so a save from such a session can show the mod of the Play before it.
+
 Checked with sample data in a browser (Saves page, the cards) and the real Save folder through `cd.saves_page` (53
 saves, all read). Not yet seen by the user in the real window.
 

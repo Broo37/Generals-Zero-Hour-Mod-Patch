@@ -752,6 +752,11 @@
       : !s.found ? "The game has no saves folder yet."
       : !rows.length ? "No saves yet. Save in a mission and it shows here."
       : "Your saved games, newest first.";
+    if (rows.length) {
+      var cols = el("li", "cols");
+      ["Save", "Mod", "Saved", "Size", "File"].forEach(function (c) { cols.appendChild(el("span", "", c)); });
+      list.appendChild(cols);
+    }
     rows.forEach(function (r) {
       var li = el("li"), what = el("span", "what");
       var when = new Date(r.when * 1000);
@@ -760,10 +765,14 @@
       if (!r.read) what.appendChild(el("span", "tag", "could not be read"));
       if (r.map) what.appendChild(el("small", "", r.map));
       li.appendChild(what);
+      var from = el("span", "from" + (r.mod ? "" : " unknown"), r.mod || "not known");
+      if (r.mod && !r.sure) { from.appendChild(el("small", "", "probably")); from.title = "A guess from the save\u2019s name: it was made before Field Desk kept a note of each Play."; }
+      else if (!r.mod) from.title = "Made before Field Desk kept a note of each Play, and its name does not say.";
+      li.appendChild(from);
       li.appendChild(el("span", "when", when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })));
       li.appendChild(el("span", "size", size(r.bytes)));
       li.appendChild(el("span", "file", r.file));
-      li.setAttribute("data-find", (r.name + " " + r.map + " " + r.file).toLowerCase());
+      li.setAttribute("data-find", (r.name + " " + r.map + " " + r.file + " " + r.mod).toLowerCase());
       list.appendChild(li);
     });
     filterSaves();
@@ -771,7 +780,7 @@
 
   function filterSaves() {
     var words = $("saves-search").value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0, all = 0;
-    Array.prototype.forEach.call(document.querySelectorAll("#saves-list li"), function (li) {
+    Array.prototype.forEach.call(document.querySelectorAll("#saves-list li:not(.cols)"), function (li) {
       var text = li.getAttribute("data-find");
       var hit = words.every(function (w) { return text.indexOf(w) >= 0; });
       li.hidden = !hit;

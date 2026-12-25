@@ -1135,9 +1135,53 @@ def read_save(path):
     return {"name": name.strip(), "map": label.strip(), "when": when, "between": kind == 1}
 
 
-def saves_page(user_dir):
+# Which mod a save was made with is not in the save. Field Desk notes every Play (time, mod) beside its settings, so a
+# save made after that is known for sure; an older one is guessed from a word in its name or map, and says so.
+PLAYS = os.path.join(os.path.dirname(SETTINGS), "plays.json")
+PLAYS_KEEP = 500
+PLAY_LASTS = 24 * 3600                # a save more than a day after the last Play was not made in that session
+SAVE_WORDS = (("chaos", "Shockwave Chaos"), ("contra", "Contra X"))
+
+
+def load_plays(path=PLAYS):
+    """[(seconds, mod)] oldest first; [] when there is no readable note."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return sorted((float(p["at"]), str(p["mod"])) for p in data if isinstance(p, dict))
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def note_play(mod, path=PLAYS, now=None):
+    """Remember that `mod` was started now. Never raises: a note must not stop Play."""
+    try:
+        plays = load_plays(path) + [(time.time() if now is None else float(now), str(mod))]
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".new", "w", encoding="utf-8") as f:
+            json.dump([{"at": at, "mod": m} for at, m in plays[-PLAYS_KEEP:]], f)
+        os.replace(path + ".new", path)
+    except Exception:                                  # noqa: BLE001
+        pass
+
+
+def save_mod(row, plays):
+    """(mod, sure): the mod of the last Play before the save (within a day) for sure; else a guess from a word in the
+    save's name or map; else ("", False)."""
+    last = None
+    for at, mod in plays:
+        if at <= row["when"] + 60:                     # the game's clock and ours may differ by a moment
+            last = (at, mod)
+    if last and row["when"] - last[0] <= PLAY_LASTS:
+        return last[1], True
+    text = (row["name"] + " " + row["map"]).lower()
+    return next(((mod, False) for word, mod in SAVE_WORDS if word in text), ("", False))
+
+
+def saves_page(user_dir, plays=()):
     """{"found": the Save folder is there, "rows": newest first [{"file", "name", "map", "when", "bytes", "between",
-    "read"}]}. A file that cannot be read is still listed, under its file name and the file's own time."""
+    "read", "mod", "sure"}]}. A file that cannot be read is still listed, under its file name and the file's own time.
+    `plays`: load_plays(), for the mod column."""
     folder = os.path.join(user_dir, SAVE_DIR)
     try:
         names = [n for n in os.listdir(folder) if n.lower().endswith(".sav")]
@@ -1159,7 +1203,9 @@ def saves_page(user_dir):
             if len(_saves_seen) > 4000:
                 _saves_seen.clear()
             _saves_seen[mark] = row
-        rows.append(dict(_saves_seen[mark]))
+        row = dict(_saves_seen[mark])
+        row["mod"], row["sure"] = save_mod(row, plays)
+        rows.append(row)
     rows.sort(key=lambda r: (-r["when"], r["file"]))
     return {"found": True, "rows": rows}
 

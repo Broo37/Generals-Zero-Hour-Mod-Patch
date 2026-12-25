@@ -68,6 +68,7 @@ class Api:
         except Exception:                  # noqa: BLE001 - a failed question must not stop the window
             self._modes = []
         self._settings = cd.load_settings(settings_path)
+        self._plays_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PLAYS))
         available = [a["name"] for a in cd.list_addons(game_dir)]
         if self._settings["addons"] is None:       # first start: what GenLauncher has on is what the package holds
             first = cd.first_addons(available, yaml_path)
@@ -147,7 +148,7 @@ class Api:
             "font": self._font_state(),
             "graphics": self._graphics_state(),
             "keys": cd.keys_page(self._user_dir, self._settings["mod"], self._run_dir),
-            "saves": cd.saves_page(self._user_dir),
+            "saves": cd.saves_page(self._user_dir, cd.load_plays(self._plays_path)),
             "message": self._message,
         }
 
@@ -418,6 +419,7 @@ class Api:
                 game = self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
             except OSError as e:
                 raise cd.DeskError(f"The game did not start: {e}") from e
+            cd.note_play(self._settings["mod"], self._plays_path)      # for the Saves page: which mod a save is from
             self._step_aside(game)
         return self._do(action)
 

@@ -390,8 +390,14 @@ class ApiTests(unittest.TestCase):
         api.pick_mod(cd.ZERO_HOUR)
         api.play()
         self.assertEqual(self.started[0][0], [os.path.join(self.run, "generalszh.exe"), "-useCwd"])
+        notes = cd.load_plays(os.path.join(os.path.dirname(self.settings), "plays.json"))
+        self.assertEqual([m for _, m in notes], [cd.ZERO_HOUR])              # each Play is noted, for the Saves page
 
     def test_play_refused(self):
+        self.is_running = True
+        self.api().play()
+        self.assertEqual(cd.load_plays(os.path.join(os.path.dirname(self.settings), "plays.json")), [])
+        self.is_running = False
         api = self.api()
         self.is_running = True
         self.assertEqual(api.play()["message"], "The game is already running.")
@@ -587,7 +593,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.open_folder("saves")["message"], "That folder is not there.")
         os.makedirs(os.path.join(self.root, "Docs", "Save"))
         self.put(os.path.join(self.root, "Docs", "Save", "00000001.sav"), b"junk")
-        self.assertEqual([(r["file"], r["read"]) for r in api.state()["saves"]["rows"]], [("00000001.sav", False)])
+        self.assertEqual([(r["file"], r["read"], r["mod"]) for r in api.state()["saves"]["rows"]], [("00000001.sav", False, "")])
         api.open_folder("saves")
         self.assertEqual(self.opened, [os.path.join(self.root, "Docs", "Save")])
 

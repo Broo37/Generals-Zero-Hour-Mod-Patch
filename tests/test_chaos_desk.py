@@ -583,6 +583,30 @@ class SavesTests(Folders):
             ("00000009.sav", "00000009.sav", False), ("00000010.sav", "00000010.sav", False),
             ("00000011.sav", "00000011.sav", False)])
 
+    def test_the_mod_from_the_play_note_else_a_guess(self):
+        import datetime
+        at = lambda *d: datetime.datetime(*d).timestamp()          # noqa: E731
+        self.save("00000001.sav", "tao run", "china06.map", when=(2026, 12, 25, 5, 56, 51))
+        self.save("00000002.sav", "usa11 chaos laser", "usa11 chaos laser.map", when=(2026, 12, 20, 1, 0, 0))
+        self.save("00000003.sav", "plain", "x.map", when=(2026, 12, 20, 2, 0, 0))
+        self.save("00000004.sav", "late", "contra map.map", when=(2026, 12, 28, 9, 0, 0))
+        notes = self.path("desk", "plays.json")
+        self.assertEqual(cd.load_plays(notes), [])
+        cd.note_play("Contra X", notes, now=at(2026, 12, 25, 4, 0, 0))
+        cd.note_play("Zero Hour", notes, now=at(2026, 12, 25, 5, 0, 0))
+        cd.note_play("Shockwave Chaos", notes, now=at(2026, 12, 25, 6, 0, 0))
+        rows = cd.saves_page(self.path("user"), cd.load_plays(notes))["rows"]
+        self.assertEqual({r["file"]: (r["mod"], r["sure"]) for r in rows}, {
+            "00000001.sav": ("Zero Hour", True),                    # the last Play before it
+            "00000002.sav": ("Shockwave Chaos", False),             # before any note: the word in its name
+            "00000003.sav": ("", False),
+            "00000004.sav": ("Contra X", False)})                   # more than a day after the last Play: a guess
+        self.write(os.path.join("desk", "plays.json"), b"{broken")
+        self.assertEqual(cd.load_plays(notes), [])
+        cd.note_play("A", notes, now=1.0)
+        self.assertEqual(cd.load_plays(notes), [(1.0, "A")])
+        self.assertEqual(cd.saves_page(self.path("user"))["rows"][0]["mod"], "Contra X")
+
     def test_a_save_written_again_is_read_again(self):
         self.save("00000001.sav", "first", "a.map")
         self.assertEqual(cd.saves_page(self.path("user"))["rows"][0]["name"], "first")
