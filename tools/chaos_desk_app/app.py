@@ -132,6 +132,7 @@ class Api:
         return {
             "progress": progress,
             "build": cd.build_info(self._run_dir),
+            "steps": cd.steps_state(self._run_dir),
             "zero_hour": cd.ZERO_HOUR,
             "mods": [{"name": m["name"], "ours": m["ours"]} for m in mods],
             "mod": self._settings["mod"],
@@ -294,6 +295,9 @@ class Api:
 
     def set_girl_news(self, on):
         return self._do(lambda: cd.set_girl_news(self._user_dir, bool(on), running=self._running))
+
+    def set_steps(self, steps):
+        return self._do(lambda: cd.set_steps(self._run_dir, steps, running=self._running))
 
     def set_girl_voices(self, on):
         return self._do(lambda: cd.set_girl_voices(self._user_dir, bool(on), running=self._running))

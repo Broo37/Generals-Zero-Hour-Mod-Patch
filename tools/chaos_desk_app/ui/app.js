@@ -502,6 +502,21 @@
       btn.addEventListener("click", function () { call("set_strikes", "seconds", s); });
       early.appendChild(btn);
     });
+    var st = state.steps || { now: 60, have: [60] };
+    var steps = $("sim-steps");
+    steps.innerHTML = "";
+    steps.appendChild(el("span", "name", "Simulation steps"));
+    [[60, "60 a second (smoother)"], [30, "30 a second (lighter in big fights)"]].forEach(function (c) {
+      var btn = el("button", "", c[1]);
+      var there = st.have.indexOf(c[0]) >= 0;
+      btn.type = "button";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", st.now === c[0] ? "true" : "false");
+      btn.disabled = state.busy || !there;
+      if (!there) btn.title = "The staged build does not have this one";
+      btn.addEventListener("click", function () { call("set_steps", c[0]); });
+      steps.appendChild(btn);
+    });
     var g = state.girls || { on: true, good_news: true, voices: false, have: [], missing: [], note: "" };
     var girls = $("girls");
     girls.innerHTML = "";

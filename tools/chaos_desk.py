@@ -2179,6 +2179,68 @@ def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False
     return {"args": args, "cwd": game_dir, "env": env}
 
 
+STEPS = (60, 30)                                    # simulation steps a second: ours, and the original game's
+STEPS_DIR = "steps"                                 # <run>\steps\60 and \30: generalszh.exe + BUILD.txt of one commit
+NO_STEPS = "This build has no {} steps game. It comes with a build that was staged with both."
+
+
+def _build_lines(folder):
+    out = {}
+    try:
+        with open(os.path.join(folder, "BUILD.txt"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                key, sep, value = line.partition(":")
+                if sep:
+                    out[key.strip()] = value.strip()
+    except OSError:
+        pass
+    return out
+
+
+def _steps_folder(run_dir, steps):
+    """The folder of one choice, or "" when it is not there or belongs to another build than the staged one."""
+    folder = os.path.join(run_dir, STEPS_DIR, str(steps))
+    lines = _build_lines(folder)
+    said = 30 if lines.get("steps") == "30" else 60
+    whole = os.path.isfile(os.path.join(folder, EXE)) and lines.get("commit") and said == steps
+    return folder if whole and lines.get("commit") == _build_lines(run_dir).get("commit") else ""
+
+
+def steps_state(run_dir=RUN_DIR):
+    """{"now": 60 or 30 (the staged exe, by its BUILD.txt), "have": the choices this build can switch to}."""
+    now = 30 if _build_lines(run_dir).get("steps") == "30" else 60
+    have = [n for n in STEPS if _steps_folder(run_dir, n)]
+    return {"now": now, "have": have if len(have) > 1 else [now]}
+
+
+def set_steps(run_dir, steps, running=None):
+    """Make the 60 or the 30 steps exe of the staged build the game's exe (and its BUILD.txt). The exe keeps its
+    name, so everything that looks for a running generalszh.exe still finds it."""
+    if steps not in STEPS:
+        raise DeskError(f"Simulation steps are {STEPS[0]} or {STEPS[1]}.")
+    if (running or game_running)():
+        raise DeskError(CLOSE_FIRST)
+    folder = _steps_folder(run_dir, steps)
+    if not folder or len([n for n in STEPS if _steps_folder(run_dir, n)]) < 2:
+        raise DeskError(NO_STEPS.format(steps))
+    import hashlib
+    try:
+        with open(os.path.join(folder, EXE), "rb") as f:
+            data = f.read()
+        if hashlib.sha256(data).hexdigest().upper() != _build_lines(folder).get("sha256", "").upper():
+            raise DeskError(f"The {steps} steps game is damaged (it is not the file its build note names). "
+                            "Nothing changed.")
+        for name in (EXE, "BUILD.txt"):
+            with open(os.path.join(folder, name), "rb") as f:
+                part = f.read()
+            with open(os.path.join(run_dir, name + ".new"), "wb") as f:
+                f.write(part)
+        for name in (EXE, "BUILD.txt"):
+            os.replace(os.path.join(run_dir, name + ".new"), os.path.join(run_dir, name))
+    except OSError as e:
+        raise DeskError(f"Could not switch the game's steps: {e}") from e
+
+
 def build_info(run_dir=RUN_DIR):
     """{"ref", "commit", "sha256"} of the staged build (its BUILD.txt), or {}."""
     out = {}

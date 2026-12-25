@@ -151,7 +151,7 @@ class ApiTests(unittest.TestCase):
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "set_display_mode", "set_font",
                                   "set_girl_news", "set_girl_voices", "set_girls", "set_graphics", "set_hotkeys", "set_hud", "set_map_done",
-                                  "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom",
+                                  "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_steps", "set_strikes", "set_zoom",
                                   "shot_picture", "state", "storage", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -564,6 +564,8 @@ class ApiTests(unittest.TestCase):
         self.assertFalse(api.set_girls(False)["girls"]["on"])
         self.assertFalse(api.set_girl_news(False)["girls"]["good_news"])
         self.assertFalse(g["voices"])
+        self.assertEqual(api.state()["steps"], {"now": 60, "have": [60]})
+        self.assertIn("30", api.set_steps(30)["message"])
         self.assertTrue(api.set_girl_voices(True)["girls"]["voices"])
         self.assertFalse(api.set_girl_voices(False)["girls"]["voices"])
         s = api.choose_girls_folder()

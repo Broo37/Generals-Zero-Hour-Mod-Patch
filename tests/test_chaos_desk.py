@@ -1498,6 +1498,81 @@ class RingsAndFontTests(unittest.TestCase):
 quiet = lambda: False
 
 
+class StepsTests(unittest.TestCase):
+    """Simulation steps: the same build compiled twice, the picked one is the game's exe."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.run = os.path.join(self.tmp.name, "run")
+        os.makedirs(self.run)
+        self.closed = lambda: False
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def build(self, folder, exe, commit="abc1234", steps=None, sha=None):
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, cd.EXE), "wb") as f:
+            f.write(exe)
+        import hashlib
+        text = f"ref    : try-all\ncommit : {commit}\nsha256 : {sha or hashlib.sha256(exe).hexdigest().upper()}\n"
+        if steps:
+            text += f"steps  : {steps}\n"
+        with open(os.path.join(folder, "BUILD.txt"), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def pair(self, **kw):
+        self.build(self.run, b"sixty")
+        self.build(os.path.join(self.run, cd.STEPS_DIR, "60"), b"sixty")
+        self.build(os.path.join(self.run, cd.STEPS_DIR, "30"), b"thirty", steps=30, **kw)
+
+    def exe(self):
+        with open(os.path.join(self.run, cd.EXE), "rb") as f:
+            return f.read()
+
+    def test_a_build_without_the_pair_has_one_choice(self):
+        self.build(self.run, b"sixty")
+        self.assertEqual(cd.steps_state(self.run), {"now": 60, "have": [60]})
+        self.assertEqual(cd.steps_state(os.path.join(self.run, "nothing")), {"now": 60, "have": [60]})
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_steps(self.run, 30, running=self.closed)
+        self.assertIn("30", str(e.exception))
+        self.assertEqual(self.exe(), b"sixty")
+
+    def test_picking_swaps_the_exe_and_its_build_note(self):
+        self.pair()
+        self.assertEqual(cd.steps_state(self.run), {"now": 60, "have": [60, 30]})
+        cd.set_steps(self.run, 30, running=self.closed)
+        self.assertEqual(self.exe(), b"thirty")
+        self.assertEqual(cd.steps_state(self.run), {"now": 30, "have": [60, 30]})
+        self.assertEqual(cd.build_info(self.run)["commit"], "abc1234")
+        cd.set_steps(self.run, 60, running=self.closed)
+        self.assertEqual(self.exe(), b"sixty")
+        self.assertEqual(cd.steps_state(self.run)["now"], 60)
+        self.assertEqual(os.listdir(self.run).count(cd.EXE + ".new"), 0)
+
+    def test_nothing_changes_while_the_game_runs_or_for_a_wrong_number(self):
+        self.pair()
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_steps(self.run, 30, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        with self.assertRaises(cd.DeskError):
+            cd.set_steps(self.run, 45, running=self.closed)
+        self.assertEqual(self.exe(), b"sixty")
+
+    def test_a_pair_from_another_build_or_a_damaged_exe_is_not_offered(self):
+        self.pair(commit="fff9999")
+        self.assertEqual(cd.steps_state(self.run)["have"], [60])
+        with self.assertRaises(cd.DeskError):
+            cd.set_steps(self.run, 30, running=self.closed)
+        self.pair(sha="0" * 64)
+        self.assertEqual(cd.steps_state(self.run)["have"], [60, 30])       # the list does not read whole exes
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_steps(self.run, 30, running=self.closed)
+        self.assertIn("damaged", str(e.exception))
+        self.assertEqual(self.exe(), b"sixty")
+
+
 class GirlTests(unittest.TestCase):
     """The faction girls: two switches in GXGirl.ini and her pictures in the game's Textures folder."""
 

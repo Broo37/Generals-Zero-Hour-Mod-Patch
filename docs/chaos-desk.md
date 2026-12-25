@@ -442,6 +442,13 @@ large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 
 ## Faction girls
 
+**Simulation steps** (Game screen): 60 a second (our build's usual, smoother) or 30 (the original game's, lighter
+in big fights). It is a compile-time setting, so the choice is between two exes of one commit: `stage.ps1 -Build
+<60 build> -Build30 <30 build>` keeps both in `<run>\steps\60` and `\30` (each with its `BUILD.txt`; the 30 one
+carries a `steps  : 30` line) and the row copies the picked exe and its `BUILD.txt` over the game's own, hash
+checked, only while the game is closed. The exe keeps its name. A build staged without `-Build30` shows one
+choice. A save made at 60 loads at 30 (vgd-mod-meetings' test); a 60 and a 30 game refuse each other online.
+
 Game screen has three switches and one row for the faction girls (our build, branch `faction-girls`; design in
 `docs/superpowers/specs/2026-12-25-vanguard-faction-girls-design.md`).
 
