@@ -60,6 +60,7 @@
     hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,
     guard: { mode: "hold", choices: ["plain", "close", "hold"] },
+    subtitles: true,
     girls: { on: true, good_news: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
     zoom: { height: 450, choices: [310, 350, 400, 450, 500, 600] },
@@ -207,6 +208,7 @@
     if (name === "set_girl_voices") state.girls.voices = args[0];
     if (name === "set_steps") state.steps.now = args[0];
     if (name === "set_guard") state.guard.mode = args[0];
+    if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
     if (name === "set_names") state.names[args[0]] = args[1];
     if (name === "set_strikes") state.strikes[args[0]] = args[1];

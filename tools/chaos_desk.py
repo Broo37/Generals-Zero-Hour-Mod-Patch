@@ -794,6 +794,19 @@ def set_guard(user_dir, mode, running=None):
     _hud_write_all(user_dir, [("GuardNoChase", 0 if mode == "plain" else 1), ("GuardHoldGround", 1 if mode == "hold" else 0)])
 
 
+def subtitles_on(user_dir):
+    """Mission subtitles of our Vanguard build: "Subtitles" in GXHud.ini, off unless it is a number other than 0
+    (the game: Common/GXSubtitle.h)."""
+    if not user_dir:
+        return False
+    return _number(_hud_lines(user_dir).get("subtitles")) != 0
+
+
+def set_subtitles(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Subtitles", 1 if on else 0)
+
+
 def font_file(user_dir):
     """The full path the game is told to take its font from, or "" for its own fonts."""
     if not user_dir:

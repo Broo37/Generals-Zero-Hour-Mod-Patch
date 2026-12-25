@@ -115,6 +115,7 @@
     "Letter corner": "corner",
     "Zoom-out height": "zoom-out",
     "Guard orders": "shield",
+    "Mission subtitles": "speech",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
     "Font for the whole game": "type",
@@ -611,6 +612,11 @@
       btn.addEventListener("click", function () { call("set_strikes", "seconds", s); });
       early.appendChild(btn);
     });
+    var subs = $("subtitles");
+    subs.innerHTML = "";
+    subs.appendChild(flipRow(state.subtitles === true, false, "Mission subtitles",
+      "What the voices in a mission say, written at the bottom of the screen. Only for lines the game has the words for.", "",
+      function (on) { call("set_subtitles", on); }));
     var gd = state.guard || { mode: "plain", choices: ["plain", "close", "hold"] };
     var guard = $("guard-mode");
     guard.innerHTML = "";

@@ -1498,6 +1498,47 @@ class RingsAndFontTests(unittest.TestCase):
 quiet = lambda: False
 
 
+class SubtitleTests(unittest.TestCase):
+    """The Mission subtitles switch: one line of the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.closed = lambda: False
+
+    def write(self, text):
+        with open(os.path.join(self.user, cd.HUD_FILE), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def text(self):
+        with open(os.path.join(self.user, cd.HUD_FILE), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_off_until_the_file_says_a_number_that_is_not_zero(self):
+        self.assertFalse(cd.subtitles_on(self.user))
+        self.assertFalse(cd.subtitles_on(""))
+        for text, on in (("Subtitles = 1\n", True), ("subtitles=2\n", True), ("Subtitles = 0\n", False),
+                         ("Subtitles = yes\n", False), ("; Subtitles = 1\n", False)):
+            self.write(text)
+            self.assertEqual(cd.subtitles_on(self.user), on, text)
+
+    def test_the_switch_writes_its_line_and_keeps_the_others(self):
+        self.write("HudScale = 120\r\nGuardNoChase = 1\r\n")
+        cd.set_subtitles(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "HudScale = 120\r\nGuardNoChase = 1\r\nSubtitles = 1\r\n")
+        self.assertTrue(cd.subtitles_on(self.user))
+        cd.set_subtitles(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "HudScale = 120\r\nGuardNoChase = 1\r\nSubtitles = 0\r\n")
+        self.assertFalse(cd.subtitles_on(self.user))
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_subtitles(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
+
+
 class GuardTests(unittest.TestCase):
     """The Guard orders row: two lines of the game's GXHud.ini."""
 
