@@ -1,0 +1,1466 @@
+From fd68fb89a3801d13a517cb2117a9e2bcf919d16e Mon Sep 17 00:00:00 2001
+From: Broo37 <12483141+Broo37@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 16:30:51 +0700
+Subject: [PATCH 1/4] Mods list: the rows of what this start mounted
+
+GXModList.h sorts the mounted archives into the mod, Generals Vanguard's own and the game's, and gives a mod's archives the names an optional gxmodlist.txt in its folder carries. No window code.
+---
+ GeneralsMD/Code/GameEngine/CMakeLists.txt     |   1 +
+ .../GameEngine/Include/GameClient/GXModList.h | 288 ++++++++++++++++++
+ 2 files changed, 289 insertions(+)
+ create mode 100644 GeneralsMD/Code/GameEngine/Include/GameClient/GXModList.h
+
+diff --git a/GeneralsMD/Code/GameEngine/CMakeLists.txt b/GeneralsMD/Code/GameEngine/CMakeLists.txt
+index 778661a..2225fa1 100644
+--- a/GeneralsMD/Code/GameEngine/CMakeLists.txt
++++ b/GeneralsMD/Code/GameEngine/CMakeLists.txt
+@@ -143,6 +143,7 @@ set(GAMEENGINE_SRC
+ #    Include/GameClient/ClientRandomValue.h
+     Include/GameClient/CodeGui.h
+     Include/GameClient/CodeGuiSearchField.h
++    Include/GameClient/GXModList.h
+     Include/GameClient/GXProRulesPanel.h
+ #    Include/GameClient/Color.h
+ #    Include/GameClient/CommandXlat.h
+diff --git a/GeneralsMD/Code/GameEngine/Include/GameClient/GXModList.h b/GeneralsMD/Code/GameEngine/Include/GameClient/GXModList.h
+new file mode 100644
+index 0000000..189bd9c
+--- /dev/null
++++ b/GeneralsMD/Code/GameEngine/Include/GameClient/GXModList.h
+@@ -0,0 +1,288 @@
++/*
++**	Command & Conquer Generals Zero Hour(tm)
++**	Copyright 2026 GeneralsX contributors
++**
++**	This program is free software: you can redistribute it and/or modify
++**	it under the terms of the GNU General Public License as published by
++**	the Free Software Foundation, either version 3 of the License, or
++**	(at your option) any later version.
++**
++**	This program is distributed in the hope that it will be useful,
++**	but WITHOUT ANY WARRANTY; without even the implied warranty of
++**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++**	GNU General Public License for more details.
++**
++**	You should have received a copy of the GNU General Public License
++**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// GeneralsX: The rows of the main menu's MODS list (GXModsPanel): what this start mounted, in groups. No window and no
++// engine type here, so the rules can be compiled and tested alone.
++//
++// The rows are built from the MOUNTED archives, never from a file's say-so. A mod folder may carry "gxmodlist.txt", which
++// only gives its archives readable names:
++//
++//     ; a comment
++//     <archive file name> | <group> | <display name>
++//
++// Lines sharing a group and a display name fold into one row that counts its archives. A line whose archive is not mounted
++// is ignored; a mounted mod archive without a line is listed by its file name under "Other". The file is somebody's text:
++// at most MAX_FILE_BYTES of it are read, MAX_LINES lines kept, each field cut to MAX_FIELD characters, and a byte that is
++// not printable ASCII is shown as '?'.
++
++#pragma once
++
++#include <algorithm>
++#include <cstddef>
++#include <string>
++#include <vector>
++
++namespace GXModList
++{
++	enum { MAX_FILE_BYTES = 64 * 1024, MAX_LINES = 256, MAX_FIELD = 96 };
++
++	/// An archive the game mounted: its path as the file system keyed it, and whether it is one of Generals Vanguard's own.
++	struct Mounted { std::string path; bool overlay; };
++	/// One line of gxmodlist.txt.
++	struct NameLine { std::string archive, group, name; };
++	/// One row of the list; `archives` is how many mounted archives it stands for (0 for a heading-only row).
++	struct Row { std::string group, name; int archives; };
++
++	inline const char *groupMod( void ) { return "Mod"; }
++	inline const char *groupOther( void ) { return "Other"; }
++	inline const char *groupVanguard( void ) { return "Vanguard"; }
++	inline const char *groupGame( void ) { return "Game"; }
++
++	inline char lowerAscii( char c )
++	{
++		return ( c >= 'A' && c <= 'Z' ) ? (char)( c - 'A' + 'a' ) : c;
++	}
++
++	/// A path for comparing: lower case, '\' for '/', no separator at the end.
++	inline std::string canonPath( const std::string &path )
++	{
++		std::string out;
++		out.reserve( path.size() );
++		for( size_t i = 0; i < path.size(); ++i )
++			out.push_back( path[i] == '/' ? '\\' : lowerAscii( path[i] ) );
++		while( !out.empty() && out.back() == '\\' )
++			out.pop_back();
++		return out;
++	}
++
++	/// The file name of a path, as written.
++	inline std::string leaf( const std::string &path )
++	{
++		const std::string::size_type slash = path.find_last_of( "\\/" );
++		return slash == std::string::npos ? path : path.substr( slash + 1 );
++	}
++
++	/// Text fit to show: no blanks at the ends, '?' for a byte that is not printable ASCII, at most MAX_FIELD characters.
++	inline std::string cleanField( const char *begin, const char *end )
++	{
++		while( begin < end && ( *begin == ' ' || *begin == '\t' ) )
++			++begin;
++		while( end > begin && ( end[-1] == ' ' || end[-1] == '\t' ) )
++			--end;
++		std::string out;
++		for( const char *p = begin; p < end && out.size() < (size_t)MAX_FIELD; ++p )
++		{
++			const unsigned char c = (unsigned char)*p;
++			out.push_back( ( c >= 0x20 && c <= 0x7E ) ? (char)c : '?' );
++		}
++		return out;
++	}
++
++	inline std::string cleanField( const std::string &text )
++	{
++		return cleanField( text.data(), text.data() + text.size() );
++	}
++
++	/// The name lines of a gxmodlist.txt. Never fails: a line that is not "a | b | c" with three non-empty fields is skipped.
++	inline std::vector<NameLine> parseNames( const char *text, size_t length )
++	{
++		std::vector<NameLine> out;
++		if( text == nullptr )
++			return out;
++		const bool cut = length > (size_t)MAX_FILE_BYTES;
++		if( cut )
++			length = (size_t)MAX_FILE_BYTES;
++		const char *p = text;
++		const char *const end = text + length;
++		if( length >= 3 && (unsigned char)p[0] == 0xEF && (unsigned char)p[1] == 0xBB && (unsigned char)p[2] == 0xBF )
++			p += 3;
++		while( p < end && out.size() < (size_t)MAX_LINES )
++		{
++			const char *lineEnd = p;
++			while( lineEnd < end && *lineEnd != '\n' )
++				++lineEnd;
++			if( cut && lineEnd == end )
++				break;		// the cap fell inside this line: half a line is not a line
++			const char *stop = lineEnd;
++			if( stop > p && stop[-1] == '\r' )
++				--stop;
++			const char *first = p;
++			while( first < stop && ( *first == ' ' || *first == '\t' ) )
++				++first;
++			if( first < stop && *first != ';' )
++			{
++				const char *bar1 = first;
++				while( bar1 < stop && *bar1 != '|' )
++					++bar1;
++				const char *bar2 = bar1 < stop ? bar1 + 1 : stop;
++				while( bar2 < stop && *bar2 != '|' )
++					++bar2;
++				const char *bar3 = bar2 < stop ? bar2 + 1 : stop;
++				while( bar3 < stop && *bar3 != '|' )
++					++bar3;
++				if( bar1 < stop && bar2 < stop && bar3 == stop )		// exactly two bars
++				{
++					NameLine line;
++					line.archive = cleanField( first, bar1 );
++					line.group = cleanField( bar1 + 1, bar2 );
++					line.name = cleanField( bar2 + 1, stop );
++					if( !line.archive.empty() && !line.group.empty() && !line.name.empty() )
++						out.push_back( line );
++				}
++			}
++			p = lineEnd < end ? lineEnd + 1 : end;
++		}
++		return out;
++	}
++
++	/// Is `canonFile` inside the folder `canonDir` (both from canonPath)?
++	inline bool isUnder( const std::string &canonFile, const std::string &canonDir )
++	{
++		return !canonDir.empty() && canonFile.size() > canonDir.size() + 1
++			&& canonFile.compare( 0, canonDir.size(), canonDir ) == 0 && canonFile[canonDir.size()] == '\\';
++	}
++
++	inline bool lessNoCase( const std::string &a, const std::string &b )
++	{
++		const std::string la = canonPath( a ), lb = canonPath( b );
++		return la != lb ? la < lb : a < b;
++	}
++
++	/// The list. `modDir` is the -mod folder, `modBig` a single -mod archive, `modName` the mod's name to show; all three
++	/// empty for a game started without a mod. Order: the "Mod" group, the names file's other groups as they first appear,
++	/// then "Other", "Vanguard" (Generals Vanguard's own patch archives) and one "Game" row for the rest.
++	inline std::vector<Row> build( const std::vector<Mounted> &mounted, const std::string &modDir, const std::string &modBig,
++		const std::string &modName, const std::vector<NameLine> &names )
++	{
++		const std::string dir = canonPath( modDir ), big = canonPath( modBig );
++		const bool hasMod = !dir.empty() || !big.empty();
++
++		std::vector<std::string> modLeaves, overlayLeaves;
++		int game = 0;
++		for( size_t i = 0; i < mounted.size(); ++i )
++		{
++			const std::string file = canonPath( mounted[i].path );
++			if( hasMod && ( isUnder( file, dir ) || ( !big.empty() && file == big ) ) )
++				modLeaves.push_back( leaf( mounted[i].path ) );
++			else if( mounted[i].overlay )
++				overlayLeaves.push_back( leaf( mounted[i].path ) );
++			else
++				++game;
++		}
++		std::sort( modLeaves.begin(), modLeaves.end(), lessNoCase );
++		std::sort( overlayLeaves.begin(), overlayLeaves.end(), lessNoCase );
++
++		std::vector<std::string> groups;		// in the order they are shown
++		std::vector<Row> rows;							// in the order they were made
++		groups.push_back( groupMod() );
++
++		// Named rows, in the names file's order. An archive is counted once, by its first line.
++		std::vector<bool> named( modLeaves.size(), false );
++		for( size_t n = 0; n < names.size(); ++n )
++		{
++			const std::string want = canonPath( names[n].archive );
++			size_t hit = modLeaves.size();
++			for( size_t i = 0; i < modLeaves.size(); ++i )
++			{
++				if( !named[i] && canonPath( modLeaves[i] ) == want )
++				{
++					hit = i;
++					break;
++				}
++			}
++			if( hit == modLeaves.size() )
++				continue;		// not mounted, or already counted
++			named[hit] = true;
++			size_t r = 0;
++			while( r < rows.size() && !( rows[r].group == names[n].group && rows[r].name == names[n].name ) )
++				++r;
++			if( r == rows.size() )
++			{
++				Row row;
++				row.group = names[n].group;
++				row.name = names[n].name;
++				row.archives = 0;
++				rows.push_back( row );
++				if( std::find( groups.begin(), groups.end(), row.group ) == groups.end() )
++					groups.push_back( row.group );
++			}
++			++rows[r].archives;
++		}
++
++		// The mod's heading row, when no line gave it one.
++		bool modRow = false;
++		for( size_t r = 0; r < rows.size(); ++r )
++			modRow = modRow || rows[r].group == groupMod();
++		if( !modRow )
++		{
++			Row row;
++			row.group = groupMod();
++			row.name = hasMod ? cleanField( modName ) : std::string( "none" );
++			if( row.name.empty() )
++				row.name = "(no name)";
++			row.archives = 0;
++			rows.insert( rows.begin(), row );
++		}
++
++		const char *const tail[3] = { groupOther(), groupVanguard(), groupGame() };
++		for( int t = 0; t < 3; ++t )
++		{
++			if( std::find( groups.begin(), groups.end(), std::string( tail[t] ) ) == groups.end() )
++				groups.push_back( tail[t] );
++		}
++		for( size_t i = 0; i < modLeaves.size(); ++i )
++		{
++			if( !named[i] )
++			{
++				Row row;
++				row.group = groupOther();
++				row.name = cleanField( modLeaves[i] );
++				row.archives = 1;
++				rows.push_back( row );
++			}
++		}
++		for( size_t i = 0; i < overlayLeaves.size(); ++i )
++		{
++			Row row;
++			row.group = groupVanguard();
++			row.name = cleanField( overlayLeaves[i] );
++			row.archives = 1;
++			rows.push_back( row );
++		}
++		if( game > 0 )
++		{
++			Row row;
++			row.group = groupGame();
++			row.name = "Zero Hour's own files";
++			row.archives = game;
++			rows.push_back( row );
++		}
++
++		std::vector<Row> out;
++		out.reserve( rows.size() );
++		for( size_t g = 0; g < groups.size(); ++g )
++		{
++			for( size_t r = 0; r < rows.size(); ++r )
++			{
++				if( rows[r].group == groups[g] )
++					out.push_back( rows[r] );
++			}
++		}
++		return out;
++	}
++}
+-- 
+2.52.0.windows.1
+
+
+From ffdb19e4e204b0c582b3f191e050863d81dbe12a Mon Sep 17 00:00:00 2001
+From: Broo37 <12483141+Broo37@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 16:33:14 +0700
+Subject: [PATCH 2/4] Mods list: a MODS button on the main menu
+
+Opens a read-only list of what this start loaded: the mod picked with -mod and its archives, Generals Vanguard's own patch archives, and a count of the game's. A mod folder's optional gxmodlist.txt names its archives. Client code only.
+---
+ GeneralsMD/Code/GameEngine/CMakeLists.txt     |   2 +
+ .../Include/GameClient/GXModsPanel.h          |  40 +++
+ .../GUI/GUICallbacks/Menus/MainMenu.cpp       |   9 +
+ .../Source/GameClient/GUI/GXModsPanel.cpp     | 257 ++++++++++++++++++
+ 4 files changed, 308 insertions(+)
+ create mode 100644 GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h
+ create mode 100644 GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GXModsPanel.cpp
+
+diff --git a/GeneralsMD/Code/GameEngine/CMakeLists.txt b/GeneralsMD/Code/GameEngine/CMakeLists.txt
+index 2225fa1..9c66f9b 100644
+--- a/GeneralsMD/Code/GameEngine/CMakeLists.txt
++++ b/GeneralsMD/Code/GameEngine/CMakeLists.txt
+@@ -144,6 +144,7 @@ set(GAMEENGINE_SRC
+     Include/GameClient/CodeGui.h
+     Include/GameClient/CodeGuiSearchField.h
+     Include/GameClient/GXModList.h
++    Include/GameClient/GXModsPanel.h
+     Include/GameClient/GXProRulesPanel.h
+ #    Include/GameClient/Color.h
+ #    Include/GameClient/CommandXlat.h
+@@ -723,6 +724,7 @@ set(GAMEENGINE_SRC
+ #    Source/GameClient/GUI/ChallengeGenerals.cpp
+     Source/GameClient/GUI/CodeGui.cpp
+     Source/GameClient/GUI/CodeGuiSearchField.cpp
++    Source/GameClient/GUI/GXModsPanel.cpp
+     Source/GameClient/GUI/GXProRulesPanel.cpp
+ #    Source/GameClient/GUI/ControlBar/ControlBar.cpp
+ #    Source/GameClient/GUI/ControlBar/ControlBarBeacon.cpp
+diff --git a/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h b/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h
+new file mode 100644
+index 0000000..d9369a0
+--- /dev/null
++++ b/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h
+@@ -0,0 +1,40 @@
++/*
++**	Command & Conquer Generals Zero Hour(tm)
++**	Copyright 2026 GeneralsX contributors
++**
++**	This program is free software: you can redistribute it and/or modify
++**	it under the terms of the GNU General Public License as published by
++**	the Free Software Foundation, either version 3 of the License, or
++**	(at your option) any later version.
++**
++**	This program is distributed in the hope that it will be useful,
++**	but WITHOUT ANY WARRANTY; without even the implied warranty of
++**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++**	GNU General Public License for more details.
++**
++**	You should have received a copy of the GNU General Public License
++**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// GeneralsX: MODS on the main menu: a small button that opens a list of what this start loaded - the mod picked with -mod
++// and its archives (named by the mod folder's optional gxmodlist.txt), Generals Vanguard's own patch archives, and a count
++// of the game's. Read only: nothing is switched here. The rows are GameClient/GXModList.h's; this file is the window.
++// The button is a child of the main menu and goes with it; the open panel is a modal root window, as the game's own popups
++// are, so nothing behind it takes a click or a key while it is open (Esc or its X close it). destroy() closes it.
++
++#pragma once
++
++#include "Lib/BaseType.h"
++
++class GameWindow;
++
++namespace GXModsPanel
++{
++	/// Build the MODS button in the main menu's parent window. Safe to call again: the old pointers are dropped first.
++	void createButton( GameWindow *parent );
++	/// Main menu shutdown: close the panel (a root window, it does not go with the menu) and destroy the button.
++	void destroy( void );
++	/// A GBM_SELECTED on the main menu: TRUE when it was the MODS button (the panel opens).
++	Bool handleSelected( GameWindow *control );
++	Bool isOpen( void );
++}
+diff --git a/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/MainMenu.cpp b/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/MainMenu.cpp
+index 3a3dcc3..c372338 100644
+--- a/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/MainMenu.cpp
++++ b/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/MainMenu.cpp
+@@ -55,6 +55,7 @@
+ #include "GameClient/DisplayString.h"
+ #include "GameClient/DisplayStringManager.h"
+ #include "GameClient/CodeGui.h"			// the wordmark and update button sit in EA's 800x600 rects
++#include "GameClient/GXModsPanel.h"		// MODS: the list of what this start loaded
+ #include "GameClient/GXProductLabel.h"	// the wordmark's text: title, release version or dev sha, commit date
+ #include "GameClient/MapUtil.h"
+ #include "GameClient/Shell.h"
+@@ -733,6 +734,7 @@ void MainMenuInit( WindowLayout *layout, void *userData )
+ 
+ 	// get pointers to the window buttons
+ 	parentMainMenu = TheWindowManager->winGetWindowFromId( nullptr, mainMenuID );
++	GXModsPanel::createButton( parentMainMenu );	// GeneralsX: MODS, bottom left
+ 	//buttonCampaign = TheWindowManager->winGetWindowFromId( parentMainMenu, campaignID );
+ 	buttonSinglePlayer = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonSinglePlayerID );
+ 	buttonMultiPlayer = TheWindowManager->winGetWindowFromId( parentMainMenu, buttonMultiPlayerID );
+@@ -929,6 +931,9 @@ void MainMenuShutdown( WindowLayout *layout, void *userData )
+ 	}
+ #endif
+ 
++	// GeneralsX: the MODS button and its open panel (a root window: it does not go with the menu)
++	GXModsPanel::destroy();
++
+ 	CancelPatchCheckCallback();
+ 
+ 	// if we are shutting down for an immediate pop, skip the animations
+@@ -1956,6 +1961,10 @@ WindowMsgHandledType MainMenuSystem( GameWindow *window, UnsignedInt msg,
+ 				SDL_OpenURL("https://wh1ter0se.dev/generals/download/");
+ 			}
+ #endif
++			else if( GXModsPanel::handleSelected( control ) )
++			{
++				// GeneralsX: MODS opened its list
++			}
+ 			else if( controlID == exitID )
+ 			{
+ 				// If we ever want to add a dialog before we exit out of the game, uncomment this line and kill the quitCallback() line below.
+diff --git a/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GXModsPanel.cpp b/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GXModsPanel.cpp
+new file mode 100644
+index 0000000..7b24bc0
+--- /dev/null
++++ b/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GXModsPanel.cpp
+@@ -0,0 +1,257 @@
++/*
++**	Command & Conquer Generals Zero Hour(tm)
++**	Copyright 2026 GeneralsX contributors
++**
++**	This program is free software: you can redistribute it and/or modify
++**	it under the terms of the GNU General Public License as published by
++**	the Free Software Foundation, either version 3 of the License, or
++**	(at your option) any later version.
++**
++**	This program is distributed in the hope that it will be useful,
++**	but WITHOUT ANY WARRANTY; without even the implied warranty of
++**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++**	GNU General Public License for more details.
++**
++**	You should have received a copy of the GNU General Public License
++**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
++*/
++
++// GeneralsX: MODS on the main menu, GameClient/GXModsPanel.h.
++
++#include "PreRTS.h"
++
++#include "GameClient/GXModsPanel.h"
++
++#include <cstdlib>
++#include <string>
++#include <vector>
++
++#include "Common/ArchiveFileSystem.h"
++#include "Common/file.h"
++#include "Common/GlobalData.h"
++#include "Common/LocalFileSystem.h"
++#include "GameClient/CodeGui.h"
++#include "GameClient/Color.h"
++#include "GameClient/GadgetListBox.h"
++#include "GameClient/GameFont.h"
++#include "GameClient/GameText.h"
++#include "GameClient/GameWindow.h"
++#include "GameClient/GameWindowManager.h"
++#include "GameClient/GXModList.h"
++#include "GameClient/KeyDefs.h"
++
++namespace
++{
++	GameWindow *s_button = nullptr;		///< MODS, on the main menu
++	GameWindow *s_panel = nullptr;		///< the open panel, or nullptr
++	GameWindow *s_close = nullptr;
++
++	void collectArchive( const char *name, void *ctx )
++	{
++		GXModList::Mounted m;
++		m.path = name != nullptr ? name : "";
++		m.overlay = TheArchiveFileSystem->isOverlayArchive( m.path.c_str() );
++		static_cast<std::vector<GXModList::Mounted> *>( ctx )->push_back( m );
++	}
++
++	/// The mod's name as the join refusal names it (LANAPICallbacks.cpp gxModName): the launcher's, else the folder or archive.
++	std::string modName( const std::string &modDir, const std::string &modBig )
++	{
++		const char *launcherName = getenv( "GENERALSX_MOD_NAME" );
++		if( launcherName != nullptr && launcherName[0] != '\0' )
++			return launcherName;
++		std::string path = !modDir.empty() ? modDir : modBig;
++		while( !path.empty() && ( path.back() == '\\' || path.back() == '/' ) )
++			path.pop_back();
++		return GXModList::leaf( path );
++	}
++
++	/// gxmodlist.txt of the mod folder, if it has one. One byte more than the cap is read, so the parser sees a longer file as cut.
++	std::vector<GXModList::NameLine> readNames( const std::string &modDir )
++	{
++		std::vector<GXModList::NameLine> names;
++		if( modDir.empty() || TheLocalFileSystem == nullptr )
++			return names;
++		std::string path = modDir;
++		if( path.back() != '\\' && path.back() != '/' )
++			path.push_back( '\\' );
++		path += "gxmodlist.txt";
++		if( !TheLocalFileSystem->doesFileExist( path.c_str() ) )
++			return names;
++		File *file = TheLocalFileSystem->openFile( path.c_str(), File::READ | File::BINARY );
++		if( file == nullptr )
++			return names;
++		std::vector<char> text( (size_t)GXModList::MAX_FILE_BYTES + 1 );
++		const Int got = file->read( text.data(), (Int)text.size() );
++		file->close();
++		if( got > 0 )
++			names = GXModList::parseNames( text.data(), (size_t)got );
++		return names;
++	}
++
++	std::vector<GXModList::Row> currentRows( void )
++	{
++		std::vector<GXModList::Mounted> mounted;
++		if( TheArchiveFileSystem != nullptr )
++			TheArchiveFileSystem->forEachMountedArchive( collectArchive, &mounted );
++		const std::string modDir = TheGlobalData != nullptr ? TheGlobalData->m_modDir.str() : "";
++		const std::string modBig = TheGlobalData != nullptr ? TheGlobalData->m_modBIG.str() : "";
++		return GXModList::build( mounted, modDir, modBig, modName( modDir, modBig ), readNames( modDir ) );
++	}
++
++	UnicodeString wide( const std::string &text )
++	{
++		UnicodeString out;
++		out.format( L"%hs", text.c_str() );		// GXModList hands out printable ASCII only
++		return out;
++	}
++
++	/// Esc closes the panel, on the key's UP: the edge the main menu's own Esc acts on, so that one never arrives.
++	WindowMsgHandledType panelInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
++
++	void closePanel( void )
++	{
++		if( s_panel == nullptr )
++			return;
++		TheWindowManager->winDestroy( s_panel );	// deferred: safe from inside the panel's own click; off the modal stack now
++		s_panel = s_close = nullptr;
++	}
++
++	WindowMsgHandledType panelInput( GameWindow *, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 )
++	{
++		if( msg != GWM_CHAR || mData1 != KEY_ESC )
++			return MSG_IGNORED;
++		if( BitIsSet( mData2, KEY_STATE_UP ) )
++			closePanel();
++		return MSG_HANDLED;
++	}
++
++	WindowMsgHandledType panelSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 )
++	{
++		if( msg == GWM_INPUT_FOCUS )
++		{
++			*(Bool *)mData2 = mData1 != 0;	// it holds the keyboard while open
++			return MSG_HANDLED;
++		}
++		if( msg == GWM_DESTROY )
++		{
++			// A match transition takes every window at once (GameWindowManager::reset -> winDestroyAll) without closePanel().
++			// The identity test: closePanel() already forgot the panel it destroyed, and by now another may be open.
++			if( window == s_panel )
++				s_panel = s_close = nullptr;
++			return MSG_HANDLED;
++		}
++		if( msg == GBM_SELECTED && (GameWindow *)mData1 == s_close && s_close != nullptr )
++		{
++			closePanel();
++			return MSG_HANDLED;
++		}
++		return MSG_IGNORED;
++	}
++
++	void openPanel( void )
++	{
++		if( s_panel != nullptr || TheWindowManager == nullptr )
++			return;
++
++		// 440x380 of the 800x600 canvas, centred, mapped as a top-level .wnd control's rect is.
++		Int x = 0, y = 0, w = 0, h = 0;
++		CodeGuiMapAuthoredRect( 180, 110, 620, 490, &x, &y, &w, &h );
++		const Int pad = CodeGuiAtLeast( CodeGuiScaleX( 10 ), 6 );
++		const Int titleH = CodeGuiAtLeast( CodeGuiScaleY( 28 ), 20 );
++		const Int gap = CodeGuiAtLeast( CodeGuiScaleY( 4 ), 2 );
++		if( w < pad * 4 + titleH || h < pad * 2 + titleH * 3 )
++			return;
++
++		// A modal ROOT window, as the game's own popups are (PopupJoinGame, gogoMessageBox, the Pro Rules panel): while one is
++		// modal the window manager hands it every mouse event, so the menu behind it is not live.
++		s_panel = CodeGuiPanel( nullptr, x, y, w, h, nullptr, "GXModsPanel:Panel" );
++		if( s_panel == nullptr )
++			return;
++		s_panel->winSetSystemFunc( panelSystem );
++		s_panel->winSetInputFunc( panelInput );
++		TheWindowManager->winSetFocus( s_panel );
++		TheWindowManager->winSetModal( s_panel );
++		const Color fill = GameMakeColor( 2, 2, 2, 255 ), edge = GameMakeColor( 49, 55, 168, 255 );
++		s_panel->winSetEnabledColor( 0, fill );
++		s_panel->winSetEnabledBorderColor( 0, edge );
++		s_panel->winSetHiliteColor( 0, fill );
++		s_panel->winSetHiliteBorderColor( 0, edge );
++		s_panel->winSetDisabledColor( 0, fill );
++		s_panel->winSetDisabledBorderColor( 0, edge );
++
++		const Int innerW = w - pad * 2;
++		CodeGuiRetailLabel( s_panel, pad, pad, innerW - titleH, titleH, "GXModsPanel:Title",
++			TheGameText->FETCH_OR_SUBSTITUTE( "GUI:GXModsTitle", L"LOADED MODS" ).str() );
++		s_close = CodeGuiRetailCloseButton( s_panel, w - pad - titleH, pad, titleH, titleH, "GXModsPanel:Close",
++			TheGameText->FETCH_OR_SUBSTITUTE( "TOOLTIP:GXModsClose", L"Close" ).str() );
++
++		const std::vector<GXModList::Row> rows = currentRows();
++		const Int listY = pad + titleH + gap;
++		// One line per row and one per group heading: never more lines than rows * 2.
++		GameWindow *list = CodeGuiListbox( s_panel, pad, listY, innerW, h - listY - pad, "GXModsPanel:List",
++			(Int)rows.size() * 2 + 1 );
++		if( list == nullptr )
++			return;
++		GameFont *font = CodeGuiTemplateFont( "LabelRegular" );
++		if( font != nullptr )
++			GadgetListBoxSetFont( list, font );
++
++		const Color heading = GameMakeColor( 255, 216, 0, 255 ), plain = GameMakeColor( 255, 255, 255, 255 );
++		std::string group;
++		for( size_t i = 0; i < rows.size(); ++i )
++		{
++			if( rows[i].group != group )
++			{
++				group = rows[i].group;
++				GadgetListBoxAddEntryText( list, wide( group ), heading, -1, 0 );
++			}
++			UnicodeString line;
++			if( rows[i].archives > 1 )
++				line.format( TheGameText->FETCH_OR_SUBSTITUTE( "GUI:GXModsRowCount", L"    %hs  (%d archives)" ).str(), rows[i].name.c_str(), rows[i].archives );
++			else
++				line.format( L"    %hs", rows[i].name.c_str() );
++			GadgetListBoxAddEntryText( list, line, plain, -1, 0 );
++		}
++	}
++}
++
++namespace GXModsPanel
++{
++	void createButton( GameWindow *parent )
++	{
++		s_button = nullptr;
++		if( parent == nullptr || TheWindowManager == nullptr )
++			return;
++		// EA's small main-menu button, 70x24 in the bottom-left corner of the 800x600 canvas (the update button owns the
++		// bottom-right one and the version line the bottom centre).
++		Int x = 0, y = 0, w = 0, h = 0;
++		CodeGuiMapAuthoredRect( 8, 600 - 8 - 24, 8 + 70, 600 - 8, &x, &y, &w, &h );
++		s_button = CodeGuiRetailButton( parent, x, y, w, h, "GXModsPanel:Button",
++			TheGameText->FETCH_OR_SUBSTITUTE( "GUI:GXMods", L"MODS" ).str(),
++			TheGameText->FETCH_OR_SUBSTITUTE( "TOOLTIP:GXMods", L"What this game loaded: the mod, its add-ons and the patches" ).str() );
++	}
++
++	void destroy( void )
++	{
++		closePanel();
++		if( s_button != nullptr )
++		{
++			TheWindowManager->winDestroy( s_button );
++			s_button = nullptr;
++		}
++	}
++
++	Bool handleSelected( GameWindow *control )
++	{
++		if( control == nullptr || control != s_button )
++			return FALSE;
++		openPanel();
++		return TRUE;
++	}
++
++	Bool isOpen( void )
++	{
++		return s_panel != nullptr;
++	}
++}
+-- 
+2.52.0.windows.1
+
+
+From f8de5908aa3d105a1ce748c6c9d9aead2a1ab6ef Mon Sep 17 00:00:00 2001
+From: Broo37 <12483141+Broo37@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 16:41:51 +0700
+Subject: [PATCH 3/4] Mods list: keep the panel in one header
+
+A new .cpp is a line in GeneralsMD/Code/GameEngine/CMakeLists.txt, which the simulation's source id is computed from. The panel lives in GXModsPanel.h, included by MainMenu.cpp alone, so the id does not move.
+---
+ GeneralsMD/Code/GameEngine/CMakeLists.txt     |   3 -
+ .../Include/GameClient/GXModsPanel.h          | 238 +++++++++++++++-
+ .../Source/GameClient/GUI/GXModsPanel.cpp     | 257 ------------------
+ 3 files changed, 232 insertions(+), 266 deletions(-)
+ delete mode 100644 GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GXModsPanel.cpp
+
+diff --git a/GeneralsMD/Code/GameEngine/CMakeLists.txt b/GeneralsMD/Code/GameEngine/CMakeLists.txt
+index 9c66f9b..778661a 100644
+--- a/GeneralsMD/Code/GameEngine/CMakeLists.txt
++++ b/GeneralsMD/Code/GameEngine/CMakeLists.txt
+@@ -143,8 +143,6 @@ set(GAMEENGINE_SRC
+ #    Include/GameClient/ClientRandomValue.h
+     Include/GameClient/CodeGui.h
+     Include/GameClient/CodeGuiSearchField.h
+-    Include/GameClient/GXModList.h
+-    Include/GameClient/GXModsPanel.h
+     Include/GameClient/GXProRulesPanel.h
+ #    Include/GameClient/Color.h
+ #    Include/GameClient/CommandXlat.h
+@@ -724,7 +722,6 @@ set(GAMEENGINE_SRC
+ #    Source/GameClient/GUI/ChallengeGenerals.cpp
+     Source/GameClient/GUI/CodeGui.cpp
+     Source/GameClient/GUI/CodeGuiSearchField.cpp
+-    Source/GameClient/GUI/GXModsPanel.cpp
+     Source/GameClient/GUI/GXProRulesPanel.cpp
+ #    Source/GameClient/GUI/ControlBar/ControlBar.cpp
+ #    Source/GameClient/GUI/ControlBar/ControlBarBeacon.cpp
+diff --git a/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h b/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h
+index d9369a0..a5bc316 100644
+--- a/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h
++++ b/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h
+@@ -21,20 +21,246 @@
+ // of the game's. Read only: nothing is switched here. The rows are GameClient/GXModList.h's; this file is the window.
+ // The button is a child of the main menu and goes with it; the open panel is a modal root window, as the game's own popups
+ // are, so nothing behind it takes a click or a key while it is open (Esc or its X close it). destroy() closes it.
++//
++// The whole of it is in this header, which MainMenu.cpp alone includes: a new .cpp would be a line in
++// GeneralsMD/Code/GameEngine/CMakeLists.txt, a file the simulation's source id is computed from, and a menu button is no
++// reason to move that id.
+ 
+ #pragma once
+ 
+-#include "Lib/BaseType.h"
++#include <cstdlib>
++#include <string>
++#include <vector>
+ 
+-class GameWindow;
++#include "Common/ArchiveFileSystem.h"
++#include "Common/file.h"
++#include "Common/GlobalData.h"
++#include "Common/LocalFileSystem.h"
++#include "GameClient/CodeGui.h"
++#include "GameClient/Color.h"
++#include "GameClient/GadgetListBox.h"
++#include "GameClient/GameFont.h"
++#include "GameClient/GameText.h"
++#include "GameClient/GameWindow.h"
++#include "GameClient/GameWindowManager.h"
++#include "GameClient/GXModList.h"
++#include "GameClient/KeyDefs.h"
+ 
+ namespace GXModsPanel
+ {
++namespace		// this file's own; inside GXModsPanel so no name meets one of MainMenu.cpp's
++{
++	GameWindow *s_button = nullptr;		///< MODS, on the main menu
++	GameWindow *s_panel = nullptr;		///< the open panel, or nullptr
++	GameWindow *s_close = nullptr;
++
++	void collectArchive( const char *name, void *ctx )
++	{
++		GXModList::Mounted m;
++		m.path = name != nullptr ? name : "";
++		m.overlay = TheArchiveFileSystem->isOverlayArchive( m.path.c_str() );
++		static_cast<std::vector<GXModList::Mounted> *>( ctx )->push_back( m );
++	}
++
++	/// The mod's name as the join refusal names it (LANAPICallbacks.cpp gxModName): the launcher's, else the folder or archive.
++	std::string modName( const std::string &modDir, const std::string &modBig )
++	{
++		const char *launcherName = getenv( "GENERALSX_MOD_NAME" );
++		if( launcherName != nullptr && launcherName[0] != '\0' )
++			return launcherName;
++		std::string path = !modDir.empty() ? modDir : modBig;
++		while( !path.empty() && ( path.back() == '\\' || path.back() == '/' ) )
++			path.pop_back();
++		return GXModList::leaf( path );
++	}
++
++	/// gxmodlist.txt of the mod folder, if it has one. One byte more than the cap is read, so the parser sees a longer file as cut.
++	std::vector<GXModList::NameLine> readNames( const std::string &modDir )
++	{
++		std::vector<GXModList::NameLine> names;
++		if( modDir.empty() || TheLocalFileSystem == nullptr )
++			return names;
++		std::string path = modDir;
++		if( path.back() != '\\' && path.back() != '/' )
++			path.push_back( '\\' );
++		path += "gxmodlist.txt";
++		if( !TheLocalFileSystem->doesFileExist( path.c_str() ) )
++			return names;
++		File *file = TheLocalFileSystem->openFile( path.c_str(), File::READ | File::BINARY );
++		if( file == nullptr )
++			return names;
++		std::vector<char> text( (size_t)GXModList::MAX_FILE_BYTES + 1 );
++		const Int got = file->read( text.data(), (Int)text.size() );
++		file->close();
++		if( got > 0 )
++			names = GXModList::parseNames( text.data(), (size_t)got );
++		return names;
++	}
++
++	std::vector<GXModList::Row> currentRows( void )
++	{
++		std::vector<GXModList::Mounted> mounted;
++		if( TheArchiveFileSystem != nullptr )
++			TheArchiveFileSystem->forEachMountedArchive( collectArchive, &mounted );
++		const std::string modDir = TheGlobalData != nullptr ? TheGlobalData->m_modDir.str() : "";
++		const std::string modBig = TheGlobalData != nullptr ? TheGlobalData->m_modBIG.str() : "";
++		return GXModList::build( mounted, modDir, modBig, modName( modDir, modBig ), readNames( modDir ) );
++	}
++
++	UnicodeString wide( const std::string &text )
++	{
++		UnicodeString out;
++		out.format( L"%hs", text.c_str() );		// GXModList hands out printable ASCII only
++		return out;
++	}
++
++	/// Esc closes the panel, on the key's UP: the edge the main menu's own Esc acts on, so that one never arrives.
++	WindowMsgHandledType panelInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
++
++	void closePanel( void )
++	{
++		if( s_panel == nullptr )
++			return;
++		TheWindowManager->winDestroy( s_panel );	// deferred: safe from inside the panel's own click; off the modal stack now
++		s_panel = s_close = nullptr;
++	}
++
++	WindowMsgHandledType panelInput( GameWindow *, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 )
++	{
++		if( msg != GWM_CHAR || mData1 != KEY_ESC )
++			return MSG_IGNORED;
++		if( BitIsSet( mData2, KEY_STATE_UP ) )
++			closePanel();
++		return MSG_HANDLED;
++	}
++
++	WindowMsgHandledType panelSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 )
++	{
++		if( msg == GWM_INPUT_FOCUS )
++		{
++			*(Bool *)mData2 = mData1 != 0;	// it holds the keyboard while open
++			return MSG_HANDLED;
++		}
++		if( msg == GWM_DESTROY )
++		{
++			// A match transition takes every window at once (GameWindowManager::reset -> winDestroyAll) without closePanel().
++			// The identity test: closePanel() already forgot the panel it destroyed, and by now another may be open.
++			if( window == s_panel )
++				s_panel = s_close = nullptr;
++			return MSG_HANDLED;
++		}
++		if( msg == GBM_SELECTED && (GameWindow *)mData1 == s_close && s_close != nullptr )
++		{
++			closePanel();
++			return MSG_HANDLED;
++		}
++		return MSG_IGNORED;
++	}
++
++	void openPanel( void )
++	{
++		if( s_panel != nullptr || TheWindowManager == nullptr )
++			return;
++
++		// 440x380 of the 800x600 canvas, centred, mapped as a top-level .wnd control's rect is.
++		Int x = 0, y = 0, w = 0, h = 0;
++		CodeGuiMapAuthoredRect( 180, 110, 620, 490, &x, &y, &w, &h );
++		const Int pad = CodeGuiAtLeast( CodeGuiScaleX( 10 ), 6 );
++		const Int titleH = CodeGuiAtLeast( CodeGuiScaleY( 28 ), 20 );
++		const Int gap = CodeGuiAtLeast( CodeGuiScaleY( 4 ), 2 );
++		if( w < pad * 4 + titleH || h < pad * 2 + titleH * 3 )
++			return;
++
++		// A modal ROOT window, as the game's own popups are (PopupJoinGame, gogoMessageBox, the Pro Rules panel): while one is
++		// modal the window manager hands it every mouse event, so the menu behind it is not live.
++		s_panel = CodeGuiPanel( nullptr, x, y, w, h, nullptr, "GXModsPanel:Panel" );
++		if( s_panel == nullptr )
++			return;
++		s_panel->winSetSystemFunc( panelSystem );
++		s_panel->winSetInputFunc( panelInput );
++		TheWindowManager->winSetFocus( s_panel );
++		TheWindowManager->winSetModal( s_panel );
++		const Color fill = GameMakeColor( 2, 2, 2, 255 ), edge = GameMakeColor( 49, 55, 168, 255 );
++		s_panel->winSetEnabledColor( 0, fill );
++		s_panel->winSetEnabledBorderColor( 0, edge );
++		s_panel->winSetHiliteColor( 0, fill );
++		s_panel->winSetHiliteBorderColor( 0, edge );
++		s_panel->winSetDisabledColor( 0, fill );
++		s_panel->winSetDisabledBorderColor( 0, edge );
++
++		const Int innerW = w - pad * 2;
++		CodeGuiRetailLabel( s_panel, pad, pad, innerW - titleH, titleH, "GXModsPanel:Title",
++			TheGameText->FETCH_OR_SUBSTITUTE( "GUI:GXModsTitle", L"LOADED MODS" ).str() );
++		s_close = CodeGuiRetailCloseButton( s_panel, w - pad - titleH, pad, titleH, titleH, "GXModsPanel:Close",
++			TheGameText->FETCH_OR_SUBSTITUTE( "TOOLTIP:GXModsClose", L"Close" ).str() );
++
++		const std::vector<GXModList::Row> rows = currentRows();
++		const Int listY = pad + titleH + gap;
++		// One line per row and one per group heading: never more lines than rows * 2.
++		GameWindow *list = CodeGuiListbox( s_panel, pad, listY, innerW, h - listY - pad, "GXModsPanel:List",
++			(Int)rows.size() * 2 + 1 );
++		if( list == nullptr )
++			return;
++		GameFont *font = CodeGuiTemplateFont( "LabelRegular" );
++		if( font != nullptr )
++			GadgetListBoxSetFont( list, font );
++
++		const Color heading = GameMakeColor( 255, 216, 0, 255 ), plain = GameMakeColor( 255, 255, 255, 255 );
++		std::string group;
++		for( size_t i = 0; i < rows.size(); ++i )
++		{
++			if( rows[i].group != group )
++			{
++				group = rows[i].group;
++				GadgetListBoxAddEntryText( list, wide( group ), heading, -1, 0 );
++			}
++			UnicodeString line;
++			if( rows[i].archives > 1 )
++				line.format( TheGameText->FETCH_OR_SUBSTITUTE( "GUI:GXModsRowCount", L"    %hs  (%d archives)" ).str(), rows[i].name.c_str(), rows[i].archives );
++			else
++				line.format( L"    %hs", rows[i].name.c_str() );
++			GadgetListBoxAddEntryText( list, line, plain, -1, 0 );
++		}
++	}
++}
++
+ 	/// Build the MODS button in the main menu's parent window. Safe to call again: the old pointers are dropped first.
+-	void createButton( GameWindow *parent );
++	inline void createButton( GameWindow *parent )
++	{
++		s_button = nullptr;
++		if( parent == nullptr || TheWindowManager == nullptr )
++			return;
++		// EA's small main-menu button, 70x24 in the bottom-left corner of the 800x600 canvas (the update button owns the
++		// bottom-right one and the version line the bottom centre).
++		Int x = 0, y = 0, w = 0, h = 0;
++		CodeGuiMapAuthoredRect( 8, 600 - 8 - 24, 8 + 70, 600 - 8, &x, &y, &w, &h );
++		s_button = CodeGuiRetailButton( parent, x, y, w, h, "GXModsPanel:Button",
++			TheGameText->FETCH_OR_SUBSTITUTE( "GUI:GXMods", L"MODS" ).str(),
++			TheGameText->FETCH_OR_SUBSTITUTE( "TOOLTIP:GXMods", L"What this game loaded: the mod, its add-ons and the patches" ).str() );
++	}
++
+ 	/// Main menu shutdown: close the panel (a root window, it does not go with the menu) and destroy the button.
+-	void destroy( void );
++	inline void destroy( void )
++	{
++		closePanel();
++		if( s_button != nullptr )
++		{
++			TheWindowManager->winDestroy( s_button );
++			s_button = nullptr;
++		}
++	}
++
+ 	/// A GBM_SELECTED on the main menu: TRUE when it was the MODS button (the panel opens).
+-	Bool handleSelected( GameWindow *control );
+-	Bool isOpen( void );
++	inline Bool handleSelected( GameWindow *control )
++	{
++		if( control == nullptr || control != s_button )
++			return FALSE;
++		openPanel();
++		return TRUE;
++	}
++
++	inline Bool isOpen( void )
++	{
++		return s_panel != nullptr;
++	}
+ }
+diff --git a/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GXModsPanel.cpp b/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GXModsPanel.cpp
+deleted file mode 100644
+index 7b24bc0..0000000
+--- a/GeneralsMD/Code/GameEngine/Source/GameClient/GUI/GXModsPanel.cpp
++++ /dev/null
+@@ -1,257 +0,0 @@
+-/*
+-**	Command & Conquer Generals Zero Hour(tm)
+-**	Copyright 2026 GeneralsX contributors
+-**
+-**	This program is free software: you can redistribute it and/or modify
+-**	it under the terms of the GNU General Public License as published by
+-**	the Free Software Foundation, either version 3 of the License, or
+-**	(at your option) any later version.
+-**
+-**	This program is distributed in the hope that it will be useful,
+-**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+-**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+-**	GNU General Public License for more details.
+-**
+-**	You should have received a copy of the GNU General Public License
+-**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+-*/
+-
+-// GeneralsX: MODS on the main menu, GameClient/GXModsPanel.h.
+-
+-#include "PreRTS.h"
+-
+-#include "GameClient/GXModsPanel.h"
+-
+-#include <cstdlib>
+-#include <string>
+-#include <vector>
+-
+-#include "Common/ArchiveFileSystem.h"
+-#include "Common/file.h"
+-#include "Common/GlobalData.h"
+-#include "Common/LocalFileSystem.h"
+-#include "GameClient/CodeGui.h"
+-#include "GameClient/Color.h"
+-#include "GameClient/GadgetListBox.h"
+-#include "GameClient/GameFont.h"
+-#include "GameClient/GameText.h"
+-#include "GameClient/GameWindow.h"
+-#include "GameClient/GameWindowManager.h"
+-#include "GameClient/GXModList.h"
+-#include "GameClient/KeyDefs.h"
+-
+-namespace
+-{
+-	GameWindow *s_button = nullptr;		///< MODS, on the main menu
+-	GameWindow *s_panel = nullptr;		///< the open panel, or nullptr
+-	GameWindow *s_close = nullptr;
+-
+-	void collectArchive( const char *name, void *ctx )
+-	{
+-		GXModList::Mounted m;
+-		m.path = name != nullptr ? name : "";
+-		m.overlay = TheArchiveFileSystem->isOverlayArchive( m.path.c_str() );
+-		static_cast<std::vector<GXModList::Mounted> *>( ctx )->push_back( m );
+-	}
+-
+-	/// The mod's name as the join refusal names it (LANAPICallbacks.cpp gxModName): the launcher's, else the folder or archive.
+-	std::string modName( const std::string &modDir, const std::string &modBig )
+-	{
+-		const char *launcherName = getenv( "GENERALSX_MOD_NAME" );
+-		if( launcherName != nullptr && launcherName[0] != '\0' )
+-			return launcherName;
+-		std::string path = !modDir.empty() ? modDir : modBig;
+-		while( !path.empty() && ( path.back() == '\\' || path.back() == '/' ) )
+-			path.pop_back();
+-		return GXModList::leaf( path );
+-	}
+-
+-	/// gxmodlist.txt of the mod folder, if it has one. One byte more than the cap is read, so the parser sees a longer file as cut.
+-	std::vector<GXModList::NameLine> readNames( const std::string &modDir )
+-	{
+-		std::vector<GXModList::NameLine> names;
+-		if( modDir.empty() || TheLocalFileSystem == nullptr )
+-			return names;
+-		std::string path = modDir;
+-		if( path.back() != '\\' && path.back() != '/' )
+-			path.push_back( '\\' );
+-		path += "gxmodlist.txt";
+-		if( !TheLocalFileSystem->doesFileExist( path.c_str() ) )
+-			return names;
+-		File *file = TheLocalFileSystem->openFile( path.c_str(), File::READ | File::BINARY );
+-		if( file == nullptr )
+-			return names;
+-		std::vector<char> text( (size_t)GXModList::MAX_FILE_BYTES + 1 );
+-		const Int got = file->read( text.data(), (Int)text.size() );
+-		file->close();
+-		if( got > 0 )
+-			names = GXModList::parseNames( text.data(), (size_t)got );
+-		return names;
+-	}
+-
+-	std::vector<GXModList::Row> currentRows( void )
+-	{
+-		std::vector<GXModList::Mounted> mounted;
+-		if( TheArchiveFileSystem != nullptr )
+-			TheArchiveFileSystem->forEachMountedArchive( collectArchive, &mounted );
+-		const std::string modDir = TheGlobalData != nullptr ? TheGlobalData->m_modDir.str() : "";
+-		const std::string modBig = TheGlobalData != nullptr ? TheGlobalData->m_modBIG.str() : "";
+-		return GXModList::build( mounted, modDir, modBig, modName( modDir, modBig ), readNames( modDir ) );
+-	}
+-
+-	UnicodeString wide( const std::string &text )
+-	{
+-		UnicodeString out;
+-		out.format( L"%hs", text.c_str() );		// GXModList hands out printable ASCII only
+-		return out;
+-	}
+-
+-	/// Esc closes the panel, on the key's UP: the edge the main menu's own Esc acts on, so that one never arrives.
+-	WindowMsgHandledType panelInput( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 );
+-
+-	void closePanel( void )
+-	{
+-		if( s_panel == nullptr )
+-			return;
+-		TheWindowManager->winDestroy( s_panel );	// deferred: safe from inside the panel's own click; off the modal stack now
+-		s_panel = s_close = nullptr;
+-	}
+-
+-	WindowMsgHandledType panelInput( GameWindow *, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 )
+-	{
+-		if( msg != GWM_CHAR || mData1 != KEY_ESC )
+-			return MSG_IGNORED;
+-		if( BitIsSet( mData2, KEY_STATE_UP ) )
+-			closePanel();
+-		return MSG_HANDLED;
+-	}
+-
+-	WindowMsgHandledType panelSystem( GameWindow *window, UnsignedInt msg, WindowMsgData mData1, WindowMsgData mData2 )
+-	{
+-		if( msg == GWM_INPUT_FOCUS )
+-		{
+-			*(Bool *)mData2 = mData1 != 0;	// it holds the keyboard while open
+-			return MSG_HANDLED;
+-		}
+-		if( msg == GWM_DESTROY )
+-		{
+-			// A match transition takes every window at once (GameWindowManager::reset -> winDestroyAll) without closePanel().
+-			// The identity test: closePanel() already forgot the panel it destroyed, and by now another may be open.
+-			if( window == s_panel )
+-				s_panel = s_close = nullptr;
+-			return MSG_HANDLED;
+-		}
+-		if( msg == GBM_SELECTED && (GameWindow *)mData1 == s_close && s_close != nullptr )
+-		{
+-			closePanel();
+-			return MSG_HANDLED;
+-		}
+-		return MSG_IGNORED;
+-	}
+-
+-	void openPanel( void )
+-	{
+-		if( s_panel != nullptr || TheWindowManager == nullptr )
+-			return;
+-
+-		// 440x380 of the 800x600 canvas, centred, mapped as a top-level .wnd control's rect is.
+-		Int x = 0, y = 0, w = 0, h = 0;
+-		CodeGuiMapAuthoredRect( 180, 110, 620, 490, &x, &y, &w, &h );
+-		const Int pad = CodeGuiAtLeast( CodeGuiScaleX( 10 ), 6 );
+-		const Int titleH = CodeGuiAtLeast( CodeGuiScaleY( 28 ), 20 );
+-		const Int gap = CodeGuiAtLeast( CodeGuiScaleY( 4 ), 2 );
+-		if( w < pad * 4 + titleH || h < pad * 2 + titleH * 3 )
+-			return;
+-
+-		// A modal ROOT window, as the game's own popups are (PopupJoinGame, gogoMessageBox, the Pro Rules panel): while one is
+-		// modal the window manager hands it every mouse event, so the menu behind it is not live.
+-		s_panel = CodeGuiPanel( nullptr, x, y, w, h, nullptr, "GXModsPanel:Panel" );
+-		if( s_panel == nullptr )
+-			return;
+-		s_panel->winSetSystemFunc( panelSystem );
+-		s_panel->winSetInputFunc( panelInput );
+-		TheWindowManager->winSetFocus( s_panel );
+-		TheWindowManager->winSetModal( s_panel );
+-		const Color fill = GameMakeColor( 2, 2, 2, 255 ), edge = GameMakeColor( 49, 55, 168, 255 );
+-		s_panel->winSetEnabledColor( 0, fill );
+-		s_panel->winSetEnabledBorderColor( 0, edge );
+-		s_panel->winSetHiliteColor( 0, fill );
+-		s_panel->winSetHiliteBorderColor( 0, edge );
+-		s_panel->winSetDisabledColor( 0, fill );
+-		s_panel->winSetDisabledBorderColor( 0, edge );
+-
+-		const Int innerW = w - pad * 2;
+-		CodeGuiRetailLabel( s_panel, pad, pad, innerW - titleH, titleH, "GXModsPanel:Title",
+-			TheGameText->FETCH_OR_SUBSTITUTE( "GUI:GXModsTitle", L"LOADED MODS" ).str() );
+-		s_close = CodeGuiRetailCloseButton( s_panel, w - pad - titleH, pad, titleH, titleH, "GXModsPanel:Close",
+-			TheGameText->FETCH_OR_SUBSTITUTE( "TOOLTIP:GXModsClose", L"Close" ).str() );
+-
+-		const std::vector<GXModList::Row> rows = currentRows();
+-		const Int listY = pad + titleH + gap;
+-		// One line per row and one per group heading: never more lines than rows * 2.
+-		GameWindow *list = CodeGuiListbox( s_panel, pad, listY, innerW, h - listY - pad, "GXModsPanel:List",
+-			(Int)rows.size() * 2 + 1 );
+-		if( list == nullptr )
+-			return;
+-		GameFont *font = CodeGuiTemplateFont( "LabelRegular" );
+-		if( font != nullptr )
+-			GadgetListBoxSetFont( list, font );
+-
+-		const Color heading = GameMakeColor( 255, 216, 0, 255 ), plain = GameMakeColor( 255, 255, 255, 255 );
+-		std::string group;
+-		for( size_t i = 0; i < rows.size(); ++i )
+-		{
+-			if( rows[i].group != group )
+-			{
+-				group = rows[i].group;
+-				GadgetListBoxAddEntryText( list, wide( group ), heading, -1, 0 );
+-			}
+-			UnicodeString line;
+-			if( rows[i].archives > 1 )
+-				line.format( TheGameText->FETCH_OR_SUBSTITUTE( "GUI:GXModsRowCount", L"    %hs  (%d archives)" ).str(), rows[i].name.c_str(), rows[i].archives );
+-			else
+-				line.format( L"    %hs", rows[i].name.c_str() );
+-			GadgetListBoxAddEntryText( list, line, plain, -1, 0 );
+-		}
+-	}
+-}
+-
+-namespace GXModsPanel
+-{
+-	void createButton( GameWindow *parent )
+-	{
+-		s_button = nullptr;
+-		if( parent == nullptr || TheWindowManager == nullptr )
+-			return;
+-		// EA's small main-menu button, 70x24 in the bottom-left corner of the 800x600 canvas (the update button owns the
+-		// bottom-right one and the version line the bottom centre).
+-		Int x = 0, y = 0, w = 0, h = 0;
+-		CodeGuiMapAuthoredRect( 8, 600 - 8 - 24, 8 + 70, 600 - 8, &x, &y, &w, &h );
+-		s_button = CodeGuiRetailButton( parent, x, y, w, h, "GXModsPanel:Button",
+-			TheGameText->FETCH_OR_SUBSTITUTE( "GUI:GXMods", L"MODS" ).str(),
+-			TheGameText->FETCH_OR_SUBSTITUTE( "TOOLTIP:GXMods", L"What this game loaded: the mod, its add-ons and the patches" ).str() );
+-	}
+-
+-	void destroy( void )
+-	{
+-		closePanel();
+-		if( s_button != nullptr )
+-		{
+-			TheWindowManager->winDestroy( s_button );
+-			s_button = nullptr;
+-		}
+-	}
+-
+-	Bool handleSelected( GameWindow *control )
+-	{
+-		if( control == nullptr || control != s_button )
+-			return FALSE;
+-		openPanel();
+-		return TRUE;
+-	}
+-
+-	Bool isOpen( void )
+-	{
+-		return s_panel != nullptr;
+-	}
+-}
+-- 
+2.52.0.windows.1
+
+
+From df46dfa6fef2f85bf0b384d305db28d12bc83492 Mon Sep 17 00:00:00 2001
+From: Broo37 <12483141+Broo37@users.noreply.github.com>
+Date: Tue, 22 Dec 2026 17:16:29 +0700
+Subject: [PATCH 4/4] Mods list: a note under a row says what it changes
+
+gxmodlist.txt may carry a fourth field, a note; Generals Vanguard's own patch archives get one by name.
+---
+ .../GameEngine/Include/GameClient/GXModList.h | 81 ++++++++++++++-----
+ .../Include/GameClient/GXModsPanel.h          | 13 ++-
+ 2 files changed, 73 insertions(+), 21 deletions(-)
+
+diff --git a/GeneralsMD/Code/GameEngine/Include/GameClient/GXModList.h b/GeneralsMD/Code/GameEngine/Include/GameClient/GXModList.h
+index 189bd9c..12c5e7c 100644
+--- a/GeneralsMD/Code/GameEngine/Include/GameClient/GXModList.h
++++ b/GeneralsMD/Code/GameEngine/Include/GameClient/GXModList.h
+@@ -24,8 +24,9 @@
+ //
+ //     ; a comment
+ //     <archive file name> | <group> | <display name>
++//     <archive file name> | <group> | <display name> | <a note: what it changes>
+ //
+-// Lines sharing a group and a display name fold into one row that counts its archives. A line whose archive is not mounted
++// Lines sharing a group and a display name fold into one row that counts its archives and keeps the first note given. A line whose archive is not mounted
+ // is ignored; a mounted mod archive without a line is listed by its file name under "Other". The file is somebody's text:
+ // at most MAX_FILE_BYTES of it are read, MAX_LINES lines kept, each field cut to MAX_FIELD characters, and a byte that is
+ // not printable ASCII is shown as '?'.
+@@ -44,9 +45,10 @@ namespace GXModList
+ 	/// An archive the game mounted: its path as the file system keyed it, and whether it is one of Generals Vanguard's own.
+ 	struct Mounted { std::string path; bool overlay; };
+ 	/// One line of gxmodlist.txt.
+-	struct NameLine { std::string archive, group, name; };
+-	/// One row of the list; `archives` is how many mounted archives it stands for (0 for a heading-only row).
+-	struct Row { std::string group, name; int archives; };
++	struct NameLine { std::string archive, group, name, note; };
++	/// One row of the list; `archives` is how many mounted archives it stands for (0 for a heading-only row), `note` a
++	/// line on what it changes (may be empty).
++	struct Row { std::string group, name, note; int archives; };
+ 
+ 	inline const char *groupMod( void ) { return "Mod"; }
+ 	inline const char *groupOther( void ) { return "Other"; }
+@@ -98,7 +100,8 @@ namespace GXModList
+ 		return cleanField( text.data(), text.data() + text.size() );
+ 	}
+ 
+-	/// The name lines of a gxmodlist.txt. Never fails: a line that is not "a | b | c" with three non-empty fields is skipped.
++	/// The name lines of a gxmodlist.txt. Never fails: a line that is not "a | b | c" or "a | b | c | note" with the first
++	/// three fields non-empty is skipped.
+ 	inline std::vector<NameLine> parseNames( const char *text, size_t length )
+ 	{
+ 		std::vector<NameLine> out;
+@@ -126,21 +129,34 @@ namespace GXModList
+ 				++first;
+ 			if( first < stop && *first != ';' )
+ 			{
+-				const char *bar1 = first;
+-				while( bar1 < stop && *bar1 != '|' )
+-					++bar1;
+-				const char *bar2 = bar1 < stop ? bar1 + 1 : stop;
+-				while( bar2 < stop && *bar2 != '|' )
+-					++bar2;
+-				const char *bar3 = bar2 < stop ? bar2 + 1 : stop;
+-				while( bar3 < stop && *bar3 != '|' )
+-					++bar3;
+-				if( bar1 < stop && bar2 < stop && bar3 == stop )		// exactly two bars
++				// Three fields, or four with the note; anything else is not a name line.
++				const char *from[5] = {};
++				const char *to[5] = {};
++				int fields = 0;
++				const char *q = first;
++				for( ;; )
++				{
++					const char *bar = q;
++					while( bar < stop && *bar != '|' )
++						++bar;
++					if( fields < 5 )
++					{
++						from[fields] = q;
++						to[fields] = bar;
++					}
++					++fields;
++					if( bar == stop )
++						break;
++					q = bar + 1;
++				}
++				if( fields == 3 || fields == 4 )
+ 				{
+ 					NameLine line;
+-					line.archive = cleanField( first, bar1 );
+-					line.group = cleanField( bar1 + 1, bar2 );
+-					line.name = cleanField( bar2 + 1, stop );
++					line.archive = cleanField( from[0], to[0] );
++					line.group = cleanField( from[1], to[1] );
++					line.name = cleanField( from[2], to[2] );
++					if( fields == 4 )
++						line.note = cleanField( from[3], to[3] );
+ 					if( !line.archive.empty() && !line.group.empty() && !line.name.empty() )
+ 						out.push_back( line );
+ 				}
+@@ -150,6 +166,32 @@ namespace GXModList
+ 		return out;
+ 	}
+ 
++	/// What one of Generals Vanguard's own patch archives changes, by its file name; empty for a name not known here.
++	inline const char *overlayNote( const std::string &archiveLeaf )
++	{
++		static const char *const known[][2] = {
++			{ "500_900_communitypatch_coreini.big", "Community patch: game rules and balance" },
++			{ "!!gxcameohd.big", "HD button pictures" },
++			{ "!!gxemblemhd.big", "HD emblems" },
++			{ "!!gxmodelshd.big", "HD 3D models" },
++			{ "!!gxpropshd.big", "HD props" },
++			{ "!gxui.big", "Generals Vanguard's interface" },
++			{ "!gxuihd.big", "Generals Vanguard's interface, HD" },
++			{ "!gxuiside.big", "Generals Vanguard's interface, side bar" },
++			{ "340_controlbarprozh.big", "Control Bar Pro: the bottom bar" },
++			{ "340_controlbarpro1440zh.big", "Control Bar Pro: the bottom bar at 1440p" },
++			{ "340_controlbarpro-fix1440zh.big", "Control Bar Pro: 1440p fix" },
++			{ "!hotkeysleikezezh.big", "Leikeze hotkeys" },
++			{ "!hotkeysleikezeindicatorszh.big", "Leikeze hotkeys: the letters on the buttons" } };
++		const std::string name = canonPath( archiveLeaf );
++		for( size_t i = 0; i < sizeof( known ) / sizeof( known[0] ); ++i )
++		{
++			if( name == known[i][0] )
++				return known[i][1];
++		}
++		return "";
++	}
++
+ 	/// Is `canonFile` inside the folder `canonDir` (both from canonPath)?
+ 	inline bool isUnder( const std::string &canonFile, const std::string &canonDir )
+ 	{
+@@ -222,6 +264,8 @@ namespace GXModList
+ 					groups.push_back( row.group );
+ 			}
+ 			++rows[r].archives;
++			if( rows[r].note.empty() )
++				rows[r].note = names[n].note;
+ 		}
+ 
+ 		// The mod's heading row, when no line gave it one.
+@@ -261,6 +305,7 @@ namespace GXModList
+ 			Row row;
+ 			row.group = groupVanguard();
+ 			row.name = cleanField( overlayLeaves[i] );
++			row.note = overlayNote( overlayLeaves[i] );
+ 			row.archives = 1;
+ 			rows.push_back( row );
+ 		}
+diff --git a/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h b/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h
+index a5bc316..ad77afc 100644
+--- a/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h
++++ b/GeneralsMD/Code/GameEngine/Include/GameClient/GXModsPanel.h
+@@ -17,7 +17,8 @@
+ */
+ 
+ // GeneralsX: MODS on the main menu: a small button that opens a list of what this start loaded - the mod picked with -mod
+-// and its archives (named by the mod folder's optional gxmodlist.txt), Generals Vanguard's own patch archives, and a count
++// and its archives (named by the mod folder's optional gxmodlist.txt, which may also say what each one changes), Generals
++// Vanguard's own patch archives, and a count
+ // of the game's. Read only: nothing is switched here. The rows are GameClient/GXModList.h's; this file is the window.
+ // The button is a child of the main menu and goes with it; the open panel is a modal root window, as the game's own popups
+ // are, so nothing behind it takes a click or a key while it is open (Esc or its X close it). destroy() closes it.
+@@ -196,9 +197,9 @@ namespace		// this file's own; inside GXModsPanel so no name meets one of MainMe
+ 
+ 		const std::vector<GXModList::Row> rows = currentRows();
+ 		const Int listY = pad + titleH + gap;
+-		// One line per row and one per group heading: never more lines than rows * 2.
++		// One line per row, one for its note and one per group heading: never more lines than rows * 3.
+ 		GameWindow *list = CodeGuiListbox( s_panel, pad, listY, innerW, h - listY - pad, "GXModsPanel:List",
+-			(Int)rows.size() * 2 + 1 );
++			(Int)rows.size() * 3 + 1 );
+ 		if( list == nullptr )
+ 			return;
+ 		GameFont *font = CodeGuiTemplateFont( "LabelRegular" );
+@@ -206,6 +207,7 @@ namespace		// this file's own; inside GXModsPanel so no name meets one of MainMe
+ 			GadgetListBoxSetFont( list, font );
+ 
+ 		const Color heading = GameMakeColor( 255, 216, 0, 255 ), plain = GameMakeColor( 255, 255, 255, 255 );
++		const Color dim = GameMakeColor( 160, 168, 184, 255 );		// the note under a row: what it changes
+ 		std::string group;
+ 		for( size_t i = 0; i < rows.size(); ++i )
+ 		{
+@@ -220,6 +222,11 @@ namespace		// this file's own; inside GXModsPanel so no name meets one of MainMe
+ 			else
+ 				line.format( L"    %hs", rows[i].name.c_str() );
+ 			GadgetListBoxAddEntryText( list, line, plain, -1, 0 );
++			if( !rows[i].note.empty() )
++			{
++				line.format( L"        %hs", rows[i].note.c_str() );
++				GadgetListBoxAddEntryText( list, line, dim, -1, 0 );
++			}
+ 		}
+ 	}
+ }
+-- 
+2.52.0.windows.1
+

@@ -209,3 +209,27 @@ def text_px(font, text):
     engine draws one character at a time, each as wide as GDI's advance)."""
     cmap, hmtx, upm = font.getBestCmap(), font["hmtx"], font["head"].unitsPerEm
     return sum(round(hmtx[cmap[ord(c)]][0] * EM_PX / upm) for c in text)
+
+
+def same_font(a, b):
+    """True when two font files are the same font: every table equal, apart from the time stamp each build writes
+    (head.modified) and the checksum that follows from it. False for anything that is not a font."""
+    import io
+    from fontTools.ttLib import TTFont
+
+    def tables(data):
+        font = TTFont(io.BytesIO(data), lazy=True)
+        out = {}
+        for tag in font.reader.keys():
+            raw = font.reader[tag]
+            if tag == "head" and len(raw) >= 36:
+                raw = raw[:8] + bytes(4) + raw[12:28] + bytes(8) + raw[36:]   # checkSumAdjustment, modified
+            out[tag] = raw
+        return out
+
+    if a == b:
+        return True
+    try:
+        return tables(a) == tables(b)
+    except Exception:
+        return False

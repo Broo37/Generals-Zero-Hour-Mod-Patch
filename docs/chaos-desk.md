@@ -1,0 +1,688 @@
+# Field Desk: a small launcher for our own Vanguard build
+
+Renamed on 2026-12-23 (the user's pick): it was first called Chaos Desk, and the files, the settings folder
+(`%LOCALAPPDATA%\ChaosDesk`) and the older notes below keep that name.
+
+Not an add-on. A window of our own (Python + pywebview, this PC only) that picks the mod, shows what is in it,
+switches Chaos's add-ons and Vanguard's optional patches, and starts **our own Vanguard build**
+([vanguard-exe-fix.md](vanguard-exe-fix.md)). Game settings stay with Vanguard's own launcher: the "Game settings"
+button opens it, and our build reads the same settings files.
+
+Design: [specs/2026-12-23-vanguard-launcher-design.md](superpowers/specs/2026-12-23-vanguard-launcher-design.md).
+
+## Start it
+
+Desktop shortcut **Field Desk** (icon `tools\chaos_desk_app\field-desk.ico`: a star over two stripes) (made by `tools\chaos_desk_app\make_shortcut.ps1`), or:
+
+```powershell
+pythonw -I tools\chaos_desk_app\app.py
+```
+
+Needs Python with `pywebview` (`python -m pip install pywebview`) and the staged build in `C:\dev\GeneralsX-run`.
+
+## What each part does
+
+| Part | What it does | What it changes on disk |
+|---|---|---|
+| Play with | Zero Hour (no mod) or a folder of `Documents\GeneralsX\GeneralsZH\Mods` | `%LOCALAPPDATA%\ChaosDesk\settings.json` |
+| In this mod | The rows the in-game MODS list shows (`gxmodlist.txt`); archives the list does not name come last, under Other | nothing |
+| Add-ons (Chaos only) | Every folder of GenLauncher's `GLM\Shockwave Chaos Mod\Addons`. One look of Cameo Names at a time | only `settings.json`, until Apply |
+| Apply changes / Build again | Rebuilds the Chaos-for-Vanguard package with the chosen add-ons, with the functions `build_vanguard_chaos.py` uses, and prints that script's warnings at the end. It does **not** copy maps (the script does). With no switch changed the button says "Build again": use it after an add-on was rebuilt. About 8 seconds here when little changed | the mod folder `Mods\Shockwave Chaos` |
+| Vanguard patches | The optional patch archives of **our copy** (`C:\dev\GeneralsX-run\GeneralsXPatch`): `name.big` <-> `name.big.off`. Required ones are shown locked | that folder only |
+| Graphics | The game's own graphics settings: screen size, window mode, renderer, smooth edges, detail and its rows, Vanguard's water and ground looks | `Options.ini` in the game's settings folder (one line per click); the window mode in `settings.json` |
+| Game settings (now "Sound, keys, updates: Vanguard's launcher") | Opens Vanguard's own launcher | nothing |
+| Play | Starts `C:\dev\GeneralsX-run\generalszh.exe -mod <folder> -useCwd` in the Zero Hour folder, then closes | nothing |
+
+Rules it keeps:
+
+- **Nothing is changed while `generalszh.exe` runs** (ours or the official one): the page says "Close the game first."
+  When it cannot find out whether the game runs, it acts as if it does.
+- **The official install and GenLauncher's files are only read.** GenLauncher's choice of add-ons is read once, at
+  the first start, and taken as what the package already holds; from then on the choice is Chaos Desk's own.
+  Switching an add-on here does not switch it in GenLauncher.
+- Play uses the add-ons from the last finished Apply; the page says so while changes wait.
+- **An Apply that did not finish** (it failed, or the window was closed half way) is remembered in `settings.json`
+  (`applying`): the change stays pending whatever the switches say, and Play refuses Chaos with "The last Apply did
+  not finish. Press Apply changes first." until an Apply ends with "Done.".
+- An add-on folder without exactly one version folder holding an archive is shown locked, "not installed"
+  (today: Classic Cameos for SW).
+- The add-on switches are Chaos Desk's own record. Running `build_vanguard_chaos.py` by hand builds from
+  GenLauncher's choice instead, and Chaos Desk does not notice: press Build again afterwards.
+- A patch switched here stays switched when the build is staged again: `stage.ps1` remembers which optional
+  archives were on and off before it mirrors the folder.
+
+## Things to know
+
+- Apply removes every archive of the mod folder that the package does not hold. On 2026-12-23 that is one file,
+  the hand-placed `V024_StartingBaseTest.big` (shown under Other). Private Tweaks ships its own
+  `!!!!StartingBaseTest.gib`, with different content, and Apply writes that one instead.
+- The patch switches are for our copy. The official install keeps its own switches (Vanguard's launcher).
+- `Classic Cameos for SW` has no description yet (`ADDON_NOTES` in `tools/vanguard_mod.py`).
+
+## Files
+
+| File | What it is |
+|---|---|
+| `tools/chaos_desk.py` | All the logic; every folder is a parameter (tests: `tests/test_chaos_desk.py`) |
+| `tools/chaos_desk_app/app.py` | The window and the `Api` the page calls (tests: `tests/test_chaos_desk_app.py`) |
+| `tools/chaos_desk_app/ui/` | The page. Opened in a browser it draws `sample.js` (`?state=pending`, `busy`, `refused`) |
+| `tools/chaos_desk_app/make_shortcut.ps1` | The desktop shortcut |
+| `previews/chaos-desk-*.png` | The look, from sample data |
+
+## As built (2026-12-23)
+
+- Apply into a scratch folder with GenLauncher's 7 add-ons: 8 s (7 s when nothing changed). All 24 archives it
+  shares with the installed mod folder have the same SHA-256.
+- The window was opened once on real data: Shockwave Chaos, 25 archives, 11 add-ons (7 on), 11 patches, build
+  `2244d4e`. Play, Apply and the switches were not pressed in that check.
+- Vanguard's `optional.txt` and `required.txt` start with a byte-order mark; without reading it away two patches
+  showed as missing.
+
+- One fresh reviewer read the whole change: no Critical finding, 9 Important. Fixed with tests: a double click
+  could start two builds or two games; a half-built folder was invisible; Apply could not rebuild; a folder error
+  during the half-second poll could freeze the page; the real window could draw the sample data when the bridge was
+  slow; Apply skipped the script's warnings; a failed `tasklist` read as "not running"; a not-installed add-on was
+  offered. The shortcut pointing into the worktree is not fixed, only warned about (rerun the script after a merge).
+
+## Checks for the user
+
+User, 2026-12-23: opened it from the shortcut and pressed Play; the game started and the window closed (first half of
+check 4). The MODS list and the other checks are not reported yet.
+
+
+1. The shortcut opens the window; Shockwave Chaos is picked, 7 add-ons are on.
+2. Switch Chaos Zoom Out off: "Changes not applied yet" shows and Apply turns orange. Switch it on again: both go.
+3. Switch Cameo Names Classic on: Tactical goes off by itself. Apply (game closed): the lines run, it ends with
+   "Done.", and the rows under "In this mod" show Classic.
+4. Play: the game starts with Chaos, the window closes, the menu's MODS list shows the same add-ons.
+5. With the game running, open Chaos Desk and press Apply or a patch switch: "Close the game first.", nothing changes.
+6. Switch a Vanguard patch off, play, and see the difference; switch it on again.
+7. Game settings opens Vanguard's own launcher.
+
+## Game screen box (2026-12-23)
+
+Three choices for how our build draws the player HUD (details in `docs/vanguard-exe-fix.md`, "Our own HUD look"):
+
+- **Pictures instead of words**: on / off.
+- **Power bar**: Old bar, Usage bar, No bar.
+- **Your picture in the emblem box**: Choose picture (PNG, JPG, WebP, BMP, GIF) / Remove picture.
+
+They are written to the game's own settings folder (Documents\GeneralsX\GeneralsZH: `GXHud.ini`, and
+`Textures\GXOwnPicture.tga`), never to the official install or GenLauncher. Every other line of `GXHud.ini` is kept.
+Like every change here they are refused while the game runs, and they show from the next time the game starts.
+
+## Ours apart from Vanguard's (2026-12-23)
+
+- Left list: "Our mods" are the mod folders our tools built (they hold `gxmodlist.txt`); "From Vanguard" is plain
+  Zero Hour and every other folder of the Mods folder.
+- Sheet: under "Ours" the add-ons, the Game screen box and what is in the mod; under "From Vanguard" its patches.
+- The Game screen box shows an example of the row for the current choice (six drawings in `ui\examples`, made from
+  one of the user's screenshots: words or pictures, each with the old bar, the usage bar or no bar). The caption says
+  it is a drawing.
+
+## Range rings and Font rows (2026-12-23)
+
+Two more rows in the Game screen box, for features of our own Vanguard build. Both write a small file next to
+`GXHud.ini` (`Documents\GeneralsX\GeneralsZH`), read by the game once at its start, and both are refused while the
+game runs.
+
+| Row | File | What is written |
+|---|---|---|
+| Range rings (switch) | `GXRings.ini` | `Rings = On` / `Rings = Off`. No file = on |
+| Font for the whole game | `GXFont.ini` | `FontFile = <full path>`; "Game default" leaves the value empty. Other lines (`Keep`, `Face`) are kept |
+
+The Font row: "Choose folder" opens a folder dialog; the `.ttf` / `.otf` files of that folder (not its sub-folders,
+no `.ttc`) show as buttons, plus "Game default". The folder is remembered in the launcher's settings (`font_folder`).
+The font contract is in `docs/vanguard-font-file.md` on branch `vanguard-font`.
+
+## Faction colours switch (2026-12-23)
+
+A second switch in the Game screen box, under "Pictures instead of words": it writes `PlayerHudTheme = 1` / `0` in
+`GXHud.ini`. Our build then tints the command panel in the player's faction colour (USA blue, China red, GLA green),
+frames the bar in it, and ends the economy row with a plate: faction crest, the general's lobby badge, name and title.
+Fork branch `faction-theme`; the crest and the badge are the game's own pictures, so the mod folder needs nothing new.
+
+## Pick-one groups, the Live look and the Names row (2026-12-24)
+
+- The add-on list is drawn in groups: "Button names: one at a time" (the Cameo Names looks, now also
+  `Chaos Cameo Names Live`), "Bottom bar: one at a time" (`Ctrl Bar Pro`, `Chaos Vanguard Bar`), then "On together"
+  for everything else. Switching one of a group on switches the others of that group off (`chaos_desk.GROUPS`).
+- `Chaos Cameo Names Live` needs a game build that draws the names itself. Field Desk looks for the bytes
+  `GXNames.ini` in the staged `generalszh.exe` (`build_has`); without them the row says "needs a newer game build"
+  and cannot be switched on.
+- Game screen has a Names row: "Names on buttons", "Badges on buttons" and "Name size" (60 to 160 percent). They
+  write `Names`, `Badges` and `NameSize` to `GXNames.ini` in the game's settings folder. `NameFont` is left to the
+  file (empty = the bundled font).
+- Not seen in the real window yet; the page was checked with sample data (`previews\field-desk-groups.png`).
+
+## Strike warnings row (2026-12-24)
+
+Game screen has a "Strike warnings" switch and an "Early warning" choice (30, 60, 90 or 120 seconds). They write
+`Strikes = On/Off` and `WarnSeconds` to `GXStrikes.ini` in the game's settings folder; no file means on with 60
+seconds. The game build needs the strike warnings (fork branch `strike-warn`). Page checked with sample data only.
+
+## Flight recorder (2026-12-24)
+
+Game screen has a "Flight recorder" switch (a launcher setting, on unless switched off). With it on, Play starts the
+game with `GX_REC=1` (our `[GXREC]` diary lines: first-time lines of the new features, a screenshot after each, a
+MARK line for the player's screenshot key, timing of our own drawing), `GX_GFX=1` (Vanguard's own once-a-second
+frame split, `[GXGFX]`) and `GX_HITCH=100`. The lines go to `generals-stderr.log` in the game's settings folder;
+before each Play the last session's log is copied to `FlightRecorder\session-<time>.log` (newest 20 kept).
+The recorder's pictures land in the game's Screenshots folder. The `[GXREC]` lines need a build with the fork branch
+`flight-rec`; the `[GXGFX]` lines work with any Vanguard build.
+
+## Graphics box (2026-12-24)
+
+Design `docs/superpowers/specs/2026-12-24-field-desk-graphics-design.md`, plan beside it in `plans/`. The box sits
+under "From Vanguard", above the patches. Look: `previews/field-desk-graphics.png` (sample data).
+
+| Group | Rows | Written |
+|---|---|---|
+| Screen | Screen size (dropdown: the monitor's sizes, 800 x 600 or larger, plus the current one) | `Resolution = W H` |
+| | Window: Borderless / Window / Fullscreen | not a file key: `display_mode` in Field Desk's `settings.json`; Play adds nothing / `-win` / `-fullscreen` |
+| | New renderer: Classic / Native | `GXRenderer = classic` / `native` |
+| | Smooth edges: Off / 2x / 4x / 8x | `AntiAliasing = 0` / `2` / `4` / `8` |
+| Detail | Detail: Low / Medium / High / Very high / Custom | `StaticGameLOD` |
+| | Ten switches, Particles, Textures | `UseShadowVolumes`, `UseShadowDecals`, `UseCloudMap`, `UseLightMap`, `ShowSoftWaterEdge`, `ShowTrees`, `ExtraAnimations`, `HeatEffects`, `DynamicLOD`, `BuildingOcclusion`, `MaxParticleCount`, `TextureReduction` |
+| Water and ground | Seven switches | `GXWaterRA3`, `GXWaterLive`, `GXWaterClear`, `GXGround`, `GXFogInterpolation`, `GXFxLight`, `GXLookGovernor` |
+
+- Switches are written `yes` / `no`. One line changes per click; every other line of `Options.ini` stays, also
+  `GXDisplayMode` (Vanguard's launcher's own note) and keys we do not know.
+- The Detail rows only count with Detail = Custom: with a preset they are greyed ("Pick Custom to change").
+  Switching to Custom first writes `TextureReduction` (the file's 0, 1 or 2, else 0), then `StaticGameLOD`: without
+  that line the game's default is -1.
+- Fullscreen guard: with Window = Fullscreen and a screen size the monitor does not list, the row warns and Play
+  refuses ("Pick a screen size your monitor has."). When Windows lists no sizes at all, nothing is refused.
+- Never written: `GXGraphicsBackend`, `GXDisplayMode`, `IdealStaticGameLOD`, `Gamma`, `FPSLimit`, `gxgraphics.txt`
+  (the game's own note of its graphics route; its first line is shown under the box).
+- Left to Vanguard's launcher: sound, keys, camera, network, updates. `GXGraphics.ini` (remastered look, shadow map,
+  upscaler) is a second round.
+- As the other rows: refused while the game runs or without the settings folder.
+- Checked: 113 launcher tests; the page with sample data in a browser (plain and `?state=fullscreen`); the reader on
+  the real settings folder gave 2560 x 1600, native, 2x, Custom, particles 2500, route `dxvk vulkan-ok`. The real
+  window and the game were not opened.
+
+Checks for the user:
+
+1. The Graphics box shows your real values: 2560 x 1600, Borderless, Native, Smooth edges 2x, Detail Custom.
+2. Switch Moving water on, Play, look at a map with water; switch it off again.
+3. Pick Detail High: the Custom rows grey out. Pick Custom again: your old switches are back.
+4. With the game running, change a row: "Close the game first.", nothing changes.
+5. Open Vanguard's launcher afterwards: it shows the same graphics values (its Window choice is its own note and
+   may differ from ours).
+
+### Speed and extras (round two, 2026-12-24)
+
+Design `docs/superpowers/specs/2026-12-24-field-desk-graphics-round2-design.md`. A fourth group in the Graphics box,
+after Water and ground, for the settings Vanguard keeps in a second file, `GXGraphics.ini` (same folder, same
+`Key = value` format, read once at game start). Look: `previews/field-desk-graphics-extras.png` (sample data).
+
+| Row | Control | Written to `GXGraphics.ini` |
+|---|---|---|
+| Upscaler | Off / Simple / FSR | `GXUpscaler = off` / `bilinear` / `fsr1` |
+| Upscale level | Full size 100 % / Quality 67 % / Balanced 59 % / Performance 50 % / Fastest 33 % | `GXUpscaleQuality = native` / `quality` / `balanced` / `performance` / `ultra` |
+| Upscale sharpness | 0 / 20 / 40 / 60 / 80 / 100 | `GXUpscaleSharpness` |
+| Sun shadow map | switch | `GXShadowMap = on` / `off` |
+| Smooth leaf and fence edges | switch | `GXAlphaToCoverage = yes` / `no` |
+
+- Switching the upscaler on while the level is the game's hidden default (`custom` with `GXRenderScale`) first
+  writes `GXUpscaleQuality = quality`. A `custom` already in the file shows as "Custom (NN %)" until a level is picked.
+- Level and sharpness are greyed while the upscaler is Off; Sun shadow map while New renderer is Classic; Smooth leaf
+  edges while New renderer is Classic or Smooth edges is Off.
+- An upscaler this build cannot run (`dlss`, `fsr3`, ...) shows as "Off (this build cannot run dlss)".
+- These rows never touch `Options.ini`, and the round-one rows never touch `GXGraphics.ini`.
+- Left out: `GXRemastered` (the remastered look is not drawn yet in the game source), `GXFrameGen` and `GXReflex`
+  (not in this build), `GXRenderScale` (the levels cover it).
+- Checked: 120 launcher tests; the page with sample data (plain and `?state=upscaled`). Not checked in game: whether
+  the upscaler also works on the Classic renderer, and how much FPS each level gives.
+
+Checks for the user:
+
+1. Upscaler FSR + Balanced, play a heavy map: FPS up, picture a bit softer, bars and text as sharp as before.
+2. Upscale level Fastest: clearly blurry world. Back to Quality.
+3. Sun shadow map on (New renderer Native): shadows look different; say if you like it and what FPS does.
+4. Upscaler Off again: the picture is exactly as before.
+
+## Mods and Settings pages (2026-12-24)
+
+Design `docs/superpowers/specs/2026-12-24-field-desk-settings-page-design.md`. The user: "the settings is mixed with
+mod bro i rather have setting outside the mods because it is global setting for game". Page only: no Python change,
+nothing saved differently. Look: `previews/field-desk-settings-page.png` (sample data). **Lines above that place a
+box "under Ours / From Vanguard" on one sheet describe the older layout.**
+
+| Page | Left list | Sheet |
+|---|---|---|
+| Mods (opens here every start) | Our mods / From Vanguard, the two folder buttons | The mod's name and facts, Add-ons (Chaos only, with the build log and "Build again"), In this mod |
+| Settings | Graphics / Game screen / Patches, one shown at a time | Graphics (with Speed and extras); Game screen (HUD rows and example, your picture, range rings, strike warnings, attack alerts, shortcut letter, zoom-out, flight recorder, font, names); Vanguard patches |
+
+- The switch (Mods / Settings) is at the top beside the title; Build and Play stay in the footer of both pages.
+- While a build is waiting and Settings is open, the Mods button carries an orange dot.
+- The footer button that opens Vanguard's launcher is now "Vanguard's launcher", caption "Sound, keys, updates".
+- The "Ours" / "From Vanguard" lines on the sheet are gone.
+- The open page and section live in the page's script, so a redraw (every click, the half-second poll while
+  building) keeps them. They are not saved: the window opens on Mods.
+- Without the settings folder the Graphics section says "The game's settings folder was not found."
+- For looking at a page in a browser: `?state=normal&page=settings&section=screen` (also `graphics`, `patches`).
+- Checked: 120 launcher tests (unchanged); the four pages with sample data. The real window was not looked at by me.
+
+Checks for the user:
+
+1. Field Desk opens on Mods: only the mod list, Add-ons and "In this mod".
+2. Settings shows Graphics; the left list switches to Game screen and Patches; every row still shows your values.
+3. Change one setting, switch to Mods and back: it kept the value, and you are still on Settings while you work.
+4. Play works from both pages.
+
+## New look: "The usual" (2026-12-24)
+
+The page was redrawn as a dark game launcher. Nothing a click saves has changed; every row is still there.
+
+- **Top bar:** the name, **Library**, the build line, and a gear. The gear opens Settings; pressing it again, or
+  **Back to Library**, goes back. The amber dot beside Library still means "changes not built yet".
+- **Library:** the mods on the left (Our mods / From Vanguard), each with a small picture. On the right the picked
+  mod's own picture, its name and one line of facts. Chaos has two tabs, **Add-ons** (the three groups, as before)
+  and **In this mod** (the list of what the folder holds). Another mod shows the list only; Zero Hour shows neither.
+- **Settings:** Graphics, Game screen and Patches, one at a time, picked on the left.
+- **Bottom bar, on every page:** Play, then one line that says what will start ("Shockwave Chaos with 7 add-ons /
+  Borderless, 2560 x 1600. Everything is built.") or, in amber, why Play is off (building, changes not built, no game
+  build staged, a fullscreen size the monitor lacks). Then Build and Vanguard's launcher.
+- **Pictures:** `chaos_desk.mod_picture(folder)` cuts the mod's own menu or loading picture out of its archives
+  (first of `PICTURE_NAMES`: main menu backdrop, load page, title screen), cuts the game's 1024 x 1024 sheet down to
+  its 800 x 600 picture, and keeps a JPEG in `%LOCALAPPDATA%\ChaosDesk\pictures` until the folder's archives change.
+  Zero Hour's picture comes from the game folder. A mod with no such picture gets a plain panel with its name. No
+  game picture is in the repository; the browser preview (`?state=...`) uses drawn stand-ins.
+- **Font:** Roboto, bundled in `ui/fonts` (SIL Open Font License); the window needs no internet.
+- The window now opens at 1300 x 900 (smallest 900 x 620).
+- The direction is written down in `.impeccable/surfaces/tools-chaos-desk-app-ui-index-html.md`; the brief is
+  `docs/superpowers/specs/2026-12-24-field-desk-new-look-brief.md`. Maps and Saves pages are not built.
+- Older sections above still describe the olive look and the former page names in places.
+
+Browser preview states added: `?state=many` (12 mods, a long name), `plain` (Zero Hour), `nobuild`; `&tab=contents`.
+
+User checks (new look):
+
+1. Field Desk opens dark, with Chaos's own picture behind its name and small pictures in the mod list.
+2. The bottom bar reads what will start; after an add-on switch it turns amber and Play is off until Build.
+3. The gear opens Settings; Back to Library returns; Play and Build are on both pages.
+4. Pick Zero Hour: its own picture, no tabs, Build gone, Play starts plain Zero Hour.
+
+Result 2026-12-24: the user looked at the real window and reported all four new-look checks okay.
+
+## Build progress (2026-12-24)
+
+While a build runs the page shows what is going on:
+
+- In the Add-ons tab: the step in plain words ("Reading the chosen add-ons", "Making the fixes for Vanguard",
+  "Copying V014_x.big", "Already up to date: ...", "Writing ...", "Checking the result"), "Step n of m", a bar, and
+  **Show details** for the builder's own lines. When the build ends the lines stay open, so a "Stopped: ..." shows.
+- On every page: a thin bar along the top of the bottom bar, and the same step in its amber line.
+- The count is 3 reading steps plus one per archive (`apply_addons(..., progress=)`; the state key is `progress`,
+  None when no build runs). Archives written at the end (fixes, loose files, pictures) show their name but do not
+  move the bar, so it rests just short of full until "Checking the result".
+
+User check: press Build (or Build again) and watch the step text and bar move; Show details opens the lines.
+
+## Keys page (2026-12-24)
+
+A second page in the top bar, **Keys**, lists the keys and key combinations the game really has. It only shows:
+no control on it changes anything, so it also opens while the game runs. To change a key, use Vanguard's launcher.
+
+- **Where the list comes from:** our game build writes its final key table to `<user data>\GXKeyList.txt` at every
+  start (fork branch `key-list`). Field Desk reads that file (`chaos_desk.read_key_list`, `keys_page`). Contract:
+  UTF-8, header `# GXKeyList 1`, then `# mod=...`, then nine tab-separated fields per row (source, action, key,
+  mods, transition, usable, category, name, description); see
+  `docs/superpowers/specs/2026-12-24-field-desk-keys-page-design.md`, Part 1.
+- **Rows:** key caps, the name (the mod's own words; a plain name from `KEY_PLAIN_NAMES` when the mod gives none),
+  the description. Runs fold ("Ctrl + 0-9, Create Team"), BEGIN_/END_ pairs become one "Hold" row, actions without a
+  key are listed folded at the end, DEMO_/DEBUG_/CHEAT_ records are hidden, a key set in `GXUserKeys.ini` carries
+  "changed by you". Sections: Camera, Saved views, Groups, Selecting, Orders, Screen, Chat and beacons, Speed and
+  replay, Vanguard extras, Our build, Other.
+- **The first line says what you are looking at:** "Keys of <mod>, as the game had them at its last start (...)";
+  in amber "This list is from <mod>. Start the game with <picked mod> to refresh it."; "Start the game once to fill
+  this list." (no file yet); "This game build cannot list its keys yet. Stage a newer build." (the staged exe does
+  not hold the bytes `GXKeyList.txt`).
+- The search box filters by key or text as you type.
+- Page checked with sample data only (`?state=normal&page=keys`, `&keys=none|old|nobuild`, `&find=group`) until the
+  game build with `key-list` is staged.
+
+User checks (Keys page):
+
+1. With the new game build staged: start Chaos once, close it, open Field Desk -> Keys shows "Keys of Shockwave
+   Chaos".
+2. F10 and F11 carry "changed by you"; Caps Lock (range rings) is under Our build.
+3. Type "group" in the search box: only the four group rows stay.
+4. Pick Zero Hour in Library, open Keys: it says the list is from Shockwave Chaos.
+5. With the game running, the Keys page still opens and shows the list.
+
+## Button icons and colours (2026-12-24)
+
+User: "on the UI can you add symbol on button? also build button has no color". Every named button now carries a
+line drawing before its words, and a colour that says what the button does. Built in the field-desk-app chat (the
+user's go for this one change). No Python change; no click does anything new.
+
+| Colour | Means | On |
+|---|---|---|
+| Blue | Go, or the thing you are on | Play; the icon of the open page, tab and settings section; the gear when Settings is open |
+| Amber | Building | Build (outline when there is nothing to build, filled when changes wait, a turning mark while building), Build again |
+| Green | On | Switches (as before) |
+| Red | Takes something away | Remove picture |
+| Slate | Opens something outside Field Desk | Open mod folder, Open maps folder, Choose picture, Choose folder, Vanguard's launcher |
+
+- `ui/icons.js` holds the drawings (our own fixed table, 24 x 24, one line weight) and `window.setIcon(span, name)`.
+  A button carries `<span class="ic" data-icon="name"></span>`; `data-size` sets the pixels (17 when left out).
+- Classes on `.quiet`: `out` (slate), `make` (amber), `danger` (red).
+- Build and Show details keep their words in a `.label` span, because `app.js` changes those words; the icon swaps
+  with them (hammer / turning mark, arrow down / up).
+- Dismiss is now a cross with the word as its hover label and accessible name.
+- Choice buttons (Old bar / Usage bar ...) and font buttons have no icon: the picked one keeps its blue border.
+- The Keys page's group icons (`KEY_ICONS` in `app.js`) are unchanged.
+- Checked with sample data in a browser at 1300 x 900 (normal, changes waiting, building, refused, Settings):
+  `previews/field-desk-button-icons.png`, `previews/field-desk-button-icons-settings.png`. Not yet seen by the user
+  in the real window (Field Desk must be restarted first).
+
+## Hide while the game runs, come back after (2026-12-24)
+
+The user asked whether the launcher closes on Play and why it is gone after the game; they picked "hide, then come
+back".
+
+- **Play** starts the game as before. Only when the start worked, the window hides (it used to close for good). A
+  refused or failed Play leaves the window where it is, with its message.
+- **A watcher** (`chaos_desk.wait_for_game_over`) waits until the game is over: seen running, or 30 s without it for
+  a game that never came up, and then gone on two checks in a row, one check every 2 s. While the process Field Desk
+  started is alive only that process is asked, which costs nothing; the task list is read only after it has ended.
+- **Back:** the window shows again in front and reads its state fresh (`window.fieldDeskRefresh`), so the Keys page
+  and the rest are up to date.
+- **Never without a launcher:** an error in the watcher shows the window; a window that cannot hide, or cannot show
+  again, closes as it did before, so the desktop shortcut opens a new one.
+- While hidden nothing is written and nothing is built.
+- The desktop shortcut pressed while Field Desk is hidden opens a second copy. Its Play is refused ("The game is
+  already running."); when the game ends the first one comes back too, so one of the two can be closed.
+- Not covered: if Windows cannot be asked for its task list at all, Field Desk reads that as "still running" (it
+  never changes anything on a guess) and stays hidden; the shortcut opens a fresh copy.
+
+Checked 2026-12-24: 149 launcher tests; hide, show and the fresh read tried on a small real test window. Play itself
+was not pressed.
+
+User checks:
+
+1. Play: the Field Desk window disappears and the game starts. Quit the game: Field Desk is back within a few seconds.
+2. Open Keys after that: the time in the first line is the time of that game start.
+
+User, 2026-12-24: hide on Play and the return after the game work ("okay bro its work"). Check 2 (the Keys time) was not named.
+
+## Add-on preview pictures (2026-12-25)
+
+User: "on our addons can we add image preview? is this will making the app heavy?", then "you build it here". Each
+add-on row can show a small picture; a click opens it large (Esc, the cross, or a click on the dark closes it).
+
+- **Where a picture comes from:** a file named `preview.png` / `.jpg` / `.jpeg` / `.webp` in the add-on's own folder
+  (`<ZH>\GLM\Shockwave Chaos Mod\Addons\<Name>\`) wins; else the table `ADDON_PICTURES` in `tools/chaos_desk.py`
+  (add-on name -> a file under `previews/`). Today the table covers the four button-name looks, Heavy Weapons Plant
+  and Vanguard Bar. An add-on with neither shows an empty dashed box.
+- **Two of the table's files are not in the repository** (`previews/vanguard-live-names-1-compare.png`,
+  `previews/vanguard-bar-theme-4-mix.png`): the repo is public and they show game art, so they stay on this PC,
+  untracked. On another checkout those two add-ons simply show no picture.
+- **Weight:** nothing is read when Field Desk opens. The state only says `"picture": true / false` per add-on. The
+  page asks `Api.addon_picture(name, large)` once per add-on when the list is first drawn (small: at most 480 px
+  wide, 17 to 96 KB each today, about 320 KB for all six) and once more when a picture is opened (at most 1600 px
+  wide). The shrunk copies are kept as `addon-*.jpg` beside the mod pictures in `%LOCALAPPDATA%\ChaosDesk\pictures`
+  and made again when the source file changes. Nothing goes into the built mod or to the game.
+- A name that is not a plain add-on folder name, a missing folder, or a file that is not a picture gives no picture
+  and no error.
+- `?view=1` on the sample page opens the large view (for looking at it in a browser).
+- Checked with sample data in a browser (list at 1300 px, large view) and the real files through
+  `cd.addon_picture` (sizes above). Not yet seen by the user in the real window.
+
+- **Screenshot wanted (user, 2026-12-25):** Avenger Reach, Private Tweaks and Tooltip Marks wait for the user's
+  in-game screenshots: their row shows a dashed box with "Screenshot wanted" (set `ADDON_WANTED`, state key
+  `wanted`) until a `preview.png` is in their folder. Zoom Out, Classic Cameos for SW and Ctrl Bar Pro are skipped on
+  the user's word: no box, no picture.
+
+User checks: (1) Library -> Add-ons: six rows show a picture, three say "Screenshot wanted", three show nothing; (2) click a picture: it opens
+large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
+
+## Faction girls
+
+Game screen has two switches and one row for the faction girls (our build, branch `faction-girls`; design in
+`docs/superpowers/specs/2026-12-25-vanguard-faction-girls-design.md`).
+
+- **Faction girls**: on or off. Off leaves the strike box exactly as it was.
+- **Good news too**: off keeps the warnings and drops buildings ready, upgrades, rank, own superweapon, the greeting.
+- **Her pictures, Choose folder**: takes every file named `<side>_<face>.png` from the folder (`usa`, `china`, `gla`;
+  `calm`, `happy`, `worried`, `panic`, `angry`), fits each into a 512 x 512 see-through square and writes it as
+  `Textures\GXGirl_<side>_<face>.tga` in the game's own folder. Other files are left out and named in the row.
+  A missing face falls back to the nearest one the side has; with no picture the cards show without a face.
+
+The switches are lines in `GXGirl.ini` (`Girls`, `GoodNews`), the file that also holds her own lines
+(`Line.<Moment> = ...`, UTF-8), which the switches never touch. Nothing changes while the game runs.
+
+### Faction girls: in-game checks (staged 2026-12-25, try-all b1e1112, exe 59BDBB18; load checks OK)
+
+Play as a USA general (only USA has stand-in pictures), both switches on. None seen in game yet.
+
+- G1 fresh skirmish: about 3 s in, the whole girl with a speech bubble near the bottom right, about 5 s.
+- G2 a dozer finishes a building: a note at the right edge, her face, green headline, her line.
+- G3 attacked, low power or no money: an amber or red note there; never more than 3 notes.
+- G4 enemy superweapon warning: the strike box with her face at the left and her line between the two rows.
+- G5 Faction girls off: no notes, no girl, the strike box as it was.
+
+The flight recorder writes a `girl.card` line for every card (kind, moment, whose girl) into the game diary.
+
+## One window, Saves page, bottom-bar picker (2026-12-25)
+
+User picked three next steps ("3,4,5 bro", then "yes bro go build bro"). Built in the field-desk-app chat on branch
+`field-desk-next`, merged by the builder chat.
+
+**One window at a time.** `app.first_copy()` runs before the window is made: a named Windows mark
+(`Local\FieldDesk.OneWindow`) says whether a Field Desk is already open. If so the second start ends, after bringing
+the open window to the front. A window hidden because the game runs stays hidden (it returns by itself); a window
+hidden with no game running is shown, which also covers the case where the watcher never saw the game end. Any
+failure lets the second copy open: a second window is better than none. Fixed 2026-12-25: two starts in the same
+second both opened (seen for real, two chats restarted it at once), because the second found the mark but no window
+yet; it now waits up to ten seconds for the first one's window.
+
+**Saves page (read only).** Top bar -> Saves. `cd.saves_page(user_dir)` lists `<user data>\Save\*.sav`, newest
+first, with what the game wrote in each file's first block (`cd.read_save`: the name typed when saving, the map, the
+time; "between missions" for a mission save). Only the first 2 KB of a file are read, once per file. A file that
+cannot be read is listed under its file name with "could not be read". A search box, the count, and "Open saves
+folder" (`open_folder("saves")`). No load and no delete: loading stays in the game's own Load menu. The old
+GenLauncher saves folder is not shown.
+
+**Bottom-bar picker.** The "Bottom bar" group of the add-on list is three cards instead of two switches: Chaos's own
+bar (= no bar add-on), Ctrl Bar Pro, Chaos Vanguard Bar; the picked one is marked. It is the same pick-one rule as
+before (`cd.BARS`, `toggle_addon`), so Build is needed afterwards as for any add-on. Page only: table `PICKERS` in
+`ui/app.js`. It changes no key: F10 (hide the game's bar) and F11 (hide the readouts) work with every choice.
+
+**Mod column on Saves (user, 2026-12-25: "add which mod from it save as column").** A save does not say which mod
+it was made with (checked: no mod path in the file, and mod unit names appear only in some saves). So Field Desk
+notes every Play (`cd.note_play` -> `plays.json` beside the settings: time and mod, the last 500). A save made after
+a noted Play, within a day of it, shows that mod for sure. An older save shows a guess from a word in its name or map
+("chaos" -> Shockwave Chaos, "contra" -> Contra X) with "probably" under it, or "not known". A game started from
+Vanguard's own launcher is not noted, so a save from such a session can show the mod of the Play before it.
+
+Checked with sample data in a browser (Saves page, the cards) and the real Save folder through `cd.saves_page` (53
+saves, all read). Not yet seen by the user in the real window.
+
+User checks: (1) with Field Desk open, click the desktop shortcut: no second window, the open one comes forward;
+(2) Saves lists your saves with their real names, newest first, and "laser" in the box filters them; (3) Add-ons ->
+Bottom bar shows three cards, picking another one asks for Build; (4) F10 and F11 still work in game.
+
+## Maps page (2026-12-25)
+
+User: "CONTINUE next task bro" after 3/4/5; the Maps page was the one left that I had recommended. Built in the
+field-desk-app chat on branch `field-desk-maps`. Read only.
+
+- Top bar -> Maps. `cd.maps_page(user_dir, saves)` files every folder of `<user data>\Maps` (`cd.map_row`): a Chaos
+  campaign map ("China01 Chaos Tank", "USA 07 Chaos Laser - Unlocked") goes to its set ("China: Tank"), with its
+  mission number and what was changed as a tag; a folder with "mission" in its name or a "[Coop]" one goes to "Other
+  missions"; the rest to "Skirmish and other maps". "General", the "Artility" spelling and "Ver2" are tidied out of
+  the set's name.
+- Each row: mission, tag, how many saves the map has and the date of the last one (matched by map name against the
+  Saves page's rows), and a folder button (`Api.open_map(name)`, plain folder names of Maps only).
+- Buttons All / China / USA / GLA / Other missions / Skirmish and other, and a search box; the count says how many
+  show.
+- The dated `Maps_backup_*` folders are not shown: they sit beside Maps, not in it.
+- My calls: no map pictures yet (201 folders; they would want the lazy loading the add-on pictures skipped); no
+  "play this map" (the game has no way in from outside that I know of).
+- Checked with sample data in a browser and the real folder through `cd.maps_page`. Not yet seen by the user.
+
+User checks: (1) Maps shows your sets, twelve rows each; (2) "tank 07" in the box leaves the China Tank mission 07
+rows; (3) the folder button opens that map's folder; (4) a map you have saves on shows their number and date.
+
+## Batch of 2026-12-25: Sound, Controls, map pictures, Screenshots page
+
+User: "lets build on the next task, build all and test by me at the last of all task". Built in the field-desk-app
+chat on branch `field-desk-batch`; my picks, no design round.
+
+- **Settings, Sound** (`cd.option_settings` / `cd.set_option`, `Api.set_option`): sliders for MusicVolume, SFXVolume
+  ("Sound effects"), SFX3DVolume ("Battle sounds"), VoiceVolume, MoneyTransactionVolume in the game's own
+  Options.ini. Written when the slider is let go; an absent key shows "Game's own". Refused while the game runs,
+  like every other settings row.
+- **Settings, Controls**: Mouse (UseAlternateMouse, UseRightMouseScrollWithAlternateMouse, UseDoubleClickAttackMove,
+  cursor capture in a match = the two `CursorCaptureEnabledIn...Game` keys), Scrolling (ScrollFactor 5 to 200, edge
+  scroll = both `ScreenEdgeScrollEnabledIn...App` keys, DrawScrollAnchor, MoveScrollAnchor), Units (Retaliation), On
+  screen (RenderFpsFontSize, SystemTimeFontSize, GameTimeFontSize as Off / Small / Medium / Large / Very large = 0,
+  5, 8, 12, 16; ShowMoneyPerMinute), Files (JpegQuality 50 to 95, ArchiveReplays). Keys and defaults read in
+  OptionPreferences.cpp and GlobalData.cpp; the words for the anchor rows and "size 0 = off" are my reading, not
+  seen in game.
+- **Maps page pictures** (`cd.map_picture`, `Api.map_picture`): each row shows the map's own small picture (the .tga
+  beside the .map, else the game's MapPreviews cache), asked only when the row scrolls into view and kept as a JPEG
+  in the picture cache. A click shows it larger. Real folder: 193 of 201 maps have one (the 8 UNITEDFACTIONS maps
+  have none), 0.6 s for all the first time.
+- **Screenshots page** (`cd.shots_page`, `cd.shot_picture`, `Api.shot_picture`, `Api.open_shot`,
+  `open_folder("shots")`): the game's Screenshots folder as tiles by day, newest first, with time and size; a
+  click shows a large one (1920 wide) with "Open the file"; small tiles are 420 wide, made on first sight (about
+  0.1 s each) and cached. Read only: nothing is deleted from here.
+- Checked with sample data in a browser and the real folders through the `cd` functions. Not yet seen by the user.
+
+User checks: (1) Settings has Sound and Controls; the rows show what the game has now (music 70, right-click orders
+on, FPS counter Small); (2) move Music to 40, start a match: quieter music; put it back; (3) Maps rows show small
+map pictures, a click shows one larger; (4) Screenshots shows your pictures by day; a click opens one large, "Open
+the file" opens it in the PC's viewer; (5) with the game running a Sound change says to close the game first.
+
+Review of the batch (a fresh reviewer, 2026-12-25) and what was fixed: every settings write now goes through one
+lock, and a row with two keys is written in one go (six rows written at once used to lose some and raise "could not
+write"); a pair reads each key with the game's own default (edge scroll: window off, fullscreen on); a picture that
+could not be read answers None, so the page asks again (three tries) instead of keeping a grey box; each picture is
+made in a temp file of its own; a slider keeps the keyboard focus and is not rebuilt while it is held; a map picture
+clicked before it loaded now fills in; no game folder means no Maps or Screenshots page. Left as is: nothing ever
+clears the picture cache (it grows slowly).
+
+## Replays page and cache tidy (2026-12-25)
+
+User: "next task bro" with my list used up; my pick. Built in the field-desk-app chat on branch `field-desk-replays`.
+
+- Top bar -> Replays. `cd.replays_page(user_dir, map_names)` lists every `.rep` in `Replays` (the last match, which
+  the game overwrites; tagged "Last match") and `ArchivedReplays` (the dated copies), newest first: when it was
+  played, the map (with its real folder name's capitals), who it was against ("2 Hard, 1 Brutal computers",
+  "1 other player"), how long it ran (end time minus start time in the file's head), its size.
+- `cd.read_replay` reads the times at bytes 6 and 10 and finds the match's set-up line by its own words
+  ("M=..;..;S=..;"), so every header kind (GENREP, GENR12, GENR14, our build's GENS34) reads the same. A map name
+  comes percent-coded ("%5Bcoop%5D") and is decoded.
+- "Open replays folder" opens ArchivedReplays. Read only; watching is done from the game's Replay menu.
+- Real folder: 8 replays, all read.
+- Cache tidy: `cd.prune_pictures` runs when Field Desk starts and removes the map and screenshot pictures our cache
+  made more than 45 days ago (they are made again when wanted) and stale temp files. Add-on pictures stay.
+- Also fixed here: the picture cache could still answer "not readable" when two askers met on one picture (a test
+  failed about one run in four after the batch); one picture is made at a time now, 25 runs clean.
+
+User checks: (1) Replays lists your matches with map, opponents and length; (2) the newest one in Replays is tagged
+"Last match"; (3) "Open replays folder" opens the folder.
+
+## Mission notes on the Maps page (2026-12-25)
+
+User: "next task bro"; my pick. Built in the field-desk-app chat on branch `field-desk-guides`.
+
+- The user keeps scout reports and guides as .md notes: one folder per campaign set ("China Chaos Tank"), one note
+  per mission ("China02 - Scout Report.md", "China 02 Artillery - Scout Report.md", "USA11 Laser - Trip Wires and
+  Guide.md"). Maps -> "Choose notes folder" picks the folder that holds those set folders (settings `guides_dir`).
+  Nothing is hard-coded: the notes live beside private notes, so the user points at the folder, and Field Desk reads
+  only the names in it (`cd.map_guides`), never a note's text.
+- A map with a note gets a book button (`Api.open_guide`): amber for its own note; grey when the note was written for
+  the set the map was copied from (`cd.GUIDE_BASE`: China play-as sets -> Tank, GLA -> Stealth, USA -> Laser; the
+  Artillery campaign never borrows). That table is my reading of where the play-as sets came from.
+- The note opens in Obsidian when the PC knows `obsidian://` links (`cd.has_obsidian`, `cd.guide_link`), else with
+  whatever opens .md files.
+- Matching checked against the real note names (as test data); the real folder itself was not read by me. Not yet
+  seen by the user.
+
+User checks: (1) Maps -> Choose notes folder -> pick the Generals notes folder: the line says how many notes were
+found; (2) China Tank missions show an amber book, China Nuke the grey one; (3) a click opens the right note.
+
+## Screenshots: move one to the Recycle Bin (2026-12-25)
+
+User: "next task" (my pick; the Screenshots folder holds 423 MB). Built on branch `field-desk-bin`.
+
+- The large view of a screenshot has "Move to Recycle Bin". The first click only changes the button to "Click again
+  to move it"; the second moves the file (`cd.recycle`: SHFileOperationW with FOF_ALLOWUNDO, no Windows dialog) and
+  closes the view. Windows keeps the file in the bin until the bin is emptied. The view opens with the Close button
+  in focus, so Enter never starts a removal.
+- `cd.remove_shot` / `Api.remove_shot(name)` take a plain file name of Screenshots only (the same check as
+  `open_shot`). This is the one thing in Field Desk that removes a user's file; nothing else on these pages does.
+- Tried for real on a scratch file only (it landed in the Recycle Bin); never on a real screenshot.
+
+User checks: (1) open a screenshot you do not want, press Move to Recycle Bin twice: it leaves the page; (2) it is in
+the Windows Recycle Bin and can be restored from there.
+
+Later the same day (from vanguard-mod-manager's read): on a drive without a Recycle Bin (a network share, some
+removable drives) Windows would have removed the file for good. `cd.has_bin` now asks Windows first
+(SHQueryRecycleBinW on the drive) and `cd.recycle` refuses with "That folder has no Recycle Bin, so the picture
+stays"; FOF_WANTNUKEWARNING is set as well, so Windows asks before any removal for good.
+
+## Mission ticks, backup, several screenshots at once (2026-12-25)
+
+User: "your pick bro go build bro" on my ideas 1, 2 and 3. Built on branch `field-desk-progress`.
+
+- **Mission ticks** (Maps): each row has a round tick button; ticked = green check, and the set's head says "10 of
+  12 done". The ticks are the user's own (`done.json` beside our settings: `cd.load_done` / `cd.set_done`,
+  `Api.set_map_done`): the game keeps no record of a win for a mission started from its Skirmish menu that I know of.
+  Nothing in the Maps folder is touched.
+- **Backup** (Saves, under the list): "Back up saves and settings" copies the Save folder and every .ini file of the
+  game's user folder into `<Documents>\GeneralsX\Field Desk backups\<date time>` (`cd.backup_user`, `Api.backup`).
+  Nothing is changed or removed, and an older backup is never written over. The line beside it says what the last
+  backup was; "Open backups folder" opens the folder. Restoring is by hand (copy the files back with the game
+  closed); there is no restore button.
+- **Pick several** (Screenshots): "Pick several" turns clicks on the tiles into picks; the bar says how many and how
+  large, and "Move to Recycle Bin" (two clicks, like the single one) moves them all (`cd.remove_shots`,
+  `Api.remove_shots`). If some could not be moved the message says how many went and how many stayed.
+- Checked with sample data in a browser; the backup and the ticks only on test folders. Not yet seen by the user.
+
+User checks: (1) tick a mission you have beaten: green check, the set's head counts it, still there after a restart
+of Field Desk; (2) Saves -> Back up saves and settings: the line names the new folder, Open backups folder shows it
+with Save and the .ini files inside; (3) Screenshots -> Pick several, click a few, Move to Recycle Bin twice: they
+leave the page and are in the Windows Recycle Bin.
+
+## Play time, Disk space, links to a map (2026-12-25)
+
+User: "continue next task until completed bro" = the three ideas left on my list. Built on branch `field-desk-more`.
+
+- **Play time** (Library, under the mod's facts): "Played 6 h 13 min in the last 7 days, 41 h 15 min in all (31
+  sessions)". Each Play was already noted in `plays.json`; now the end of the game is noted too
+  (`cd.note_play_end`, called when the hidden window comes back), and `cd.play_time` adds the sessions up per mod
+  (state key "played"). Only sessions whose end Field Desk saw are counted: none from before this day, none started
+  from Vanguard's own launcher, none where Field Desk was closed while the game ran. A session counts for 24 h at
+  most. The line is hidden until a mod has one timed session.
+- **Disk space** (Settings, last section): Screenshots, Maps, Saved games, Replays (both folders), Backups, the
+  game diary and logs, our picture cache; a bar, the size, the file count and "Open folder" each, largest first,
+  and a total (`cd.storage`, `Api.storage`: asked for when the section opens, not part of every state). Read only.
+  On this PC the count takes well under a second.
+- **Links to a map**: on Saves the map name under a save, and on Replays the map name, are underlined when that map
+  is in the Maps folder; a click opens the Maps page with that row marked and in view (`mapFolder`, `goMap`,
+  `mapLink` in app.js; page only, no new Api method).
+- Checked with sample data in a browser; `cd.storage` on the real folders. Not yet seen by the user.
+
+User checks: (1) press Play, play a little, quit: the Library line under the mod's name shows the time played;
+(2) Settings -> Disk space: seven rows, Screenshots the largest (about 460 MB on 2026-12-25), Open folder opens the right folder; (3) Saves:
+click an underlined map name -> the Maps page shows that mission marked; the same from Replays.
+
+Review (a fresh reviewer read 08eea96..e3e7513; nothing could lose saves, settings or screenshots, and no name from
+the page escapes its folder). Its six findings, all fixed with tests:
+1. A backup that failed half-way left a dated folder that read as "Last backup". Now it is copied as
+   `<date time>.part` and renamed when whole; on a failed copy the .part folder is removed and the message says no
+   backup was made. `cd.backups` does not count a .part folder.
+2. "Move to Recycle Bin" for several pictures cleared the picks before the answer, so a refusal left a stale bar.
+   The picks now stay until the pictures are really gone.
+3. / 4. `plays.json` and `done.json`: a damaged record is left out by itself (NaN, a missing key, an end before the
+   start); a file that cannot be read at all is kept as `<name>.bad` before a new one is written, never written over.
+5. The swap of a note file is tried again (5 times, 50 ms apart) when a reader holds it for a moment.
+6. A game that never came up no longer counts as a session (`wait_for_game_over` now returns whether it saw the
+   game). Known and left: `plays.json` keeps the last 500 Plays, so "in all" covers those.

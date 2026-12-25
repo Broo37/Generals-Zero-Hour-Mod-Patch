@@ -1,0 +1,830 @@
+import os
+import shutil
+import tempfile
+import unittest
+from unittest import mock
+
+from tools import chaos_desk as cd, vanguard_mod as vm
+from tools.chaos_desk_app import app as desk_app
+from tests.test_chaos_desk import FakeBuilder, YAML
+
+
+class ApiTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        r = self.root = self.tmp.name
+        self.mods = os.path.join(r, "Docs", "Mods")
+        self.maps = os.path.join(r, "Docs", "Maps")
+        self.game = os.path.join(r, "ZH")
+        self.run = os.path.join(r, "run")
+        self.settings = os.path.join(r, "desk", "settings.json")
+        self.yaml = os.path.join(r, "cfg.yaml")
+        self.official = os.path.join(r, "official", "GeneralsXLauncher.exe")
+        for d in (os.path.join(self.mods, vm.MOD_NAME), os.path.join(self.mods, "Other"), self.maps,
+                  os.path.join(self.run, "GeneralsXPatch"), os.path.dirname(self.official)):
+            os.makedirs(d)
+        for name in ("Chaos Zoom Out", "Ctrl Bar Pro", "Chaos Cameo Names", "Chaos Cameo Names Classic"):
+            os.makedirs(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", name, "1"))
+            self.put(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", name, "1", "!!x.gib"))
+        os.makedirs(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Empty One"))
+        self.put(self.yaml, YAML.encode())
+        self.put(os.path.join(self.run, "generalszh.exe"))
+        self.put(os.path.join(self.run, "BUILD.txt"), b"ref    : try-all\ncommit : abc1234\n")
+        self.put(os.path.join(self.run, "GeneralsXPatch", "optional.txt"), b"a.big|Patch A|on\n")
+        self.put(os.path.join(self.run, "GeneralsXPatch", "a.big"))
+        self.put(self.official)
+        self.is_running = False
+        self.started, self.opened, self.binned = [], [], []
+        self.builder = FakeBuilder()
+        self.warned = []
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @staticmethod
+    def put(path, data=b"x"):
+        with open(path, "wb") as f:
+            f.write(data)
+
+    def api(self, **kw):
+        def start(args, **more):
+            self.started.append((args, more))
+
+        args = dict(settings_path=self.settings, mods_dir=self.mods, game_dir=self.game, run_dir=self.run,
+                    running=lambda: self.is_running, builder=self.builder, start=start, opener=self.opened.append,
+                    official=self.official, yaml_path=self.yaml, threaded=False,
+                    warn=lambda mod_dir: self.warned.append(mod_dir) or ["WARNING: loose file"], obsidian=lambda: False,
+                    recycler=lambda path: self.binned.append(path) or os.remove(path))
+        args.update(kw)
+        return desk_app.Api(**args)
+
+    def graphics_api(self):
+        return self.api(modes=lambda: [(800, 600), (1920, 1080)])
+
+    def write_options(self, text):
+        with open(os.path.join(os.path.dirname(self.mods), "Options.ini"), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def test_graphics_in_the_state_and_a_click(self):
+        api = self.graphics_api()
+        s = api.state()["graphics"]
+        self.assertEqual((s["display_mode"], s["display_modes"], s["fullscreen_ok"]),
+                         ("borderless", ["borderless", "window", "fullscreen"], True))
+        self.assertEqual(s["sizes"], [[800, 600], [1920, 1080]])
+        s = api.set_graphics("smooth", 4)
+        self.assertEqual((s["graphics"]["smooth"], s["message"]), (4, ""))
+        self.assertEqual(api.set_graphics("smooth", 5)["message"], "That is not a graphics choice.")
+
+    def test_window_mode_reaches_play(self):
+        api = self.graphics_api()
+        self.assertEqual(api.set_display_mode("sideways")["message"], "That is not a window choice.")
+        api.set_display_mode("window")
+        self.assertEqual(cd.load_settings(self.settings)["display_mode"], "window")
+        api.play()
+        self.assertEqual(self.started[0][0][-1], "-win")
+
+    def test_fullscreen_needs_a_size_the_monitor_has(self):
+        api = self.graphics_api()
+        self.write_options("Resolution = 1234 777\r\n")
+        api.set_display_mode("fullscreen")
+        self.assertFalse(api.state()["graphics"]["fullscreen_ok"])
+        self.assertEqual(api.play()["message"], cd.BAD_FULLSCREEN)
+        self.assertEqual(self.started, [])
+        api.set_graphics("size", [1920, 1080])
+        api.play()
+        self.assertEqual(self.started[0][0][-1], "-fullscreen")
+
+    def test_graphics_changes_wait_for_the_game_to_close(self):
+        api = self.graphics_api()
+        self.is_running = True
+        self.assertEqual(api.set_graphics("trees", False)["message"], cd.CLOSE_FIRST)
+        self.assertEqual(api.set_display_mode("window")["message"], cd.CLOSE_FIRST)
+        self.assertEqual(cd.load_settings(self.settings)["display_mode"], "borderless")
+
+    def test_extras_reach_the_state_through_set_graphics(self):
+        api = self.graphics_api()
+        s = api.set_graphics("upscaler", "fsr1")["graphics"]
+        self.assertEqual((s["upscaler"], s["upscale_level"], s["upscale_percent"]), ("fsr1", "quality", 67))
+        self.assertEqual(api.set_graphics("upscaler", "dlss")["message"], "That is not a graphics choice.")
+    def test_the_state_carries_the_keys_page(self):
+        keys = self.api().state()["keys"]
+        self.assertEqual((keys["found"], keys["sections"], keys["can"]), (False, [], False))
+
+    def test_the_state_carries_the_build_step_only_while_building(self):
+        seen = []
+
+        class Watching(FakeBuilder):
+            def build(inner, mod_dir, paths, loose, fixes, log, emoji):
+                log("copy   V001_x.big")
+                seen.append(api.state()["progress"])
+        api = self.api(builder=Watching())
+        self.assertIsNone(api.state()["progress"])
+        api.apply()
+        self.assertEqual(seen, [{"what": "Copying V001_x.big", "done": 3, "total": 5}])
+        self.assertIsNone(api.state()["progress"])
+
+    def test_a_mods_picture_comes_from_its_own_folder_and_zero_hours_from_the_game(self):
+        asked = []
+        api = self.api(picture=lambda folder: asked.append(folder) or "data:x")
+        self.assertEqual(api.mod_picture(vm.MOD_NAME), "data:x")
+        self.assertEqual(api.mod_picture(cd.ZERO_HOUR), "data:x")
+        self.assertEqual(api.mod_picture("No Such Mod"), "")
+        self.assertEqual(asked, [os.path.join(self.mods, vm.MOD_NAME), self.game])
+    def test_addon_pictures(self):
+        from PIL import Image
+        folder = os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Ctrl Bar Pro")
+        Image.new("RGB", (40, 20), (9, 9, 9)).save(os.path.join(folder, "preview.png"))
+        api = self.api()
+        self.assertEqual({a["name"]: a["picture"] for a in api.state()["addons"]}["Ctrl Bar Pro"], True)
+        self.assertEqual({a["name"]: a["wanted"] for a in api.state()["addons"]},
+                         {"Chaos Cameo Names": False, "Chaos Cameo Names Classic": False, "Chaos Zoom Out": False,
+                          "Ctrl Bar Pro": False, "Empty One": False})
+        with mock.patch.object(cd, "ADDON_WANTED", {"chaos zoom out"}):
+            self.assertTrue({a["name"]: a["wanted"] for a in api.state()["addons"]}["Chaos Zoom Out"])
+        self.assertEqual(api.addon_picture("..\\Addons"), "")        # (a real picture would be cached beside our settings)
+        self.assertEqual(api.addon_picture("Empty One"), "")
+
+    def test_only_page_methods_are_public(self):
+        public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
+        self.assertEqual(public, ["addon_picture", "apply", "backup", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
+                                  "choose_picture", "dismiss",
+                                  "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "set_display_mode", "set_font",
+                                  "set_girl_news", "set_girls", "set_graphics", "set_hotkeys", "set_hud", "set_map_done",
+                                  "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom",
+                                  "shot_picture", "state", "storage", "toggle_addon"])
+
+    def test_first_start_takes_genlaunchers_choice_as_applied(self):
+        s = self.api().state()
+        self.assertEqual([a["name"] for a in s["addons"] if a["on"]], ["Chaos Zoom Out", "Ctrl Bar Pro"])
+        self.assertFalse(s["pending"])
+        self.assertEqual(cd.load_settings(self.settings)["applied"], ["Chaos Zoom Out", "Ctrl Bar Pro"])
+        self.assertEqual((s["mod"], s["is_chaos"], s["build"]["commit"]), (vm.MOD_NAME, True, "abc1234"))
+        self.assertEqual([m["name"] for m in s["mods"]], [cd.ZERO_HOUR, "Other", vm.MOD_NAME])
+        self.assertEqual([m["ours"] for m in s["mods"]], [False, False, False])     # no list file of ours in them
+        self.assertEqual([a["look"] for a in s["addons"]], [True, True, False, False, False])
+        self.assertEqual([a["group"] for a in s["addons"]], ["Button names", "Button names", "", "Bottom bar", ""])
+        self.assertEqual(s["groups"], ["Button names", "Bottom bar"])
+        self.assertEqual([a["name"] for a in s["addons"] if not a["ready"]], ["Empty One"])
+
+    def test_second_start_does_not_read_genlauncher_again(self):
+        self.api().toggle_addon("Ctrl Bar Pro", False)
+        s = self.api().state()
+        self.assertEqual([a["name"] for a in s["addons"] if a["on"]], ["Chaos Zoom Out"])
+        self.assertTrue(s["pending"])
+
+    def test_toggle_then_apply(self):
+        api = self.api()
+        s = api.toggle_addon("Chaos Cameo Names", True)
+        self.assertTrue(s["pending"])
+        s = api.toggle_addon("Chaos Cameo Names Classic", True)      # the other look leaves
+        self.assertEqual([a["name"] for a in s["addons"] if a["on"]],
+                         ["Chaos Cameo Names Classic", "Chaos Zoom Out", "Ctrl Bar Pro"])
+        self.assertEqual(api.toggle_addon("Nope", True)["message"], "Nope is not an add-on of Chaos.")
+        s = api.apply()
+        self.assertEqual((s["pending"], s["busy"], s["message"]), (False, False, ""))
+        self.assertEqual(s["log"][-2:], ["WARNING: loose file", "Done."])
+        self.assertEqual(self.warned, [os.path.join(self.mods, vm.MOD_NAME)])
+        build = self.builder.calls[-1]
+        self.assertEqual((build[0], build[1]), ("build", os.path.join(self.mods, vm.MOD_NAME)))
+        self.assertEqual(self.builder.calls[0][2], ("Chaos Cameo Names Classic", "Chaos Zoom Out", "Ctrl Bar Pro"))
+        self.assertFalse(self.api().state()["pending"])                 # remembered on disk
+
+    def test_apply_without_changes_rebuilds(self):
+        s = self.api().apply()
+        self.assertEqual(self.builder.calls[-1][0], "build")
+        self.assertEqual(s["log"][-1], "Done.")
+
+    def test_a_second_apply_or_play_while_one_starts_does_nothing(self):
+        api = self.api()
+        self.assertTrue(api._gate.acquire(blocking=False))       # the first click is still inside apply()
+        api.apply()
+        api.play()
+        self.assertEqual((self.builder.calls, self.started), ([], []))
+        api._gate.release()
+        api.apply()
+        self.assertEqual(self.builder.calls[-1][0], "build")
+
+    def test_an_apply_that_did_not_finish_stays_pending_and_holds_play(self):
+        self.builder.fail = "build"
+        api = self.api()
+        api.toggle_addon("Ctrl Bar Pro", False)
+        api.apply()
+        s = api.toggle_addon("Ctrl Bar Pro", True)               # switch put back: the folder is still half built
+        self.assertTrue(s["pending"])
+        self.assertEqual(api.play()["message"], "The last build did not finish. Press Build first.")
+        self.assertEqual(self.started, [])
+        again = self.api()                                        # and after closing the window
+        self.assertTrue(again.state()["pending"])
+        self.assertIn("did not finish", again.play()["message"])
+        again.pick_mod("Other")
+        again.play()                                              # another mod is not held back
+        self.assertEqual(len(self.started), 1)
+        again.pick_mod(vm.MOD_NAME)
+        self.builder.fail = None
+        s = again.apply()
+        self.assertFalse(s["pending"])
+        self.assertEqual(cd.load_settings(self.settings)["applying"], None)
+        again.play()
+        self.assertEqual(len(self.started), 2)
+
+    def test_an_addon_that_is_not_installed_cannot_be_switched_on(self):
+        s = self.api().toggle_addon("Empty One", True)
+        self.assertEqual(s["message"], "Empty One is not installed (GenLauncher has no files for it).")
+        self.assertFalse(s["pending"])
+
+    def test_state_survives_a_folder_error(self):
+        api = self.api()
+
+        def broken(_path):
+            raise PermissionError(13, "denied")
+
+        real, cd.mod_details = cd.mod_details, broken
+        try:
+            s = api.state()
+        finally:
+            cd.mod_details = real
+        self.assertEqual(s["details"]["rows"], [])
+        self.assertIn("denied", s["message"])
+
+    def test_apply_refused_while_the_game_runs(self):
+        api = self.api()
+        api.toggle_addon("Ctrl Bar Pro", False)
+        self.is_running = True
+        s = api.apply()
+        self.assertEqual((s["message"], s["pending"], s["busy"]), (cd.CLOSE_FIRST, True, False))
+        self.assertEqual(self.builder.calls, [])
+
+    def test_apply_failure_stays_pending_and_says_why(self):
+        self.builder.fail = "build"
+        api = self.api()
+        api.toggle_addon("Ctrl Bar Pro", False)
+        s = api.apply()
+        self.assertEqual((s["pending"], s["busy"]), (True, False))
+        self.assertIn("went wrong", s["message"])
+        self.assertTrue(s["log"][-1].startswith("Stopped:"))
+
+    def test_apply_survives_a_bug_in_the_builder(self):
+        class Buggy(FakeBuilder):
+            def build(self, *a, **k):
+                raise KeyError("oops")
+
+        api = self.api(builder=Buggy())
+        api.toggle_addon("Ctrl Bar Pro", False)
+        s = api.apply()
+        self.assertEqual((s["pending"], s["busy"]), (True, False))
+        self.assertIn("oops", s["message"])
+
+    def test_clicks_are_ignored_while_busy(self):
+        api = self.api()
+        api._busy = True
+        self.assertEqual([a["name"] for a in api.toggle_addon("Ctrl Bar Pro", False)["addons"] if a["on"]],
+                         ["Chaos Zoom Out", "Ctrl Bar Pro"])
+        api.pick_mod("Other")
+        api.play()
+        api.set_patch("a.big", False)
+        self.assertEqual((api.state()["mod"], self.started), (vm.MOD_NAME, []))
+        self.assertTrue(os.path.exists(os.path.join(self.run, "GeneralsXPatch", "a.big")))
+
+    def test_a_removed_addon_leaves_the_list_with_a_message(self):
+        api = self.api()
+        shutil.rmtree(os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Ctrl Bar Pro"))
+        s = api.state()
+        self.assertEqual(s["message"], "Ctrl Bar Pro is no longer installed and left the list.")
+        self.assertTrue(s["pending"])
+        self.assertEqual(cd.load_settings(self.settings)["addons"], ["Chaos Zoom Out"])
+
+    def test_pick_mod(self):
+        api = self.api()
+        s = api.pick_mod("Other")
+        self.assertEqual((s["mod"], s["is_chaos"]), ("Other", False))
+        self.assertEqual(api.pick_mod("Not there")["mod"], "Other")
+        self.assertEqual(self.api().state()["mod"], "Other")
+        os.rmdir(os.path.join(self.mods, "Other"))
+        self.assertEqual(self.api().state()["mod"], cd.ZERO_HOUR)        # a mod that is gone falls back
+
+    class Window:
+        """Stands in for the pywebview window: records what Field Desk asks of it."""
+
+        def __init__(self, fail=()):
+            self.did, self.fail = [], fail
+
+        def _note(self, what):
+            self.did.append(what)
+            if what in self.fail:
+                raise RuntimeError(what + " went wrong")
+
+        def hide(self): self._note("hide")
+        def show(self): self._note("show")
+        def restore(self): self._note("restore")
+        def destroy(self): self._note("destroy")
+        def evaluate_js(self, code): self._note("js")
+
+    def test_play_hide_and_return(self):
+        answers = [False, True, True, False, False]        # Play's own check, then the watcher's
+        api = self.api(running=lambda: answers.pop(0) if answers else False, sleep=lambda s: None)
+        api._window = self.Window()
+        self.assertEqual(api.play()["message"], "")
+        self.assertEqual(api._window.did, ["hide", "show", "restore", "js"])
+        self.assertEqual(answers, [])
+        self.assertEqual(len(self.started), 1)
+        played = api.state()["played"]                       # the game's end was noted: the session is timed
+        self.assertEqual([(m["mod"], m["sessions"]) for m in played["mods"]], [(api.state()["mod"], 1)])
+        self.assertLess(played["total"], 60)
+
+    def test_a_game_that_never_came_up_is_not_a_session(self):
+        api = self.api(running=lambda: False, sleep=lambda s: None)
+        api._window = self.Window()
+        self.assertEqual(api.play()["message"], "")
+        self.assertEqual(api._window.did[:2], ["hide", "show"])
+        self.assertEqual(api.state()["played"]["mods"], [])
+
+    def test_a_play_whose_end_was_not_seen_is_not_timed_and_storage_answers(self):
+        api = self.api()                                     # no window: nothing watches the game
+        self.assertEqual(api.play()["message"], "")
+        self.assertEqual(api.state()["played"], {"mods": [], "week": 0, "total": 0})
+        docs = os.path.dirname(self.maps)
+        os.makedirs(os.path.join(docs, "Screenshots"))
+        self.put(os.path.join(docs, "Screenshots", "a.png"))
+        rows = {r["what"]: r for r in api.storage()}
+        self.assertEqual(sorted(rows), ["Backups", "Field Desk picture cache", "Game diary and logs", "Maps", "Replays",
+                                        "Saved games", "Screenshots"])
+        self.assertEqual((rows["Screenshots"]["files"], rows["Screenshots"]["kind"]), (1, "shots"))
+
+    def test_a_refused_or_failed_play_leaves_the_window_alone(self):
+        self.is_running = True
+        api = self.api(sleep=lambda s: None)
+        api._window = self.Window()
+        self.assertIn("already running", api.play()["message"])
+        self.is_running = False
+
+        def broken(args, **more):
+            raise OSError("no such file")
+        api = self.api(start=broken, sleep=lambda s: None)
+        api._window = self.Window()
+        self.assertIn("did not start", api.play()["message"])
+        self.assertEqual(api._window.did, [])
+
+    def test_a_window_that_cannot_hide_closes_as_before(self):
+        api = self.api(sleep=lambda s: None)
+        api._window = self.Window(fail=("hide",))
+        api.play()
+        self.assertEqual(api._window.did, ["hide", "destroy"])
+
+    def test_a_watcher_that_breaks_still_shows_the_window(self):
+        answers = [False]
+
+        def running():
+            if answers:
+                return answers.pop(0)
+            raise RuntimeError("cannot ask")
+        api = self.api(running=running, sleep=lambda s: None)
+        api._window = self.Window()
+        api.play()
+        self.assertEqual(api._window.did[:2], ["hide", "show"])
+
+    def test_a_started_process_is_asked_before_the_task_list(self):
+        class Proc:
+            polls = [None, None, 0]
+
+            def poll(self):
+                return self.polls.pop(0) if self.polls else 0
+        asked = []
+
+        def running():
+            asked.append(1)
+            return False
+        api = self.api(start=lambda args, **more: Proc(), running=running, sleep=lambda s: None)
+        api._window = self.Window()
+        api.play()
+        self.assertEqual(len(asked), 3)                    # Play's own check, then only after the process ended
+        self.assertEqual(api._window.did, ["hide", "show", "restore", "js"])
+
+    def test_play_starts_our_build(self):
+        api = self.api()
+        s = api.play()
+        self.assertEqual(s["message"], "")
+        args, more = self.started[0]
+        mod = os.path.join(self.mods, vm.MOD_NAME)
+        self.assertEqual(args, [os.path.join(self.run, "generalszh.exe"), "-mod", mod, "-useCwd"])
+        self.assertEqual((more["cwd"], more["env"]["CNC_GENERALS_ZH_PATH"]), (self.game, self.game + "\\"))
+        self.assertIn("PATH", {k.upper() for k in more["env"]})         # the rest of the environment is kept
+
+    def test_play_zero_hour(self):
+        api = self.api()
+        api.pick_mod(cd.ZERO_HOUR)
+        api.play()
+        self.assertEqual(self.started[0][0], [os.path.join(self.run, "generalszh.exe"), "-useCwd"])
+        notes = cd.load_plays(os.path.join(os.path.dirname(self.settings), "plays.json"))
+        self.assertEqual([m for _, m in notes], [cd.ZERO_HOUR])              # each Play is noted, for the Saves page
+
+    def test_play_refused(self):
+        self.is_running = True
+        self.api().play()
+        self.assertEqual(cd.load_plays(os.path.join(os.path.dirname(self.settings), "plays.json")), [])
+        self.is_running = False
+        api = self.api()
+        self.is_running = True
+        self.assertEqual(api.play()["message"], "The game is already running.")
+        self.is_running = False
+        os.remove(os.path.join(self.run, "generalszh.exe"))
+        self.assertIn("Our build is not in", api.play()["message"])
+        self.assertEqual(self.started, [])
+
+    def test_play_that_cannot_start(self):
+        def start(args, **more):
+            raise OSError("blocked")
+
+        self.assertIn("blocked", self.api(start=start).play()["message"])
+
+    def test_set_patch(self):
+        api = self.api()
+        s = api.set_patch("a.big", False)
+        self.assertEqual((s["patches"][0]["on"], s["message"]), (False, ""))
+        self.is_running = True
+        s = api.set_patch("a.big", True)
+        self.assertEqual((s["patches"][0]["on"], s["message"]), (False, cd.CLOSE_FIRST))
+        self.assertIn("not one of", api.set_patch("..\\BUILD.txt", False)["message"])
+        self.assertEqual(api.dismiss()["message"], "")
+
+    def test_hud_choices_go_to_the_games_own_settings_file(self):
+        api = self.api()
+        self.assertEqual(api.state()["hud"], {"icons": False, "bar": "old", "picture": False, "theme": False})
+        api.set_hud("icons", True)
+        s = api.set_hud("bar", "usage")
+        self.assertEqual((s["hud"], s["message"]), ({"icons": True, "bar": "usage", "picture": False, "theme": False}, ""))
+        with open(os.path.join(self.root, "Docs", "GXHud.ini"), encoding="latin-1") as f:
+            self.assertEqual(f.read().split(), "PlayerHudIcons = 1 PlayerPowerBar = 1".split())
+        self.assertIn("not a HUD choice", api.set_hud("bar", "thick")["message"])
+        self.is_running = True
+        s = api.set_hud("bar", "off")
+        self.assertEqual((s["hud"]["bar"], s["message"]), ("usage", cd.CLOSE_FIRST))
+
+    def test_choose_and_remove_picture(self):
+        from PIL import Image
+        source = os.path.join(self.root, "girl.png")
+        Image.new("RGB", (200, 400), (10, 20, 30)).save(source)
+        asked = []
+        api = self.api(picker=lambda: asked.append(1) or source)
+        s = api.choose_picture()
+        self.assertEqual((s["hud"]["picture"], s["message"]), (True, ""))
+        self.assertTrue(os.path.isfile(os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")))
+        s = api.remove_picture()
+        self.assertEqual((s["hud"]["picture"], s["message"]), (False, ""))
+        self.assertFalse(os.path.exists(os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")))
+        self.assertEqual(api.choose_picture.__self__ is api and len(asked), 1)
+
+    def test_picture_dialog_closed_or_game_running_changes_nothing(self):
+        asked = []
+        api = self.api(picker=lambda: asked.append(1) and None)
+        s = api.choose_picture()
+        self.assertEqual((s["hud"]["picture"], s["message"], len(asked)), (False, "", 1))
+        self.is_running = True
+        s = api.choose_picture()
+        self.assertEqual((s["message"], len(asked)), (cd.CLOSE_FIRST, 1))       # the dialog is not even opened
+        self.assertFalse(os.path.exists(os.path.join(self.root, "Docs", "GXHud.ini")))
+
+    def test_live_look_waits_for_a_build_that_draws_names(self):
+        folder = os.path.join(self.game, "GLM", vm.CHAOS, "Addons", cd.LIVE_LOOK, "1")
+        os.makedirs(folder)
+        self.put(os.path.join(folder, "!!x.gib"))
+        api = self.api()
+        api.toggle_addon("Chaos Cameo Names", True)
+        s = api.toggle_addon(cd.LIVE_LOOK, True)
+        self.assertEqual(s["message"], cd.NEEDS_BUILD)
+        live = next(a for a in s["addons"] if a["name"] == cd.LIVE_LOOK)
+        self.assertEqual((live["on"], live["needs_build"], live["group"], s["names"]["live"]),
+                         (False, True, "Button names", False))
+        self.assertIn("Chaos Cameo Names", [a["name"] for a in s["addons"] if a["on"]])   # the old look stays on
+
+        self.put(os.path.join(self.run, "generalszh.exe"), b"a longer exe that reads GXNames.ini")
+        s = api.toggle_addon(cd.LIVE_LOOK, True)
+        live = next(a for a in s["addons"] if a["name"] == cd.LIVE_LOOK)
+        self.assertEqual((s["message"], live["on"], live["needs_build"], s["names"]["live"]), ("", True, False, True))
+        self.assertNotIn("Chaos Cameo Names", [a["name"] for a in s["addons"] if a["on"]])
+
+    def test_play_waits_for_unbuilt_add_on_changes(self):
+        api = self.api()
+        first = api.state()["addons"][0]
+        s = api.toggle_addon(first["name"], not first["on"])
+        self.assertTrue(s["pending"])
+        self.assertEqual(api.play()["message"], "Your add-on changes are not built yet. Press Build first.")
+        self.assertEqual(self.started, [])
+        api.toggle_addon(first["name"], first["on"])                    # back to what was built
+        self.assertEqual(api.play()["message"], "")
+
+    def test_flight_recorder_switch(self):
+        api = self.api()
+        self.assertTrue(api.state()["recorder"])                        # on unless switched off
+        user = os.path.dirname(self.mods)
+        with open(os.path.join(user, cd.GAME_LOG), "wb") as f:
+            f.write(b"[GXREC] f=9 hud.row at 1,2 3x4\n")
+        api.play()
+        self.assertEqual(self.started[-1][1]["env"].get("GX_REC"), "1")
+        self.assertEqual(len(os.listdir(os.path.join(user, cd.RECORDER_DIR))), 1)
+        again = self.api()
+        self.assertFalse(again.set_recorder(False)["recorder"])
+        self.assertFalse(self.api().state()["recorder"])                # remembered on disk
+        again.play()
+        self.assertNotIn("GX_REC", self.started[-1][1]["env"])
+
+    def test_strike_warnings_row(self):
+        api = self.api()
+        self.assertEqual(api.state()["strikes"], {"on": True, "seconds": 60, "attacks": True, "choices": [30, 60, 90, 120]})
+        s = api.set_strikes("seconds", 120)
+        s = api.set_strikes("on", False)
+        self.assertEqual((s["strikes"]["on"], s["strikes"]["seconds"], s["message"]), (False, 120, ""))
+        self.assertEqual(api.set_strikes("seconds", 7)["message"], "That is not a strike warning choice.")
+        self.is_running = True
+        s = api.set_strikes("on", True)
+        self.assertEqual((s["strikes"]["on"], s["message"]), (False, cd.CLOSE_FIRST))
+
+    def test_names_row(self):
+        api = self.api()
+        s = api.state()
+        self.assertEqual((s["names"]["names"], s["names"]["badges"], s["names"]["size"], s["names"]["sizes"]),
+                         (True, True, 100, [60, 80, 100, 120, 140, 160]))
+        s = api.set_names("badges", False)
+        s = api.set_names("size", 120)
+        self.assertEqual((s["names"]["badges"], s["names"]["size"], s["message"]), (False, 120, ""))
+        self.assertEqual(api.set_names("size", 7)["message"], "That is not a names choice.")
+        self.is_running = True
+        s = api.set_names("names", False)
+        self.assertEqual((s["names"]["names"], s["message"]), (True, cd.CLOSE_FIRST))
+
+    def test_faction_girls_switches_and_pictures(self):
+        from PIL import Image
+        pics = os.path.join(self.root, "my girls")
+        os.makedirs(pics)
+        Image.new("RGBA", (64, 64), (1, 2, 3, 255)).save(os.path.join(pics, "gla_happy.png"), "PNG")
+        self.put(os.path.join(pics, "readme.txt"))
+        api = self.api(folder_picker=lambda: pics)
+        g = api.state()["girls"]
+        self.assertEqual((g["on"], g["good_news"], g["have"], g["note"]), (True, True, [], ""))
+        self.assertFalse(api.set_girls(False)["girls"]["on"])
+        self.assertFalse(api.set_girl_news(False)["girls"]["good_news"])
+        s = api.choose_girls_folder()
+        self.assertEqual((s["girls"]["have"], s["message"]), (["gla_happy"], ""))
+        self.assertEqual(s["girls"]["note"], "1 picture taken, 1 file left out: readme.txt")
+        self.is_running = True
+        s = api.set_girls(True)
+        self.assertEqual((s["girls"]["on"], s["message"]), (False, cd.CLOSE_FIRST))
+        self.assertEqual(api.choose_girls_folder()["message"], cd.CLOSE_FIRST)
+        self.is_running = False
+        self.assertEqual(self.api(folder_picker=lambda: None).choose_girls_folder()["message"], "")     # the dialog was closed
+
+    def test_range_rings_switch(self):
+        api = self.api()
+        self.assertTrue(api.state()["rings"])
+        s = api.set_rings(False)
+        self.assertEqual((s["rings"], s["message"]), (False, ""))
+        self.is_running = True
+        s = api.set_rings(True)
+        self.assertEqual((s["rings"], s["message"]), (False, cd.CLOSE_FIRST))
+
+    def test_font_folder_then_font_then_game_default(self):
+        fonts = os.path.join(self.root, "My Fonts")
+        os.makedirs(fonts)
+        for name in ("B.ttf", "a.otf"):
+            self.put(os.path.join(fonts, name))
+        api = self.api(folder_picker=lambda: fonts)
+        self.assertEqual(api.state()["font"], {"file": "", "name": "", "folder": "", "fonts": []})
+        s = api.choose_font_folder()
+        self.assertEqual((s["font"]["folder"], s["font"]["fonts"]), (fonts, ["a.otf", "B.ttf"]))
+        s = api.set_font("B.ttf")
+        self.assertEqual((s["font"]["name"], s["font"]["file"], s["message"]), ("B.ttf", os.path.join(fonts, "B.ttf"), ""))
+        self.assertIn("not a font file of that folder", api.set_font("..\\cfg.yaml")["message"])
+        self.assertEqual(self.api().state()["font"]["folder"], fonts)       # remembered for the next start
+        s = api.set_font("")
+        self.assertEqual((s["font"]["name"], s["font"]["file"], s["font"]["fonts"]), ("", "", ["a.otf", "B.ttf"]))
+        self.is_running = True
+        self.assertEqual(api.set_font("B.ttf")["message"], cd.CLOSE_FIRST)
+
+    def test_folder_dialog_closed_keeps_the_folder(self):
+        api = self.api(folder_picker=lambda: None)
+        s = api.choose_font_folder()
+        self.assertEqual((s["font"]["folder"], s["message"]), ("", ""))
+
+    def test_open_settings_starts_vanguards_launcher(self):
+        api = self.api()
+        self.assertEqual(api.open_settings()["message"], "")
+        self.assertEqual(self.started[0][0], [self.official])
+        os.remove(self.official)
+        self.assertEqual(api.open_settings()["message"], "Vanguard's own launcher is not installed here.")
+
+    def test_saves_in_the_state_and_their_folder_opens(self):
+        api = self.api()
+        self.assertEqual(api.state()["saves"], {"found": False, "rows": []})
+        self.assertEqual(api.open_folder("saves")["message"], "That folder is not there.")
+        os.makedirs(os.path.join(self.root, "Docs", "Save"))
+        self.put(os.path.join(self.root, "Docs", "Save", "00000001.sav"), b"junk")
+        self.assertEqual([(r["file"], r["read"], r["mod"]) for r in api.state()["saves"]["rows"]], [("00000001.sav", False, "")])
+        api.open_folder("saves")
+        self.assertEqual(self.opened, [os.path.join(self.root, "Docs", "Save")])
+
+    def test_maps_in_the_state_and_one_opens(self):
+        os.makedirs(os.path.join(self.maps, "China01 Chaos Tank"))
+        api = self.api()
+        page = api.state()["maps"]
+        self.assertEqual((page["count"], page["groups"][0]["title"]), (1, "China: Tank"))
+        api.open_map("China01 Chaos Tank")
+        self.assertEqual(self.opened, [os.path.join(self.maps, "China01 Chaos Tank")])
+        self.assertEqual(api.open_map("..\\Mods")["message"], "That folder is not there.")
+        self.assertEqual(len(self.opened), 1)
+
+    def test_sound_and_controls_rows(self):
+        docs = os.path.dirname(self.maps)
+        self.put(os.path.join(docs, "Options.ini"), b"MusicVolume = 70\r\nUseAlternateMouse = yes\r\n")
+        api = self.api()
+        o = api.state()["options"]
+        self.assertEqual((o["music"], o["right_click"], o["sounds"]), (70, True, None))
+        o = api.set_option("music", 20)["options"]
+        self.assertEqual(o["music"], 20)
+        self.assertEqual(api.set_option("music", 500)["message"], cd.NOT_OPTION)
+        self.is_running = True
+        self.assertEqual(api.set_option("right_click", False)["message"], cd.CLOSE_FIRST)
+        self.assertTrue(api.state()["options"]["right_click"])
+
+    def test_screenshots_and_map_pictures(self):
+        from PIL import Image
+        docs = os.path.dirname(self.maps)
+        os.makedirs(os.path.join(docs, "Screenshots"))
+        os.makedirs(os.path.join(self.maps, "China01 Chaos Tank"))
+        Image.new("RGB", (640, 400), (9, 9, 9)).save(os.path.join(docs, "Screenshots", "sshot_1.png"))
+        Image.new("RGB", (128, 128), (9, 9, 9)).save(os.path.join(self.maps, "China01 Chaos Tank", "China01 Chaos Tank.tga"))
+        api = self.api()
+        shots = api.state()["shots"]
+        self.assertEqual((shots["count"], shots["rows"][0]["file"]), (1, "sshot_1.png"))
+        self.assertTrue(api.shot_picture("sshot_1.png").startswith("data:image/jpeg;base64,"))
+        self.assertTrue(api.shot_picture("sshot_1.png", True).startswith("data:image/jpeg;base64,"))
+        self.assertTrue(api.map_picture("China01 Chaos Tank").startswith("data:image/jpeg;base64,"))
+        self.assertEqual((api.shot_picture("..\\Options.ini"), api.map_picture("..")), ("", ""))
+        self.assertEqual(sorted(n[:4] for n in os.listdir(os.path.join(os.path.dirname(self.settings), "pictures"))), ["map-", "shot", "shot"])
+        api.open_shot("sshot_1.png")
+        api.open_folder("shots")
+        self.assertEqual(self.opened, [os.path.join(docs, "Screenshots", "sshot_1.png"), os.path.join(docs, "Screenshots")])
+        for bad in ("gone.png", "notes.txt", "..\\Options.ini"):
+            self.assertEqual(api.open_shot(bad)["message"], "That picture is not there.")
+        self.assertEqual(len(self.opened), 2)
+
+    def test_replays_in_the_state(self):
+        import struct
+        docs = os.path.dirname(self.maps)
+        os.makedirs(os.path.join(docs, "ArchivedReplays"))
+        os.makedirs(os.path.join(self.maps, "Quarry8ZHv1"))
+        self.put(os.path.join(docs, "ArchivedReplays", "20261224_114513.rep"), b"GENS34" + struct.pack("<III", 500, 620, 1) + b"\x00" * 20
+                 + b"M=03userdata/maps/quarry8zhv1;MC=1;S=HME,0:CH,1:X:;")
+        api = self.api()
+        row = api.state()["replays"]["rows"][0]
+        self.assertEqual((row["map"], row["seconds"], row["players"], row["computers"]), ("Quarry8ZHv1", 120, ["ME"], ["Hard"]))
+        api.open_folder("replays")
+        self.assertEqual(self.opened, [os.path.join(docs, "ArchivedReplays")])
+
+    def test_mission_notes_on_the_maps_page(self):
+        notes = os.path.join(self.root, "notes")
+        os.makedirs(os.path.join(notes, "China Chaos Tank"))
+        note = os.path.join(notes, "China Chaos Tank", "China02 - Scout Report.md")
+        self.put(note)
+        for n in ("China02 Chaos Tank", "China02 Chaos Nuke", "China03 Chaos Tank"):
+            os.makedirs(os.path.join(self.maps, n))
+        api = self.api(folder_picker=lambda: notes)
+        maps = api.state()["maps"]
+        self.assertEqual((maps["notes"], {r["guide"] for g in maps["groups"] for r in g["rows"]}), ({"folder": "", "count": 0}, {""}))
+        self.assertEqual(api.open_guide("China02 Chaos Tank")["message"], "That map has no note.")
+        maps = api.choose_guides_folder()["maps"]
+        self.assertEqual(maps["notes"], {"folder": notes, "count": 1})
+        self.assertEqual({r["folder"]: r["guide"] for g in maps["groups"] for r in g["rows"]},
+                         {"China02 Chaos Nuke": "Tank", "China02 Chaos Tank": "own", "China03 Chaos Tank": ""})
+        api.open_guide("China02 Chaos Tank")
+        api.open_guide("China02 Chaos Nuke")
+        self.assertEqual(self.opened, [note, note])
+        for bad in ("China03 Chaos Tank", "..", "Not There"):
+            self.assertEqual(api.open_guide(bad)["message"], "That map has no note.")
+        self.assertEqual(self.api().state()["maps"]["notes"]["folder"], notes)            # kept in the settings
+        self.api(obsidian=lambda: True).open_guide("China02 Chaos Tank")
+        self.assertTrue(self.opened[-1].startswith("obsidian://open?path="))
+        self.assertEqual(self.api(folder_picker=lambda: "").choose_guides_folder()["maps"]["notes"]["folder"], notes)   # cancelled
+
+    def test_a_screenshot_goes_to_the_recycle_bin(self):
+        docs = os.path.dirname(self.maps)
+        os.makedirs(os.path.join(docs, "Screenshots"))
+        for n in ("sshot_1.png", "sshot_2.jpg"):
+            self.put(os.path.join(docs, "Screenshots", n))
+        self.put(os.path.join(docs, "Options.ini"))
+        api = self.api()
+        s = api.remove_shot("sshot_1.png")
+        self.assertEqual((s["message"], [r["file"] for r in s["shots"]["rows"]]), ("", ["sshot_2.jpg"]))
+        self.assertEqual(self.binned, [os.path.join(docs, "Screenshots", "sshot_1.png")])
+        for bad in ("sshot_1.png", "..\\Options.ini", "Options.ini", "", None):
+            self.assertEqual(api.remove_shot(bad)["message"], "That picture is not there.")
+        self.assertEqual(len(self.binned), 1)
+        self.assertTrue(os.path.isfile(os.path.join(docs, "Options.ini")))
+
+        def refuses(path):
+            raise cd.DeskError("Windows did not move the picture to the Recycle Bin.")
+        s = self.api(recycler=refuses).remove_shot("sshot_2.jpg")
+        self.assertEqual((s["message"], s["shots"]["count"]), ("Windows did not move the picture to the Recycle Bin.", 1))
+
+    def test_ticks_backup_and_several_screenshots(self):
+        docs = os.path.dirname(self.maps)
+        os.makedirs(os.path.join(self.maps, "China01 Chaos Tank"))
+        os.makedirs(os.path.join(docs, "Screenshots"))
+        os.makedirs(os.path.join(docs, "Save"))
+        for n in (os.path.join("Screenshots", "a.png"), os.path.join("Screenshots", "b.png"), "Options.ini", os.path.join("Save", "1.sav")):
+            self.put(os.path.join(docs, n))
+        api = self.api()
+        row = lambda s: s["maps"]["groups"][0]["rows"][0]                              # noqa: E731
+        self.assertFalse(row(api.state())["done"])
+        self.assertTrue(row(api.set_map_done("China01 Chaos Tank", True))["done"])
+        self.assertTrue(row(self.api().state())["done"])                               # kept beside the settings
+        self.assertFalse(row(api.set_map_done("China01 Chaos Tank", False))["done"])
+        self.assertEqual(api.set_map_done("Not There", True)["message"], "That folder is not there.")
+        self.assertEqual(api.set_map_done("China01 Chaos Tank", "yes")["message"], "That is not a mission to tick.")
+        s = api.state()["backups"]
+        self.assertEqual((s["count"], s["note"]), (0, ""))
+        s = api.backup()
+        self.assertEqual((s["message"], s["backups"]["count"]), ("", 1))
+        self.assertTrue(s["backups"]["note"].startswith("2 files copied to 20"))
+        self.assertEqual(sorted(os.listdir(os.path.join(s["backups"]["folder"], s["backups"]["last"]))), ["Options.ini", "Save"])
+        api.open_folder("backups")
+        self.assertEqual(self.opened, [s["backups"]["folder"]])
+        s = api.remove_shots(["a.png", "b.png"])
+        self.assertEqual((s["message"], s["shots"]["count"], len(self.binned)), ("", 0, 2))
+        self.assertEqual(api.remove_shots(["a.png"])["message"], "0 moved to the Recycle Bin, 1 stayed. That picture is not there.")
+        self.assertEqual(api.remove_shots([])["message"], "No pictures were picked.")
+
+    def test_open_folder(self):
+        api = self.api()
+        api.open_folder("mod")
+        api.open_folder("maps")
+        self.assertEqual(self.opened, [os.path.join(self.mods, vm.MOD_NAME), self.maps])
+        api.pick_mod(cd.ZERO_HOUR)
+        self.assertEqual(api.open_folder("mod")["message"], "That folder is not there.")
+        api.open_folder("C:\\Windows")                                   # anything else is the maps folder
+        self.assertEqual(self.opened[-1], self.maps)
+
+
+class FirstCopyTests(unittest.TestCase):
+    class Windows:
+        def __init__(self, there, window=7, visible=True, small=False):
+            self.there, self.window, self.is_visible, self.is_small, self.did = there, window, visible, small, []
+
+        def mark(self, name):
+            return 1, self.there
+
+        def find(self, title):
+            return self.window
+
+        def visible(self, window):
+            return self.is_visible
+
+        def small(self, window):
+            return self.is_small
+
+        def show(self, window, how):
+            self.did.append(("show", how))
+
+        def front(self, window):
+            self.did.append(("front",))
+
+    def ask(self, w, running=False):
+        return desk_app.first_copy(windows=w, running=lambda: running, sleep=lambda s: w.did.append(("wait",))), w.did
+
+    def test_the_first_copy_goes_on(self):
+        self.assertEqual(self.ask(self.Windows(False)), (True, []))
+
+    def test_a_second_copy_brings_the_first_forward_and_ends(self):
+        self.assertEqual(self.ask(self.Windows(True)), (False, [("front",)]))
+        self.assertEqual(self.ask(self.Windows(True, small=True)), (False, [("show", 9), ("front",)]))
+
+    def test_hidden_for_a_game_stays_hidden_and_hidden_without_a_game_is_shown(self):
+        self.assertEqual(self.ask(self.Windows(True, visible=False), running=True), (False, []))
+        self.assertEqual(self.ask(self.Windows(True, visible=False), running=False), (False, [("show", 5), ("front",)]))
+
+    def test_two_starts_at_once_the_second_waits_for_the_first_window(self):
+        w = self.Windows(True, window=0)
+        seen = []
+
+        def find(title):
+            seen.append(title)
+            return 7 if len(seen) >= 3 else 0
+        w.find = find
+        self.assertEqual(self.ask(w), (False, [("wait",), ("wait",), ("front",)]))
+
+    def test_no_window_or_a_failure_lets_this_copy_open(self):
+        self.assertEqual(self.ask(self.Windows(True, window=0)), (True, [("wait",)] * 20))
+
+        class Broken:
+            def mark(self, name):
+                raise OSError("no")
+        self.assertTrue(desk_app.first_copy(windows=Broken()))
+
+    def test_the_real_calls_answer(self):
+        self.assertTrue(desk_app.first_copy(name="Local\\FieldDesk.Test." + str(os.getpid())))
+        w = desk_app._Windows()
+        self.assertEqual(w.mark("Local\\FieldDesk.Test." + str(os.getpid()))[1], True)
+        self.assertFalse(w.find("No window has this title 9d2c"))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -128,7 +129,8 @@ class BuildTests(unittest.TestCase):
         paths = [self.low, self.high]
         names = self._quiet_build(paths, vm.chaos_loose_files(self.game))
         self.assertEqual(sorted(os.listdir(self.mod)),
-                         sorted([vm.MANIFEST, "V001_!Shw_scripts.big", "V002_!!Tweaks.big", "V003_ChaosLooseFiles.big"]))
+                         sorted([vm.MANIFEST, vm.MOD_LIST, "V001_!Shw_scripts.big", "V002_!!Tweaks.big",
+                                 "V003_ChaosLooseFiles.big"]))
         self.assertEqual(names[self.high], "V002_!!Tweaks.big")
         packed = os.path.join(self.mod, "V003_ChaosLooseFiles.big")
         self.assertEqual(bigfile.read_file(packed, "Data\\Movies\\Intro.bik"), b"movie")
@@ -143,9 +145,9 @@ class BuildTests(unittest.TestCase):
         open(keep, "w").close()
         self._quiet_build([self.low], vm.chaos_loose_files(self.game))
         self.assertEqual(sorted(os.listdir(self.mod)),
-                         sorted([vm.MANIFEST, "mine.txt", "V001_!Shw_scripts.big", "V002_ChaosLooseFiles.big"]))
+                         sorted([vm.MANIFEST, vm.MOD_LIST, "mine.txt", "V001_!Shw_scripts.big", "V002_ChaosLooseFiles.big"]))
         self._quiet_build([self.low], {})
-        self.assertEqual(sorted(os.listdir(self.mod)), sorted([vm.MANIFEST, "mine.txt", "V001_!Shw_scripts.big"]))
+        self.assertEqual(sorted(os.listdir(self.mod)), sorted([vm.MANIFEST, vm.MOD_LIST, "mine.txt", "V001_!Shw_scripts.big"]))
 
     def test_old_loose_layout_is_removed(self):
         # builds before 2026-12-09 wrote loose files, which made the launcher list the mod as "cannot start"
@@ -163,6 +165,125 @@ class BuildTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.mod, "Data", "Scripts", "SkirmishScripts.scb")))
         self.assertTrue(os.path.exists(os.path.join(self.mod, "Data", "Scripts", "mine.scb")))  # never ours
         self.assertEqual(vm.stray_files(self.mod), [os.path.join("Data", "Scripts", "mine.scb")])
+
+
+class ModListTests(unittest.TestCase):
+    """gxmodlist.txt: the names our own Vanguard build shows in its MODS list."""
+    tearDown = BuildTests.tearDown
+    _write = staticmethod(BuildTests._write)
+
+    def setUp(self):
+        BuildTests.setUp(self)
+        base = os.path.join(self.game, "GLM", vm.CHAOS, "Addons")
+        self.zoom = os.path.join(base, "Chaos Zoom Out", "1", "!!ChaosZoomOut.gib")
+        self.cameo_a = os.path.join(base, "Chaos Cameo Names", "1", "!!ChaosCameoNames.gib")
+        self.cameo_b = os.path.join(base, "Chaos Cameo Names", "1", "!!!ChaosCameoNamesMore.gib")
+        for p in (self.zoom, self.cameo_a, self.cameo_b):
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            bigfile.write_big(p, {"x.ini": b"1"})
+        self.paths = [self.low, self.high, self.zoom, self.cameo_a, self.cameo_b]
+        self.loose = {"Data\\Movies\\Intro.bik": os.path.join(self.chaos, "Data", "Movies", "Intro.bik")}
+        self.fixes = {"Data\\INI\\Fix.ini": b"; fix"}
+
+    def _fields(self, lines):
+        return [[f.strip() for f in line.split("|")] for line in lines if not line.startswith(";")]
+
+    def test_every_archive_the_build_writes_has_one_line(self):
+        rows = self._fields(vm.mod_list_lines(self.paths, self.loose, self.fixes))
+        wanted = set(vm.target_names(self.paths).values()) | set(
+            vm.extra_names(self.paths, self.loose, self.fixes).values())
+        self.assertEqual(sorted(r[0] for r in rows), sorted(wanted))
+        self.assertTrue(all(len(r) in (3, 4) for r in rows))
+
+    def test_groups_and_names(self):
+        rows = {r[0]: (r[1], r[2]) for r in self._fields(vm.mod_list_lines(self.paths, self.loose, self.fixes))}
+        names = vm.target_names(self.paths)
+        extra = vm.extra_names(self.paths, self.loose, self.fixes)
+        self.assertEqual(rows[names[self.low]], ("Mod", "Shockwave Chaos " + vm.CHAOS_VERSION))
+        self.assertEqual(rows[names[self.high]], ("Mod", "Shockwave Chaos " + vm.CHAOS_VERSION))
+        self.assertEqual(rows[names[self.zoom]], ("Add-ons", "Chaos Zoom Out"))
+        self.assertEqual(rows[names[self.cameo_a]], ("Add-ons", "Chaos Cameo Names"))
+        self.assertEqual(rows[names[self.cameo_b]], ("Add-ons", "Chaos Cameo Names"))
+        self.assertEqual(rows[extra["loose"]], ("Fixes", "Chaos's intro and videos"))
+        self.assertEqual(rows[extra["fixes"]], ("Fixes", "Chaos for Vanguard fixes"))
+
+    def test_a_known_archive_carries_a_note_on_what_it_changes(self):
+        other = os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Somebody's Add-on", "1", "!!Theirs.gib")
+        paths = self.paths + [other]
+        rows = {r[0]: r for r in self._fields(vm.mod_list_lines(paths, self.loose, self.fixes))}
+        names = vm.target_names(paths)
+        extra = vm.extra_names(paths, self.loose, self.fixes)
+        self.assertEqual(rows[names[self.zoom]][3], vm.ADDON_NOTES["chaos zoom out"])
+        self.assertEqual(rows[names[self.low]][3], vm.MOD_NOTE)
+        self.assertEqual(rows[extra["loose"]][3], vm.LOOSE_NOTE)
+        self.assertEqual(rows[extra["fixes"]][3], vm.FIXES_NOTE)
+        self.assertEqual(rows[names[other]], [names[other], "Add-ons", "Somebody's Add-on"])  # no note known: 3 fields
+
+    def test_every_note_fits_the_engine(self):
+        for note in list(vm.ADDON_NOTES.values()) + [vm.MOD_NOTE, vm.LOOSE_NOTE, vm.FIXES_NOTE]:
+            self.assertEqual(vm._mod_list_field(note, "note"), note)
+        self.assertEqual(sorted(vm.ADDON_NOTES), sorted(k.lower() for k in vm.ADDON_NOTES))
+
+    def test_mod_lines_come_first_then_addons_then_fixes(self):
+        groups = [r[1] for r in self._fields(vm.mod_list_lines(self.paths, self.loose, self.fixes))]
+        self.assertEqual(groups, sorted(groups, key=["Mod", "Add-ons", "Other", "Fixes"].index))
+
+    def test_without_loose_files_or_fixes_those_lines_are_left_out(self):
+        rows = self._fields(vm.mod_list_lines(self.paths, {}, None))
+        self.assertEqual(len(rows), len(self.paths))
+
+    def test_fields_stay_inside_the_engine_caps(self):
+        for line in vm.mod_list_lines(self.paths, self.loose, self.fixes):
+            self.assertTrue(line.isascii())
+        for r in self._fields(vm.mod_list_lines(self.paths, self.loose, self.fixes)):
+            self.assertTrue(all(0 < len(f) <= 96 for f in r))
+        for bad in ("Zoom | Out", "Z" * 97, "Zo\u00f6m"):
+            p = os.path.join(self.game, "GLM", vm.CHAOS, "Addons", bad, "1", "!!Bad.gib")
+            with self.assertRaises(vm.VanguardMismatch):
+                vm.mod_list_lines([self.low, p], {}, None)
+
+    def test_a_path_that_is_neither_chaos_nor_an_addon_is_listed_by_its_file_name(self):
+        other = os.path.join(self.game, "Elsewhere", "!x.gib")
+        rows = self._fields(vm.mod_list_lines([self.low, other], {}, None))
+        self.assertEqual(rows[-1], [vm.target_names([self.low, other])[other], "Other", "!x"])
+
+    def test_build_writes_the_file_and_the_launcher_still_takes_the_folder(self):
+        vm.build(self.mod, self.paths, self.loose, self.fixes, log=lambda *_: None)
+        path = os.path.join(self.mod, vm.MOD_LIST)
+        with open(path, "rb") as f:
+            data = f.read()
+        self.assertTrue(data.startswith(b";"))
+        self.assertIn(b"\r\n", data)
+        self.assertNotIn(b"\r\r", data)
+        self.assertEqual(vm.stray_files(self.mod), [])
+        on_disk = {n for n in os.listdir(self.mod) if n.lower().endswith(".big")}
+        self.assertEqual({r[0] for r in self._fields(data.decode("ascii").splitlines())}, on_disk)
+
+    def test_names_follow_the_archives_on_disk_not_their_numbers(self):
+        # the folder was built before an add-on was added: the numbers on disk differ from a fresh build's
+        vm.build(self.mod, [self.low, self.high, self.zoom], self.loose, self.fixes, log=lambda *_: None)
+        stray = os.path.join(self.mod, "V009_SomebodyElses.big")
+        bigfile.write_big(stray, {"x.ini": b"1"})
+        on_disk = sorted(n for n in os.listdir(self.mod) if n.lower().endswith(".big"))
+        vm.write_mod_list(self.mod, self.paths, self.loose, self.fixes, log=lambda *_: None)
+        with open(os.path.join(self.mod, vm.MOD_LIST), encoding="ascii") as f:
+            rows = {r[0]: (r[1], r[2]) for r in self._fields(f.read().splitlines())}
+        # every line names an archive that is there; the cameo add-on (not built) and the stranger have none
+        self.assertEqual(sorted(rows), [n for n in on_disk if n != "V009_SomebodyElses.big"])
+        zoom = [n for n in on_disk if n.endswith("_!!ChaosZoomOut.big")][0]
+        self.assertEqual(rows[zoom], ("Add-ons", "Chaos Zoom Out"))
+        with open(os.path.join(self.mod, vm.MOD_LIST), encoding="ascii") as f:
+            self.assertIn(zoom + " | Add-ons | Chaos Zoom Out | " + vm.ADDON_NOTES["chaos zoom out"], f.read())
+        self.assertEqual(rows[[n for n in on_disk if n.endswith("_VanguardFixes.big")][0]],
+                         ("Fixes", "Chaos for Vanguard fixes"))
+    def test_writing_the_names_alone_touches_no_archive(self):
+        vm.build(self.mod, self.paths, self.loose, self.fixes, log=lambda *_: None)
+        os.remove(os.path.join(self.mod, vm.MOD_LIST))
+        before = {n: os.stat(os.path.join(self.mod, n)).st_mtime_ns for n in os.listdir(self.mod)}
+        path = vm.write_mod_list(self.mod, self.paths, self.loose, self.fixes, log=lambda *_: None)
+        self.assertTrue(os.path.isfile(path))
+        after = {n: os.stat(os.path.join(self.mod, n)).st_mtime_ns for n in os.listdir(self.mod) if n != vm.MOD_LIST}
+        self.assertEqual(after, before)
 
 
 class MapSyncTests(unittest.TestCase):
@@ -393,7 +514,8 @@ class VanguardFixesTests(unittest.TestCase):
         fixes = self._fixes()
         mod = os.path.join(self.tmp.name, "Mods", "Shockwave Chaos")
         vm.build(mod, [self.chaos], {}, fixes, log=lambda *_: None)
-        self.assertEqual(sorted(os.listdir(mod)), sorted([vm.MANIFEST, "V001_!Shw_ini.big", "V002_VanguardFixes.big"]))
+        self.assertEqual(sorted(os.listdir(mod)), sorted([vm.MANIFEST, vm.MOD_LIST, "V001_!Shw_ini.big",
+                                                           "V002_VanguardFixes.big"]))
         self.assertEqual(vm.top_level_only_triggers(vm.mod_archives(mod), self.overlay), [])
         self.assertEqual(vm.top_level_only_triggers([self.chaos], self.overlay),
                          ["Data\\INI\\Object\\CivilianBuilding.ini", "Data\\INI\\Object\\TankGeneral.ini"])
@@ -587,6 +709,201 @@ class CaptionFontTests(unittest.TestCase):
         with self.assertRaises(vm.VanguardMismatch):
             vm._caption_font_fix(b"; nothing\r\n", "C:\\f.otf")
 
+
+class CaptionFontWriteTests(unittest.TestCase):
+    """The caption font file is rewritten only when the font really changed: each build of it carries a new time stamp,
+    and Windows keeps the file locked once the game has loaded it (a rebuild stopped on that, 2026-12-23)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import io
+        from fontTools.ttLib import TTFont
+        from tools import tip_font
+        cls.tip_font = tip_font
+        cls.font = tip_font.build_caption_font()
+        again = TTFont(io.BytesIO(cls.font))
+        again["head"].modified += 86400            # the same font, built a day later
+        again.recalcTimestamp = False
+        out = io.BytesIO()
+        again.save(out)
+        cls.later = out.getvalue()
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = os.path.join(self.tmp.name, "Fonts", "CCNCaption.otf")
+        os.makedirs(os.path.dirname(self.path))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write(self, **patches):
+        from unittest import mock
+        log = []
+        with mock.patch.object(vm, "caption_font_path", return_value=self.path), \
+                mock.patch.object(self.tip_font, "build_caption_font", return_value=self.font):
+            with mock.patch.multiple(vm, **patches) if patches else mock.patch.object(vm, "MANIFEST", vm.MANIFEST):
+                vm.write_caption_font(log.append)
+        return log
+
+    def test_same_font_ignores_the_time_stamp(self):
+        self.assertNotEqual(self.font, self.later)
+        self.assertTrue(self.tip_font.same_font(self.font, self.later))
+        self.assertTrue(self.tip_font.same_font(self.font, self.font))
+
+    def test_same_font_sees_a_real_change(self):
+        import io
+        from fontTools.ttLib import TTFont
+        other = TTFont(io.BytesIO(self.font))
+        other["hhea"].ascent += 1
+        out = io.BytesIO()
+        other.save(out)
+        self.assertFalse(self.tip_font.same_font(self.font, out.getvalue()))
+        self.assertFalse(self.tip_font.same_font(self.font, b"not a font"))
+        self.assertFalse(self.tip_font.same_font(self.font, b""))
+
+    def test_a_font_built_at_another_time_is_left_alone(self):
+        with open(self.path, "wb") as f:
+            f.write(self.later)
+        log = self._write()
+        with open(self.path, "rb") as f:
+            self.assertEqual(f.read(), self.later)
+        self.assertTrue(log[0].startswith("same "))
+
+    def test_a_changed_or_missing_font_is_written(self):
+        log = self._write()
+        with open(self.path, "rb") as f:
+            self.assertEqual(f.read(), self.font)
+        self.assertTrue(log[0].startswith("write "))
+        with open(self.path, "wb") as f:
+            f.write(b"junk")
+        self._write()
+        with open(self.path, "rb") as f:
+            self.assertEqual(f.read(), self.font)
+
+    def test_a_locked_font_says_what_to_do(self):
+        from unittest import mock
+        with open(self.path, "wb") as f:
+            f.write(b"junk")
+        real = open
+
+        def locked(path, mode="r", *a, **k):
+            if "w" in mode and os.path.normcase(path) == os.path.normcase(self.path):
+                raise PermissionError(13, "Permission denied", path)
+            return real(path, mode, *a, **k)
+
+        with mock.patch("builtins.open", locked):
+            with self.assertRaises(vm.VanguardMismatch) as caught:
+                self._write()
+        self.assertIn("CCNCaption.otf", str(caught.exception))
+        self.assertIn("sign out", str(caught.exception))
+
+class TooltipEmojiTests(unittest.TestCase):
+    """The colour pictures our own Vanguard build draws in tooltips (GXTooltipParts.h names them CCNEmoji_<Name>)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.mod = os.path.join(self.tmp.name, "mod")
+        self.src = os.path.join(self.tmp.name, "!Shw_ini.big")
+        bigfile.write_big(self.src, {"a.txt": b"x"})
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_emoji_files_16_names_in_order(self):
+        self.assertEqual(vm.EMOJI_NAMES, ("Cost", "Strong", "Weak", "HP", "Speed", "Build", "Range", "Dmg", "Power",
+                                          "Cooldown", "Research", "Seats", "Garrison", "Max", "Affects", "Requires"))
+        files = vm.emoji_files()
+        self.assertEqual(sorted(files), ["Art\\Textures\\CCNEmoji.tga", "Art\\Textures\\CCNEmojiHud.tga",
+                                         "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmoji.ini",
+                                         "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmojiHud.ini"])
+        ini = files["Data\\INI\\MappedImages\\TextureSize_512\\CCNEmoji.ini"].decode("ascii")
+        blocks = ini.split("MappedImage ")[1:]
+        self.assertEqual([b.split()[0] for b in blocks], ["CCNEmoji_" + n for n in vm.EMOJI_NAMES])
+        for block in blocks:
+            self.assertIn("  Texture = CCNEmoji.tga\r\n  TextureWidth = 256\r\n  TextureHeight = 256\r\n", block)
+            self.assertIn("  Status = NONE\r\nEnd", block)
+        self.assertIn("Coords = Left:0 Top:0 Right:64 Bottom:64", blocks[0])
+        self.assertIn("Coords = Left:192 Top:192 Right:256 Bottom:256", blocks[15])
+        self.assertIn("Coords = Left:0 Top:64 Right:64 Bottom:128", blocks[4])   # row by row, four to a row
+
+    def test_hud_pictures_have_their_own_sheet(self):
+        self.assertEqual(vm.HUD_EMOJI_NAMES, ("HudIncome", "HudPower", "HudCash", "HudXP"))     # GXSpectatorHud.inl ownIcon
+        files = vm.emoji_files()
+        ini = files["Data\\INI\\MappedImages\\TextureSize_512\\CCNEmojiHud.ini"].decode("ascii")
+        blocks = ini.split("MappedImage ")[1:]
+        self.assertEqual([b.split()[0] for b in blocks], ["CCNEmoji_" + n for n in vm.HUD_EMOJI_NAMES])
+        for block in blocks:
+            self.assertIn("  Texture = CCNEmojiHud.tga\r\n  TextureWidth = 256\r\n  TextureHeight = 64\r\n", block)
+        self.assertIn("Coords = Left:192 Top:0 Right:256 Bottom:64", blocks[3])
+        tga = files["Art\\Textures\\CCNEmojiHud.tga"]
+        self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little")), (256, 64))
+        self.assertEqual(len(tga), 18 + 256 * 64 * 4)
+        for i in range(4):
+            solid = sum(tga[18 + (y * 256 + i * 64 + x) * 4 + 3] == 255 for x in range(64) for y in range(64))
+            self.assertGreater(solid, 200, vm.HUD_EMOJI_NAMES[i])
+
+    def test_emoji_texture_is_256_tga(self):
+        tga = vm.emoji_files()["Art\\Textures\\CCNEmoji.tga"]
+        self.assertEqual(tga[:3], bytes([0, 0, 2]))                       # no id, no palette, plain true colour
+        self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little")), (256, 256))
+        self.assertEqual(tga[16], 32)                                     # with see-through
+        self.assertEqual(len(tga), 18 + 256 * 256 * 4)
+        # rows are stored bottom first: the picture's top-left corner is see-through, a cell's middle is not
+        def pixel(x, y):
+            at = 18 + ((255 - y) * 256 + x) * 4
+            return tga[at:at + 4]
+        self.assertEqual(pixel(0, 0)[3], 0)
+        for i in range(16):
+            x0, y0 = (i % 4) * 64, (i // 4) * 64
+            solid = sum(pixel(x0 + x, y0 + y)[3] == 255 for x in range(64) for y in range(64))
+            self.assertGreater(solid, 200, vm.EMOJI_NAMES[i])       # a picture, not an empty cell
+            edge = [pixel(x0 + x, y0 + y)[3] for x in range(64) for y in (0, 1, 62, 63)]
+            self.assertEqual(set(edge), {0}, vm.EMOJI_NAMES[i])     # with a see-through edge
+
+    def test_emoji_missing_png_stops(self):
+        folder = os.path.join(self.tmp.name, "emoji")
+        shutil.copytree(vm.EMOJI_DIR, folder)
+        os.remove(os.path.join(folder, "Requires.png"))
+        with self.assertRaises(vm.VanguardMismatch):
+            vm.emoji_files(folder)
+
+    def test_emoji_wrong_size_png_stops(self):
+        from PIL import Image
+        folder = os.path.join(self.tmp.name, "emoji")
+        shutil.copytree(vm.EMOJI_DIR, folder)
+        Image.new("RGBA", (72, 60)).save(os.path.join(folder, "HP.png"))
+        with self.assertRaises(vm.VanguardMismatch):
+            vm.emoji_files(folder)
+
+    def test_licence_file_present(self):
+        with open(os.path.join(vm.EMOJI_DIR, "LICENSE.txt"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn("Google", text)
+        self.assertIn("SIL Open Font License", text)
+
+    def test_build_writes_emoji_archive_and_lists_it(self):
+        loose = {os.path.join("Data", "Movies", "Intro.bik"): self.src}
+        fixes = {"Data\\INI\\x.ini": b"; fix\r\n"}
+        emoji = vm.emoji_files()
+        vm.build(self.mod, [self.src], loose, fixes, log=lambda *_: None, emoji=emoji)
+        self.assertEqual(sorted(os.listdir(self.mod)),
+                         sorted([vm.MANIFEST, vm.MOD_LIST, "V001_!Shw_ini.big", "V002_TooltipEmoji.big",
+                                 "V003_ChaosLooseFiles.big", "V004_VanguardFixes.big"]))
+        packed = os.path.join(self.mod, "V002_TooltipEmoji.big")
+        self.assertEqual(sorted(e[0] for e in bigfile.read_entries(packed)), sorted(emoji))
+        with open(os.path.join(self.mod, vm.MOD_LIST), encoding="ascii") as f:
+            rows = [[x.strip() for x in line.split("|")] for line in f if not line.startswith(";")]
+        self.assertIn(["V002_TooltipEmoji.big", "Add-ons", "Tooltip pictures", vm.EMOJI_NOTE], rows)
+        with open(os.path.join(self.mod, vm.MANIFEST), encoding="utf-8") as f:
+            self.assertIn("emoji V002_TooltipEmoji.big: 16 pictures", f.read())
+        # without the pictures the archive goes away again and the others move up
+        vm.build(self.mod, [self.src], loose, fixes, log=lambda *_: None)
+        self.assertEqual(sorted(os.listdir(self.mod)),
+                         sorted([vm.MANIFEST, vm.MOD_LIST, "V001_!Shw_ini.big", "V002_ChaosLooseFiles.big",
+                                 "V003_VanguardFixes.big"]))
+
+    def test_note_fits_the_engine(self):
+        self.assertEqual(vm._mod_list_field(vm.EMOJI_NOTE, "x"), vm.EMOJI_NOTE)
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,7 @@
 """Copy Shockwave Chaos v49 + the Chaos add-ons switched on in GenLauncher into Generals Vanguard's Mods folder.
 
     python -I build_vanguard_chaos.py            # mirror GenLauncher's add-on switches
+    python -I build_vanguard_chaos.py --names      # only gxmodlist.txt (names for our own build's MODS list)
     python -I build_vanguard_chaos.py --dry-run  # only show what it would do
 
 Needs no admin: it reads the game folder and writes Documents\\GeneralsX\\GeneralsZH\\Mods\\Shockwave Chaos.
@@ -64,6 +65,7 @@ def main(argv):
     paths = vm.chaos_archives(vm.GAME_DIR, addons)
     loose = vm.chaos_loose_files(vm.GAME_DIR)
     fixes = vm.vanguard_fixes(vm.GAME_DIR, vm.OVERLAY_DIR, paths)
+    emoji = vm.emoji_files()     # tooltip pictures for our own Vanguard build; other exes never ask for them
     mod_dir = os.path.join(vm.vanguard_mods_dir(), vm.MOD_NAME)
     print(f"add-ons on in GenLauncher: {', '.join(addons) or '(none)'}")
     print(f"mod folder: {mod_dir}")
@@ -71,7 +73,8 @@ def main(argv):
     if "--dry-run" in argv:
         for src, name in sorted(names.items(), key=lambda kv: kv[1]):
             print(f"  {name}  <- {os.path.relpath(src, vm.GAME_DIR)}")
-        extra = vm.extra_names(paths, loose, fixes)
+        extra = vm.extra_names(paths, loose, fixes, emoji)
+        print(f"  {extra['emoji']}  <- {len(vm.EMOJI_NAMES)} tooltip pictures")
         for rel in sorted(loose):
             print(f"  {extra['loose']}  <- {rel}")
         if fixes:
@@ -90,9 +93,12 @@ def main(argv):
                         print(f"      {line}")
         maps(dry_run=True)
         return warn(mod_dir, paths, loose, [n for n, v in fixes.items() if not v])
+    if "--names" in argv:  # only the names file of the MODS list; no archive, font or map is touched
+        vm.write_mod_list(mod_dir, paths, loose, fixes, emoji=emoji)
+        return warn(mod_dir, vm.mod_archives(mod_dir))
     if b"LocalFontFile" in fixes.get(vm.LANGUAGE_INI, b""):
         vm.write_caption_font()      # first: the Language.ini in the fixes archive names this file
-    vm.build(mod_dir, paths, loose, fixes)
+    vm.build(mod_dir, paths, loose, fixes, emoji=emoji)
     print(f"done: {len(names)} archives + {len(loose)} loose files packed in one more + {len(fixes)} Vanguard fixes "
           f"({len(vm.flat_bullets_in(fixes))} flat bullets)")
     maps(dry_run=False)

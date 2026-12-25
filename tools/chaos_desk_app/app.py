@@ -1,0 +1,680 @@
+"""Chaos Desk's window: shows ui/index.html and hands its clicks to tools/chaos_desk.py (docs/chaos-desk.md).
+
+Start it with the desktop shortcut (make_shortcut.ps1), or:  pythonw -I tools\\chaos_desk_app\\app.py
+
+Every Api method returns the whole state the page draws. pywebview offers the page every public method of the object,
+and walks its public attributes too, so everything that is not for the page starts with an underscore.
+"""
+import os
+import subprocess
+import sys
+import threading
+import time
+
+if __name__ == "__main__":      # started as a file: the repo is two folders up
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+from tools import chaos_desk as cd, vanguard_mod as vm  # noqa: E402
+
+UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "index.html")
+UNFINISHED = "The last build did not finish. Press Build first."
+NOT_BUILT = "Your add-on changes are not built yet. Press Build first."
+
+
+def build_warnings(mod_dir):
+    """What build_vanguard_chaos.py warns about after a build (loose files, a unit file that hides Chaos's units,
+    clashes in the game folder), as lines."""
+    import contextlib
+    import io
+    import build_vanguard_chaos as script
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        script.warn(mod_dir, vm.mod_archives(mod_dir))
+    return out.getvalue().splitlines()
+
+
+OFFICIAL_LAUNCHER = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "GeneralsVanguard",
+                                 "GeneralsXLauncher.exe")
+
+
+class Api:
+    def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
+                 running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
+                 official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
+                 picker=None, folder_picker=None, modes=cd.monitor_modes, picture=cd.mod_picture, sleep=time.sleep,
+                 obsidian=cd.has_obsidian, recycler=cd.recycle):
+        if mods_dir is None:
+            try:
+                mods_dir = vm.vanguard_mods_dir()
+            except vm.VanguardMismatch:
+                mods_dir = ""
+        self._settings_path, self._mods_dir, self._game_dir, self._run_dir = settings_path, mods_dir, game_dir, run_dir
+        self._running, self._builder, self._start, self._official = running, builder, start, official
+        self._opener = opener or getattr(os, "startfile", None)
+        self._yaml_path, self._threaded = yaml_path, threaded
+        self._window = None
+        self._sleep = sleep
+        self._girls_note = ""                       # what the last picture import did
+        self._lock = threading.Lock()
+        self._gate = threading.Lock()      # pywebview runs every click in its own thread: one Apply or Play at a time
+        self._warn = warn
+        self._picture = picture
+        self._obsidian = obsidian
+        self._recycler = recycler
+        self._picker = picker or self._ask_picture
+        self._folder_picker = folder_picker or self._ask_folder
+        self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
+        self._busy, self._log, self._message = False, [], ""
+        self._progress = None                       # {"what", "done", "total"} while a build runs
+        try:
+            self._modes = list(modes())    # the monitor's screen sizes, asked once: the list does not change while we run
+        except Exception:                  # noqa: BLE001 - a failed question must not stop the window
+            self._modes = []
+        self._settings = cd.load_settings(settings_path)
+        self._plays_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PLAYS))
+        self._pictures_dir = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PICTURE_DIR))
+        self._done_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.DONE))
+        self._backup_note = ""                      # what the last backup of this run did
+        cd.prune_pictures(self._pictures_dir)       # old map and screenshot pictures of our own cache
+        available = [a["name"] for a in cd.list_addons(game_dir)]
+        if self._settings["addons"] is None:       # first start: what GenLauncher has on is what the package holds
+            first = cd.first_addons(available, yaml_path)
+            self._settings["addons"], self._settings["applied"] = list(first), list(first)
+            self._save()
+
+    # ------------------------------------------------------------ helpers
+
+    def _save(self):
+        try:
+            cd.save_settings(self._settings, self._settings_path)
+        except OSError as e:
+            self._message = f"Could not save the settings: {e}"
+
+    def _mods(self):
+        return cd.list_mods(self._mods_dir)
+
+    def _mod_path(self):
+        return next((m["path"] for m in self._mods() if m["name"] == self._settings["mod"]), None)
+
+    def _state(self):
+        try:
+            return self._read_state()
+        except OSError as e:               # a folder that cannot be read must not leave the page without an answer
+            self._message = f"Could not read a folder: {e}"
+            return {"build": {}, "zero_hour": cd.ZERO_HOUR, "mods": [{"name": cd.ZERO_HOUR, "ours": False}],
+                    "mod": self._settings["mod"], "is_chaos": False,
+                    "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
+                    "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
+                    "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
+                    "rings": True, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
+
+    def _read_state(self):
+        mods = self._mods()
+        if self._settings["mod"] not in [m["name"] for m in mods]:
+            self._settings["mod"] = cd.ZERO_HOUR
+        addons = cd.list_addons(self._game_dir)
+        kept, dropped = cd.clean_addons(self._settings["addons"] or [], [a["name"] for a in addons])
+        if dropped and not self._busy:
+            self._settings["addons"] = kept
+            self._save()
+            self._message = (", ".join(dropped) + (" is" if len(dropped) == 1 else " are")
+                             + " no longer installed and left the list.")
+        chosen = set(self._settings["addons"] or [])
+        live = cd.build_has(cd.LIVE_MARK, self._run_dir)
+        with self._lock:
+            log = list(self._log)
+            progress = dict(self._progress) if self._busy and self._progress else None
+        saves = cd.saves_page(self._user_dir, cd.load_plays(self._plays_path))
+        guides = cd.map_guides(self._settings.get("guides_dir"))
+        maps = cd.maps_page(self._user_dir, saves["rows"], guides, cd.load_done(self._done_path))
+        maps["notes"] = {"folder": self._settings.get("guides_dir") or "", "count": len(guides)}
+        return {
+            "progress": progress,
+            "build": cd.build_info(self._run_dir),
+            "zero_hour": cd.ZERO_HOUR,
+            "mods": [{"name": m["name"], "ours": m["ours"]} for m in mods],
+            "mod": self._settings["mod"],
+            "is_chaos": self._settings["mod"] == vm.MOD_NAME,
+            "details": cd.mod_details(self._mod_path()),
+            "addons": [{"name": a["name"], "note": a["note"], "on": a["name"] in chosen, "look": a["name"] in cd.LOOKS,
+                        "group": cd.group_of(a["name"]), "ready": a["ready"],
+                        "picture": bool(cd.addon_picture_file(a["name"], self._game_dir)),
+                        "wanted": a["name"].lower() in cd.ADDON_WANTED,
+                        "needs_build": a["name"] == cd.LIVE_LOOK and not live}
+                       for a in addons],
+            "groups": [title for title, _ in cd.GROUPS],
+            "names": dict(cd.names_settings(self._user_dir), sizes=list(cd.NAME_SIZES), live=live),
+            "pending": cd.pending(self._settings),
+            "busy": self._busy,
+            "log": log,
+            "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
+            "hud": cd.hud_settings(self._user_dir),
+            "rings": cd.rings_on(self._user_dir),
+            "girls": dict(cd.girls_state(self._user_dir), note=self._girls_note),
+            "zoom": {"height": cd.zoom_height(self._user_dir), "choices": list(cd.ZOOM_HEIGHTS)},
+            "recorder": bool(self._settings.get("recorder", True)),
+            "hotkeys": dict(cd.hotkey_settings(self._user_dir), corners=list(cd.KEY_CORNERS)),
+            "strikes": dict(cd.strikes_settings(self._user_dir), choices=list(cd.STRIKE_SECONDS)),
+            "font": self._font_state(),
+            "graphics": self._graphics_state(),
+            "keys": cd.keys_page(self._user_dir, self._settings["mod"], self._run_dir),
+            "saves": saves,
+            "maps": maps,
+            "shots": cd.shots_page(self._user_dir) if self._user_dir else None,
+            "backups": dict(cd.backups(self._user_dir), note=self._backup_note) if self._user_dir else None,
+            "played": cd.play_time(cd.load_sessions(self._plays_path)),
+            "replays": cd.replays_page(self._user_dir, [r["folder"] for g in maps["groups"] for r in g["rows"]]),
+            "options": cd.option_settings(self._user_dir) if self._user_dir and os.path.isdir(self._user_dir) else None,
+            "message": self._message,
+        }
+
+    def _do(self, action):
+        """Run one click: a DeskError becomes the page's message; nothing is done while Apply runs."""
+        if not self._busy:
+            self._message = ""
+            try:
+                action()
+            except cd.DeskError as e:
+                self._message = str(e)
+        return self._state()
+
+    # ------------------------------------------------------------ for the page
+
+    def state(self):
+        return self._state()
+
+    def mod_picture(self, name):
+        """The big picture of one mod as a data URI ("" when it has none). Not part of the state: the page asks once
+        per mod and keeps the answer."""
+        if name == cd.ZERO_HOUR:
+            return self._picture(self._game_dir)
+        path = next((m["path"] for m in self._mods() if m["name"] == name and m["path"]), None)
+        return self._picture(path) if path else ""
+
+    def addon_picture(self, name, large=False):
+        """One add-on's preview picture as a data URI ("" when it has none): small for its row, large for a look.
+        Not part of the state: the page asks once and keeps the answer."""
+        return cd.addon_picture(name, bool(large), game_dir=self._game_dir)
+
+    def map_picture(self, name, large=False):
+        """One map's small picture as a data URI ("" when it has none; there is one size only). The page asks as a
+        row scrolls into view."""
+        return cd.map_picture(self._user_dir, name, self._pictures_dir)
+
+    def shot_picture(self, name, large=False):
+        """One screenshot as a data URI: small for the page, large for a look."""
+        return cd.shot_picture(self._user_dir, name, bool(large), self._pictures_dir)
+
+    def dismiss(self):
+        self._message = ""
+        return self._state()
+
+    def pick_mod(self, name):
+        def action():
+            if name in [m["name"] for m in self._mods()]:
+                self._settings["mod"] = name
+                self._save()
+        return self._do(action)
+
+    def toggle_addon(self, name, on):
+        def action():
+            addons = cd.list_addons(self._game_dir)
+            available = [a["name"] for a in addons]
+            if name not in available:
+                raise cd.DeskError(f"{name} is not an add-on of Chaos.")
+            if on and not next(a["ready"] for a in addons if a["name"] == name):
+                raise cd.DeskError(f"{name} is not installed (GenLauncher has no files for it).")
+            if on and name == cd.LIVE_LOOK and not cd.build_has(cd.LIVE_MARK, self._run_dir):
+                raise cd.DeskError(cd.NEEDS_BUILD)
+            chosen = cd.toggle_addon(self._settings["addons"] or [], name, bool(on))
+            # always in the folder's order: the package's archives are numbered in the order they are asked for
+            self._settings["addons"] = cd.clean_addons(chosen, available)[0]
+            self._save()
+        return self._do(action)
+
+    def set_patch(self, file, on):
+        return self._do(lambda: cd.set_patch(file, bool(on), os.path.join(self._run_dir, "GeneralsXPatch"),
+                                              running=self._running))
+
+    def set_hud(self, what, value):
+        return self._do(lambda: cd.set_hud(self._user_dir, what, value, running=self._running))
+
+    def set_rings(self, on):
+        return self._do(lambda: cd.set_rings(self._user_dir, bool(on), running=self._running))
+
+    def set_zoom(self, height):
+        return self._do(lambda: cd.set_zoom_height(self._user_dir, height, running=self._running))
+
+    def set_recorder(self, on):
+        def action():
+            self._settings["recorder"] = bool(on)
+            self._save()
+        return self._do(action)
+
+    def _graphics_state(self):
+        g = cd.graphics_settings(self._user_dir, self._modes)
+        return dict(g, display_mode=self._settings.get("display_mode", cd.DISPLAY_MODES[0]),
+                    display_modes=list(cd.DISPLAY_MODES), fullscreen_ok=cd.fullscreen_ok(g["size"], self._modes))
+
+    def set_graphics(self, what, value):
+        return self._do(lambda: cd.set_graphics(self._user_dir, what, value, running=self._running,
+                                                 modes=self._modes))
+
+    def set_display_mode(self, mode):
+        def action():
+            if not isinstance(mode, str) or mode not in cd.DISPLAY_MODES:
+                raise cd.DeskError("That is not a window choice.")
+            if self._running():
+                raise cd.DeskError(cd.CLOSE_FIRST)
+            self._settings["display_mode"] = mode
+            self._save()
+        return self._do(action)
+
+    def set_option(self, what, value):
+        return self._do(lambda: cd.set_option(self._user_dir, what, value, running=self._running))
+
+    def set_hotkeys(self, what, value):
+        return self._do(lambda: cd.set_hotkeys(self._user_dir, what, value, running=self._running))
+
+    def set_strikes(self, what, value):
+        return self._do(lambda: cd.set_strikes(self._user_dir, what, value, running=self._running))
+
+    def set_names(self, what, value):
+        return self._do(lambda: cd.set_names(self._user_dir, what, value, running=self._running))
+
+    def _font_state(self):
+        """The font the game is told to use, and the font files of the folder the user last looked in."""
+        file = cd.font_file(self._user_dir)
+        folder = self._settings.get("font_folder") or (os.path.dirname(file) if file else "")
+        return {"file": file, "name": os.path.basename(file), "folder": folder, "fonts": cd.list_fonts(folder)}
+
+    def set_girls(self, on):
+        return self._do(lambda: cd.set_girls(self._user_dir, bool(on), running=self._running))
+
+    def set_girl_news(self, on):
+        return self._do(lambda: cd.set_girl_news(self._user_dir, bool(on), running=self._running))
+
+    def choose_girls_folder(self):
+        """Take the faction girls' pictures from a folder the user picks."""
+        def action():
+            if self._running():
+                raise cd.DeskError(cd.CLOSE_FIRST)        # before the dialog, not after it
+            folder = self._folder_picker()
+            if not folder:
+                return
+            out = cd.import_girls(self._user_dir, folder, running=self._running)
+
+            def count(n, word):
+                return f"{n} {word}" + ("" if n == 1 else "s")
+            note = count(len(out["copied"]), "picture") + " taken"
+            if out["skipped"]:
+                names = [name for name, why in out["skipped"]]
+                note += (", " + count(len(names), "file") + " left out: " + ", ".join(names[:5])
+                         + (" and more" if len(names) > 5 else ""))
+            self._girls_note = note
+        return self._do(action)
+
+    def _ask_folder(self):
+        import webview
+        picked = self._window.create_file_dialog(webview.FOLDER_DIALOG) if self._window else None
+        return picked[0] if picked else None
+
+    def choose_font_folder(self):
+        def action():
+            folder = self._folder_picker()
+            if folder and os.path.isdir(folder):
+                self._settings["font_folder"] = folder
+                self._save()
+        return self._do(action)
+
+    def set_font(self, name):
+        """One of the listed font files by its name, or "" for the game's own fonts."""
+        def action():
+            if not name:
+                return cd.set_font(self._user_dir, "", running=self._running)
+            font = self._font_state()
+            if name not in font["fonts"]:
+                raise cd.DeskError(f"{name} is not a font file of that folder.")
+            cd.set_font(self._user_dir, os.path.join(font["folder"], name), running=self._running)
+        return self._do(action)
+
+    def _ask_picture(self):
+        """The file the user picks in the window's own dialog, or None."""
+        import webview
+        picked = self._window.create_file_dialog(
+            webview.OPEN_DIALOG, allow_multiple=False,
+            file_types=("Pictures (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif)",)) if self._window else None
+        return picked[0] if picked else None
+
+    def choose_picture(self):
+        def action():
+            if self._running():                     # before the dialog: no point picking a file that will be refused
+                raise cd.DeskError(cd.CLOSE_FIRST)
+            source = self._picker()
+            if source:
+                cd.set_picture(self._user_dir, source, running=self._running)
+        return self._do(action)
+
+    def remove_picture(self):
+        return self._do(lambda: cd.clear_picture(self._user_dir, running=self._running))
+
+    def apply(self):
+        """Build the package with the chosen add-ons; with nothing changed, build it again (a new add-on build)."""
+        if not self._gate.acquire(blocking=False):
+            return self._state()
+        try:
+            if self._busy or self._settings["mod"] != vm.MOD_NAME:
+                return self._state()
+            if self._running():
+                self._message = cd.CLOSE_FIRST
+                return self._state()
+            chosen = list(self._settings["addons"] or [])
+            self._busy, self._message = True, ""
+            with self._lock:
+                self._log = []
+                self._progress = {"what": "Starting", "done": 0, "total": None}
+            self._settings["applying"] = chosen      # stays in the file if the window is closed half way
+            self._save()
+        finally:
+            self._gate.release()
+
+        def log(line):
+            with self._lock:
+                self._log.append(str(line))
+
+        def step(what, done, total):
+            with self._lock:
+                self._progress = {"what": what, "done": done, "total": total}
+
+        def work():
+            try:
+                done = cd.apply_addons(chosen, mod_dir=os.path.join(self._mods_dir, vm.MOD_NAME), log=log,
+                                       running=self._running, builder=self._builder, progress=step)
+                with self._lock:
+                    total = (self._progress or {}).get("total")
+                step("Checking the result", total, total)
+                self._settings["applied"], self._settings["applying"] = done, None
+                self._save()
+                try:
+                    for line in self._warn(os.path.join(self._mods_dir, vm.MOD_NAME)):
+                        log(line)
+                except Exception as e:
+                    log(f"(the after-build checks did not run: {e})")
+                log("Done.")
+            except cd.DeskError as e:
+                self._message = str(e)
+                log("Stopped: " + str(e))
+            except Exception as e:      # a bug must not leave the page busy for ever
+                self._message = f"Apply stopped on an error: {e}"
+                log("Stopped: " + repr(e))
+            finally:
+                self._busy = False
+                with self._lock:
+                    self._progress = None
+
+        if self._threaded:
+            threading.Thread(target=work, daemon=True).start()
+        else:
+            work()
+        return self._state()
+
+    def play(self):
+        def action():
+            if not self._gate.acquire(blocking=False):
+                return
+            try:
+                start()
+            finally:
+                self._gate.release()
+
+        def start():
+            if self._running():
+                raise cd.DeskError("The game is already running.")
+            if self._settings["mod"] == vm.MOD_NAME and self._settings.get("applying") is not None:
+                raise cd.DeskError(UNFINISHED)
+            if self._settings["mod"] == vm.MOD_NAME and cd.pending(self._settings):
+                raise cd.DeskError(NOT_BUILT)
+            mode = self._settings.get("display_mode", cd.DISPLAY_MODES[0])
+            if mode == "fullscreen" and not cd.fullscreen_ok(
+                    cd.graphics_settings(self._user_dir, self._modes)["size"], self._modes):
+                raise cd.DeskError(cd.BAD_FULLSCREEN)
+            recorder = bool(self._settings.get("recorder", True))
+            if recorder:
+                cd.keep_log(self._user_dir)             # the last session's diary, before the game replaces its log
+            cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir, recorder=recorder,
+                                  display_mode=mode)
+            try:
+                game = self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
+            except OSError as e:
+                raise cd.DeskError(f"The game did not start: {e}") from e
+            cd.note_play(self._settings["mod"], self._plays_path)      # for the Saves page: which mod a save is from
+            self._step_aside(game)
+        return self._do(action)
+
+    def _step_aside(self, game):
+        """The game started: hide the window and bring it back when the game is over. A window that cannot hide
+        closes, as it always did."""
+        window = self._window
+        if window is None:
+            return
+        try:
+            window.hide()
+        except Exception:
+            window.destroy()
+            return
+
+        def running():
+            # our own process costs nothing to ask; the task list only once it has ended (it may have handed over)
+            if game is not None and getattr(game, "poll", None) and game.poll() is None:
+                return True
+            return self._running()
+
+        def watch():
+            seen = False
+            try:
+                seen = cd.wait_for_game_over(running, sleep=self._sleep)
+            except Exception:
+                pass                                  # whatever went wrong, the user gets the launcher back
+            if seen:                                  # a game that never came up is not a session
+                cd.note_play_end(self._plays_path)    # for the play time on the Library page
+            self._come_back(window)
+
+        if self._threaded:
+            threading.Thread(target=watch, daemon=True).start()
+        else:
+            watch()
+
+    @staticmethod
+    def _come_back(window):
+        try:
+            window.show()
+        except Exception:
+            try:
+                window.destroy()                      # a window that will not show: end, so the shortcut opens a new one
+            except Exception:
+                pass
+            return
+        for more in (window.restore, lambda: window.evaluate_js("window.fieldDeskRefresh && window.fieldDeskRefresh()")):
+            try:
+                more()
+            except Exception:
+                pass
+
+    def open_settings(self):
+        def action():
+            if not os.path.isfile(self._official):
+                raise cd.DeskError("Vanguard's own launcher is not installed here.")
+            try:
+                self._start([self._official], cwd=os.path.dirname(self._official))
+            except OSError as e:
+                raise cd.DeskError(f"Vanguard's launcher did not start: {e}") from e
+        return self._do(action)
+
+    def choose_guides_folder(self):
+        """Pick the folder that holds the mission notes (one folder per campaign set inside it)."""
+        def action():
+            folder = self._folder_picker()
+            if folder and os.path.isdir(folder):
+                self._settings["guides_dir"] = folder
+                self._save()
+        return self._do(action)
+
+    def open_guide(self, name):
+        """Open the mission note of one map (a plain folder name of Maps): in Obsidian when the PC has it."""
+        def action():
+            note = ""
+            if cd.map_folder(self._user_dir, name):
+                note = cd.map_guide(name, cd.map_guides(self._settings.get("guides_dir")))[0]
+            if not note or not os.path.isfile(note):
+                raise cd.DeskError("That map has no note.")
+            self._opener(cd.guide_link(note, bool(self._obsidian())))
+        return self._do(action)
+
+    def open_map(self, name):
+        """Open one map's folder (a plain folder name of Maps, nothing else)."""
+        def action():
+            folder = cd.map_folder(self._user_dir, name)
+            if not folder:
+                raise cd.DeskError("That folder is not there.")
+            self._opener(folder)
+        return self._do(action)
+
+    def set_map_done(self, name, on):
+        """Tick or untick one mission as beaten (a plain folder name of Maps)."""
+        def action():
+            if not cd.map_folder(self._user_dir, name):
+                raise cd.DeskError("That folder is not there.")
+            cd.set_done(name, on, self._done_path)
+        return self._do(action)
+
+    def backup(self):
+        """Copy the saves and the settings files into a new dated folder beside the game's user folder."""
+        def action():
+            made = cd.backup_user(self._user_dir)
+            self._backup_note = f"{made['files']} files copied to {os.path.basename(made['folder'])}"
+        return self._do(action)
+
+    def remove_shots(self, names):
+        """Several screenshots to the Recycle Bin."""
+        return self._do(lambda: cd.remove_shots(self._user_dir, names, self._recycler))
+
+    def remove_shot(self, name):
+        """Move one screenshot to the Recycle Bin (it can be put back from there)."""
+        return self._do(lambda: cd.remove_shot(self._user_dir, name, self._recycler))
+
+    def open_shot(self, name):
+        """Open one screenshot in the PC's own picture viewer (a plain file name of Screenshots, nothing else)."""
+        def action():
+            file = cd.shot_file(self._user_dir, name)
+            if not file:
+                raise cd.DeskError("That picture is not there.")
+            self._opener(file)
+        return self._do(action)
+
+    def storage(self):
+        """What the game's folders and our picture cache hold on disk, largest first (read only; asked for by the
+        Disk space section, not part of every state)."""
+        try:
+            return cd.storage(self._user_dir, self._pictures_dir)
+        except Exception:                             # noqa: BLE001 - a page question must not raise
+            return []
+
+    def open_folder(self, kind):
+        def action():
+            folder = (self._mod_path() if kind == "mod" else os.path.join(self._user_dir, cd.SAVE_DIR) if kind == "saves"
+                      else os.path.join(self._user_dir, cd.SHOTS_DIR) if kind == "shots"
+                      else os.path.join(self._user_dir, cd.REPLAY_DIRS[1]) if kind == "replays"
+                      else cd.backups_dir(self._user_dir) if kind == "backups" and self._user_dir
+                      else os.path.join(os.path.dirname(self._mods_dir), "Maps"))
+            if not folder or not os.path.isdir(folder):
+                raise cd.DeskError("That folder is not there.")
+            self._opener(folder)
+        return self._do(action)
+
+
+ONE_NAME = "Local\\FieldDesk.OneWindow"
+_one = []                                              # the mark of the first copy, held while this program lives
+
+
+class _Windows:
+    """The few Windows calls first_copy needs (tests hand in their own)."""
+
+    def __init__(self):
+        import ctypes
+        from ctypes import wintypes
+        self._k = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._u = ctypes.WinDLL("user32", use_last_error=True)
+        self._err = ctypes.get_last_error
+        self._k.CreateMutexW.restype = wintypes.HANDLE
+        self._k.CreateMutexW.argtypes = (ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR)
+        self._u.FindWindowW.restype = wintypes.HWND
+        self._u.FindWindowW.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR)
+        for f in (self._u.IsWindowVisible, self._u.IsIconic, self._u.SetForegroundWindow):
+            f.argtypes = (wintypes.HWND,)
+        self._u.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
+
+    def mark(self, name):
+        """(handle, it was there already)"""
+        handle = self._k.CreateMutexW(None, False, name)
+        return handle, self._err() == 183              # ERROR_ALREADY_EXISTS
+
+    def find(self, title):
+        return self._u.FindWindowW(None, title)
+
+    def visible(self, window):
+        return bool(self._u.IsWindowVisible(window))
+
+    def small(self, window):
+        return bool(self._u.IsIconic(window))
+
+    def show(self, window, how):
+        self._u.ShowWindow(window, how)
+
+    def front(self, window):
+        self._u.SetForegroundWindow(window)
+
+
+def first_copy(name=ONE_NAME, title=cd.APP_NAME, windows=None, running=cd.game_running, sleep=time.sleep, waits=20):
+    """True when this is the only Field Desk. With another one open this brings that window to the front and answers
+    False. A window hidden because the game runs is left hidden (it returns by itself); hidden with no game running,
+    it is shown. The other copy may still be opening its window (two starts at once): that is waited for. Whatever
+    fails answers True: a second window is better than none."""
+    try:
+        w = windows or _Windows()
+        handle, there = w.mark(name)
+        if not there:
+            _one.append(handle)
+            return True
+        other = w.find(title)
+        for _ in range(waits):                         # two starts in the same second: the first has no window yet
+            if other:
+                break
+            sleep(0.5)
+            other = w.find(title)
+        if not other:
+            return True                                # the mark without a window for ten seconds: a copy that hangs
+        if w.visible(other):
+            if w.small(other):
+                w.show(other, 9)                       # SW_RESTORE
+            w.front(other)
+        elif not running():
+            w.show(other, 5)                           # SW_SHOW
+            w.front(other)
+        return False
+    except Exception:                                  # noqa: BLE001
+        return True
+
+
+def main():
+    if not first_copy():
+        return
+    import webview
+    api = Api()
+    api._window = webview.create_window(cd.APP_NAME, url=UI, js_api=api, width=1300, height=900,
+                                        min_size=(900, 620), background_color="#12161c")
+    webview.start()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,2142 @@
+"""Chaos Desk: the logic behind the small launcher for our own Vanguard build (docs/chaos-desk.md).
+
+No window code here, and every folder is a parameter, so all of it is tested on temp folders (tests/test_chaos_desk.py).
+tools/chaos_desk_app/app.py shows the page and forwards its clicks to these functions.
+
+- which mods there are (the folders of Vanguard's Mods folder, plus plain Zero Hour) and what is in one;
+- which Chaos add-ons there are (GenLauncher's add-on folders) and which are chosen. The choice is ours from the first
+  start on (settings.json); GenLauncher's own file is only read, once;
+- Apply: build the Chaos-for-Vanguard package with the chosen add-ons (tools/vanguard_mod.py);
+- Vanguard's own optional patch archives of OUR copy of the game, switched as the official launcher switches its own:
+  name.big <-> name.big.off;
+- how to start our build.
+
+Nothing here changes a file while the game runs.
+"""
+import json
+import os
+import subprocess
+import threading
+import time
+
+from tools import vanguard_mod as vm
+
+RUN_DIR = r"C:\dev\GeneralsX-run"                 # our own build, staged by tools\vanguard_exe\stage.ps1
+PATCH_DIR = os.path.join(RUN_DIR, "GeneralsXPatch")
+SETTINGS = os.path.join(os.environ.get("LOCALAPPDATA", ""), "ChaosDesk", "settings.json")
+APP_NAME = "Field Desk"                            # the window and the shortcut; files keep the first name
+ZERO_HOUR = "Zero Hour"                           # the entry that plays without a mod
+EXE = "generalszh.exe"
+OFF = ".off"
+# the three looks of Cameo Names ship the same files: one at most
+LIVE_LOOK = "Chaos Cameo Names Live"              # names drawn by the game itself: needs a build that can
+LOOKS = ("Chaos Cameo Names", "Chaos Cameo Names Classic", "Chaos Cameo Names Tactical", LIVE_LOOK)
+BARS = ("Ctrl Bar Pro", "Chaos Vanguard Bar")
+GROUPS = (("Button names", LOOKS), ("Bottom bar", BARS))    # of each group one add-on at a time; the rest go together
+LIVE_MARK = b"GXNames.ini"                         # a game build that draws names reads this file, so it names it
+NEEDS_BUILD = "The game build in the run folder cannot draw live names yet. Stage a newer build first."
+CLOSE_FIRST = "Close the game first."
+
+
+class DeskError(Exception):
+    """Something the page tells the user, in one plain sentence."""
+
+
+# ---------------------------------------------------------------- settings
+
+DISPLAY_MODES = ("borderless", "window", "fullscreen")
+DISPLAY_FLAGS = {"borderless": [], "window": ["-win"], "fullscreen": ["-fullscreen"]}     # W3DDisplay.cpp
+BAD_FULLSCREEN = "Pick a screen size your monitor has."
+
+
+def _defaults():
+    return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
+            "display_mode": "borderless", "guides_dir": None}
+
+
+def _names(value):
+    return list(value) if isinstance(value, list) and all(isinstance(n, str) for n in value) else None
+
+
+def load_settings(path=SETTINGS):
+    """{"mod": name, "addons": chosen add-ons or None (not chosen yet), "applied": the set the package was last built
+    with, or None}. A missing or broken file gives the defaults."""
+    out = _defaults()
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return out
+    if not isinstance(data, dict):
+        return out
+    if isinstance(data.get("mod"), str) and data["mod"]:
+        out["mod"] = data["mod"]
+    out["addons"] = _names(data.get("addons"))
+    out["applied"] = _names(data.get("applied"))
+    out["applying"] = _names(data.get("applying"))      # set while an Apply writes the mod folder; left = unfinished
+    if isinstance(data.get("font_folder"), str) and data["font_folder"]:
+        out["font_folder"] = data["font_folder"]        # where the Font row last looked for font files
+    if isinstance(data.get("recorder"), bool):
+        out["recorder"] = data["recorder"]              # the flight recorder switch; on unless switched off
+    if isinstance(data.get("display_mode"), str) and data["display_mode"] in DISPLAY_MODES:
+        out["display_mode"] = data["display_mode"]      # the Window row: a flag on the Play command, not a file key
+    if isinstance(data.get("guides_dir"), str) and data["guides_dir"]:
+        out["guides_dir"] = data["guides_dir"]          # where the Maps page looks for the user's mission notes
+    return out
+
+
+def save_settings(settings, path=SETTINGS):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
+                                                    "display_mode", "guides_dir")}, f, indent=2)
+    os.replace(tmp, path)
+
+
+# ---------------------------------------------------------------- pictures
+
+# The big picture of a mod on the page: the mod's own menu or loading picture. It is cut from the mod's archives into
+# a folder beside our settings and handed to the page as a data URI; no game picture is kept in the repository.
+PICTURE_DIR = os.path.join(os.path.dirname(SETTINGS), "pictures")
+PICTURE_NAMES = ("mainmenubackdrop", "loadpageuserinterface", "titlescreenuserinterface")     # first that is found
+PICTURE_SHEET, PICTURE_CUT = (1024, 1024), (800, 600)     # the game keeps an 800 x 600 picture on a square sheet
+PICTURE_WIDEST = 1600
+
+
+def _archive_list(folder):
+    """[(name, size, mtime)] of a folder's archives, by name; [] when the folder cannot be read."""
+    out = []
+    try:
+        for name in sorted(os.listdir(folder), key=str.lower):
+            full = os.path.join(folder, name)
+            if name.lower().endswith((".big", ".gib")) and os.path.isfile(full):
+                out.append((name, os.path.getsize(full), int(os.path.getmtime(full))))
+    except OSError:
+        return []
+    return out
+
+
+def _cut_picture(folder, archives, entries):
+    """JPEG bytes of the folder's picture, or b"": the first PICTURE_NAMES kind any archive holds, in archive order."""
+    import io
+    from tools import bigfile
+    from PIL import Image
+    listed = []
+    for name, _, _ in archives:
+        try:
+            listed.append((name, [e[0] for e in entries(os.path.join(folder, name))]))
+        except (OSError, ValueError, KeyError, IndexError):
+            continue                                   # an archive we cannot read holds no picture for us
+    for kind in PICTURE_NAMES:
+        for name, paths in listed:
+            for path in sorted(paths, key=lambda p: os.path.basename(p.replace("\\", "/")).lower()):
+                base = os.path.basename(path.replace("\\", "/")).lower()
+                if kind not in base or not base.endswith(".tga"):
+                    continue
+                try:
+                    im = Image.open(io.BytesIO(bigfile.read_file(os.path.join(folder, name), path)))
+                    im = im.convert("RGB")
+                except Exception:                      # noqa: BLE001 - a file that is not a picture: try the next
+                    continue
+                if im.size == PICTURE_SHEET:
+                    im = im.crop((0, 0) + PICTURE_CUT)
+                if im.width > PICTURE_WIDEST:
+                    im = im.resize((PICTURE_WIDEST, round(im.height * PICTURE_WIDEST / im.width)))
+                out = io.BytesIO()
+                im.save(out, format="JPEG", quality=88)
+                return out.getvalue()
+    return b""
+
+
+def mod_picture(folder, cache_dir=PICTURE_DIR, entries=None):
+    """The picture of a mod folder (or of the game's own folder, for Zero Hour) as a data URI; "" when it has none or
+    anything goes wrong. The answer is kept in `cache_dir` until the folder's archives change."""
+    import base64
+    import hashlib
+    if not folder or not os.path.isdir(folder):
+        return ""
+    archives = _archive_list(folder)
+    if not archives:
+        return ""
+    mark = hashlib.sha1(repr((os.path.normcase(os.path.abspath(folder)), archives)).encode("utf-8")).hexdigest()[:20]
+    cached = os.path.join(cache_dir, mark + ".jpg")
+    try:
+        try:
+            with open(cached, "rb") as f:
+                data = f.read()
+        except FileNotFoundError:
+            if entries is None:
+                from tools import bigfile
+                entries = bigfile.read_entries
+            data = _cut_picture(folder, archives, entries)
+            os.makedirs(cache_dir, exist_ok=True)
+            with open(cached + ".new", "wb") as f:
+                f.write(data)                          # an empty file remembers "no picture"
+            os.replace(cached + ".new", cached)
+    except Exception:                                  # noqa: BLE001 - a picture must never stop the window
+        return ""
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii") if data else ""
+
+
+# ---------------------------------------------------------------- mods
+def list_mods(mods_dir):
+    """Zero Hour, then every folder of the Mods folder by name. `ours`: our tools built it (it holds the list our
+    build's MODS screen reads); the rest came with Vanguard or its own launcher."""
+    out = [{"name": ZERO_HOUR, "path": None, "ours": False}]
+    if os.path.isdir(mods_dir):
+        for name in sorted(os.listdir(mods_dir), key=str.lower):
+            full = os.path.join(mods_dir, name)
+            if os.path.isdir(full):
+                out.append({"name": name, "path": full, "ours": os.path.isfile(os.path.join(full, vm.MOD_LIST))})
+    return out
+
+
+def _archives(folder):
+    return sorted((n for n in os.listdir(folder)
+                   if n.lower().endswith(".big") and os.path.isfile(os.path.join(folder, n))), key=str.lower)
+
+
+def mod_details(path):
+    """What is in a mod folder: how many archives, their size, the newest one's time, and rows as the in-game MODS list
+    shows them (gxmodlist.txt: archive | group | name | note; archives sharing group and name fold into one row). An
+    archive the list does not name is a row of its own under Other."""
+    out = {"archives": 0, "bytes": 0, "built": None, "rows": []}
+    if not path or not os.path.isdir(path):
+        return out
+    names, stats = [], []
+    try:
+        listed = _archives(path)
+    except OSError:
+        return out
+    for n in listed:
+        try:                                  # an Apply may remove an archive between the listing and this look
+            stats.append(os.stat(os.path.join(path, n)))
+            names.append(n)
+        except OSError:
+            pass
+    if not names:
+        return out
+    out["archives"], out["bytes"] = len(names), sum(s.st_size for s in stats)
+    out["built"] = max(int(s.st_mtime) for s in stats)
+    known = {}
+    try:
+        with open(os.path.join(path, vm.MOD_LIST), encoding="ascii", errors="replace") as f:
+            for line in f:
+                fields = [x.strip() for x in line.split("|")]
+                if line.lstrip().startswith(";") or len(fields) < 3 or not all(fields[:3]):
+                    continue
+                known[fields[0].lower()] = (fields[1], fields[2], fields[3] if len(fields) > 3 else "")
+    except OSError:
+        pass
+    rows, at = [], {}
+    for n in names:
+        group, name, note = known.get(n.lower(), ("Other", n, ""))
+        key = (group, name) if n.lower() in known else ("Other", n, "file")
+        if key in at:
+            rows[at[key]]["archives"] += 1
+        else:
+            at[key] = len(rows)
+            rows.append({"group": group, "name": name, "note": note, "archives": 1})
+    listed = [r for r, k in zip(rows, at) if len(k) == 2]
+    out["rows"] = listed + [r for r, k in zip(rows, at) if len(k) == 3]
+    return out
+
+
+# ---------------------------------------------------------------- Chaos add-ons
+
+# ---------------------------------------------------------------- add-on pictures
+
+# A preview picture per add-on, so the list shows what a switch does. A picture named preview.png / .jpg / .jpeg /
+# .webp dropped in the add-on's own folder wins; else ADDON_PICTURES names one of the repository's previews. The page
+# gets a shrunk copy (kept in PICTURE_DIR) only when it asks: nothing here is read at start, built in, or sent to the game.
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ADDON_PICTURES = {       # add-on folder name, lower case -> a file in the repository
+    "chaos cameo names": "previews/cameo-names-preview-3.png",
+    "chaos cameo names classic": "previews/cameo-names-classic-final.png",
+    "chaos cameo names tactical": "previews/cameo-names-tactical-final.png",
+    "chaos cameo names live": "previews/vanguard-live-names-1-compare.png",
+    "chaos heavy weapons plant": "previews/heavy-weapons-plant.png",
+    "chaos vanguard bar": "previews/vanguard-bar-theme-4-mix.png",
+}
+# Add-ons the user will send an in-game screenshot for (2026-12-25): their row says so until a picture is there.
+# An add-on in neither table shows no picture box at all.
+ADDON_WANTED = {"chaos avenger reach", "chaos private tweaks", "chaos tooltip marks"}
+ADDON_OWN = ("preview.png", "preview.jpg", "preview.jpeg", "preview.webp")
+ADDON_SMALL, ADDON_LARGE = 480, 1600      # widest, in pixels: the row's picture and the one a click opens
+
+
+def addon_picture_file(name, game_dir=vm.GAME_DIR, repo=REPO, table=None):
+    """The picture file of one add-on, or "". `name` must be a plain folder name of an add-on that is there."""
+    if not isinstance(name, str) or not name.strip(" .") or name != os.path.basename(name) \
+            or any(c in name for c in '\\/:'):
+        return ""
+    folder = os.path.join(game_dir, "GLM", vm.CHAOS, "Addons", name)
+    if not os.path.isdir(folder):
+        return ""
+    for own in ADDON_OWN:
+        if os.path.isfile(os.path.join(folder, own)):
+            return os.path.join(folder, own)
+    rel = (ADDON_PICTURES if table is None else table).get(name.lower())
+    full = os.path.join(repo, *rel.split("/")) if rel else ""
+    return full if full and os.path.isfile(full) else ""
+
+
+def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=PICTURE_DIR, table=None):
+    """One add-on's picture as a JPEG data URI, at most ADDON_SMALL (or ADDON_LARGE) wide; "" when it has none or
+    anything goes wrong. The shrunk copy is kept in `cache_dir` until the file changes."""
+    import base64
+    import hashlib
+    try:
+        source = addon_picture_file(name, game_dir, repo, table)
+        if not source:
+            return ""
+        widest = ADDON_LARGE if large else ADDON_SMALL
+        stat = os.stat(source)
+        mark = hashlib.sha1(repr((os.path.normcase(os.path.abspath(source)), stat.st_size, stat.st_mtime_ns,
+                                  widest)).encode("utf-8")).hexdigest()[:20]
+        cached = os.path.join(cache_dir, "addon-" + mark + ".jpg")
+        try:
+            with open(cached, "rb") as f:
+                data = f.read()
+        except FileNotFoundError:
+            import io
+            from PIL import Image
+            with Image.open(source) as im:
+                im = im.convert("RGB")
+                if im.width > widest:
+                    im = im.resize((widest, max(1, round(im.height * widest / im.width))), Image.LANCZOS)
+                out = io.BytesIO()
+                im.save(out, format="JPEG", quality=86)
+            data = out.getvalue()
+            os.makedirs(cache_dir, exist_ok=True)
+            with open(cached + ".new", "wb") as f:
+                f.write(data)
+            os.replace(cached + ".new", cached)
+    except Exception:                                  # noqa: BLE001 - a picture must never stop the window
+        return ""
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii") if data else ""
+
+
+def list_addons(game_dir=vm.GAME_DIR):
+    """Every add-on folder GenLauncher has for Chaos, with what it changes where we know it. `ready`: it can be
+    built in, which takes exactly one version folder with an archive in it (as vanguard_mod.chaos_archives asks)."""
+    folder = os.path.join(game_dir, "GLM", vm.CHAOS, "Addons")
+    try:
+        names = sorted((n for n in os.listdir(folder) if os.path.isdir(os.path.join(folder, n))), key=str.lower)
+    except OSError:
+        return []
+    return [{"name": n, "note": vm.ADDON_NOTES.get(n.lower(), ""), "ready": _ready(os.path.join(folder, n))}
+            for n in names]
+
+
+def _ready(addon_dir):
+    try:
+        versions = [v for v in os.listdir(addon_dir) if os.path.isdir(os.path.join(addon_dir, v))]
+        return len(versions) == 1 and any(n.lower().endswith((".gib", ".big"))
+                                          for n in os.listdir(os.path.join(addon_dir, versions[0])))
+    except OSError:
+        return False
+
+
+def clean_addons(chosen, available):
+    """(the chosen add-ons that still exist, in `available`'s order; the ones that are gone)."""
+    wanted = set(chosen)
+    kept = [n for n in available if n in wanted]
+    return kept, [n for n in dict.fromkeys(chosen) if n not in set(available)]
+
+
+def group_of(name):
+    """The title of the pick-one group an add-on belongs to, or "" when it goes together with anything."""
+    return next((title for title, members in GROUPS if name in members), "")
+
+
+def toggle_addon(chosen, name, on):
+    """The chosen list with `name` switched. Switching one of a pick-one group on switches the others of it off."""
+    rivals = next((members for _, members in GROUPS if name in members), ()) if on else ()
+    out = [n for n in chosen if n != name and n not in rivals]
+    if on:
+        out.append(name)
+    return out
+
+
+def first_addons(available, yaml_path=vm.YAML):
+    """The first start's choice: what GenLauncher has switched on, of the add-ons that exist. Read once, never written."""
+    try:
+        with open(yaml_path, encoding="utf-8") as f:
+            selected = vm.selected_addons(f.read())
+    except (OSError, ValueError):
+        return []
+    return clean_addons(selected, available)[0]
+
+
+def pending(settings):
+    """True when the chosen add-ons differ from the set the package was last built with, or an Apply did not finish."""
+    chosen, applied = settings.get("addons"), settings.get("applied")
+    if settings.get("applying") is not None:
+        return True
+    if chosen is None:
+        return False
+    return applied is None or sorted(chosen) != sorted(applied)
+
+
+BUILD_WORDS = {"same": "Already up to date: ", "copy": "Copying ", "write": "Writing ", "remove": "Removing "}
+
+
+def apply_addons(chosen, mod_dir=None, log=print, running=None, builder=vm, progress=None):
+    """Build the Chaos-for-Vanguard package with these add-ons, as build_vanguard_chaos.py does with GenLauncher's.
+    Returns `chosen`; the caller records it as applied only then. `progress(what, done, total)` hears each step in
+    plain words: three steps of reading, then one per archive (total is None until the archives are known)."""
+    if (running or game_running)():
+        raise DeskError(CLOSE_FIRST)
+    tell = progress or (lambda what, done, total: None)
+    at = {"done": 0, "total": None}
+    plain_log = log
+
+    def log(line):                                # the builder's own lines, also read for the step and the count
+        plain_log(line)
+        word, _, rest = str(line).partition(" ")
+        if word in BUILD_WORDS and rest.strip():
+            if at["total"] is not None and at["done"] < at["total"] and word in ("same", "copy"):
+                at["done"] += 1
+            tell(BUILD_WORDS[word] + rest.split()[0], at["done"], at["total"])
+    try:
+        if mod_dir is None:
+            mod_dir = os.path.join(builder.vanguard_mods_dir(), builder.MOD_NAME)
+        tell("Reading the chosen add-ons", 0, None)
+        paths = builder.chaos_archives(builder.GAME_DIR, list(chosen))
+        at["total"] = 3 + len(paths)
+        tell("Reading Chaos's loose files", 1, at["total"])
+        loose = builder.chaos_loose_files(builder.GAME_DIR)
+        tell("Making the fixes for Vanguard", 2, at["total"])
+        fixes = builder.vanguard_fixes(builder.GAME_DIR, builder.OVERLAY_DIR, paths)
+        at["done"] = 2
+        emoji = builder.emoji_files()
+        if b"LocalFontFile" in fixes.get(builder.LANGUAGE_INI, b""):
+            builder.write_caption_font(log)      # first: the Language.ini in the fixes archive names this file
+        builder.build(mod_dir, paths, loose, fixes, log=log, emoji=emoji)
+    except (builder.VanguardMismatch, OSError) as e:
+        raise DeskError(str(e)) from e
+    return list(chosen)
+
+
+# ---------------------------------------------------------------- Vanguard's optional patches (our copy)
+
+# What a patch archive holds, for the rows Vanguard's own lists give no words (required.txt names files only).
+# Read from the archives of Vanguard 0.9.96 on 2026-12-24.
+PATCH_NOTES = {
+    "!!gxcameohd.big": "HD button pictures for the plain game's units and buildings",
+    "!!gxpropshd.big": "HD textures for terrain, props and buildings",
+    "!!gxmodelshd.big": "HD 3D models of units and buildings",
+    "500_900_communitypatch_coreini.big": "Community patch: the plain game's unit and building rules, with its fixes",
+}
+
+
+def list_patches(patch_dir=PATCH_DIR):
+    """The patch archives of our copy: optional ones (optional.txt: file|label|default) as listed, then the required
+    ones (required.txt: file). `on`: the archive is there under its own name; `missing`: neither on nor off."""
+    def lines(name):
+        try:
+            with open(os.path.join(patch_dir, name), encoding="utf-8-sig", errors="replace") as f:   # they carry a BOM
+                return [line.strip() for line in f if line.strip() and not line.startswith("#")]
+        except OSError:
+            return []
+
+    out = []
+    for required, rows in ((False, lines("optional.txt")), (True, lines("required.txt"))):
+        for row in rows:
+            fields = [x.strip() for x in row.split("|")]
+            file = fields[0]
+            if not file or os.path.basename(file) != file:
+                continue
+            on = os.path.isfile(os.path.join(patch_dir, file))
+            label = fields[1] if len(fields) > 1 and fields[1] else PATCH_NOTES.get(file.lower(), file)
+            out.append({"file": file, "label": label, "on": on,
+                        "required": required,
+                        "missing": not on and not os.path.isfile(os.path.join(patch_dir, file + OFF))})
+    return out
+
+
+def set_patch(file, on, patch_dir=PATCH_DIR, running=None):
+    """Switch one optional patch archive of our copy: name.big <-> name.big.off."""
+    patch = next((p for p in list_patches(patch_dir) if p["file"] == file), None)
+    if patch is None:
+        raise DeskError(f"{file or 'That'} is not one of Vanguard's patches.")
+    if patch["required"]:
+        raise DeskError(f"{patch['label']} is required and stays on.")
+    if patch["missing"]:
+        raise DeskError(f"{patch['label']} is not in this copy of the game.")
+    if patch["on"] == bool(on):
+        return
+    if (running or game_running)():
+        raise DeskError(CLOSE_FIRST)
+    there, away = os.path.join(patch_dir, file), os.path.join(patch_dir, file + OFF)
+    try:
+        os.replace(away, there) if on else os.replace(there, away)
+    except OSError as e:
+        raise DeskError(f"Could not switch {patch['label']}: {e}") from e
+
+
+# ---------------------------------------------------------------- the player HUD's look (our build reads GXHud.ini)
+
+HUD_FILE = "GXHud.ini"                              # in the game's own settings folder, beside Maps
+HUD_PICTURE = os.path.join("Textures", "GXOwnPicture.tga")
+HUD_BARS = ("old", "usage", "off")                  # PlayerPowerBar = 0 / 1 / 2
+HUD_SIDE = 512                                      # the picture is stretched over a square; the game crops it back
+NO_USER_DIR = "The game's settings folder was not found."
+
+
+def _hud_lines(user_dir, file=HUD_FILE, encoding="latin-1"):
+    """{key in lower case: value} of one of the game's small settings files; a missing file is empty."""
+    out = {}
+    try:
+        with open(os.path.join(user_dir, file), encoding=encoding, errors="replace") as f:
+            for line in f:
+                key, sep, value = line.partition("=")
+                if sep and key.strip():
+                    out[key.strip().lower()] = value.strip()
+    except OSError:
+        pass
+    return out
+
+
+def _number(text):
+    try:
+        return int(text)
+    except (TypeError, ValueError):
+        return 0
+
+
+def hud_settings(user_dir):
+    """What the launcher last chose for the player HUD: {"icons", "bar", "picture", "theme"}."""
+    if not user_dir:
+        return {"icons": False, "bar": HUD_BARS[0], "picture": False, "theme": False}
+    lines = _hud_lines(user_dir)
+    bar = min(max(_number(lines.get("playerpowerbar")), 0), len(HUD_BARS) - 1)
+    return {"icons": _number(lines.get("playerhudicons")) != 0, "bar": HUD_BARS[bar],
+            "theme": _number(lines.get("playerhudtheme")) != 0,
+            "picture": _number(lines.get("playerpicture")) > 0 and os.path.isfile(os.path.join(user_dir, HUD_PICTURE))}
+
+
+_WRITING = threading.Lock()                         # the page sends every click in its own thread
+
+
+def _hud_write(user_dir, key, value, file=HUD_FILE, encoding="latin-1"):
+    """Set one line of a settings file and leave every other line as it is (the game writes its own lines in
+    GXHud.ini too)."""
+    _hud_write_all(user_dir, [(key, value)], file, encoding)
+
+
+def _hud_write_all(user_dir, pairs, file=HUD_FILE, encoding="latin-1"):
+    """Set several lines of a settings file in one go: all of them are written, or none. One writer at a time."""
+    with _WRITING:
+        _hud_write_locked(user_dir, pairs, file, encoding)
+
+
+def _hud_write_locked(user_dir, pairs, file, encoding):
+    path = os.path.join(user_dir, file)
+    try:
+        with open(path, encoding=encoding, errors="replace", newline="") as f:
+            text = f.read()
+    except FileNotFoundError:
+        text = ""
+    except OSError as e:
+        raise DeskError(f"Could not read {file}: {e}") from e
+    eol = "\r\n" if "\r\n" in text or not text else "\n"
+    lines = text.splitlines()
+    for key, value in pairs:
+        done = False
+        for i, line in enumerate(lines):
+            if line.partition("=")[1] and line.partition("=")[0].strip().lower() == key.lower():
+                lines[i], done = f"{key} = {value}", True
+        if not done:
+            lines.append(f"{key} = {value}")
+    try:
+        os.makedirs(user_dir, exist_ok=True)
+        with open(path + ".new", "w", encoding=encoding, newline="") as f:
+            f.write(eol.join(lines) + eol)
+        os.replace(path + ".new", path)
+    except OSError as e:
+        raise DeskError(f"Could not write {file}: {e}") from e
+
+
+def _hud_gate(user_dir, running):
+    if not user_dir or not os.path.isdir(user_dir):
+        raise DeskError(NO_USER_DIR)
+    if (running or game_running)():
+        raise DeskError(CLOSE_FIRST)                  # the game reads the file at a match's start and writes it too
+
+
+def set_hud(user_dir, what, value, running=None):
+    """One choice for the player HUD: "icons" (pictures for words, on/off), "theme" (faction colours, on/off) or "bar" (one of HUD_BARS)."""
+    if what == "icons":
+        key, text = "PlayerHudIcons", "1" if value else "0"
+    elif what == "theme":
+        key, text = "PlayerHudTheme", "1" if value else "0"
+    elif what == "bar" and value in HUD_BARS:
+        key, text = "PlayerPowerBar", str(HUD_BARS.index(value))
+    else:
+        raise DeskError("That is not a HUD choice.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, text)
+
+
+def set_picture(user_dir, source, running=None):
+    """Put the user's picture where our build looks for it: a 512x512 32-bit TGA (bottom row first), the picture
+    stretched over it, and its real shape (width over height, times 1000) in GXHud.ini so the game can crop it back."""
+    _hud_gate(user_dir, running)
+    from PIL import Image
+    try:
+        with Image.open(source) as opened:
+            opened.seek(0)
+            picture = opened.convert("RGBA")
+    except Exception as e:                          # PIL raises many kinds for a file that is not a picture
+        raise DeskError(f"{os.path.basename(str(source))} could not be read as a picture.") from e
+    width, height = picture.size
+    if width < 16 or height < 16:
+        raise DeskError("That picture is too small.")
+    square = picture.resize((HUD_SIDE, HUD_SIDE), Image.LANCZOS)
+    header = (bytes([0, 0, 2]) + bytes(9) + HUD_SIDE.to_bytes(2, "little") + HUD_SIDE.to_bytes(2, "little")
+              + bytes([32, 8]))
+    rows = [square.crop((0, y, HUD_SIDE, y + 1)).tobytes("raw", "BGRA") for y in range(HUD_SIDE - 1, -1, -1)]
+    target = os.path.join(user_dir, HUD_PICTURE)
+    try:
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target + ".new", "wb") as f:
+            f.write(header + b"".join(rows))
+        os.replace(target + ".new", target)
+    except OSError as e:
+        raise DeskError(f"Could not save the picture: {e}") from e
+    _hud_write(user_dir, "PlayerPicture", str(min(max(round(1000 * width / height), 1), 100000)))
+
+
+# ---------------------------------------------------------------- faction girls (our build reads GXGirl.ini)
+
+GIRLS_FILE = "GXGirl.ini"                           # "Girls = Off", "GoodNews = Off", and her own lines (UTF-8)
+GIRL_NAMES = ("usa", "china", "gla")
+GIRL_FACES = ("calm", "happy", "worried", "panic", "angry")
+GIRL_PICTURE = os.path.join("Textures", "GXGirl_{}.tga")      # GXGirl_usa_happy.tga: 512 x 512, see-through around her
+_SAYS_OFF = ("off", "no", "false", "0")
+
+
+def girls_state(user_dir):
+    """The two switches and which of the 15 pictures the game's folder holds (as "usa_happy")."""
+    lines = _hud_lines(user_dir, GIRLS_FILE, "utf-8") if user_dir else {}
+    wanted = [f"{girl}_{face}" for girl in GIRL_NAMES for face in GIRL_FACES]
+    have = [n for n in wanted if user_dir and os.path.isfile(os.path.join(user_dir, GIRL_PICTURE.format(n)))]
+    return {"on": lines.get("girls", "on").strip().lower() not in _SAYS_OFF,
+            "good_news": lines.get("goodnews", "on").strip().lower() not in _SAYS_OFF,
+            "have": have, "missing": [n for n in wanted if n not in have]}
+
+
+def set_girls(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Girls", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def set_girl_news(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "GoodNews", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def import_girls(user_dir, folder, running=None):
+    """Take the pictures named <side>_<face>.png from a folder of the user's into the game's Textures folder, each
+    fitted into a 512 x 512 see-through square (never stretched). {"copied": [...], "skipped": [(file, why), ...]}."""
+    _hud_gate(user_dir, running)
+    if not folder or not os.path.isdir(folder):
+        raise DeskError("That folder was not found.")
+    from PIL import Image
+    wanted = {f"{girl}_{face}" for girl in GIRL_NAMES for face in GIRL_FACES}
+    copied, skipped = [], []
+    for name in sorted(os.listdir(folder), key=str.lower):
+        stem, ext = os.path.splitext(name)
+        if not os.path.isfile(os.path.join(folder, name)):
+            continue
+        if ext.lower() != ".png":
+            skipped.append((name, "not a .png picture"))
+            continue
+        if stem.lower() not in wanted:
+            skipped.append((name, "its name is not <side>_<face>, such as usa_happy"))
+            continue
+        try:
+            with Image.open(os.path.join(folder, name)) as opened:
+                picture = opened.convert("RGBA")
+            scale = HUD_SIDE / max(picture.size)
+            size = (max(1, round(picture.size[0] * scale)), max(1, round(picture.size[1] * scale)))
+            square = Image.new("RGBA", (HUD_SIDE, HUD_SIDE), (0, 0, 0, 0))
+            square.paste(picture.resize(size, Image.LANCZOS), ((HUD_SIDE - size[0]) // 2, (HUD_SIDE - size[1]) // 2))
+        except Exception:                           # PIL raises many kinds for a file that is not a picture
+            skipped.append((name, "could not be read as a picture"))
+            continue
+        header = (bytes([0, 0, 2]) + bytes(9) + HUD_SIDE.to_bytes(2, "little") + HUD_SIDE.to_bytes(2, "little")
+                  + bytes([32, 8]))
+        rows = [square.crop((0, y, HUD_SIDE, y + 1)).tobytes("raw", "BGRA") for y in range(HUD_SIDE - 1, -1, -1)]
+        target = os.path.join(user_dir, GIRL_PICTURE.format(stem.lower()))
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target + ".new", "wb") as f:
+                f.write(header + b"".join(rows))
+            os.replace(target + ".new", target)
+        except OSError as e:
+            raise DeskError(f"Could not save {name}: {e}") from e
+        copied.append(stem.lower())
+    return {"copied": copied, "skipped": skipped}
+
+
+def clear_picture(user_dir, running=None):
+    """Back to the faction emblem: the picture file goes, the line says none."""
+    _hud_gate(user_dir, running)
+    try:
+        os.remove(os.path.join(user_dir, HUD_PICTURE))
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        raise DeskError(f"Could not remove the picture: {e}") from e
+    _hud_write(user_dir, "PlayerPicture", "0")
+
+# ---------------------------------------------------------------- range rings and the game's font (our build)
+
+RINGS_FILE = "GXRings.ini"                          # "Rings = On" / "Rings = Off"; no file = on (GXRangeRings.h)
+FONT_FILE = "GXFont.ini"                            # "FontFile = <full path>"; none = the game's own fonts (GXFontFile.h)
+FONT_KINDS = (".ttf", ".otf")                       # single fonts only: the game refuses collections (.ttc)
+
+
+def rings_on(user_dir):
+    """Range rings on selection and while placing: on unless the file says Off, No, False or 0."""
+    if not user_dir:
+        return True
+    return _hud_lines(user_dir, RINGS_FILE).get("rings", "on").strip().lower() not in ("off", "no", "false", "0")
+
+
+def set_rings(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Rings", "On" if on else "Off", RINGS_FILE, "ascii")
+
+
+def font_file(user_dir):
+    """The full path the game is told to take its font from, or "" for its own fonts."""
+    if not user_dir:
+        return ""
+    return _hud_lines(user_dir, FONT_FILE, "utf-8").get("fontfile", "").strip().strip('"')
+
+
+def list_fonts(folder):
+    """The font files of one folder (not its sub-folders), by name."""
+    try:
+        return sorted((n for n in os.listdir(folder)
+                       if n.lower().endswith(FONT_KINDS) and os.path.isfile(os.path.join(folder, n))), key=str.lower)
+    except OSError:
+        return []
+
+
+def set_font(user_dir, path, running=None):
+    """One font for the whole game: the full path of a .ttf / .otf, or "" for the game's own fonts."""
+    if path:
+        if not path.lower().endswith(FONT_KINDS):
+            raise DeskError("Pick a .ttf or .otf font file.")
+        if not os.path.isfile(path):
+            raise DeskError(f"{os.path.basename(path)} is not there any more.")
+        path = os.path.abspath(path)
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "FontFile", path or "", FONT_FILE, "utf-8")
+
+
+OPTIONS_FILE = "Options.ini"                        # the game's own options; Vanguard reads MaxCameraHeight there
+ZOOM_HEIGHTS = (310, 350, 400, 450, 500, 600)       # 310 is Vanguard's own; View.h allows 100 to 1000
+ZOOM_DEFAULT = 310
+
+
+def zoom_height(user_dir):
+    """How far the camera may zoom out (Options.ini MaxCameraHeight), kept inside the game's own 100 to 1000."""
+    lines = _hud_lines(user_dir, OPTIONS_FILE) if user_dir else {}
+    try:
+        height = int(float(lines.get("maxcameraheight", "")))
+    except ValueError:
+        return ZOOM_DEFAULT
+    return min(max(height, 100), 1000)
+
+
+def set_zoom_height(user_dir, height, running=None):
+    """One of ZOOM_HEIGHTS into Options.ini; every other line of the game's options stays as it is."""
+    if isinstance(height, bool) or height not in ZOOM_HEIGHTS:
+        raise DeskError("That is not a zoom-out choice.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "MaxCameraHeight", str(height), OPTIONS_FILE)
+
+
+# The Graphics box: the game's own graphics settings in Options.ini (OptionPreferences.cpp). Switches are written
+# yes / no; a retail key is on only for "yes", a GX key also for 1 / t / true / y / ok.
+GRAPHICS_SWITCHES = {            # what: (key, default when the key is absent, is a GX key)
+    "shadows3d": ("UseShadowVolumes", True, False),   "shadows_flat": ("UseShadowDecals", True, False),
+    "clouds": ("UseCloudMap", True, False),           "ground_light": ("UseLightMap", True, False),
+    "soft_shore": ("ShowSoftWaterEdge", True, False), "trees": ("ShowTrees", True, False),
+    "animations": ("ExtraAnimations", True, False),   "heat": ("HeatEffects", True, False),
+    "auto_particles": ("DynamicLOD", True, False),    "outlines": ("BuildingOcclusion", True, False),
+    "water_ra3": ("GXWaterRA3", True, True),          "water_live": ("GXWaterLive", True, True),
+    "water_clear": ("GXWaterClear", True, True),      "ground": ("GXGround", True, True),
+    "soft_fog": ("GXFogInterpolation", True, True),   "fx_light": ("GXFxLight", False, True),
+    "governor": ("GXLookGovernor", True, True),
+}
+GRAPHICS_CHOICES = {             # what: (key, the values written, default when absent)
+    "renderer": ("GXRenderer", ("classic", "native"), "classic"),
+    "smooth": ("AntiAliasing", (0, 2, 4, 8), 0),
+    "detail": ("StaticGameLOD", ("Low", "Medium", "High", "VeryHigh", "Custom"), None),
+    "particles": ("MaxParticleCount", (500, 1500, 2500, 3000, 5000), 2500),
+    "textures": ("TextureReduction", (0, 1, 2), 0),
+}
+CUSTOM_ONLY = ("shadows3d", "shadows_flat", "clouds", "ground_light", "soft_shore", "trees", "animations", "heat",
+               "auto_particles", "outlines", "particles", "textures")     # the game reads these only with Detail = Custom
+GRAPHICS_STATUS = "gxgraphics.txt"                  # the game's own note of the graphics route it took; never written
+MIN_SIZE = (800, 600)
+# Round two: the settings Vanguard keeps in a second file, because the game's Options screen rewrites Options.ini.
+GRAPHICS_FILE = "GXGraphics.ini"                 # GXGraphicsSettings.cpp: same Key = value format, read once at start
+UPSCALERS = ("off", "bilinear", "fsr1")          # the kinds this build can run (GXGraphicsSettings.h resolveUpscaler)
+UPSCALE_LEVELS = {"native": 100, "quality": 67, "balanced": 59, "performance": 50, "ultra": 33}
+SHARPNESS = (0, 20, 40, 60, 80, 100)
+NOT_GRAPHICS = "That is not a graphics choice."
+_GX_YES = ("1", "t", "true", "y", "yes", "ok")
+
+
+def _whole(text):
+    try:
+        return int(str(text).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _size_in(text):
+    parts = (text or "").split()
+    if len(parts) != 2:
+        return None
+    w, h = _whole(parts[0]), _whole(parts[1])
+    return [w, h] if w is not None and h is not None and w > 0 and h > 0 else None
+
+
+def graphics_settings(user_dir, modes=()):
+    """What the Graphics box shows: every GRAPHICS_SWITCHES and GRAPHICS_CHOICES row, "size" ([w, h] or None),
+    "sizes" (the monitor's, MIN_SIZE or larger, plus the current one), "custom_only", "choices", "route". A missing
+    file or key is the game's default."""
+    lines = _hud_lines(user_dir, OPTIONS_FILE) if user_dir else {}
+    out = {}
+    for what, (key, default, gx) in GRAPHICS_SWITCHES.items():
+        value = lines.get(key.lower())
+        out[what] = default if value is None else value.strip().lower() in (_GX_YES if gx else ("yes",))
+    renderer = lines.get("gxrenderer", "").strip().lower()
+    out["renderer"] = renderer if renderer in GRAPHICS_CHOICES["renderer"][1] else "classic"
+    smooth = _whole(lines.get("antialiasing"))
+    smooth = min(max(smooth if smooth is not None else 0, 0), 8)
+    out["smooth"] = max(v for v in GRAPHICS_CHOICES["smooth"][1] if v <= smooth)
+    detail = lines.get("staticgamelod", "").strip().lower()
+    out["detail"] = next((v for v in GRAPHICS_CHOICES["detail"][1] if v.lower() == detail), None)
+    particles = _whole(lines.get("maxparticlecount"))
+    out["particles"] = GRAPHICS_CHOICES["particles"][2] if particles is None else max(particles, 100)
+    textures = _whole(lines.get("texturereduction"))
+    out["textures"] = textures if textures in GRAPHICS_CHOICES["textures"][1] else 0
+    out["size"] = _size_in(lines.get("resolution"))
+    sizes = {(int(w), int(h)) for w, h in modes if w >= MIN_SIZE[0] and h >= MIN_SIZE[1]}
+    if out["size"]:
+        sizes.add(tuple(out["size"]))
+    out["sizes"] = [list(s) for s in sorted(sizes)]
+    out["custom_only"] = list(CUSTOM_ONLY)
+    out["choices"] = {what: list(values) for what, (_, values, _) in GRAPHICS_CHOICES.items()}
+    extras = _hud_lines(user_dir, GRAPHICS_FILE) if user_dir else {}
+    asked = extras.get("gxupscaler", "").strip().lower()
+    out["upscaler"] = asked if asked in UPSCALERS else "off"
+    out["upscaler_asked"] = asked if asked and asked not in UPSCALERS else ""
+    level = extras.get("gxupscalequality", "").strip().lower()
+    out["upscale_level"] = level if level in UPSCALE_LEVELS else "custom"      # absent is the game's default: custom
+    scale = _whole(extras.get("gxrenderscale"))
+    out["upscale_percent"] = UPSCALE_LEVELS.get(level, min(max(67 if scale is None else scale, 33), 100))
+    sharp = _whole(extras.get("gxupscalesharpness"))
+    out["sharpness"] = 20 if sharp is None else min(max(sharp, 0), 100)
+    out["shadow_map"] = extras.get("gxshadowmap", "").strip().lower() in ("on", "1", "yes")
+    leaf = extras.get("gxalphatocoverage")
+    out["leaf_edges"] = True if leaf is None else leaf.strip().lower() in ("yes", "on", "1")
+    out["choices"].update(upscaler=list(UPSCALERS), upscale_level=list(UPSCALE_LEVELS), sharpness=list(SHARPNESS))
+    out["route"] = ""
+    if user_dir:
+        try:
+            with open(os.path.join(user_dir, GRAPHICS_STATUS), encoding="utf-8", errors="replace") as f:
+                out["route"] = f.readline().strip()
+        except OSError:
+            pass
+    return out
+
+
+def set_graphics(user_dir, what, value, running=None, modes=()):
+    """One row of the Graphics box: a switch (a real bool), a choice (one of its values) or "size" ([w, h] from the
+    list the box shows). Detail = Custom also writes TextureReduction, first: without that line the game's default
+    is -1."""
+    writes, file = [], OPTIONS_FILE
+    plain = isinstance(value, (int, str)) and not isinstance(value, bool)
+    if what == "upscaler" and plain and value in UPSCALERS:
+        file = GRAPHICS_FILE
+        if value != "off" and graphics_settings(user_dir)["upscale_level"] == "custom":
+            writes.append(("GXUpscaleQuality", "quality"))     # never leave the game on the hidden custom + scale pair
+        writes.append(("GXUpscaler", value))
+    elif what == "upscale_level" and plain and value in UPSCALE_LEVELS:
+        writes, file = [("GXUpscaleQuality", value)], GRAPHICS_FILE
+    elif what == "sharpness" and plain and value in SHARPNESS:
+        writes, file = [("GXUpscaleSharpness", str(value))], GRAPHICS_FILE
+    elif what == "shadow_map" and isinstance(value, bool):
+        writes, file = [("GXShadowMap", "on" if value else "off")], GRAPHICS_FILE
+    elif what == "leaf_edges" and isinstance(value, bool):
+        writes, file = [("GXAlphaToCoverage", "yes" if value else "no")], GRAPHICS_FILE
+    elif what in GRAPHICS_SWITCHES and isinstance(value, bool):
+        writes.append((GRAPHICS_SWITCHES[what][0], "yes" if value else "no"))
+    elif (what in GRAPHICS_CHOICES and not isinstance(value, bool) and isinstance(value, (int, str))
+          and value in GRAPHICS_CHOICES[what][1]):
+        if what == "detail" and value == "Custom":
+            writes.append(("TextureReduction", str(graphics_settings(user_dir)["textures"])))
+        writes.append((GRAPHICS_CHOICES[what][0], str(value)))
+    elif (what == "size" and isinstance(value, (list, tuple)) and len(value) == 2
+          and all(isinstance(n, int) and not isinstance(n, bool) for n in value)
+          and list(value) in graphics_settings(user_dir, modes)["sizes"]):
+        writes.append(("Resolution", f"{value[0]} {value[1]}"))
+    else:
+        raise DeskError(NOT_GRAPHICS)
+    _hud_gate(user_dir, running)
+    for key, text in writes:
+        _hud_write(user_dir, key, text, file)
+
+
+# The Sound and Controls boxes: more of the game's own Options.ini (OptionPreferences.cpp). A level is a whole number
+# in its range; a switch is yes / no (the game reads only "yes" as on) and may stand for more than one key.
+OPTION_LEVELS = {                # what: (key, lowest, highest)
+    "music": ("MusicVolume", 0, 100),       "sounds": ("SFXVolume", 0, 100),      "sounds3d": ("SFX3DVolume", 0, 100),
+    "voices": ("VoiceVolume", 0, 100),      "money": ("MoneyTransactionVolume", 0, 100),
+    "scroll": ("ScrollFactor", 5, 200),     "shot_quality": ("JpegQuality", 50, 95),
+}
+OPTION_SWITCHES = {              # what: ((key, the game's default when that key is absent), ...); on when any is on
+    "right_click": (("UseAlternateMouse", False),),
+    "right_drag": (("UseRightMouseScrollWithAlternateMouse", False),),
+    "double_click": (("UseDoubleClickAttackMove", False),),
+    "retaliate": (("Retaliation", True),),
+    "edge_scroll": (("ScreenEdgeScrollEnabledInWindowedApp", False), ("ScreenEdgeScrollEnabledInFullscreenApp", True)),
+    "keep_mouse": (("CursorCaptureEnabledInWindowedGame", True), ("CursorCaptureEnabledInFullscreenGame", True)),
+    "anchor": (("DrawScrollAnchor", False),),
+    "anchor_moves": (("MoveScrollAnchor", True),),
+    "money_rate": (("ShowMoneyPerMinute", False),),
+    "keep_replays": (("ArchiveReplays", True),),
+}
+OPTION_SIZES = {"fps": "RenderFpsFontSize", "clock": "SystemTimeFontSize", "timer": "GameTimeFontSize"}
+TEXT_SIZES = (0, 5, 8, 12, 16)                      # 0 hides the readout; 8 is the game's own
+NOT_OPTION = "That is not a sound or controls choice."
+
+
+def option_settings(user_dir):
+    """What the Sound and Controls boxes show: every OPTION_LEVELS row (a whole number, or None for "the game's
+    own": the key is absent), every OPTION_SWITCHES row (on when any of its keys says yes), every OPTION_SIZES row,
+    plus "ranges" and "sizes" for the page."""
+    lines = _hud_lines(user_dir, OPTIONS_FILE) if user_dir else {}
+    out = {"ranges": {w: [low, high] for w, (_, low, high) in OPTION_LEVELS.items()}, "sizes": list(TEXT_SIZES)}
+    for what, (key, low, high) in OPTION_LEVELS.items():
+        try:
+            out[what] = min(max(int(round(float(lines.get(key.lower(), "")))), low), high)
+        except (ValueError, OverflowError):
+            out[what] = None
+    for what, keys in OPTION_SWITCHES.items():
+        out[what] = any(lines[k.lower()].strip().lower() == "yes" if k.lower() in lines else default for k, default in keys)
+    for what, key in OPTION_SIZES.items():
+        n = _whole(lines.get(key.lower()))
+        out[what] = 8 if n is None else max(n, 0)
+    return out
+
+
+def set_option(user_dir, what, value, running=None):
+    """One row of the Sound or Controls box into Options.ini; every other line stays as it is."""
+    whole = isinstance(value, int) and not isinstance(value, bool)
+    if what in OPTION_LEVELS and whole and OPTION_LEVELS[what][1] <= value <= OPTION_LEVELS[what][2]:
+        writes = [(OPTION_LEVELS[what][0], str(value))]
+    elif what in OPTION_SWITCHES and isinstance(value, bool):
+        writes = [(key, "yes" if value else "no") for key, _ in OPTION_SWITCHES[what]]
+    elif what in OPTION_SIZES and whole and value in TEXT_SIZES:
+        writes = [(OPTION_SIZES[what], str(value))]
+    else:
+        raise DeskError(NOT_OPTION)
+    _hud_gate(user_dir, running)
+    _hud_write_all(user_dir, writes, OPTIONS_FILE)
+
+
+KEYS_FILE = "CommandButtonHotKeys.ini"              # the game's own key file: the user's key bindings live here too
+KEY_CORNERS = ("BottomLeft", "BottomRight", "TopLeft", "TopRight")     # the game's own words (HotKey.cpp)
+
+
+def hotkey_settings(user_dir):
+    """The shortcut letter on buttons: {"on", "corner"}. The game's defaults are on and BottomLeft."""
+    lines = _hud_lines(user_dir, KEYS_FILE) if user_dir else {}
+    corner = {c.lower(): c for c in KEY_CORNERS}.get(lines.get("gxhotkeybadgecorner", "").lower(), KEY_CORNERS[0])
+    return {"on": lines.get("showhotkeyindicators", "yes").strip().lower() not in ("no", "off", "false", "0"),
+            "corner": corner}
+
+
+def set_hotkeys(user_dir, what, value, running=None):
+    """One choice for the shortcut letter: "on" (on/off) or "corner" (one of KEY_CORNERS). Only that line changes."""
+    if what == "on":
+        key, text = "ShowHotKeyIndicators", "yes" if value else "no"
+    elif what == "corner" and value in KEY_CORNERS:
+        key, text = "GXHotKeyBadgeCorner", value
+    else:
+        raise DeskError("That is not a shortcut letter choice.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, text, KEYS_FILE)
+
+
+STRIKES_FILE = "GXStrikes.ini"                      # strike warnings: Strikes = On / Off, WarnSeconds (GXStrikeWarn.h)
+STRIKE_SECONDS = (30, 60, 90, 120)
+
+
+def strikes_settings(user_dir):
+    """The strike warnings' and attack alerts' choices: {"on", "seconds", "attacks"}. No file, or no line, is on
+    with 60 seconds."""
+    lines = _hud_lines(user_dir, STRIKES_FILE, "ascii") if user_dir else {}
+    seconds = _number(lines.get("warnseconds")) or 60
+    return {"on": _is_on(lines.get("strikes", "on")), "seconds": min(max(seconds, 10), 300),
+            "attacks": _is_on(lines.get("attacks", "on"))}
+
+
+def set_strikes(user_dir, what, value, running=None):
+    """One choice for the strike warnings: "on" (on/off) or "seconds" (one of STRIKE_SECONDS)."""
+    if what == "on":
+        key, text = "Strikes", "On" if value else "Off"
+    elif what == "attacks":
+        key, text = "Attacks", "On" if value else "Off"     # the attack alerts (GXAttackAlert.h), same file
+    elif what == "seconds" and value in STRIKE_SECONDS:
+        key, text = "WarnSeconds", str(value)
+    else:
+        raise DeskError("That is not a strike warning choice.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, text, STRIKES_FILE, "ascii")
+
+
+NAMES_FILE = "GXNames.ini"                          # live button names: Names, Badges = On / Off, NameSize = percent
+NAME_SIZES = (60, 80, 100, 120, 140, 160)
+
+
+def _is_on(text):
+    return text.strip().lower() not in ("off", "no", "false", "0")
+
+
+def names_settings(user_dir):
+    """The live button names' choices: {"names", "badges", "size"}. No file, or no line, is on at 100 percent."""
+    lines = _hud_lines(user_dir, NAMES_FILE, "ascii") if user_dir else {}
+    size = _number(lines.get("namesize")) or 100
+    return {"names": _is_on(lines.get("names", "on")), "badges": _is_on(lines.get("badges", "on")),
+            "size": min(max(size, NAME_SIZES[0]), NAME_SIZES[-1])}
+
+
+def set_names(user_dir, what, value, running=None):
+    """One choice for the live button names: "names" or "badges" (on/off), or "size" (one of NAME_SIZES)."""
+    if what in ("names", "badges"):
+        key, text = what.capitalize(), "On" if value else "Off"
+    elif what == "size" and value in NAME_SIZES:
+        key, text = "NameSize", str(value)
+    else:
+        raise DeskError("That is not a names choice.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, text, NAMES_FILE, "ascii")
+
+
+# ---------------------------------------------------------------- the Keys page (read only)
+
+# Our game build writes its final key table to <user data>\GXKeyList.txt at every start (the contract is in
+# docs/superpowers/specs/2026-12-24-field-desk-keys-page-design.md, Part 1). Field Desk only shows it.
+KEYS_LIST = "GXKeyList.txt"
+KEYS_MARK = b"GXKeyList.txt"                 # a game build that writes the list names the file
+KEYS_HEAD = "# GXKeyList 1"
+USER_KEYS = "GXUserKeys.ini"
+KEY_FIELDS = ("source", "action", "key", "mods", "transition", "usable", "category", "name", "description")
+KEY_HIDDEN = ("DEMO_", "DEBUG_", "CHEAT_")   # debug-only records
+
+KEY_SECTIONS = ("Camera", "Saved views", "Groups", "Selecting", "Orders", "Screen", "Chat and beacons",
+                "Speed and replay", "Vanguard extras", "Our build", "Other")
+# The first pattern an action matches names its section (an action is read without BEGIN_ / END_ and its number).
+KEY_SECTION_OF = (
+    (r"SAVE_VIEW|VIEW_VIEW", "Saved views"),
+    (r"(CREATE|SELECT|ADD|VIEW)_TEAM", "Groups"),
+    (r"CAMERA|VIEW_COMMAND_CENTER|VIEW_LAST_RADAR_EVENT|SCROLL|ZOOM|ROTATE", "Camera"),
+    (r"CHAT|BEACON", "Chat and beacons"),
+    (r"REPLAY|PAUSE|SPEED|FAST_FORWARD|FRAME|TIME_SCALE|RENDER_FPS", "Speed and replay"),
+    (r"SELECT|PREFER_SELECTION", "Selecting"),
+    (r"STOP|FORMATION|FORCEATTACK|FORCEMOVE|WAYPOINTS|CHEER|SCATTER|GUARD|ATTACK_MOVE|DEPLOY|FOLLOW", "Orders"),
+    (r"OPTIONS|TOGGLE|SCREENSHOT|DIPLOMACY|HUD|CONTROL_BAR", "Screen"),
+)
+KEY_CATEGORY_SECTION = {"TEAM": "Groups", "SELECTION": "Selecting", "CONTROL": "Orders", "INTERFACE": "Screen",
+                        "MISC": "Screen"}
+# Plain names for the records that ship without one.
+KEY_PLAIN_NAMES = {
+    "CAMERA_ZOOM_IN": "Zoom in", "CAMERA_ZOOM_OUT": "Zoom out", "CAMERA_ROTATE_LEFT": "Turn the camera left",
+    "CAMERA_ROTATE_RIGHT": "Turn the camera right", "CAMERA_RESET": "Reset the camera",
+    "TOGGLE_CAMERA_TRACKING_DRAWABLE": "Camera follows the selected unit",
+    "FORCEATTACK": "Force attack", "FORCEMOVE": "Force move", "WAYPOINTS": "Set waypoints",
+    "PREFER_SELECTION": "Select only, give no order",
+    "CHAT_ALLIES": "Chat with allies", "CHAT_EVERYONE": "Chat with everyone", "CHAT_PLAYERS": "Chat with players",
+    "DIPLOMACY": "Diplomacy screen", "PLACE_BEACON": "Place a beacon", "DELETE_BEACON": "Delete the beacon",
+    "TOGGLE_FAST_FORWARD_REPLAY": "Fast forward a replay", "TOGGLE_PAUSE": "Pause",
+    "TOGGLE_GAME_HUD": "Show or hide the Vanguard HUD", "TOGGLE_HUD_OVERLAY": "Show or hide the HUD overlay",
+    "TOGGLE_CONTROL_BAR": "Show or hide the control bar", "TAKE_SCREENSHOT": "Take a screenshot",
+    "OPTIONS": "Options menu", "SELECT_HERO": "Select the hero",
+    "ALT_CAMERA_ROTATE_LEFT": "Turn the camera left, a step", "ALT_CAMERA_ROTATE_RIGHT": "Turn the camera right, a step",
+    "DECREASE_LOGIC_TIME_SCALE": "Slow the game down", "INCREASE_LOGIC_TIME_SCALE": "Speed the game up",
+    "DECREASE_MAX_RENDER_FPS": "Lower the FPS limit", "INCREASE_MAX_RENDER_FPS": "Raise the FPS limit",
+    "TAKE_SCREENSHOT_PNG": "Take a screenshot (PNG)", "TOGGLE_PLAYER_OBSERVER": "Switch between player and observer",
+    "STEP_FRAME": "Step one frame", "STEP_FRAME_ALT": "Step one frame (other key)",
+    "TOGGLE_PAUSE_ALT": "Pause (other key)",
+}
+KEY_WORDS = {
+    "TICK": "`", "ESC": "Esc", "BACKSPACE": "Backspace", "DEL": "Delete", "INS": "Insert", "ENTER": "Enter",
+    "TAB": "Tab", "SPACE": "Space", "CAPSLOCK": "Caps Lock", "COMMA": ",", "PERIOD": ".", "SLASH": "/",
+    "BACKSLASH": "\\", "MINUS": "-", "EQUAL": "=", "SEMICOLON": ";", "APOSTROPHE": "'", "LBRACKET": "[",
+    "RBRACKET": "]", "LEFT": "Left arrow", "RIGHT": "Right arrow", "UP": "Up arrow", "DOWN": "Down arrow",
+    "HOME": "Home", "END": "End", "PGUP": "Page Up", "PGDN": "Page Down", "KPPLUS": "Numpad +",
+    "KPMINUS": "Numpad -", "KPSTAR": "Numpad *", "KPSLASH": "Numpad /", "KPENTER": "Numpad Enter",
+    "KPDEL": "Numpad .", "NUMLOCK": "Num Lock", "SCROLL": "Scroll Lock", "PAUSE": "Pause",
+    "SYSREQ": "Print Screen", "LSHIFT": "Left Shift", "RSHIFT": "Right Shift", "LCTRL": "Left Ctrl",
+    "RCTRL": "Right Ctrl", "LALT": "Left Alt", "RALT": "Right Alt",
+}
+
+
+def read_key_list(user_dir):
+    """The game's own key list: {"found", "mod", "when", "rows"}. A missing or headerless file is found False;
+    a row without its nine fields is skipped; nothing here raises."""
+    none = {"found": False, "mod": "", "when": None, "rows": []}
+    path = os.path.join(user_dir or "", KEYS_LIST)
+    try:
+        when = os.path.getmtime(path)
+        with open(path, "rb") as f:
+            lines = f.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return none
+    if not lines or lines[0].lstrip("\ufeff").strip() != KEYS_HEAD:
+        return none
+    mod, rows = "", []
+    for line in lines[1:]:
+        if line.startswith("#"):
+            if line.startswith("# mod="):
+                mod = line[len("# mod="):].strip()
+            continue
+        parts = line.split("\t")
+        if len(parts) == len(KEY_FIELDS) and parts[0] and parts[1]:
+            row = dict(zip(KEY_FIELDS, (p.strip() for p in parts)))
+            for text in ("name", "description"):          # the game's words for a label the mod never wrote
+                if row[text].startswith("MISSING:"):
+                    row[text] = ""
+            rows.append(row)
+    return {"found": True, "mod": mod, "when": float(when), "rows": rows}
+
+
+def user_key_actions(user_dir):
+    """The actions the user rebound themselves: the CommandMap block names of GXUserKeys.ini, upper case."""
+    import re
+    try:
+        with open(os.path.join(user_dir or "", USER_KEYS), encoding="latin-1") as f:
+            return {m.upper() for m in re.findall(r"(?mi)^\s*CommandMap\s+(\S+)", f.read())}
+    except OSError:
+        return set()
+
+
+def _key_word(key):
+    """`KEY_KP8` -> ("Numpad 8", "Numpad ", 8): the plain word, and for a numbered key its stem and number."""
+    import re
+    bare = key.upper()[4:] if key.upper().startswith("KEY_") else key.upper()
+    if bare in KEY_WORDS:
+        return KEY_WORDS[bare], None, None
+    m = re.fullmatch(r"(KP|F|)(\d+)", bare)
+    if m:
+        stem = {"KP": "Numpad ", "F": "F", "": ""}[m.group(1)]
+        return stem + m.group(2), stem, int(m.group(2))
+    return (bare if len(bare) == 1 else bare.capitalize()), None, None
+
+
+def _mod_caps(mods):
+    parts = set(mods.upper().split("_"))
+    return [word for name, word in (("CTRL", "Ctrl"), ("ALT", "Alt"), ("SHIFT", "Shift")) if name in parts]
+
+
+def _key_name(row, action):
+    return row["name"] or KEY_PLAIN_NAMES.get(action) or action.replace("_", " ").capitalize()
+
+
+def _key_section(row, action):
+    import re
+    if row["source"] == "general":
+        return "Vanguard extras"
+    if row["source"] == "ours":
+        return "Our build"
+    for pattern, title in KEY_SECTION_OF:
+        if re.search(pattern, action):
+            return title
+    return KEY_CATEGORY_SECTION.get(row["category"].upper(), "Other")
+
+
+# ---------------------------------------------------------------- maps (read only)
+
+# The Maps page: every folder of <user data>\Maps, sorted into the Chaos campaign sets ("China01 Chaos Tank",
+# "USA 07 Chaos Laser - Unlocked": side, mission number, general, what was changed), other missions, and the rest.
+MAPS_DIR = "Maps"
+_MAP_SET = None
+MAP_SIDES = ("China", "USA", "GLA")
+
+
+def map_row(folder):
+    """How one Maps folder is filed: {"folder", "side", "group", "no", "title", "variant"}. `side` is China / USA /
+    GLA for a Chaos campaign map, "Missions" for another author's mission, else "Other"."""
+    import re
+    global _MAP_SET
+    if _MAP_SET is None:
+        _MAP_SET = re.compile(r"^(China|USA|GLA)\s?(\d{1,2})\s+Chaos\s+(.+)$", re.I)
+    m = _MAP_SET.match(folder)
+    if m:
+        side = next(s for s in MAP_SIDES if s.lower() == m.group(1).lower())
+        general, _, variant = m.group(3).partition(" - ")
+        general = re.sub(r"\s+General\b", "", general, flags=re.I).replace("Artility", "Artillery").strip()
+        extra = re.search(r"\s+(Ver\d+)$", general, re.I)
+        if extra:
+            general, variant = general[:extra.start()], (extra.group(1) + " " + variant).strip()
+        return {"folder": folder, "side": side, "group": side + ": " + general, "no": int(m.group(2)),
+                "title": "Mission " + m.group(2).zfill(2), "variant": variant.strip()}
+    low = folder.lower()
+    mission = "mission" in low or low.startswith("[coop]")
+    title = re.sub(r"^\[(mission|coop)\]\s*", "", folder, flags=re.I)
+    return {"folder": folder, "side": "Missions" if mission else "Other",
+            "group": "Other missions" if mission else "Skirmish and other maps", "no": 0, "title": title,
+            "variant": "Co-op" if low.startswith("[coop]") else ""}
+
+
+# The user's own mission notes (scout reports, guides) as .md files: one folder per campaign set ("China Chaos
+# Tank"), one note per mission ("China02 - Scout Report.md", "USA11 Laser - Trip Wires and Guide.md"). The folder is
+# the user's pick (settings "guides_dir"); only the names in it are read, never a note's text.
+GUIDE_BASE = {"China": "Tank", "GLA": "Stealth", "USA": "Laser"}     # the set each play-as set was copied from
+_GUIDE_SET = _GUIDE_NOTE = None
+
+
+def map_guides(guides_dir):
+    """{(side, general in lower case, mission number): the note's full path}; empty when the folder is not there."""
+    import re
+    global _GUIDE_SET, _GUIDE_NOTE
+    if _GUIDE_SET is None:
+        _GUIDE_SET = re.compile(r"^(China|USA|GLA)\s+Chaos\s+(.+)$", re.I)
+        _GUIDE_NOTE = re.compile(r"^(China|USA|GLA)\s?(\d{1,2})\b.*\.md$", re.I)
+    out = {}
+    if not guides_dir:
+        return out
+    try:
+        with os.scandir(guides_dir) as sets:
+            folders = sorted((e for e in sets if e.is_dir() and _GUIDE_SET.match(e.name)), key=lambda e: e.name.lower())
+        for folder in folders:
+            side, general = _GUIDE_SET.match(folder.name).groups()
+            with os.scandir(folder.path) as notes:
+                for e in sorted(notes, key=lambda e: e.name.lower()):
+                    note = _GUIDE_NOTE.match(e.name) if e.is_file() else None
+                    if note and note.group(1).lower() == side.lower():
+                        out.setdefault((side.lower(), general.strip().lower(), int(note.group(2))), e.path)
+    except OSError:
+        pass
+    return out
+
+
+def map_guide(folder, guides):
+    """The note for one Maps folder: (path, "" or the set it was written for), or ("", ""). A play-as copy has no
+    note of its own, so it gets the note of the set it was copied from."""
+    row = map_row(folder)
+    side, _, general = row["group"].partition(": ")
+    if side not in MAP_SIDES:
+        return "", ""
+    own = guides.get((side.lower(), general.lower(), row["no"]))
+    if own:
+        return own, ""
+    base = GUIDE_BASE[side]
+    if general.lower() in ("artillery", base.lower()):
+        return "", ""
+    borrowed = guides.get((side.lower(), base.lower(), row["no"]))
+    return (borrowed, base) if borrowed else ("", "")
+
+
+def guide_link(note, obsidian=False):
+    """What to hand the PC to open a note: the note itself, or Obsidian's own link to it when Obsidian is there."""
+    from urllib.parse import quote
+    return "obsidian://open?path=" + quote(note, safe="") if obsidian else note
+
+
+def has_obsidian():
+    """True when this PC knows what to do with an obsidian:// link."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, "obsidian"):
+            return True
+    except (ImportError, OSError):
+        return False
+
+
+# Missions the user ticked as beaten: a list of Maps folder names beside our settings. The game keeps no record of a
+# win for a mission started from its Skirmish menu, so the tick is the user's own.
+DONE = os.path.join(os.path.dirname(SETTINGS), "done.json")
+
+
+def load_done(path=DONE):
+    """The ticked folder names, in lower case; empty when there is no readable list."""
+    return {n.lower() for n in _read_list(path)[0] if isinstance(n, str)}
+
+
+def set_done(folder, on, path=DONE):
+    """Tick or untick one Maps folder name. One writer at a time."""
+    if not isinstance(folder, str) or not folder.strip() or not isinstance(on, bool):
+        raise DeskError("That is not a mission to tick.")
+    with _WRITING:
+        data, readable = _read_list(path)
+        done = {n.lower() for n in data if isinstance(n, str)}
+        (done.add if on else done.discard)(folder.lower())
+        try:
+            _write_list(sorted(done), path, readable, indent=1)
+        except OSError as e:
+            raise DeskError(f"Could not keep the tick: {e}") from e
+
+
+def maps_page(user_dir, saves=(), guides=None, done=()):
+    """{"found", "count", "sides": [name, ...], "groups": [{"title", "side", "rows": [{"folder", "title", "variant",
+    "saves", "last"}]}]}: the Chaos sets first (China, USA, GLA; by general), then other missions, then the rest.
+    `saves`: saves_page rows, to say how many saves a map has and when the last one was made. `guides`: map_guides(),
+    to mark the rows that have a note ("guide": "" for none, "own", or the set the note was written for). `done`:
+    load_done(), the missions the user ticked as beaten ("done" on each row)."""
+    folder = os.path.join(user_dir, MAPS_DIR) if user_dir else ""
+    try:
+        with os.scandir(folder or os.devnull) as found:
+            names = sorted((e.name for e in found if e.is_dir()), key=str.lower)
+    except OSError:
+        return {"found": False, "count": 0, "sides": [], "groups": []}
+    made = {}
+    for s in saves:
+        key = s.get("map", "").lower()
+        key = key[:-4] if key.endswith(".map") else key
+        if key:
+            n, last = made.get(key, (0, 0))
+            made[key] = (n + 1, max(last, s.get("when", 0)))
+    order = {s: i for i, s in enumerate(MAP_SIDES + ("Missions", "Other"))}
+    groups = {}
+    for n in names:
+        row = map_row(n)
+        count, last = made.get(n.lower(), (0, 0))
+        g = groups.setdefault(row["group"], {"title": row["group"], "side": row["side"], "rows": []})
+        note, written_for = map_guide(n, guides) if guides else ("", "")
+        g["rows"].append({"folder": n, "title": row["title"], "variant": row["variant"], "no": row["no"],
+                          "saves": count, "last": last, "guide": (written_for or "own") if note else "",
+                          "done": n.lower() in done})
+    out = sorted(groups.values(), key=lambda g: (order[g["side"]], g["title"].lower()))
+    for g in out:
+        g["rows"].sort(key=lambda r: (r["no"], r["variant"].lower(), r["folder"].lower()))
+        for r in g["rows"]:
+            del r["no"]
+    return {"found": True, "count": len(names), "groups": out,
+            "sides": [s for s in order if any(g["side"] == s for g in out)]}
+
+
+def map_folder(user_dir, name):
+    """The full path of one Maps folder, or "": `name` must be a plain name of a folder that is there."""
+    if not user_dir or not isinstance(name, str) or not name.strip(" .") or name != os.path.basename(name) \
+            or any(ch in name for ch in "\\/:"):
+        return ""
+    full = os.path.join(user_dir, MAPS_DIR, name)
+    return full if os.path.isdir(full) else ""
+
+
+MAP_PREVIEWS = "MapPreviews"                        # the game's own cache: userdata_maps_<folder>_<map>.tga, lower case
+MAP_SIDE = 256
+
+
+_PICTURING = threading.Lock()
+
+
+def _data_uri(source, cache_dir, kind, widest, quality=85):
+    """A picture file as a JPEG data URI no wider than `widest`, kept in the cache under the file's path, size and
+    date; None when it could not be made (the page may ask again)."""
+    import base64
+    import hashlib
+    try:
+        st = os.stat(source)
+        mark = hashlib.sha256(f"{os.path.abspath(source).lower()}|{st.st_size}|{st.st_mtime_ns}|{widest}".encode()).hexdigest()[:24]
+        cached = os.path.join(cache_dir, f"{kind}-{mark}.jpg")
+        if not os.path.isfile(cached):
+            with _PICTURING:                        # one maker at a time: Windows refuses to replace a file being read
+                if not os.path.isfile(cached):
+                    from PIL import Image
+                    with Image.open(source) as im:
+                        im = im.convert("RGB")
+                        if im.width > widest:
+                            im = im.resize((widest, max(1, round(im.height * widest / im.width))), Image.LANCZOS)
+                        os.makedirs(cache_dir, exist_ok=True)
+                        new = f"{cached}.{os.getpid()}.new"
+                        im.save(new, "JPEG", quality=quality)
+                    os.replace(new, cached)
+        with open(cached, "rb") as f:
+            return "data:image/jpeg;base64," + base64.b64encode(f.read()).decode("ascii")
+    except Exception:                               # PIL raises many kinds for a file that is not a picture
+        return None
+
+
+def map_picture_file(user_dir, name):
+    """The small map picture of one Maps folder: the .tga beside its .map, else the game's own cached preview."""
+    folder = map_folder(user_dir, name)
+    if not folder:
+        return ""
+    try:
+        with os.scandir(folder) as found:
+            own = sorted(e.name for e in found if e.is_file() and e.name.lower().endswith(".tga"))
+    except OSError:
+        own = []
+    for n in sorted(own, key=lambda n: n.lower() != name.lower() + ".tga"):
+        return os.path.join(folder, n)
+    cached = os.path.join(user_dir, MAP_PREVIEWS, f"userdata_maps_{name.lower()}_{name.lower()}.tga")
+    return cached if os.path.isfile(cached) else ""
+
+
+def map_picture(user_dir, name, cache_dir=PICTURE_DIR):
+    """One map's picture as a data URI; "" when it has none, None when the picture could not be read."""
+    source = map_picture_file(user_dir, name)
+    return _data_uri(source, cache_dir, "map", MAP_SIDE) if source else ""
+
+
+# ---------------------------------------------------------------- screenshots (read only)
+
+SHOTS_DIR = "Screenshots"
+SHOT_KINDS = (".jpg", ".jpeg", ".png", ".bmp")
+SHOT_SMALL, SHOT_LARGE = 420, 1920
+
+
+def shots_page(user_dir):
+    """{"found", "count", "bytes", "rows": [{"file", "when", "bytes"}]}: the game's screenshots, newest first."""
+    folder = os.path.join(user_dir, SHOTS_DIR) if user_dir else ""
+    rows = []
+    try:
+        with os.scandir(folder or os.devnull) as found:
+            for e in found:
+                if e.is_file() and e.name.lower().endswith(SHOT_KINDS):
+                    st = e.stat()
+                    rows.append({"file": e.name, "when": st.st_mtime, "bytes": st.st_size})
+    except OSError:
+        return {"found": False, "count": 0, "bytes": 0, "rows": []}
+    rows.sort(key=lambda r: (-r["when"], r["file"].lower()))
+    return {"found": True, "count": len(rows), "bytes": sum(r["bytes"] for r in rows), "rows": rows}
+
+
+def shot_file(user_dir, name):
+    """The full path of one screenshot, or "": `name` must be a plain file name that is there."""
+    if not user_dir or not isinstance(name, str) or not name or name != os.path.basename(name) \
+            or any(ch in name for ch in "\\/:") or not name.lower().endswith(SHOT_KINDS):
+        return ""
+    full = os.path.join(user_dir, SHOTS_DIR, name)
+    return full if os.path.isfile(full) else ""
+
+
+NO_BIN = "That folder has no Recycle Bin, so the picture stays. Remove it from the folder yourself."
+
+
+def has_bin(path, query=None):
+    """True when the drive of `path` keeps a Recycle Bin (a network share and some removable drives do not: there
+    Windows would remove a file for good). `query(root)`: the Windows question, 0 for yes."""
+    drive = os.path.splitdrive(os.path.abspath(path))[0]
+    if len(drive) != 2 or drive[1] != ":":          # \\server\share and anything that is not a drive letter
+        return False
+    if query is None:
+        def query(root):
+            import ctypes
+
+            class Info(ctypes.Structure):           # SHQUERYRBINFO
+                _pack_ = 1 if ctypes.sizeof(ctypes.c_void_p) == 4 else 8
+                _fields_ = [("cbSize", ctypes.c_ulong), ("size", ctypes.c_longlong), ("items", ctypes.c_longlong)]
+            info = Info(ctypes.sizeof(Info), 0, 0)
+            return ctypes.windll.shell32.SHQueryRecycleBinW(root, ctypes.byref(info))
+    try:
+        return query(drive + "\\") == 0
+    except Exception:                               # noqa: BLE001 - no answer is "no bin": the file stays
+        return False
+
+
+def recycle(path):
+    """Move one file to the Windows Recycle Bin (it can be put back from there). Raises DeskError when Windows
+    refuses, or on a PC without a Recycle Bin."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class Op(ctypes.Structure):                 # SHFILEOPSTRUCTW
+            _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR),
+                        ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_ushort), ("aborted", wintypes.BOOL),
+                        ("maps", ctypes.c_void_p), ("title", wintypes.LPCWSTR)]
+        full = os.path.abspath(path)
+        if not has_bin(full):
+            raise DeskError(NO_BIN)
+        # FO_DELETE; FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI: to the bin, no Windows dialog;
+        # FOF_WANTNUKEWARNING: should Windows still mean to remove it for good, it asks first
+        op = Op(None, 3, full + "\0\0", None, 0x40 | 0x10 | 0x4 | 0x400 | 0x4000, False, None, None)
+        code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    except (ImportError, AttributeError, OSError) as e:
+        raise DeskError(f"{NO_BIN} ({e})") from e
+    if code or op.aborted or os.path.exists(path):
+        raise DeskError("Windows did not move the picture to the Recycle Bin.")
+
+
+def remove_shots(user_dir, names, recycler=recycle):
+    """Several screenshots to the Recycle Bin. Returns how many went; raises DeskError (after trying them all) when
+    some did not, saying how many."""
+    if not isinstance(names, (list, tuple)) or not names or len(names) > 2000:
+        raise DeskError("No pictures were picked.")
+    moved, last = 0, ""
+    for name in names:
+        try:
+            remove_shot(user_dir, name, recycler)
+            moved += 1
+        except DeskError as e:
+            last = str(e)
+    if moved < len(names):
+        stayed = len(names) - moved
+        raise DeskError(f"{moved} moved to the Recycle Bin, {stayed} stayed. {last}")
+    return moved
+
+
+def remove_shot(user_dir, name, recycler=recycle):
+    """One screenshot to the Recycle Bin: a plain file name of Screenshots, nothing else."""
+    file = shot_file(user_dir, name)
+    if not file:
+        raise DeskError("That picture is not there.")
+    recycler(file)
+
+
+def shot_picture(user_dir, name, large=False, cache_dir=PICTURE_DIR):
+    """One screenshot as a data URI (small for the page, large for the viewer); "" when it is not there, None when
+    it could not be read."""
+    source = shot_file(user_dir, name)
+    return _data_uri(source, cache_dir, "shot", SHOT_LARGE if large else SHOT_SMALL, 82) if source else ""
+
+
+# ---------------------------------------------------------------- backup of saves and settings
+
+BACKUPS = "Field Desk backups"                      # beside the game's user folder, never inside it
+BACKUP_KINDS = (".ini",)                            # the settings files in the user folder's top level
+
+
+UNFINISHED_BACKUP = ".part"                         # a backup is copied under this name and renamed when whole
+
+
+def backups_dir(user_dir):
+    return os.path.join(os.path.dirname(os.path.abspath(user_dir)), BACKUPS)
+
+
+def backups(user_dir):
+    """{"folder", "count", "last": name of the newest ("" when none), "when": its date in seconds}."""
+    folder = backups_dir(user_dir) if user_dir else ""
+    try:
+        with os.scandir(folder or os.devnull) as found:
+            made = sorted((e.name, e.stat().st_mtime) for e in found if e.is_dir() and not e.name.endswith(UNFINISHED_BACKUP))
+    except OSError:
+        made = []
+    return {"folder": folder, "count": len(made), "last": made[-1][0] if made else "", "when": made[-1][1] if made else 0}
+
+
+def backup_user(user_dir, now=None):
+    """Copy the saved games and every settings file of the game's user folder into a new dated folder beside it.
+    Returns {"folder", "files", "bytes"}. Nothing in the user folder is changed; an old backup is never touched."""
+    import shutil
+    if not user_dir or not os.path.isdir(user_dir):
+        raise DeskError(NO_USER_DIR)
+    stamp = time.strftime("%Y-%m-%d %H%M%S", time.localtime(time.time() if now is None else now))
+    whole, files, size = os.path.join(backups_dir(user_dir), stamp), 0, 0
+    target = whole + UNFINISHED_BACKUP
+    try:
+        if os.path.exists(whole) or os.path.exists(target):
+            raise DeskError("A backup was made this very second. Try again.")
+        os.makedirs(target)
+        with os.scandir(user_dir) as found:
+            tops = sorted(e.name for e in found if e.is_file() and e.name.lower().endswith(BACKUP_KINDS))
+        saves = os.path.join(user_dir, SAVE_DIR)
+        pairs = [(os.path.join(user_dir, n), os.path.join(target, n)) for n in tops]
+        if os.path.isdir(saves):
+            os.makedirs(os.path.join(target, SAVE_DIR))
+            with os.scandir(saves) as found:
+                pairs += [(e.path, os.path.join(target, SAVE_DIR, e.name)) for e in sorted(found, key=lambda e: e.name) if e.is_file()]
+        for source, copy in pairs:
+            shutil.copy2(source, copy)
+            files, size = files + 1, size + os.path.getsize(copy)
+        os.replace(target, whole)
+    except OSError as e:
+        shutil.rmtree(target, ignore_errors=True)   # our own half-made folder: a backup is whole or not there
+        raise DeskError(f"No backup was made: a file could not be copied ({e}). Close the game and try again.") from e
+    return {"folder": whole, "files": files, "bytes": size}
+
+
+# ---------------------------------------------------------------- replays (read only)
+
+REPLAY_DIRS = ("Replays", "ArchivedReplays")        # the last match, and the dated copies the game keeps
+REPLAY_READ = 16384
+COMPUTERS = {"E": "Easy", "M": "Medium", "H": "Hard", "B": "Brutal"}
+_REPLAY_GAME = None
+
+
+def read_replay(path, map_names=()):
+    """The head of one .rep file (Recorder.cpp startRecording): {"start", "seconds", "map", "players": [names],
+    "computers": [Easy / Medium / Hard / Brutal], "read"}. The match's set-up line is found by its own words
+    ("M=..;..;S=..;"), so every header version reads the same. `map_names`: real folder names, to give the map its
+    capitals back."""
+    import re
+    import struct
+    global _REPLAY_GAME
+    if _REPLAY_GAME is None:
+        _REPLAY_GAME = re.compile(rb"M=[0-9A-Fa-f]{2}([\x20-\x3a\x3c-\x7e]*);[\x20-\x7e]*?;S=([\x20-\x3a\x3c-\x7e]*);")
+    out = {"start": 0, "seconds": 0, "map": "", "players": [], "computers": [], "read": False}
+    try:
+        with open(path, "rb") as f:
+            head = f.read(REPLAY_READ)
+    except OSError:
+        return out
+    if len(head) < 18 or not head.startswith(b"GEN"):
+        return out
+    start, end = struct.unpack_from("<II", head, 6)
+    out["start"], out["seconds"] = start, end - start if end > start and end - start < 86400 else 0
+    game = _REPLAY_GAME.search(head)
+    if not game:
+        return out
+    from urllib.parse import unquote
+    name = unquote(game.group(1).decode("latin-1")).replace("\\", "/").rsplit("/", 1)[-1]      # the game writes %5B for [
+    out["map"] = next((n for n in map_names if n.lower() == name.lower()), name)
+    for slot in game.group(2).decode("latin-1").split(":"):
+        if slot[:1] == "H":
+            out["players"].append(slot[1:].split(",")[0])
+        elif slot[:1] == "C":
+            out["computers"].append(COMPUTERS.get(slot[1:2], "Computer"))
+    out["read"] = True
+    return out
+
+
+def replays_page(user_dir, map_names=()):
+    """{"found", "rows": [{"file", "folder", "when", "seconds", "map", "players", "computers", "bytes", "last",
+    "read"}]}: every replay the game kept, newest first. "last" marks the one in Replays (the game overwrites it)."""
+    rows, found = [], False
+    for folder in REPLAY_DIRS if user_dir else ():
+        try:
+            with os.scandir(os.path.join(user_dir, folder)) as files:
+                found = True
+                for e in files:
+                    if e.is_file() and e.name.lower().endswith(".rep"):
+                        st, head = e.stat(), read_replay(e.path, map_names)
+                        rows.append({"file": e.name, "folder": folder, "when": head["start"] or st.st_mtime,
+                                     "seconds": head["seconds"], "map": head["map"], "players": head["players"],
+                                     "computers": head["computers"], "bytes": st.st_size,
+                                     "last": folder == REPLAY_DIRS[0], "read": head["read"]})
+        except OSError:
+            pass
+    rows.sort(key=lambda r: (-r["when"], r["folder"], r["file"].lower()))
+    return {"found": found, "rows": rows}
+
+
+def prune_pictures(cache_dir=PICTURE_DIR, days=45, now=None):
+    """Remove the map and screenshot pictures the cache made more than `days` ago, and any left-over temp file older
+    than a day (a picture still wanted is made again in a blink). Returns how many went. Never raises."""
+    now, gone = time.time() if now is None else now, 0
+    try:
+        with os.scandir(cache_dir) as files:
+            for e in files:
+                name = e.name.lower()
+                old = now - e.stat().st_mtime
+                if e.is_file() and ((name.startswith(("map-", "shot-")) and name.endswith(".jpg") and old > days * 86400)
+                                    or (name.endswith(".new") and old > 86400)):
+                    os.remove(e.path)
+                    gone += 1
+    except OSError:
+        pass
+    return gone
+
+
+# ---------------------------------------------------------------- saved games (read only)
+
+# The game names its saves 00000041.sav; what the player typed, the map and the time are in the file's first block
+# (GameState::xfer, versions 1-3): "CHUNK_GameState", a size, the version byte, [v2+: the kind, the mission map], eight
+# 16-bit date fields, the description (16-bit letters), the map label. Only the first bytes of each file are read.
+SAVE_DIR = "Save"
+SAVE_HEAD = b"\x0fCHUNK_GameState"
+_saves_seen = {}                 # (path, size, mtime) -> row: a save never changes once written
+
+
+def read_save(path):
+    """{"name", "map", "when" (seconds, local time as the game wrote it), "between"} from a save's first block;
+    None when the file is not a save we can read."""
+    import datetime
+    import struct
+    try:
+        with open(path, "rb") as f:
+            data = f.read(2048)
+        if not data.startswith(SAVE_HEAD):
+            return None
+        at = len(SAVE_HEAD) + 4
+        version = data[at]
+        at += 1
+        kind = 0
+        if version >= 2:
+            kind = struct.unpack_from("<i", data, at)[0]
+            at += 4
+            at += 1 + data[at]                                  # the mission map name
+        year, month, day, _, hour, minute, second, _ = struct.unpack_from("<8H", data, at)
+        at += 16
+        letters = data[at]
+        name = data[at + 1:at + 1 + 2 * letters].decode("utf-16-le", "replace")
+        at += 1 + 2 * letters
+        label = data[at + 1:at + 1 + data[at]].decode("latin-1")
+        if len(data) < at + 1 + len(label):
+            return None
+        when = datetime.datetime(year, month, day, hour, minute, second).timestamp()
+    except (OSError, IndexError, ValueError, OverflowError, struct.error):
+        return None
+    return {"name": name.strip(), "map": label.strip(), "when": when, "between": kind == 1}
+
+
+# Which mod a save was made with is not in the save. Field Desk notes every Play (time, mod) beside its settings, so a
+# save made after that is known for sure; an older one is guessed from a word in its name or map, and says so.
+PLAYS = os.path.join(os.path.dirname(SETTINGS), "plays.json")
+PLAYS_KEEP = 500
+PLAY_LASTS = 24 * 3600                # a save more than a day after the last Play was not made in that session
+SAVE_WORDS = (("chaos", "Shockwave Chaos"), ("contra", "Contra X"))
+
+
+def load_plays(path=PLAYS):
+    """[(seconds, mod)] oldest first; [] when there is no readable note."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return sorted((float(p["at"]), str(p["mod"])) for p in data if isinstance(p, dict))
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def _read_list(path):
+    """(the JSON list in `path`, readable): ([], True) when there is no file, ([], False) when there is one that is
+    not a readable list, so a writer knows not to write over it."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return [], True
+    except (OSError, ValueError):
+        return [], False
+    return (data, True) if isinstance(data, list) else ([], False)
+
+
+def _write_list(data, path, readable=True, indent=None, sleep=time.sleep):
+    """Write a JSON list through a .new file. A file that could not be read is kept as <name>.bad first; the swap is
+    tried again when a reader holds the file for a moment."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if not readable and os.path.exists(path):
+        os.replace(path, path + ".bad")
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=indent)
+    for tries in range(5):
+        try:
+            os.replace(path + ".new", path)
+            return
+        except PermissionError:
+            if tries == 4:
+                raise
+            sleep(0.05)
+
+
+def _finite(value):
+    """A finite number from a note, or None."""
+    import math
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        value = float(value)
+    except OverflowError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _sessions(data):
+    out = []
+    for p in data:                                   # one bad record is left out; the others stay
+        at = _finite(p.get("at")) if isinstance(p, dict) else None
+        if at is not None and "mod" in p:
+            until = _finite(p.get("until"))
+            out.append({"at": at, "mod": str(p["mod"]), "until": until if until is not None and until >= at else None})
+    return sorted(out, key=lambda s: s["at"])
+
+
+def load_sessions(path=PLAYS):
+    """[{"at", "mod", "until"}] oldest first: each Play, and when its game ended (None when that was not seen)."""
+    return _sessions(_read_list(path)[0])
+
+
+def _keep_sessions(sessions, path, readable=True):
+    _write_list([{k: v for k, v in s.items() if v is not None} for s in sessions[-PLAYS_KEEP:]], path, readable)
+
+
+def note_play(mod, path=PLAYS, now=None):
+    """Remember that `mod` was started now. Never raises: a note must not stop Play."""
+    try:
+        with _WRITING:
+            data, readable = _read_list(path)
+            _keep_sessions(_sessions(data) + [{"at": time.time() if now is None else float(now), "mod": str(mod),
+                                               "until": None}], path, readable)
+    except Exception:                                  # noqa: BLE001
+        pass
+
+
+def note_play_end(path=PLAYS, now=None):
+    """Remember that the game of the last Play ended now. Never raises."""
+    try:
+        with _WRITING:
+            data, readable = _read_list(path)
+            sessions, now = _sessions(data), time.time() if now is None else float(now)
+            if readable and sessions and sessions[-1]["until"] is None and now >= sessions[-1]["at"]:
+                sessions[-1]["until"] = now
+                _keep_sessions(sessions, path)
+    except Exception:                                  # noqa: BLE001
+        pass
+
+
+PLAY_LONGEST = 24 * 3600               # a longer "session" is a PC left on or a missed ending: counted as this much
+WEEK = 7 * 86400
+
+
+def play_time(sessions, now=None):
+    """{"mods": [{"mod", "week": seconds in the last 7 days, "total": seconds, "sessions": timed Plays}] longest
+    total first, "week", "total"}. Only Plays whose ending was seen are counted."""
+    now, mods = time.time() if now is None else now, {}
+    for s in sessions:
+        if s["until"] is None or s["until"] < s["at"]:
+            continue
+        seconds = min(s["until"] - s["at"], PLAY_LONGEST)
+        m = mods.setdefault(s["mod"], {"mod": s["mod"], "week": 0, "total": 0, "sessions": 0})
+        m["total"] += seconds
+        m["sessions"] += 1
+        if s["until"] >= now - WEEK:
+            m["week"] += min(seconds, s["until"] - (now - WEEK))
+    rows = sorted(mods.values(), key=lambda m: (-m["total"], m["mod"].lower()))
+    for m in rows:
+        m["week"], m["total"] = int(round(m["week"])), int(round(m["total"]))
+    return {"mods": rows, "week": sum(m["week"] for m in rows), "total": sum(m["total"] for m in rows)}
+
+
+# ---------------------------------------------------------------- storage (read only)
+
+def _folder_size(folder, kinds=None, deep=True):
+    """(bytes, files) of a folder; a missing one is (0, 0). `kinds`: only files ending so."""
+    size = files = 0
+    try:
+        with os.scandir(folder) as found:
+            for e in found:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        if deep:
+                            more = _folder_size(e.path, kinds)
+                            size, files = size + more[0], files + more[1]
+                    elif kinds is None or e.name.lower().endswith(kinds):
+                        size, files = size + e.stat().st_size, files + 1
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return size, files
+
+
+def storage(user_dir, cache_dir=PICTURE_DIR):
+    """What the game's user folder and our own cache hold: [{"what", "kind" (an open_folder word, or ""), "bytes",
+    "files"}], largest first."""
+    if not user_dir:
+        return []
+    u = lambda *p: os.path.join(user_dir, *p)                                         # noqa: E731
+    replays = [_folder_size(u(d)) for d in REPLAY_DIRS]
+    logs = _folder_size(user_dir, (".log",), deep=False)
+    recorder = _folder_size(u("FlightRecorder"))
+    rows = [("Screenshots", "shots", _folder_size(u(SHOTS_DIR))), ("Maps", "maps", _folder_size(u(MAPS_DIR))),
+            ("Saved games", "saves", _folder_size(u(SAVE_DIR))),
+            ("Replays", "replays", (sum(r[0] for r in replays), sum(r[1] for r in replays))),
+            ("Backups", "backups", _folder_size(backups_dir(user_dir))),
+            ("Game diary and logs", "", (logs[0] + recorder[0], logs[1] + recorder[1])),
+            ("Field Desk picture cache", "", _folder_size(cache_dir))]
+    return sorted(({"what": w, "kind": k, "bytes": s[0], "files": s[1]} for w, k, s in rows), key=lambda r: -r["bytes"])
+
+
+def save_mod(row, plays):
+    """(mod, sure): the mod of the last Play before the save (within a day) for sure; else a guess from a word in the
+    save's name or map; else ("", False)."""
+    last = None
+    for at, mod in plays:
+        if at <= row["when"] + 60:                     # the game's clock and ours may differ by a moment
+            last = (at, mod)
+    if last and row["when"] - last[0] <= PLAY_LASTS:
+        return last[1], True
+    text = (row["name"] + " " + row["map"]).lower()
+    return next(((mod, False) for word, mod in SAVE_WORDS if word in text), ("", False))
+
+
+def saves_page(user_dir, plays=()):
+    """{"found": the Save folder is there, "rows": newest first [{"file", "name", "map", "when", "bytes", "between",
+    "read", "mod", "sure"}]}. A file that cannot be read is still listed, under its file name and the file's own time.
+    `plays`: load_plays(), for the mod column."""
+    folder = os.path.join(user_dir, SAVE_DIR)
+    try:
+        names = [n for n in os.listdir(folder) if n.lower().endswith(".sav")]
+    except OSError:
+        return {"found": False, "rows": []}
+    rows = []
+    for n in names:
+        full = os.path.join(folder, n)
+        try:
+            stat = os.stat(full)
+        except OSError:
+            continue
+        mark = (full, stat.st_size, stat.st_mtime_ns)
+        if mark not in _saves_seen:
+            got = read_save(full)
+            row = {"file": n, "bytes": stat.st_size, "read": got is not None,
+                   "name": (got or {}).get("name") or n, "map": (got or {}).get("map", ""),
+                   "when": (got or {}).get("when", stat.st_mtime), "between": bool((got or {}).get("between"))}
+            if len(_saves_seen) > 4000:
+                _saves_seen.clear()
+            _saves_seen[mark] = row
+        row = dict(_saves_seen[mark])
+        row["mod"], row["sure"] = save_mod(row, plays)
+        rows.append(row)
+    rows.sort(key=lambda r: (-r["when"], r["file"]))
+    return {"found": True, "rows": rows}
+
+
+def keys_page(user_dir, picked_mod, run_dir=RUN_DIR):
+    """What the Keys page shows: sections of rows (runs and hold pairs folded), the names of actions without a key,
+    and whether the list is there, is from the picked mod, and can be written by the staged game build at all."""
+    import re
+    got = read_key_list(user_dir)
+    last = os.path.basename(got["mod"].replace("\\", "/").rstrip("/")).lower()
+    page = {"can": build_has(KEYS_MARK, run_dir), "found": got["found"], "mod": got["mod"], "when": got["when"],
+            "same_mod": got["found"] and (last == (picked_mod or "").lower() if last else picked_mod == ZERO_HOUR),
+            "sections": [], "unbound": [], "shown": 0}
+    yours = user_key_actions(user_dir)
+    rows = [r for r in got["rows"] if not r["action"].upper().startswith(KEY_HIDDEN)]
+    begun = {r["action"].upper()[6:] for r in rows if r["action"].upper().startswith("BEGIN_")}
+
+    # one entry per thing the player can press: END_X goes with its BEGIN_X
+    entries = []
+    for r in rows:
+        action, hold = r["action"].upper(), False
+        if action.startswith("BEGIN_"):
+            action, hold = action[6:], True
+        elif action.startswith("END_"):
+            if action[4:] in begun:
+                continue
+            action, hold = action[4:], True
+        no_key, no_mods = r["key"].upper() in ("KEY_NONE", ""), r["mods"].upper() in ("NONE", "")
+        if no_key and no_mods:
+            page["unbound"].append(_key_name(r, action))
+            continue
+        word, stem, number = ("", None, None) if no_key else _key_word(r["key"])
+        m = re.fullmatch(r"(.*?)(\d+)", action)
+        entries.append({"row": r, "action": action, "hold": hold or no_key, "mods": _mod_caps(r["mods"]),
+                        "word": word, "stem": stem, "number": number,
+                        "base": m.group(1) if m else None, "n": int(m.group(2)) if m else None,
+                        "yours": r["action"].upper() in yours or action in yours})
+
+    # runs: the same action with a rising number on keys with the same rising number ("Ctrl + 0-9")
+    out, done = [], set()
+    for i, e in enumerate(entries):
+        if i in done:
+            continue
+        family = [i]
+        if e["base"] and e["row"]["source"] == "map":
+            family = sorted((j for j, o in enumerate(entries) if j not in done and o["base"] == e["base"]
+                             and o["row"]["source"] == "map"), key=lambda j: entries[j]["n"])
+        run = []
+        for j in family + [None]:
+            o = entries[j] if j is not None else None
+            fits = (o and run and o["stem"] is not None and run[-1]["stem"] == o["stem"]
+                    and o["mods"] == run[-1]["mods"] and o["hold"] == run[-1]["hold"] and o["yours"] == run[-1]["yours"]
+                    and o["n"] == run[-1]["n"] + 1 and o["number"] == run[-1]["number"] + 1)
+            if run and not fits:
+                out.append(run)
+                run = []
+            if o:
+                run.append(o)
+                done.add(j)
+
+    by_section = {}
+    for run in out:
+        first, row = run[0], run[0]["row"]
+        if len(run) > 1:
+            key = f"{first['stem']}{first['number']}-{first['stem'].strip() if first['stem'] == 'F' else ''}{run[-1]['number']}"
+            name = re.sub(r"\s*\d+$", "", _key_name(row, first["action"])) or _key_name(row, first["base"])
+            texts = {re.sub(r"\d+", "", o["row"]["description"]) for o in run}
+            description = re.sub(r"\s*\d+", "", row["description"]).strip() if len(texts) == 1 else ""
+        else:
+            key, name, description = first["word"], _key_name(row, first["action"]), row["description"]
+        caps = first["mods"] + ([key] if key else [])
+        by_section.setdefault(_key_section(row, first["action"]), []).append(
+            {"keys": caps, "hold": first["hold"], "name": name, "description": description, "yours": first["yours"]})
+        page["shown"] += 1
+    page["sections"] = [{"title": t, "rows": by_section[t]} for t in KEY_SECTIONS if t in by_section]
+    return page
+
+
+# ---------------------------------------------------------------- the game
+_marks = {}
+
+
+def build_has(mark, run_dir=RUN_DIR):
+    """True when the staged game's exe holds these bytes. Asked again only after the exe changes."""
+    path = os.path.join(run_dir, EXE)
+    try:
+        stat = os.stat(path)
+        key = (path, mark, stat.st_mtime_ns, stat.st_size)
+        if key not in _marks:
+            with open(path, "rb") as f:
+                _marks.clear()
+                _marks[key] = mark in f.read()
+        return _marks[key]
+    except OSError:
+        return False
+
+
+def wait_for_game_over(running, sleep=time.sleep, poll=2.0, appear=30.0):
+    """Return when the game is over: it was seen running (or `appear` seconds passed without it, for a game that
+    never came up) and then was gone on two checks in a row. One check every `poll` seconds. Returns whether the game
+    was ever seen running."""
+    waited, seen, gone = 0.0, False, 0
+    while True:
+        if running():
+            seen, gone = True, 0
+        elif seen or waited >= appear:
+            gone += 1
+            if gone >= 2:
+                return seen
+        sleep(poll)
+        waited += poll
+
+
+def game_running(run=subprocess.run):
+    """True while a generalszh.exe runs (ours or the official one: they share the mod folder). When that cannot be
+    found out, True: nothing is changed on a guess."""
+    try:
+        done = run(["tasklist", "/FI", f"IMAGENAME eq {EXE}", "/FO", "CSV", "/NH"], capture_output=True, text=True,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError:
+        return True
+    out = (done.stdout or "").strip().lower()
+    if getattr(done, "returncode", 1) != 0 or not out:
+        return True                              # tasklist ran but gave no answer
+    return f'"{EXE}"' in out
+
+
+# The flight recorder: what the game is started with so it keeps a diary in its own log (generals-stderr.log).
+# GX_REC = our [GXREC] lines (first-time lines of the new features, pictures, marks; GameClient/GXRecorder.h);
+# GX_GFX = Vanguard's own once-a-second frame split [GXGFX]; GX_HITCH = its line for a frame slower than 0.7 x that many ms.
+RECORDER_ENV = {"GX_REC": "1", "GX_GFX": "1", "GX_HITCH": "100"}
+GAME_LOG = "generals-stderr.log"
+RECORDER_DIR = "FlightRecorder"
+RECORDER_KEEP = 20
+
+
+def keep_log(user_dir, keep=RECORDER_KEEP):
+    """Before the game starts and replaces its log: copy the last session's log into FlightRecorder\\ under the time
+    it was written, when it holds recorder lines and is not there yet. The oldest go past `keep`. Returns the copy's
+    path, or "" when nothing was copied. Never raises: a diary must not stop Play."""
+    try:
+        source = os.path.join(user_dir, GAME_LOG)
+        with open(source, "rb") as f:
+            data = f.read()
+        if b"[GXREC]" not in data and b"[GXGFX] frame=" not in data:
+            return ""
+        folder = os.path.join(user_dir, RECORDER_DIR)
+        os.makedirs(folder, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(os.path.getmtime(source)))
+        target = os.path.join(folder, f"session-{stamp}.log")
+        if not os.path.exists(target):
+            with open(target, "wb") as f:
+                f.write(data)
+        logs = sorted(n for n in os.listdir(folder) if n.startswith("session-") and n.endswith(".log"))
+        for old in logs[:-keep] if keep > 0 else []:
+            os.remove(os.path.join(folder, old))
+        return target
+    except OSError:
+        return ""
+
+
+def monitor_modes(enum=None):
+    """The primary monitor's screen sizes as Windows lists them, [(w, h), ...] with doubles (one per refresh rate);
+    [] when Windows gives none. `enum` (i -> (w, h) or None) stands in for Windows in tests."""
+    out = []
+    try:
+        if enum is None:
+            import ctypes
+            from ctypes import wintypes
+
+            class DEVMODEW(ctypes.Structure):
+                _fields_ = [("dmDeviceName", wintypes.WCHAR * 32), ("dmSpecVersion", wintypes.WORD),
+                            ("dmDriverVersion", wintypes.WORD), ("dmSize", wintypes.WORD),
+                            ("dmDriverExtra", wintypes.WORD), ("dmFields", wintypes.DWORD),
+                            ("dmPosition", wintypes.LONG * 2), ("dmDisplayOrientation", wintypes.DWORD),
+                            ("dmDisplayFixedOutput", wintypes.DWORD), ("dmColor", ctypes.c_short),
+                            ("dmDuplex", ctypes.c_short), ("dmYResolution", ctypes.c_short),
+                            ("dmTTOption", ctypes.c_short), ("dmCollate", ctypes.c_short),
+                            ("dmFormName", wintypes.WCHAR * 32), ("dmLogPixels", wintypes.WORD),
+                            ("dmBitsPerPel", wintypes.DWORD), ("dmPelsWidth", wintypes.DWORD),
+                            ("dmPelsHeight", wintypes.DWORD), ("dmDisplayFlags", wintypes.DWORD),
+                            ("dmDisplayFrequency", wintypes.DWORD), ("dmICMMethod", wintypes.DWORD),
+                            ("dmICMIntent", wintypes.DWORD), ("dmMediaType", wintypes.DWORD),
+                            ("dmDitherType", wintypes.DWORD), ("dmReserved1", wintypes.DWORD),
+                            ("dmReserved2", wintypes.DWORD), ("dmPanningWidth", wintypes.DWORD),
+                            ("dmPanningHeight", wintypes.DWORD)]
+
+            user32 = ctypes.windll.user32
+
+            def enum(i):
+                mode = DEVMODEW()
+                mode.dmSize = ctypes.sizeof(DEVMODEW)
+                if not user32.EnumDisplaySettingsW(None, i, ctypes.byref(mode)):
+                    return None
+                return (int(mode.dmPelsWidth), int(mode.dmPelsHeight))
+        i = 0
+        while i < 10000:
+            size = enum(i)
+            if size is None:
+                break
+            out.append((int(size[0]), int(size[1])))
+            i += 1
+    except (OSError, AttributeError, ImportError):
+        return []
+    return out
+
+
+def fullscreen_ok(size, modes):
+    """Can Fullscreen start at this size? Yes when the monitor lists it; also when no size is set (the game takes the
+    monitor's own) or Windows listed nothing (a failed question must not lock Play)."""
+    if size is None or not modes:
+        return True
+    return (int(size[0]), int(size[1])) in {(int(w), int(h)) for w, h in modes}
+
+
+def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False, display_mode="borderless"):
+    """How to start our build with this mod folder (None: plain Zero Hour), the way Vanguard's launcher starts its own:
+    the Zero Hour folder as the working folder, the mod by its full path."""
+    exe = os.path.join(run_dir, EXE)
+    if not os.path.isfile(exe):
+        raise DeskError(f"Our build is not in {run_dir}.")
+    if not os.path.isdir(game_dir):
+        raise DeskError(f"Zero Hour is not in {game_dir}.")
+    if mod_path is not None and not os.path.isdir(mod_path):
+        raise DeskError(f"The mod folder {mod_path} is gone.")
+    args = [exe] + (["-mod", mod_path] if mod_path is not None else []) + ["-useCwd"]
+    args += DISPLAY_FLAGS.get(display_mode if isinstance(display_mode, str) else "", [])
+    env = {"CNC_GENERALS_ZH_PATH": game_dir + "\\"}
+    if recorder:
+        env.update(RECORDER_ENV)
+    return {"args": args, "cwd": game_dir, "env": env}
+
+
+def build_info(run_dir=RUN_DIR):
+    """{"ref", "commit", "sha256"} of the staged build (its BUILD.txt), or {}."""
+    out = {}
+    try:
+        with open(os.path.join(run_dir, "BUILD.txt"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                key, sep, value = line.partition(":")
+                if sep and key.strip() in ("ref", "commit", "sha256"):
+                    out[key.strip()] = value.strip()
+    except OSError:
+        pass
+    return out

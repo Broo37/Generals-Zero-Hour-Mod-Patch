@@ -29,10 +29,33 @@ if (Get-Process -Name generalszh -ErrorAction SilentlyContinue | Where-Object { 
 }
 
 New-Item -ItemType Directory -Force $Run | Out-Null
+# Chaos Desk switches Vanguard's optional patch archives of THIS copy (name.big <-> name.big.off). The mirror below
+# would put them back the way the installed game has them, so remember which were on and off here.
+$patchDir = "$Run\GeneralsXPatch"
+$wasOn = @{}
+if (Test-Path -LiteralPath $patchDir) {
+    Get-ChildItem -LiteralPath $patchDir -File | ForEach-Object {
+        if ($_.Name -like "*.big") { $wasOn[$_.Name] = $true }
+        elseif ($_.Name -like "*.big.off") { $wasOn[$_.Name.Substring(0, $_.Name.Length - 4)] = $false }
+    }
+}
 foreach ($d in "Data", "fonts", "GeneralsXPatch") {
     # /MIR: a file Vanguard dropped in an update must not stay behind here
     robocopy "$installed\$d" "$Run\$d" /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "copying $d failed (robocopy $LASTEXITCODE)" }
+}
+# only archives optional.txt names (file|label|default) are ever switched; required ones stay as installed
+if ($wasOn.Count -and (Test-Path -LiteralPath "$patchDir\optional.txt")) {
+    foreach ($line in Get-Content -LiteralPath "$patchDir\optional.txt" -Encoding UTF8) {
+        $name = ($line -split '\|')[0].Trim().TrimStart([char]0xFEFF)
+        if (-not $name -or -not $wasOn.ContainsKey($name)) { continue }
+        $isOn = Test-Path -LiteralPath "$patchDir\$name"
+        if ($wasOn[$name] -and -not $isOn -and (Test-Path -LiteralPath "$patchDir\$name.off")) {
+            Move-Item -LiteralPath "$patchDir\$name.off" "$patchDir\$name" -Force
+        } elseif (-not $wasOn[$name] -and $isOn) {
+            Move-Item -LiteralPath "$patchDir\$name" "$patchDir\$name.off" -Force
+        }
+    }
 }
 foreach ($f in "d3d8.dll", "d3d9.dll", "dxvk.conf", "alsoft.ini", "LICENSE.md", "THIRD_PARTY_NOTICES.txt") {
     Copy-Item -LiteralPath "$installed\$f" $Run -Force

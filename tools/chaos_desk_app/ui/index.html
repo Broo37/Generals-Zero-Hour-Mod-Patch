@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field Desk</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="mark">FIELD DESK</div>
+  <nav class="nav" aria-label="Page">
+    <button type="button" id="page-mods" aria-pressed="true"><span class="ic" data-icon="library"></span>Library<span class="dot" id="mods-dot" hidden title="Changes not built yet"></span></button>
+    <button type="button" id="page-keys" aria-pressed="false"><span class="ic" data-icon="keyboard"></span>Keys</button>
+    <button type="button" id="page-maps" aria-pressed="false"><span class="ic" data-icon="map"></span>Maps</button>
+    <button type="button" id="page-saves" aria-pressed="false"><span class="ic" data-icon="save"></span>Saves</button>
+    <button type="button" id="page-shots" aria-pressed="false"><span class="ic" data-icon="camera"></span>Screenshots</button>
+    <button type="button" id="page-replays" aria-pressed="false"><span class="ic" data-icon="film"></span>Replays</button>
+  </nav>
+  <p class="build" id="build"></p>
+  <button type="button" class="gear" id="page-settings" aria-pressed="false" aria-label="Settings" title="Settings">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+</header>
+
+<div class="message" id="message" role="status" hidden>
+  <span id="message-text"></span>
+  <button type="button" id="message-close" aria-label="Dismiss" title="Dismiss"><span class="ic" data-icon="cross"></span></button>
+</div>
+
+<main class="host">
+ <div class="desk" id="mods-page">
+  <nav class="lib" aria-label="Mod">
+    <div class="modlists">
+      <h2 id="mods-ours-head">Our mods</h2>
+      <ul id="mods-ours"></ul>
+      <h2>From Vanguard</h2>
+      <ul id="mods"></ul>
+    </div>
+    <div class="folders">
+      <button type="button" class="quiet out" id="open-mod"><span class="ic" data-icon="folder"></span>Open mod folder</button>
+      <button type="button" class="quiet out" id="open-maps"><span class="ic" data-icon="map"></span>Open maps folder</button>
+    </div>
+  </nav>
+
+  <section class="mod" aria-live="polite">
+    <div class="hero">
+      <img id="hero-picture" alt="" hidden>
+      <div class="shade"></div>
+      <div class="info">
+        <h1 id="mod-name"></h1>
+        <p id="mod-facts"></p>
+        <p id="mod-played" hidden></p>
+      </div>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <div class="tablist" role="tablist" aria-label="About this mod">
+        <button type="button" role="tab" id="tab-addons" aria-controls="chaos-only"><span class="ic" data-icon="puzzle"></span>Add-ons</button>
+        <button type="button" role="tab" id="tab-contents" aria-controls="contents"><span class="ic" data-icon="box"></span>In this mod</button>
+      </div>
+      <div class="tabside">
+        <p class="pending" id="pending" hidden>Changes not built yet</p>
+        <button type="button" class="quiet make" id="again"><span class="ic" data-icon="again"></span>Build again</button>
+      </div>
+    </div>
+
+    <div class="panel" id="chaos-only" role="tabpanel" aria-labelledby="tab-addons">
+      <div class="building" id="building" hidden>
+        <p class="step"><span id="build-step"></span><span class="count" id="build-count"></span></p>
+        <div class="meter" id="build-meter" role="progressbar" aria-label="Build progress" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        <button type="button" class="quiet" id="log-toggle" aria-expanded="false" aria-controls="log"><span class="label">Show details</span><span class="ic" data-icon="down" data-size="15"></span></button>
+      </div>
+      <pre class="log" id="log" hidden></pre>
+      <ul class="switches" id="addons"></ul>
+    </div>
+
+    <div class="panel" id="contents" role="tabpanel" aria-labelledby="tab-contents">
+      <ul class="rows" id="rows"></ul>
+    </div>
+
+    <p class="panel plain" id="plain-note" hidden>Zero Hour has no add-ons to choose and nothing to build.</p>
+  </section>
+ </div>
+
+ <div class="keys" id="keys-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>Keys</h2>
+      <p id="keys-lead"></p>
+    </div>
+    <div class="find" id="keys-find">
+      <label for="keys-search">Find a key or an action</label>
+      <input type="search" id="keys-search" placeholder="F9, group, camera" autocomplete="off" spellcheck="false">
+      <p class="count" id="keys-count" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="keycols" id="keys-list"></div>
+  <p class="none" id="keys-nomatch" hidden>No key or action matches that. Clear the box to see them all.</p>
+  <details class="unbound" id="keys-unbound" hidden>
+    <summary id="keys-unbound-head"></summary>
+    <p id="keys-unbound-names"></p>
+  </details>
+  <p class="keysnote">This page only shows the keys. To change one, use Vanguard&#8217;s launcher.</p>
+ </div>
+
+ <div class="keys maps" id="maps-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>Maps</h2>
+      <p id="maps-lead"></p>
+    </div>
+    <div class="find" id="maps-find">
+      <label for="maps-search">Find a map</label>
+      <input type="search" id="maps-search" placeholder="tank 07, laser, unlocked" autocomplete="off" spellcheck="false">
+      <p class="count" id="maps-count" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="choice sides" id="maps-sides" role="radiogroup" aria-label="Which maps"></div>
+  <p class="keysnote notes">
+    <button type="button" class="quiet out" id="notes-folder"><span class="ic" data-icon="book"></span>Choose notes folder</button>
+    <span id="notes-state"></span>
+  </p>
+  <div class="keycols" id="maps-list"></div>
+  <p class="none" id="maps-nomatch" hidden>No map matches that. Clear the box to see them all.</p>
+  <p class="keysnote">This page only shows your maps. Start one from the game&#8217;s Skirmish menu.</p>
+ </div>
+
+ <div class="keys saves" id="saves-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>Saves</h2>
+      <p id="saves-lead"></p>
+    </div>
+    <div class="find" id="saves-find">
+      <label for="saves-search">Find a save or a map</label>
+      <input type="search" id="saves-search" placeholder="usa11, tao, laser" autocomplete="off" spellcheck="false">
+      <p class="count" id="saves-count" aria-live="polite"></p>
+    </div>
+  </div>
+  <ul class="savelist" id="saves-list"></ul>
+  <p class="none" id="saves-nomatch" hidden>No save matches that. Clear the box to see them all.</p>
+  <p class="keysnote">
+    <button type="button" class="quiet out" id="open-saves"><span class="ic" data-icon="folder"></span>Open saves folder</button>
+    <span>This page only shows your saves. Load one from the game&#8217;s own Load menu.</span>
+  </p>
+  <p class="keysnote backup">
+    <button type="button" class="quiet make" id="backup-now"><span class="ic" data-icon="shield"></span>Back up saves and settings</button>
+    <button type="button" class="quiet out" id="open-backups"><span class="ic" data-icon="folder"></span>Open backups folder</button>
+    <span id="backup-state"></span>
+  </p>
+ </div>
+
+ <div class="keys saves replays" id="replays-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>Replays</h2>
+      <p id="replays-lead"></p>
+    </div>
+    <div class="find">
+      <button type="button" class="quiet out" id="open-replays"><span class="ic" data-icon="folder"></span>Open replays folder</button>
+    </div>
+  </div>
+  <ul class="savelist replaylist" id="replays-list"></ul>
+  <p class="keysnote">This page only shows your replays. Watch one from the game&#8217;s own Replay menu.</p>
+ </div>
+
+ <div class="keys shots" id="shots-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>Screenshots</h2>
+      <p id="shots-lead"></p>
+    </div>
+    <div class="find">
+      <button type="button" class="quiet out" id="pick-shots" aria-pressed="false"><span class="ic" data-icon="check"></span>Pick several</button>
+      <button type="button" class="quiet out" id="open-shots"><span class="ic" data-icon="folder"></span>Open screenshots folder</button>
+    </div>
+  </div>
+  <div class="pickbar" id="pick-bar" hidden>
+    <span id="pick-count" aria-live="polite"></span>
+    <button type="button" class="quiet danger" id="pick-bin"><span class="ic" data-icon="bin"></span><span class="label">Move to Recycle Bin</span></button>
+    <button type="button" class="quiet out" id="pick-cancel">Done picking</button>
+  </div>
+  <div id="shots-list"></div>
+  <p class="keysnote">Open a picture to see it large. From there it can go to the Recycle Bin, where Windows keeps it until you empty the bin.</p>
+ </div>
+
+ <div class="desk" id="settings-page" hidden>
+  <nav class="lib sections" aria-label="Settings section">
+    <button type="button" class="back" id="settings-back">
+      <span class="ic" data-icon="back"></span>
+      Back to Library
+    </button>
+    <div class="modlists">
+      <h2>Settings for every mod</h2>
+      <ul>
+        <li><button type="button" id="section-graphics"><span class="ic" data-icon="monitor" data-size="20"></span><span>Graphics<small>Vanguard's own settings</small></span></button></li>
+        <li><button type="button" id="section-sound"><span class="ic" data-icon="sound" data-size="20"></span><span>Sound<small>Volumes</small></span></button></li>
+        <li><button type="button" id="section-controls"><span class="ic" data-icon="mouse" data-size="20"></span><span>Controls<small>Mouse, scrolling, clocks</small></span></button></li>
+        <li><button type="button" id="section-screen"><span class="ic" data-icon="hud" data-size="20"></span><span>Game screen<small>Our build's extras</small></span></button></li>
+        <li><button type="button" id="section-patches"><span class="ic" data-icon="wrench" data-size="20"></span><span>Patches<small>Only for this copy of the game</small></span></button></li>
+        <li><button type="button" id="section-storage"><span class="ic" data-icon="disk" data-size="20"></span><span>Disk space<small>What the game keeps on this PC</small></span></button></li>
+      </ul>
+    </div>
+  </nav>
+
+  <section class="sheet" aria-live="polite">
+   <div id="settings-screen">
+    <div class="title"><h2>Game screen</h2><p>Our build's extras. They show from the next time the game starts.</p></div>
+    <ul class="switches" id="hud"></ul>
+    <div class="choice" id="hud-bar" role="radiogroup" aria-label="Power bar"></div>
+    <figure class="example">
+      <img id="hud-example" src="examples/row-words-old.png" alt="Example of the row with words and the old bar">
+      <figcaption id="hud-example-note"></figcaption>
+    </figure>
+    <div class="picture">
+      <span class="name">Your picture in the emblem box</span>
+      <span class="tag" id="picture-state"></span>
+      <button type="button" class="quiet out" id="picture-choose"><span class="ic" data-icon="picture"></span>Choose picture</button>
+      <button type="button" class="quiet danger" id="picture-remove"><span class="ic" data-icon="bin"></span>Remove picture</button>
+    </div>
+
+    <ul class="switches" id="rings"></ul>
+    <div class="choice" id="strike-seconds" role="radiogroup" aria-label="Early warning"></div>
+    <ul class="switches" id="girls"></ul>
+    <div class="picture girls">
+      <span class="name">Her pictures</span>
+      <span class="tag" id="girls-state"></span>
+      <button type="button" class="quiet out" id="girls-folder"><span class="ic" data-icon="folder"></span>Choose folder</button>
+    </div>
+    <ul class="switches" id="hotkeys"></ul>
+    <div class="choice" id="hotkey-corner" role="radiogroup" aria-label="Letter corner"></div>
+    <div class="choice" id="zoom-height" role="radiogroup" aria-label="Zoom-out height"></div>
+    <ul class="switches" id="recorder"></ul>
+    <div class="picture font">
+      <span class="name">Font for the whole game</span>
+      <span class="tag" id="font-state"></span>
+      <button type="button" class="quiet out" id="font-folder"><span class="ic" data-icon="folder"></span>Choose folder</button>
+    </div>
+    <div class="fonts" id="fonts" role="radiogroup" aria-label="Font"></div>
+
+    <ul class="switches" id="names"></ul>
+    <div class="choice" id="name-size" role="radiogroup" aria-label="Name size"></div>
+   </div>
+
+   <div id="settings-graphics">
+    <div class="title"><h2>Graphics</h2><p>Vanguard's own settings. They show from the next time the game starts.</p></div>
+    <div id="graphics-box">
+      <ul class="switches" id="graphics"></ul>
+      <p class="route" id="graphics-route"></p>
+    </div>
+    <p class="none" id="graphics-none" hidden>The game's settings folder was not found.</p>
+   </div>
+
+   <div id="settings-sound">
+    <div class="title"><h2>Sound</h2><p>The game's own volumes. They count from the next time the game starts.</p></div>
+    <ul class="switches" id="sound"></ul>
+    <p class="none" id="sound-none" hidden>The game's settings folder was not found.</p>
+   </div>
+
+   <div id="settings-controls">
+    <div class="title"><h2>Controls</h2><p>The game's own mouse, scrolling and readout settings. They count from the next time the game starts.</p></div>
+    <ul class="switches" id="controls"></ul>
+    <p class="none" id="controls-none" hidden>The game's settings folder was not found.</p>
+   </div>
+
+   <div id="settings-patches">
+    <div class="title"><h2>Vanguard patches</h2><p>Only for this copy of the game.</p></div>
+    <ul class="switches" id="patches"></ul>
+   </div>
+
+   <div id="settings-storage">
+    <div class="title"><h2>Disk space</h2><p id="storage-lead">What the game&#8217;s folders hold on this PC. Nothing here removes anything.</p></div>
+    <ul class="storage" id="storage"></ul>
+   </div>
+  </section>
+ </div>
+</main>
+
+<dialog class="viewer" id="viewer" aria-labelledby="viewer-name">
+  <div class="viewhead">
+    <div><h2 id="viewer-name"></h2><p id="viewer-note"></p></div>
+    <button type="button" class="wide bin" id="viewer-bin" hidden><span class="ic" data-icon="bin"></span><span class="label">Move to Recycle Bin</span></button>
+    <button type="button" class="wide" id="viewer-open" hidden><span class="ic" data-icon="out"></span>Open the file</button>
+    <button type="button" id="viewer-close" aria-label="Close" title="Close"><span class="ic" data-icon="cross" data-size="20"></span></button>
+  </div>
+  <div class="viewbody"><img id="viewer-picture" alt=""></div>
+</dialog>
+
+<footer class="bar">
+  <div class="meter edge" id="bar-meter" hidden><i></i></div>
+  <button type="button" class="play" id="play"><span class="ic" data-icon="play" data-size="22"></span>Play</button>
+  <p class="hint" id="hint"></p>
+  <button type="button" class="apply" id="apply"><span class="ic" data-icon="hammer" data-size="18"></span><span class="label">Build</span></button>
+  <button type="button" class="quiet launcher" id="settings" title="Sound, keys, updates"><span class="ic" data-icon="out"></span>Vanguard's launcher</button>
+</footer>
+
+<script src="sample.js"></script>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

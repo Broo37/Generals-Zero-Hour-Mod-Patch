@@ -1,0 +1,227 @@
+// Sample data for looking at the page in a browser, without Python. ?state=pending or ?state=busy show those states.
+(function () {
+  "use strict";
+  var want = (location.search.match(/state=(\w+)/) || [])[1] || "normal";
+  var notes = {
+    "Chaos Avenger Reach": "Avengers shoot down missiles out to 180 instead of 100",
+    "Chaos Cameo Names": "Names and icons on the buttons, unit numbers in tooltips",
+    "Chaos Cameo Names Classic": "Names and icons on the buttons, unit numbers in tooltips (Classic look)",
+    "Chaos Cameo Names Tactical": "Names and icons on the buttons, unit numbers in tooltips (Tactical look)",
+    "Chaos Heavy Weapons Plant": "New building with Crazy Mod tanks and V4 Launchers; tidy China dozer menus",
+    "Chaos Private Tweaks": "Generals Challenge only: money, a truce, strike warnings, a defense checklist",
+    "Chaos Cameo Names Live": "Names written on the buttons by the game itself (small, no redrawn pictures)",
+    "Chaos Vanguard Bar": "Vanguard's own sharp bottom bar, themed per faction",
+    "Chaos Tooltip Marks": "Tooltips: the + STRONG vs. and - WEAK vs. lines stand out",
+    "Chaos Zoom Out": "Camera rises to 450 (on Vanguard, Options.ini sets this instead)",
+    "Classic Cameos for SW": "",
+    "Ctrl Bar Pro": "The look of the bottom control bar"
+  };
+  var on = ["Chaos Avenger Reach", "Chaos Cameo Names Tactical", "Chaos Heavy Weapons Plant", "Chaos Private Tweaks",
+            "Chaos Tooltip Marks", "Chaos Zoom Out", "Ctrl Bar Pro"];
+  if (["pending", "busy", "refused"].indexOf(want) >= 0) on.splice(on.indexOf("Chaos Zoom Out"), 1);
+  var state = {
+    build: { ref: "try-all", commit: "2244d4e538cae4545581d39f2b3b62cb7d957357", sha256: "16BB9825" },
+    zero_hour: "Zero Hour",
+    mods: [{ name: "Zero Hour" }, { name: "Contra X" }, { name: "Shockwave Chaos", ours: true }],
+    mod: "Shockwave Chaos",
+    is_chaos: true,
+    details: {
+      archives: 24, bytes: 2254857830, built: 1797984000,
+      rows: [
+        { group: "Mod", name: "Shockwave Chaos 49", note: "The mod itself: generals, units, maps, sounds and menus", archives: 13 },
+        { group: "Add-ons", name: "Chaos Cameo Names Tactical", note: notes["Chaos Cameo Names Tactical"], archives: 2 },
+        { group: "Add-ons", name: "Chaos Heavy Weapons Plant", note: notes["Chaos Heavy Weapons Plant"], archives: 1 },
+        { group: "Add-ons", name: "Tooltip pictures", note: "Colour pictures for the tooltips (our own Vanguard build only)", archives: 1 },
+        { group: "Fixes", name: "Chaos for Vanguard fixes", note: "Lets Vanguard load Chaos's units and rules; straight bullets; fonts", archives: 1 }
+      ]
+    },
+    addons: Object.keys(notes).map(function (n) {
+      var look = n.indexOf("Chaos Cameo Names") === 0, bar = n === "Ctrl Bar Pro" || n === "Chaos Vanguard Bar";
+      return { name: n, note: notes[n], on: on.indexOf(n) >= 0, look: look,
+               group: look ? "Button names" : bar ? "Bottom bar" : "",
+               ready: n !== "Classic Cameos for SW", needs_build: n === "Chaos Cameo Names Live",
+               picture: look || n === "Chaos Heavy Weapons Plant" || n === "Chaos Vanguard Bar",
+               wanted: ["Chaos Avenger Reach", "Chaos Private Tweaks", "Chaos Tooltip Marks"].indexOf(n) >= 0 };
+    }),
+    groups: ["Button names", "Bottom bar"],
+    names: { names: true, badges: true, size: 100, sizes: [60, 80, 100, 120, 140, 160], live: false },
+    pending: ["pending", "busy", "refused"].indexOf(want) >= 0,
+    busy: want === "busy",
+    progress: want === "busy" ? { what: "Copying V014_!!ChaosTooltipMarks.big", done: 16, total: 27 } : null,
+    log: want === "busy" ? ["same   V001_!ShwW3D.big", "same   V002_!ShwVoice.big", "same   V008_!Shw_ini.big",
+                            "remove V014_!!ChaosZoomOut.big (no longer wanted)", "copy   V014_!!ChaosTooltipMarks.big"] : [],
+    patches: [
+      { file: "340_ControlBarProZH.big", label: "ControlBar Pro", on: true, required: false, missing: false },
+      { file: "340_ControlBarPro-Fix1440ZH.big", label: "ControlBar Pro - 1440 fixes", on: true, required: false, missing: false },
+      { file: "!GXUI.big", label: "Generals Vanguard UI layouts (adds the Confirm Password field to Host Game)", on: false, required: false, missing: false },
+      { file: "!!GXEmblemHD.big", label: "HD faction emblems (upscaled, original colours)", on: true, required: false, missing: false },
+      { file: "500_900_CommunityPatch_CoreINI.big", label: "Community patch: the plain game's unit and building rules, with its fixes", on: true, required: true, missing: false }
+    ],
+    hud: { icons: true, bar: "usage", picture: false, theme: true },
+    rings: true,
+    girls: { on: true, good_news: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
+    recorder: true,
+    zoom: { height: 450, choices: [310, 350, 400, 450, 500, 600] },
+    hotkeys: { on: true, corner: "BottomLeft", corners: ["BottomLeft", "BottomRight", "TopLeft", "TopRight"] },
+    strikes: { on: true, seconds: 60, attacks: true, choices: [30, 60, 90, 120] },
+    font: { file: "D:\\Fonts\\Rajdhani-Bold.ttf", name: "Rajdhani-Bold.ttf", folder: "D:\\Fonts", fonts: ["ComicShannsMonoNerdFont-Regular.otf", "Rajdhani-Bold.ttf", "Tiny5-Regular.ttf"] },
+    graphics: {
+      size: want === "fullscreen" ? [1234, 777] : [2560, 1600],
+      sizes: [[800, 600], [1024, 768], [1234, 777], [1280, 720], [1920, 1080], [1920, 1200], [2560, 1440], [2560, 1600]],
+      display_mode: want === "fullscreen" ? "fullscreen" : "borderless", display_modes: ["borderless", "window", "fullscreen"],
+      fullscreen_ok: want !== "fullscreen",
+      renderer: "native", smooth: 2, detail: "Custom", particles: 2500, textures: 0,
+      shadows3d: false, shadows_flat: true, clouds: true, ground_light: true, soft_shore: true, trees: true, animations: true,
+      heat: true, auto_particles: true, outlines: true,
+      water_ra3: false, water_live: false, water_clear: false, ground: true, soft_fog: true, fx_light: false, governor: true,
+      custom_only: ["shadows3d", "shadows_flat", "clouds", "ground_light", "soft_shore", "trees", "animations", "heat",
+                    "auto_particles", "outlines", "particles", "textures"],
+      choices: { renderer: ["classic", "native"], smooth: [0, 2, 4, 8], detail: ["Low", "Medium", "High", "VeryHigh", "Custom"],
+                 particles: [500, 1500, 2500, 3000, 5000], textures: [0, 1, 2],
+                 upscaler: ["off", "bilinear", "fsr1"], upscale_level: ["native", "quality", "balanced", "performance", "ultra"],
+                 sharpness: [0, 20, 40, 60, 80, 100] },
+      upscaler: want === "upscaled" ? "fsr1" : "off", upscaler_asked: "", upscale_level: want === "upscaled" ? "balanced" : "custom",
+      upscale_percent: want === "upscaled" ? 59 : 67, sharpness: 20, shadow_map: false, leaf_edges: true,
+      route: "dxvk vulkan-ok"
+    },
+    message: want === "refused" ? "Close the game first." : ""
+  };
+  // Stand-in pictures for looking at the page in a browser: drawn here, never the game's own art.
+  window.sampleAddonPicture = function (name, large) {       // a drawing, so the page can be looked at without files
+    var hue = (name.length * 47) % 360, w = large ? 1200 : 480, h = large ? 900 : 270;
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " + w + " " + h + "'>"
+      + "<rect width='100%' height='100%' fill='hsl(" + hue + ",30%,22%)'/>";
+    for (var i = 0; i < 6; i++) svg += "<rect x='" + (w * (0.06 + i * 0.15)) + "' y='" + h * 0.2 + "' width='" + w * 0.12
+      + "' height='" + w * 0.1 + "' rx='4' fill='hsl(" + hue + ",45%," + (38 + i * 5) + "%)'/>";
+    return "data:image/svg+xml," + encodeURIComponent(svg + "</svg>");
+  };
+
+  window.samplePicture = function (name) {
+    if (name === "Contra X") return "";
+    var real = (location.search.match(/pic=([^&]+)/) || [])[1];           // a local file, to try a real picture
+    if (real) return decodeURIComponent(real);
+    var warm = name === "Shockwave Chaos";
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 600'>"
+      + "<rect width='800' height='600' fill='" + (warm ? "#6b3a1f" : "#1d2f52") + "'/>"
+      + "<path d='M0 250 800 120v480H0z' fill='" + (warm ? "#a4532a" : "#2b477a") + "'/>"
+      + "<path d='M0 360 800 280v320H0z' fill='" + (warm ? "#3a2a24" : "#16233d") + "'/>"
+      + "<g fill='#14181e'><path d='M330 300h250l32 18-21 24H344l-32-21z'/><path d='M386 300l14-32h125l21 32z'/>"
+      + "<path d='M420 268l8-24h70l12 24z'/><path d='M500 252h160v10H503z'/></g></svg>";
+    return "data:image/svg+xml," + encodeURIComponent(svg);
+  };
+  if (want === "many") {
+    ["A Global Crisis", "Contra 009 Final Patch 3 Hotfix 2 with the very long folder name", "Operation Firestorm", "Project Raptor",
+     "Rise of the Reds", "ShockWave 1.201", "The End of Days", "Untitled", "Zero Hour Enhanced"].forEach(function (n) { state.mods.push({ name: n }); });
+    state.mod = "Contra 009 Final Patch 3 Hotfix 2 with the very long folder name";
+    state.is_chaos = false;
+  }
+  if (want === "plain") { state.mod = "Zero Hour"; state.is_chaos = false; }
+  if (want === "nobuild") state.build = {};
+
+  // The Keys page: rows as chaos_desk.keys_page shapes the real Chaos list.
+  function mrow(folder, title, variant, saves) { return { folder: folder, title: title, variant: variant || "", saves: saves || 0, last: saves ? 1798153011 - 86400 * saves : 0,
+    done: /0[1-5] Chaos Tank|0[1-9] Chaos Laser|10 Chaos Laser/.test(folder),
+    guide: /Chaos Tank|11 Chaos Laser/.test(folder) ? "own" : /Chaos Nuke|Chaos Air Force/.test(folder) ? (folder[0] === "C" ? "Tank" : "Laser") : "" }; }
+  function mset(side, general, n, variant, played) {
+    var rows = [];
+    for (var i = 1; i <= n; i++) rows.push(mrow(side + (i < 10 ? "0" : "") + i + " Chaos " + general, "Mission " + (i < 10 ? "0" : "") + i, variant, i === played ? 3 : 0));
+    return { title: side + ": " + general, side: side, rows: rows };
+  }
+  state.maps = /maps=none/.test(location.search) ? { found: false, count: 0, sides: [], groups: [] } : {
+    found: true, count: 79, notes: /notes=none/.test(location.search) ? { folder: "", count: 0 } : { folder: "D:\\Notes\\Generals", count: 41 }, sides: ["China", "USA", "GLA", "Missions", "Other"],
+    groups: [mset("China", "Nuke", 12), mset("China", "Tank", 12, "", 6), mset("USA", "Laser", 12, "Unlocked", 11),
+             mset("USA", "Air Force", 11), mset("GLA", "Toxin", 12), mset("GLA", "Stealth", 12, "Ver2"),
+             { title: "Other missions", side: "Missions", rows: [mrow("[Mission] Avis Interitus", "Avis Interitus"), mrow("[Coop] North-Korea Conflict", "North-Korea Conflict", "Co-op"), mrow("Battle for Arthandir - Mission 1", "Battle for Arthandir - Mission 1")] },
+             { title: "Skirmish and other maps", side: "Other", rows: [mrow("TwinRidgesZHv2", "TwinRidgesZHv2"), mrow("Quarry8ZHv1", "Quarry8ZHv1"), mrow("Crown32ZHv1", "Crown32ZHv1"), mrow("Desert Gauntlet v2", "Desert Gauntlet v2"), mrow("LastStand32ZHv1", "LastStand32ZHv1")] }] };
+  state.options = { ranges: { music: [0, 100], sounds: [0, 100], sounds3d: [0, 100], voices: [0, 100], money: [0, 100], scroll: [5, 200], shot_quality: [50, 95] },
+    sizes: [0, 5, 8, 12, 16], music: 70, sounds: 63, sounds3d: 70, voices: 70, money: 0, scroll: 100, shot_quality: 80,
+    right_click: true, right_drag: true, double_click: false, retaliate: false, edge_scroll: true, keep_mouse: true,
+    anchor: false, anchor_moves: true, money_rate: false, keep_replays: true, fps: 5, clock: 0, timer: 5 };
+  state.shots = /shots=none/.test(location.search) ? { found: true, count: 0, bytes: 0, rows: [] } : { found: true, count: 14, bytes: 14 * 6200000, rows: [] };
+  for (var si = 0; si < 14; si++) state.shots.rows.push({ file: "sshot_202612" + (25 - (si > 4 ? 1 : 0) - (si > 10 ? 1 : 0)) + "_09" + (59 - si * 3) + "14_" + (100 + si) + (si % 3 ? ".jpg" : ".png"),
+    when: 1798153011 - si * 1700 - (si > 4 ? 86400 : 0) - (si > 10 ? 86400 : 0), bytes: si % 3 ? 900000 + si * 40000 : 9100000 });
+  state.played = { mods: [{ mod: "Shockwave Chaos", week: 22380, total: 148500, sessions: 31 }, { mod: "Contra X", week: 0, total: 5400, sessions: 2 }], week: 22380, total: 153900 };
+  window.sampleStorage = function () {
+    return [{ what: "Screenshots", kind: "shots", bytes: 443000000, files: 65 }, { what: "Maps", kind: "maps", bytes: 211000000, files: 804 },
+      { what: "Saved games", kind: "saves", bytes: 96000000, files: 41 }, { what: "Replays", kind: "replays", bytes: 47000000, files: 9 },
+      { what: "Field Desk picture cache", kind: "", bytes: 9100000, files: 268 }, { what: "Backups", kind: "backups", bytes: 3200000, files: 174 },
+      { what: "Game diary and logs", kind: "", bytes: 76000, files: 2 }];
+  };
+  state.backups = { folder: "D:\\Docs\\Field Desk backups", count: 3, last: "2026-12-20 201500", when: 1797721200, note: "" };
+  state.replays = { found: true, rows: [
+    { file: "00000000.rep", folder: "Replays", when: 1798150000, seconds: 2710, map: "USA11 Chaos Laser - Soft", players: ["ME"], computers: ["Hard", "Hard", "Brutal"], bytes: 9400000, last: true, read: true },
+    { file: "20261224_124235.rep", folder: "ArchivedReplays", when: 1798090875, seconds: 80, map: "CrownFlat32ZHv1", players: ["ME"], computers: ["Easy"], bytes: 927831, last: false, read: true },
+    { file: "20261224_114820.rep", folder: "ArchivedReplays", when: 1798087582, seconds: 4118, map: "[Coop] North-Korea Conflict", players: ["ME", "PAL"], computers: ["Medium", "Medium"], bytes: 21384589, last: false, read: true },
+    { file: "20261221_201809.rep", folder: "ArchivedReplays", when: 1797839000, seconds: 0, map: "", players: [], computers: [], bytes: 4096, last: false, read: false }] };
+  var day0 = 1798153011;                                    // ?saves=none shows the page without a saves folder
+  state.saves = /saves=none/.test(location.search) ? { found: false, rows: [] } : { found: true, rows: [
+    { file: "00000041.sav", name: "usa11 chaos laser - soft", map: "usa11 chaos laser - soft.map", when: day0, bytes: 7439324, between: false, read: true, mod: "Shockwave Chaos", sure: true },
+    { file: "00000040.sav", name: "usa11 chaos laser - unlocked", map: "usa11 chaos laser - unlocked.map", when: day0 - 33000, bytes: 4187306, between: false, read: true, mod: "Shockwave Chaos", sure: true },
+    { file: "00000039.sav", name: "before the big push", map: "usa09 chaos laser - unlocked.map", when: day0 - 53000, bytes: 8924776, between: false, read: true, mod: "Shockwave Chaos", sure: false },
+    { file: "00000031.sav", name: "China 06 done", map: "China06 Chaos Nuke.map", when: day0 - 400000, bytes: 120344, between: true, read: true, mod: "Shockwave Chaos", sure: false },
+    { file: "00000007.sav", name: "00000007.sav", map: "", when: day0 - 900000, bytes: 3245926, between: false, read: false, mod: "", sure: false }
+  ] };
+  var wantKeys = (location.search.match(/keys=(\w+)/) || [])[1] || "";
+  function kr(keys, name, more) { return Object.assign({ keys: keys, hold: false, name: name, description: "", yours: false }, more || {}); }
+  state.keys = {
+    can: wantKeys !== "nobuild", found: wantKeys !== "none" && wantKeys !== "nobuild",
+    mod: wantKeys === "old" ? "C:\\Mods\\Contra X" : "C:\\Users\\you\\Documents\\GeneralsX\\GeneralsZH\\Mods\\Shockwave Chaos",
+    same_mod: wantKeys !== "old", when: 1798116300, shown: 31,
+    sections: [
+      { title: "Camera", rows: [kr(["Numpad 8"], "Zoom in", { hold: true }), kr(["Numpad 2"], "Zoom out", { hold: true }),
+        kr(["Numpad 4"], "Turn the camera left", { hold: true }), kr(["Numpad 6"], "Turn the camera right", { hold: true }),
+        kr(["Numpad 5"], "Reset the camera"), kr(["H"], "Center on Command Center", { description: "Jumps to your Command Center." }),
+        kr(["Space"], "Go to last radar event"), kr(["Ctrl", "Alt", "Shift", "T"], "Camera follows the selected unit")] },
+      { title: "Saved views", rows: [kr(["Ctrl", "F1-F8"], "Set Bookmark"), kr(["F1-F8"], "View Bookmark")] },
+      { title: "Groups", rows: [kr(["Ctrl", "0-9"], "Create Team"), kr(["0-9"], "Select Team"), kr(["Shift", "0-9"], "Add Team To Selection"), kr(["Alt", "0-9"], "View Team")] },
+      { title: "Selecting", rows: [kr(["E"], "Select Matching Units"), kr(["Q"], "Select All"), kr(["Ctrl", "Right arrow"], "Select Next Unit"),
+        kr(["Ctrl", "Left arrow"], "Select Previous Unit"), kr(["`"], "Select Next Worker"), kr(["Shift"], "Select only, give no order", { hold: true })] },
+      { title: "Orders", rows: [kr(["S"], "Stop Object"), kr(["X"], "Scatter"), kr(["Ctrl", "F"], "Create Formation"), kr(["Ctrl", "C"], "Cheer"),
+        kr(["Ctrl"], "Force attack", { hold: true }), kr(["Alt"], "Set waypoints", { hold: true })] },
+      { title: "Screen", rows: [kr(["Esc"], "Options"), kr(["F9"], "Toggle Control Bar"), kr(["F10"], "Show or hide the Vanguard HUD", { yours: true }),
+        kr(["F11"], "Show or hide the HUD overlay", { yours: true }), kr(["F12"], "Screenshot"), kr(["Tab"], "Diplomacy screen")] },
+      { title: "Chat and beacons", rows: [kr(["Enter"], "Chat with everyone"), kr(["Backspace"], "Chat with allies"), kr(["Ctrl", "B"], "Place a beacon"), kr(["Delete"], "Delete the beacon")] },
+      { title: "Speed and replay", rows: [kr(["F"], "Fast forward a replay")] },
+      { title: "Vanguard extras", rows: [kr(["Ctrl", "A"], "Select all units"), kr(["Ctrl", "I"], "Select all infantry")] },
+      { title: "Our build", rows: [kr(["Caps Lock"], "Range rings", { hold: true, description: "Shows the range of all your defenses." })] }
+    ],
+    unbound: ["Select the hero", "Select Previous Worker", "Chat with players"]
+  };
+  if (!state.keys.found) { state.keys.sections = []; state.keys.unbound = []; state.keys.shown = 0; }
+
+  window.sampleCall = function (name, args) {
+    if (name === "toggle_addon") {
+      var group = ""; state.addons.forEach(function (a) { if (a.name === args[0]) group = a.group; });
+      state.addons.forEach(function (a) { if (a.name === args[0]) a.on = args[1]; else if (args[1] && group && a.group === group) a.on = false; });
+      state.pending = true;
+    }
+    if (name === "pick_mod") { state.mod = args[0]; state.is_chaos = args[0] === "Shockwave Chaos"; }
+    if (name === "dismiss") state.message = "";
+    if (name === "set_hud") { if (args[0] === "icons") state.hud.icons = args[1]; else if (args[0] === "theme") state.hud.theme = args[1]; else state.hud.bar = args[1]; }
+    if (name === "choose_picture") state.hud.picture = true;
+    if (name === "set_rings") state.rings = args[0];
+    if (name === "set_girls") state.girls.on = args[0];
+    if (name === "set_girl_news") state.girls.good_news = args[0];
+    if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
+    if (name === "set_names") state.names[args[0]] = args[1];
+    if (name === "set_strikes") state.strikes[args[0]] = args[1];
+    if (name === "set_hotkeys") state.hotkeys[args[0]] = args[1];
+    if (name === "set_recorder") state.recorder = args[0];
+    if (name === "set_zoom") state.zoom.height = args[0];
+    if (name === "set_font") { state.font.name = args[0]; state.font.file = args[0] ? "D:\\Fonts\\" + args[0] : ""; }
+    if (name === "remove_picture") state.hud.picture = false;
+    if (name === "set_graphics") {
+      state.graphics[args[0]] = args[1];
+      if (args[0] === "upscaler" && args[1] !== "off" && state.graphics.upscale_level === "custom") state.graphics.upscale_level = "quality";
+      if (args[0] === "size") state.graphics.fullscreen_ok = !(args[1][0] === 1234);
+    }
+    if (name === "choose_guides_folder") state.maps.notes = { folder: "D:\\Notes\\Generals", count: 41 };
+    if (name === "set_map_done") state.maps.groups.forEach(function (g) { g.rows.forEach(function (r) { if (r.folder === args[0]) r.done = args[1]; }); });
+    if (name === "backup") state.backups = { folder: "D:\\Docs\\Field Desk backups", count: 4, last: "2026-12-25 121004", when: 1798153011, note: "58 files copied to 2026-12-25 121004" };
+    if (name === "remove_shots") { state.shots.rows = state.shots.rows.filter(function (r) { return args[0].indexOf(r.file) < 0; }); state.shots.count = state.shots.rows.length; }
+    if (name === "remove_shot") { state.shots.rows = state.shots.rows.filter(function (r) { return r.file !== args[0]; }); state.shots.count = state.shots.rows.length; }
+    if (name === "set_option") state.options[args[0]] = args[1];
+    if (name === "set_display_mode") state.graphics.display_mode = args[0];
+    return state;
+  };
+})();
