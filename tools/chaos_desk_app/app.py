@@ -185,8 +185,9 @@ class Api:
         Not part of the state: the page asks once and keeps the answer."""
         return cd.addon_picture(name, bool(large), game_dir=self._game_dir)
 
-    def map_picture(self, name):
-        """One map's small picture as a data URI ("" when it has none). The page asks as a row scrolls into view."""
+    def map_picture(self, name, large=False):
+        """One map's small picture as a data URI ("" when it has none; there is one size only). The page asks as a
+        row scrolls into view."""
         return cd.map_picture(self._user_dir, name, self._pictures_dir)
 
     def shot_picture(self, name, large=False):

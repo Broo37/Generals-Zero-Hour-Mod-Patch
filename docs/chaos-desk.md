@@ -527,3 +527,34 @@ field-desk-app chat on branch `field-desk-maps`. Read only.
 
 User checks: (1) Maps shows your sets, twelve rows each; (2) "tank 07" in the box leaves the China Tank mission 07
 rows; (3) the folder button opens that map's folder; (4) a map you have saves on shows their number and date.
+
+## Batch of 2026-12-25: Sound, Controls, map pictures, Screenshots page
+
+User: "lets build on the next task, build all and test by me at the last of all task". Built in the field-desk-app
+chat on branch `field-desk-batch`; my picks, no design round.
+
+- **Settings, Sound** (`cd.option_settings` / `cd.set_option`, `Api.set_option`): sliders for MusicVolume, SFXVolume
+  ("Sound effects"), SFX3DVolume ("Battle sounds"), VoiceVolume, MoneyTransactionVolume in the game's own
+  Options.ini. Written when the slider is let go; an absent key shows "Game's own". Refused while the game runs,
+  like every other settings row.
+- **Settings, Controls**: Mouse (UseAlternateMouse, UseRightMouseScrollWithAlternateMouse, UseDoubleClickAttackMove,
+  cursor capture in a match = the two `CursorCaptureEnabledIn...Game` keys), Scrolling (ScrollFactor 5 to 200, edge
+  scroll = both `ScreenEdgeScrollEnabledIn...App` keys, DrawScrollAnchor, MoveScrollAnchor), Units (Retaliation), On
+  screen (RenderFpsFontSize, SystemTimeFontSize, GameTimeFontSize as Off / Small / Medium / Large / Very large = 0,
+  5, 8, 12, 16; ShowMoneyPerMinute), Files (JpegQuality 50 to 95, ArchiveReplays). Keys and defaults read in
+  OptionPreferences.cpp and GlobalData.cpp; the words for the anchor rows and "size 0 = off" are my reading, not
+  seen in game.
+- **Maps page pictures** (`cd.map_picture`, `Api.map_picture`): each row shows the map's own small picture (the .tga
+  beside the .map, else the game's MapPreviews cache), asked only when the row scrolls into view and kept as a JPEG
+  in the picture cache. A click shows it larger. Real folder: 193 of 201 maps have one (the 8 UNITEDFACTIONS maps
+  have none), 0.6 s for all the first time.
+- **Screenshots page** (`cd.shots_page`, `cd.shot_picture`, `Api.shot_picture`, `Api.open_shot`,
+  `open_folder("shots")`): the game's Screenshots folder as tiles by day, newest first, with time and size; a
+  click shows a large one (1920 wide) with "Open the file"; small tiles are 420 wide, made on first sight (about
+  0.1 s each) and cached. Read only: nothing is deleted from here.
+- Checked with sample data in a browser and the real folders through the `cd` functions. Not yet seen by the user.
+
+User checks: (1) Settings has Sound and Controls; the rows show what the game has now (music 70, right-click orders
+on, FPS counter Small); (2) move Music to 40, start a match: quieter music; put it back; (3) Maps rows show small
+map pictures, a click shows one larger; (4) Screenshots shows your pictures by day; a click opens one large, "Open
+the file" opens it in the PC's viewer; (5) with the game running a Sound change says to close the game first.

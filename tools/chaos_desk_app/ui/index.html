@@ -14,6 +14,7 @@
     <button type="button" id="page-keys" aria-pressed="false"><span class="ic" data-icon="keyboard"></span>Keys</button>
     <button type="button" id="page-maps" aria-pressed="false"><span class="ic" data-icon="map"></span>Maps</button>
     <button type="button" id="page-saves" aria-pressed="false"><span class="ic" data-icon="save"></span>Saves</button>
+    <button type="button" id="page-shots" aria-pressed="false"><span class="ic" data-icon="camera"></span>Screenshots</button>
   </nav>
   <p class="build" id="build"></p>
   <button type="button" class="gear" id="page-settings" aria-pressed="false" aria-label="Settings" title="Settings">
@@ -139,6 +140,20 @@
   </p>
  </div>
 
+ <div class="keys shots" id="shots-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>Screenshots</h2>
+      <p id="shots-lead"></p>
+    </div>
+    <div class="find">
+      <button type="button" class="quiet out" id="open-shots"><span class="ic" data-icon="folder"></span>Open screenshots folder</button>
+    </div>
+  </div>
+  <div id="shots-list"></div>
+  <p class="keysnote">This page only shows your screenshots. To remove some, open the folder.</p>
+ </div>
+
  <div class="desk" id="settings-page" hidden>
   <nav class="lib sections" aria-label="Settings section">
     <button type="button" class="back" id="settings-back">
@@ -149,6 +164,8 @@
       <h2>Settings for every mod</h2>
       <ul>
         <li><button type="button" id="section-graphics"><span class="ic" data-icon="monitor" data-size="20"></span><span>Graphics<small>Vanguard's own settings</small></span></button></li>
+        <li><button type="button" id="section-sound"><span class="ic" data-icon="sound" data-size="20"></span><span>Sound<small>Volumes</small></span></button></li>
+        <li><button type="button" id="section-controls"><span class="ic" data-icon="mouse" data-size="20"></span><span>Controls<small>Mouse, scrolling, clocks</small></span></button></li>
         <li><button type="button" id="section-screen"><span class="ic" data-icon="hud" data-size="20"></span><span>Game screen<small>Our build's extras</small></span></button></li>
         <li><button type="button" id="section-patches"><span class="ic" data-icon="wrench" data-size="20"></span><span>Patches<small>Only for this copy of the game</small></span></button></li>
       </ul>
@@ -203,6 +220,18 @@
     <p class="none" id="graphics-none" hidden>The game's settings folder was not found.</p>
    </div>
 
+   <div id="settings-sound">
+    <div class="title"><h2>Sound</h2><p>The game's own volumes. They count from the next time the game starts.</p></div>
+    <ul class="switches" id="sound"></ul>
+    <p class="none" id="sound-none" hidden>The game's settings folder was not found.</p>
+   </div>
+
+   <div id="settings-controls">
+    <div class="title"><h2>Controls</h2><p>The game's own mouse, scrolling and readout settings. They count from the next time the game starts.</p></div>
+    <ul class="switches" id="controls"></ul>
+    <p class="none" id="controls-none" hidden>The game's settings folder was not found.</p>
+   </div>
+
    <div id="settings-patches">
     <div class="title"><h2>Vanguard patches</h2><p>Only for this copy of the game.</p></div>
     <ul class="switches" id="patches"></ul>
@@ -214,6 +243,7 @@
 <dialog class="viewer" id="viewer" aria-labelledby="viewer-name">
   <div class="viewhead">
     <div><h2 id="viewer-name"></h2><p id="viewer-note"></p></div>
+    <button type="button" class="wide" id="viewer-open" hidden><span class="ic" data-icon="out"></span>Open the file</button>
     <button type="button" id="viewer-close" aria-label="Close" title="Close"><span class="ic" data-icon="cross" data-size="20"></span></button>
   </div>
   <div class="viewbody"><img id="viewer-picture" alt=""></div>

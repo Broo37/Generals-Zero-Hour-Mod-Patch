@@ -59,6 +59,71 @@
     return li;
   }
 
+  // A row with a slider: a volume or a speed. Written when the slider is let go, not while it moves.
+  function levelRow(name, note, value, range, unit, onchange) {
+    var box = el("span", "level"), input = el("input"), out = el("output", "", value == null ? "Game\u2019s own" : value + unit);
+    input.type = "range";
+    input.min = range[0];
+    input.max = range[1];
+    input.step = 1;
+    input.value = value == null ? Math.round((range[0] + range[1]) / 2) : value;
+    input.setAttribute("aria-label", name);
+    input.disabled = state.busy;
+    input.addEventListener("input", function () { out.textContent = input.value + unit; });
+    input.addEventListener("change", function () { onchange(Number(input.value)); });
+    box.appendChild(input);
+    box.appendChild(out);
+    return pickRow(name, note, "", box, false);
+  }
+
+  function headRow(words) { return el("li", "head", words); }
+
+  // ---- Settings, Sound and Controls: more of the game's own Options.ini
+  var SIZE_WORDS = { 0: "Off", 5: "Small", 8: "Medium", 12: "Large", 16: "Very large" };
+
+  function drawOptions(o) {
+    var sound = $("sound"), controls = $("controls");
+    sound.innerHTML = "";
+    controls.innerHTML = "";
+    $("sound-none").hidden = !!o;
+    $("controls-none").hidden = !!o;
+    if (!o) return;
+    var set = function (what) { return function (value) { call("set_option", what, value); }; };
+    var level = function (list, what, name, note, unit) { list.appendChild(levelRow(name, note, o[what], o.ranges[what], unit, set(what))); };
+    var flip = function (what, name, note, locked) { controls.appendChild(switchRow(!!o[what], !!locked, name, note, "", set(what))); };
+    var sized = function (what, name, note) {
+      var options = o.sizes.map(function (n) { return [n, SIZE_WORDS[n] || "Size " + n]; });
+      if (o.sizes.indexOf(o[what]) < 0) options.push([o[what], "Size " + o[what], true]);
+      controls.appendChild(pickRow(name, note, "", dropdown(name, options, o[what], false, set(what)), false));
+    };
+    level(sound, "music", "Music", "The soundtrack in the menus and in a match.", "");
+    level(sound, "sounds", "Sound effects", "Clicks, alarms and other sounds that do not come from a place on the map.", "");
+    level(sound, "sounds3d", "Battle sounds", "Guns, engines and explosions on the map.", "");
+    level(sound, "voices", "Voices", "Unit replies and the announcer.", "");
+    level(sound, "money", "Money sound", "The ticking when money comes in or goes out. 0 is silent.", "");
+
+    controls.appendChild(headRow("Mouse"));
+    flip("right_click", "Right click gives orders", "Left click selects, right click moves and attacks. Off is the classic way: left click does both.");
+    flip("right_drag", "Hold right button to scroll", "Drag with the right button held to move the camera. Only with right-click orders.", !o.right_click);
+    flip("double_click", "Double click to attack-move", "A double click on the ground sends the selected units there, fighting on the way.");
+    flip("keep_mouse", "Keep the mouse inside the game", "During a match the pointer cannot leave the game\u2019s screen.");
+    controls.appendChild(headRow("Scrolling"));
+    level(controls, "scroll", "Scroll speed", "How fast the camera moves with the arrow keys and at the screen edge.", "%");
+    flip("edge_scroll", "Scroll at the screen edge", "The camera moves when the pointer touches the edge of the screen.");
+    flip("anchor", "Show the scroll anchor", "A mark where a right-button drag started.");
+    flip("anchor_moves", "Anchor follows the mouse", "The mark moves along while you drag.");
+    controls.appendChild(headRow("Units"));
+    flip("retaliate", "Units fight back together", "When one of your units is attacked, idle units near it join in.");
+    controls.appendChild(headRow("On screen"));
+    sized("fps", "FPS counter", "The frames-per-second number.");
+    sized("clock", "Clock", "Your PC\u2019s time of day.");
+    sized("timer", "Match timer", "How long the match has run.");
+    flip("money_rate", "Money per minute", "The game\u2019s own income readout beside your money.");
+    controls.appendChild(headRow("Files"));
+    level(controls, "shot_quality", "Screenshot quality", "For the .jpg screenshots. Higher is sharper and larger.", "");
+    flip("keep_replays", "Keep every replay", "Each match\u2019s replay is copied to ArchivedReplays with its date. Off keeps the last one only.");
+  }
+
   // options: [value, words, shown but not pickable]
   function dropdown(label, options, current, locked, onchange) {
     var s = el("select");
@@ -498,6 +563,7 @@
     });
 
     drawGraphics(state.graphics);
+    drawOptions(state.options);
 
     if (!f.fonts.length) fonts.appendChild(el("span", "empty", f.folder ? "No .ttf or .otf files in that folder." : "Choose a folder to see its font files."));
 
@@ -620,8 +686,69 @@
     return b;
   }
 
+  // Pictures asked from Python by a method and a key (a map folder, a screenshot file): each is asked once, and
+  // only when its place on the page scrolls into view.
+  var pics = {}, picWaits = {}, viewerOpens = null;
+
+  function askPicture(method, key, large, got) {
+    var id = method + "|" + (large ? 1 : 0) + "|" + key;
+    if (id in pics) { got(pics[id]); return; }
+    if (picWaits[id]) { picWaits[id].push(got); return; }
+    picWaits[id] = [got];
+    var done = function (uri) {
+      if (uri != null) pics[id] = uri || "";
+      var waits = picWaits[id];
+      delete picWaits[id];
+      waits.forEach(function (w) { w(uri || ""); });
+    };
+    if (sample) done(/^(Twin|Quarry)/.test(key) ? "" : window.sampleAddonPicture(key, large));
+    else if (api() && api()[method]) api()[method](key, large).then(done, function () { done(null); });
+    else done(null);
+  }
+
+  function loadLazy(node) {
+    askPicture(node._ask[0], node._ask[1], false, function (uri) {
+      if (uri) node.style.backgroundImage = "url(" + JSON.stringify(uri) + ")";
+      node.classList.add(uri ? "got" : "nopic");
+      if (!uri) node.disabled = true;
+    });
+  }
+
+  var lazy = "IntersectionObserver" in window ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      lazy.unobserve(e.target);
+      loadLazy(e.target);
+    });
+  }, { rootMargin: "400px" }) : null;
+
+  function lazyPicture(node, method, key) {
+    node._ask = [method, key];
+    if (lazy) lazy.observe(node); else loadLazy(node);
+  }
+
+  function openPicture(name, note, method, key, opens) {
+    var box = $("viewer"), img = $("viewer-picture"), token = method + "|" + key;
+    $("viewer-name").textContent = name;
+    $("viewer-note").textContent = note || "";
+    img.removeAttribute("src");
+    img.alt = "Picture of " + name;
+    if (pics[method + "|0|" + key]) img.src = pics[method + "|0|" + key];
+    box.setAttribute("data-addon", token);
+    box.classList.toggle("small", method === "map_picture");
+    viewerOpens = opens || null;
+    $("viewer-open").hidden = !opens;
+    if (!box.open) box.showModal();
+    if (method !== "map_picture") askPicture(method, key, true, function (uri) {
+      if (uri && box.open && box.getAttribute("data-addon") === token) img.src = uri;
+    });
+  }
+
   function openViewer(name, note) {
     var box = $("viewer"), img = $("viewer-picture");
+    box.classList.remove("small");
+    viewerOpens = null;
+    $("viewer-open").hidden = true;
     $("viewer-name").textContent = name;
     $("viewer-note").textContent = note || "";
     img.removeAttribute("src");
@@ -823,12 +950,19 @@
       head.appendChild(el("span", "n", String(g.rows.length)));
       box.appendChild(head);
       g.rows.forEach(function (r) {
-        var li = el("li"), what = el("span", "what"), open = el("button", "open");
+        var li = el("li"), what = el("span", "what"), open = el("button", "open"), pic = el("button", "mappic");
+        pic.type = "button";
+        pic.setAttribute("aria-label", "Picture of " + r.folder);
+        pic.addEventListener("click", function () { openPicture(r.folder, g.title, "map_picture", r.folder); });
+        lazyPicture(pic, "map_picture", r.folder);
+        li.appendChild(pic);
         what.appendChild(el("span", "name", r.title));
         if (r.variant) what.appendChild(el("span", "tag", r.variant));
         li.appendChild(what);
-        li.appendChild(el("span", "played", !r.saves ? "" : (r.saves === 1 ? "1 save, " : r.saves + " saves, last ")
-          + new Date(r.last * 1000).toLocaleDateString(undefined, { dateStyle: "medium" })));
+        var played = el("span", "played", !r.saves ? "" : (r.saves === 1 ? "1 save, " : r.saves + " saves, ")
+          + new Date(r.last * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+        if (r.saves) played.title = "Last save: " + day(r.last);
+        li.appendChild(played);
         open.type = "button";
         open.title = "Open this map\u2019s folder";
         open.setAttribute("aria-label", "Open the folder of " + r.folder);
@@ -866,7 +1000,56 @@
     $("maps-nomatch").hidden = !(all && !shown);
   }
 
+  // ---- the Screenshots page: the game's screenshots by day; nothing here changes anything
+  var shotsDrawn = null;
+
+  function drawShots() {
+    var s = state && state.shots, mark = JSON.stringify(s);
+    if (mark === shotsDrawn) return;
+    shotsDrawn = mark;
+    var list = $("shots-list");
+    list.innerHTML = "";
+    $("shots-lead").textContent = !s ? "The screenshots could not be read." : !s.found ? "The game has no Screenshots folder yet."
+      : !s.count ? "No screenshots yet. Take one in a match with the game\u2019s screenshot key."
+      : s.count + (s.count === 1 ? " picture, " : " pictures, ") + size(s.bytes) + " on disk. Newest first.";
+    $("open-shots").hidden = !(s && s.found);
+    var box = null, grid = null, last = "", count = null, n = 0;
+    (s ? s.rows : []).forEach(function (r) {
+      var when = new Date(r.when * 1000), words = day(r.when);
+      if (words !== last) {
+        last = words;
+        n = 0;
+        box = el("section", "shotday");
+        var head = el("h3");
+        head.appendChild(el("span", "", words));
+        count = el("span", "n");
+        head.appendChild(count);
+        grid = el("div", "shotgrid");
+        box.appendChild(head);
+        box.appendChild(grid);
+        list.appendChild(box);
+      }
+      count.textContent = String(++n);
+      var tile = el("button", "shottile"), img = el("span", "img"), cap = el("span", "cap");
+      var time = when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+      tile.type = "button";
+      tile.setAttribute("aria-label", "Screenshot of " + words + ", " + time);
+      cap.appendChild(el("span", "", time));
+      cap.appendChild(el("span", "", size(r.bytes)));
+      tile.appendChild(img);
+      tile.appendChild(cap);
+      tile.addEventListener("click", function () {
+        openPicture(words + ", " + time, r.file + ", " + size(r.bytes), "shot_picture", r.file, function () { call("open_shot", r.file); });
+      });
+      lazyPicture(img, "shot_picture", r.file);
+      grid.appendChild(tile);
+    });
+  }
+
   function showPage() {
+    drawShots();
+    $("shots-page").hidden = page !== "shots";
+    $("page-shots").setAttribute("aria-pressed", page === "shots" ? "true" : "false");
     drawKeys();
     drawMaps();
     $("maps-page").hidden = page !== "maps";
@@ -891,7 +1074,7 @@
     $("page-mods").setAttribute("aria-pressed", page === "mods" ? "true" : "false");
     $("page-settings").setAttribute("aria-pressed", page === "settings" ? "true" : "false");
     $("mods-dot").hidden = !(state && state.pending && page === "settings");
-    ["graphics", "screen", "patches"].forEach(function (s) {
+    ["graphics", "sound", "controls", "screen", "patches"].forEach(function (s) {
       $("settings-" + s).hidden = s !== section;
       if (s === section) $("section-" + s).setAttribute("aria-current", "true");
       else $("section-" + s).removeAttribute("aria-current");
@@ -928,6 +1111,9 @@
   $("page-keys").addEventListener("click", function () { page = "keys"; showPage(); call("state"); });   // a fresh read
   $("page-saves").addEventListener("click", function () { page = "saves"; showPage(); call("state"); });
   $("page-maps").addEventListener("click", function () { page = "maps"; showPage(); call("state"); });
+  $("page-shots").addEventListener("click", function () { page = "shots"; showPage(); call("state"); });
+  $("open-shots").addEventListener("click", function () { call("open_folder", "shots"); });
+  $("viewer-open").addEventListener("click", function () { if (viewerOpens) viewerOpens(); });
   $("maps-search").addEventListener("input", filterMaps);
   $("saves-search").addEventListener("input", filterSaves);
   $("open-saves").addEventListener("click", function () { call("open_folder", "saves"); });
@@ -937,14 +1123,14 @@
   $("log-toggle").addEventListener("click", function () { showLog = !showLog; draw(state); });
   $("tab-addons").addEventListener("click", function () { tab = "addons"; showPage(); });
   $("tab-contents").addEventListener("click", function () { tab = "contents"; showPage(); });
-  ["graphics", "screen", "patches"].forEach(function (s) {
+  ["graphics", "sound", "controls", "screen", "patches"].forEach(function (s) {
     $("section-" + s).addEventListener("click", function () { section = s; showPage(); });
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
-    if (["mods", "settings", "keys", "saves", "maps"].indexOf(page) < 0) page = "mods";
+    if (["mods", "settings", "keys", "saves", "maps", "shots"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
-    section = (location.search.match(/section=(graphics|screen|patches)/) || [])[1] || "graphics";
+    section = (location.search.match(/section=(graphics|sound|controls|screen|patches)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
     if (/view=1/.test(location.search)) window.addEventListener("load", function () {      // ?view=1: the large picture, open
       setTimeout(function () { openViewer("Chaos Cameo Names Tactical", "Names and icons on the buttons"); }, 50);

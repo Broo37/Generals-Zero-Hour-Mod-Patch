@@ -131,6 +131,13 @@
              mset("USA", "Air Force", 11), mset("GLA", "Toxin", 12), mset("GLA", "Stealth", 12, "Ver2"),
              { title: "Other missions", side: "Missions", rows: [mrow("[Mission] Avis Interitus", "Avis Interitus"), mrow("[Coop] North-Korea Conflict", "North-Korea Conflict", "Co-op"), mrow("Battle for Arthandir - Mission 1", "Battle for Arthandir - Mission 1")] },
              { title: "Skirmish and other maps", side: "Other", rows: [mrow("TwinRidgesZHv2", "TwinRidgesZHv2"), mrow("Quarry8ZHv1", "Quarry8ZHv1"), mrow("Crown32ZHv1", "Crown32ZHv1"), mrow("Desert Gauntlet v2", "Desert Gauntlet v2"), mrow("LastStand32ZHv1", "LastStand32ZHv1")] }] };
+  state.options = { ranges: { music: [0, 100], sounds: [0, 100], sounds3d: [0, 100], voices: [0, 100], money: [0, 100], scroll: [5, 200], shot_quality: [50, 95] },
+    sizes: [0, 5, 8, 12, 16], music: 70, sounds: 63, sounds3d: 70, voices: 70, money: 0, scroll: 100, shot_quality: 80,
+    right_click: true, right_drag: true, double_click: false, retaliate: false, edge_scroll: true, keep_mouse: true,
+    anchor: false, anchor_moves: true, money_rate: false, keep_replays: true, fps: 5, clock: 0, timer: 5 };
+  state.shots = /shots=none/.test(location.search) ? { found: true, count: 0, bytes: 0, rows: [] } : { found: true, count: 14, bytes: 14 * 6200000, rows: [] };
+  for (var si = 0; si < 14; si++) state.shots.rows.push({ file: "sshot_202612" + (25 - (si > 4 ? 1 : 0) - (si > 10 ? 1 : 0)) + "_09" + (59 - si * 3) + "14_" + (100 + si) + (si % 3 ? ".jpg" : ".png"),
+    when: 1798153011 - si * 1700 - (si > 4 ? 86400 : 0) - (si > 10 ? 86400 : 0), bytes: si % 3 ? 900000 + si * 40000 : 9100000 });
   var day0 = 1798153011;                                    // ?saves=none shows the page without a saves folder
   state.saves = /saves=none/.test(location.search) ? { found: false, rows: [] } : { found: true, rows: [
     { file: "00000041.sav", name: "usa11 chaos laser - soft", map: "usa11 chaos laser - soft.map", when: day0, bytes: 7439324, between: false, read: true, mod: "Shockwave Chaos", sure: true },
@@ -193,6 +200,7 @@
       if (args[0] === "upscaler" && args[1] !== "off" && state.graphics.upscale_level === "custom") state.graphics.upscale_level = "quality";
       if (args[0] === "size") state.graphics.fullscreen_ok = !(args[1][0] === 1234);
     }
+    if (name === "set_option") state.options[args[0]] = args[1];
     if (name === "set_display_mode") state.graphics.display_mode = args[0];
     return state;
   };
