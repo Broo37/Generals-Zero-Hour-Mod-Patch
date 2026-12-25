@@ -37,4 +37,4 @@ Every map change is the same size as what it replaces (17 tests, `tests/test_usa
 7. Attacking the Scud Storm or Karl gun starts no Karl countdown and no bombs on the base.
 8. The mission can still be won.
 
-Result: not played yet (built 2026-12-25).
+Result (user, Vanguard, 2026-12-25): "the soft map is good"; asked about the two unknowns, "bridge gone scud capped". So check 1 and 2 PASSED, and the Scud part of check 6 PASSED (the AI obeys MaxSimultaneousOfType). Checks 3, 4, 5, 7, 8 and the Dragonfly / Balloon / Airship part of 6: no word yet.
