@@ -454,3 +454,15 @@ Game screen has two switches and one row for the faction girls (our build, branc
 
 The switches are lines in `GXGirl.ini` (`Girls`, `GoodNews`), the file that also holds her own lines
 (`Line.<Moment> = ...`, UTF-8), which the switches never touch. Nothing changes while the game runs.
+
+### Faction girls: in-game checks (staged 2026-12-25, try-all b1e1112, exe 59BDBB18; load checks OK)
+
+Play as a USA general (only USA has stand-in pictures), both switches on. None seen in game yet.
+
+- G1 fresh skirmish: about 3 s in, the whole girl with a speech bubble near the bottom right, about 5 s.
+- G2 a dozer finishes a building: a note at the right edge, her face, green headline, her line.
+- G3 attacked, low power or no money: an amber or red note there; never more than 3 notes.
+- G4 enemy superweapon warning: the strike box with her face at the left and her line between the two rows.
+- G5 Faction girls off: no notes, no girl, the strike box as it was.
+
+The flight recorder writes a `girl.card` line for every card (kind, moment, whose girl) into the game diary.
