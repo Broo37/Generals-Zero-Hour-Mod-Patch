@@ -622,3 +622,8 @@ User: "next task" (my pick; the Screenshots folder holds 423 MB). Built on branc
 
 User checks: (1) open a screenshot you do not want, press Move to Recycle Bin twice: it leaves the page; (2) it is in
 the Windows Recycle Bin and can be restored from there.
+
+Later the same day (from vanguard-mod-manager's read): on a drive without a Recycle Bin (a network share, some
+removable drives) Windows would have removed the file for good. `cd.has_bin` now asks Windows first
+(SHQueryRecycleBinW on the drive) and `cd.recycle` refuses with "That folder has no Recycle Bin, so the picture
+stays"; FOF_WANTNUKEWARNING is set as well, so Windows asks before any removal for good.

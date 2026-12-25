@@ -1401,6 +1401,30 @@ def shot_file(user_dir, name):
     return full if os.path.isfile(full) else ""
 
 
+NO_BIN = "That folder has no Recycle Bin, so the picture stays. Remove it from the folder yourself."
+
+
+def has_bin(path, query=None):
+    """True when the drive of `path` keeps a Recycle Bin (a network share and some removable drives do not: there
+    Windows would remove a file for good). `query(root)`: the Windows question, 0 for yes."""
+    drive = os.path.splitdrive(os.path.abspath(path))[0]
+    if len(drive) != 2 or drive[1] != ":":          # \\server\share and anything that is not a drive letter
+        return False
+    if query is None:
+        def query(root):
+            import ctypes
+
+            class Info(ctypes.Structure):           # SHQUERYRBINFO
+                _pack_ = 1 if ctypes.sizeof(ctypes.c_void_p) == 4 else 8
+                _fields_ = [("cbSize", ctypes.c_ulong), ("size", ctypes.c_longlong), ("items", ctypes.c_longlong)]
+            info = Info(ctypes.sizeof(Info), 0, 0)
+            return ctypes.windll.shell32.SHQueryRecycleBinW(root, ctypes.byref(info))
+    try:
+        return query(drive + "\\") == 0
+    except Exception:                               # noqa: BLE001 - no answer is "no bin": the file stays
+        return False
+
+
 def recycle(path):
     """Move one file to the Windows Recycle Bin (it can be put back from there). Raises DeskError when Windows
     refuses, or on a PC without a Recycle Bin."""
@@ -1412,11 +1436,15 @@ def recycle(path):
             _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR),
                         ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_ushort), ("aborted", wintypes.BOOL),
                         ("maps", ctypes.c_void_p), ("title", wintypes.LPCWSTR)]
-        # FO_DELETE; FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI: to the bin, no Windows dialog
-        op = Op(None, 3, os.path.abspath(path) + "\0\0", None, 0x40 | 0x10 | 0x4 | 0x400, False, None, None)
+        full = os.path.abspath(path)
+        if not has_bin(full):
+            raise DeskError(NO_BIN)
+        # FO_DELETE; FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI: to the bin, no Windows dialog;
+        # FOF_WANTNUKEWARNING: should Windows still mean to remove it for good, it asks first
+        op = Op(None, 3, full + "\0\0", None, 0x40 | 0x10 | 0x4 | 0x400 | 0x4000, False, None, None)
         code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
     except (ImportError, AttributeError, OSError) as e:
-        raise DeskError(f"This PC has no Recycle Bin to move it to: {e}") from e
+        raise DeskError(f"{NO_BIN} ({e})") from e
     if code or op.aborted or os.path.exists(path):
         raise DeskError("Windows did not move the picture to the Recycle Bin.")
 

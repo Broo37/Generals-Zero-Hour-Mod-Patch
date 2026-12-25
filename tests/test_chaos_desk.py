@@ -913,6 +913,18 @@ class ReplayTests(Folders):
         self.assertEqual((page["rows"][0]["map"], page["rows"][0]["seconds"], page["rows"][0]["computers"]),
                          ("China01 Chaos Tank", 100, ["Easy", "Brutal"]))
 
+    def test_no_recycle_bin_means_the_file_stays(self):
+        self.assertTrue(cd.has_bin("C:\\Users\\me\\a.png", query=lambda root: 0 if root == "C:\\" else 1))
+        self.assertFalse(cd.has_bin("Z:\\share\\a.png", query=lambda root: 0x80070003))
+        self.assertFalse(cd.has_bin("\\\\server\\share\\a.png", query=lambda root: 0))
+        self.assertFalse(cd.has_bin("C:\\a.png", query=lambda root: 1 // 0))
+        self.write(os.path.join("user", "Screenshots", "keep.png"))
+        from unittest import mock
+        with mock.patch.object(cd, "has_bin", return_value=False), self.assertRaises(cd.DeskError) as e:
+            cd.recycle(self.path("user", "Screenshots", "keep.png"))
+        self.assertEqual(str(e.exception), cd.NO_BIN)
+        self.assertTrue(os.path.isfile(self.path("user", "Screenshots", "keep.png")))
+
     def test_cache_tidy(self):
         day = 86400
         for name, age in (("map-old.jpg", 50), ("shot-old.jpg", 46), ("map-new.jpg", 3), ("addon-old.jpg", 400),
