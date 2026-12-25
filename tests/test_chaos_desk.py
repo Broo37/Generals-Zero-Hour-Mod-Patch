@@ -185,6 +185,12 @@ class AddonTests(Folders):
         self.assertEqual(cd.list_addons(self.path("nowhere")), [])
 
     def test_clean_addons_drops_missing(self):
+        # rows the list leaves out (Vanguard's own setting does the zoom; the other was never installed), unless one is on
+        rows = [{"name": n} for n in ("Chaos Private Tweaks", "Chaos Zoom Out", "Classic Cameos for SW", "Ctrl Bar Pro")]
+        self.assertEqual([a["name"] for a in cd.shown_addons(rows, [])], ["Chaos Private Tweaks", "Ctrl Bar Pro"])
+        self.assertEqual([a["name"] for a in cd.shown_addons(rows, ["Chaos Zoom Out"])],
+                         ["Chaos Private Tweaks", "Chaos Zoom Out", "Ctrl Bar Pro"])
+        self.assertEqual(cd.shown_addons([{"name": "CHAOS ZOOM OUT"}], []), [])
         available = ["Chaos Cameo Names", "Chaos Zoom Out", "Ctrl Bar Pro"]
         self.assertEqual(cd.clean_addons(["Ctrl Bar Pro", "Gone", "Chaos Zoom Out", "Ctrl Bar Pro"], available),
                          (["Chaos Zoom Out", "Ctrl Bar Pro"], ["Gone"]))
@@ -1498,6 +1504,92 @@ class RingsAndFontTests(unittest.TestCase):
 quiet = lambda: False
 
 
+class SubtitleTests(unittest.TestCase):
+    """The Mission subtitles switch: one line of the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.closed = lambda: False
+
+    def write(self, text):
+        with open(os.path.join(self.user, cd.HUD_FILE), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def text(self):
+        with open(os.path.join(self.user, cd.HUD_FILE), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_off_until_the_file_says_a_number_that_is_not_zero(self):
+        self.assertFalse(cd.subtitles_on(self.user))
+        self.assertFalse(cd.subtitles_on(""))
+        for text, on in (("Subtitles = 1\n", True), ("subtitles=2\n", True), ("Subtitles = 0\n", False),
+                         ("Subtitles = yes\n", False), ("; Subtitles = 1\n", False)):
+            self.write(text)
+            self.assertEqual(cd.subtitles_on(self.user), on, text)
+
+    def test_the_switch_writes_its_line_and_keeps_the_others(self):
+        self.write("HudScale = 120\r\nGuardNoChase = 1\r\n")
+        cd.set_subtitles(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "HudScale = 120\r\nGuardNoChase = 1\r\nSubtitles = 1\r\n")
+        self.assertTrue(cd.subtitles_on(self.user))
+        cd.set_subtitles(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "HudScale = 120\r\nGuardNoChase = 1\r\nSubtitles = 0\r\n")
+        self.assertFalse(cd.subtitles_on(self.user))
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_subtitles(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
+
+
+class GuardTests(unittest.TestCase):
+    """The Guard orders row: two lines of the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.closed = lambda: False
+
+    def text(self):
+        with open(os.path.join(self.user, cd.HUD_FILE), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_nothing_set_is_the_game_as_chaos_made_it(self):
+        self.assertEqual(cd.guard_mode(self.user), "plain")
+        self.assertEqual(cd.guard_mode(""), "plain")
+
+    def test_each_choice_writes_both_lines_and_reads_back(self):
+        with open(os.path.join(self.user, cd.HUD_FILE), "w", encoding="latin-1", newline="") as f:
+            f.write("HudScale = 120\r\n")
+        for mode, lines in (("close", "GuardNoChase = 1\r\nGuardHoldGround = 0\r\n"),
+                            ("hold", "GuardNoChase = 1\r\nGuardHoldGround = 1\r\n"),
+                            ("plain", "GuardNoChase = 0\r\nGuardHoldGround = 0\r\n")):
+            cd.set_guard(self.user, mode, running=self.closed)
+            self.assertEqual(self.text(), "HudScale = 120\r\n" + lines)
+            self.assertEqual(cd.guard_mode(self.user), mode)
+
+    def test_a_hand_made_file_reads_as_the_game_reads_it(self):
+        for text, mode in (("GuardHoldGround = 1\n", "plain"),          # the Guard button still chases: Guard Close holds
+                           ("guardnochase = 1\n", "close"),
+                           ("GuardNoChase = 2\nGuardHoldGround = 7\n", "hold"),
+                           ("GuardNoChase = yes\n", "plain")):
+            with open(os.path.join(self.user, cd.HUD_FILE), "w", encoding="latin-1", newline="") as f:
+                f.write(text)
+            self.assertEqual(cd.guard_mode(self.user), mode, text)
+
+    def test_nothing_changes_while_the_game_runs_or_for_a_wrong_choice(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_guard(self.user, "hold", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        with self.assertRaises(cd.DeskError):
+            cd.set_guard(self.user, "always", running=self.closed)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
+
+
 class StepsTests(unittest.TestCase):
     """Simulation steps: the same build compiled twice, the picked one is the game's exe."""
 
@@ -1628,7 +1720,9 @@ class GirlTests(unittest.TestCase):
                     self.assertLessEqual(len(line), 48, line)               # a small note stays small
                     self.assertNotIn(line, said, "two girls say the same line")
                     said.add(line)
-        self.assertEqual(len(cd.GIRL_MOMENTS), 14)
+        self.assertEqual(len(cd.GIRL_MOMENTS), 16)
+        self.assertEqual(cd.GIRL_MOMENTS[-2:], ("MoneyPiling", "IdleBuilder"))     # the game's names (GXGirl.h)
+        self.assertLess(len("\r\n".join(cd.girl_voice_lines()).encode("utf-8")), 6500)   # the game reads 8191 bytes
 
     def test_her_own_voice_goes_into_the_file_and_out_again(self):
         mine = "Girls = Off\r\nLine.Victory = My own line for all\r\n"
@@ -1717,6 +1811,17 @@ class GirlTests(unittest.TestCase):
         self.assertEqual(self.text(), "Line.BuildingDone = Yay \u2665\r\nGirls = On\r\nGoodNews = Off\r\n")
         s = cd.girls_state(self.user)
         self.assertEqual((s["on"], s["good_news"]), (True, False))
+        self.assertTrue(s["tips"])                                   # her tips: on until the file says off
+        cd.set_girl_tips(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "Line.BuildingDone = Yay \u2665\r\nGirls = On\r\nGoodNews = Off\r\nTips = Off\r\n")
+        self.assertFalse(cd.girls_state(self.user)["tips"])
+        cd.set_girl_tips(self.user, True, running=self.closed)
+        self.assertTrue(cd.girls_state(self.user)["tips"])
+        with self.assertRaises(cd.DeskError):
+            cd.set_girl_tips(self.user, False, running=lambda: True)
+        cd.set_girl_news(self.user, False, running=self.closed)
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write("Line.BuildingDone = Yay \u2665\r\nGirls = On\r\nGoodNews = Off\r\n")
         for word in ("off", "NO", "False", "0"):
             with open(os.path.join(self.user, cd.GIRLS_FILE), "w") as f:
                 f.write(f"girls={word}\n")

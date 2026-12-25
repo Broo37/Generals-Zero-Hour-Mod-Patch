@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -150,8 +151,8 @@ class ApiTests(unittest.TestCase):
                                   "choose_picture", "dismiss",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "set_display_mode", "set_font",
-                                  "set_girl_news", "set_girl_voices", "set_girls", "set_graphics", "set_hotkeys", "set_hud", "set_map_done",
-                                  "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_steps", "set_strikes", "set_zoom",
+                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
+                                  "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_steps", "set_strikes", "set_subtitles", "set_zoom",
                                   "shot_picture", "state", "storage", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -563,9 +564,18 @@ class ApiTests(unittest.TestCase):
         self.assertEqual((g["on"], g["good_news"], g["have"], g["note"]), (True, True, [], ""))
         self.assertFalse(api.set_girls(False)["girls"]["on"])
         self.assertFalse(api.set_girl_news(False)["girls"]["good_news"])
+        self.assertTrue(g["tips"])
+        self.assertFalse(api.set_girl_tips(False)["girls"]["tips"])
+        self.assertTrue(api.set_girl_tips(True)["girls"]["tips"])
         self.assertFalse(g["voices"])
         self.assertEqual(api.state()["steps"], {"now": 60, "have": [60]})
         self.assertIn("30", api.set_steps(30)["message"])
+        self.assertEqual(api.state()["guard"], {"mode": "plain", "choices": ["plain", "close", "hold"]})
+        self.assertEqual(api.set_guard("hold")["guard"]["mode"], "hold")
+        self.assertEqual(api.set_guard("plain")["guard"]["mode"], "plain")
+        self.assertIs(api.state()["subtitles"], False)
+        self.assertIs(api.set_subtitles(True)["subtitles"], True)
+        self.assertIs(api.set_subtitles(False)["subtitles"], False)
         self.assertTrue(api.set_girl_voices(True)["girls"]["voices"])
         self.assertFalse(api.set_girl_voices(False)["girls"]["voices"])
         s = api.choose_girls_folder()
@@ -829,6 +839,38 @@ class FirstCopyTests(unittest.TestCase):
         w = desk_app._Windows()
         self.assertEqual(w.mark("Local\\FieldDesk.Test." + str(os.getpid()))[1], True)
         self.assertFalse(w.find("No window has this title 9d2c"))
+
+
+class BarPickerTests(unittest.TestCase):
+    """The Bottom bar cards are the bar add-ons only: no card for the mod's own bar."""
+
+    def test_no_card_for_the_mods_own_bar(self):
+        with open(os.path.join(os.path.dirname(desk_app.__file__), "ui", "app.js"), encoding="utf-8") as f:
+            app = f.read()
+        self.assertNotIn("own bar", app)
+        self.assertNotIn("The bar the mod ships with", app)
+        self.assertIn('var PICKERS = { "Bottom bar": true };', app)
+
+
+class RowIconTests(unittest.TestCase):
+    """The icons of the Settings rows: ROW_ICONS in ui/app.js names drawings that ui/icons.js must have."""
+
+    @staticmethod
+    def ui(name):
+        with open(os.path.join(os.path.dirname(desk_app.__file__), "ui", name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_every_row_icon_has_a_drawing(self):
+        app, icons = self.ui("app.js"), self.ui("icons.js")
+        drawn = set(re.findall(r'^    "([\w-]+)": \'<', icons, re.M))
+        table = re.search(r"var ROW_ICONS = \{(.*?)\n  \};", app, re.S).group(1)
+        rows = re.findall(r'^    "([^"]+)": "([\w-]+)",?$', table, re.M)
+        lines = [r for r in table.splitlines() if r.strip() and not r.strip().startswith("//")]
+        self.assertEqual(len(rows), len(lines))                      # the pattern read every line of the table
+        self.assertGreater(len(rows), 70)
+        self.assertEqual(len(rows), len({name for name, _ in rows}))
+        others = re.search(r'var PATCH_ICON = "([\w-]+)", NO_ICON = "([\w-]+)";', app).groups()
+        self.assertEqual(sorted(({icon for _, icon in rows} | set(others)) - drawn), [])
 
 
 if __name__ == "__main__":

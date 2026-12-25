@@ -331,6 +331,16 @@ def list_addons(game_dir=vm.GAME_DIR):
             for n in names]
 
 
+# Add-on folders the list does not show (the user's call, 2026-12-25): Vanguard's own zoom setting replaces the first,
+# the second was never installed. The folders stay; one that is switched on is still shown, so it can be switched off.
+ADDON_HIDDEN = {"chaos zoom out", "classic cameos for sw"}
+
+
+def shown_addons(addons, chosen):
+    on = set(chosen)
+    return [a for a in addons if a["name"].lower() not in ADDON_HIDDEN or a["name"] in on]
+
+
 def _ready(addon_dir):
     try:
         versions = [v for v in os.listdir(addon_dir) if os.path.isdir(os.path.join(addon_dir, v))]
@@ -636,6 +646,7 @@ def girls_state(user_dir):
     have = [n for n in wanted if user_dir and os.path.isfile(os.path.join(user_dir, GIRL_PICTURE.format(n)))]
     return {"on": lines.get("girls", "on").strip().lower() not in _SAYS_OFF,
             "good_news": lines.get("goodnews", "on").strip().lower() not in _SAYS_OFF,
+            "tips": lines.get("tips", "on").strip().lower() not in _SAYS_OFF,
             "have": have, "missing": [n for n in wanted if n not in have],
             "voices": bool(user_dir) and VOICES_START in [x.strip() for x in _girls_text(user_dir).splitlines()]}
 
@@ -697,6 +708,12 @@ def set_girls(user_dir, on, running=None):
 def set_girl_news(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "GoodNews", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def set_girl_tips(user_dir, on, running=None):
+    """Her tips: money that has been lying around, a builder with nothing to do (the game: GXGirl.h, isTip)."""
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Tips", "On" if on else "Off", GIRLS_FILE, "utf-8")
 
 
 def import_girls(user_dir, folder, running=None):
@@ -771,6 +788,40 @@ def rings_on(user_dir):
 def set_rings(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "Rings", "On" if on else "Off", RINGS_FILE, "ascii")
+
+
+GUARD_MODES = ("plain", "close", "hold")            # as Chaos made it / never chase / never chase and never move
+
+
+def guard_mode(user_dir):
+    """How the Guard button of our Vanguard build behaves, from GuardNoChase and GuardHoldGround in GXHud.ini
+    (the game: Common/GXGuardHold.h). "hold" needs both: holding the ground is a rule of Guard Close orders."""
+    if not user_dir:
+        return GUARD_MODES[0]
+    lines = _hud_lines(user_dir)
+    if _number(lines.get("guardnochase")) == 0:
+        return "plain"
+    return "hold" if _number(lines.get("guardholdground")) != 0 else "close"
+
+
+def set_guard(user_dir, mode, running=None):
+    if mode not in GUARD_MODES:
+        raise DeskError(f"Guard orders can be: {', '.join(GUARD_MODES)}.")
+    _hud_gate(user_dir, running)
+    _hud_write_all(user_dir, [("GuardNoChase", 0 if mode == "plain" else 1), ("GuardHoldGround", 1 if mode == "hold" else 0)])
+
+
+def subtitles_on(user_dir):
+    """Mission subtitles of our Vanguard build: "Subtitles" in GXHud.ini, off unless it is a number other than 0
+    (the game: Common/GXSubtitle.h)."""
+    if not user_dir:
+        return False
+    return _number(_hud_lines(user_dir).get("subtitles")) != 0
+
+
+def set_subtitles(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Subtitles", 1 if on else 0)
 
 
 def font_file(user_dir):

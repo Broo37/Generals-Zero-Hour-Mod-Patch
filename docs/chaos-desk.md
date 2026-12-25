@@ -442,6 +442,14 @@ large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 
 ## Faction girls
 
+**Her tips** (Game screen, with the faction girls): two pieces of advice and a report. *Money piling up*: when your cash has been at 10,000 or more for a minute she says so in a note, again only after it dropped under that and climbed back, at most every three minutes, and not for a side with no builder and no production building. *Idle builder*: when a dozer or worker has had nothing to do for half a minute (the game's own idea of idle, the one behind its idle-worker button) she says so, with the count when there are several, at most every two minutes; Space goes to the one standing longest. Neither in a match's first two minutes, over a film, after the win or in a replay. *Report*: at a victory she stays twelve seconds and a small card under her bubble shows the match's length, units and buildings lost, enemy units and buildings destroyed (the player's own score sheet). The switch writes Tips in GXGirl.ini; by hand the numbers can be changed there too (TipMoney, TipMoneySeconds, TipIdleSeconds; 0 switches one off). Each girl has two lines of her own for both tips. In-game checks, all open: P1 sit on 10,000+ for a minute after minute two: the MONEY PILING UP note; P2 leave a dozer alone for half a minute: IDLE BUILDER, and Space goes to it; P3 win a skirmish or mission: her report card is readable before the score screen; P4 Her tips off: neither note, the report stays.
+
+**Rows left out** (2026-12-25, the user's call): the add-on list does not show Chaos Zoom Out (Zoom-out height on the Game screen does it) and Classic Cameos for SW (never installed); their folders stay, and one that is switched on still shows so it can be switched off (`ADDON_HIDDEN`). The Bottom bar cards are the two bar add-ons only: the card for the mod's own bar is gone, and with neither picked the game shows the mod's own bar.
+
+**Mission subtitles** (Game screen): what the voices in a mission say, written at the bottom of the screen in our Vanguard build. The game's text file already holds the words of 902 mission lines (and of the Generals Challenge taunts); the English ones carry a mark that tells the retail game to hide them, and the switch shows them anyway: white on a dark strip above the command bar, up to three lines at once, each for as long as it takes to read. Only speech a map plays through its scripts and that has words in the text file: in udr's Chaos missions that is nearly every line of missions 8 to 12 and almost none of missions 1 to 7 (their voice files have no written words anywhere in the game; 3033 of 6845 speech uses over all mission maps). Screen only, nothing of the match changes. Written as Subtitles in GXHud.ini, read at each match's start; the game's diary says `[GXSUB] subtitles 1`. In-game checks, all open: T1 switch on, China08 Chaos Tank (or any mission 8 to 12): the intro's voice has its words on the screen, in step with the voice; T2 a long line wraps and stays long enough to read; T3 the words do not sit on the command bar, the side bar or the map's own yellow captions; T4 switch off: no words.
+
+**Guard orders** (Game screen): how your own units guard in our Vanguard build, three choices. *As the mod made it*: the Guard button chases, as always. *Never chase*: the Guard button gives the Guard Close order (the game's guard without pursuit), on every unit, also the many that have no Guard Close button. *Never chase, never move*: as before, and a guarding unit stays on its spot, fires at what its biggest gun reaches from where it stands and lets everything else be (the game's own guard area is 1.8 times the unit's sight, not its gun range). The last one changes game rules, so the game never applies it in a LAN or online match; a unit that must touch its target is left out. Written as GuardNoChase and GuardHoldGround in GXHud.ini, read when the game starts. Apart from the row, Ctrl+G (GXGuardCloseKey in CommandButtonHotKeys.ini) arms Guard Close for any selection that can guard. In-game checks, all open: K1 Ctrl+G then a click on a unit without the button: it guards and does not chase; K2 Never chase: the plain Guard button behaves the same; K3 Never chase, never move: an artillery unit on guard fires at an enemy inside its gun range and outside its sight, and a tank on guard does not drive to an enemy it sees but cannot reach; K4 back on As the mod made it: Guard chases again.
+
 **Simulation steps** (Game screen): 60 a second (our build's usual, smoother) or 30 (the original game's, lighter
 in big fights). It is a compile-time setting, so the choice is between two exes of one commit: `stage.ps1 -Build
 <60 build> -Build30 <30 build>` keeps both in `<run>\steps\60` and `\30` (each with its `BUILD.txt`; the 30 one
@@ -700,3 +708,22 @@ the page escapes its folder). Its six findings, all fixed with tests:
 5. The swap of a note file is tried again (5 times, 50 ms apart) when a reader holds it for a moment.
 6. A game that never came up no longer counts as a session (`wait_for_game_over` now returns whether it saw the
    game). Known and left: `plays.json` keeps the last 500 Plays, so "in all" covers those.
+
+## Icons on the Settings rows (2026-12-25)
+
+Every row in the six Settings sections has its own small icon in the strip on its left: 20 px, the same line drawings
+and the same grey-blue as the side menu. The on/off switches of the Settings rows moved to the right, where the other
+rows have their dropdown or buttons. The Library's add-on list keeps its switches on the left. No Python change.
+
+- `ROW_ICONS` in `ui/app.js` is the one table: row name -> drawing in `ui/icons.js`. A new row needs a line there;
+  without one it gets a dot. A test checks that every drawing named in the table exists.
+- Patches come from files, so they share one icon (`PATCH_ICON`). Disk space goes by the row's `kind` (screenshots,
+  maps, saves, replays, backups), or by its name where it has none (the diary and logs, the picture cache, the total).
+- In `ui/app.js`: `flipRow` is a switch row on Settings, `switchRow` the one on the Library, `rowHead` starts a row of
+  buttons that is not in a list.
+- Checked with sample data in a browser, all six sections, at 1280 and 900 wide; the switches by mouse and by Tab,
+  Space and Enter; the other pages came out the same as before, pixel for pixel. Not yet seen in the real window
+  (Field Desk must be restarted first).
+
+User checks: (1) Settings -> each of the six sections: every row has an icon that fits; (2) switches still work, now on
+the right; (3) other pages unchanged.
