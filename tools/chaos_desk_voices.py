@@ -5,7 +5,8 @@ The USA girl runs mission control, the China girl is a proud site foreman, the G
 A moment's name is the game's own (GXGirl.h, rowOf)."""
 
 GIRL_MOMENTS = ("StrikeFired", "StrikeSoon", "UnderAttack", "BuildingLost", "UnitLost", "LowPower", "NoMoney",
-                "Stolen", "BuildingDone", "UpgradeDone", "MatchStart", "RankUp", "OwnSuperReady", "Victory")
+                "Stolen", "BuildingDone", "UpgradeDone", "MatchStart", "RankUp", "OwnSuperReady", "Victory",
+                "MoneyPiling", "IdleBuilder")
 
 GIRL_VOICES = {
     "usa": {
@@ -23,6 +24,8 @@ GIRL_VOICES = {
         "RankUp": ("Promotion confirmed! Congratulations!", "New rank, new clearance. Pick a toy!"),
         "OwnSuperReady": ("Superweapon green. Awaiting your word.", "Our big one is hot, Commander."),
         "Victory": ("Mission accomplished! Great work!", "That is a win. Cake is on me!"),
+        "MoneyPiling": ("Unspent budget on the books, Commander.", "Funds are stacking up. Spend order?"),
+        "IdleBuilder": ("A dozer is waiting for orders. Press Space.", "Idle builder on my screen, Commander."),
     },
     "china": {
         "StrikeFired": ("Aiya! It is falling on us, General!", "Take cover! Protect the factories!"),
@@ -39,6 +42,8 @@ GIRL_VOICES = {
         "RankUp": ("A promotion! The nation is proud.", "Well earned, General. Choose wisely."),
         "OwnSuperReady": ("The great weapon is ready, General.", "Shall we show them our strength?"),
         "Victory": ("Victory! China stands tall!", "We won, General! Fireworks tonight!"),
+        "MoneyPiling": ("The treasury overflows. Build, General!", "Idle money builds nothing, General."),
+        "IdleBuilder": ("A dozer stands idle! Press Space, General.", "No resting on my site! Give it work."),
     },
     "gla": {
         "StrikeFired": ("Yalla, run! Something big is coming!", "Boss! The sky is falling! Move it!"),
@@ -55,5 +60,7 @@ GIRL_VOICES = {
         "RankUp": ("A promotion! You are famous now, Boss.", "Moving up! Pick something nasty."),
         "OwnSuperReady": ("The big one is fueled, Boss.", "It is ready. Can I light the fuse?"),
         "Victory": ("We won! Tea for everyone!", "Victory, Boss! The desert is ours!"),
+        "MoneyPiling": ("Boss, the cash box is full. Go shopping!", "So much money! Buy me a new wrench?"),
+        "IdleBuilder": ("A worker is napping, Boss. Press Space.", "Somebody is slacking off, Boss."),
     },
 }

@@ -151,7 +151,7 @@ class ApiTests(unittest.TestCase):
                                   "choose_picture", "dismiss",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "set_display_mode", "set_font",
-                                  "set_girl_news", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
+                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
                                   "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_steps", "set_strikes", "set_subtitles", "set_zoom",
                                   "shot_picture", "state", "storage", "toggle_addon"])
 
@@ -564,6 +564,9 @@ class ApiTests(unittest.TestCase):
         self.assertEqual((g["on"], g["good_news"], g["have"], g["note"]), (True, True, [], ""))
         self.assertFalse(api.set_girls(False)["girls"]["on"])
         self.assertFalse(api.set_girl_news(False)["girls"]["good_news"])
+        self.assertTrue(g["tips"])
+        self.assertFalse(api.set_girl_tips(False)["girls"]["tips"])
+        self.assertTrue(api.set_girl_tips(True)["girls"]["tips"])
         self.assertFalse(g["voices"])
         self.assertEqual(api.state()["steps"], {"now": 60, "have": [60]})
         self.assertIn("30", api.set_steps(30)["message"])

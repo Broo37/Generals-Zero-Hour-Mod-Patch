@@ -646,6 +646,7 @@ def girls_state(user_dir):
     have = [n for n in wanted if user_dir and os.path.isfile(os.path.join(user_dir, GIRL_PICTURE.format(n)))]
     return {"on": lines.get("girls", "on").strip().lower() not in _SAYS_OFF,
             "good_news": lines.get("goodnews", "on").strip().lower() not in _SAYS_OFF,
+            "tips": lines.get("tips", "on").strip().lower() not in _SAYS_OFF,
             "have": have, "missing": [n for n in wanted if n not in have],
             "voices": bool(user_dir) and VOICES_START in [x.strip() for x in _girls_text(user_dir).splitlines()]}
 
@@ -707,6 +708,12 @@ def set_girls(user_dir, on, running=None):
 def set_girl_news(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "GoodNews", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def set_girl_tips(user_dir, on, running=None):
+    """Her tips: money that has been lying around, a builder with nothing to do (the game: GXGirl.h, isTip)."""
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Tips", "On" if on else "Off", GIRLS_FILE, "utf-8")
 
 
 def import_girls(user_dir, folder, running=None):

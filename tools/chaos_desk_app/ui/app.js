@@ -109,6 +109,7 @@
     "Early warning": "stopwatch",
     "Faction girls": "aide",
     "Good news too": "star",
+    "Her tips": "coin",
     "Her own voice": "mic",
     "Her pictures": "picture",
     "Shortcut letter on buttons": "keycap",
@@ -659,6 +660,9 @@
     girls.appendChild(flipRow(g.on && g.good_news, !g.on, "Good news too",
       "Buildings and upgrades ready, a new rank, your superweapon ready, the greeting. Off keeps the warnings only.", "",
       function (on) { call("set_girl_news", on); }));
+    girls.appendChild(flipRow(g.on && g.tips !== false, !g.on, "Her tips",
+      "She says so when 10,000 or more has been lying around for a minute, and when a dozer or worker has had nothing to do for half a minute (Space goes to it).", "",
+      function (on) { call("set_girl_tips", on); }));
     girls.appendChild(flipRow(g.on && g.voices, !g.on, "Her own voice",
       "Each girl speaks her own lines: mission control for the USA, a proud foreman for China, a desert mechanic for the GLA. Off: all three share the same lines.", "",
       function (on) { call("set_girl_voices", on); }));

@@ -1720,7 +1720,9 @@ class GirlTests(unittest.TestCase):
                     self.assertLessEqual(len(line), 48, line)               # a small note stays small
                     self.assertNotIn(line, said, "two girls say the same line")
                     said.add(line)
-        self.assertEqual(len(cd.GIRL_MOMENTS), 14)
+        self.assertEqual(len(cd.GIRL_MOMENTS), 16)
+        self.assertEqual(cd.GIRL_MOMENTS[-2:], ("MoneyPiling", "IdleBuilder"))     # the game's names (GXGirl.h)
+        self.assertLess(len("\r\n".join(cd.girl_voice_lines()).encode("utf-8")), 6500)   # the game reads 8191 bytes
 
     def test_her_own_voice_goes_into_the_file_and_out_again(self):
         mine = "Girls = Off\r\nLine.Victory = My own line for all\r\n"
@@ -1809,6 +1811,17 @@ class GirlTests(unittest.TestCase):
         self.assertEqual(self.text(), "Line.BuildingDone = Yay \u2665\r\nGirls = On\r\nGoodNews = Off\r\n")
         s = cd.girls_state(self.user)
         self.assertEqual((s["on"], s["good_news"]), (True, False))
+        self.assertTrue(s["tips"])                                   # her tips: on until the file says off
+        cd.set_girl_tips(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "Line.BuildingDone = Yay \u2665\r\nGirls = On\r\nGoodNews = Off\r\nTips = Off\r\n")
+        self.assertFalse(cd.girls_state(self.user)["tips"])
+        cd.set_girl_tips(self.user, True, running=self.closed)
+        self.assertTrue(cd.girls_state(self.user)["tips"])
+        with self.assertRaises(cd.DeskError):
+            cd.set_girl_tips(self.user, False, running=lambda: True)
+        cd.set_girl_news(self.user, False, running=self.closed)
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write("Line.BuildingDone = Yay \u2665\r\nGirls = On\r\nGoodNews = Off\r\n")
         for word in ("off", "NO", "False", "0"):
             with open(os.path.join(self.user, cd.GIRLS_FILE), "w") as f:
                 f.write(f"girls={word}\n")

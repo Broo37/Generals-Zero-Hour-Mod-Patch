@@ -298,6 +298,9 @@ class Api:
     def set_girl_news(self, on):
         return self._do(lambda: cd.set_girl_news(self._user_dir, bool(on), running=self._running))
 
+    def set_girl_tips(self, on):
+        return self._do(lambda: cd.set_girl_tips(self._user_dir, bool(on), running=self._running))
+
     def set_guard(self, mode):
         return self._do(lambda: cd.set_guard(self._user_dir, mode, running=self._running))
 
