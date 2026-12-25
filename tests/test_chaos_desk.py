@@ -821,6 +821,59 @@ class MapPictureAndShotTests(Folders):
             self.assertEqual(cd.shot_picture(user, bad, False, cache), "")
 
 
+class ReplayTests(Folders):
+    """The Replays page and the picture cache tidy; read only (the tidy touches our own cache alone)."""
+    GAME = (b"M=03userdata/maps/china01 chaos tank;MC=49917400;MS=2475550;SD=3355734;C=200;SR=0;SC=420000;O=N;"
+            b"S=HMY-PC,0,.,TT,-1,4,-1,0,1:CE,-1,-1,-1,-1:CB,1,2,3,4:X:O:X:;")
+
+    def replay(self, *parts, magic=b"GENS34", start=1000, end=1166, game=None):
+        import struct
+        data = magic + struct.pack("<III", start, end, 9348) + b"\x00" * 12 + "Last Replay".encode("utf-16-le") + b"\x00\x00"
+        self.write(os.path.join(*parts), data + b"\x07junk\x00" + (self.GAME if game is None else game) + b"\x00" * 40)
+
+    def test_one_replay(self):
+        self.replay("user", "Replays", "a.rep")
+        r = cd.read_replay(self.path("user", "Replays", "a.rep"), ["China01 Chaos Tank", "Other"])
+        self.assertEqual(r, {"start": 1000, "seconds": 166, "map": "China01 Chaos Tank", "players": ["MY-PC"],
+                             "computers": ["Easy", "Brutal"], "read": True})
+        self.replay("user", "Replays", "old.rep", magic=b"GENREP", end=900)
+        r = cd.read_replay(self.path("user", "Replays", "old.rep"))
+        self.assertEqual((r["seconds"], r["map"], r["read"]), (0, "china01 chaos tank", True))
+        self.replay("user", "Replays", "coop.rep", game=b"M=03userdata/maps/%5Bcoop%5D%20a%20b;MC=1;S=HME,0:X:;")
+        self.assertEqual(cd.read_replay(self.path("user", "Replays", "coop.rep"), ["[Coop] A B"])["map"], "[Coop] A B")
+        self.replay("user", "Replays", "bare.rep", game=b"nothing here")
+        self.assertEqual(cd.read_replay(self.path("user", "Replays", "bare.rep")),
+                         {"start": 1000, "seconds": 0 + 166, "map": "", "players": [], "computers": [], "read": False})
+        self.write(os.path.join("user", "Replays", "not.rep"), b"hello there, not a replay")
+        self.assertFalse(cd.read_replay(self.path("user", "Replays", "not.rep"))["read"])
+        self.assertFalse(cd.read_replay(self.path("user", "Replays", "gone.rep"))["read"])
+
+    def test_the_page(self):
+        self.assertEqual(cd.replays_page(self.path("user")), {"found": False, "rows": []})
+        self.assertEqual(cd.replays_page(""), {"found": False, "rows": []})
+        self.replay("user", "Replays", "00000000.rep", start=3000, end=3100)
+        self.replay("user", "ArchivedReplays", "20261224_114513.rep", start=2000, end=2100)
+        self.replay("user", "ArchivedReplays", "20261225_010101.rep", start=3000, end=3100)
+        self.write(os.path.join("user", "ArchivedReplays", "notes.txt"), b"x")
+        page = cd.replays_page(self.path("user"), ["China01 Chaos Tank"])
+        self.assertTrue(page["found"])
+        self.assertEqual([(r["folder"], r["file"], r["last"]) for r in page["rows"]],
+                         [("ArchivedReplays", "20261225_010101.rep", False), ("Replays", "00000000.rep", True),
+                          ("ArchivedReplays", "20261224_114513.rep", False)])
+        self.assertEqual((page["rows"][0]["map"], page["rows"][0]["seconds"], page["rows"][0]["computers"]),
+                         ("China01 Chaos Tank", 100, ["Easy", "Brutal"]))
+
+    def test_cache_tidy(self):
+        day = 86400
+        for name, age in (("map-old.jpg", 50), ("shot-old.jpg", 46), ("map-new.jpg", 3), ("addon-old.jpg", 400),
+                          ("x.123.456.new", 2), ("y.1.2.new", 0)):
+            self.write(os.path.join("cache", name))
+            os.utime(self.path("cache", name), (10 ** 9 - age * day, 10 ** 9 - age * day))
+        self.assertEqual(cd.prune_pictures(self.path("cache"), now=10 ** 9 + 60), 3)
+        self.assertEqual(sorted(os.listdir(self.path("cache"))), ["addon-old.jpg", "map-new.jpg", "y.1.2.new"])
+        self.assertEqual(cd.prune_pictures(self.path("no such folder")), 0)
+
+
 class GameOverTests(unittest.TestCase):
     """Field Desk hides while the game runs: when is the game over?"""
 

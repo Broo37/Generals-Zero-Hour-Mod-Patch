@@ -643,6 +643,19 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(api.open_shot(bad)["message"], "That picture is not there.")
         self.assertEqual(len(self.opened), 2)
 
+    def test_replays_in_the_state(self):
+        import struct
+        docs = os.path.dirname(self.maps)
+        os.makedirs(os.path.join(docs, "ArchivedReplays"))
+        os.makedirs(os.path.join(self.maps, "Quarry8ZHv1"))
+        self.put(os.path.join(docs, "ArchivedReplays", "20261224_114513.rep"), b"GENS34" + struct.pack("<III", 500, 620, 1) + b"\x00" * 20
+                 + b"M=03userdata/maps/quarry8zhv1;MC=1;S=HME,0:CH,1:X:;")
+        api = self.api()
+        row = api.state()["replays"]["rows"][0]
+        self.assertEqual((row["map"], row["seconds"], row["players"], row["computers"]), ("Quarry8ZHv1", 120, ["ME"], ["Hard"]))
+        api.open_folder("replays")
+        self.assertEqual(self.opened, [os.path.join(docs, "ArchivedReplays")])
+
     def test_open_folder(self):
         api = self.api()
         api.open_folder("mod")

@@ -1248,6 +1248,9 @@ MAP_PREVIEWS = "MapPreviews"                        # the game's own cache: user
 MAP_SIDE = 256
 
 
+_PICTURING = threading.Lock()
+
+
 def _data_uri(source, cache_dir, kind, widest, quality=85):
     """A picture file as a JPEG data URI no wider than `widest`, kept in the cache under the file's path, size and
     date; None when it could not be made (the page may ask again)."""
@@ -1258,20 +1261,17 @@ def _data_uri(source, cache_dir, kind, widest, quality=85):
         mark = hashlib.sha256(f"{os.path.abspath(source).lower()}|{st.st_size}|{st.st_mtime_ns}|{widest}".encode()).hexdigest()[:24]
         cached = os.path.join(cache_dir, f"{kind}-{mark}.jpg")
         if not os.path.isfile(cached):
-            from PIL import Image
-            with Image.open(source) as im:
-                im = im.convert("RGB")
-                if im.width > widest:
-                    im = im.resize((widest, max(1, round(im.height * widest / im.width))), Image.LANCZOS)
-                os.makedirs(cache_dir, exist_ok=True)
-                new = f"{cached}.{os.getpid()}.{threading.get_ident()}.new"      # two askers never share one
-                im.save(new, "JPEG", quality=quality)
-            try:
-                os.replace(new, cached)
-            except OSError:
-                if not os.path.isfile(cached):      # another asker put it there first: fine
-                    raise
-                os.remove(new)
+            with _PICTURING:                        # one maker at a time: Windows refuses to replace a file being read
+                if not os.path.isfile(cached):
+                    from PIL import Image
+                    with Image.open(source) as im:
+                        im = im.convert("RGB")
+                        if im.width > widest:
+                            im = im.resize((widest, max(1, round(im.height * widest / im.width))), Image.LANCZOS)
+                        os.makedirs(cache_dir, exist_ok=True)
+                        new = f"{cached}.{os.getpid()}.new"
+                        im.save(new, "JPEG", quality=quality)
+                    os.replace(new, cached)
         with open(cached, "rb") as f:
             return "data:image/jpeg;base64," + base64.b64encode(f.read()).decode("ascii")
     except Exception:                               # PIL raises many kinds for a file that is not a picture
@@ -1337,6 +1337,88 @@ def shot_picture(user_dir, name, large=False, cache_dir=PICTURE_DIR):
     it could not be read."""
     source = shot_file(user_dir, name)
     return _data_uri(source, cache_dir, "shot", SHOT_LARGE if large else SHOT_SMALL, 82) if source else ""
+
+
+# ---------------------------------------------------------------- replays (read only)
+
+REPLAY_DIRS = ("Replays", "ArchivedReplays")        # the last match, and the dated copies the game keeps
+REPLAY_READ = 16384
+COMPUTERS = {"E": "Easy", "M": "Medium", "H": "Hard", "B": "Brutal"}
+_REPLAY_GAME = None
+
+
+def read_replay(path, map_names=()):
+    """The head of one .rep file (Recorder.cpp startRecording): {"start", "seconds", "map", "players": [names],
+    "computers": [Easy / Medium / Hard / Brutal], "read"}. The match's set-up line is found by its own words
+    ("M=..;..;S=..;"), so every header version reads the same. `map_names`: real folder names, to give the map its
+    capitals back."""
+    import re
+    import struct
+    global _REPLAY_GAME
+    if _REPLAY_GAME is None:
+        _REPLAY_GAME = re.compile(rb"M=[0-9A-Fa-f]{2}([\x20-\x3a\x3c-\x7e]*);[\x20-\x7e]*?;S=([\x20-\x3a\x3c-\x7e]*);")
+    out = {"start": 0, "seconds": 0, "map": "", "players": [], "computers": [], "read": False}
+    try:
+        with open(path, "rb") as f:
+            head = f.read(REPLAY_READ)
+    except OSError:
+        return out
+    if len(head) < 18 or not head.startswith(b"GEN"):
+        return out
+    start, end = struct.unpack_from("<II", head, 6)
+    out["start"], out["seconds"] = start, end - start if end > start and end - start < 86400 else 0
+    game = _REPLAY_GAME.search(head)
+    if not game:
+        return out
+    from urllib.parse import unquote
+    name = unquote(game.group(1).decode("latin-1")).replace("\\", "/").rsplit("/", 1)[-1]      # the game writes %5B for [
+    out["map"] = next((n for n in map_names if n.lower() == name.lower()), name)
+    for slot in game.group(2).decode("latin-1").split(":"):
+        if slot[:1] == "H":
+            out["players"].append(slot[1:].split(",")[0])
+        elif slot[:1] == "C":
+            out["computers"].append(COMPUTERS.get(slot[1:2], "Computer"))
+    out["read"] = True
+    return out
+
+
+def replays_page(user_dir, map_names=()):
+    """{"found", "rows": [{"file", "folder", "when", "seconds", "map", "players", "computers", "bytes", "last",
+    "read"}]}: every replay the game kept, newest first. "last" marks the one in Replays (the game overwrites it)."""
+    rows, found = [], False
+    for folder in REPLAY_DIRS if user_dir else ():
+        try:
+            with os.scandir(os.path.join(user_dir, folder)) as files:
+                found = True
+                for e in files:
+                    if e.is_file() and e.name.lower().endswith(".rep"):
+                        st, head = e.stat(), read_replay(e.path, map_names)
+                        rows.append({"file": e.name, "folder": folder, "when": head["start"] or st.st_mtime,
+                                     "seconds": head["seconds"], "map": head["map"], "players": head["players"],
+                                     "computers": head["computers"], "bytes": st.st_size,
+                                     "last": folder == REPLAY_DIRS[0], "read": head["read"]})
+        except OSError:
+            pass
+    rows.sort(key=lambda r: (-r["when"], r["folder"], r["file"].lower()))
+    return {"found": found, "rows": rows}
+
+
+def prune_pictures(cache_dir=PICTURE_DIR, days=45, now=None):
+    """Remove the map and screenshot pictures the cache made more than `days` ago, and any left-over temp file older
+    than a day (a picture still wanted is made again in a blink). Returns how many went. Never raises."""
+    now, gone = time.time() if now is None else now, 0
+    try:
+        with os.scandir(cache_dir) as files:
+            for e in files:
+                name = e.name.lower()
+                old = now - e.stat().st_mtime
+                if e.is_file() and ((name.startswith(("map-", "shot-")) and name.endswith(".jpg") and old > days * 86400)
+                                    or (name.endswith(".new") and old > 86400)):
+                    os.remove(e.path)
+                    gone += 1
+    except OSError:
+        pass
+    return gone
 
 
 # ---------------------------------------------------------------- saved games (read only)
