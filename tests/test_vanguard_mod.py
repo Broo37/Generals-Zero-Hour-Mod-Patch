@@ -631,8 +631,12 @@ class RealChaosTests(unittest.TestCase):
     def test_real_layout(self):
         paths = vm.chaos_archives(GAME_DIR, ["Chaos Private Tweaks"])
         names = vm.target_names(paths)
-        top = max(names.values())
-        self.assertIn("ChaosPrivateTweaks", top)
+        # the add-on beats every archive of Chaos itself (its folder may hold more archives than its own:
+        # a test add-on was installed there, 2026-12-17, so "the top name is Private Tweaks" was too strict)
+        addons = os.path.join("Addons", "Chaos Private Tweaks")
+        tweaks = [n for p, n in names.items() if addons in p and "ChaosPrivateTweaks" in n]
+        self.assertEqual(len(tweaks), 1)
+        self.assertGreater(tweaks[0], max(n for p, n in names.items() if addons not in p))
         loose = vm.chaos_loose_files(GAME_DIR)
         self.assertIn(os.path.join("Data", "Movies", "Shw_Intro.bik"), loose)
         # the game folder already has Chaos's copies of the vanilla movies

@@ -1498,6 +1498,100 @@ class RingsAndFontTests(unittest.TestCase):
 quiet = lambda: False
 
 
+class StepsTests(unittest.TestCase):
+    """Simulation steps: the same build compiled twice, the picked one is the game's exe."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.run = os.path.join(self.tmp.name, "run")
+        os.makedirs(self.run)
+        self.closed = lambda: False
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def build(self, folder, exe, commit="abc1234", steps=None, sha=None):
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, cd.EXE), "wb") as f:
+            f.write(exe)
+        import hashlib
+        text = f"ref    : try-all\ncommit : {commit}\nsha256 : {sha or hashlib.sha256(exe).hexdigest().upper()}\n"
+        if steps:
+            text += f"steps  : {steps}\n"
+        with open(os.path.join(folder, "BUILD.txt"), "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def pair(self, **kw):
+        self.build(self.run, b"sixty")
+        self.build(os.path.join(self.run, cd.STEPS_DIR, "60"), b"sixty")
+        self.build(os.path.join(self.run, cd.STEPS_DIR, "30"), b"thirty", steps=30, **kw)
+
+    def exe(self):
+        with open(os.path.join(self.run, cd.EXE), "rb") as f:
+            return f.read()
+
+    def test_a_build_without_the_pair_has_one_choice(self):
+        self.build(self.run, b"sixty")
+        self.assertEqual(cd.steps_state(self.run), {"now": 60, "have": [60]})
+        self.assertEqual(cd.steps_state(os.path.join(self.run, "nothing")), {"now": 60, "have": [60]})
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_steps(self.run, 30, running=self.closed)
+        self.assertIn("30", str(e.exception))
+        self.assertEqual(self.exe(), b"sixty")
+
+    def test_picking_swaps_the_exe_and_its_build_note(self):
+        self.pair()
+        self.assertEqual(cd.steps_state(self.run), {"now": 60, "have": [60, 30]})
+        cd.set_steps(self.run, 30, running=self.closed)
+        self.assertEqual(self.exe(), b"thirty")
+        self.assertEqual(cd.steps_state(self.run), {"now": 30, "have": [60, 30]})
+        self.assertEqual(cd.build_info(self.run)["commit"], "abc1234")
+        cd.set_steps(self.run, 60, running=self.closed)
+        self.assertEqual(self.exe(), b"sixty")
+        self.assertEqual(cd.steps_state(self.run)["now"], 60)
+        self.assertEqual(os.listdir(self.run).count(cd.EXE + ".new"), 0)
+
+    def test_a_switch_that_fails_half_way_puts_the_old_game_back(self):
+        self.pair()
+        real = os.replace
+
+        def replace(src, dst):
+            if dst.endswith("BUILD.txt") and src.endswith(".new"):
+                raise PermissionError("in use")
+            real(src, dst)
+
+        cd.os.replace = replace
+        try:
+            with self.assertRaises(cd.DeskError):
+                cd.set_steps(self.run, 30, running=self.closed)
+        finally:
+            cd.os.replace = real
+        self.assertEqual(self.exe(), b"sixty")
+        self.assertEqual(cd.steps_state(self.run)["now"], 60)
+        self.assertEqual(sorted(os.listdir(self.run)), ["BUILD.txt", cd.EXE, cd.STEPS_DIR])
+
+    def test_nothing_changes_while_the_game_runs_or_for_a_wrong_number(self):
+        self.pair()
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_steps(self.run, 30, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        with self.assertRaises(cd.DeskError):
+            cd.set_steps(self.run, 45, running=self.closed)
+        self.assertEqual(self.exe(), b"sixty")
+
+    def test_a_pair_from_another_build_or_a_damaged_exe_is_not_offered(self):
+        self.pair(commit="fff9999")
+        self.assertEqual(cd.steps_state(self.run)["have"], [60])
+        with self.assertRaises(cd.DeskError):
+            cd.set_steps(self.run, 30, running=self.closed)
+        self.pair(sha="0" * 64)
+        self.assertEqual(cd.steps_state(self.run)["have"], [60, 30])       # the list does not read whole exes
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_steps(self.run, 30, running=self.closed)
+        self.assertIn("damaged", str(e.exception))
+        self.assertEqual(self.exe(), b"sixty")
+
+
 class GirlTests(unittest.TestCase):
     """The faction girls: two switches in GXGirl.ini and her pictures in the game's Textures folder."""
 
@@ -1520,6 +1614,92 @@ class GirlTests(unittest.TestCase):
         with open(os.path.join(self.user, cd.GIRLS_FILE), encoding="utf-8", newline="") as f:
             return f.read()
 
+    def test_every_girl_has_her_own_lines_for_every_moment(self):
+        self.assertEqual(sorted(cd.GIRL_VOICES), sorted(cd.GIRL_NAMES))
+        said = set()
+        for girl in cd.GIRL_NAMES:
+            self.assertEqual(sorted(cd.GIRL_VOICES[girl]), sorted(cd.GIRL_MOMENTS), girl)
+            for moment, lines in cd.GIRL_VOICES[girl].items():
+                self.assertGreaterEqual(len(lines), 2, (girl, moment))
+                self.assertLessEqual(len(lines), 8, (girl, moment))        # the game reads 8 lines of one moment
+                for line in lines:
+                    self.assertTrue(line.isascii() and line == line.strip() and line, (girl, moment, line))
+                    self.assertNotIn('"', line)
+                    self.assertLessEqual(len(line), 48, line)               # a small note stays small
+                    self.assertNotIn(line, said, "two girls say the same line")
+                    said.add(line)
+        self.assertEqual(len(cd.GIRL_MOMENTS), 14)
+
+    def test_her_own_voice_goes_into_the_file_and_out_again(self):
+        mine = "Girls = Off\r\nLine.Victory = My own line for all\r\n"
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write(mine)
+        self.assertFalse(cd.girls_state(self.user)["voices"])
+        cd.set_girl_voices(self.user, True, running=self.closed)
+        text = self.text()
+        self.assertTrue(text.startswith(mine))
+        self.assertIn("Line.UnderAttack.usa = Contact! Hostiles on our units!\r\n", text)
+        self.assertIn("Line.Victory.gla = Victory, Boss! The desert is ours!\r\n", text)
+        self.assertEqual(text.count("Line.MatchStart.china = "), 2)
+        self.assertLessEqual(len(text.encode("utf-8")), cd.GIRLS_FILE_LIMIT)
+        state = cd.girls_state(self.user)
+        self.assertEqual((state["voices"], state["on"]), (True, False))
+        cd.set_girl_voices(self.user, True, running=self.closed)            # again: the same file, not two parts
+        self.assertEqual(self.text(), text)
+        cd.set_girls(self.user, True, running=self.closed)                  # a switch keeps her lines
+        self.assertEqual(self.text().count("Line.MatchStart.china = "), 2)
+        cd.set_girl_voices(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), mine.replace("Off", "On"))
+        self.assertFalse(cd.girls_state(self.user)["voices"])
+
+    def test_a_lost_closing_mark_changes_nothing(self):
+        cd.set_girl_voices(self.user, True, running=self.closed)
+        broken = self.text().replace(cd.VOICES_END + "\r\n", "") + "Girls = Off\r\nLine.Victory = mine\r\n"
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write(broken)
+        for on in (False, True):
+            with self.assertRaises(cd.DeskError) as e:
+                cd.set_girl_voices(self.user, on, running=self.closed)
+            self.assertIn("closing mark", str(e.exception))
+            self.assertEqual(self.text(), broken)
+
+    def test_a_file_an_editor_saved_with_a_mark_in_front_still_switches(self):
+        cd.set_girl_voices(self.user, True, running=self.closed)
+        path = os.path.join(self.user, cd.GIRLS_FILE)
+        with open(path, "rb") as f:
+            data = f.read()
+        with open(path, "wb") as f:
+            f.write(b"\xef\xbb\xbf" + data)                 # a byte order mark, as Notepad may add
+        self.assertTrue(cd.girls_state(self.user)["voices"])
+        cd.set_girl_voices(self.user, True, running=self.closed)
+        self.assertEqual(self.text().count(cd.VOICES_START), 1)
+        cd.set_girl_voices(self.user, False, running=self.closed)
+        self.assertFalse(cd.girls_state(self.user)["voices"])
+        self.assertEqual(self.text(), "")
+        with open(path, "wb") as f:
+            f.write(b"\xef\xbb\xbfGirls = Off\r\n")
+        self.assertFalse(cd.girls_state(self.user)["on"])
+        cd.set_girl_news(self.user, False, running=self.closed)
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), b"Girls = Off\r\nGoodNews = Off\r\n")    # the game cannot read past the mark
+
+    def test_a_line_that_only_looks_like_a_mark_is_not_one(self):
+        mine = "Line.Victory = " + cd.VOICES_START + "\r\n"
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write(mine)
+        self.assertFalse(cd.girls_state(self.user)["voices"])
+
+    def test_her_own_voice_waits_for_the_game_and_never_overfills_the_file(self):
+        with self.assertRaises(cd.DeskError):
+            cd.set_girl_voices(self.user, True, running=lambda: True)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.GIRLS_FILE)))
+        big = "".join(f"Line.Victory = {'x' * 60} {i}\r\n" for i in range(40))
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write(big)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_girl_voices(self.user, True, running=self.closed)
+        self.assertIn("too long", str(e.exception))
+        self.assertEqual(self.text(), big)
     def test_no_file_means_on_with_nothing_there(self):
         s = cd.girls_state(self.user)
         self.assertEqual((s["on"], s["good_news"], s["have"]), (True, True, []))
