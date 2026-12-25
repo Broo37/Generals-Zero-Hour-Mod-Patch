@@ -120,6 +120,7 @@
 
   // The Keys page: rows as chaos_desk.keys_page shapes the real Chaos list.
   function mrow(folder, title, variant, saves) { return { folder: folder, title: title, variant: variant || "", saves: saves || 0, last: saves ? 1798153011 - 86400 * saves : 0,
+    done: /0[1-5] Chaos Tank|0[1-9] Chaos Laser|10 Chaos Laser/.test(folder),
     guide: /Chaos Tank|11 Chaos Laser/.test(folder) ? "own" : /Chaos Nuke|Chaos Air Force/.test(folder) ? (folder[0] === "C" ? "Tank" : "Laser") : "" }; }
   function mset(side, general, n, variant, played) {
     var rows = [];
@@ -139,6 +140,7 @@
   state.shots = /shots=none/.test(location.search) ? { found: true, count: 0, bytes: 0, rows: [] } : { found: true, count: 14, bytes: 14 * 6200000, rows: [] };
   for (var si = 0; si < 14; si++) state.shots.rows.push({ file: "sshot_202612" + (25 - (si > 4 ? 1 : 0) - (si > 10 ? 1 : 0)) + "_09" + (59 - si * 3) + "14_" + (100 + si) + (si % 3 ? ".jpg" : ".png"),
     when: 1798153011 - si * 1700 - (si > 4 ? 86400 : 0) - (si > 10 ? 86400 : 0), bytes: si % 3 ? 900000 + si * 40000 : 9100000 });
+  state.backups = { folder: "D:\\Docs\\Field Desk backups", count: 3, last: "2026-12-20 201500", when: 1797721200, note: "" };
   state.replays = { found: true, rows: [
     { file: "00000000.rep", folder: "Replays", when: 1798150000, seconds: 2710, map: "USA11 Chaos Laser - Soft", players: ["ME"], computers: ["Hard", "Hard", "Brutal"], bytes: 9400000, last: true, read: true },
     { file: "20261224_124235.rep", folder: "ArchivedReplays", when: 1798090875, seconds: 80, map: "CrownFlat32ZHv1", players: ["ME"], computers: ["Easy"], bytes: 927831, last: false, read: true },
@@ -207,6 +209,9 @@
       if (args[0] === "size") state.graphics.fullscreen_ok = !(args[1][0] === 1234);
     }
     if (name === "choose_guides_folder") state.maps.notes = { folder: "D:\\Notes\\Generals", count: 41 };
+    if (name === "set_map_done") state.maps.groups.forEach(function (g) { g.rows.forEach(function (r) { if (r.folder === args[0]) r.done = args[1]; }); });
+    if (name === "backup") state.backups = { folder: "D:\\Docs\\Field Desk backups", count: 4, last: "2026-12-25 121004", when: 1798153011, note: "58 files copied to 2026-12-25 121004" };
+    if (name === "remove_shots") { state.shots.rows = state.shots.rows.filter(function (r) { return args[0].indexOf(r.file) < 0; }); state.shots.count = state.shots.rows.length; }
     if (name === "remove_shot") { state.shots.rows = state.shots.rows.filter(function (r) { return r.file !== args[0]; }); state.shots.count = state.shots.rows.length; }
     if (name === "set_option") state.options[args[0]] = args[1];
     if (name === "set_display_mode") state.graphics.display_mode = args[0];

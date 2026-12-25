@@ -938,6 +938,15 @@
     filterSaves();
   }
 
+  function drawBackup() {
+    var b = state && state.backups;
+    $("backup-now").disabled = !b || state.busy;
+    $("open-backups").hidden = !(b && b.count);
+    $("backup-state").textContent = !b ? "" : b.note ? b.note + "."
+      : b.count ? "Last backup: " + day(b.when) + ". " + b.count + (b.count === 1 ? " backup kept." : " backups kept.")
+      : "Copies your saved games and every settings file into a dated folder. Nothing is changed or removed.";
+  }
+
   function filterSaves() {
     var words = $("saves-search").value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0, all = 0;
     Array.prototype.forEach.call(document.querySelectorAll("#saves-list li:not(.cols)"), function (li) {
@@ -984,7 +993,10 @@
       var box = el("section", "keysec mapsec"), ul = el("ul"), head = el("h3");
       box.setAttribute("data-side", g.side);
       head.appendChild(el("span", "", g.title));
-      head.appendChild(el("span", "n", String(g.rows.length)));
+      var beaten = g.rows.filter(function (r) { return r.done; }).length, tally = el("span", "n");
+      if (beaten) { tally.appendChild(el("b", "", beaten + " of " + g.rows.length)); tally.appendChild(document.createTextNode(" done")); }
+      else tally.textContent = String(g.rows.length);
+      head.appendChild(tally);
       box.appendChild(head);
       g.rows.forEach(function (r) {
         var li = el("li"), what = el("span", "what"), open = el("button", "open"), pic = el("button", "mappic");
@@ -999,6 +1011,16 @@
         var played = el("span", "played", !r.saves ? "" : r.saves === 1 ? "1 save" : r.saves + " saves");
         if (r.saves) played.title = "Last save: " + day(r.last);
         li.appendChild(played);
+        var tick = el("button", "open tick"), tic = el("span", "ic");
+        tick.type = "button";
+        tick.setAttribute("aria-pressed", r.done ? "true" : "false");
+        tick.setAttribute("aria-label", "Beaten: " + r.folder);
+        tick.title = r.done ? "You ticked this mission as beaten. Click to untick." : "Tick this mission as beaten";
+        window.setIcon(tic, r.done ? "check" : "circle");
+        tick.appendChild(tic);
+        tick.addEventListener("click", function () { call("set_map_done", r.folder, !r.done); });
+        if (r.done) li.className = "done";
+        li.appendChild(tick);
         if (r.guide) {
           var note = el("button", "open note" + (r.guide === "own" ? "" : " lent")), nic = el("span", "ic");
           note.type = "button";
@@ -1094,7 +1116,23 @@
   }
 
   // ---- the Screenshots page: the game's screenshots by day; nothing here changes anything
-  var shotsDrawn = null;
+  var shotsDrawn = null, picking = false, picked = {};
+
+  function pickBar() {
+    var names = Object.keys(picked), bytes = 0;
+    names.forEach(function (n) { bytes += picked[n]; });
+    $("pick-bar").hidden = !picking;
+    $("pick-shots").setAttribute("aria-pressed", picking ? "true" : "false");
+    $("pick-count").textContent = !names.length ? "Click the pictures you want to remove."
+      : names.length + (names.length === 1 ? " picture picked, " : " pictures picked, ") + size(bytes) + ".";
+    $("pick-bin").disabled = !names.length;
+    $("pick-bin").classList.remove("sure");
+    $("pick-bin").querySelector(".label").textContent = "Move to Recycle Bin";
+    Array.prototype.forEach.call(document.querySelectorAll(".shottile"), function (t) {
+      t.classList.toggle("picking", picking);
+      t.classList.toggle("picked", picking && t.getAttribute("data-file") in picked);
+    });
+  }
 
   function drawShots() {
     var s = state && state.shots, mark = JSON.stringify(s);
@@ -1131,16 +1169,29 @@
       cap.appendChild(el("span", "", size(r.bytes)));
       tile.appendChild(img);
       tile.appendChild(cap);
+      tile.setAttribute("data-file", r.file);
       tile.addEventListener("click", function () {
+        if (picking) {
+          if (r.file in picked) delete picked[r.file]; else picked[r.file] = r.bytes;
+          pickBar();
+          return;
+        }
         openPicture(words + ", " + time, r.file + ", " + size(r.bytes), "shot_picture", r.file, function () { call("open_shot", r.file); },
           function () { call("remove_shot", r.file); });
       });
       lazyPicture(img, "shot_picture", r.file);
       grid.appendChild(tile);
     });
+    var still = {};                                  // a picture that left the folder is no longer picked
+    (s ? s.rows : []).forEach(function (r) { if (r.file in picked) still[r.file] = r.bytes; });
+    picked = still;
+    $("pick-shots").hidden = !(s && s.count);
+    if (!(s && s.count)) picking = false;
+    pickBar();
   }
 
   function showPage() {
+    drawBackup();
     drawReplays();
     $("replays-page").hidden = page !== "replays";
     $("page-replays").setAttribute("aria-pressed", page === "replays" ? "true" : "false");
@@ -1210,6 +1261,22 @@
   $("page-maps").addEventListener("click", function () { page = "maps"; showPage(); call("state"); });
   $("page-shots").addEventListener("click", function () { page = "shots"; showPage(); call("state"); });
   $("open-shots").addEventListener("click", function () { call("open_folder", "shots"); });
+  $("pick-shots").addEventListener("click", function () { picking = !picking; picked = {}; pickBar(); });
+  $("pick-cancel").addEventListener("click", function () { picking = false; picked = {}; pickBar(); });
+  $("pick-bin").addEventListener("click", function () {
+    var b = $("pick-bin"), names = Object.keys(picked);
+    if (!names.length) return;
+    if (!b.classList.contains("sure")) {
+      b.classList.add("sure");
+      b.querySelector(".label").textContent = "Click again to move " + names.length + (names.length === 1 ? " picture" : " pictures");
+      return;
+    }
+    picked = {};
+    picking = false;
+    call("remove_shots", names);
+  });
+  $("backup-now").addEventListener("click", function () { call("backup"); });
+  $("open-backups").addEventListener("click", function () { call("open_folder", "backups"); });
   $("page-replays").addEventListener("click", function () { page = "replays"; showPage(); call("state"); });
   $("open-replays").addEventListener("click", function () { call("open_folder", "replays"); });
   $("viewer-open").addEventListener("click", function () { if (viewerOpens) viewerOpens(); });
@@ -1240,6 +1307,12 @@
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|sound|controls|screen|patches)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
+    if (/pick=1/.test(location.search)) window.addEventListener("load", function () {          // ?pick=1: picking, three picked
+      setTimeout(function () {
+        $("pick-shots").click();
+        Array.prototype.slice.call(document.querySelectorAll(".shottile"), 0, 3).forEach(function (t) { t.click(); });
+      }, 50);
+    });
     if (/view=shot/.test(location.search)) window.addEventListener("load", function () {       // ?view=shot: a screenshot, open
       setTimeout(function () {
         var tile = document.querySelector(".shottile");

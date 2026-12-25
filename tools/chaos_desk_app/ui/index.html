@@ -143,6 +143,11 @@
     <button type="button" class="quiet out" id="open-saves"><span class="ic" data-icon="folder"></span>Open saves folder</button>
     <span>This page only shows your saves. Load one from the game&#8217;s own Load menu.</span>
   </p>
+  <p class="keysnote backup">
+    <button type="button" class="quiet make" id="backup-now"><span class="ic" data-icon="shield"></span>Back up saves and settings</button>
+    <button type="button" class="quiet out" id="open-backups"><span class="ic" data-icon="folder"></span>Open backups folder</button>
+    <span id="backup-state"></span>
+  </p>
  </div>
 
  <div class="keys saves replays" id="replays-page" hidden>
@@ -166,8 +171,14 @@
       <p id="shots-lead"></p>
     </div>
     <div class="find">
+      <button type="button" class="quiet out" id="pick-shots" aria-pressed="false"><span class="ic" data-icon="check"></span>Pick several</button>
       <button type="button" class="quiet out" id="open-shots"><span class="ic" data-icon="folder"></span>Open screenshots folder</button>
     </div>
+  </div>
+  <div class="pickbar" id="pick-bar" hidden>
+    <span id="pick-count" aria-live="polite"></span>
+    <button type="button" class="quiet danger" id="pick-bin"><span class="ic" data-icon="bin"></span><span class="label">Move to Recycle Bin</span></button>
+    <button type="button" class="quiet out" id="pick-cancel">Done picking</button>
   </div>
   <div id="shots-list"></div>
   <p class="keysnote">Open a picture to see it large. From there it can go to the Recycle Bin, where Windows keeps it until you empty the bin.</p>

@@ -627,3 +627,26 @@ Later the same day (from vanguard-mod-manager's read): on a drive without a Recy
 removable drives) Windows would have removed the file for good. `cd.has_bin` now asks Windows first
 (SHQueryRecycleBinW on the drive) and `cd.recycle` refuses with "That folder has no Recycle Bin, so the picture
 stays"; FOF_WANTNUKEWARNING is set as well, so Windows asks before any removal for good.
+
+## Mission ticks, backup, several screenshots at once (2026-12-25)
+
+User: "your pick bro go build bro" on my ideas 1, 2 and 3. Built on branch `field-desk-progress`.
+
+- **Mission ticks** (Maps): each row has a round tick button; ticked = green check, and the set's head says "10 of
+  12 done". The ticks are the user's own (`done.json` beside our settings: `cd.load_done` / `cd.set_done`,
+  `Api.set_map_done`): the game keeps no record of a win for a mission started from its Skirmish menu that I know of.
+  Nothing in the Maps folder is touched.
+- **Backup** (Saves, under the list): "Back up saves and settings" copies the Save folder and every .ini file of the
+  game's user folder into `<Documents>\GeneralsX\Field Desk backups\<date time>` (`cd.backup_user`, `Api.backup`).
+  Nothing is changed or removed, and an older backup is never written over. The line beside it says what the last
+  backup was; "Open backups folder" opens the folder. Restoring is by hand (copy the files back with the game
+  closed); there is no restore button.
+- **Pick several** (Screenshots): "Pick several" turns clicks on the tiles into picks; the bar says how many and how
+  large, and "Move to Recycle Bin" (two clicks, like the single one) moves them all (`cd.remove_shots`,
+  `Api.remove_shots`). If some could not be moved the message says how many went and how many stayed.
+- Checked with sample data in a browser; the backup and the ticks only on test folders. Not yet seen by the user.
+
+User checks: (1) tick a mission you have beaten: green check, the set's head counts it, still there after a restart
+of Field Desk; (2) Saves -> Back up saves and settings: the line names the new folder, Open backups folder shows it
+with Save and the .ini files inside; (3) Screenshots -> Pick several, click a few, Move to Recycle Bin twice: they
+leave the page and are in the Windows Recycle Bin.

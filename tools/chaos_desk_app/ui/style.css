@@ -236,7 +236,7 @@ kbd {
 /* ---- Maps: the campaign sets, read only */
 .maps .sides { max-width: 1500px; padding: 16px 0 0; border-bottom: 0; }
 .maps .keycols { columns: 3 340px; padding-top: 16px; }
-.mapsec li { grid-template-columns: 40px minmax(0, 1fr) auto 30px 30px; gap: 12px; align-items: center; padding: 6px 10px 6px 12px; }
+.mapsec li { grid-template-columns: 40px minmax(0, 1fr) auto 30px 30px 30px; gap: 12px; align-items: center; padding: 6px 10px 6px 12px; }
 .mappic { width: 40px; height: 40px; padding: 0; background: var(--panel) center / cover no-repeat; border: 1px solid var(--line); border-radius: 5px; }
 .mappic.nopic { cursor: default; opacity: .45; }
 button.mappic.got:hover { border-color: var(--slate); }
@@ -249,6 +249,17 @@ button.mappic.got:hover { border-color: var(--slate); }
 .mapsec li { column-gap: 6px; }
 .mapsec .mappic { margin-right: 6px; }
 .maps .keysnote.notes { display: flex; align-items: center; gap: 14px; max-width: 1500px; margin-top: 14px; }
+.mapsec .open.tick { color: var(--slate-low); }
+.mapsec .open.tick[aria-pressed="true"] { color: var(--on); }
+.mapsec li.done .name { color: var(--soft); }
+.mapsec h3 .n b { color: var(--on); font-weight: 500; }
+.keysnote.backup { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.shots .find { display: flex; gap: 10px; }
+.pickbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; max-width: 1500px; margin-top: 16px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.pickbar span:first-child { margin-right: auto; color: var(--ink); font-size: 14px; }
+.shottile.picking .img { opacity: .55; }
+.shottile.picked { border-color: var(--blue-up); box-shadow: 0 0 0 2px var(--blue); }
+.shottile.picked .img { opacity: 1; }
 .mapsec .open.note { color: var(--wait); }
 .mapsec .open.note.lent { color: var(--dim); }
 .mapsec .open.note:hover { color: var(--ink); }
