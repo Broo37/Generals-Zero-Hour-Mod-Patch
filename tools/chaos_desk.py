@@ -1401,6 +1401,34 @@ def shot_file(user_dir, name):
     return full if os.path.isfile(full) else ""
 
 
+def recycle(path):
+    """Move one file to the Windows Recycle Bin (it can be put back from there). Raises DeskError when Windows
+    refuses, or on a PC without a Recycle Bin."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class Op(ctypes.Structure):                 # SHFILEOPSTRUCTW
+            _fields_ = [("hwnd", wintypes.HWND), ("wFunc", wintypes.UINT), ("pFrom", wintypes.LPCWSTR),
+                        ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_ushort), ("aborted", wintypes.BOOL),
+                        ("maps", ctypes.c_void_p), ("title", wintypes.LPCWSTR)]
+        # FO_DELETE; FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI: to the bin, no Windows dialog
+        op = Op(None, 3, os.path.abspath(path) + "\0\0", None, 0x40 | 0x10 | 0x4 | 0x400, False, None, None)
+        code = ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op))
+    except (ImportError, AttributeError, OSError) as e:
+        raise DeskError(f"This PC has no Recycle Bin to move it to: {e}") from e
+    if code or op.aborted or os.path.exists(path):
+        raise DeskError("Windows did not move the picture to the Recycle Bin.")
+
+
+def remove_shot(user_dir, name, recycler=recycle):
+    """One screenshot to the Recycle Bin: a plain file name of Screenshots, nothing else."""
+    file = shot_file(user_dir, name)
+    if not file:
+        raise DeskError("That picture is not there.")
+    recycler(file)
+
+
 def shot_picture(user_dir, name, large=False, cache_dir=PICTURE_DIR):
     """One screenshot as a data URI (small for the page, large for the viewer); "" when it is not there, None when
     it could not be read."""

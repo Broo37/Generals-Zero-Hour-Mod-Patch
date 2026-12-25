@@ -34,7 +34,7 @@ class ApiTests(unittest.TestCase):
         self.put(os.path.join(self.run, "GeneralsXPatch", "a.big"))
         self.put(self.official)
         self.is_running = False
-        self.started, self.opened = [], []
+        self.started, self.opened, self.binned = [], [], []
         self.builder = FakeBuilder()
         self.warned = []
 
@@ -53,7 +53,8 @@ class ApiTests(unittest.TestCase):
         args = dict(settings_path=self.settings, mods_dir=self.mods, game_dir=self.game, run_dir=self.run,
                     running=lambda: self.is_running, builder=self.builder, start=start, opener=self.opened.append,
                     official=self.official, yaml_path=self.yaml, threaded=False,
-                    warn=lambda mod_dir: self.warned.append(mod_dir) or ["WARNING: loose file"], obsidian=lambda: False)
+                    warn=lambda mod_dir: self.warned.append(mod_dir) or ["WARNING: loose file"], obsidian=lambda: False,
+                    recycler=lambda path: self.binned.append(path) or os.remove(path))
         args.update(kw)
         return desk_app.Api(**args)
 
@@ -148,7 +149,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "set_display_mode", "set_font",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "set_display_mode", "set_font",
                                   "set_girl_news", "set_girls", "set_graphics", "set_hotkeys", "set_hud",
                                   "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom",
                                   "shot_picture", "state", "toggle_addon"])
@@ -681,6 +682,26 @@ class ApiTests(unittest.TestCase):
         self.api(obsidian=lambda: True).open_guide("China02 Chaos Tank")
         self.assertTrue(self.opened[-1].startswith("obsidian://open?path="))
         self.assertEqual(self.api(folder_picker=lambda: "").choose_guides_folder()["maps"]["notes"]["folder"], notes)   # cancelled
+
+    def test_a_screenshot_goes_to_the_recycle_bin(self):
+        docs = os.path.dirname(self.maps)
+        os.makedirs(os.path.join(docs, "Screenshots"))
+        for n in ("sshot_1.png", "sshot_2.jpg"):
+            self.put(os.path.join(docs, "Screenshots", n))
+        self.put(os.path.join(docs, "Options.ini"))
+        api = self.api()
+        s = api.remove_shot("sshot_1.png")
+        self.assertEqual((s["message"], [r["file"] for r in s["shots"]["rows"]]), ("", ["sshot_2.jpg"]))
+        self.assertEqual(self.binned, [os.path.join(docs, "Screenshots", "sshot_1.png")])
+        for bad in ("sshot_1.png", "..\\Options.ini", "Options.ini", "", None):
+            self.assertEqual(api.remove_shot(bad)["message"], "That picture is not there.")
+        self.assertEqual(len(self.binned), 1)
+        self.assertTrue(os.path.isfile(os.path.join(docs, "Options.ini")))
+
+        def refuses(path):
+            raise cd.DeskError("Windows did not move the picture to the Recycle Bin.")
+        s = self.api(recycler=refuses).remove_shot("sshot_2.jpg")
+        self.assertEqual((s["message"], s["shots"]["count"]), ("Windows did not move the picture to the Recycle Bin.", 1))
 
     def test_open_folder(self):
         api = self.api()

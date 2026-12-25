@@ -42,7 +42,7 @@ class Api:
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
                  picker=None, folder_picker=None, modes=cd.monitor_modes, picture=cd.mod_picture, sleep=time.sleep,
-                 obsidian=cd.has_obsidian):
+                 obsidian=cd.has_obsidian, recycler=cd.recycle):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -60,6 +60,7 @@ class Api:
         self._warn = warn
         self._picture = picture
         self._obsidian = obsidian
+        self._recycler = recycler
         self._picker = picker or self._ask_picture
         self._folder_picker = folder_picker or self._ask_folder
         self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
@@ -531,6 +532,10 @@ class Api:
                 raise cd.DeskError("That folder is not there.")
             self._opener(folder)
         return self._do(action)
+
+    def remove_shot(self, name):
+        """Move one screenshot to the Recycle Bin (it can be put back from there)."""
+        return self._do(lambda: cd.remove_shot(self._user_dir, name, self._recycler))
 
     def open_shot(self, name):
         """Open one screenshot in the PC's own picture viewer (a plain file name of Screenshots, nothing else)."""

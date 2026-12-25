@@ -170,7 +170,7 @@
     </div>
   </div>
   <div id="shots-list"></div>
-  <p class="keysnote">This page only shows your screenshots. To remove some, open the folder.</p>
+  <p class="keysnote">Open a picture to see it large. From there it can go to the Recycle Bin, where Windows keeps it until you empty the bin.</p>
  </div>
 
  <div class="desk" id="settings-page" hidden>
@@ -262,6 +262,7 @@
 <dialog class="viewer" id="viewer" aria-labelledby="viewer-name">
   <div class="viewhead">
     <div><h2 id="viewer-name"></h2><p id="viewer-note"></p></div>
+    <button type="button" class="wide bin" id="viewer-bin" hidden><span class="ic" data-icon="bin"></span><span class="label">Move to Recycle Bin</span></button>
     <button type="button" class="wide" id="viewer-open" hidden><span class="ic" data-icon="out"></span>Open the file</button>
     <button type="button" id="viewer-close" aria-label="Close" title="Close"><span class="ic" data-icon="cross" data-size="20"></span></button>
   </div>

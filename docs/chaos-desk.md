@@ -607,3 +607,18 @@ User: "next task bro"; my pick. Built in the field-desk-app chat on branch `fiel
 
 User checks: (1) Maps -> Choose notes folder -> pick the Generals notes folder: the line says how many notes were
 found; (2) China Tank missions show an amber book, China Nuke the grey one; (3) a click opens the right note.
+
+## Screenshots: move one to the Recycle Bin (2026-12-25)
+
+User: "next task" (my pick; the Screenshots folder holds 423 MB). Built on branch `field-desk-bin`.
+
+- The large view of a screenshot has "Move to Recycle Bin". The first click only changes the button to "Click again
+  to move it"; the second moves the file (`cd.recycle`: SHFileOperationW with FOF_ALLOWUNDO, no Windows dialog) and
+  closes the view. Windows keeps the file in the bin until the bin is emptied. The view opens with the Close button
+  in focus, so Enter never starts a removal.
+- `cd.remove_shot` / `Api.remove_shot(name)` take a plain file name of Screenshots only (the same check as
+  `open_shot`). This is the one thing in Field Desk that removes a user's file; nothing else on these pages does.
+- Tried for real on a scratch file only (it landed in the Recycle Bin); never on a real screenshot.
+
+User checks: (1) open a screenshot you do not want, press Move to Recycle Bin twice: it leaves the page; (2) it is in
+the Windows Recycle Bin and can be restored from there.

@@ -227,6 +227,9 @@ kbd {
 .shottile .cap { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; color: var(--soft); font-size: 12.5px; }
 .shottile .cap span:last-child { color: var(--dim); }
 .viewhead button.wide { width: auto; height: 34px; display: inline-flex; gap: 8px; padding: 0 12px; margin-left: auto; color: var(--slate); font-size: 13.5px; }
+.viewhead button.wide.bin { color: var(--red); }
+.viewhead button.wide.bin.sure { background: var(--red-low); color: var(--ink); }
+.viewhead button.wide.bin + button.wide { margin-left: 0; }
 .viewer.small { width: auto; }
 .viewer.small .viewbody img { width: min(512px, 80vw); image-rendering: auto; }
 

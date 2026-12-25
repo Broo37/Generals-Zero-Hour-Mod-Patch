@@ -207,6 +207,7 @@
       if (args[0] === "size") state.graphics.fullscreen_ok = !(args[1][0] === 1234);
     }
     if (name === "choose_guides_folder") state.maps.notes = { folder: "D:\\Notes\\Generals", count: 41 };
+    if (name === "remove_shot") { state.shots.rows = state.shots.rows.filter(function (r) { return r.file !== args[0]; }); state.shots.count = state.shots.rows.length; }
     if (name === "set_option") state.options[args[0]] = args[1];
     if (name === "set_display_mode") state.graphics.display_mode = args[0];
     return state;

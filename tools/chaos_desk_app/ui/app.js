@@ -700,7 +700,14 @@
 
   // Pictures asked from Python by a method and a key (a map folder, a screenshot file): each is asked once, and
   // only when its place on the page scrolls into view.
-  var pics = {}, picWaits = {}, viewerOpens = null;
+  var pics = {}, picWaits = {}, viewerOpens = null, viewerBins = null;
+
+  // The Recycle Bin button asks twice: the first click only changes its words.
+  function binButton(sure) {
+    var b = $("viewer-bin");
+    b.classList.toggle("sure", !!sure);
+    b.querySelector(".label").textContent = sure ? "Click again to move it" : "Move to Recycle Bin";
+  }
 
   function askPicture(method, key, large, got) {
     var id = method + "|" + (large ? 1 : 0) + "|" + key;
@@ -745,7 +752,10 @@
     if (lazy) lazy.observe(node); else loadLazy(node);
   }
 
-  function openPicture(name, note, method, key, opens) {
+  function openPicture(name, note, method, key, opens, bins) {
+    viewerBins = bins || null;
+    $("viewer-bin").hidden = !bins;
+    binButton(false);
     var box = $("viewer"), img = $("viewer-picture"), token = method + "|" + key;
     $("viewer-name").textContent = name;
     $("viewer-note").textContent = note || "";
@@ -757,6 +767,7 @@
     viewerOpens = opens || null;
     $("viewer-open").hidden = !opens;
     if (!box.open) box.showModal();
+    $("viewer-close").focus();                     // never the Recycle Bin button: Enter must not start a removal
     askPicture(method, key, method !== "map_picture", function (uri, failed) {      // a map has one size only
       if (!box.open || box.getAttribute("data-addon") !== token) return;
       if (uri) img.src = uri;
@@ -767,6 +778,8 @@
   function openViewer(name, note) {
     var box = $("viewer"), img = $("viewer-picture");
     box.classList.remove("small");
+    viewerBins = null;
+    $("viewer-bin").hidden = true;
     viewerOpens = null;
     $("viewer-open").hidden = true;
     $("viewer-name").textContent = name;
@@ -1119,7 +1132,8 @@
       tile.appendChild(img);
       tile.appendChild(cap);
       tile.addEventListener("click", function () {
-        openPicture(words + ", " + time, r.file + ", " + size(r.bytes), "shot_picture", r.file, function () { call("open_shot", r.file); });
+        openPicture(words + ", " + time, r.file + ", " + size(r.bytes), "shot_picture", r.file, function () { call("open_shot", r.file); },
+          function () { call("remove_shot", r.file); });
       });
       lazyPicture(img, "shot_picture", r.file);
       grid.appendChild(tile);
@@ -1199,6 +1213,14 @@
   $("page-replays").addEventListener("click", function () { page = "replays"; showPage(); call("state"); });
   $("open-replays").addEventListener("click", function () { call("open_folder", "replays"); });
   $("viewer-open").addEventListener("click", function () { if (viewerOpens) viewerOpens(); });
+  $("viewer-bin").addEventListener("click", function () {
+    if (!viewerBins) return;
+    if (!$("viewer-bin").classList.contains("sure")) { binButton(true); return; }
+    var go = viewerBins;
+    viewerBins = null;
+    $("viewer").close();
+    go();
+  });
   $("maps-search").addEventListener("input", filterMaps);
   $("notes-folder").addEventListener("click", function () { call("choose_guides_folder"); });
   $("saves-search").addEventListener("input", filterSaves);
@@ -1218,6 +1240,13 @@
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|sound|controls|screen|patches)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
+    if (/view=shot/.test(location.search)) window.addEventListener("load", function () {       // ?view=shot: a screenshot, open
+      setTimeout(function () {
+        var tile = document.querySelector(".shottile");
+        if (tile) tile.click();
+        if (/sure=1/.test(location.search)) $("viewer-bin").click();
+      }, 50);
+    });
     if (/view=1/.test(location.search)) window.addEventListener("load", function () {      // ?view=1: the large picture, open
       setTimeout(function () { openViewer("Chaos Cameo Names Tactical", "Names and icons on the buttons"); }, 50);
     });
