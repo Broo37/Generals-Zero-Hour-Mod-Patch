@@ -146,7 +146,7 @@ class ApiTests(unittest.TestCase):
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
         self.assertEqual(public, ["addon_picture", "apply", "choose_font_folder", "choose_girls_folder", "choose_picture", "dismiss",
-                                  "mod_picture", "open_folder",
+                                  "mod_picture", "open_folder", "open_map",
                                   "open_settings", "pick_mod", "play", "remove_picture", "set_display_mode", "set_font",
                                   "set_girl_news", "set_girls", "set_graphics", "set_hotkeys", "set_hud",
                                   "set_names", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom", "state", "toggle_addon"])
@@ -596,6 +596,16 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([(r["file"], r["read"], r["mod"]) for r in api.state()["saves"]["rows"]], [("00000001.sav", False, "")])
         api.open_folder("saves")
         self.assertEqual(self.opened, [os.path.join(self.root, "Docs", "Save")])
+
+    def test_maps_in_the_state_and_one_opens(self):
+        os.makedirs(os.path.join(self.maps, "China01 Chaos Tank"))
+        api = self.api()
+        page = api.state()["maps"]
+        self.assertEqual((page["count"], page["groups"][0]["title"]), (1, "China: Tank"))
+        api.open_map("China01 Chaos Tank")
+        self.assertEqual(self.opened, [os.path.join(self.maps, "China01 Chaos Tank")])
+        self.assertEqual(api.open_map("..\\Mods")["message"], "That folder is not there.")
+        self.assertEqual(len(self.opened), 1)
 
     def test_open_folder(self):
         api = self.api()

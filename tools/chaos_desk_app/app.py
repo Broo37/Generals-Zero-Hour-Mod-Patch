@@ -100,7 +100,7 @@ class Api:
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
-                    "keys": None, "saves": None, "progress": None, "message": self._message}
+                    "keys": None, "saves": None, "maps": None, "progress": None, "message": self._message}
 
     def _read_state(self):
         mods = self._mods()
@@ -118,6 +118,7 @@ class Api:
         with self._lock:
             log = list(self._log)
             progress = dict(self._progress) if self._busy and self._progress else None
+        saves = cd.saves_page(self._user_dir, cd.load_plays(self._plays_path))
         return {
             "progress": progress,
             "build": cd.build_info(self._run_dir),
@@ -148,7 +149,8 @@ class Api:
             "font": self._font_state(),
             "graphics": self._graphics_state(),
             "keys": cd.keys_page(self._user_dir, self._settings["mod"], self._run_dir),
-            "saves": cd.saves_page(self._user_dir, cd.load_plays(self._plays_path)),
+            "saves": saves,
+            "maps": cd.maps_page(self._user_dir, saves["rows"]),
             "message": self._message,
         }
 
@@ -477,6 +479,15 @@ class Api:
                 self._start([self._official], cwd=os.path.dirname(self._official))
             except OSError as e:
                 raise cd.DeskError(f"Vanguard's launcher did not start: {e}") from e
+        return self._do(action)
+
+    def open_map(self, name):
+        """Open one map's folder (a plain folder name of Maps, nothing else)."""
+        def action():
+            folder = cd.map_folder(self._user_dir, name)
+            if not folder:
+                raise cd.DeskError("That folder is not there.")
+            self._opener(folder)
         return self._do(action)
 
     def open_folder(self, kind):

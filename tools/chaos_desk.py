@@ -1093,6 +1093,83 @@ def _key_section(row, action):
     return KEY_CATEGORY_SECTION.get(row["category"].upper(), "Other")
 
 
+# ---------------------------------------------------------------- maps (read only)
+
+# The Maps page: every folder of <user data>\Maps, sorted into the Chaos campaign sets ("China01 Chaos Tank",
+# "USA 07 Chaos Laser - Unlocked": side, mission number, general, what was changed), other missions, and the rest.
+MAPS_DIR = "Maps"
+_MAP_SET = None
+MAP_SIDES = ("China", "USA", "GLA")
+
+
+def map_row(folder):
+    """How one Maps folder is filed: {"folder", "side", "group", "no", "title", "variant"}. `side` is China / USA /
+    GLA for a Chaos campaign map, "Missions" for another author's mission, else "Other"."""
+    import re
+    global _MAP_SET
+    if _MAP_SET is None:
+        _MAP_SET = re.compile(r"^(China|USA|GLA)\s?(\d{1,2})\s+Chaos\s+(.+)$", re.I)
+    m = _MAP_SET.match(folder)
+    if m:
+        side = next(s for s in MAP_SIDES if s.lower() == m.group(1).lower())
+        general, _, variant = m.group(3).partition(" - ")
+        general = re.sub(r"\s+General\b", "", general, flags=re.I).replace("Artility", "Artillery").strip()
+        extra = re.search(r"\s+(Ver\d+)$", general, re.I)
+        if extra:
+            general, variant = general[:extra.start()], (extra.group(1) + " " + variant).strip()
+        return {"folder": folder, "side": side, "group": side + ": " + general, "no": int(m.group(2)),
+                "title": "Mission " + m.group(2).zfill(2), "variant": variant.strip()}
+    low = folder.lower()
+    mission = "mission" in low or low.startswith("[coop]")
+    title = re.sub(r"^\[(mission|coop)\]\s*", "", folder, flags=re.I)
+    return {"folder": folder, "side": "Missions" if mission else "Other",
+            "group": "Other missions" if mission else "Skirmish and other maps", "no": 0, "title": title,
+            "variant": "Co-op" if low.startswith("[coop]") else ""}
+
+
+def maps_page(user_dir, saves=()):
+    """{"found", "count", "sides": [name, ...], "groups": [{"title", "side", "rows": [{"folder", "title", "variant",
+    "saves", "last"}]}]}: the Chaos sets first (China, USA, GLA; by general), then other missions, then the rest.
+    `saves`: saves_page rows, to say how many saves a map has and when the last one was made."""
+    folder = os.path.join(user_dir, MAPS_DIR)
+    try:
+        with os.scandir(folder) as found:
+            names = sorted((e.name for e in found if e.is_dir()), key=str.lower)
+    except OSError:
+        return {"found": False, "count": 0, "sides": [], "groups": []}
+    made = {}
+    for s in saves:
+        key = s.get("map", "").lower()
+        key = key[:-4] if key.endswith(".map") else key
+        if key:
+            n, last = made.get(key, (0, 0))
+            made[key] = (n + 1, max(last, s.get("when", 0)))
+    order = {s: i for i, s in enumerate(MAP_SIDES + ("Missions", "Other"))}
+    groups = {}
+    for n in names:
+        row = map_row(n)
+        count, last = made.get(n.lower(), (0, 0))
+        g = groups.setdefault(row["group"], {"title": row["group"], "side": row["side"], "rows": []})
+        g["rows"].append({"folder": n, "title": row["title"], "variant": row["variant"], "no": row["no"],
+                          "saves": count, "last": last})
+    out = sorted(groups.values(), key=lambda g: (order[g["side"]], g["title"].lower()))
+    for g in out:
+        g["rows"].sort(key=lambda r: (r["no"], r["variant"].lower(), r["folder"].lower()))
+        for r in g["rows"]:
+            del r["no"]
+    return {"found": True, "count": len(names), "groups": out,
+            "sides": [s for s in order if any(g["side"] == s for g in out)]}
+
+
+def map_folder(user_dir, name):
+    """The full path of one Maps folder, or "": `name` must be a plain name of a folder that is there."""
+    if not isinstance(name, str) or not name or name in (".", "..") or name != os.path.basename(name) \
+            or any(ch in name for ch in "\\/:"):
+        return ""
+    full = os.path.join(user_dir, MAPS_DIR, name)
+    return full if os.path.isdir(full) else ""
+
+
 # ---------------------------------------------------------------- saved games (read only)
 
 # The game names its saves 00000041.sav; what the player typed, the map and the time are in the file's first block

@@ -621,6 +621,51 @@ class SavesTests(Folders):
         self.assertGreater(sum(r["read"] for r in page["rows"]), len(page["rows"]) * 0.8)
 
 
+class MapsTests(Folders):
+    """The Maps page: the folders of Maps filed into campaign sets; read only."""
+
+    def test_how_a_folder_is_filed(self):
+        f = lambda n: tuple(cd.map_row(n)[k] for k in ("side", "group", "title", "variant"))      # noqa: E731
+        self.assertEqual(f("China01 Chaos Tank"), ("China", "China: Tank", "Mission 01", ""))
+        self.assertEqual(f("China 01 Chaos Artility General - Fully Unlocked"),
+                         ("China", "China: Artillery", "Mission 01", "Fully Unlocked"))
+        self.assertEqual(f("China 10 Chaos Artillery General - No Opinion Drain"),
+                         ("China", "China: Artillery", "Mission 10", "No Opinion Drain"))
+        self.assertEqual(f("usa11 chaos laser - soft"), ("USA", "USA: laser", "Mission 11", "soft"))
+        self.assertEqual(f("GLA03 Chaos Stealth Ver2"), ("GLA", "GLA: Stealth", "Mission 03", "Ver2"))
+        self.assertEqual(f("USA07 Chaos Super Weapon"), ("USA", "USA: Super Weapon", "Mission 07", ""))
+        self.assertEqual(f("[Mission] TK-Part 01 Trapped"), ("Missions", "Other missions", "TK-Part 01 Trapped", ""))
+        self.assertEqual(f("[Coop] North-Korea Conflict"), ("Missions", "Other missions", "North-Korea Conflict", "Co-op"))
+        self.assertEqual(f("Battle for Arthandir - Mission 2")[:2], ("Missions", "Other missions"))
+        self.assertEqual(f("TwinRidgesZHv2"), ("Other", "Skirmish and other maps", "TwinRidgesZHv2", ""))
+
+    def test_the_page(self):
+        self.assertEqual(cd.maps_page(self.path("user")), {"found": False, "count": 0, "sides": [], "groups": []})
+        for n in ("USA02 Chaos Laser - Unlocked", "China02 Chaos Tank", "China01 Chaos Tank", "China01 Chaos Nuke",
+                  "GLA01 Chaos Toxin", "Quarry8ZHv1", "[Mission] Avis", "China 01 Chaos Tank - Soft"):
+            os.makedirs(self.path("user", "Maps", n))
+        self.write(os.path.join("user", "Maps", "MapCache.ini"))
+        saves = [{"map": "china01 chaos tank.map", "when": 50.0}, {"map": "China01 Chaos Tank.map", "when": 90.0},
+                 {"map": "gone.map", "when": 5.0}, {"map": "", "when": 1.0}]
+        page = cd.maps_page(self.path("user"), saves)
+        self.assertEqual((page["found"], page["count"], page["sides"]), (True, 8, ["China", "USA", "GLA", "Missions", "Other"]))
+        self.assertEqual([(g["title"], [r["folder"] for r in g["rows"]]) for g in page["groups"]], [
+            ("China: Nuke", ["China01 Chaos Nuke"]),
+            ("China: Tank", ["China01 Chaos Tank", "China 01 Chaos Tank - Soft", "China02 Chaos Tank"]),
+            ("USA: Laser", ["USA02 Chaos Laser - Unlocked"]),
+            ("GLA: Toxin", ["GLA01 Chaos Toxin"]),
+            ("Other missions", ["[Mission] Avis"]),
+            ("Skirmish and other maps", ["Quarry8ZHv1"])])
+        first = page["groups"][1]["rows"][0]
+        self.assertEqual((first["title"], first["variant"], first["saves"], first["last"]), ("Mission 01", "", 2, 90.0))
+
+    def test_map_folder_takes_plain_names_only(self):
+        os.makedirs(self.path("user", "Maps", "China01 Chaos Tank"))
+        self.assertEqual(cd.map_folder(self.path("user"), "China01 Chaos Tank"), self.path("user", "Maps", "China01 Chaos Tank"))
+        for bad in ("", "..", "..\\Save", "China01 Chaos Tank\\..", "C:\\Windows", "Not There", None, 3):
+            self.assertEqual(cd.map_folder(self.path("user"), bad), "", bad)
+
+
 class GameOverTests(unittest.TestCase):
     """Field Desk hides while the game runs: when is the game over?"""
 

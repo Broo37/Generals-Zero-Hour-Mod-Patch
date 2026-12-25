@@ -503,3 +503,25 @@ saves, all read). Not yet seen by the user in the real window.
 User checks: (1) with Field Desk open, click the desktop shortcut: no second window, the open one comes forward;
 (2) Saves lists your saves with their real names, newest first, and "laser" in the box filters them; (3) Add-ons ->
 Bottom bar shows three cards, picking another one asks for Build; (4) F10 and F11 still work in game.
+
+## Maps page (2026-12-25)
+
+User: "CONTINUE next task bro" after 3/4/5; the Maps page was the one left that I had recommended. Built in the
+field-desk-app chat on branch `field-desk-maps`. Read only.
+
+- Top bar -> Maps. `cd.maps_page(user_dir, saves)` files every folder of `<user data>\Maps` (`cd.map_row`): a Chaos
+  campaign map ("China01 Chaos Tank", "USA 07 Chaos Laser - Unlocked") goes to its set ("China: Tank"), with its
+  mission number and what was changed as a tag; a folder with "mission" in its name or a "[Coop]" one goes to "Other
+  missions"; the rest to "Skirmish and other maps". "General", the "Artility" spelling and "Ver2" are tidied out of
+  the set's name.
+- Each row: mission, tag, how many saves the map has and the date of the last one (matched by map name against the
+  Saves page's rows), and a folder button (`Api.open_map(name)`, plain folder names of Maps only).
+- Buttons All / China / USA / GLA / Other missions / Skirmish and other, and a search box; the count says how many
+  show.
+- The dated `Maps_backup_*` folders are not shown: they sit beside Maps, not in it.
+- My calls: no map pictures yet (201 folders; they would want the lazy loading the add-on pictures skipped); no
+  "play this map" (the game has no way in from outside that I know of).
+- Checked with sample data in a browser and the real folder through `cd.maps_page`. Not yet seen by the user.
+
+User checks: (1) Maps shows your sets, twelve rows each; (2) "tank 07" in the box leaves the China Tank mission 07
+rows; (3) the folder button opens that map's folder; (4) a map you have saves on shows their number and date.

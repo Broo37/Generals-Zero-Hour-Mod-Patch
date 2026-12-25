@@ -791,8 +791,86 @@
     $("saves-nomatch").hidden = !(all && words.length && !shown);
   }
 
+  // ---- the Maps page: the folders of Maps, filed into campaign sets; nothing here changes anything
+  var mapsDrawn = null, mapSide = "All";
+  var SIDE_WORDS = { Missions: "Other missions", Other: "Skirmish and other" };
+
+  function drawMaps() {
+    var m = state && state.maps, mark = JSON.stringify(m);
+    if (mark === mapsDrawn) return;
+    mapsDrawn = mark;
+    var list = $("maps-list"), sides = $("maps-sides"), found = !!(m && m.found && m.count);
+    list.innerHTML = "";
+    sides.innerHTML = "";
+    $("maps-find").hidden = !found;
+    sides.hidden = !found;
+    $("maps-lead").textContent = !m ? "The maps could not be read." : !m.found ? "The game has no Maps folder yet."
+      : !m.count ? "No maps in the Maps folder yet." : "Your maps, by campaign set.";
+    if (!found) { filterMaps(); return; }
+    if (m.sides.indexOf(mapSide) < 0) mapSide = "All";
+    ["All"].concat(m.sides).forEach(function (s) {
+      var b = el("button", "", SIDE_WORDS[s] || s);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("data-side", s);
+      b.addEventListener("click", function () { mapSide = s; filterMaps(); });
+      sides.appendChild(b);
+    });
+    m.groups.forEach(function (g) {
+      var box = el("section", "keysec mapsec"), ul = el("ul"), head = el("h3");
+      box.setAttribute("data-side", g.side);
+      head.appendChild(el("span", "", g.title));
+      head.appendChild(el("span", "n", String(g.rows.length)));
+      box.appendChild(head);
+      g.rows.forEach(function (r) {
+        var li = el("li"), what = el("span", "what"), open = el("button", "open");
+        what.appendChild(el("span", "name", r.title));
+        if (r.variant) what.appendChild(el("span", "tag", r.variant));
+        li.appendChild(what);
+        li.appendChild(el("span", "played", !r.saves ? "" : (r.saves === 1 ? "1 save, " : r.saves + " saves, last ")
+          + new Date(r.last * 1000).toLocaleDateString(undefined, { dateStyle: "medium" })));
+        open.type = "button";
+        open.title = "Open this map\u2019s folder";
+        open.setAttribute("aria-label", "Open the folder of " + r.folder);
+        var ic = el("span", "ic");
+        window.setIcon(ic, "folder");
+        open.appendChild(ic);
+        open.addEventListener("click", function () { call("open_map", r.folder); });
+        li.appendChild(open);
+        li.setAttribute("data-find", (r.folder + " " + g.title + " " + r.title + " " + r.variant).toLowerCase());
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      list.appendChild(box);
+    });
+    filterMaps();
+  }
+
+  function filterMaps() {
+    var words = $("maps-search").value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0, all = 0;
+    Array.prototype.forEach.call(document.querySelectorAll("#maps-sides button"), function (b) {
+      b.setAttribute("aria-checked", b.getAttribute("data-side") === mapSide ? "true" : "false");
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#maps-list .mapsec"), function (box) {
+      var any = false, mine = mapSide === "All" || box.getAttribute("data-side") === mapSide;
+      Array.prototype.forEach.call(box.querySelectorAll("li"), function (li) {
+        var text = li.getAttribute("data-find");
+        var hit = mine && words.every(function (w) { return text.indexOf(w) >= 0; });
+        li.hidden = !hit;
+        all++;
+        if (hit) { any = true; shown++; }
+      });
+      box.hidden = !any;
+    });
+    $("maps-count").textContent = !all ? "" : shown === all ? all + (all === 1 ? " map." : " maps.") : shown + " of " + all + " shown.";
+    $("maps-nomatch").hidden = !(all && !shown);
+  }
+
   function showPage() {
     drawKeys();
+    drawMaps();
+    $("maps-page").hidden = page !== "maps";
+    $("page-maps").setAttribute("aria-pressed", page === "maps" ? "true" : "false");
     drawSaves();
     $("saves-page").hidden = page !== "saves";
     $("page-saves").setAttribute("aria-pressed", page === "saves" ? "true" : "false");
@@ -849,6 +927,8 @@
   $("page-mods").addEventListener("click", function () { page = "mods"; showPage(); });
   $("page-keys").addEventListener("click", function () { page = "keys"; showPage(); call("state"); });   // a fresh read
   $("page-saves").addEventListener("click", function () { page = "saves"; showPage(); call("state"); });
+  $("page-maps").addEventListener("click", function () { page = "maps"; showPage(); call("state"); });
+  $("maps-search").addEventListener("input", filterMaps);
   $("saves-search").addEventListener("input", filterSaves);
   $("open-saves").addEventListener("click", function () { call("open_folder", "saves"); });
   $("keys-search").addEventListener("input", filterKeys);
@@ -862,7 +942,7 @@
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
-    if (["mods", "settings", "keys", "saves"].indexOf(page) < 0) page = "mods";
+    if (["mods", "settings", "keys", "saves", "maps"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|screen|patches)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";

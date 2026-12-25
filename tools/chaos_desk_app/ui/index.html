@@ -12,6 +12,7 @@
   <nav class="nav" aria-label="Page">
     <button type="button" id="page-mods" aria-pressed="true"><span class="ic" data-icon="library"></span>Library<span class="dot" id="mods-dot" hidden title="Changes not built yet"></span></button>
     <button type="button" id="page-keys" aria-pressed="false"><span class="ic" data-icon="keyboard"></span>Keys</button>
+    <button type="button" id="page-maps" aria-pressed="false"><span class="ic" data-icon="map"></span>Maps</button>
     <button type="button" id="page-saves" aria-pressed="false"><span class="ic" data-icon="save"></span>Saves</button>
   </nav>
   <p class="build" id="build"></p>
@@ -98,6 +99,24 @@
     <p id="keys-unbound-names"></p>
   </details>
   <p class="keysnote">This page only shows the keys. To change one, use Vanguard&#8217;s launcher.</p>
+ </div>
+
+ <div class="keys maps" id="maps-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>Maps</h2>
+      <p id="maps-lead"></p>
+    </div>
+    <div class="find" id="maps-find">
+      <label for="maps-search">Find a map</label>
+      <input type="search" id="maps-search" placeholder="tank 07, laser, unlocked" autocomplete="off" spellcheck="false">
+      <p class="count" id="maps-count" aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="choice sides" id="maps-sides" role="radiogroup" aria-label="Which maps"></div>
+  <div class="keycols" id="maps-list"></div>
+  <p class="none" id="maps-nomatch" hidden>No map matches that. Clear the box to see them all.</p>
+  <p class="keysnote">This page only shows your maps. Start one from the game&#8217;s Skirmish menu.</p>
  </div>
 
  <div class="keys saves" id="saves-page" hidden>

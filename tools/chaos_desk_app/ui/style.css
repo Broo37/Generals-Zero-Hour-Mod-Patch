@@ -205,6 +205,14 @@ kbd {
 .unbound p { margin-top: 8px; max-width: 110ch; color: var(--dim); font-size: 13.5px; line-height: 1.6; }
 .keysnote { margin-top: 26px; color: var(--dim); font-size: 13px; }
 
+/* ---- Maps: the campaign sets, read only */
+.maps .sides { max-width: 1500px; padding: 16px 0 0; border-bottom: 0; }
+.maps .keycols { columns: 3 340px; padding-top: 16px; }
+.mapsec li { grid-template-columns: minmax(0, 1fr) auto 30px; align-items: center; padding: 6px 10px 6px 16px; }
+.mapsec .played { color: var(--dim); font-size: 12.5px; white-space: nowrap; }
+.mapsec .open { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: none; border: 0; border-radius: 6px; color: var(--slate); }
+.mapsec .open:hover { background: var(--panel); color: var(--ink); }
+
 /* ---- Saves: one line per saved game, read only */
 .savelist { max-width: 1500px; margin-top: 20px; background: var(--lib); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .savelist li { display: grid; grid-template-columns: minmax(0, 1fr) 170px 170px 80px 120px; gap: 16px; align-items: baseline; padding: 10px 16px; border-bottom: 1px solid #202834; }

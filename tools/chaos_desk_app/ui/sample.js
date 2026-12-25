@@ -119,6 +119,18 @@
   if (want === "nobuild") state.build = {};
 
   // The Keys page: rows as chaos_desk.keys_page shapes the real Chaos list.
+  function mrow(folder, title, variant, saves) { return { folder: folder, title: title, variant: variant || "", saves: saves || 0, last: saves ? 1798153011 - 86400 * saves : 0 }; }
+  function mset(side, general, n, variant, played) {
+    var rows = [];
+    for (var i = 1; i <= n; i++) rows.push(mrow(side + (i < 10 ? "0" : "") + i + " Chaos " + general, "Mission " + (i < 10 ? "0" : "") + i, variant, i === played ? 3 : 0));
+    return { title: side + ": " + general, side: side, rows: rows };
+  }
+  state.maps = /maps=none/.test(location.search) ? { found: false, count: 0, sides: [], groups: [] } : {
+    found: true, count: 79, sides: ["China", "USA", "GLA", "Missions", "Other"],
+    groups: [mset("China", "Nuke", 12), mset("China", "Tank", 12, "", 6), mset("USA", "Laser", 12, "Unlocked", 11),
+             mset("USA", "Air Force", 11), mset("GLA", "Toxin", 12), mset("GLA", "Stealth", 12, "Ver2"),
+             { title: "Other missions", side: "Missions", rows: [mrow("[Mission] Avis Interitus", "Avis Interitus"), mrow("[Coop] North-Korea Conflict", "North-Korea Conflict", "Co-op"), mrow("Battle for Arthandir - Mission 1", "Battle for Arthandir - Mission 1")] },
+             { title: "Skirmish and other maps", side: "Other", rows: [mrow("TwinRidgesZHv2", "TwinRidgesZHv2"), mrow("Quarry8ZHv1", "Quarry8ZHv1"), mrow("Crown32ZHv1", "Crown32ZHv1"), mrow("Desert Gauntlet v2", "Desert Gauntlet v2"), mrow("LastStand32ZHv1", "LastStand32ZHv1")] }] };
   var day0 = 1798153011;                                    // ?saves=none shows the page without a saves folder
   state.saves = /saves=none/.test(location.search) ? { found: false, rows: [] } : { found: true, rows: [
     { file: "00000041.sav", name: "usa11 chaos laser - soft", map: "usa11 chaos laser - soft.map", when: day0, bytes: 7439324, between: false, read: true, mod: "Shockwave Chaos", sure: true },
