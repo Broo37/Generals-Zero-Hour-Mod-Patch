@@ -152,7 +152,7 @@ class ApiTests(unittest.TestCase):
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "set_display_mode", "set_font",
                                   "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
-                                  "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_steps", "set_strikes", "set_subtitles", "set_zoom",
+                                  "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_zoom",
                                   "shot_picture", "state", "storage", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -576,6 +576,8 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.state()["subtitles"], False)
         self.assertIs(api.set_subtitles(True)["subtitles"], True)
         self.assertIs(api.set_subtitles(False)["subtitles"], False)
+        self.assertIs(api.state()["subtitles_eva"], False)
+        self.assertIs(api.set_subtitles_eva(True)["subtitles_eva"], True)
         self.assertTrue(api.set_girl_voices(True)["girls"]["voices"])
         self.assertFalse(api.set_girl_voices(False)["girls"]["voices"])
         s = api.choose_girls_folder()

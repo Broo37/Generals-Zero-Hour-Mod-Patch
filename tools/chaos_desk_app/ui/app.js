@@ -117,6 +117,7 @@
     "Zoom-out height": "zoom-out",
     "Guard orders": "shield",
     "Mission subtitles": "speech",
+    "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
     "Font for the whole game": "type",
@@ -618,6 +619,9 @@
     subs.appendChild(flipRow(state.subtitles === true, false, "Mission subtitles",
       "What the voices in a mission say, written at the bottom of the screen. Only for lines the game has the words for.", "",
       function (on) { call("set_subtitles", on); }));
+    subs.appendChild(flipRow(state.subtitles === true && state.subtitles_eva === true, state.subtitles !== true, "EVA\u2019s words too",
+      "Her everyday calls as well: unit lost, low power, building under attack. In every match, not only missions.", "",
+      function (on) { call("set_subtitles_eva", on); }));
     var gd = state.guard || { mode: "plain", choices: ["plain", "close", "hold"] };
     var guard = $("guard-mode");
     guard.innerHTML = "";

@@ -1538,6 +1538,20 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual(self.text(), "HudScale = 120\r\nGuardNoChase = 1\r\nSubtitles = 0\r\n")
         self.assertFalse(cd.subtitles_on(self.user))
 
+    def test_evas_words_are_a_second_line_of_the_file(self):
+        self.assertFalse(cd.subtitles_eva(self.user))
+        self.assertFalse(cd.subtitles_eva(""))
+        self.write("Subtitles = 1\r\n")
+        cd.set_subtitles_eva(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nSubtitlesEva = 1\r\n")
+        self.assertTrue(cd.subtitles_eva(self.user) and cd.subtitles_on(self.user))
+        cd.set_subtitles(self.user, False, running=self.closed)          # the main switch leaves hers as it is
+        self.assertEqual(self.text(), "Subtitles = 0\r\nSubtitlesEva = 1\r\n")
+        cd.set_subtitles_eva(self.user, False, running=self.closed)
+        self.assertFalse(cd.subtitles_eva(self.user))
+        with self.assertRaises(cd.DeskError):
+            cd.set_subtitles_eva(self.user, True, running=lambda: True)
+
     def test_nothing_changes_while_the_game_runs(self):
         with self.assertRaises(cd.DeskError) as e:
             cd.set_subtitles(self.user, True, running=lambda: True)

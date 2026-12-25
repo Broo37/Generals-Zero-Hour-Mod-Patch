@@ -824,6 +824,19 @@ def set_subtitles(user_dir, on, running=None):
     _hud_write(user_dir, "Subtitles", 1 if on else 0)
 
 
+def subtitles_eva(user_dir):
+    """EVA's own announcements as subtitles too: "SubtitlesEva" in GXHud.ini; the game shows them only with
+    Subtitles on as well."""
+    if not user_dir:
+        return False
+    return _number(_hud_lines(user_dir).get("subtitleseva")) != 0
+
+
+def set_subtitles_eva(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "SubtitlesEva", 1 if on else 0)
+
+
 def font_file(user_dir):
     """The full path the game is told to take its font from, or "" for its own fonts."""
     if not user_dir:
