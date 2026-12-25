@@ -61,7 +61,9 @@ For each copy you play:
 Results:
 
 - `USA11 Chaos Laser - Soft` (user, Vanguard, 2026-12-25): "the soft map is good"; asked about the two unknowns, "bridge
-  gone scud capped". So checks 1 and 2 **passed**, and the Scud part of check 6 **passed**. Checks 3, 4, 5, 7, 8 and the
-  Dragonfly / Balloon / Airship part of 6: no word yet.
+  gone scud capped". So checks 1 and 2 **passed**, and the Scud part of check 6 **passed**. Later that day, asked about the home
+  derricks, no ambush with a Laser Defense Turret, nothing before minute 10 and no Airship coming over: "on that all
+  working". So checks 3, 4, 5 and the Airship part of 6 **passed**. No word yet: the Dragonfly / Balloon cap, check 7
+  (no Karl countdown), check 8 (the win).
 - `USA11 Chaos Air Force - Soft`, `USA11 Chaos Super Weapon - Soft`, `USA11 Chaos Armor - Soft`: built 2026-12-25,
   _not played yet_.
