@@ -592,5 +592,57 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.opened[-1], self.maps)
 
 
+class FirstCopyTests(unittest.TestCase):
+    class Windows:
+        def __init__(self, there, window=7, visible=True, small=False):
+            self.there, self.window, self.is_visible, self.is_small, self.did = there, window, visible, small, []
+
+        def mark(self, name):
+            return 1, self.there
+
+        def find(self, title):
+            return self.window
+
+        def visible(self, window):
+            return self.is_visible
+
+        def small(self, window):
+            return self.is_small
+
+        def show(self, window, how):
+            self.did.append(("show", how))
+
+        def front(self, window):
+            self.did.append(("front",))
+
+    def ask(self, w, running=False):
+        return desk_app.first_copy(windows=w, running=lambda: running), w.did
+
+    def test_the_first_copy_goes_on(self):
+        self.assertEqual(self.ask(self.Windows(False)), (True, []))
+
+    def test_a_second_copy_brings_the_first_forward_and_ends(self):
+        self.assertEqual(self.ask(self.Windows(True)), (False, [("front",)]))
+        self.assertEqual(self.ask(self.Windows(True, small=True)), (False, [("show", 9), ("front",)]))
+
+    def test_hidden_for_a_game_stays_hidden_and_hidden_without_a_game_is_shown(self):
+        self.assertEqual(self.ask(self.Windows(True, visible=False), running=True), (False, []))
+        self.assertEqual(self.ask(self.Windows(True, visible=False), running=False), (False, [("show", 5), ("front",)]))
+
+    def test_no_window_or_a_failure_lets_this_copy_open(self):
+        self.assertEqual(self.ask(self.Windows(True, window=0)), (True, []))
+
+        class Broken:
+            def mark(self, name):
+                raise OSError("no")
+        self.assertTrue(desk_app.first_copy(windows=Broken()))
+
+    def test_the_real_calls_answer(self):
+        self.assertTrue(desk_app.first_copy(name="Local\\FieldDesk.Test." + str(os.getpid())))
+        w = desk_app._Windows()
+        self.assertEqual(w.mark("Local\\FieldDesk.Test." + str(os.getpid()))[1], True)
+        self.assertFalse(w.find("No window has this title 9d2c"))
+
+
 if __name__ == "__main__":
     unittest.main()

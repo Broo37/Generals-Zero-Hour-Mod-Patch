@@ -485,7 +485,76 @@ class Api:
         return self._do(action)
 
 
+ONE_NAME = "Local\\FieldDesk.OneWindow"
+_one = []                                              # the mark of the first copy, held while this program lives
+
+
+class _Windows:
+    """The few Windows calls first_copy needs (tests hand in their own)."""
+
+    def __init__(self):
+        import ctypes
+        from ctypes import wintypes
+        self._k = ctypes.WinDLL("kernel32", use_last_error=True)
+        self._u = ctypes.WinDLL("user32", use_last_error=True)
+        self._err = ctypes.get_last_error
+        self._k.CreateMutexW.restype = wintypes.HANDLE
+        self._k.CreateMutexW.argtypes = (ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR)
+        self._u.FindWindowW.restype = wintypes.HWND
+        self._u.FindWindowW.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR)
+        for f in (self._u.IsWindowVisible, self._u.IsIconic, self._u.SetForegroundWindow):
+            f.argtypes = (wintypes.HWND,)
+        self._u.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
+
+    def mark(self, name):
+        """(handle, it was there already)"""
+        handle = self._k.CreateMutexW(None, False, name)
+        return handle, self._err() == 183              # ERROR_ALREADY_EXISTS
+
+    def find(self, title):
+        return self._u.FindWindowW(None, title)
+
+    def visible(self, window):
+        return bool(self._u.IsWindowVisible(window))
+
+    def small(self, window):
+        return bool(self._u.IsIconic(window))
+
+    def show(self, window, how):
+        self._u.ShowWindow(window, how)
+
+    def front(self, window):
+        self._u.SetForegroundWindow(window)
+
+
+def first_copy(name=ONE_NAME, title=cd.APP_NAME, windows=None, running=cd.game_running):
+    """True when this is the only Field Desk. With another one open this brings that window to the front and answers
+    False. A window hidden because the game runs is left hidden (it returns by itself); hidden with no game running,
+    it is shown. Whatever fails answers True: a second window is better than none."""
+    try:
+        w = windows or _Windows()
+        handle, there = w.mark(name)
+        if not there:
+            _one.append(handle)
+            return True
+        other = w.find(title)
+        if not other:
+            return True                                # the mark without a window: a copy that is going away
+        if w.visible(other):
+            if w.small(other):
+                w.show(other, 9)                       # SW_RESTORE
+            w.front(other)
+        elif not running():
+            w.show(other, 5)                           # SW_SHOW
+            w.front(other)
+        return False
+    except Exception:                                  # noqa: BLE001
+        return True
+
+
 def main():
+    if not first_copy():
+        return
     import webview
     api = Api()
     api._window = webview.create_window(cd.APP_NAME, url=UI, js_api=api, width=1300, height=900,
