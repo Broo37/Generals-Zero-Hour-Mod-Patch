@@ -1377,8 +1377,7 @@
       b.querySelector(".label").textContent = "Click again to move " + names.length + (names.length === 1 ? " picture" : " pictures");
       return;
     }
-    picked = {};
-    picking = false;
+    pickBar();                                   // back to the first click; the pictures that stay remain picked
     call("remove_shots", names);
   });
   $("backup-now").addEventListener("click", function () { call("backup"); });

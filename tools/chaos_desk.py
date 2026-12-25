@@ -1275,12 +1275,7 @@ DONE = os.path.join(os.path.dirname(SETTINGS), "done.json")
 
 def load_done(path=DONE):
     """The ticked folder names, in lower case; empty when there is no readable list."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-        return {n.lower() for n in data if isinstance(n, str)} if isinstance(data, list) else set()
-    except (OSError, ValueError):
-        return set()
+    return {n.lower() for n in _read_list(path)[0] if isinstance(n, str)}
 
 
 def set_done(folder, on, path=DONE):
@@ -1288,13 +1283,11 @@ def set_done(folder, on, path=DONE):
     if not isinstance(folder, str) or not folder.strip() or not isinstance(on, bool):
         raise DeskError("That is not a mission to tick.")
     with _WRITING:
-        done = load_done(path)
+        data, readable = _read_list(path)
+        done = {n.lower() for n in data if isinstance(n, str)}
         (done.add if on else done.discard)(folder.lower())
         try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path + ".new", "w", encoding="utf-8") as f:
-                json.dump(sorted(done), f, indent=1)
-            os.replace(path + ".new", path)
+            _write_list(sorted(done), path, readable, indent=1)
         except OSError as e:
             raise DeskError(f"Could not keep the tick: {e}") from e
 
@@ -1521,6 +1514,9 @@ BACKUPS = "Field Desk backups"                      # beside the game's user fol
 BACKUP_KINDS = (".ini",)                            # the settings files in the user folder's top level
 
 
+UNFINISHED_BACKUP = ".part"                         # a backup is copied under this name and renamed when whole
+
+
 def backups_dir(user_dir):
     return os.path.join(os.path.dirname(os.path.abspath(user_dir)), BACKUPS)
 
@@ -1530,7 +1526,7 @@ def backups(user_dir):
     folder = backups_dir(user_dir) if user_dir else ""
     try:
         with os.scandir(folder or os.devnull) as found:
-            made = sorted((e.name, e.stat().st_mtime) for e in found if e.is_dir())
+            made = sorted((e.name, e.stat().st_mtime) for e in found if e.is_dir() and not e.name.endswith(UNFINISHED_BACKUP))
     except OSError:
         made = []
     return {"folder": folder, "count": len(made), "last": made[-1][0] if made else "", "when": made[-1][1] if made else 0}
@@ -1543,9 +1539,10 @@ def backup_user(user_dir, now=None):
     if not user_dir or not os.path.isdir(user_dir):
         raise DeskError(NO_USER_DIR)
     stamp = time.strftime("%Y-%m-%d %H%M%S", time.localtime(time.time() if now is None else now))
-    target, files, size = os.path.join(backups_dir(user_dir), stamp), 0, 0
+    whole, files, size = os.path.join(backups_dir(user_dir), stamp), 0, 0
+    target = whole + UNFINISHED_BACKUP
     try:
-        if os.path.exists(target):
+        if os.path.exists(whole) or os.path.exists(target):
             raise DeskError("A backup was made this very second. Try again.")
         os.makedirs(target)
         with os.scandir(user_dir) as found:
@@ -1559,9 +1556,11 @@ def backup_user(user_dir, now=None):
         for source, copy in pairs:
             shutil.copy2(source, copy)
             files, size = files + 1, size + os.path.getsize(copy)
+        os.replace(target, whole)
     except OSError as e:
-        raise DeskError(f"The backup could not be finished: {e}") from e
-    return {"folder": target, "files": files, "bytes": size}
+        shutil.rmtree(target, ignore_errors=True)   # our own half-made folder: a backup is whole or not there
+        raise DeskError(f"No backup was made: a file could not be copied ({e}). Close the game and try again.") from e
+    return {"folder": whole, "files": files, "bytes": size}
 
 
 # ---------------------------------------------------------------- replays (read only)
@@ -1706,35 +1705,75 @@ def load_plays(path=PLAYS):
         return []
 
 
-def load_sessions(path=PLAYS):
-    """[{"at", "mod", "until"}] oldest first: each Play, and when its game ended (None when that was not seen)."""
+def _read_list(path):
+    """(the JSON list in `path`, readable): ([], True) when there is no file, ([], False) when there is one that is
+    not a readable list, so a writer knows not to write over it."""
     try:
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
-        out = []
-        for p in data:
-            if isinstance(p, dict):
-                until = p.get("until")
-                out.append({"at": float(p["at"]), "mod": str(p["mod"]),
-                            "until": float(until) if isinstance(until, (int, float)) and not isinstance(until, bool) else None})
-        return sorted(out, key=lambda s: s["at"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return []
+    except FileNotFoundError:
+        return [], True
+    except (OSError, ValueError):
+        return [], False
+    return (data, True) if isinstance(data, list) else ([], False)
 
 
-def _keep_sessions(sessions, path):
+def _write_list(data, path, readable=True, indent=None, sleep=time.sleep):
+    """Write a JSON list through a .new file. A file that could not be read is kept as <name>.bad first; the swap is
+    tried again when a reader holds the file for a moment."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
+    if not readable and os.path.exists(path):
+        os.replace(path, path + ".bad")
     with open(path + ".new", "w", encoding="utf-8") as f:
-        json.dump([{k: v for k, v in s.items() if v is not None} for s in sessions[-PLAYS_KEEP:]], f)
-    os.replace(path + ".new", path)
+        json.dump(data, f, indent=indent)
+    for tries in range(5):
+        try:
+            os.replace(path + ".new", path)
+            return
+        except PermissionError:
+            if tries == 4:
+                raise
+            sleep(0.05)
+
+
+def _finite(value):
+    """A finite number from a note, or None."""
+    import math
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        value = float(value)
+    except OverflowError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _sessions(data):
+    out = []
+    for p in data:                                   # one bad record is left out; the others stay
+        at = _finite(p.get("at")) if isinstance(p, dict) else None
+        if at is not None and "mod" in p:
+            until = _finite(p.get("until"))
+            out.append({"at": at, "mod": str(p["mod"]), "until": until if until is not None and until >= at else None})
+    return sorted(out, key=lambda s: s["at"])
+
+
+def load_sessions(path=PLAYS):
+    """[{"at", "mod", "until"}] oldest first: each Play, and when its game ended (None when that was not seen)."""
+    return _sessions(_read_list(path)[0])
+
+
+def _keep_sessions(sessions, path, readable=True):
+    _write_list([{k: v for k, v in s.items() if v is not None} for s in sessions[-PLAYS_KEEP:]], path, readable)
 
 
 def note_play(mod, path=PLAYS, now=None):
     """Remember that `mod` was started now. Never raises: a note must not stop Play."""
     try:
         with _WRITING:
-            _keep_sessions(load_sessions(path) + [{"at": time.time() if now is None else float(now), "mod": str(mod),
-                                                   "until": None}], path)
+            data, readable = _read_list(path)
+            _keep_sessions(_sessions(data) + [{"at": time.time() if now is None else float(now), "mod": str(mod),
+                                               "until": None}], path, readable)
     except Exception:                                  # noqa: BLE001
         pass
 
@@ -1743,8 +1782,9 @@ def note_play_end(path=PLAYS, now=None):
     """Remember that the game of the last Play ended now. Never raises."""
     try:
         with _WRITING:
-            sessions, now = load_sessions(path), time.time() if now is None else float(now)
-            if sessions and sessions[-1]["until"] is None and now >= sessions[-1]["at"]:
+            data, readable = _read_list(path)
+            sessions, now = _sessions(data), time.time() if now is None else float(now)
+            if readable and sessions and sessions[-1]["until"] is None and now >= sessions[-1]["at"]:
                 sessions[-1]["until"] = now
                 _keep_sessions(sessions, path)
     except Exception:                                  # noqa: BLE001
@@ -1954,7 +1994,8 @@ def build_has(mark, run_dir=RUN_DIR):
 
 def wait_for_game_over(running, sleep=time.sleep, poll=2.0, appear=30.0):
     """Return when the game is over: it was seen running (or `appear` seconds passed without it, for a game that
-    never came up) and then was gone on two checks in a row. One check every `poll` seconds."""
+    never came up) and then was gone on two checks in a row. One check every `poll` seconds. Returns whether the game
+    was ever seen running."""
     waited, seen, gone = 0.0, False, 0
     while True:
         if running():
@@ -1962,7 +2003,7 @@ def wait_for_game_over(running, sleep=time.sleep, poll=2.0, appear=30.0):
         elif seen or waited >= appear:
             gone += 1
             if gone >= 2:
-                return
+                return seen
         sleep(poll)
         waited += poll
 

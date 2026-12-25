@@ -332,6 +332,13 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([(m["mod"], m["sessions"]) for m in played["mods"]], [(api.state()["mod"], 1)])
         self.assertLess(played["total"], 60)
 
+    def test_a_game_that_never_came_up_is_not_a_session(self):
+        api = self.api(running=lambda: False, sleep=lambda s: None)
+        api._window = self.Window()
+        self.assertEqual(api.play()["message"], "")
+        self.assertEqual(api._window.did[:2], ["hide", "show"])
+        self.assertEqual(api.state()["played"]["mods"], [])
+
     def test_a_play_whose_end_was_not_seen_is_not_timed_and_storage_answers(self):
         api = self.api()                                     # no window: nothing watches the game
         self.assertEqual(api.play()["message"], "")

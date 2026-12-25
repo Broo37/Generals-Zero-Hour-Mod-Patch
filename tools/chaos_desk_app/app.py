@@ -471,11 +471,13 @@ class Api:
             return self._running()
 
         def watch():
+            seen = False
             try:
-                cd.wait_for_game_over(running, sleep=self._sleep)
+                seen = cd.wait_for_game_over(running, sleep=self._sleep)
             except Exception:
                 pass                                  # whatever went wrong, the user gets the launcher back
-            cd.note_play_end(self._plays_path)        # for the play time on the Library page
+            if seen:                                  # a game that never came up is not a session
+                cd.note_play_end(self._plays_path)    # for the play time on the Library page
             self._come_back(window)
 
         if self._threaded:

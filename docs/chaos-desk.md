@@ -671,5 +671,18 @@ User: "continue next task until completed bro" = the three ideas left on my list
 - Checked with sample data in a browser; `cd.storage` on the real folders. Not yet seen by the user.
 
 User checks: (1) press Play, play a little, quit: the Library line under the mod's name shows the time played;
-(2) Settings -> Disk space: seven rows, Screenshots near 420 MB, Open folder opens the right folder; (3) Saves:
+(2) Settings -> Disk space: seven rows, Screenshots the largest (about 460 MB on 2026-12-25), Open folder opens the right folder; (3) Saves:
 click an underlined map name -> the Maps page shows that mission marked; the same from Replays.
+
+Review (a fresh reviewer read 08eea96..e3e7513; nothing could lose saves, settings or screenshots, and no name from
+the page escapes its folder). Its six findings, all fixed with tests:
+1. A backup that failed half-way left a dated folder that read as "Last backup". Now it is copied as
+   `<date time>.part` and renamed when whole; on a failed copy the .part folder is removed and the message says no
+   backup was made. `cd.backups` does not count a .part folder.
+2. "Move to Recycle Bin" for several pictures cleared the picks before the answer, so a refusal left a stale bar.
+   The picks now stay until the pictures are really gone.
+3. / 4. `plays.json` and `done.json`: a damaged record is left out by itself (NaN, a missing key, an end before the
+   start); a file that cannot be read at all is kept as `<name>.bad` before a new one is written, never written over.
+5. The swap of a note file is tried again (5 times, 50 ms apart) when a reader holds it for a moment.
+6. A game that never came up no longer counts as a session (`wait_for_game_over` now returns whether it saw the
+   game). Known and left: `plays.json` keeps the last 500 Plays, so "in all" covers those.

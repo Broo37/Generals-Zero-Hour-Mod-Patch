@@ -982,6 +982,64 @@ class ProgressAndBackupTests(Folders):
         self.assertEqual((state["count"], state["last"]), (2, os.path.basename(made["folder"])[:8] + "26 " + os.path.basename(made["folder"])[11:]))
         self.assertEqual(sorted(os.listdir(user)), ["GXHud.ini", "GXKeyList.txt", "Maps", "Options.ini", "Save", "Screenshots", "generals-stderr.log"])
 
+    def test_a_backup_is_whole_or_not_there(self):
+        from unittest import mock
+        import shutil
+        user = self.path("docs", "GeneralsZH")
+        for name in ("Options.ini", os.path.join("Save", "1.sav"), os.path.join("Save", "2.sav")):
+            self.write(os.path.join("docs", "GeneralsZH", name), b"x")
+        real = shutil.copy2
+
+        def copy(source, target):
+            if source.endswith("2.sav"):
+                raise PermissionError("held by another program")
+            return real(source, target)
+        with mock.patch.object(shutil, "copy2", copy), self.assertRaises(cd.DeskError) as e:
+            cd.backup_user(user, now=1798153011)
+        self.assertTrue(str(e.exception).startswith("No backup was made: a file could not be copied"))
+        self.assertEqual(os.listdir(cd.backups_dir(user)), [])
+        self.assertEqual(cd.backups(user)["count"], 0)
+        os.makedirs(os.path.join(cd.backups_dir(user), "2026-12-01 000000.part"))      # left by a crash: not a backup
+        self.assertEqual(cd.backups(user)["count"], 0)
+        self.assertEqual(cd.backup_user(user, now=1798153011)["files"], 3)
+        self.assertEqual(cd.backups(user)["count"], 1)
+
+    def test_damaged_notes_are_not_written_over(self):
+        plays, done = self.path("desk", "plays.json"), self.path("desk", "done.json")
+        self.write(os.path.join("desk", "plays.json"),
+                   b'[{"at": 1, "mod": "A", "until": 50}, {"mod": "B"}, {"at": NaN, "mod": "C"}, {"at": 9, "mod": "D", "until": NaN},'
+                   b' {"at": 1e999, "mod": "E"}, {"at": 20, "mod": "F", "until": 5}, 7, {"at": true, "mod": "G"}]')
+        want = [{"at": 1.0, "mod": "A", "until": 50.0}, {"at": 9.0, "mod": "D", "until": None}, {"at": 20.0, "mod": "F", "until": None}]
+        self.assertEqual(cd.load_sessions(plays), want)
+        cd.play_time(cd.load_sessions(plays))                                        # no error on any of it
+        cd.note_play("H", plays, now=30)
+        self.assertEqual(cd.load_sessions(plays), want + [{"at": 30.0, "mod": "H", "until": None}])
+        for path, name in ((plays, "plays.json"), (done, "done.json")):
+            self.write(os.path.join("desk", name), b"{broken")
+        cd.note_play_end(plays, now=40)                                              # nothing sure to end: untouched
+        with open(plays, "rb") as f:
+            self.assertEqual(f.read(), b"{broken")
+        cd.note_play("A", plays, now=50)
+        cd.set_done("China01 Chaos Tank", True, done)
+        for path in (plays, done):
+            with open(path + ".bad", "rb") as f:
+                self.assertEqual(f.read(), b"{broken")                               # kept, not lost
+        self.assertEqual((cd.load_plays(plays), cd.load_done(done)), ([(50.0, "A")], {"china01 chaos tank"}))
+
+    def test_a_note_file_held_for_a_moment(self):
+        from unittest import mock
+        path, real, calls, naps = self.path("desk", "plays.json"), os.replace, [], []
+
+        def replace(a, b):
+            calls.append(b)
+            if len(calls) < 3:
+                raise PermissionError("held")
+            return real(a, b)
+        os.makedirs(self.path("desk"))
+        with mock.patch.object(os, "replace", replace):
+            cd._write_list([1], path, sleep=naps.append)
+        self.assertEqual((cd._read_list(path), len(calls), naps), (([1], True), 3, [0.05, 0.05]))
+
     def test_several_screenshots_to_the_bin(self):
         user, binned = self.path("user"), []
         for n in ("a.png", "b.jpg", "c.png"):
