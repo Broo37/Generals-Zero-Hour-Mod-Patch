@@ -296,6 +296,11 @@
     (state.groups || []).concat([""]).forEach(function (group) {
       var members = state.addons.filter(function (a) { return (a.group || "") === group; });
       if (!members.length) return;
+      if (PICKERS[group]) {                         // one of a few, as cards: the mod's own, or one of the add-ons
+        addons.appendChild(el("li", "head", group));
+        addons.appendChild(pickerRow(group, members));
+        return;
+      }
       addons.appendChild(el("li", "head", group ? group + ": one at a time" : "On together"));
       members.forEach(function (a) {
         var row = switchRow(a.on, (!a.ready || a.needs_build) && !a.on, a.name, a.note,
@@ -306,7 +311,7 @@
       });
     });
 
-    if (held) Array.prototype.forEach.call(addons.querySelectorAll("button.shot"), function (b) {
+    if (held) Array.prototype.forEach.call(addons.querySelectorAll("button.shot, button.card"), function (b) {
       if (b.getAttribute("data-addon") === held) b.focus();
     });
 
@@ -536,6 +541,51 @@
     if (sample) got(window.samplePicture ? window.samplePicture(name) : "");
     else if (api() && api().mod_picture) api().mod_picture(name).then(got, function () { got(""); });
     else delete pictures[name];
+  }
+
+  // A pick-one group shown as cards. The first card is "none of them": the mod's own.
+  var PICKERS = { "Bottom bar": ["Chaos\u2019s own bar", "The bar the mod ships with"] };
+
+  function pickerRow(group, members) {
+    var li = el("li", "cards"), box = el("div", "cardrow");
+    box.setAttribute("role", "radiogroup");
+    box.setAttribute("aria-label", group);
+    var on = members.filter(function (a) { return a.on; })[0];
+    function card(name, note, picked, locked, tag, a, pick) {
+      var b = el("button", "card");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", picked ? "true" : "false");
+      b.setAttribute("data-addon", "card:" + name);
+      b.disabled = state.busy || (locked && !picked);
+      var shot = el("span", "cardshot");
+      if (a && a.picture) {
+        if (addonPics[a.name]) shot.style.backgroundImage = "url(" + JSON.stringify(addonPics[a.name]) + ")";
+        else if (!(a.name in addonPics)) {
+          addonPics[a.name] = "";
+          askAddonPicture(a.name, false, function (uri) {
+            if (uri === null) { delete addonPics[a.name]; return; }
+            addonPics[a.name] = uri || "";
+            if (uri) shot.style.backgroundImage = "url(" + JSON.stringify(uri) + ")";
+          });
+        }
+      } else shot.classList.add("plain");
+      b.appendChild(shot);
+      b.appendChild(el("span", "name", name));
+      b.appendChild(el("span", "note", tag || note || ""));
+      b.addEventListener("click", function () { if (!picked) pick(); });
+      return b;
+    }
+    box.appendChild(card(PICKERS[group][0], PICKERS[group][1], !on, false, "", null,
+      function () { if (on) call("toggle_addon", on.name, false); }));
+    members.forEach(function (a) {
+      var locked = !a.ready || a.needs_build;
+      box.appendChild(card(a.name, a.note, a.on, locked,
+        !a.ready ? "not installed" : a.needs_build ? "needs a newer game build" : "", a,
+        function () { call("toggle_addon", a.name, true); }));
+    });
+    li.appendChild(box);
+    return li;
   }
 
   // The preview picture of each add-on: the small one asked once per add-on, the large one when it is opened.

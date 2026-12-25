@@ -466,3 +466,33 @@ Play as a USA general (only USA has stand-in pictures), both switches on. None s
 - G5 Faction girls off: no notes, no girl, the strike box as it was.
 
 The flight recorder writes a `girl.card` line for every card (kind, moment, whose girl) into the game diary.
+
+## One window, Saves page, bottom-bar picker (2026-12-25)
+
+User picked three next steps ("3,4,5 bro", then "yes bro go build bro"). Built in the field-desk-app chat on branch
+`field-desk-next`, merged by the builder chat.
+
+**One window at a time.** `app.first_copy()` runs before the window is made: a named Windows mark
+(`Local\FieldDesk.OneWindow`) says whether a Field Desk is already open. If so the second start ends, after bringing
+the open window to the front. A window hidden because the game runs stays hidden (it returns by itself); a window
+hidden with no game running is shown, which also covers the case where the watcher never saw the game end. Any
+failure lets the second copy open: a second window is better than none.
+
+**Saves page (read only).** Top bar -> Saves. `cd.saves_page(user_dir)` lists `<user data>\Save\*.sav`, newest
+first, with what the game wrote in each file's first block (`cd.read_save`: the name typed when saving, the map, the
+time; "between missions" for a mission save). Only the first 2 KB of a file are read, once per file. A file that
+cannot be read is listed under its file name with "could not be read". A search box, the count, and "Open saves
+folder" (`open_folder("saves")`). No load and no delete: loading stays in the game's own Load menu. The old
+GenLauncher saves folder is not shown.
+
+**Bottom-bar picker.** The "Bottom bar" group of the add-on list is three cards instead of two switches: Chaos's own
+bar (= no bar add-on), Ctrl Bar Pro, Chaos Vanguard Bar; the picked one is marked. It is the same pick-one rule as
+before (`cd.BARS`, `toggle_addon`), so Build is needed afterwards as for any add-on. Page only: table `PICKERS` in
+`ui/app.js`. It changes no key: F10 (hide the game's bar) and F11 (hide the readouts) work with every choice.
+
+Checked with sample data in a browser (Saves page, the cards) and the real Save folder through `cd.saves_page` (53
+saves, all read). Not yet seen by the user in the real window.
+
+User checks: (1) with Field Desk open, click the desktop shortcut: no second window, the open one comes forward;
+(2) Saves lists your saves with their real names, newest first, and "laser" in the box filters them; (3) Add-ons ->
+Bottom bar shows three cards, picking another one asks for Build; (4) F10 and F11 still work in game.
