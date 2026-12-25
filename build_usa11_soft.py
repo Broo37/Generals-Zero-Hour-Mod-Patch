@@ -1,7 +1,10 @@
-"""A soft copy of udr's USA11 Chaos Laser ("USA11 Chaos Laser - Unlocked"), the user's call 2026-12-24/25 after losing
-it again and again ("lets plan the soft one bro", then the list below, then "Start the plan").
+"""Soft copies of USA11 for every USA general: udr's Chaos Laser map ("USA11 Chaos Laser - Unlocked"), the user's call
+2026-12-24/25 after losing it again and again ("lets plan the soft one bro", then the list below, then "Start the
+plan"), and our three play-as copies of that map (Air Force, Super Weapon, Armor; "the soft map is good, so can you ...
+build for each general usa bro?", 2026-12-25). The play-as copies keep udr's script names, objects and map.ini, so all
+four get exactly the same changes.
 
-What the copy changes (everything else is udr's):
+What a copy changes (everything else is the source's):
 
 1. Rebel Ambush off: "Use Rebel Ambush01-03" and their six "Re-enable" scripts are flagged for no difficulty
    (ScriptEngine::executeScript skips a script not flagged for the current difficulty).
@@ -20,13 +23,18 @@ What the copy changes (everything else is udr's):
    the logic side makes a bridge of them. The north bridge stays.
 7. Airships stay home: the Airship slot in the two attack teams that carry one gets min/max 0 (Team.cpp keeps a slot
    only when max > 0).
-8. map.ini: MaxSimultaneousOfType = 3 for the Flying Scud Launcher, Scud Launcher, Dragonfly and Balloon.
+8. map.ini: MaxSimultaneousOfType = 3 for the Flying Scud Launcher, Scud Launcher, Dragonfly and Balloon. The AI obeys
+   it (AIPlayer::startTraining -> ProductionUpdate::queueCreateUnit -> BuildAssistant::canMakeUnit ->
+   Player::canBuildMoreOfType) and skips a team it can't make a unit of (AIPlayer::isPossibleToBuildTeam). Units a
+   script creates skip it: udr's tunnel guards bring 8 Scud Launchers at the start (4 on Hard), and 3 more stand in the
+   GLA base, so the GLA builds no Scud Launcher until fewer than 3 are left.
 
 Every map change is the same size as what it replaces, and each one checks the old value first, so a map that is not
-udr's original (or is already a soft copy) is refused.
+this mission (or is already a soft copy) is refused.
 
 usage: python -I build_usa11_soft.py [--maps <Maps folder> ...]
-Reads Maps\\USA11 Chaos Laser - Unlocked\\ (only read) and writes Maps\\USA11 Chaos Laser - Soft\\ in each Maps folder.
+For each (source, copy) in COPIES: reads Maps\\<source>\\ (only read) and writes Maps\\<copy>\\ in each Maps folder. Run
+it again after a play-as set is rebuilt.
 """
 import argparse
 import collections
@@ -41,8 +49,9 @@ from tools import mapcopy, mapfile, mapswap  # noqa: E402
 DOCS = os.path.join(os.path.expanduser("~"), "Documents")
 MAPS_DIRS = (os.path.join(DOCS, "GeneralsX", "GeneralsZH", "Maps"),                       # Generals Vanguard
              os.path.join(DOCS, "Command and Conquer Generals Zero Hour Data", "Maps"))
-SRC_NAME = "USA11 Chaos Laser - Unlocked"
-OUT_NAME = "USA11 Chaos Laser - Soft"
+SUFFIX = " - Soft"
+COPIES = (("USA11 Chaos Laser - Unlocked", "USA11 Chaos Laser" + SUFFIX),) + tuple(
+    (src, src + SUFFIX) for src in ("USA11 Chaos Air Force", "USA11 Chaos Super Weapon", "USA11 Chaos Armor"))
 
 SWITCHED_OFF = tuple(f"Use Rebel Ambush0{n}" for n in (1, 2, 3)) + tuple(
     f"Re-enable Rebel Ambush 0{n} - {level}" for level in ("MED", "HARD") for n in (1, 2, 3)) + (
@@ -157,7 +166,7 @@ def _one(scripts, name):
 
 def soften(buf):
     """Return (the soft copy of the decompressed map, list of change lines). Raises ValueError on a map that is not
-    udr's original."""
+    udr's USA11 or a play-as copy of it."""
     out = bytearray(buf)
     changes = []
     scripts = list(mapfile.iter_scripts(buf))
@@ -233,7 +242,7 @@ def mapswap_value(buf, offset):
 
 
 def cap_map_ini(ini):
-    """udr's map.ini text with the unit caps added at the end."""
+    """The source's map.ini text with the unit caps added at the end."""
     if ini is None:
         raise ValueError("the source has no map.ini")
     if "MaxSimultaneousOfType" in ini:
@@ -245,14 +254,14 @@ def cap_map_ini(ini):
     return ini + ("" if ini.endswith(("\n", "\r")) else eol) + eol.join(lines) + eol
 
 
-def build(maps):
-    src = mapcopy.source_folder(maps, SRC_NAME)
-    with open(os.path.join(src, SRC_NAME + ".map"), "rb") as f:
+def build(maps, src_name, out_name):
+    src = mapcopy.source_folder(maps, src_name)
+    with open(os.path.join(src, src_name + ".map"), "rb") as f:
         buf = mapfile.decompress_map(f.read())
     new, changes = soften(buf)
     ini = cap_map_ini(mapcopy.read_map_ini(src))
     changes.append(f"map.ini: MaxSimultaneousOfType = {CAP} for {', '.join(CAPPED)}")
-    dst = mapcopy.write_copy(maps, SRC_NAME, OUT_NAME, new, ini)    # uncompressed CkMp; the game reads both kinds
+    dst = mapcopy.write_copy(maps, src_name, out_name, new, ini)    # uncompressed CkMp; the game reads both kinds
     for line in changes:
         print(" -", line)
     print("wrote", dst)
@@ -264,7 +273,8 @@ def main(argv=None):
     ap.add_argument("--maps", action="append")
     args = ap.parse_args(argv)
     for maps in args.maps or MAPS_DIRS:
-        build(maps)
+        for src_name, out_name in COPIES:
+            build(maps, src_name, out_name)
 
 
 if __name__ == "__main__":

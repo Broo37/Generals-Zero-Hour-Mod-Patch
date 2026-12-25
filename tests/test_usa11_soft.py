@@ -1,13 +1,25 @@
-"""The soft copy of udr's USA11 Chaos Laser (build_usa11_soft.py). Runs on the real map when it is installed."""
+"""The soft copies of USA11 (build_usa11_soft.py): udr's Chaos Laser map and our three play-as copies of it. Every check
+runs on each real map that is installed."""
 import os
+import shutil
 import struct
 import tempfile
 import unittest
 
+import build_udr_diff
 import build_usa11_soft as soft
 from tools import mapcopy, mapfile, mapswap
 
-SRC = os.path.join(mapcopy.source_folder(soft.MAPS_DIRS[0], soft.SRC_NAME), soft.SRC_NAME + ".map")
+LASER = "USA11 Chaos Laser - Unlocked"
+
+
+def src_path(name):
+    return os.path.join(mapcopy.source_folder(soft.MAPS_DIRS[0], name), name + ".map")
+
+
+def load(name):
+    with open(src_path(name), "rb") as f:
+        return mapfile.decompress_map(f.read())
 
 
 def scripts(buf):
@@ -27,12 +39,28 @@ def dump(s):
              for a in s.actions + s.else_actions])
 
 
-@unittest.skipUnless(os.path.isfile(SRC), "USA11 Chaos Laser - Unlocked is not installed")
-class SoftCopy(unittest.TestCase):
+class CopyList(unittest.TestCase):
+    def test_every_usa_general_with_a_usa11_map_gets_a_soft_copy(self):
+        self.assertEqual(soft.COPIES, (
+            ("USA11 Chaos Laser - Unlocked", "USA11 Chaos Laser - Soft"),
+            ("USA11 Chaos Air Force", "USA11 Chaos Air Force - Soft"),
+            ("USA11 Chaos Super Weapon", "USA11 Chaos Super Weapon - Soft"),
+            ("USA11 Chaos Armor", "USA11 Chaos Armor - Soft")))
+
+    def test_the_diff_tool_knows_them_as_ours(self):
+        for _src, out in soft.COPIES:
+            self.assertTrue(build_udr_diff.is_ours(out), out)
+
+
+class SoftCopy:
+    """The checks for one map; the classes below name it."""
+    src = out = None
+
     @classmethod
     def setUpClass(cls):
-        with open(SRC, "rb") as f:
-            cls.before = mapfile.decompress_map(f.read())
+        if not os.path.isfile(src_path(cls.src)):
+            raise unittest.SkipTest(f"{cls.src} is not installed")
+        cls.before = load(cls.src)
         cls.after, cls.changes = soft.soften(cls.before)
         cls.old, cls.new = scripts(cls.before), scripts(cls.after)
 
@@ -153,7 +181,7 @@ class SoftCopy(unittest.TestCase):
             soft.soften(self.after)
 
     def test_map_ini_caps_four_units_and_keeps_udr_lines(self):
-        ini = mapcopy.read_map_ini(os.path.dirname(SRC))
+        ini = mapcopy.read_map_ini(os.path.dirname(src_path(self.src)))
         new = soft.cap_map_ini(ini)
         self.assertTrue(new.startswith(ini))
         for unit in ("GLAFlyingScudLauncher", "GLAVehicleScudLauncher", "GLAVehicleDragonfly", "GLAVehicleBalloon"):
@@ -164,23 +192,63 @@ class SoftCopy(unittest.TestCase):
             soft.cap_map_ini(new)
 
     def test_build_writes_the_folder_and_leaves_the_source_alone(self):
-        with open(SRC, "rb") as f:
+        folder = os.path.dirname(src_path(self.src))
+        with open(src_path(self.src), "rb") as f:
             raw = f.read()
         with tempfile.TemporaryDirectory() as tmp:
-            src = os.path.join(tmp, soft.SRC_NAME)
-            os.makedirs(src)
-            for fn in os.listdir(os.path.dirname(SRC)):
-                with open(os.path.join(os.path.dirname(SRC), fn), "rb") as f, open(os.path.join(src, fn), "wb") as g:
-                    g.write(f.read())
-            dst = soft.build(tmp)
-            self.assertEqual(os.path.basename(dst), "USA11 Chaos Laser - Soft")
-            self.assertEqual(sorted(os.listdir(dst)), ["USA11 Chaos Laser - Soft.map", "USA11 Chaos Laser - Soft.tga",
-                                                       "map.ini"])
-            with open(os.path.join(dst, soft.OUT_NAME + ".map"), "rb") as f:
+            src = os.path.join(tmp, self.src)
+            shutil.copytree(folder, src)
+            dst = soft.build(tmp, self.src, self.out)
+            self.assertEqual(os.path.basename(dst), self.out)
+            self.assertEqual(sorted(os.listdir(dst)), [self.out + ".map", self.out + ".tga", "map.ini"])
+            with open(os.path.join(dst, self.out + ".map"), "rb") as f:
                 self.assertEqual(f.read(), self.after)
-            with open(os.path.join(src, soft.SRC_NAME + ".map"), "rb") as f:
+            with open(os.path.join(src, self.src + ".map"), "rb") as f:
                 self.assertEqual(f.read(), raw)
             self.assertEqual(struct.unpack_from("<4s", self.after)[0], b"CkMp")
+
+
+class PlayAsCopy(SoftCopy):
+    """The same changes as on udr's Laser map: the two soft copies differ only where their sources do."""
+
+    def test_same_change_list_as_the_laser_copy(self):
+        self.assertEqual(self.changes, soft.soften(load(LASER))[1])
+
+    def test_differs_from_the_laser_copy_only_where_the_sources_differ(self):
+        laser = load(LASER)
+        laser_soft = soft.soften(laser)[0]
+        a, b = scripts(laser), scripts(laser_soft)
+        sources = {n for n in a if dump(a[n]) != dump(self.old[n])}
+        copies = {n for n in b if dump(b[n]) != dump(self.new[n])}
+        self.assertEqual(copies, sources)
+        self.assertEqual(len(sources), 15)
+
+        def placed(x, y):
+            return [(p.template, q.template) for p, q in zip(soft.objects(x), soft.objects(y)) if p[:5] != q[:5]]
+        self.assertEqual(placed(laser_soft, self.after), placed(laser, self.before))
+
+    def test_the_player_is_still_this_general(self):
+        self.assertGreater(self.before.count(self.faction), 0)
+        self.assertEqual(self.after.count(self.faction), self.before.count(self.faction))
+
+
+class Laser(SoftCopy, unittest.TestCase):
+    src, out = LASER, "USA11 Chaos Laser - Soft"
+
+
+class AirForce(PlayAsCopy, unittest.TestCase):
+    src, out = "USA11 Chaos Air Force", "USA11 Chaos Air Force - Soft"
+    faction = b"FactionAmericaAirForceGeneral"
+
+
+class SuperWeapon(PlayAsCopy, unittest.TestCase):
+    src, out = "USA11 Chaos Super Weapon", "USA11 Chaos Super Weapon - Soft"
+    faction = b"FactionAmericaSuperWeaponGeneral"
+
+
+class Armor(PlayAsCopy, unittest.TestCase):
+    src, out = "USA11 Chaos Armor", "USA11 Chaos Armor - Soft"
+    faction = b"FactionAmericaArmorGeneral"
 
 
 if __name__ == "__main__":
