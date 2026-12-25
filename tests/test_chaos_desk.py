@@ -1520,6 +1520,55 @@ class GirlTests(unittest.TestCase):
         with open(os.path.join(self.user, cd.GIRLS_FILE), encoding="utf-8", newline="") as f:
             return f.read()
 
+    def test_every_girl_has_her_own_lines_for_every_moment(self):
+        self.assertEqual(sorted(cd.GIRL_VOICES), sorted(cd.GIRL_NAMES))
+        said = set()
+        for girl in cd.GIRL_NAMES:
+            self.assertEqual(sorted(cd.GIRL_VOICES[girl]), sorted(cd.GIRL_MOMENTS), girl)
+            for moment, lines in cd.GIRL_VOICES[girl].items():
+                self.assertGreaterEqual(len(lines), 2, (girl, moment))
+                self.assertLessEqual(len(lines), 8, (girl, moment))        # the game reads 8 lines of one moment
+                for line in lines:
+                    self.assertTrue(line.isascii() and line == line.strip() and line, (girl, moment, line))
+                    self.assertNotIn('"', line)
+                    self.assertLessEqual(len(line), 48, line)               # a small note stays small
+                    self.assertNotIn(line, said, "two girls say the same line")
+                    said.add(line)
+        self.assertEqual(len(cd.GIRL_MOMENTS), 14)
+
+    def test_her_own_voice_goes_into_the_file_and_out_again(self):
+        mine = "Girls = Off\r\nLine.Victory = My own line for all\r\n"
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write(mine)
+        self.assertFalse(cd.girls_state(self.user)["voices"])
+        cd.set_girl_voices(self.user, True, running=self.closed)
+        text = self.text()
+        self.assertTrue(text.startswith(mine))
+        self.assertIn("Line.UnderAttack.usa = Contact! Hostiles on our units!\r\n", text)
+        self.assertIn("Line.Victory.gla = Victory, Boss! The desert is ours!\r\n", text)
+        self.assertEqual(text.count("Line.MatchStart.china = "), 2)
+        self.assertLessEqual(len(text.encode("utf-8")), cd.GIRLS_FILE_LIMIT)
+        state = cd.girls_state(self.user)
+        self.assertEqual((state["voices"], state["on"]), (True, False))
+        cd.set_girl_voices(self.user, True, running=self.closed)            # again: the same file, not two parts
+        self.assertEqual(self.text(), text)
+        cd.set_girls(self.user, True, running=self.closed)                  # a switch keeps her lines
+        self.assertEqual(self.text().count("Line.MatchStart.china = "), 2)
+        cd.set_girl_voices(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), mine.replace("Off", "On"))
+        self.assertFalse(cd.girls_state(self.user)["voices"])
+
+    def test_her_own_voice_waits_for_the_game_and_never_overfills_the_file(self):
+        with self.assertRaises(cd.DeskError):
+            cd.set_girl_voices(self.user, True, running=lambda: True)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.GIRLS_FILE)))
+        big = "".join(f"Line.Victory = {'x' * 60} {i}\r\n" for i in range(40))
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write(big)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_girl_voices(self.user, True, running=self.closed)
+        self.assertIn("too long", str(e.exception))
+        self.assertEqual(self.text(), big)
     def test_no_file_means_on_with_nothing_there(self):
         s = cd.girls_state(self.user)
         self.assertEqual((s["on"], s["good_news"], s["have"]), (True, True, []))

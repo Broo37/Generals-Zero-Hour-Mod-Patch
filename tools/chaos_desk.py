@@ -20,6 +20,7 @@ import threading
 import time
 
 from tools import vanguard_mod as vm
+from tools.chaos_desk_voices import GIRL_MOMENTS, GIRL_VOICES
 
 RUN_DIR = r"C:\dev\GeneralsX-run"                 # our own build, staged by tools\vanguard_exe\stage.ps1
 PATCH_DIR = os.path.join(RUN_DIR, "GeneralsXPatch")
@@ -617,6 +618,9 @@ GIRL_NAMES = ("usa", "china", "gla")
 GIRL_FACES = ("calm", "happy", "worried", "panic", "angry")
 GIRL_PICTURE = os.path.join("Textures", "GXGirl_{}.tga")      # GXGirl_usa_happy.tga: 512 x 512, see-through around her
 _SAYS_OFF = ("off", "no", "false", "0")
+GIRLS_FILE_LIMIT = 8000                             # the game reads 8191 bytes of the file and no more
+VOICES_START = "; each girl's own lines: Field Desk writes this part, from here"
+VOICES_END = "; each girl's own lines: to here"
 
 
 def girls_state(user_dir):
@@ -626,7 +630,54 @@ def girls_state(user_dir):
     have = [n for n in wanted if user_dir and os.path.isfile(os.path.join(user_dir, GIRL_PICTURE.format(n)))]
     return {"on": lines.get("girls", "on").strip().lower() not in _SAYS_OFF,
             "good_news": lines.get("goodnews", "on").strip().lower() not in _SAYS_OFF,
-            "have": have, "missing": [n for n in wanted if n not in have]}
+            "have": have, "missing": [n for n in wanted if n not in have],
+            "voices": bool(user_dir) and VOICES_START in _girls_text(user_dir)}
+
+
+def _girls_text(user_dir):
+    try:
+        with open(os.path.join(user_dir, GIRLS_FILE), encoding="utf-8", errors="replace", newline="") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+    except OSError as e:
+        raise DeskError(f"Could not read {GIRLS_FILE}: {e}") from e
+
+
+def girl_voice_lines():
+    """Every girl's own lines as the game reads them: "Line.<Moment>.<girl> = text"."""
+    return [f"Line.{moment}.{girl} = {line}"
+            for girl in GIRL_NAMES for moment in GIRL_MOMENTS for line in GIRL_VOICES[girl][moment]]
+
+
+def set_girl_voices(user_dir, on, running=None):
+    """Each girl speaks her own lines (on), or all three share the game's built-in ones (off). Only the part between
+    the two marks is ours: the switches and lines the user wrote stay as they are."""
+    _hud_gate(user_dir, running)
+    with _WRITING:
+        text = _girls_text(user_dir)
+        eol = "\r\n" if "\r\n" in text or not text else "\n"
+        kept, inside = [], False
+        for line in text.splitlines():
+            if line.strip() == VOICES_START:
+                inside = True
+            elif line.strip() == VOICES_END:
+                inside = False
+            elif not inside:
+                kept.append(line)
+        if on:
+            kept += [VOICES_START] + girl_voice_lines() + [VOICES_END]
+        new = eol.join(kept) + eol if kept else ""
+        if len(new.encode("utf-8")) > GIRLS_FILE_LIMIT:
+            raise DeskError(f"{GIRLS_FILE} would be too long for the game to read whole. Take out some of your own "
+                            "lines first.")
+        path = os.path.join(user_dir, GIRLS_FILE)
+        try:
+            with open(path + ".new", "w", encoding="utf-8", newline="") as f:
+                f.write(new)
+            os.replace(path + ".new", path)
+        except OSError as e:
+            raise DeskError(f"Could not write {GIRLS_FILE}: {e}") from e
 
 
 def set_girls(user_dir, on, running=None):

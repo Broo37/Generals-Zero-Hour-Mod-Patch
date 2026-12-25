@@ -442,11 +442,15 @@ large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 
 ## Faction girls
 
-Game screen has two switches and one row for the faction girls (our build, branch `faction-girls`; design in
+Game screen has three switches and one row for the faction girls (our build, branch `faction-girls`; design in
 `docs/superpowers/specs/2026-12-25-vanguard-faction-girls-design.md`).
 
 - **Faction girls**: on or off. Off leaves the strike box exactly as it was.
 - **Good news too**: off keeps the warnings and drops buildings ready, upgrades, rank, own superweapon, the greeting.
+- **Her own voice**: on writes each girl's own lines (`tools/chaos_desk_voices.py`: two for each of the 14 moments,
+  as `Line.<Moment>.<side> = ...`) between two marked comment lines of `GXGirl.ini`; off takes that part out again
+  and all three share the game's built-in lines. Lines you wrote yourself outside the marks stay. The game reads
+  8191 bytes of the file, so the switch refuses a file that would grow past 8000.
 - **Her pictures, Choose folder**: takes every file named `<side>_<face>.png` from the folder (`usa`, `china`, `gla`;
   `calm`, `happy`, `worried`, `panic`, `angry`), fits each into a 512 x 512 see-through square and writes it as
   `Textures\GXGirl_<side>_<face>.tga` in the game's own folder. Other files are left out and named in the row.

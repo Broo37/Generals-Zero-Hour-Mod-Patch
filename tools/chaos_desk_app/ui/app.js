@@ -502,7 +502,7 @@
       btn.addEventListener("click", function () { call("set_strikes", "seconds", s); });
       early.appendChild(btn);
     });
-    var g = state.girls || { on: true, good_news: true, have: [], missing: [], note: "" };
+    var g = state.girls || { on: true, good_news: true, voices: false, have: [], missing: [], note: "" };
     var girls = $("girls");
     girls.innerHTML = "";
     girls.appendChild(switchRow(g.on, false, "Faction girls",
@@ -511,6 +511,9 @@
     girls.appendChild(switchRow(g.on && g.good_news, !g.on, "Good news too",
       "Buildings and upgrades ready, a new rank, your superweapon ready, the greeting. Off keeps the warnings only.", "",
       function (on) { call("set_girl_news", on); }));
+    girls.appendChild(switchRow(g.on && g.voices, !g.on, "Her own voice",
+      "Each girl speaks her own lines: mission control for the USA, a proud foreman for China, a desert mechanic for the GLA. Off: all three share the same lines.", "",
+      function (on) { call("set_girl_voices", on); }));
     $("girls-state").textContent = g.note || (g.have.length + " of " + (g.have.length + g.missing.length) + " pictures (named like usa_happy.png)");
     $("girls-folder").disabled = state.busy;
     var hk = state.hotkeys || { on: true, corner: "BottomLeft", corners: [] };

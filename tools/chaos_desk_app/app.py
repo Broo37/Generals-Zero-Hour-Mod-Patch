@@ -295,6 +295,9 @@ class Api:
     def set_girl_news(self, on):
         return self._do(lambda: cd.set_girl_news(self._user_dir, bool(on), running=self._running))
 
+    def set_girl_voices(self, on):
+        return self._do(lambda: cd.set_girl_voices(self._user_dir, bool(on), running=self._running))
+
     def choose_girls_folder(self):
         """Take the faction girls' pictures from a folder the user picks."""
         def action():
