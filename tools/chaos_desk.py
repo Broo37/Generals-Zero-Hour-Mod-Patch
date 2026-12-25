@@ -487,11 +487,17 @@ HUD_SIDE = 512                                      # the picture is stretched o
 NO_USER_DIR = "The game's settings folder was not found."
 
 
+def _reading(encoding):
+    """The encoding to read a settings file with: a UTF-8 file may start with a byte order mark an editor added.
+    It is read past and never written back, because the game does not read past it."""
+    return "utf-8-sig" if encoding == "utf-8" else encoding
+
+
 def _hud_lines(user_dir, file=HUD_FILE, encoding="latin-1"):
     """{key in lower case: value} of one of the game's small settings files; a missing file is empty."""
     out = {}
     try:
-        with open(os.path.join(user_dir, file), encoding=encoding, errors="replace") as f:
+        with open(os.path.join(user_dir, file), encoding=_reading(encoding), errors="replace") as f:
             for line in f:
                 key, sep, value = line.partition("=")
                 if sep and key.strip():
@@ -537,7 +543,7 @@ def _hud_write_all(user_dir, pairs, file=HUD_FILE, encoding="latin-1"):
 def _hud_write_locked(user_dir, pairs, file, encoding):
     path = os.path.join(user_dir, file)
     try:
-        with open(path, encoding=encoding, errors="replace", newline="") as f:
+        with open(path, encoding=_reading(encoding), errors="replace", newline="") as f:
             text = f.read()
     except FileNotFoundError:
         text = ""
@@ -631,12 +637,12 @@ def girls_state(user_dir):
     return {"on": lines.get("girls", "on").strip().lower() not in _SAYS_OFF,
             "good_news": lines.get("goodnews", "on").strip().lower() not in _SAYS_OFF,
             "have": have, "missing": [n for n in wanted if n not in have],
-            "voices": bool(user_dir) and VOICES_START in _girls_text(user_dir)}
+            "voices": bool(user_dir) and VOICES_START in [x.strip() for x in _girls_text(user_dir).splitlines()]}
 
 
 def _girls_text(user_dir):
     try:
-        with open(os.path.join(user_dir, GIRLS_FILE), encoding="utf-8", errors="replace", newline="") as f:
+        with open(os.path.join(user_dir, GIRLS_FILE), encoding="utf-8-sig", errors="replace", newline="") as f:
             return f.read()
     except FileNotFoundError:
         return ""
@@ -665,6 +671,9 @@ def set_girl_voices(user_dir, on, running=None):
                 inside = False
             elif not inside:
                 kept.append(line)
+        if inside:                                  # the end mark is gone: everything below would be taken for ours
+            raise DeskError(f"The closing mark of her own lines is missing in {GIRLS_FILE} "
+                            f"(the line \"{VOICES_END}\"). Put it back under the last of them. Nothing changed.")
         if on:
             kept += [VOICES_START] + girl_voice_lines() + [VOICES_END]
         new = eol.join(kept) + eol if kept else ""
@@ -2230,15 +2239,35 @@ def set_steps(run_dir, steps, running=None):
         if hashlib.sha256(data).hexdigest().upper() != _build_lines(folder).get("sha256", "").upper():
             raise DeskError(f"The {steps} steps game is damaged (it is not the file its build note names). "
                             "Nothing changed.")
-        for name in (EXE, "BUILD.txt"):
-            with open(os.path.join(folder, name), "rb") as f:
-                part = f.read()
-            with open(os.path.join(run_dir, name + ".new"), "wb") as f:
-                f.write(part)
-        for name in (EXE, "BUILD.txt"):
-            os.replace(os.path.join(run_dir, name + ".new"), os.path.join(run_dir, name))
+        with open(os.path.join(folder, "BUILD.txt"), "rb") as f:
+            note = f.read()
     except OSError as e:
         raise DeskError(f"Could not switch the game's steps: {e}") from e
+    exe, build = os.path.join(run_dir, EXE), os.path.join(run_dir, "BUILD.txt")
+    swapped = False
+    try:
+        for path, part in ((exe, data), (build, note)):      # the bytes that were checked, not a second read
+            with open(path + ".new", "wb") as f:
+                f.write(part)
+        if os.path.exists(exe):
+            os.replace(exe, exe + ".old")               # a running or locked exe stops here: nothing changed
+        swapped = True
+        os.replace(exe + ".new", exe)
+        os.replace(build + ".new", build)
+    except OSError as e:
+        # an exe and a BUILD.txt that do not belong together must never stay: the old game goes back
+        if swapped and os.path.exists(exe + ".old"):
+            try:
+                os.replace(exe + ".old", exe)
+            except OSError:
+                pass
+        raise DeskError(f"Could not switch the game's steps: {e}. The game is as it was.") from e
+    finally:
+        for left in (exe + ".new", build + ".new", exe + ".old"):
+            try:
+                os.remove(left)
+            except OSError:
+                pass
 
 
 def build_info(run_dir=RUN_DIR):

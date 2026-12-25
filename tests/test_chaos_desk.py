@@ -1551,6 +1551,25 @@ class StepsTests(unittest.TestCase):
         self.assertEqual(cd.steps_state(self.run)["now"], 60)
         self.assertEqual(os.listdir(self.run).count(cd.EXE + ".new"), 0)
 
+    def test_a_switch_that_fails_half_way_puts_the_old_game_back(self):
+        self.pair()
+        real = os.replace
+
+        def replace(src, dst):
+            if dst.endswith("BUILD.txt") and src.endswith(".new"):
+                raise PermissionError("in use")
+            real(src, dst)
+
+        cd.os.replace = replace
+        try:
+            with self.assertRaises(cd.DeskError):
+                cd.set_steps(self.run, 30, running=self.closed)
+        finally:
+            cd.os.replace = real
+        self.assertEqual(self.exe(), b"sixty")
+        self.assertEqual(cd.steps_state(self.run)["now"], 60)
+        self.assertEqual(sorted(os.listdir(self.run)), ["BUILD.txt", cd.EXE, cd.STEPS_DIR])
+
     def test_nothing_changes_while_the_game_runs_or_for_a_wrong_number(self):
         self.pair()
         with self.assertRaises(cd.DeskError) as e:
@@ -1631,6 +1650,43 @@ class GirlTests(unittest.TestCase):
         self.assertEqual(self.text().count("Line.MatchStart.china = "), 2)
         cd.set_girl_voices(self.user, False, running=self.closed)
         self.assertEqual(self.text(), mine.replace("Off", "On"))
+        self.assertFalse(cd.girls_state(self.user)["voices"])
+
+    def test_a_lost_closing_mark_changes_nothing(self):
+        cd.set_girl_voices(self.user, True, running=self.closed)
+        broken = self.text().replace(cd.VOICES_END + "\r\n", "") + "Girls = Off\r\nLine.Victory = mine\r\n"
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write(broken)
+        for on in (False, True):
+            with self.assertRaises(cd.DeskError) as e:
+                cd.set_girl_voices(self.user, on, running=self.closed)
+            self.assertIn("closing mark", str(e.exception))
+            self.assertEqual(self.text(), broken)
+
+    def test_a_file_an_editor_saved_with_a_mark_in_front_still_switches(self):
+        cd.set_girl_voices(self.user, True, running=self.closed)
+        path = os.path.join(self.user, cd.GIRLS_FILE)
+        with open(path, "rb") as f:
+            data = f.read()
+        with open(path, "wb") as f:
+            f.write(b"\xef\xbb\xbf" + data)                 # a byte order mark, as Notepad may add
+        self.assertTrue(cd.girls_state(self.user)["voices"])
+        cd.set_girl_voices(self.user, True, running=self.closed)
+        self.assertEqual(self.text().count(cd.VOICES_START), 1)
+        cd.set_girl_voices(self.user, False, running=self.closed)
+        self.assertFalse(cd.girls_state(self.user)["voices"])
+        self.assertEqual(self.text(), "")
+        with open(path, "wb") as f:
+            f.write(b"\xef\xbb\xbfGirls = Off\r\n")
+        self.assertFalse(cd.girls_state(self.user)["on"])
+        cd.set_girl_news(self.user, False, running=self.closed)
+        with open(path, "rb") as f:
+            self.assertEqual(f.read(), b"Girls = Off\r\nGoodNews = Off\r\n")    # the game cannot read past the mark
+
+    def test_a_line_that_only_looks_like_a_mark_is_not_one(self):
+        mine = "Line.Victory = " + cd.VOICES_START + "\r\n"
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write(mine)
         self.assertFalse(cd.girls_state(self.user)["voices"])
 
     def test_her_own_voice_waits_for_the_game_and_never_overfills_the_file(self):

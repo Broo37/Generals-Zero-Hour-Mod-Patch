@@ -28,7 +28,7 @@ foreach ($f in "$installed\d3d8.dll", "$installed\d3d9.dll", "$installed\General
 $said = (Select-String -LiteralPath "$Build\BUILD.txt" -Pattern '^sha256 : (\w{64})').Matches.Groups[1].Value
 $is = (Get-FileHash -LiteralPath "$Build\generalszh.exe").Hash
 if ($said -ne $is) { throw "generalszh.exe is $is, BUILD.txt says $said - nothing staged" }
-if (Select-String -LiteralPath "$Build\BUILD.txt" -Pattern '^steps\s*:\s*30' -Quiet) {
+if (Select-String -LiteralPath "$Build\BUILD.txt" -Pattern '^steps\s*:\s*30\s*$' -Quiet) {
     throw "-Build is a 30 steps build; give the 60 one as -Build and this one as -Build30 - nothing staged"
 }
 if ($Build30) {
@@ -36,7 +36,7 @@ if ($Build30) {
         if (-not (Test-Path -LiteralPath "$Build30\$f")) { throw "no $f in $Build30 - nothing staged" }
     }
     $note30 = "$Build30\BUILD.txt"
-    if (-not (Select-String -LiteralPath $note30 -Pattern '^steps\s*:\s*30' -Quiet)) { throw "$Build30 is not a 30 steps build - nothing staged" }
+    if (-not (Select-String -LiteralPath $note30 -Pattern '^steps\s*:\s*30\s*$' -Quiet)) { throw "$Build30 is not a 30 steps build - nothing staged" }
     $commit = (Select-String -LiteralPath "$Build\BUILD.txt" -Pattern '^commit : (\w+)').Matches.Groups[1].Value
     $commit30 = (Select-String -LiteralPath $note30 -Pattern '^commit : (\w+)').Matches.Groups[1].Value
     if (-not $commit -or $commit -ne $commit30) { throw "the 30 steps build is commit $commit30, the 60 one $commit - nothing staged" }
@@ -49,6 +49,9 @@ if (Get-Process -Name generalszh -ErrorAction SilentlyContinue | Where-Object { 
 }
 
 New-Item -ItemType Directory -Force $Run | Out-Null
+# the 60 / 30 steps pair of the build before this one goes first: if anything below fails, Field Desk must not
+# offer an exe of another build
+if (Test-Path -LiteralPath "$Run\steps") { Remove-Item -LiteralPath "$Run\steps" -Recurse -Force -Confirm:$false }
 # Chaos Desk switches Vanguard's optional patch archives of THIS copy (name.big <-> name.big.off). The mirror below
 # would put them back the way the installed game has them, so remember which were on and off here.
 $patchDir = "$Run\GeneralsXPatch"
@@ -84,14 +87,14 @@ foreach ($f in "generalszh.exe", "zlib1.dll", "OpenAL32.dll", "BUILD.txt") {
     Copy-Item -LiteralPath "$Build\$f" $Run -Force
 }
 if ((Get-FileHash -LiteralPath "$Run\generalszh.exe").Hash -ne $is) { throw "the staged exe differs from the build" }
-# the 60 / 30 steps pair Field Desk switches between; never one left over from another build
-if (Test-Path -LiteralPath "$Run\steps") { Remove-Item -LiteralPath "$Run\steps" -Recurse -Force -Confirm:$false }
+# the 60 / 30 steps pair Field Desk switches between
 if ($Build30) {
     foreach ($pair in @("60", $Build), @("30", $Build30)) {
         New-Item -ItemType Directory -Force "$Run\steps\$($pair[0])" | Out-Null
         foreach ($f in "generalszh.exe", "BUILD.txt") { Copy-Item -LiteralPath "$($pair[1])\$f" "$Run\steps\$($pair[0])" -Force }
     }
     if ((Get-FileHash -LiteralPath "$Run\steps\30\generalszh.exe").Hash -ne $is30) { throw "the kept 30 steps exe differs from its build" }
+    if ((Get-FileHash -LiteralPath "$Run\steps\60\generalszh.exe").Hash -ne $is) { throw "the kept 60 steps exe differs from its build" }
 }
 
 # what the launcher does: the game folder as the working directory, the mod by its full path
