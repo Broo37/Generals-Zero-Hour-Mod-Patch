@@ -51,7 +51,7 @@ BAD_FULLSCREEN = "Pick a screen size your monitor has."
 
 def _defaults():
     return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
-            "display_mode": "borderless"}
+            "display_mode": "borderless", "guides_dir": None}
 
 
 def _names(value):
@@ -80,6 +80,8 @@ def load_settings(path=SETTINGS):
         out["recorder"] = data["recorder"]              # the flight recorder switch; on unless switched off
     if isinstance(data.get("display_mode"), str) and data["display_mode"] in DISPLAY_MODES:
         out["display_mode"] = data["display_mode"]      # the Window row: a flag on the Play command, not a file key
+    if isinstance(data.get("guides_dir"), str) and data["guides_dir"]:
+        out["guides_dir"] = data["guides_dir"]          # where the Maps page looks for the user's mission notes
     return out
 
 
@@ -88,7 +90,7 @@ def save_settings(settings, path=SETTINGS):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
-                                                    "display_mode")}, f, indent=2)
+                                                    "display_mode", "guides_dir")}, f, indent=2)
     os.replace(tmp, path)
 
 
@@ -1201,10 +1203,76 @@ def map_row(folder):
             "variant": "Co-op" if low.startswith("[coop]") else ""}
 
 
-def maps_page(user_dir, saves=()):
+# The user's own mission notes (scout reports, guides) as .md files: one folder per campaign set ("China Chaos
+# Tank"), one note per mission ("China02 - Scout Report.md", "USA11 Laser - Trip Wires and Guide.md"). The folder is
+# the user's pick (settings "guides_dir"); only the names in it are read, never a note's text.
+GUIDE_BASE = {"China": "Tank", "GLA": "Stealth", "USA": "Laser"}     # the set each play-as set was copied from
+_GUIDE_SET = _GUIDE_NOTE = None
+
+
+def map_guides(guides_dir):
+    """{(side, general in lower case, mission number): the note's full path}; empty when the folder is not there."""
+    import re
+    global _GUIDE_SET, _GUIDE_NOTE
+    if _GUIDE_SET is None:
+        _GUIDE_SET = re.compile(r"^(China|USA|GLA)\s+Chaos\s+(.+)$", re.I)
+        _GUIDE_NOTE = re.compile(r"^(China|USA|GLA)\s?(\d{1,2})\b.*\.md$", re.I)
+    out = {}
+    if not guides_dir:
+        return out
+    try:
+        with os.scandir(guides_dir) as sets:
+            folders = sorted((e for e in sets if e.is_dir() and _GUIDE_SET.match(e.name)), key=lambda e: e.name.lower())
+        for folder in folders:
+            side, general = _GUIDE_SET.match(folder.name).groups()
+            with os.scandir(folder.path) as notes:
+                for e in sorted(notes, key=lambda e: e.name.lower()):
+                    note = _GUIDE_NOTE.match(e.name) if e.is_file() else None
+                    if note and note.group(1).lower() == side.lower():
+                        out.setdefault((side.lower(), general.strip().lower(), int(note.group(2))), e.path)
+    except OSError:
+        pass
+    return out
+
+
+def map_guide(folder, guides):
+    """The note for one Maps folder: (path, "" or the set it was written for), or ("", ""). A play-as copy has no
+    note of its own, so it gets the note of the set it was copied from."""
+    row = map_row(folder)
+    side, _, general = row["group"].partition(": ")
+    if side not in MAP_SIDES:
+        return "", ""
+    own = guides.get((side.lower(), general.lower(), row["no"]))
+    if own:
+        return own, ""
+    base = GUIDE_BASE[side]
+    if general.lower() in ("artillery", base.lower()):
+        return "", ""
+    borrowed = guides.get((side.lower(), base.lower(), row["no"]))
+    return (borrowed, base) if borrowed else ("", "")
+
+
+def guide_link(note, obsidian=False):
+    """What to hand the PC to open a note: the note itself, or Obsidian's own link to it when Obsidian is there."""
+    from urllib.parse import quote
+    return "obsidian://open?path=" + quote(note, safe="") if obsidian else note
+
+
+def has_obsidian():
+    """True when this PC knows what to do with an obsidian:// link."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, "obsidian"):
+            return True
+    except (ImportError, OSError):
+        return False
+
+
+def maps_page(user_dir, saves=(), guides=None):
     """{"found", "count", "sides": [name, ...], "groups": [{"title", "side", "rows": [{"folder", "title", "variant",
     "saves", "last"}]}]}: the Chaos sets first (China, USA, GLA; by general), then other missions, then the rest.
-    `saves`: saves_page rows, to say how many saves a map has and when the last one was made."""
+    `saves`: saves_page rows, to say how many saves a map has and when the last one was made. `guides`: map_guides(),
+    to mark the rows that have a note ("guide": "" for none, "own", or the set the note was written for)."""
     folder = os.path.join(user_dir, MAPS_DIR) if user_dir else ""
     try:
         with os.scandir(folder or os.devnull) as found:
@@ -1224,8 +1292,9 @@ def maps_page(user_dir, saves=()):
         row = map_row(n)
         count, last = made.get(n.lower(), (0, 0))
         g = groups.setdefault(row["group"], {"title": row["group"], "side": row["side"], "rows": []})
+        note, written_for = map_guide(n, guides) if guides else ("", "")
         g["rows"].append({"folder": n, "title": row["title"], "variant": row["variant"], "no": row["no"],
-                          "saves": count, "last": last})
+                          "saves": count, "last": last, "guide": (written_for or "own") if note else ""})
     out = sorted(groups.values(), key=lambda g: (order[g["side"]], g["title"].lower()))
     for g in out:
         g["rows"].sort(key=lambda r: (r["no"], r["variant"].lower(), r["folder"].lower()))

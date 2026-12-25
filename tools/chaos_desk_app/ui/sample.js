@@ -119,14 +119,15 @@
   if (want === "nobuild") state.build = {};
 
   // The Keys page: rows as chaos_desk.keys_page shapes the real Chaos list.
-  function mrow(folder, title, variant, saves) { return { folder: folder, title: title, variant: variant || "", saves: saves || 0, last: saves ? 1798153011 - 86400 * saves : 0 }; }
+  function mrow(folder, title, variant, saves) { return { folder: folder, title: title, variant: variant || "", saves: saves || 0, last: saves ? 1798153011 - 86400 * saves : 0,
+    guide: /Chaos Tank|11 Chaos Laser/.test(folder) ? "own" : /Chaos Nuke|Chaos Air Force/.test(folder) ? (folder[0] === "C" ? "Tank" : "Laser") : "" }; }
   function mset(side, general, n, variant, played) {
     var rows = [];
     for (var i = 1; i <= n; i++) rows.push(mrow(side + (i < 10 ? "0" : "") + i + " Chaos " + general, "Mission " + (i < 10 ? "0" : "") + i, variant, i === played ? 3 : 0));
     return { title: side + ": " + general, side: side, rows: rows };
   }
   state.maps = /maps=none/.test(location.search) ? { found: false, count: 0, sides: [], groups: [] } : {
-    found: true, count: 79, sides: ["China", "USA", "GLA", "Missions", "Other"],
+    found: true, count: 79, notes: /notes=none/.test(location.search) ? { folder: "", count: 0 } : { folder: "D:\\Notes\\Generals", count: 41 }, sides: ["China", "USA", "GLA", "Missions", "Other"],
     groups: [mset("China", "Nuke", 12), mset("China", "Tank", 12, "", 6), mset("USA", "Laser", 12, "Unlocked", 11),
              mset("USA", "Air Force", 11), mset("GLA", "Toxin", 12), mset("GLA", "Stealth", 12, "Ver2"),
              { title: "Other missions", side: "Missions", rows: [mrow("[Mission] Avis Interitus", "Avis Interitus"), mrow("[Coop] North-Korea Conflict", "North-Korea Conflict", "Co-op"), mrow("Battle for Arthandir - Mission 1", "Battle for Arthandir - Mission 1")] },
@@ -205,6 +206,7 @@
       if (args[0] === "upscaler" && args[1] !== "off" && state.graphics.upscale_level === "custom") state.graphics.upscale_level = "quality";
       if (args[0] === "size") state.graphics.fullscreen_ok = !(args[1][0] === 1234);
     }
+    if (name === "choose_guides_folder") state.maps.notes = { folder: "D:\\Notes\\Generals", count: 41 };
     if (name === "set_option") state.options[args[0]] = args[1];
     if (name === "set_display_mode") state.graphics.display_mode = args[0];
     return state;

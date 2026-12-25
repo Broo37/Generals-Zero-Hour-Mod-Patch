@@ -41,7 +41,8 @@ class Api:
     def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
-                 picker=None, folder_picker=None, modes=cd.monitor_modes, picture=cd.mod_picture, sleep=time.sleep):
+                 picker=None, folder_picker=None, modes=cd.monitor_modes, picture=cd.mod_picture, sleep=time.sleep,
+                 obsidian=cd.has_obsidian):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -58,6 +59,7 @@ class Api:
         self._gate = threading.Lock()      # pywebview runs every click in its own thread: one Apply or Play at a time
         self._warn = warn
         self._picture = picture
+        self._obsidian = obsidian
         self._picker = picker or self._ask_picture
         self._folder_picker = folder_picker or self._ask_folder
         self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
@@ -121,7 +123,9 @@ class Api:
             log = list(self._log)
             progress = dict(self._progress) if self._busy and self._progress else None
         saves = cd.saves_page(self._user_dir, cd.load_plays(self._plays_path))
-        maps = cd.maps_page(self._user_dir, saves["rows"])
+        guides = cd.map_guides(self._settings.get("guides_dir"))
+        maps = cd.maps_page(self._user_dir, saves["rows"], guides)
+        maps["notes"] = {"folder": self._settings.get("guides_dir") or "", "count": len(guides)}
         return {
             "progress": progress,
             "build": cd.build_info(self._run_dir),
@@ -497,6 +501,26 @@ class Api:
                 self._start([self._official], cwd=os.path.dirname(self._official))
             except OSError as e:
                 raise cd.DeskError(f"Vanguard's launcher did not start: {e}") from e
+        return self._do(action)
+
+    def choose_guides_folder(self):
+        """Pick the folder that holds the mission notes (one folder per campaign set inside it)."""
+        def action():
+            folder = self._folder_picker()
+            if folder and os.path.isdir(folder):
+                self._settings["guides_dir"] = folder
+                self._save()
+        return self._do(action)
+
+    def open_guide(self, name):
+        """Open the mission note of one map (a plain folder name of Maps): in Obsidian when the PC has it."""
+        def action():
+            note = ""
+            if cd.map_folder(self._user_dir, name):
+                note = cd.map_guide(name, cd.map_guides(self._settings.get("guides_dir")))[0]
+            if not note or not os.path.isfile(note):
+                raise cd.DeskError("That map has no note.")
+            self._opener(cd.guide_link(note, bool(self._obsidian())))
         return self._do(action)
 
     def open_map(self, name):

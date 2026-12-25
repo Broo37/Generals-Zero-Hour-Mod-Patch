@@ -233,15 +233,22 @@ kbd {
 /* ---- Maps: the campaign sets, read only */
 .maps .sides { max-width: 1500px; padding: 16px 0 0; border-bottom: 0; }
 .maps .keycols { columns: 3 340px; padding-top: 16px; }
-.mapsec li { grid-template-columns: 40px minmax(0, 1fr) auto 30px; gap: 12px; align-items: center; padding: 6px 10px 6px 12px; }
+.mapsec li { grid-template-columns: 40px minmax(0, 1fr) auto 30px 30px; gap: 12px; align-items: center; padding: 6px 10px 6px 12px; }
 .mappic { width: 40px; height: 40px; padding: 0; background: var(--panel) center / cover no-repeat; border: 1px solid var(--line); border-radius: 5px; }
 .mappic.nopic { cursor: default; opacity: .45; }
 button.mappic.got:hover { border-color: var(--slate); }
 .mapsec .what { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; }
-.mapsec .what .name { overflow: hidden; text-overflow: ellipsis; }
+.mapsec .what .name { flex: none; }
+.mapsec .what .tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mapsec .played { color: var(--dim); font-size: 12.5px; white-space: nowrap; }
 .mapsec .open { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: none; border: 0; border-radius: 6px; color: var(--slate); }
 .mapsec .open:hover { background: var(--panel); color: var(--ink); }
+.mapsec li { column-gap: 6px; }
+.mapsec .mappic { margin-right: 6px; }
+.maps .keysnote.notes { display: flex; align-items: center; gap: 14px; max-width: 1500px; margin-top: 14px; }
+.mapsec .open.note { color: var(--wait); }
+.mapsec .open.note.lent { color: var(--dim); }
+.mapsec .open.note:hover { color: var(--ink); }
 
 /* ---- Saves: one line per saved game, read only */
 .savelist { max-width: 1500px; margin-top: 20px; background: var(--lib); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }

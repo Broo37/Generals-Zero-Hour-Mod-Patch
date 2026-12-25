@@ -587,3 +587,23 @@ User: "next task bro" with my list used up; my pick. Built in the field-desk-app
 
 User checks: (1) Replays lists your matches with map, opponents and length; (2) the newest one in Replays is tagged
 "Last match"; (3) "Open replays folder" opens the folder.
+
+## Mission notes on the Maps page (2026-12-25)
+
+User: "next task bro"; my pick. Built in the field-desk-app chat on branch `field-desk-guides`.
+
+- The user keeps scout reports and guides as .md notes: one folder per campaign set ("China Chaos Tank"), one note
+  per mission ("China02 - Scout Report.md", "China 02 Artillery - Scout Report.md", "USA11 Laser - Trip Wires and
+  Guide.md"). Maps -> "Choose notes folder" picks the folder that holds those set folders (settings `guides_dir`).
+  Nothing is hard-coded: the notes live beside private notes, so the user points at the folder, and Field Desk reads
+  only the names in it (`cd.map_guides`), never a note's text.
+- A map with a note gets a book button (`Api.open_guide`): amber for its own note; grey when the note was written for
+  the set the map was copied from (`cd.GUIDE_BASE`: China play-as sets -> Tank, GLA -> Stealth, USA -> Laser; the
+  Artillery campaign never borrows). That table is my reading of where the play-as sets came from.
+- The note opens in Obsidian when the PC knows `obsidian://` links (`cd.has_obsidian`, `cd.guide_link`), else with
+  whatever opens .md files.
+- Matching checked against the real note names (as test data); the real folder itself was not read by me. Not yet
+  seen by the user.
+
+User checks: (1) Maps -> Choose notes folder -> pick the Generals notes folder: the line says how many notes were
+found; (2) China Tank missions show an amber book, China Nuke the grey one; (3) a click opens the right note.

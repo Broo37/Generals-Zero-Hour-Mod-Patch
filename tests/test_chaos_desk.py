@@ -59,13 +59,13 @@ class Folders(unittest.TestCase):
 class SettingsTests(Folders):
     def test_defaults_when_there_is_no_file(self):
         self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
-                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless"})
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None})
 
     def test_round_trip(self):
         path = self.path("ChaosDesk", "settings.json")
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
         self.assertEqual(cd.load_settings(path),
-                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless"})
+                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None})
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": [], "applying": ["A"]}, path)
         self.assertEqual(cd.load_settings(path)["applying"], ["A"])
 
@@ -77,7 +77,7 @@ class SettingsTests(Folders):
         self.assertEqual(cd.load_settings(path)["addons"], None)
         with open(path, "w") as f:
             json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
-        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless"})
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None})
 
 
     def test_display_mode_in_the_settings(self):
@@ -658,6 +658,56 @@ class MapsTests(Folders):
             ("Skirmish and other maps", ["Quarry8ZHv1"])])
         first = page["groups"][1]["rows"][0]
         self.assertEqual((first["title"], first["variant"], first["saves"], first["last"]), ("Mission 01", "", 2, 90.0))
+
+    REAL_NOTES = ("China Chaos Tank/China Chaos Tank - Scout Reports.md", "China Chaos Tank/China02 - Scout Report.md",
+                  "China Chaos Artillery/China 02 Artillery - Scout Report.md", "China Chaos Artillery/China Chaos Artillery - Scout Reports.md",
+                  "GLA Chaos Stealth/GLA01 Stealth - Scout Report.md", "USA Chaos Laser/USA11 Laser - Trip Wires and Guide.md",
+                  "Generals Challenge/GC Tao - Scout Report.md", "Dr. Thrax - what sets off his attacks.md",
+                  "China Chaos Tank/GLA05 stray.md", "China Chaos Tank/China02 notes.txt")
+
+    def notes(self):
+        for n in self.REAL_NOTES:
+            self.write(os.path.join("notes", *n.split("/")))
+        return cd.map_guides(self.path("notes"))
+
+    def test_guides_are_found_by_set_and_mission(self):
+        guides = self.notes()
+        self.assertEqual(sorted(guides), [("china", "artillery", 2), ("china", "tank", 2), ("gla", "stealth", 1), ("usa", "laser", 11)])
+        self.assertEqual(guides[("usa", "laser", 11)], self.path("notes", "USA Chaos Laser", "USA11 Laser - Trip Wires and Guide.md"))
+        self.assertEqual((cd.map_guides(self.path("no notes")), cd.map_guides("")), ({}, {}))
+        g = lambda n: cd.map_guide(n, guides)                                           # noqa: E731
+        self.assertEqual(g("China02 Chaos Tank"), (guides[("china", "tank", 2)], ""))
+        self.assertEqual(g("China10 Chaos Tank - No Opinion Drain"), ("", ""))          # no note for mission 10 here
+        self.assertEqual(g("China02 Chaos Nuke"), (guides[("china", "tank", 2)], "Tank"))     # a play-as copy borrows
+        self.assertEqual(g("China 02 Chaos Artillery General - Fully Unlocked EASY"), (guides[("china", "artillery", 2)], ""))
+        self.assertEqual(g("China 03 Chaos Artillery General"), ("", ""))               # its own campaign: never the Tank note
+        self.assertEqual(g("USA11 Chaos Laser - Soft"), (guides[("usa", "laser", 11)], ""))
+        self.assertEqual(g("USA11 Chaos Armor"), (guides[("usa", "laser", 11)], "Laser"))
+        self.assertEqual(g("GLA01 Chaos Stealth Ver2"), (guides[("gla", "stealth", 1)], ""))
+        self.assertEqual(g("GLA01 Chaos Toxin"), (guides[("gla", "stealth", 1)], "Stealth"))
+        self.assertEqual((g("Quarry8ZHv1"), g("[Mission] Avis")), (("", ""), ("", "")))
+
+    def test_a_note_opens_in_obsidian_when_it_is_there(self):
+        self.assertEqual(cd.guide_link("C:\\Notes\\China Chaos Tank\\China02 - Scout Report.md"),
+                         "C:\\Notes\\China Chaos Tank\\China02 - Scout Report.md")
+        self.assertEqual(cd.guide_link("C:\\Notes\\A & B\\China02 - Scout Report.md", True),
+                         "obsidian://open?path=C%3A%5CNotes%5CA%20%26%20B%5CChina02%20-%20Scout%20Report.md")
+
+    def test_settings_keep_the_notes_folder(self):
+        path = self.path("desk", "settings.json")
+        s = cd.load_settings(path)
+        self.assertIsNone(s["guides_dir"])
+        s["guides_dir"] = "D:\\Notes"
+        cd.save_settings(s, path)
+        self.assertEqual(cd.load_settings(path)["guides_dir"], "D:\\Notes")
+
+    def test_the_page_marks_rows_with_a_guide(self):
+        guides = self.notes()
+        for n in ("China02 Chaos Tank", "China02 Chaos Nuke", "China03 Chaos Tank"):
+            os.makedirs(self.path("user", "Maps", n))
+        marks = {r["folder"]: r["guide"] for g in cd.maps_page(self.path("user"), (), guides)["groups"] for r in g["rows"]}
+        self.assertEqual(marks, {"China02 Chaos Tank": "own", "China02 Chaos Nuke": "Tank", "China03 Chaos Tank": ""})
+        self.assertEqual({r["guide"] for g in cd.maps_page(self.path("user"))["groups"] for r in g["rows"]}, {""})
 
     def test_map_folder_takes_plain_names_only(self):
         os.makedirs(self.path("user", "Maps", "China01 Chaos Tank"))

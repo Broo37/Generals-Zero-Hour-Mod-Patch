@@ -953,6 +953,10 @@
     sides.hidden = !found;
     $("maps-lead").textContent = !m ? "The maps could not be read." : !m.found ? "The game has no Maps folder yet."
       : !m.count ? "No maps in the Maps folder yet." : "Your maps, by campaign set.";
+    var notes = (m && m.notes) || { folder: "", count: 0 };
+    $("notes-state").textContent = !notes.folder ? "Have mission notes (scout reports, guides)? Choose their folder and each map with a note gets a button to open it."
+      : notes.count ? notes.count + (notes.count === 1 ? " mission note" : " mission notes") + " found in " + notes.folder + ". A map with a note has a book button."
+      : "No mission notes found in " + notes.folder + ". It looks for folders like \u201cChina Chaos Tank\u201d with notes like \u201cChina02 - Scout Report.md\u201d.";
     if (!found) { filterMaps(); return; }
     if (m.sides.indexOf(mapSide) < 0) mapSide = "All";
     ["All"].concat(m.sides).forEach(function (s) {
@@ -979,10 +983,20 @@
         what.appendChild(el("span", "name", r.title));
         if (r.variant) what.appendChild(el("span", "tag", r.variant));
         li.appendChild(what);
-        var played = el("span", "played", !r.saves ? "" : (r.saves === 1 ? "1 save, " : r.saves + " saves, ")
-          + new Date(r.last * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+        var played = el("span", "played", !r.saves ? "" : r.saves === 1 ? "1 save" : r.saves + " saves");
         if (r.saves) played.title = "Last save: " + day(r.last);
         li.appendChild(played);
+        if (r.guide) {
+          var note = el("button", "open note" + (r.guide === "own" ? "" : " lent")), nic = el("span", "ic");
+          note.type = "button";
+          note.title = r.guide === "own" ? "Open your note for this mission"
+            : "Open your note for this mission (written for the " + r.guide + " set: same mission, another general)";
+          note.setAttribute("aria-label", "Open the note for " + r.folder);
+          window.setIcon(nic, "book");
+          note.appendChild(nic);
+          note.addEventListener("click", function () { call("open_guide", r.folder); });
+          li.appendChild(note);
+        } else li.appendChild(el("span", "nonote"));
         open.type = "button";
         open.title = "Open this map\u2019s folder";
         open.setAttribute("aria-label", "Open the folder of " + r.folder);
@@ -1186,6 +1200,7 @@
   $("open-replays").addEventListener("click", function () { call("open_folder", "replays"); });
   $("viewer-open").addEventListener("click", function () { if (viewerOpens) viewerOpens(); });
   $("maps-search").addEventListener("input", filterMaps);
+  $("notes-folder").addEventListener("click", function () { call("choose_guides_folder"); });
   $("saves-search").addEventListener("input", filterSaves);
   $("open-saves").addEventListener("click", function () { call("open_folder", "saves"); });
   $("keys-search").addEventListener("input", filterKeys);

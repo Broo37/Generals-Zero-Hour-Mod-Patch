@@ -53,7 +53,7 @@ class ApiTests(unittest.TestCase):
         args = dict(settings_path=self.settings, mods_dir=self.mods, game_dir=self.game, run_dir=self.run,
                     running=lambda: self.is_running, builder=self.builder, start=start, opener=self.opened.append,
                     official=self.official, yaml_path=self.yaml, threaded=False,
-                    warn=lambda mod_dir: self.warned.append(mod_dir) or ["WARNING: loose file"])
+                    warn=lambda mod_dir: self.warned.append(mod_dir) or ["WARNING: loose file"], obsidian=lambda: False)
         args.update(kw)
         return desk_app.Api(**args)
 
@@ -145,8 +145,9 @@ class ApiTests(unittest.TestCase):
 
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
-        self.assertEqual(public, ["addon_picture", "apply", "choose_font_folder", "choose_girls_folder", "choose_picture", "dismiss",
-                                  "map_picture", "mod_picture", "open_folder", "open_map",
+        self.assertEqual(public, ["addon_picture", "apply", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
+                                  "choose_picture", "dismiss",
+                                  "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "set_display_mode", "set_font",
                                   "set_girl_news", "set_girls", "set_graphics", "set_hotkeys", "set_hud",
                                   "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom",
@@ -655,6 +656,31 @@ class ApiTests(unittest.TestCase):
         self.assertEqual((row["map"], row["seconds"], row["players"], row["computers"]), ("Quarry8ZHv1", 120, ["ME"], ["Hard"]))
         api.open_folder("replays")
         self.assertEqual(self.opened, [os.path.join(docs, "ArchivedReplays")])
+
+    def test_mission_notes_on_the_maps_page(self):
+        notes = os.path.join(self.root, "notes")
+        os.makedirs(os.path.join(notes, "China Chaos Tank"))
+        note = os.path.join(notes, "China Chaos Tank", "China02 - Scout Report.md")
+        self.put(note)
+        for n in ("China02 Chaos Tank", "China02 Chaos Nuke", "China03 Chaos Tank"):
+            os.makedirs(os.path.join(self.maps, n))
+        api = self.api(folder_picker=lambda: notes)
+        maps = api.state()["maps"]
+        self.assertEqual((maps["notes"], {r["guide"] for g in maps["groups"] for r in g["rows"]}), ({"folder": "", "count": 0}, {""}))
+        self.assertEqual(api.open_guide("China02 Chaos Tank")["message"], "That map has no note.")
+        maps = api.choose_guides_folder()["maps"]
+        self.assertEqual(maps["notes"], {"folder": notes, "count": 1})
+        self.assertEqual({r["folder"]: r["guide"] for g in maps["groups"] for r in g["rows"]},
+                         {"China02 Chaos Nuke": "Tank", "China02 Chaos Tank": "own", "China03 Chaos Tank": ""})
+        api.open_guide("China02 Chaos Tank")
+        api.open_guide("China02 Chaos Nuke")
+        self.assertEqual(self.opened, [note, note])
+        for bad in ("China03 Chaos Tank", "..", "Not There"):
+            self.assertEqual(api.open_guide(bad)["message"], "That map has no note.")
+        self.assertEqual(self.api().state()["maps"]["notes"]["folder"], notes)            # kept in the settings
+        self.api(obsidian=lambda: True).open_guide("China02 Chaos Tank")
+        self.assertTrue(self.opened[-1].startswith("obsidian://open?path="))
+        self.assertEqual(self.api(folder_picker=lambda: "").choose_guides_folder()["maps"]["notes"]["folder"], notes)   # cancelled
 
     def test_open_folder(self):
         api = self.api()
