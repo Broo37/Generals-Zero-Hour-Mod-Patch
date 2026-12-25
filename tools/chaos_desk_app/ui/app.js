@@ -687,8 +687,56 @@
     $("keys-unbound").hidden = !free || words.length > 0;     // the folded list is not searched
   }
 
+  // ---- the Saves page: what the game wrote in each save; nothing here changes anything
+  var savesDrawn = null;
+
+  function drawSaves() {
+    var s = state && state.saves, mark = JSON.stringify(s);
+    if (mark === savesDrawn) return;
+    savesDrawn = mark;
+    var list = $("saves-list"), rows = s && s.found ? s.rows : [];
+    list.innerHTML = "";
+    $("saves-find").hidden = !rows.length;
+    $("open-saves").disabled = !(s && s.found);
+    $("saves-lead").textContent = !s ? "The saves could not be read."
+      : !s.found ? "The game has no saves folder yet."
+      : !rows.length ? "No saves yet. Save in a mission and it shows here."
+      : "Your saved games, newest first.";
+    rows.forEach(function (r) {
+      var li = el("li"), what = el("span", "what");
+      var when = new Date(r.when * 1000);
+      what.appendChild(el("span", "name", r.name));
+      if (r.between) what.appendChild(el("span", "tag", "between missions"));
+      if (!r.read) what.appendChild(el("span", "tag", "could not be read"));
+      if (r.map) what.appendChild(el("small", "", r.map));
+      li.appendChild(what);
+      li.appendChild(el("span", "when", when.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })));
+      li.appendChild(el("span", "size", size(r.bytes)));
+      li.appendChild(el("span", "file", r.file));
+      li.setAttribute("data-find", (r.name + " " + r.map + " " + r.file).toLowerCase());
+      list.appendChild(li);
+    });
+    filterSaves();
+  }
+
+  function filterSaves() {
+    var words = $("saves-search").value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0, all = 0;
+    Array.prototype.forEach.call(document.querySelectorAll("#saves-list li"), function (li) {
+      var text = li.getAttribute("data-find");
+      var hit = words.every(function (w) { return text.indexOf(w) >= 0; });
+      li.hidden = !hit;
+      all++;
+      if (hit) shown++;
+    });
+    $("saves-count").textContent = !all ? "" : words.length ? shown + " of " + all + " shown." : all + (all === 1 ? " save." : " saves.");
+    $("saves-nomatch").hidden = !(all && words.length && !shown);
+  }
+
   function showPage() {
     drawKeys();
+    drawSaves();
+    $("saves-page").hidden = page !== "saves";
+    $("page-saves").setAttribute("aria-pressed", page === "saves" ? "true" : "false");
     $("keys-page").hidden = page !== "keys";
     $("page-keys").setAttribute("aria-pressed", page === "keys" ? "true" : "false");
     // Library: Chaos has add-ons and a contents list, another mod only the list, Zero Hour neither
@@ -741,6 +789,9 @@
   $("girls-folder").addEventListener("click", function () { call("choose_girls_folder"); });
   $("page-mods").addEventListener("click", function () { page = "mods"; showPage(); });
   $("page-keys").addEventListener("click", function () { page = "keys"; showPage(); call("state"); });   // a fresh read
+  $("page-saves").addEventListener("click", function () { page = "saves"; showPage(); call("state"); });
+  $("saves-search").addEventListener("input", filterSaves);
+  $("open-saves").addEventListener("click", function () { call("open_folder", "saves"); });
   $("keys-search").addEventListener("input", filterKeys);
   $("page-settings").addEventListener("click", function () { page = page === "settings" ? "mods" : "settings"; showPage(); });
   $("settings-back").addEventListener("click", function () { page = "mods"; showPage(); $("page-settings").focus(); });
@@ -752,7 +803,7 @@
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
-    if (["mods", "settings", "keys"].indexOf(page) < 0) page = "mods";
+    if (["mods", "settings", "keys", "saves"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|screen|patches)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";

@@ -12,6 +12,7 @@
   <nav class="nav" aria-label="Page">
     <button type="button" id="page-mods" aria-pressed="true"><span class="ic" data-icon="library"></span>Library<span class="dot" id="mods-dot" hidden title="Changes not built yet"></span></button>
     <button type="button" id="page-keys" aria-pressed="false"><span class="ic" data-icon="keyboard"></span>Keys</button>
+    <button type="button" id="page-saves" aria-pressed="false"><span class="ic" data-icon="save"></span>Saves</button>
   </nav>
   <p class="build" id="build"></p>
   <button type="button" class="gear" id="page-settings" aria-pressed="false" aria-label="Settings" title="Settings">
@@ -97,6 +98,26 @@
     <p id="keys-unbound-names"></p>
   </details>
   <p class="keysnote">This page only shows the keys. To change one, use Vanguard&#8217;s launcher.</p>
+ </div>
+
+ <div class="keys saves" id="saves-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>Saves</h2>
+      <p id="saves-lead"></p>
+    </div>
+    <div class="find" id="saves-find">
+      <label for="saves-search">Find a save or a map</label>
+      <input type="search" id="saves-search" placeholder="usa11, tao, laser" autocomplete="off" spellcheck="false">
+      <p class="count" id="saves-count" aria-live="polite"></p>
+    </div>
+  </div>
+  <ul class="savelist" id="saves-list"></ul>
+  <p class="none" id="saves-nomatch" hidden>No save matches that. Clear the box to see them all.</p>
+  <p class="keysnote">
+    <button type="button" class="quiet out" id="open-saves"><span class="ic" data-icon="folder"></span>Open saves folder</button>
+    <span>This page only shows your saves. Load one from the game&#8217;s own Load menu.</span>
+  </p>
  </div>
 
  <div class="desk" id="settings-page" hidden>

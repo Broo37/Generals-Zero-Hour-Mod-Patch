@@ -1093,6 +1093,77 @@ def _key_section(row, action):
     return KEY_CATEGORY_SECTION.get(row["category"].upper(), "Other")
 
 
+# ---------------------------------------------------------------- saved games (read only)
+
+# The game names its saves 00000041.sav; what the player typed, the map and the time are in the file's first block
+# (GameState::xfer, versions 1-3): "CHUNK_GameState", a size, the version byte, [v2+: the kind, the mission map], eight
+# 16-bit date fields, the description (16-bit letters), the map label. Only the first bytes of each file are read.
+SAVE_DIR = "Save"
+SAVE_HEAD = b"\x0fCHUNK_GameState"
+_saves_seen = {}                 # (path, size, mtime) -> row: a save never changes once written
+
+
+def read_save(path):
+    """{"name", "map", "when" (seconds, local time as the game wrote it), "between"} from a save's first block;
+    None when the file is not a save we can read."""
+    import datetime
+    import struct
+    try:
+        with open(path, "rb") as f:
+            data = f.read(2048)
+        if not data.startswith(SAVE_HEAD):
+            return None
+        at = len(SAVE_HEAD) + 4
+        version = data[at]
+        at += 1
+        kind = 0
+        if version >= 2:
+            kind = struct.unpack_from("<i", data, at)[0]
+            at += 4
+            at += 1 + data[at]                                  # the mission map name
+        year, month, day, _, hour, minute, second, _ = struct.unpack_from("<8H", data, at)
+        at += 16
+        letters = data[at]
+        name = data[at + 1:at + 1 + 2 * letters].decode("utf-16-le", "replace")
+        at += 1 + 2 * letters
+        label = data[at + 1:at + 1 + data[at]].decode("latin-1")
+        if len(data) < at + 1 + len(label):
+            return None
+        when = datetime.datetime(year, month, day, hour, minute, second).timestamp()
+    except (OSError, IndexError, ValueError, OverflowError, struct.error):
+        return None
+    return {"name": name.strip(), "map": label.strip(), "when": when, "between": kind == 1}
+
+
+def saves_page(user_dir):
+    """{"found": the Save folder is there, "rows": newest first [{"file", "name", "map", "when", "bytes", "between",
+    "read"}]}. A file that cannot be read is still listed, under its file name and the file's own time."""
+    folder = os.path.join(user_dir, SAVE_DIR)
+    try:
+        names = [n for n in os.listdir(folder) if n.lower().endswith(".sav")]
+    except OSError:
+        return {"found": False, "rows": []}
+    rows = []
+    for n in names:
+        full = os.path.join(folder, n)
+        try:
+            stat = os.stat(full)
+        except OSError:
+            continue
+        mark = (full, stat.st_size, stat.st_mtime_ns)
+        if mark not in _saves_seen:
+            got = read_save(full)
+            row = {"file": n, "bytes": stat.st_size, "read": got is not None,
+                   "name": (got or {}).get("name") or n, "map": (got or {}).get("map", ""),
+                   "when": (got or {}).get("when", stat.st_mtime), "between": bool((got or {}).get("between"))}
+            if len(_saves_seen) > 4000:
+                _saves_seen.clear()
+            _saves_seen[mark] = row
+        rows.append(dict(_saves_seen[mark]))
+    rows.sort(key=lambda r: (-r["when"], r["file"]))
+    return {"found": True, "rows": rows}
+
+
 def keys_page(user_dir, picked_mod, run_dir=RUN_DIR):
     """What the Keys page shows: sections of rows (runs and hold pairs folded), the names of actions without a key,
     and whether the list is there, is from the picked mod, and can be written by the staged game build at all."""

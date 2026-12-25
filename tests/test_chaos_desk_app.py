@@ -581,6 +581,16 @@ class ApiTests(unittest.TestCase):
         os.remove(self.official)
         self.assertEqual(api.open_settings()["message"], "Vanguard's own launcher is not installed here.")
 
+    def test_saves_in_the_state_and_their_folder_opens(self):
+        api = self.api()
+        self.assertEqual(api.state()["saves"], {"found": False, "rows": []})
+        self.assertEqual(api.open_folder("saves")["message"], "That folder is not there.")
+        os.makedirs(os.path.join(self.root, "Docs", "Save"))
+        self.put(os.path.join(self.root, "Docs", "Save", "00000001.sav"), b"junk")
+        self.assertEqual([(r["file"], r["read"]) for r in api.state()["saves"]["rows"]], [("00000001.sav", False)])
+        api.open_folder("saves")
+        self.assertEqual(self.opened, [os.path.join(self.root, "Docs", "Save")])
+
     def test_open_folder(self):
         api = self.api()
         api.open_folder("mod")

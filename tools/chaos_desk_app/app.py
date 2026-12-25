@@ -99,7 +99,7 @@ class Api:
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
-                    "keys": None, "progress": None, "message": self._message}
+                    "keys": None, "saves": None, "progress": None, "message": self._message}
 
     def _read_state(self):
         mods = self._mods()
@@ -147,6 +147,7 @@ class Api:
             "font": self._font_state(),
             "graphics": self._graphics_state(),
             "keys": cd.keys_page(self._user_dir, self._settings["mod"], self._run_dir),
+            "saves": cd.saves_page(self._user_dir),
             "message": self._message,
         }
 
@@ -478,7 +479,8 @@ class Api:
 
     def open_folder(self, kind):
         def action():
-            folder = self._mod_path() if kind == "mod" else os.path.join(os.path.dirname(self._mods_dir), "Maps")
+            folder = (self._mod_path() if kind == "mod" else os.path.join(self._user_dir, cd.SAVE_DIR) if kind == "saves"
+                      else os.path.join(os.path.dirname(self._mods_dir), "Maps"))
             if not folder or not os.path.isdir(folder):
                 raise cd.DeskError("That folder is not there.")
             self._opener(folder)

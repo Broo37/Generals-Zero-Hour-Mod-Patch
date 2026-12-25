@@ -543,6 +543,60 @@ class AddonPictureTests(Folders):
             self.assertRegex(rel, r"^previews/[a-z0-9-]+\.png$")
 
 
+class SavesTests(Folders):
+    """The Saves page: what the game wrote in each save's first block; read only."""
+
+    def save(self, name, described, label, when=(2026, 12, 25, 5, 56, 51), version=3, kind=0, tail=b"x" * 50):
+        import struct
+        body = bytes([version])
+        if version >= 2:
+            body += struct.pack("<i", kind) + bytes([len(b"maps\\m.map")]) + b"maps\\m.map"
+        y, mo, d, h, mi, s = when
+        body += struct.pack("<8H", y, mo, d, 5, h, mi, s, 343)
+        body += bytes([len(described)]) + described.encode("utf-16-le")
+        body += bytes([len(label)]) + label.encode("latin-1")
+        self.write(os.path.join("user", "Save", name), b"\x0fCHUNK_GameState" + struct.pack("<i", len(body)) + body + tail)
+
+    def test_no_folder(self):
+        self.assertEqual(cd.saves_page(self.path("user")), {"found": False, "rows": []})
+
+    def test_rows_newest_first_with_what_the_game_wrote(self):
+        import datetime
+        self.save("00000001.sav", "usa11 chaos laser - soft", "usa11 chaos laser - soft.map")
+        self.save("00000002.sav", "Tao \u00e9t\u00e9 \u6218", "china06.map", when=(2026, 12, 26, 1, 2, 3), kind=1)
+        self.save("00000003.sav", "old one", "x.map", when=(2020, 1, 1, 0, 0, 0), version=1)
+        self.write(os.path.join("user", "Save", "usa09 - unlocked.map"), b"not a save")
+        page = cd.saves_page(self.path("user"))
+        self.assertEqual([(r["file"], r["name"], r["map"], r["between"], r["read"]) for r in page["rows"]], [
+            ("00000002.sav", "Tao \u00e9t\u00e9 \u6218", "china06.map", True, True),
+            ("00000001.sav", "usa11 chaos laser - soft", "usa11 chaos laser - soft.map", False, True),
+            ("00000003.sav", "old one", "x.map", False, True)])
+        self.assertEqual(page["rows"][1]["when"], datetime.datetime(2026, 12, 25, 5, 56, 51).timestamp())
+        self.assertGreater(page["rows"][0]["bytes"], 60)
+
+    def test_a_file_we_cannot_read_is_listed_by_its_file_name(self):
+        self.write(os.path.join("user", "Save", "00000009.sav"), b"something else entirely")
+        self.write(os.path.join("user", "Save", "00000010.sav"), b"\x0fCHUNK_GameState\x00\x00")      # cut short
+        self.save("00000011.sav", "bad date", "x.map", when=(2026, 13, 40, 5, 0, 0))
+        rows = cd.saves_page(self.path("user"))["rows"]
+        self.assertEqual(sorted((r["file"], r["name"], r["read"]) for r in rows), [
+            ("00000009.sav", "00000009.sav", False), ("00000010.sav", "00000010.sav", False),
+            ("00000011.sav", "00000011.sav", False)])
+
+    def test_a_save_written_again_is_read_again(self):
+        self.save("00000001.sav", "first", "a.map")
+        self.assertEqual(cd.saves_page(self.path("user"))["rows"][0]["name"], "first")
+        self.save("00000001.sav", "second try", "a.map")
+        self.assertEqual(cd.saves_page(self.path("user"))["rows"][0]["name"], "second try")
+
+    def test_the_real_folder_reads(self):
+        real = os.path.join(os.path.expanduser("~"), "Documents", "GeneralsX", "GeneralsZH")
+        page = cd.saves_page(real)
+        if not page["rows"]:
+            self.skipTest("no saves on this machine")
+        self.assertGreater(sum(r["read"] for r in page["rows"]), len(page["rows"]) * 0.8)
+
+
 class GameOverTests(unittest.TestCase):
     """Field Desk hides while the game runs: when is the game over?"""
 
