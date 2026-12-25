@@ -542,10 +542,11 @@ class _Windows:
         self._u.SetForegroundWindow(window)
 
 
-def first_copy(name=ONE_NAME, title=cd.APP_NAME, windows=None, running=cd.game_running):
+def first_copy(name=ONE_NAME, title=cd.APP_NAME, windows=None, running=cd.game_running, sleep=time.sleep, waits=20):
     """True when this is the only Field Desk. With another one open this brings that window to the front and answers
     False. A window hidden because the game runs is left hidden (it returns by itself); hidden with no game running,
-    it is shown. Whatever fails answers True: a second window is better than none."""
+    it is shown. The other copy may still be opening its window (two starts at once): that is waited for. Whatever
+    fails answers True: a second window is better than none."""
     try:
         w = windows or _Windows()
         handle, there = w.mark(name)
@@ -553,8 +554,13 @@ def first_copy(name=ONE_NAME, title=cd.APP_NAME, windows=None, running=cd.game_r
             _one.append(handle)
             return True
         other = w.find(title)
+        for _ in range(waits):                         # two starts in the same second: the first has no window yet
+            if other:
+                break
+            sleep(0.5)
+            other = w.find(title)
         if not other:
-            return True                                # the mark without a window: a copy that is going away
+            return True                                # the mark without a window for ten seconds: a copy that hangs
         if w.visible(other):
             if w.small(other):
                 w.show(other, 9)                       # SW_RESTORE

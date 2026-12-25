@@ -642,7 +642,7 @@ class FirstCopyTests(unittest.TestCase):
             self.did.append(("front",))
 
     def ask(self, w, running=False):
-        return desk_app.first_copy(windows=w, running=lambda: running), w.did
+        return desk_app.first_copy(windows=w, running=lambda: running, sleep=lambda s: w.did.append(("wait",))), w.did
 
     def test_the_first_copy_goes_on(self):
         self.assertEqual(self.ask(self.Windows(False)), (True, []))
@@ -655,8 +655,18 @@ class FirstCopyTests(unittest.TestCase):
         self.assertEqual(self.ask(self.Windows(True, visible=False), running=True), (False, []))
         self.assertEqual(self.ask(self.Windows(True, visible=False), running=False), (False, [("show", 5), ("front",)]))
 
+    def test_two_starts_at_once_the_second_waits_for_the_first_window(self):
+        w = self.Windows(True, window=0)
+        seen = []
+
+        def find(title):
+            seen.append(title)
+            return 7 if len(seen) >= 3 else 0
+        w.find = find
+        self.assertEqual(self.ask(w), (False, [("wait",), ("wait",), ("front",)]))
+
     def test_no_window_or_a_failure_lets_this_copy_open(self):
-        self.assertEqual(self.ask(self.Windows(True, window=0)), (True, []))
+        self.assertEqual(self.ask(self.Windows(True, window=0)), (True, [("wait",)] * 20))
 
         class Broken:
             def mark(self, name):

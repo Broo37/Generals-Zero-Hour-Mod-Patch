@@ -476,7 +476,9 @@ User picked three next steps ("3,4,5 bro", then "yes bro go build bro"). Built i
 (`Local\FieldDesk.OneWindow`) says whether a Field Desk is already open. If so the second start ends, after bringing
 the open window to the front. A window hidden because the game runs stays hidden (it returns by itself); a window
 hidden with no game running is shown, which also covers the case where the watcher never saw the game end. Any
-failure lets the second copy open: a second window is better than none.
+failure lets the second copy open: a second window is better than none. Fixed 2026-12-25: two starts in the same
+second both opened (seen for real, two chats restarted it at once), because the second found the mark but no window
+yet; it now waits up to ten seconds for the first one's window.
 
 **Saves page (read only).** Top bar -> Saves. `cd.saves_page(user_dir)` lists `<user data>\Save\*.sav`, newest
 first, with what the game wrote in each file's first block (`cd.read_save`: the name typed when saving, the map, the
