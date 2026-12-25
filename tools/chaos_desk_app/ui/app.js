@@ -1020,6 +1020,52 @@
     $("maps-nomatch").hidden = !(all && !shown);
   }
 
+  // ---- the Replays page: the matches the game recorded; nothing here changes anything
+  var replaysDrawn = null;
+
+  function span(seconds) {
+    if (!seconds) return "";
+    var m = Math.floor(seconds / 60), s = seconds % 60;
+    return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60) + " min" : m ? m + " min " + (s < 10 ? "0" : "") + s + " s" : s + " s";
+  }
+
+  function against(r) {
+    var tally = {}, order = [];
+    r.computers.forEach(function (c) { if (!tally[c]) { tally[c] = 0; order.push(c); } tally[c]++; });
+    var foes = order.map(function (c) { return tally[c] + " " + c; }).join(", ");
+    var others = r.players.length > 1 ? (r.players.length - 1) + (r.players.length === 2 ? " other player" : " other players") : "";
+    return [others, foes ? foes + (r.computers.length === 1 ? " computer" : " computers") : ""].filter(Boolean).join(", ");
+  }
+
+  function drawReplays() {
+    var p = state && state.replays, mark = JSON.stringify(p);
+    if (mark === replaysDrawn) return;
+    replaysDrawn = mark;
+    var list = $("replays-list"), n = p ? p.rows.length : 0;
+    list.innerHTML = "";
+    list.hidden = !n;
+    $("open-replays").hidden = !(p && p.found);
+    $("replays-lead").textContent = !p ? "The replays could not be read." : !p.found ? "The game has no replay folder yet."
+      : !n ? "No replays yet. The game records every match by itself."
+      : n + (n === 1 ? " recorded match." : " recorded matches.") + " Newest first.";
+    if (!n) return;
+    var cols = el("li", "cols");
+    ["Played", "Map", "Against", "Length", "Size"].forEach(function (w) { cols.appendChild(el("span", "", w)); });
+    list.appendChild(cols);
+    p.rows.forEach(function (r) {
+      var li = el("li"), name = el("span", "name", r.map || r.file);
+      var when = new Date(r.when * 1000);
+      li.appendChild(el("span", "when", day(r.when) + ", " + when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })));
+      if (r.last) name.appendChild(el("span", "tag", "Last match"));
+      name.title = r.file;
+      li.appendChild(name);
+      li.appendChild(el("span", "when", r.read ? against(r) : "Not readable"));
+      li.appendChild(el("span", "size", span(r.seconds)));
+      li.appendChild(el("span", "size", size(r.bytes)));
+      list.appendChild(li);
+    });
+  }
+
   // ---- the Screenshots page: the game's screenshots by day; nothing here changes anything
   var shotsDrawn = null;
 
@@ -1067,6 +1113,9 @@
   }
 
   function showPage() {
+    drawReplays();
+    $("replays-page").hidden = page !== "replays";
+    $("page-replays").setAttribute("aria-pressed", page === "replays" ? "true" : "false");
     drawShots();
     $("shots-page").hidden = page !== "shots";
     $("page-shots").setAttribute("aria-pressed", page === "shots" ? "true" : "false");
@@ -1133,6 +1182,8 @@
   $("page-maps").addEventListener("click", function () { page = "maps"; showPage(); call("state"); });
   $("page-shots").addEventListener("click", function () { page = "shots"; showPage(); call("state"); });
   $("open-shots").addEventListener("click", function () { call("open_folder", "shots"); });
+  $("page-replays").addEventListener("click", function () { page = "replays"; showPage(); call("state"); });
+  $("open-replays").addEventListener("click", function () { call("open_folder", "replays"); });
   $("viewer-open").addEventListener("click", function () { if (viewerOpens) viewerOpens(); });
   $("maps-search").addEventListener("input", filterMaps);
   $("saves-search").addEventListener("input", filterSaves);
@@ -1148,7 +1199,7 @@
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
-    if (["mods", "settings", "keys", "saves", "maps", "shots"].indexOf(page) < 0) page = "mods";
+    if (["mods", "settings", "keys", "saves", "maps", "shots", "replays"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|sound|controls|screen|patches)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";

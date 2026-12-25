@@ -15,6 +15,7 @@
     <button type="button" id="page-maps" aria-pressed="false"><span class="ic" data-icon="map"></span>Maps</button>
     <button type="button" id="page-saves" aria-pressed="false"><span class="ic" data-icon="save"></span>Saves</button>
     <button type="button" id="page-shots" aria-pressed="false"><span class="ic" data-icon="camera"></span>Screenshots</button>
+    <button type="button" id="page-replays" aria-pressed="false"><span class="ic" data-icon="film"></span>Replays</button>
   </nav>
   <p class="build" id="build"></p>
   <button type="button" class="gear" id="page-settings" aria-pressed="false" aria-label="Settings" title="Settings">
@@ -138,6 +139,20 @@
     <button type="button" class="quiet out" id="open-saves"><span class="ic" data-icon="folder"></span>Open saves folder</button>
     <span>This page only shows your saves. Load one from the game&#8217;s own Load menu.</span>
   </p>
+ </div>
+
+ <div class="keys saves replays" id="replays-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>Replays</h2>
+      <p id="replays-lead"></p>
+    </div>
+    <div class="find">
+      <button type="button" class="quiet out" id="open-replays"><span class="ic" data-icon="folder"></span>Open replays folder</button>
+    </div>
+  </div>
+  <ul class="savelist replaylist" id="replays-list"></ul>
+  <p class="keysnote">This page only shows your replays. Watch one from the game&#8217;s own Replay menu.</p>
  </div>
 
  <div class="keys shots" id="shots-page" hidden>

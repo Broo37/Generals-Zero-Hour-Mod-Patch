@@ -210,6 +210,11 @@ kbd {
 .level input { width: 220px; accent-color: var(--blue); }
 .level output { min-width: 96px; color: var(--soft); font-size: 13.5px; font-variant-numeric: tabular-nums; text-align: right; }
 
+/* ---- Replays: one line per recorded match, read only */
+.replays .find { align-self: end; }
+.savelist.replaylist li { grid-template-columns: 200px minmax(0, 1.2fr) minmax(0, 1fr) 110px 80px; }
+.savelist.replaylist .name .tag { margin-left: 10px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 4px; color: var(--soft); font-size: 12px; font-weight: 400; white-space: nowrap; }
+
 /* ---- Screenshots: tiles by day, read only */
 .shots .find { align-self: end; }
 .shotday { max-width: 1500px; margin-top: 24px; }

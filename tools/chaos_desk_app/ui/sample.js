@@ -138,6 +138,11 @@
   state.shots = /shots=none/.test(location.search) ? { found: true, count: 0, bytes: 0, rows: [] } : { found: true, count: 14, bytes: 14 * 6200000, rows: [] };
   for (var si = 0; si < 14; si++) state.shots.rows.push({ file: "sshot_202612" + (25 - (si > 4 ? 1 : 0) - (si > 10 ? 1 : 0)) + "_09" + (59 - si * 3) + "14_" + (100 + si) + (si % 3 ? ".jpg" : ".png"),
     when: 1798153011 - si * 1700 - (si > 4 ? 86400 : 0) - (si > 10 ? 86400 : 0), bytes: si % 3 ? 900000 + si * 40000 : 9100000 });
+  state.replays = { found: true, rows: [
+    { file: "00000000.rep", folder: "Replays", when: 1798150000, seconds: 2710, map: "USA11 Chaos Laser - Soft", players: ["ME"], computers: ["Hard", "Hard", "Brutal"], bytes: 9400000, last: true, read: true },
+    { file: "20261224_124235.rep", folder: "ArchivedReplays", when: 1798090875, seconds: 80, map: "CrownFlat32ZHv1", players: ["ME"], computers: ["Easy"], bytes: 927831, last: false, read: true },
+    { file: "20261224_114820.rep", folder: "ArchivedReplays", when: 1798087582, seconds: 4118, map: "[Coop] North-Korea Conflict", players: ["ME", "PAL"], computers: ["Medium", "Medium"], bytes: 21384589, last: false, read: true },
+    { file: "20261221_201809.rep", folder: "ArchivedReplays", when: 1797839000, seconds: 0, map: "", players: [], computers: [], bytes: 4096, last: false, read: false }] };
   var day0 = 1798153011;                                    // ?saves=none shows the page without a saves folder
   state.saves = /saves=none/.test(location.search) ? { found: false, rows: [] } : { found: true, rows: [
     { file: "00000041.sav", name: "usa11 chaos laser - soft", map: "usa11 chaos laser - soft.map", when: day0, bytes: 7439324, between: false, read: true, mod: "Shockwave Chaos", sure: true },

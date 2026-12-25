@@ -566,3 +566,24 @@ could not be read answers None, so the page asks again (three tries) instead of 
 made in a temp file of its own; a slider keeps the keyboard focus and is not rebuilt while it is held; a map picture
 clicked before it loaded now fills in; no game folder means no Maps or Screenshots page. Left as is: nothing ever
 clears the picture cache (it grows slowly).
+
+## Replays page and cache tidy (2026-12-25)
+
+User: "next task bro" with my list used up; my pick. Built in the field-desk-app chat on branch `field-desk-replays`.
+
+- Top bar -> Replays. `cd.replays_page(user_dir, map_names)` lists every `.rep` in `Replays` (the last match, which
+  the game overwrites; tagged "Last match") and `ArchivedReplays` (the dated copies), newest first: when it was
+  played, the map (with its real folder name's capitals), who it was against ("2 Hard, 1 Brutal computers",
+  "1 other player"), how long it ran (end time minus start time in the file's head), its size.
+- `cd.read_replay` reads the times at bytes 6 and 10 and finds the match's set-up line by its own words
+  ("M=..;..;S=..;"), so every header kind (GENREP, GENR12, GENR14, our build's GENS34) reads the same. A map name
+  comes percent-coded ("%5Bcoop%5D") and is decoded.
+- "Open replays folder" opens ArchivedReplays. Read only; watching is done from the game's Replay menu.
+- Real folder: 8 replays, all read.
+- Cache tidy: `cd.prune_pictures` runs when Field Desk starts and removes the map and screenshot pictures our cache
+  made more than 45 days ago (they are made again when wanted) and stale temp files. Add-on pictures stay.
+- Also fixed here: the picture cache could still answer "not readable" when two askers met on one picture (a test
+  failed about one run in four after the batch); one picture is made at a time now, 25 runs clean.
+
+User checks: (1) Replays lists your matches with map, opponents and length; (2) the newest one in Replays is tagged
+"Last match"; (3) "Open replays folder" opens the folder.
