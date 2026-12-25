@@ -290,7 +290,7 @@ The page was redrawn as a dark game launcher. Nothing a click saves has changed;
   its 800 x 600 picture, and keeps a JPEG in `%LOCALAPPDATA%\ChaosDesk\pictures` until the folder's archives change.
   Zero Hour's picture comes from the game folder. A mod with no such picture gets a plain panel with its name. No
   game picture is in the repository; the browser preview (`?state=...`) uses drawn stand-ins.
-- **Font:** Roboto, bundled in `ui/fonts` (SIL Open Font License); the window needs no internet.
+- **Font:** Roboto, bundled in `ui/fonts` (SIL Open Font License, its text is `ui/fonts/OFL.txt`); the window needs no internet.
 - The window now opens at 1300 x 900 (smallest 900 x 620).
 - The direction is written down in `.impeccable/surfaces/tools-chaos-desk-app-ui-index-html.md`; the brief is
   `docs/superpowers/specs/2026-12-24-field-desk-new-look-brief.md`. Maps and Saves pages are not built.
@@ -684,6 +684,9 @@ User: "continue next task until completed bro" = the three ideas left on my list
 User checks: (1) press Play, play a little, quit: the Library line under the mod's name shows the time played;
 (2) Settings -> Disk space: seven rows, Screenshots the largest (about 460 MB on 2026-12-25), Open folder opens the right folder; (3) Saves:
 click an underlined map name -> the Maps page shows that mission marked; the same from Replays.
+
+User, 2026-12-25, after trying the window with the ticks, backup, several screenshots, play time, Disk space and
+map links in it: "i have check bro very good" (said in general, not row by row). Merged into main and pushed the same day (6b836ee).
 
 Review (a fresh reviewer read 08eea96..e3e7513; nothing could lose saves, settings or screenshots, and no name from
 the page escapes its folder). Its six findings, all fixed with tests:
