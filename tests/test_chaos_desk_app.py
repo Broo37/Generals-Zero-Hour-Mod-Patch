@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import tempfile
 import unittest
@@ -832,6 +833,27 @@ class FirstCopyTests(unittest.TestCase):
         w = desk_app._Windows()
         self.assertEqual(w.mark("Local\\FieldDesk.Test." + str(os.getpid()))[1], True)
         self.assertFalse(w.find("No window has this title 9d2c"))
+
+
+class RowIconTests(unittest.TestCase):
+    """The icons of the Settings rows: ROW_ICONS in ui/app.js names drawings that ui/icons.js must have."""
+
+    @staticmethod
+    def ui(name):
+        with open(os.path.join(os.path.dirname(desk_app.__file__), "ui", name), encoding="utf-8") as f:
+            return f.read()
+
+    def test_every_row_icon_has_a_drawing(self):
+        app, icons = self.ui("app.js"), self.ui("icons.js")
+        drawn = set(re.findall(r'^    "([\w-]+)": \'<', icons, re.M))
+        table = re.search(r"var ROW_ICONS = \{(.*?)\n  \};", app, re.S).group(1)
+        rows = re.findall(r'^    "([^"]+)": "([\w-]+)",?$', table, re.M)
+        lines = [r for r in table.splitlines() if r.strip() and not r.strip().startswith("//")]
+        self.assertEqual(len(rows), len(lines))                      # the pattern read every line of the table
+        self.assertGreater(len(rows), 70)
+        self.assertEqual(len(rows), len({name for name, _ in rows}))
+        others = re.search(r'var PATCH_ICON = "([\w-]+)", NO_ICON = "([\w-]+)";', app).groups()
+        self.assertEqual(sorted(({icon for _, icon in rows} | set(others)) - drawn), [])
 
 
 if __name__ == "__main__":

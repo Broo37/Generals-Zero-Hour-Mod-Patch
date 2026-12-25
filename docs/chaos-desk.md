@@ -702,3 +702,22 @@ the page escapes its folder). Its six findings, all fixed with tests:
 5. The swap of a note file is tried again (5 times, 50 ms apart) when a reader holds it for a moment.
 6. A game that never came up no longer counts as a session (`wait_for_game_over` now returns whether it saw the
    game). Known and left: `plays.json` keeps the last 500 Plays, so "in all" covers those.
+
+## Icons on the Settings rows (2026-12-25)
+
+Every row in the six Settings sections has its own small icon in the strip on its left: 20 px, the same line drawings
+and the same grey-blue as the side menu. The on/off switches of the Settings rows moved to the right, where the other
+rows have their dropdown or buttons. The Library's add-on list keeps its switches on the left. No Python change.
+
+- `ROW_ICONS` in `ui/app.js` is the one table: row name -> drawing in `ui/icons.js`. A new row needs a line there;
+  without one it gets a dot. A test checks that every drawing named in the table exists.
+- Patches come from files, so they share one icon (`PATCH_ICON`). Disk space goes by the row's `kind` (screenshots,
+  maps, saves, replays, backups), or by its name where it has none (the diary and logs, the picture cache, the total).
+- In `ui/app.js`: `flipRow` is a switch row on Settings, `switchRow` the one on the Library, `rowHead` starts a row of
+  buttons that is not in a list.
+- Checked with sample data in a browser, all six sections, at 1280 and 900 wide; the switches by mouse and by Tab,
+  Space and Enter; the other pages came out the same as before, pixel for pixel. Not yet seen in the real window
+  (Field Desk must be restarted first).
+
+User checks: (1) Settings -> each of the six sections: every row has an icon that fits; (2) switches still work, now on
+the right; (3) other pages unchanged.

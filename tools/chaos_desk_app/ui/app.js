@@ -42,6 +42,103 @@
     return b;
   }
 
+  // ---- the icon of every row on the Settings page: the row's name -> a drawing in icons.js. Disk space goes by the
+  // row's kind where it has one. A row that is not in here gets a dot. A test checks that every drawing exists.
+  var PATCH_ICON = "patch", NO_ICON = "dot";
+  var ROW_ICONS = {
+    // Graphics
+    "Screen size": "resize",
+    "Window": "window",
+    "New renderer": "chip",
+    "Smooth edges": "curve",
+    "Detail": "sliders",
+    "3D shadows": "shadow-3d",
+    "Flat shadows": "shadow-flat",
+    "Cloud shadows": "cloud",
+    "Ground lighting": "daylight",
+    "Soft shoreline": "shore",
+    "Trees": "tree",
+    "Extra animations": "wind",
+    "Heat haze": "heat",
+    "Fewer particles when FPS drops": "fewer",
+    "Outline units behind buildings": "outline",
+    "Particles": "particles",
+    "Textures": "texture",
+    "RA3-style water": "waves",
+    "Moving water": "breaker",
+    "Clearer water": "drop",
+    "Remastered ground": "mountain",
+    "Soft fog of war": "fog",
+    "Bigger explosion light": "burst",
+    "Lower effects when FPS is low": "gauge",
+    "Upscaler": "upscale",
+    "Upscale level": "percent",
+    "Upscale sharpness": "focus",
+    "Sun shadow map": "sun",
+    "Smooth leaf and fence edges": "leaf",
+    // Sound
+    "Music": "music",
+    "Sound effects": "bell",
+    "Battle sounds": "burst",
+    "Voices": "speech",
+    "Money sound": "coin",
+    // Controls
+    "Right click gives orders": "right-click",
+    "Hold right button to scroll": "mouse-drag",
+    "Double click to attack-move": "double-click",
+    "Keep the mouse inside the game": "pointer-in",
+    "Scroll speed": "speed",
+    "Scroll at the screen edge": "edge",
+    "Show the scroll anchor": "anchor",
+    "Anchor follows the mouse": "follow",
+    "Units fight back together": "swords",
+    "FPS counter": "gauge",
+    "Clock": "clock",
+    "Match timer": "stopwatch",
+    "Money per minute": "coin",
+    "Screenshot quality": "camera",
+    "Keep every replay": "film",
+    // Game screen
+    "Pictures instead of words": "shapes",
+    "Faction colours": "palette",
+    "Power bar": "bolt",
+    "Your picture in the emblem box": "crest",
+    "Range rings": "rings",
+    "Strike warnings": "alert",
+    "Attack alerts": "siren",
+    "Early warning": "stopwatch",
+    "Faction girls": "aide",
+    "Good news too": "star",
+    "Her own voice": "mic",
+    "Her pictures": "picture",
+    "Shortcut letter on buttons": "keycap",
+    "Letter corner": "corner",
+    "Zoom-out height": "zoom-out",
+    "Guard orders": "shield",
+    "Simulation steps": "pulse",
+    "Flight recorder": "diary",
+    "Font for the whole game": "type",
+    "Names on buttons": "tag",
+    "Badges on buttons": "medal",
+    "Name size": "text-size",
+    // Disk space: a kind, or the name of a row without one
+    "shots": "camera",
+    "maps": "map",
+    "saves": "save",
+    "replays": "film",
+    "backups": "shield",
+    "Game diary and logs": "diary",
+    "Field Desk picture cache": "picture",
+    "All together": "disk"
+  };
+
+  function rowIcon(name, icon) {
+    var ic = el("span", "ic rowic");
+    ic.setAttribute("data-size", "20");
+    window.setIcon(ic, icon || ROW_ICONS[name] || NO_ICON);
+    return ic;
+  }
+
   function switchRow(on, locked, name, note, tag, onchange) {
     var li = el("li", on ? "" : "off");
     li.appendChild(lever(on, locked, name, onchange));
@@ -51,10 +148,10 @@
     return li;
   }
 
-  // A row of the Graphics box that is not a switch: its name, then a dropdown or a few buttons, its note underneath.
-  function pickRow(name, note, tag, control, locked) {
+  // A row on the Settings page: its icon, its name, then a dropdown, a few buttons or a switch, its note underneath.
+  function pickRow(name, note, tag, control, locked, icon) {
     var li = el("li", "pick" + (locked ? " off" : ""));
-    li.appendChild(el("span", "gap"));
+    li.appendChild(rowIcon(name, icon));
     li.appendChild(el("span", "name", name));
     var right = el("span", "ctl");
     if (tag) right.appendChild(el("span", "tag", tag));
@@ -62,6 +159,18 @@
     li.appendChild(right);
     if (note) li.appendChild(el("span", "note", note));
     return li;
+  }
+
+  // A switch on the Settings page sits on the right, where the other rows have their control (switchRow, for the
+  // Library's add-ons, has it on the left).
+  function flipRow(on, locked, name, note, tag, onchange, icon) {
+    return pickRow(name, note, tag, lever(on, locked, name, onchange), !on, icon);
+  }
+
+  // The start of a row that is not in a list (its buttons follow): its icon and its name.
+  function rowHead(box, name, more) {
+    box.appendChild(rowIcon(name));
+    box.appendChild(el("span", "name", name + (more || "")));
   }
 
   // A row with a slider: a volume or a speed. Written when the slider is let go, not while it moves.
@@ -107,7 +216,7 @@
     if (!o) return;
     var set = function (what) { return function (value) { call("set_option", what, value); }; };
     var level = function (list, what, name, note, unit) { list.appendChild(levelRow(name, note, o[what], o.ranges[what], unit, set(what))); };
-    var flip = function (what, name, note, locked) { controls.appendChild(switchRow(!!o[what], !!locked, name, note, "", set(what))); };
+    var flip = function (what, name, note, locked) { controls.appendChild(flipRow(!!o[what], !!locked, name, note, "", set(what))); };
     var sized = function (what, name, note) {
       var options = o.sizes.map(function (n) { return [n, SIZE_WORDS[n] || "Size " + n]; });
       if (o.sizes.indexOf(o[what]) < 0) options.push([o[what], "Size " + o[what], true]);
@@ -250,7 +359,7 @@
       else if (what === "textures")
         list.appendChild(pickRow("Textures", "How sharp the pictures on units and ground are. Lower saves memory.", lockTag(what),
           dropdown("Textures", [[0, "Full"], [1, "Half"], [2, "Quarter"]], g.textures, locked(what), set(what)), locked(what)));
-      else list.appendChild(switchRow(!!g[what], locked(what), r[1], r[2], lockTag(what), set(what)));
+      else list.appendChild(flipRow(!!g[what], locked(what), r[1], r[2], lockTag(what), set(what)));
     });
 
     list.appendChild(el("li", "head", "Speed and extras"));
@@ -269,10 +378,10 @@
       dropdown("Upscale sharpness", withNow(g.choices.sharpness.map(function (n) { return [n, String(n)]; }), g.sharpness),
         g.sharpness, noUp, set("sharpness")), noUp));
     var classic = g.renderer === "classic";
-    list.appendChild(switchRow(g.shadow_map, classic, "Sun shadow map", "A newer kind of shadow from the sun. Needs a game restart.",
+    list.appendChild(flipRow(g.shadow_map, classic, "Sun shadow map", "A newer kind of shadow from the sun. Needs a game restart.",
       classic ? "New renderer only" : "", set("shadow_map")));
     var noLeaf = classic || g.smooth === 0;
-    list.appendChild(switchRow(g.leaf_edges, noLeaf, "Smooth leaf and fence edges", "Softens the cut-out edges of leaves, fences and wires.",
+    list.appendChild(flipRow(g.leaf_edges, noLeaf, "Smooth leaf and fence edges", "Softens the cut-out edges of leaves, fences and wires.",
       noLeaf ? "New renderer and Smooth edges 2x or more" : "", set("leaf_edges")));
 
     var words = g.route.split(/\s+/), route = "";
@@ -444,23 +553,23 @@
     var patches = $("patches");
     patches.innerHTML = "";
     state.patches.forEach(function (p) {
-      patches.appendChild(switchRow(p.on, p.required || p.missing, p.label, p.label !== p.file ? p.file : "",
+      patches.appendChild(flipRow(p.on, p.required || p.missing, p.label, p.label !== p.file ? p.file : "",
         p.required ? "required" : p.missing ? "not in this copy" : "",
-        function (on) { call("set_patch", p.file, on); }));
+        function (on) { call("set_patch", p.file, on); }, PATCH_ICON));
     });
 
     var h = state.hud || { icons: false, bar: "old", picture: false };
     var hud = $("hud");
     hud.innerHTML = "";
-    hud.appendChild(switchRow(h.icons, false, "Pictures instead of words",
+    hud.appendChild(flipRow(h.icons, false, "Pictures instead of words",
       "Income, power, cash and XP wear a small picture, and the figures sit in the middle of their boxes.", "",
       function (on) { call("set_hud", "icons", on); }));
-    hud.appendChild(switchRow(!!h.theme, false, "Faction colours",
+    hud.appendChild(flipRow(!!h.theme, false, "Faction colours",
       "The bar wears your faction's colour (USA blue, China red, GLA green), and the row ends with the crest, your general's badge and name.", "",
       function (on) { call("set_hud", "theme", on); }));
     var bar = $("hud-bar");
     bar.innerHTML = "";
-    bar.appendChild(el("span", "name", "Power bar"));
+    rowHead(bar, "Power bar");
     [["old", "Old bar"], ["usage", "Usage bar"], ["off", "No bar"]].forEach(function (c) {
       var btn = el("button", "", c[1]);
       btn.type = "button";
@@ -480,19 +589,19 @@
 
     var rings = $("rings");
     rings.innerHTML = "";
-    rings.appendChild(switchRow(state.rings !== false, false, "Range rings",
+    rings.appendChild(flipRow(state.rings !== false, false, "Range rings",
       "Rings when you select a defense or place one. Holding Caps Lock shows all your defenses either way.", "",
       function (on) { call("set_rings", on); }));
     var k = state.strikes || { on: true, seconds: 60, choices: [] };
-    rings.appendChild(switchRow(k.on, false, "Strike warnings",
+    rings.appendChild(flipRow(k.on, false, "Strike warnings",
       "A box and a siren before an enemy superweapon is ready, and a red ring where an enemy power lands.", "",
       function (on) { call("set_strikes", "on", on); }));
-    rings.appendChild(switchRow(k.attacks !== false, false, "Attack alerts",
+    rings.appendChild(flipRow(k.attacks !== false, false, "Attack alerts",
       "Every fight over your things is told, also a second one elsewhere, with an arrow on the screen's edge. Space twice goes to the fight before.", "",
       function (on) { call("set_strikes", "attacks", on); }));
     var early = $("strike-seconds");
     early.innerHTML = "";
-    early.appendChild(el("span", "name", "Early warning"));
+    rowHead(early, "Early warning");
     k.choices.forEach(function (s) {
       var btn = el("button", "", s + " s");
       btn.type = "button";
@@ -505,7 +614,7 @@
     var gd = state.guard || { mode: "plain", choices: ["plain", "close", "hold"] };
     var guard = $("guard-mode");
     guard.innerHTML = "";
-    guard.appendChild(el("span", "name", "Guard orders"));
+    rowHead(guard, "Guard orders");
     [["plain", "As the mod made it", "The Guard button chases what comes near, as always. Ctrl+G still gives Guard Close."],
      ["close", "Never chase", "The Guard button gives Guard Close: your units fight inside their guard area and never run after an enemy that leaves it."],
      ["hold", "Never chase, never move", "As Never chase, and a guarding unit stays on its spot: it fires at what its gun reaches from there and lets the rest be. Not in LAN or online matches."]
@@ -523,7 +632,7 @@
     var st = state.steps || { now: 60, have: [60] };
     var steps = $("sim-steps");
     steps.innerHTML = "";
-    steps.appendChild(el("span", "name", "Simulation steps"));
+    rowHead(steps, "Simulation steps");
     [[60, "60 a second (smoother)"], [30, "30 a second (lighter in big fights)"]].forEach(function (c) {
       var btn = el("button", "", c[1]);
       var there = st.have.indexOf(c[0]) >= 0;
@@ -538,13 +647,13 @@
     var g = state.girls || { on: true, good_news: true, voices: false, have: [], missing: [], note: "" };
     var girls = $("girls");
     girls.innerHTML = "";
-    girls.appendChild(switchRow(g.on, false, "Faction girls",
+    girls.appendChild(flipRow(g.on, false, "Faction girls",
       "A small drawn aide of your side: her face and a line on strike warnings, a note at the screen's edge for news, the whole girl for special moments.", "",
       function (on) { call("set_girls", on); }));
-    girls.appendChild(switchRow(g.on && g.good_news, !g.on, "Good news too",
+    girls.appendChild(flipRow(g.on && g.good_news, !g.on, "Good news too",
       "Buildings and upgrades ready, a new rank, your superweapon ready, the greeting. Off keeps the warnings only.", "",
       function (on) { call("set_girl_news", on); }));
-    girls.appendChild(switchRow(g.on && g.voices, !g.on, "Her own voice",
+    girls.appendChild(flipRow(g.on && g.voices, !g.on, "Her own voice",
       "Each girl speaks her own lines: mission control for the USA, a proud foreman for China, a desert mechanic for the GLA. Off: all three share the same lines.", "",
       function (on) { call("set_girl_voices", on); }));
     $("girls-state").textContent = g.note || (g.have.length + " of " + (g.have.length + g.missing.length) + " pictures (named like usa_happy.png)");
@@ -552,17 +661,17 @@
     var hk = state.hotkeys || { on: true, corner: "BottomLeft", corners: [] };
     var keys = $("hotkeys");
     keys.innerHTML = "";
-    keys.appendChild(switchRow(hk.on, false, "Shortcut letter on buttons",
+    keys.appendChild(flipRow(hk.on, false, "Shortcut letter on buttons",
       "The small key letter on each command button. Your key bindings stay as they are.", "",
       function (on) { call("set_hotkeys", "on", on); }));
     var rec = $("recorder");
     rec.innerHTML = "";
-    rec.appendChild(switchRow(state.recorder !== false, false, "Flight recorder",
+    rec.appendChild(flipRow(state.recorder !== false, false, "Flight recorder",
       "The game keeps a diary while you play: what the new features did, pictures of them, and frame timing. Your screenshot key leaves a mark in it.", "",
       function (on) { call("set_recorder", on); }));
     var corner = $("hotkey-corner");
     corner.innerHTML = "";
-    corner.appendChild(el("span", "name", "Letter corner"));
+    rowHead(corner, "Letter corner");
     var cornerWords = { BottomLeft: "Bottom left", BottomRight: "Bottom right", TopLeft: "Top left", TopRight: "Top right" };
     hk.corners.forEach(function (c) {
       var btn = el("button", "", cornerWords[c] || c);
@@ -576,7 +685,7 @@
     var z = state.zoom || { height: 310, choices: [] };
     var zoom = $("zoom-height");
     zoom.innerHTML = "";
-    zoom.appendChild(el("span", "name", "Zoom-out height" + (z.choices.indexOf(z.height) < 0 ? " (now " + z.height + ")" : "")));
+    rowHead(zoom, "Zoom-out height", z.choices.indexOf(z.height) < 0 ? " (now " + z.height + ")" : "");
     z.choices.forEach(function (h) {
       var btn = el("button", "", h === 310 ? "310 (normal)" : String(h));
       btn.type = "button";
@@ -603,16 +712,16 @@
     var n = state.names || { names: true, badges: true, size: 100, sizes: [], live: false };
     var names = $("names");
     names.innerHTML = "";
-    names.appendChild(switchRow(n.names, false, "Names on buttons",
+    names.appendChild(flipRow(n.names, false, "Names on buttons",
       "With the Chaos Cameo Names Live add-on the game writes each unit's name on its button.",
       n.live ? "" : "needs a newer game build",
       function (on) { call("set_names", "names", on); }));
-    names.appendChild(switchRow(n.badges, false, "Badges on buttons",
+    names.appendChild(flipRow(n.badges, false, "Badges on buttons",
       "The small marks beside the name: what it can hit, stealth, low power.", "",
       function (on) { call("set_names", "badges", on); }));
     var nameSize = $("name-size");
     nameSize.innerHTML = "";
-    nameSize.appendChild(el("span", "name", "Name size"));
+    rowHead(nameSize, "Name size");
     n.sizes.forEach(function (s) {
       var btn = el("button", "", s + "%");
       btn.type = "button";
@@ -1331,6 +1440,7 @@
       : "What the game's folders hold on this PC. Nothing here removes anything.";
     rows.forEach(function (r) {
       var li = el("li"), bar = el("span", "meter"), fill = document.createElement("i");
+      li.appendChild(rowIcon(r.kind || r.what));
       li.appendChild(el("span", "name", r.what));
       fill.style.width = (r.bytes ? Math.max(1, Math.round(100 * r.bytes / most)) : 0) + "%";
       if (!r.bytes) fill.style.minWidth = "0";
@@ -1352,7 +1462,7 @@
     });
     if (rows.length) {
       var sum = el("li", "sum");
-      sum.appendChild(el("span", "name", "All together"));
+      rowHead(sum, "All together");
       sum.appendChild(el("span", "", ""));
       sum.appendChild(el("span", "size", size(total)));
       sum.appendChild(el("span", "files", files + " files"));
@@ -1445,6 +1555,10 @@
   $("tab-contents").addEventListener("click", function () { tab = "contents"; showPage(); });
   ["graphics", "sound", "controls", "screen", "patches", "storage"].forEach(function (s) {
     $("section-" + s).addEventListener("click", function () { section = s; showPage(); if (s === "storage") askStorage(); });
+  });
+  // the rows of Game screen that stand in index.html
+  Array.prototype.forEach.call(document.querySelectorAll("#settings-screen .picture > .name"), function (n) {
+    n.parentNode.insertBefore(rowIcon(n.textContent), n);
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
