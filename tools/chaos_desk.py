@@ -1268,11 +1268,43 @@ def has_obsidian():
         return False
 
 
-def maps_page(user_dir, saves=(), guides=None):
+# Missions the user ticked as beaten: a list of Maps folder names beside our settings. The game keeps no record of a
+# win for a mission started from its Skirmish menu, so the tick is the user's own.
+DONE = os.path.join(os.path.dirname(SETTINGS), "done.json")
+
+
+def load_done(path=DONE):
+    """The ticked folder names, in lower case; empty when there is no readable list."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        return {n.lower() for n in data if isinstance(n, str)} if isinstance(data, list) else set()
+    except (OSError, ValueError):
+        return set()
+
+
+def set_done(folder, on, path=DONE):
+    """Tick or untick one Maps folder name. One writer at a time."""
+    if not isinstance(folder, str) or not folder.strip() or not isinstance(on, bool):
+        raise DeskError("That is not a mission to tick.")
+    with _WRITING:
+        done = load_done(path)
+        (done.add if on else done.discard)(folder.lower())
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path + ".new", "w", encoding="utf-8") as f:
+                json.dump(sorted(done), f, indent=1)
+            os.replace(path + ".new", path)
+        except OSError as e:
+            raise DeskError(f"Could not keep the tick: {e}") from e
+
+
+def maps_page(user_dir, saves=(), guides=None, done=()):
     """{"found", "count", "sides": [name, ...], "groups": [{"title", "side", "rows": [{"folder", "title", "variant",
     "saves", "last"}]}]}: the Chaos sets first (China, USA, GLA; by general), then other missions, then the rest.
     `saves`: saves_page rows, to say how many saves a map has and when the last one was made. `guides`: map_guides(),
-    to mark the rows that have a note ("guide": "" for none, "own", or the set the note was written for)."""
+    to mark the rows that have a note ("guide": "" for none, "own", or the set the note was written for). `done`:
+    load_done(), the missions the user ticked as beaten ("done" on each row)."""
     folder = os.path.join(user_dir, MAPS_DIR) if user_dir else ""
     try:
         with os.scandir(folder or os.devnull) as found:
@@ -1294,7 +1326,8 @@ def maps_page(user_dir, saves=(), guides=None):
         g = groups.setdefault(row["group"], {"title": row["group"], "side": row["side"], "rows": []})
         note, written_for = map_guide(n, guides) if guides else ("", "")
         g["rows"].append({"folder": n, "title": row["title"], "variant": row["variant"], "no": row["no"],
-                          "saves": count, "last": last, "guide": (written_for or "own") if note else ""})
+                          "saves": count, "last": last, "guide": (written_for or "own") if note else "",
+                          "done": n.lower() in done})
     out = sorted(groups.values(), key=lambda g: (order[g["side"]], g["title"].lower()))
     for g in out:
         g["rows"].sort(key=lambda r: (r["no"], r["variant"].lower(), r["folder"].lower()))
@@ -1449,6 +1482,24 @@ def recycle(path):
         raise DeskError("Windows did not move the picture to the Recycle Bin.")
 
 
+def remove_shots(user_dir, names, recycler=recycle):
+    """Several screenshots to the Recycle Bin. Returns how many went; raises DeskError (after trying them all) when
+    some did not, saying how many."""
+    if not isinstance(names, (list, tuple)) or not names or len(names) > 2000:
+        raise DeskError("No pictures were picked.")
+    moved, last = 0, ""
+    for name in names:
+        try:
+            remove_shot(user_dir, name, recycler)
+            moved += 1
+        except DeskError as e:
+            last = str(e)
+    if moved < len(names):
+        stayed = len(names) - moved
+        raise DeskError(f"{moved} moved to the Recycle Bin, {stayed} stayed. {last}")
+    return moved
+
+
 def remove_shot(user_dir, name, recycler=recycle):
     """One screenshot to the Recycle Bin: a plain file name of Screenshots, nothing else."""
     file = shot_file(user_dir, name)
@@ -1462,6 +1513,55 @@ def shot_picture(user_dir, name, large=False, cache_dir=PICTURE_DIR):
     it could not be read."""
     source = shot_file(user_dir, name)
     return _data_uri(source, cache_dir, "shot", SHOT_LARGE if large else SHOT_SMALL, 82) if source else ""
+
+
+# ---------------------------------------------------------------- backup of saves and settings
+
+BACKUPS = "Field Desk backups"                      # beside the game's user folder, never inside it
+BACKUP_KINDS = (".ini",)                            # the settings files in the user folder's top level
+
+
+def backups_dir(user_dir):
+    return os.path.join(os.path.dirname(os.path.abspath(user_dir)), BACKUPS)
+
+
+def backups(user_dir):
+    """{"folder", "count", "last": name of the newest ("" when none), "when": its date in seconds}."""
+    folder = backups_dir(user_dir) if user_dir else ""
+    try:
+        with os.scandir(folder or os.devnull) as found:
+            made = sorted((e.name, e.stat().st_mtime) for e in found if e.is_dir())
+    except OSError:
+        made = []
+    return {"folder": folder, "count": len(made), "last": made[-1][0] if made else "", "when": made[-1][1] if made else 0}
+
+
+def backup_user(user_dir, now=None):
+    """Copy the saved games and every settings file of the game's user folder into a new dated folder beside it.
+    Returns {"folder", "files", "bytes"}. Nothing in the user folder is changed; an old backup is never touched."""
+    import shutil
+    if not user_dir or not os.path.isdir(user_dir):
+        raise DeskError(NO_USER_DIR)
+    stamp = time.strftime("%Y-%m-%d %H%M%S", time.localtime(time.time() if now is None else now))
+    target, files, size = os.path.join(backups_dir(user_dir), stamp), 0, 0
+    try:
+        if os.path.exists(target):
+            raise DeskError("A backup was made this very second. Try again.")
+        os.makedirs(target)
+        with os.scandir(user_dir) as found:
+            tops = sorted(e.name for e in found if e.is_file() and e.name.lower().endswith(BACKUP_KINDS))
+        saves = os.path.join(user_dir, SAVE_DIR)
+        pairs = [(os.path.join(user_dir, n), os.path.join(target, n)) for n in tops]
+        if os.path.isdir(saves):
+            os.makedirs(os.path.join(target, SAVE_DIR))
+            with os.scandir(saves) as found:
+                pairs += [(e.path, os.path.join(target, SAVE_DIR, e.name)) for e in sorted(found, key=lambda e: e.name) if e.is_file()]
+        for source, copy in pairs:
+            shutil.copy2(source, copy)
+            files, size = files + 1, size + os.path.getsize(copy)
+    except OSError as e:
+        raise DeskError(f"The backup could not be finished: {e}") from e
+    return {"folder": target, "files": files, "bytes": size}
 
 
 # ---------------------------------------------------------------- replays (read only)

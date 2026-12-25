@@ -936,6 +936,72 @@ class ReplayTests(Folders):
         self.assertEqual(cd.prune_pictures(self.path("no such folder")), 0)
 
 
+class ProgressAndBackupTests(Folders):
+    """Mission ticks, the backup of saves and settings, several screenshots to the bin."""
+
+    def test_ticks(self):
+        path = self.path("desk", "done.json")
+        self.assertEqual(cd.load_done(path), set())
+        cd.set_done("China01 Chaos Tank", True, path)
+        cd.set_done("USA11 Chaos Laser - Soft", True, path)
+        cd.set_done("china01 chaos tank", True, path)
+        self.assertEqual(cd.load_done(path), {"china01 chaos tank", "usa11 chaos laser - soft"})
+        cd.set_done("CHINA01 Chaos Tank", False, path)
+        cd.set_done("never ticked", False, path)
+        self.assertEqual(cd.load_done(path), {"usa11 chaos laser - soft"})
+        for folder, on in (("", True), (None, True), ("x", "yes"), ("  ", True)):
+            with self.assertRaises(cd.DeskError):
+                cd.set_done(folder, on, path)
+        self.write(os.path.join("desk", "broken.json"), b"{not json")
+        self.assertEqual(cd.load_done(self.path("desk", "broken.json")), set())
+        for n in ("China01 Chaos Tank", "USA11 Chaos Laser - Soft"):
+            os.makedirs(self.path("user", "Maps", n))
+        marks = {r["folder"]: r["done"] for g in cd.maps_page(self.path("user"), done=cd.load_done(path))["groups"] for r in g["rows"]}
+        self.assertEqual(marks, {"China01 Chaos Tank": False, "USA11 Chaos Laser - Soft": True})
+
+    def test_backup(self):
+        user = self.path("docs", "GeneralsZH")
+        self.assertEqual(cd.backups(user), {"folder": self.path("docs", "Field Desk backups"), "count": 0, "last": "", "when": 0})
+        with self.assertRaises(cd.DeskError):
+            cd.backup_user(user)
+        for name, data in (("Options.ini", b"a=1"), ("GXHud.ini", b"bb"), ("generals-stderr.log", b"log"), ("GXKeyList.txt", b"k"),
+                           (os.path.join("Save", "00000001.sav"), b"save1"), (os.path.join("Save", "00000002.sav"), b"save22"),
+                           (os.path.join("Maps", "M", "M.map"), b"map"), (os.path.join("Screenshots", "s.png"), b"p")):
+            self.write(os.path.join("docs", "GeneralsZH", name), data)
+        made = cd.backup_user(user, now=1798153011)
+        self.assertEqual((made["files"], made["bytes"]), (4, 3 + 2 + 5 + 6))
+        self.assertEqual(os.path.dirname(made["folder"]), self.path("docs", "Field Desk backups"))
+        found = sorted(os.path.relpath(os.path.join(d, f), made["folder"]) for d, _, fs in os.walk(made["folder"]) for f in fs)
+        self.assertEqual(found, ["GXHud.ini", "Options.ini", os.path.join("Save", "00000001.sav"), os.path.join("Save", "00000002.sav")])
+        with open(os.path.join(made["folder"], "Save", "00000002.sav"), "rb") as f:
+            self.assertEqual(f.read(), b"save22")
+        with self.assertRaises(cd.DeskError):                                    # the same second: never over an old one
+            cd.backup_user(user, now=1798153011)
+        cd.backup_user(user, now=1798153011 + 86400)
+        state = cd.backups(user)
+        self.assertEqual((state["count"], state["last"]), (2, os.path.basename(made["folder"])[:8] + "26 " + os.path.basename(made["folder"])[11:]))
+        self.assertEqual(sorted(os.listdir(user)), ["GXHud.ini", "GXKeyList.txt", "Maps", "Options.ini", "Save", "Screenshots", "generals-stderr.log"])
+
+    def test_several_screenshots_to_the_bin(self):
+        user, binned = self.path("user"), []
+        for n in ("a.png", "b.jpg", "c.png"):
+            self.write(os.path.join("user", "Screenshots", n))
+
+        def recycler(path):
+            if path.endswith("b.jpg"):
+                raise cd.DeskError("Windows did not move the picture to the Recycle Bin.")
+            binned.append(os.path.basename(path))
+            os.remove(path)
+        self.assertEqual(cd.remove_shots(user, ["a.png"], recycler), 1)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.remove_shots(user, ["c.png", "b.jpg", "..\\Options.ini"], recycler)
+        self.assertEqual(str(e.exception), "1 moved to the Recycle Bin, 2 stayed. That picture is not there.")
+        self.assertEqual((binned, os.listdir(self.path("user", "Screenshots"))), (["a.png", "c.png"], ["b.jpg"]))
+        for bad in ([], None, "a.png", 5):
+            with self.assertRaises(cd.DeskError):
+                cd.remove_shots(user, bad, recycler)
+
+
 class GameOverTests(unittest.TestCase):
     """Field Desk hides while the game runs: when is the game over?"""
 

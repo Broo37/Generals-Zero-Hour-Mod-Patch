@@ -73,6 +73,8 @@ class Api:
         self._settings = cd.load_settings(settings_path)
         self._plays_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PLAYS))
         self._pictures_dir = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PICTURE_DIR))
+        self._done_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.DONE))
+        self._backup_note = ""                      # what the last backup of this run did
         cd.prune_pictures(self._pictures_dir)       # old map and screenshot pictures of our own cache
         available = [a["name"] for a in cd.list_addons(game_dir)]
         if self._settings["addons"] is None:       # first start: what GenLauncher has on is what the package holds
@@ -105,7 +107,7 @@ class Api:
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
-                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "progress": None, "message": self._message}
+                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "progress": None, "message": self._message}
 
     def _read_state(self):
         mods = self._mods()
@@ -125,7 +127,7 @@ class Api:
             progress = dict(self._progress) if self._busy and self._progress else None
         saves = cd.saves_page(self._user_dir, cd.load_plays(self._plays_path))
         guides = cd.map_guides(self._settings.get("guides_dir"))
-        maps = cd.maps_page(self._user_dir, saves["rows"], guides)
+        maps = cd.maps_page(self._user_dir, saves["rows"], guides, cd.load_done(self._done_path))
         maps["notes"] = {"folder": self._settings.get("guides_dir") or "", "count": len(guides)}
         return {
             "progress": progress,
@@ -160,6 +162,7 @@ class Api:
             "saves": saves,
             "maps": maps,
             "shots": cd.shots_page(self._user_dir) if self._user_dir else None,
+            "backups": dict(cd.backups(self._user_dir), note=self._backup_note) if self._user_dir else None,
             "replays": cd.replays_page(self._user_dir, [r["folder"] for g in maps["groups"] for r in g["rows"]]),
             "options": cd.option_settings(self._user_dir) if self._user_dir and os.path.isdir(self._user_dir) else None,
             "message": self._message,
@@ -533,6 +536,25 @@ class Api:
             self._opener(folder)
         return self._do(action)
 
+    def set_map_done(self, name, on):
+        """Tick or untick one mission as beaten (a plain folder name of Maps)."""
+        def action():
+            if not cd.map_folder(self._user_dir, name):
+                raise cd.DeskError("That folder is not there.")
+            cd.set_done(name, on, self._done_path)
+        return self._do(action)
+
+    def backup(self):
+        """Copy the saves and the settings files into a new dated folder beside the game's user folder."""
+        def action():
+            made = cd.backup_user(self._user_dir)
+            self._backup_note = f"{made['files']} files copied to {os.path.basename(made['folder'])}"
+        return self._do(action)
+
+    def remove_shots(self, names):
+        """Several screenshots to the Recycle Bin."""
+        return self._do(lambda: cd.remove_shots(self._user_dir, names, self._recycler))
+
     def remove_shot(self, name):
         """Move one screenshot to the Recycle Bin (it can be put back from there)."""
         return self._do(lambda: cd.remove_shot(self._user_dir, name, self._recycler))
@@ -551,6 +573,7 @@ class Api:
             folder = (self._mod_path() if kind == "mod" else os.path.join(self._user_dir, cd.SAVE_DIR) if kind == "saves"
                       else os.path.join(self._user_dir, cd.SHOTS_DIR) if kind == "shots"
                       else os.path.join(self._user_dir, cd.REPLAY_DIRS[1]) if kind == "replays"
+                      else cd.backups_dir(self._user_dir) if kind == "backups" and self._user_dir
                       else os.path.join(os.path.dirname(self._mods_dir), "Maps"))
             if not folder or not os.path.isdir(folder):
                 raise cd.DeskError("That folder is not there.")

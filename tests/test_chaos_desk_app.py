@@ -146,11 +146,11 @@ class ApiTests(unittest.TestCase):
 
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
-        self.assertEqual(public, ["addon_picture", "apply", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
+        self.assertEqual(public, ["addon_picture", "apply", "backup", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "set_display_mode", "set_font",
-                                  "set_girl_news", "set_girls", "set_graphics", "set_hotkeys", "set_hud",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "set_display_mode", "set_font",
+                                  "set_girl_news", "set_girls", "set_graphics", "set_hotkeys", "set_hud", "set_map_done",
                                   "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom",
                                   "shot_picture", "state", "toggle_addon"])
 
@@ -702,6 +702,34 @@ class ApiTests(unittest.TestCase):
             raise cd.DeskError("Windows did not move the picture to the Recycle Bin.")
         s = self.api(recycler=refuses).remove_shot("sshot_2.jpg")
         self.assertEqual((s["message"], s["shots"]["count"]), ("Windows did not move the picture to the Recycle Bin.", 1))
+
+    def test_ticks_backup_and_several_screenshots(self):
+        docs = os.path.dirname(self.maps)
+        os.makedirs(os.path.join(self.maps, "China01 Chaos Tank"))
+        os.makedirs(os.path.join(docs, "Screenshots"))
+        os.makedirs(os.path.join(docs, "Save"))
+        for n in (os.path.join("Screenshots", "a.png"), os.path.join("Screenshots", "b.png"), "Options.ini", os.path.join("Save", "1.sav")):
+            self.put(os.path.join(docs, n))
+        api = self.api()
+        row = lambda s: s["maps"]["groups"][0]["rows"][0]                              # noqa: E731
+        self.assertFalse(row(api.state())["done"])
+        self.assertTrue(row(api.set_map_done("China01 Chaos Tank", True))["done"])
+        self.assertTrue(row(self.api().state())["done"])                               # kept beside the settings
+        self.assertFalse(row(api.set_map_done("China01 Chaos Tank", False))["done"])
+        self.assertEqual(api.set_map_done("Not There", True)["message"], "That folder is not there.")
+        self.assertEqual(api.set_map_done("China01 Chaos Tank", "yes")["message"], "That is not a mission to tick.")
+        s = api.state()["backups"]
+        self.assertEqual((s["count"], s["note"]), (0, ""))
+        s = api.backup()
+        self.assertEqual((s["message"], s["backups"]["count"]), ("", 1))
+        self.assertTrue(s["backups"]["note"].startswith("2 files copied to 20"))
+        self.assertEqual(sorted(os.listdir(os.path.join(s["backups"]["folder"], s["backups"]["last"]))), ["Options.ini", "Save"])
+        api.open_folder("backups")
+        self.assertEqual(self.opened, [s["backups"]["folder"]])
+        s = api.remove_shots(["a.png", "b.png"])
+        self.assertEqual((s["message"], s["shots"]["count"], len(self.binned)), ("", 0, 2))
+        self.assertEqual(api.remove_shots(["a.png"])["message"], "0 moved to the Recycle Bin, 1 stayed. That picture is not there.")
+        self.assertEqual(api.remove_shots([])["message"], "No pictures were picked.")
 
     def test_open_folder(self):
         api = self.api()
