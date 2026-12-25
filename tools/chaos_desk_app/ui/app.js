@@ -496,7 +496,7 @@
     (state.groups || []).concat([""]).forEach(function (group) {
       var members = state.addons.filter(function (a) { return (a.group || "") === group; });
       if (!members.length) return;
-      if (PICKERS[group]) {                         // one of a few, as cards: the mod's own, or one of the add-ons
+      if (PICKERS[group]) {                         // one of a few, as cards
         addons.appendChild(el("li", "head", group));
         addons.appendChild(pickerRow(group, members));
         return;
@@ -785,14 +785,13 @@
     else delete pictures[name];
   }
 
-  // A pick-one group shown as cards. The first card is "none of them": the mod's own.
-  var PICKERS = { "Bottom bar": ["Chaos\u2019s own bar", "The bar the mod ships with"] };
+  // A pick-one group shown as cards, one per add-on. With none picked the game shows the mod's own.
+  var PICKERS = { "Bottom bar": true };
 
   function pickerRow(group, members) {
     var li = el("li", "cards"), box = el("div", "cardrow");
     box.setAttribute("role", "radiogroup");
     box.setAttribute("aria-label", group);
-    var on = members.filter(function (a) { return a.on; })[0];
     function card(name, note, picked, locked, tag, a, pick) {
       var b = el("button", "card");
       b.type = "button";
@@ -818,8 +817,6 @@
       b.addEventListener("click", function () { if (!picked) pick(); });
       return b;
     }
-    box.appendChild(card(PICKERS[group][0], PICKERS[group][1], !on, false, "", null,
-      function () { if (on) call("toggle_addon", on.name, false); }));
     members.forEach(function (a) {
       var locked = !a.ready || a.needs_build;
       box.appendChild(card(a.name, a.note, a.on, locked,

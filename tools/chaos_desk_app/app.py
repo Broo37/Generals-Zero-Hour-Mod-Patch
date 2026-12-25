@@ -143,7 +143,7 @@ class Api:
                         "picture": bool(cd.addon_picture_file(a["name"], self._game_dir)),
                         "wanted": a["name"].lower() in cd.ADDON_WANTED,
                         "needs_build": a["name"] == cd.LIVE_LOOK and not live}
-                       for a in addons],
+                       for a in cd.shown_addons(addons, chosen)],
             "groups": [title for title, _ in cd.GROUPS],
             "names": dict(cd.names_settings(self._user_dir), sizes=list(cd.NAME_SIZES), live=live),
             "pending": cd.pending(self._settings),

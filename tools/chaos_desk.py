@@ -331,6 +331,16 @@ def list_addons(game_dir=vm.GAME_DIR):
             for n in names]
 
 
+# Add-on folders the list does not show (the user's call, 2026-12-25): Vanguard's own zoom setting replaces the first,
+# the second was never installed. The folders stay; one that is switched on is still shown, so it can be switched off.
+ADDON_HIDDEN = {"chaos zoom out", "classic cameos for sw"}
+
+
+def shown_addons(addons, chosen):
+    on = set(chosen)
+    return [a for a in addons if a["name"].lower() not in ADDON_HIDDEN or a["name"] in on]
+
+
 def _ready(addon_dir):
     try:
         versions = [v for v in os.listdir(addon_dir) if os.path.isdir(os.path.join(addon_dir, v))]

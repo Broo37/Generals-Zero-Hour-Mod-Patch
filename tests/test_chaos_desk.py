@@ -185,6 +185,12 @@ class AddonTests(Folders):
         self.assertEqual(cd.list_addons(self.path("nowhere")), [])
 
     def test_clean_addons_drops_missing(self):
+        # rows the list leaves out (Vanguard's own setting does the zoom; the other was never installed), unless one is on
+        rows = [{"name": n} for n in ("Chaos Private Tweaks", "Chaos Zoom Out", "Classic Cameos for SW", "Ctrl Bar Pro")]
+        self.assertEqual([a["name"] for a in cd.shown_addons(rows, [])], ["Chaos Private Tweaks", "Ctrl Bar Pro"])
+        self.assertEqual([a["name"] for a in cd.shown_addons(rows, ["Chaos Zoom Out"])],
+                         ["Chaos Private Tweaks", "Chaos Zoom Out", "Ctrl Bar Pro"])
+        self.assertEqual(cd.shown_addons([{"name": "CHAOS ZOOM OUT"}], []), [])
         available = ["Chaos Cameo Names", "Chaos Zoom Out", "Ctrl Bar Pro"]
         self.assertEqual(cd.clean_addons(["Ctrl Bar Pro", "Gone", "Chaos Zoom Out", "Ctrl Bar Pro"], available),
                          (["Chaos Zoom Out", "Ctrl Bar Pro"], ["Gone"]))

@@ -838,6 +838,17 @@ class FirstCopyTests(unittest.TestCase):
         self.assertFalse(w.find("No window has this title 9d2c"))
 
 
+class BarPickerTests(unittest.TestCase):
+    """The Bottom bar cards are the bar add-ons only: no card for the mod's own bar."""
+
+    def test_no_card_for_the_mods_own_bar(self):
+        with open(os.path.join(os.path.dirname(desk_app.__file__), "ui", "app.js"), encoding="utf-8") as f:
+            app = f.read()
+        self.assertNotIn("own bar", app)
+        self.assertNotIn("The bar the mod ships with", app)
+        self.assertIn('var PICKERS = { "Bottom bar": true };', app)
+
+
 class RowIconTests(unittest.TestCase):
     """The icons of the Settings rows: ROW_ICONS in ui/app.js names drawings that ui/icons.js must have."""
 
