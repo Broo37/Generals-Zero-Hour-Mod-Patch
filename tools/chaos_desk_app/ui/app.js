@@ -21,6 +21,11 @@
     return Math.max(1, Math.round(bytes / 1024)) + " KB";
   }
 
+  function hours(seconds) {
+    var m = Math.round(seconds / 60);
+    return m < 1 ? "under a minute" : m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
+  }
+
   function day(seconds) {
     var d = new Date(seconds * 1000);
     return d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
@@ -345,6 +350,14 @@
     ours.hidden = !anyOurs;
 
     var d = state.details, plain = state.mod === state.zero_hour;
+    var mine = ((state.played && state.played.mods) || []).filter(function (m) { return m.mod === state.mod; })[0];
+    $("mod-played").hidden = !mine;
+    if (mine) {
+      $("mod-played").textContent = (mine.week ? "Played " + hours(mine.week) + " in the last 7 days, " + hours(mine.total) + " in all"
+        : "Played " + hours(mine.total) + " in all, none in the last 7 days")
+        + " (" + mine.sessions + (mine.sessions === 1 ? " session)." : " sessions).");
+      $("mod-played").title = "Counted from Play in Field Desk until the game closes, since 25 Dec 2026.";
+    }
     $("mod-name").textContent = state.mod;
     $("mod-facts").textContent = plain
       ? "The game as Vanguard ships it, with no mod."
@@ -900,8 +913,12 @@
   // ---- the Saves page: what the game wrote in each save; nothing here changes anything
   var savesDrawn = null;
 
+  function mapsMark() {
+    return state && state.maps ? String(state.maps.groups.reduce(function (n, g) { return n + g.rows.length; }, 0)) : "";
+  }
+
   function drawSaves() {
-    var s = state && state.saves, mark = JSON.stringify(s);
+    var s = state && state.saves, mark = JSON.stringify(s) + mapsMark();
     if (mark === savesDrawn) return;
     savesDrawn = mark;
     var list = $("saves-list"), rows = s && s.found ? s.rows : [];
@@ -923,7 +940,7 @@
       what.appendChild(el("span", "name", r.name));
       if (r.between) what.appendChild(el("span", "tag", "between missions"));
       if (!r.read) what.appendChild(el("span", "tag", "could not be read"));
-      if (r.map) what.appendChild(el("small", "", r.map));
+      if (r.map) what.appendChild(mapLink("small", "", r.map, r.map));
       li.appendChild(what);
       var from = el("span", "from" + (r.mod ? "" : " unknown"), r.mod || "not known");
       if (r.mod && !r.sure) { from.appendChild(el("small", "", "probably")); from.title = "A guess from the save\u2019s name: it was made before Field Desk kept a note of each Play."; }
@@ -1000,6 +1017,7 @@
       box.appendChild(head);
       g.rows.forEach(function (r) {
         var li = el("li"), what = el("span", "what"), open = el("button", "open"), pic = el("button", "mappic");
+        li.setAttribute("data-folder", r.folder.toLowerCase());
         pic.type = "button";
         pic.setAttribute("aria-label", "Picture of " + r.folder);
         pic.addEventListener("click", function () { openPicture(r.folder, g.title, "map_picture", r.folder); });
@@ -1049,6 +1067,42 @@
     filterMaps();
   }
 
+  // a save or a replay names its map: one click shows that map's row on the Maps page
+  function mapFolder(name) {
+    var want = String(name || "").toLowerCase().replace(/\.map$/, ""), hit = "";
+    if (!want || !state || !state.maps) return "";
+    state.maps.groups.forEach(function (g) { g.rows.forEach(function (r) { if (r.folder.toLowerCase() === want) hit = r.folder; }); });
+    return hit;
+  }
+
+  function goMap(folder) {
+    page = "maps";
+    mapSide = "All";
+    $("maps-search").value = "";
+    showPage();
+    filterMaps();
+    var want = folder.toLowerCase(), row = null;
+    Array.prototype.forEach.call(document.querySelectorAll("#maps-list li"), function (li) {
+      li.classList.remove("found");
+      if (li.getAttribute("data-folder") === want) row = li;
+    });
+    if (!row) return;
+    row.classList.add("found");
+    row.scrollIntoView({ block: "center" });
+    var first = row.querySelector("button.open");
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  function mapLink(tag, cls, text, name) {
+    var folder = mapFolder(name);
+    if (!folder) return el(tag, cls, text);
+    var b = el("button", "maplink" + (cls ? " " + cls : ""), text);
+    b.type = "button";
+    b.title = "Show this map on the Maps page";
+    b.addEventListener("click", function () { goMap(folder); });
+    return b;
+  }
+
   function filterMaps() {
     var words = $("maps-search").value.toLowerCase().split(/\s+/).filter(Boolean), shown = 0, all = 0;
     Array.prototype.forEach.call(document.querySelectorAll("#maps-sides button"), function (b) {
@@ -1087,7 +1141,7 @@
   }
 
   function drawReplays() {
-    var p = state && state.replays, mark = JSON.stringify(p);
+    var p = state && state.replays, mark = JSON.stringify(p) + mapsMark();
     if (mark === replaysDrawn) return;
     replaysDrawn = mark;
     var list = $("replays-list"), n = p ? p.rows.length : 0;
@@ -1102,7 +1156,8 @@
     ["Played", "Map", "Against", "Length", "Size"].forEach(function (w) { cols.appendChild(el("span", "", w)); });
     list.appendChild(cols);
     p.rows.forEach(function (r) {
-      var li = el("li"), name = el("span", "name", r.map || r.file);
+      var li = el("li"), name = el("span", "name");
+      name.appendChild(mapLink("span", "", r.map || r.file, r.map));
       var when = new Date(r.when * 1000);
       li.appendChild(el("span", "when", day(r.when) + ", " + when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })));
       if (r.last) name.appendChild(el("span", "tag", "Last match"));
@@ -1222,11 +1277,62 @@
     $("page-mods").setAttribute("aria-pressed", page === "mods" ? "true" : "false");
     $("page-settings").setAttribute("aria-pressed", page === "settings" ? "true" : "false");
     $("mods-dot").hidden = !(state && state.pending && page === "settings");
-    ["graphics", "sound", "controls", "screen", "patches"].forEach(function (s) {
+    ["graphics", "sound", "controls", "screen", "patches", "storage"].forEach(function (s) {
       $("settings-" + s).hidden = s !== section;
       if (s === section) $("section-" + s).setAttribute("aria-current", "true");
       else $("section-" + s).removeAttribute("aria-current");
     });
+  }
+
+  // ---- Settings, Disk space: asked for when the section opens (counting 200 map folders is not for every state)
+  var storageAsked = false;
+
+  function drawStorage(rows) {
+    var list = $("storage"), total = 0, files = 0, most = 1;
+    list.innerHTML = "";
+    rows.forEach(function (r) { total += r.bytes; files += r.files; most = Math.max(most, r.bytes); });
+    $("storage-lead").textContent = !rows.length ? "The game's folders could not be read."
+      : "What the game's folders hold on this PC. Nothing here removes anything.";
+    rows.forEach(function (r) {
+      var li = el("li"), bar = el("span", "meter"), fill = document.createElement("i");
+      li.appendChild(el("span", "name", r.what));
+      fill.style.width = (r.bytes ? Math.max(1, Math.round(100 * r.bytes / most)) : 0) + "%";
+      if (!r.bytes) fill.style.minWidth = "0";
+      bar.appendChild(fill);
+      li.appendChild(bar);
+      li.appendChild(el("span", "size", r.bytes ? size(r.bytes) : "empty"));
+      li.appendChild(el("span", "files", r.files + (r.files === 1 ? " file" : " files")));
+      if (r.kind && r.files) {
+        var b = el("button", "quiet out"), ic = el("span", "ic");
+        b.type = "button";
+        window.setIcon(ic, "folder");
+        b.appendChild(ic);
+        b.appendChild(document.createTextNode("Open folder"));
+        b.setAttribute("aria-label", "Open folder: " + r.what);
+        b.addEventListener("click", function () { call("open_folder", r.kind); });
+        li.appendChild(b);
+      } else li.appendChild(el("span", "", ""));
+      list.appendChild(li);
+    });
+    if (rows.length) {
+      var sum = el("li", "sum");
+      sum.appendChild(el("span", "name", "All together"));
+      sum.appendChild(el("span", "", ""));
+      sum.appendChild(el("span", "size", size(total)));
+      sum.appendChild(el("span", "files", files + " files"));
+      sum.appendChild(el("span", "", ""));
+      list.appendChild(sum);
+    }
+  }
+
+  function askStorage() {
+    if (storageAsked) return;
+    storageAsked = true;
+    $("storage-lead").textContent = "Counting\u2026";
+    var done = function (rows) { storageAsked = false; if (page === "settings" && section === "storage") drawStorage(rows || []); };
+    if (sample) done(window.sampleStorage());
+    else if (api() && api().storage) api().storage().then(done, function () { done([]); });
+    else done([]);
   }
 
   function api() { return window.pywebview && window.pywebview.api; }
@@ -1293,20 +1399,28 @@
   $("saves-search").addEventListener("input", filterSaves);
   $("open-saves").addEventListener("click", function () { call("open_folder", "saves"); });
   $("keys-search").addEventListener("input", filterKeys);
-  $("page-settings").addEventListener("click", function () { page = page === "settings" ? "mods" : "settings"; showPage(); });
+  $("page-settings").addEventListener("click", function () {
+    page = page === "settings" ? "mods" : "settings";
+    showPage();
+    if (page === "settings" && section === "storage") askStorage();
+  });
   $("settings-back").addEventListener("click", function () { page = "mods"; showPage(); $("page-settings").focus(); });
   $("log-toggle").addEventListener("click", function () { showLog = !showLog; draw(state); });
   $("tab-addons").addEventListener("click", function () { tab = "addons"; showPage(); });
   $("tab-contents").addEventListener("click", function () { tab = "contents"; showPage(); });
-  ["graphics", "sound", "controls", "screen", "patches"].forEach(function (s) {
-    $("section-" + s).addEventListener("click", function () { section = s; showPage(); });
+  ["graphics", "sound", "controls", "screen", "patches", "storage"].forEach(function (s) {
+    $("section-" + s).addEventListener("click", function () { section = s; showPage(); if (s === "storage") askStorage(); });
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
     if (["mods", "settings", "keys", "saves", "maps", "shots", "replays"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
-    section = (location.search.match(/section=(graphics|sound|controls|screen|patches)/) || [])[1] || "graphics";
+    section = (location.search.match(/section=(graphics|sound|controls|screen|patches|storage)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
+    if (page === "settings" && section === "storage") window.addEventListener("load", function () { setTimeout(askStorage, 50); });
+    if (/go=map/.test(location.search)) window.addEventListener("load", function () {          // ?go=map: the first save's map link
+      setTimeout(function () { var l = document.querySelector("#saves-list .maplink"); if (l) l.click(); }, 80);
+    });
     if (/pick=1/.test(location.search)) window.addEventListener("load", function () {          // ?pick=1: picking, three picked
       setTimeout(function () {
         $("pick-shots").click();

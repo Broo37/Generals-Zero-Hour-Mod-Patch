@@ -140,6 +140,13 @@
   state.shots = /shots=none/.test(location.search) ? { found: true, count: 0, bytes: 0, rows: [] } : { found: true, count: 14, bytes: 14 * 6200000, rows: [] };
   for (var si = 0; si < 14; si++) state.shots.rows.push({ file: "sshot_202612" + (25 - (si > 4 ? 1 : 0) - (si > 10 ? 1 : 0)) + "_09" + (59 - si * 3) + "14_" + (100 + si) + (si % 3 ? ".jpg" : ".png"),
     when: 1798153011 - si * 1700 - (si > 4 ? 86400 : 0) - (si > 10 ? 86400 : 0), bytes: si % 3 ? 900000 + si * 40000 : 9100000 });
+  state.played = { mods: [{ mod: "Shockwave Chaos", week: 22380, total: 148500, sessions: 31 }, { mod: "Contra X", week: 0, total: 5400, sessions: 2 }], week: 22380, total: 153900 };
+  window.sampleStorage = function () {
+    return [{ what: "Screenshots", kind: "shots", bytes: 443000000, files: 65 }, { what: "Maps", kind: "maps", bytes: 211000000, files: 804 },
+      { what: "Saved games", kind: "saves", bytes: 96000000, files: 41 }, { what: "Replays", kind: "replays", bytes: 47000000, files: 9 },
+      { what: "Field Desk picture cache", kind: "", bytes: 9100000, files: 268 }, { what: "Backups", kind: "backups", bytes: 3200000, files: 174 },
+      { what: "Game diary and logs", kind: "", bytes: 76000, files: 2 }];
+  };
   state.backups = { folder: "D:\\Docs\\Field Desk backups", count: 3, last: "2026-12-20 201500", when: 1797721200, note: "" };
   state.replays = { found: true, rows: [
     { file: "00000000.rep", folder: "Replays", when: 1798150000, seconds: 2710, map: "USA11 Chaos Laser - Soft", players: ["ME"], computers: ["Hard", "Hard", "Brutal"], bytes: 9400000, last: true, read: true },

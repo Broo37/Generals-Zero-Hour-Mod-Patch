@@ -152,7 +152,7 @@ class ApiTests(unittest.TestCase):
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "set_display_mode", "set_font",
                                   "set_girl_news", "set_girls", "set_graphics", "set_hotkeys", "set_hud", "set_map_done",
                                   "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom",
-                                  "shot_picture", "state", "toggle_addon"])
+                                  "shot_picture", "state", "storage", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
         s = self.api().state()
@@ -328,6 +328,21 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api._window.did, ["hide", "show", "restore", "js"])
         self.assertEqual(answers, [])
         self.assertEqual(len(self.started), 1)
+        played = api.state()["played"]                       # the game's end was noted: the session is timed
+        self.assertEqual([(m["mod"], m["sessions"]) for m in played["mods"]], [(api.state()["mod"], 1)])
+        self.assertLess(played["total"], 60)
+
+    def test_a_play_whose_end_was_not_seen_is_not_timed_and_storage_answers(self):
+        api = self.api()                                     # no window: nothing watches the game
+        self.assertEqual(api.play()["message"], "")
+        self.assertEqual(api.state()["played"], {"mods": [], "week": 0, "total": 0})
+        docs = os.path.dirname(self.maps)
+        os.makedirs(os.path.join(docs, "Screenshots"))
+        self.put(os.path.join(docs, "Screenshots", "a.png"))
+        rows = {r["what"]: r for r in api.storage()}
+        self.assertEqual(sorted(rows), ["Backups", "Field Desk picture cache", "Game diary and logs", "Maps", "Replays",
+                                        "Saved games", "Screenshots"])
+        self.assertEqual((rows["Screenshots"]["files"], rows["Screenshots"]["kind"]), (1, "shots"))
 
     def test_a_refused_or_failed_play_leaves_the_window_alone(self):
         self.is_running = True

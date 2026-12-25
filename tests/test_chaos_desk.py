@@ -1002,6 +1002,47 @@ class ProgressAndBackupTests(Folders):
                 cd.remove_shots(user, bad, recycler)
 
 
+class PlayTimeAndStorageTests(Folders):
+    def test_sessions_and_play_time(self):
+        path = self.path("desk", "plays.json")
+        cd.note_play_end(path, now=5)                                   # nothing to end: no file is made
+        self.assertEqual(cd.load_sessions(path), [])
+        cd.note_play("Shockwave Chaos", path, now=1000)
+        cd.note_play_end(path, now=4600)
+        cd.note_play_end(path, now=9999)                                # already ended: stays
+        cd.note_play("Contra X", path, now=10000)                       # its ending was never seen
+        cd.note_play("Shockwave Chaos", path, now=20000)
+        cd.note_play_end(path, now=20000 + 30 * 3600)                   # left on: counts as 24 h
+        self.assertEqual(cd.load_sessions(path), [{"at": 1000.0, "mod": "Shockwave Chaos", "until": 4600.0},
+                                                  {"at": 10000.0, "mod": "Contra X", "until": None},
+                                                  {"at": 20000.0, "mod": "Shockwave Chaos", "until": 128000.0}])
+        self.assertEqual(cd.load_plays(path), [(1000.0, "Shockwave Chaos"), (10000.0, "Contra X"), (20000.0, "Shockwave Chaos")])
+        t = cd.play_time(cd.load_sessions(path), now=130000)
+        self.assertEqual(t, {"mods": [{"mod": "Shockwave Chaos", "week": 3600 + 86400, "total": 3600 + 86400, "sessions": 2}],
+                             "week": 90000, "total": 90000})
+        week = cd.WEEK
+        t = cd.play_time([{"at": 0.0, "mod": "A", "until": 600.0}, {"at": week - 100.0, "mod": "A", "until": week + 500.0},
+                          {"at": week + 1000.0, "mod": "B", "until": week + 1300.0}], now=2 * week + 200)
+        self.assertEqual(t["mods"], [{"mod": "A", "week": 300, "total": 1200, "sessions": 2}, {"mod": "B", "week": 300, "total": 300, "sessions": 1}])
+        self.assertEqual(cd.play_time([]), {"mods": [], "week": 0, "total": 0})
+
+    def test_storage(self):
+        user = self.path("docs", "GeneralsZH")
+        self.assertEqual(cd.storage(""), [])
+        for name, n in ((os.path.join("Screenshots", "a.png"), 500), (os.path.join("Maps", "M", "M.map"), 300),
+                        (os.path.join("Maps", "M", "map.ini"), 20), (os.path.join("Save", "1.sav"), 100),
+                        (os.path.join("Replays", "r.rep"), 40), (os.path.join("ArchivedReplays", "x.rep"), 30),
+                        ("generals-stderr.log", 7), ("Options.ini", 9), (os.path.join("FlightRecorder", "s.log"), 3)):
+            self.write(os.path.join("docs", "GeneralsZH", name), b"x" * n)
+        self.write(os.path.join("docs", "Field Desk backups", "2026-12-25 100000", "Options.ini"), b"x" * 9)
+        self.write(os.path.join("cache", "map-1.jpg"), b"x" * 60)
+        rows = cd.storage(user, self.path("cache"))
+        self.assertEqual([(r["what"], r["kind"], r["bytes"], r["files"]) for r in rows], [
+            ("Screenshots", "shots", 500, 1), ("Maps", "maps", 320, 2), ("Saved games", "saves", 100, 1),
+            ("Replays", "replays", 70, 2), ("Field Desk picture cache", "", 60, 1), ("Game diary and logs", "", 10, 2),
+            ("Backups", "backups", 9, 1)])
+
+
 class GameOverTests(unittest.TestCase):
     """Field Desk hides while the game runs: when is the game over?"""
 

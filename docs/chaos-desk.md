@@ -650,3 +650,26 @@ User checks: (1) tick a mission you have beaten: green check, the set's head cou
 of Field Desk; (2) Saves -> Back up saves and settings: the line names the new folder, Open backups folder shows it
 with Save and the .ini files inside; (3) Screenshots -> Pick several, click a few, Move to Recycle Bin twice: they
 leave the page and are in the Windows Recycle Bin.
+
+## Play time, Disk space, links to a map (2026-12-25)
+
+User: "continue next task until completed bro" = the three ideas left on my list. Built on branch `field-desk-more`.
+
+- **Play time** (Library, under the mod's facts): "Played 6 h 13 min in the last 7 days, 41 h 15 min in all (31
+  sessions)". Each Play was already noted in `plays.json`; now the end of the game is noted too
+  (`cd.note_play_end`, called when the hidden window comes back), and `cd.play_time` adds the sessions up per mod
+  (state key "played"). Only sessions whose end Field Desk saw are counted: none from before this day, none started
+  from Vanguard's own launcher, none where Field Desk was closed while the game ran. A session counts for 24 h at
+  most. The line is hidden until a mod has one timed session.
+- **Disk space** (Settings, last section): Screenshots, Maps, Saved games, Replays (both folders), Backups, the
+  game diary and logs, our picture cache; a bar, the size, the file count and "Open folder" each, largest first,
+  and a total (`cd.storage`, `Api.storage`: asked for when the section opens, not part of every state). Read only.
+  On this PC the count takes well under a second.
+- **Links to a map**: on Saves the map name under a save, and on Replays the map name, are underlined when that map
+  is in the Maps folder; a click opens the Maps page with that row marked and in view (`mapFolder`, `goMap`,
+  `mapLink` in app.js; page only, no new Api method).
+- Checked with sample data in a browser; `cd.storage` on the real folders. Not yet seen by the user.
+
+User checks: (1) press Play, play a little, quit: the Library line under the mod's name shows the time played;
+(2) Settings -> Disk space: seven rows, Screenshots near 420 MB, Open folder opens the right folder; (3) Saves:
+click an underlined map name -> the Maps page shows that mission marked; the same from Replays.

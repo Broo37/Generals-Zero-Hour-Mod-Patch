@@ -50,6 +50,7 @@
       <div class="info">
         <h1 id="mod-name"></h1>
         <p id="mod-facts"></p>
+        <p id="mod-played" hidden></p>
       </div>
     </div>
 
@@ -198,6 +199,7 @@
         <li><button type="button" id="section-controls"><span class="ic" data-icon="mouse" data-size="20"></span><span>Controls<small>Mouse, scrolling, clocks</small></span></button></li>
         <li><button type="button" id="section-screen"><span class="ic" data-icon="hud" data-size="20"></span><span>Game screen<small>Our build's extras</small></span></button></li>
         <li><button type="button" id="section-patches"><span class="ic" data-icon="wrench" data-size="20"></span><span>Patches<small>Only for this copy of the game</small></span></button></li>
+        <li><button type="button" id="section-storage"><span class="ic" data-icon="disk" data-size="20"></span><span>Disk space<small>What the game keeps on this PC</small></span></button></li>
       </ul>
     </div>
   </nav>
@@ -265,6 +267,11 @@
    <div id="settings-patches">
     <div class="title"><h2>Vanguard patches</h2><p>Only for this copy of the game.</p></div>
     <ul class="switches" id="patches"></ul>
+   </div>
+
+   <div id="settings-storage">
+    <div class="title"><h2>Disk space</h2><p id="storage-lead">What the game&#8217;s folders hold on this PC. Nothing here removes anything.</p></div>
+    <ul class="storage" id="storage"></ul>
    </div>
   </section>
  </div>

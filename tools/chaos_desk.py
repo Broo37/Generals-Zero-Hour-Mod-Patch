@@ -1706,16 +1706,112 @@ def load_plays(path=PLAYS):
         return []
 
 
+def load_sessions(path=PLAYS):
+    """[{"at", "mod", "until"}] oldest first: each Play, and when its game ended (None when that was not seen)."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        out = []
+        for p in data:
+            if isinstance(p, dict):
+                until = p.get("until")
+                out.append({"at": float(p["at"]), "mod": str(p["mod"]),
+                            "until": float(until) if isinstance(until, (int, float)) and not isinstance(until, bool) else None})
+        return sorted(out, key=lambda s: s["at"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def _keep_sessions(sessions, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        json.dump([{k: v for k, v in s.items() if v is not None} for s in sessions[-PLAYS_KEEP:]], f)
+    os.replace(path + ".new", path)
+
+
 def note_play(mod, path=PLAYS, now=None):
     """Remember that `mod` was started now. Never raises: a note must not stop Play."""
     try:
-        plays = load_plays(path) + [(time.time() if now is None else float(now), str(mod))]
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path + ".new", "w", encoding="utf-8") as f:
-            json.dump([{"at": at, "mod": m} for at, m in plays[-PLAYS_KEEP:]], f)
-        os.replace(path + ".new", path)
+        with _WRITING:
+            _keep_sessions(load_sessions(path) + [{"at": time.time() if now is None else float(now), "mod": str(mod),
+                                                   "until": None}], path)
     except Exception:                                  # noqa: BLE001
         pass
+
+
+def note_play_end(path=PLAYS, now=None):
+    """Remember that the game of the last Play ended now. Never raises."""
+    try:
+        with _WRITING:
+            sessions, now = load_sessions(path), time.time() if now is None else float(now)
+            if sessions and sessions[-1]["until"] is None and now >= sessions[-1]["at"]:
+                sessions[-1]["until"] = now
+                _keep_sessions(sessions, path)
+    except Exception:                                  # noqa: BLE001
+        pass
+
+
+PLAY_LONGEST = 24 * 3600               # a longer "session" is a PC left on or a missed ending: counted as this much
+WEEK = 7 * 86400
+
+
+def play_time(sessions, now=None):
+    """{"mods": [{"mod", "week": seconds in the last 7 days, "total": seconds, "sessions": timed Plays}] longest
+    total first, "week", "total"}. Only Plays whose ending was seen are counted."""
+    now, mods = time.time() if now is None else now, {}
+    for s in sessions:
+        if s["until"] is None or s["until"] < s["at"]:
+            continue
+        seconds = min(s["until"] - s["at"], PLAY_LONGEST)
+        m = mods.setdefault(s["mod"], {"mod": s["mod"], "week": 0, "total": 0, "sessions": 0})
+        m["total"] += seconds
+        m["sessions"] += 1
+        if s["until"] >= now - WEEK:
+            m["week"] += min(seconds, s["until"] - (now - WEEK))
+    rows = sorted(mods.values(), key=lambda m: (-m["total"], m["mod"].lower()))
+    for m in rows:
+        m["week"], m["total"] = int(round(m["week"])), int(round(m["total"]))
+    return {"mods": rows, "week": sum(m["week"] for m in rows), "total": sum(m["total"] for m in rows)}
+
+
+# ---------------------------------------------------------------- storage (read only)
+
+def _folder_size(folder, kinds=None, deep=True):
+    """(bytes, files) of a folder; a missing one is (0, 0). `kinds`: only files ending so."""
+    size = files = 0
+    try:
+        with os.scandir(folder) as found:
+            for e in found:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        if deep:
+                            more = _folder_size(e.path, kinds)
+                            size, files = size + more[0], files + more[1]
+                    elif kinds is None or e.name.lower().endswith(kinds):
+                        size, files = size + e.stat().st_size, files + 1
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return size, files
+
+
+def storage(user_dir, cache_dir=PICTURE_DIR):
+    """What the game's user folder and our own cache hold: [{"what", "kind" (an open_folder word, or ""), "bytes",
+    "files"}], largest first."""
+    if not user_dir:
+        return []
+    u = lambda *p: os.path.join(user_dir, *p)                                         # noqa: E731
+    replays = [_folder_size(u(d)) for d in REPLAY_DIRS]
+    logs = _folder_size(user_dir, (".log",), deep=False)
+    recorder = _folder_size(u("FlightRecorder"))
+    rows = [("Screenshots", "shots", _folder_size(u(SHOTS_DIR))), ("Maps", "maps", _folder_size(u(MAPS_DIR))),
+            ("Saved games", "saves", _folder_size(u(SAVE_DIR))),
+            ("Replays", "replays", (sum(r[0] for r in replays), sum(r[1] for r in replays))),
+            ("Backups", "backups", _folder_size(backups_dir(user_dir))),
+            ("Game diary and logs", "", (logs[0] + recorder[0], logs[1] + recorder[1])),
+            ("Field Desk picture cache", "", _folder_size(cache_dir))]
+    return sorted(({"what": w, "kind": k, "bytes": s[0], "files": s[1]} for w, k, s in rows), key=lambda r: -r["bytes"])
 
 
 def save_mod(row, plays):

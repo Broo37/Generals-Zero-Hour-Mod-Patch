@@ -107,7 +107,7 @@ class Api:
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
-                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "progress": None, "message": self._message}
+                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
 
     def _read_state(self):
         mods = self._mods()
@@ -163,6 +163,7 @@ class Api:
             "maps": maps,
             "shots": cd.shots_page(self._user_dir) if self._user_dir else None,
             "backups": dict(cd.backups(self._user_dir), note=self._backup_note) if self._user_dir else None,
+            "played": cd.play_time(cd.load_sessions(self._plays_path)),
             "replays": cd.replays_page(self._user_dir, [r["folder"] for g in maps["groups"] for r in g["rows"]]),
             "options": cd.option_settings(self._user_dir) if self._user_dir and os.path.isdir(self._user_dir) else None,
             "message": self._message,
@@ -474,6 +475,7 @@ class Api:
                 cd.wait_for_game_over(running, sleep=self._sleep)
             except Exception:
                 pass                                  # whatever went wrong, the user gets the launcher back
+            cd.note_play_end(self._plays_path)        # for the play time on the Library page
             self._come_back(window)
 
         if self._threaded:
@@ -567,6 +569,14 @@ class Api:
                 raise cd.DeskError("That picture is not there.")
             self._opener(file)
         return self._do(action)
+
+    def storage(self):
+        """What the game's folders and our picture cache hold on disk, largest first (read only; asked for by the
+        Disk space section, not part of every state)."""
+        try:
+            return cd.storage(self._user_dir, self._pictures_dir)
+        except Exception:                             # noqa: BLE001 - a page question must not raise
+            return []
 
     def open_folder(self, kind):
         def action():
