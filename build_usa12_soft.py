@@ -16,6 +16,11 @@ What the copy changes (everything else is udr's):
    clocks, the on-screen timer or the speech. Every later step (warnings, launch, defeat) waits for one of those clocks,
    and a timer that never started never expires (ScriptEngine::evaluateTimer).
 
+5. The GLA's Scud Storm and Karl gun fire at most once in COOLDOWN seconds (20 minutes; the user's call 2026-12-25: "on
+   enemy give them cooldown 20 minute"). udr fires each as soon as it has reloaded (5 minutes). The Scud Storm script
+   switches itself back on with a timer, which now holds 1200 s, not 10; "Fire Karl" starts a timer of its own when it
+   fires and waits until that timer is at 0 or below (a timer nobody started reads 0, so the first shot is not held).
+
 The mission is won as before: capture the two missile sites and the two toxin vats.
 
 Each change checks the old value first, so a map that is not this mission (or is already a soft copy) is refused.
@@ -39,12 +44,17 @@ COPIES = (("USA12 Chaos Laser - Unlocked", "USA12 Chaos Laser - Soft"),)
 
 HOLD = 1200.0                                   # seconds after the intro; the user asked for 15-30 minutes
 HOLD_TIMER = "Start Production"
+COOLDOWN = 1200.0                               # seconds between two Scud Storm shots, and between two Karl gun shots
+KARL_SCRIPT, KARL_TIMER = "Fire Karl", "Karl Cooldown"
+KARL_FIRE = ("SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST", ["Toxin_GLA", "SuperweaponKarlGerat"])
+LESS_EQUAL = 1
 
 # (script, timer it sets, old seconds, new seconds)
 CLOCKS = (
     ("Set Production Timer", HOLD_TIMER, 30.0, HOLD),
     ("!Upgrades when intro is done", "!Can build shitty stuff !", 600.0, HOLD + 600.0),
     ("JDG_Allow_BuildingUnits_EASY", "JDG_Allow_BuildingUnits_EASY_TIMER", 600.0, HOLD + 600.0),    # runs on Hard only
+    ("Attack with Scud Storm", "Scud Storm Re-enable", 10.0, COOLDOWN),
 )
 
 HELD = ("Start Building", "JMC_GLA_StartBuilding_MEDIUM_TimerExpired", "JDG_GLA_StartBuilding_EASY_TimerExpired",
@@ -96,6 +106,18 @@ def soften(buf):
     out = mapwrite.rewrite_script(out, s, replace={
         i: [] for i, name in enumerate(MISSILE_ACTIONS) if name != "MAP_REVEAL_PERMANENTLY_AT_WAYPOINT"})
     changes.append(f"script {MISSILE_SCRIPT!r} only shows the four silos: no clock, no launch")
+
+    s = _one(out, KARL_SCRIPT)
+    if ([(a.name, [p.str_value for p in a.params]) for a in s.actions] != [KARL_FIRE] or len(s.conditions) != 1
+            or any(KARL_TIMER in [p.str_value for p in x.params] for t in mapfile.iter_scripts(out)
+                   for x in [c for clause in t.conditions for c in clause] + t.actions + t.else_actions)):
+        raise ValueError(f"script {KARL_SCRIPT!r} is not udr's, or the map already uses {KARL_TIMER!r}")
+    m = mapfile.MapFile(out)
+    out = mapwrite.rewrite_script(
+        out, s, add_condition=mapwrite.encode_call(m, "Condition", "COUNTER", [KARL_TIMER, LESS_EQUAL, 0]),
+        replace={0: [mapwrite.encode_call(m, "ScriptAction", *KARL_FIRE),
+                     mapwrite.encode_call(m, "ScriptAction", "SET_MILLISECOND_TIMER", [KARL_TIMER, COOLDOWN])]})
+    changes.append(f"script {KARL_SCRIPT!r}: at most one shot in {COOLDOWN:g} s")
 
     mapswap.check_chunks(out)
     return out, changes

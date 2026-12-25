@@ -31,13 +31,18 @@ Skirmish menu runs as Medium.
 | The first Scud Storm or Karl shot comes at minute 25 at the earliest | their 5-minute countdowns can only start after the 20 minutes |
 | The later wave types and the buildable Airships / Hands of Nurgle come at minute 30 at the earliest | their clocks start after the 20 minutes too |
 | No toxin missile countdown, no launch, no defeat by it | the script that started it now only shows the four silos on the map |
+| The GLA fires a Scud Storm at most once in 20 minutes, and the Karl gun at most once in 20 minutes (udr: every 5 minutes). Added 2026-12-25, the user: "on enemy give them cooldown 20 minute" | the Scud Storm script switches itself back on after 1200 s, not 10; "Fire Karl" starts its own 1200 s timer when it fires and waits for it |
 
 Not changed: everything standing on the map (56 Demo Traps, 44 mortar sites, 38 Mega Marauders, the patrols), how hard
 the GLA attacks once it starts, and the win: capture the two missile sites and the two toxin vats. Taking one of the two
 Reinforcement Pads in the west (about 690,1900 and 790,1800) still brings udr's one-off attack group there, also early.
 Entering the GLA base with an army before minute 20 uses up the call for its two guard teams, so those never come.
 
-`tests/test_usa12_soft.py` (15 tests) plays the map's scripts second by second for a player who builds, attacks and destroys
+The Scud Storm cooldown is one for the whole GLA side: with two Scud Storms standing it is still one shot in 20 minutes.
+The clocks the game shows for the enemy's Scud Storm and Karl gun still run their 5 minutes and then stand at "ready"
+until the cooldown is over. The cooldown is one number, `COOLDOWN`.
+
+`tests/test_usa12_soft.py` (17 tests) plays the map's scripts second by second for a player who builds, attacks and destroys
 everything the map asks about at second 0, on all three difficulties.
 
 ## In-game checklist (Vanguard, start from the Skirmish menu, after restarting the game; a new match, not a save)
@@ -48,5 +53,6 @@ everything the map asks about at second 0, on all three difficulties.
 4. The GLA does attack after minute 20, and the first Scud Storm comes at minute 25 or later.
 5. After minute 30, with units in the GLA base: no toxin missile clock on the screen.
 6. The mission can still be won by capturing the two missile sites and the two toxin vats.
+7. After a Scud Storm hit, the next one comes 20 minutes later or more; the same for the Karl gun.
 
 Results: _not played yet_ (built and installed 2026-12-25).

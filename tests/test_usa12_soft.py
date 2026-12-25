@@ -67,7 +67,8 @@ class Clocks:
         if c.name == "FLAG":
             return self.flags.get(v[0], 0) == c.params[1].int_value
         if c.name == "COUNTER":
-            return COMPARE[c.params[1].int_value](self.counters.get(v[0], 0), c.params[2].int_value)
+            now = self.timers.get(v[0], self.counters.get(v[0], 0))     # a timer is a counter that counts down
+            return COMPARE[c.params[1].int_value](now, c.params[2].int_value)
         if c.name == "PLAYER_HAS_OBJECT_COMPARISON":
             return c.params[1].int_value >= 3   # "at least N": the player has them all; "none left": no
         if c.name == "SKIRMISH_SPECIAL_POWER_READY":
@@ -107,9 +108,14 @@ class Clocks:
             self.charging.setdefault("SuperweaponScudStorm", self.second)       # the GLA builds its Scud Storm
         elif a.name == "NAMED_START_SPECIAL_POWER_COUNTDOWN":
             self.charging.setdefault(v[1], self.second)
+        elif a.name == "SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST" and v[1] in self.charging:
+            self.charging[v[1]] = self.second   # fired: it reloads
 
     def times(self, *names):
         return [t for t, _s, a, _v in self.log if a in names]
+
+    def fires(self, power):
+        return [t for t, _s, a, v in self.log if a == "SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST" and v[1] == power]
 
     def first_fire(self, power):
         return min((t for t, _s, a, v in self.log if a == "SKIRMISH_FIRE_SPECIAL_POWER_AT_MOST_COST" and v[1] == power),
@@ -148,6 +154,29 @@ class SoftCopy(unittest.TestCase):
         self.assertGreaterEqual(run.first_fire("SuperweaponKarlGerat"), 25 * MINUTE)
         for power in ("SuperweaponRebelAmbush", "SuperweaponAnthraxBomb", "SuperweaponSneakAttack"):
             self.assertGreaterEqual(run.first_fire(power), 20 * MINUTE, power)
+
+    def test_scud_storm_and_karl_gun_shots_are_twenty_minutes_apart(self):
+        for power in ("SuperweaponScudStorm", "SuperweaponKarlGerat"):
+            old = Clocks(self.before, MEDIUM).run(30 * MINUTE).fires(power)
+            self.assertLess(old[1] - old[0], RELOAD + 30, power)            # udr: as soon as it has reloaded
+            for level in (EASY, MEDIUM, HARD):
+                new = Clocks(self.after, level).run(110 * MINUTE).fires(power)
+                self.assertGreaterEqual(len(new), 4, power)                 # it still fires
+                self.assertLess(new[0], 26 * MINUTE, power)                 # the first shot is not later than before
+                gaps = [b - a for a, b in zip(new, new[1:])]
+                self.assertGreaterEqual(min(gaps), 20 * MINUTE, power)
+                self.assertLess(max(gaps), 21 * MINUTE, power)
+
+    def test_fire_karl_only_gained_the_cooldown(self):
+        old = {s.name: dump(s) for s in mapfile.iter_scripts(self.before)}[soft.KARL_SCRIPT]
+        new = {s.name: dump(s) for s in mapfile.iter_scripts(self.after)}[soft.KARL_SCRIPT]
+        self.assertEqual(new[:7], old[:7])
+        self.assertEqual([c[:-1] for c in new[7]], old[7])
+        self.assertEqual([c[-1] for c in new[7]], [("COUNTER", [(0, 0.0, soft.KARL_TIMER, None), (1, 0.0, "", None),
+                                                               (0, 0.0, "", None)])])
+        self.assertEqual(new[8], old[8] + [("SET_MILLISECOND_TIMER", [(0, 0.0, soft.KARL_TIMER, None),
+                                                                      (0, soft.COOLDOWN, "", None)])])
+        self.assertNotIn(soft.KARL_TIMER, str(old) + str([dump(s) for s in mapfile.iter_scripts(self.before)]))
 
     def test_the_second_wave_types_keep_their_ten_minutes_after_the_first(self):
         run = Clocks(self.after, MEDIUM).run(40 * MINUTE)
@@ -188,7 +217,8 @@ class SoftCopy(unittest.TestCase):
         old, new = list(mapfile.iter_scripts(self.before)), list(mapfile.iter_scripts(self.after))
         self.assertEqual([s.name for s in old], [s.name for s in new])
         differ = {a.name for a, b in zip(old, new) if dump(a) != dump(b)}
-        self.assertEqual(differ, set(soft.HELD) | {c[0] for c in soft.CLOCKS} | {soft.MISSILE_SCRIPT})
+        self.assertEqual(differ, set(soft.HELD) | {c[0] for c in soft.CLOCKS} | {soft.MISSILE_SCRIPT,
+                                                                                 soft.KARL_SCRIPT})
 
     def test_held_scripts_only_gained_the_hold(self):
         old = {s.name: dump(s) for s in mapfile.iter_scripts(self.before)}
