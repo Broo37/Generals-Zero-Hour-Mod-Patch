@@ -106,7 +106,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "rings": True, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
 
     def _read_state(self):
@@ -152,6 +152,7 @@ class Api:
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
             "hud": cd.hud_settings(self._user_dir),
             "rings": cd.rings_on(self._user_dir),
+            "guard": {"mode": cd.guard_mode(self._user_dir), "choices": list(cd.GUARD_MODES)},
             "girls": dict(cd.girls_state(self._user_dir), note=self._girls_note),
             "zoom": {"height": cd.zoom_height(self._user_dir), "choices": list(cd.ZOOM_HEIGHTS)},
             "recorder": bool(self._settings.get("recorder", True)),
@@ -295,6 +296,9 @@ class Api:
 
     def set_girl_news(self, on):
         return self._do(lambda: cd.set_girl_news(self._user_dir, bool(on), running=self._running))
+
+    def set_guard(self, mode):
+        return self._do(lambda: cd.set_guard(self._user_dir, mode, running=self._running))
 
     def set_steps(self, steps):
         return self._do(lambda: cd.set_steps(self._run_dir, steps, running=self._running))

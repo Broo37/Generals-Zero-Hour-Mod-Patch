@@ -773,6 +773,27 @@ def set_rings(user_dir, on, running=None):
     _hud_write(user_dir, "Rings", "On" if on else "Off", RINGS_FILE, "ascii")
 
 
+GUARD_MODES = ("plain", "close", "hold")            # as Chaos made it / never chase / never chase and never move
+
+
+def guard_mode(user_dir):
+    """How the Guard button of our Vanguard build behaves, from GuardNoChase and GuardHoldGround in GXHud.ini
+    (the game: Common/GXGuardHold.h). "hold" needs both: holding the ground is a rule of Guard Close orders."""
+    if not user_dir:
+        return GUARD_MODES[0]
+    lines = _hud_lines(user_dir)
+    if _number(lines.get("guardnochase")) == 0:
+        return "plain"
+    return "hold" if _number(lines.get("guardholdground")) != 0 else "close"
+
+
+def set_guard(user_dir, mode, running=None):
+    if mode not in GUARD_MODES:
+        raise DeskError(f"Guard orders can be: {', '.join(GUARD_MODES)}.")
+    _hud_gate(user_dir, running)
+    _hud_write_all(user_dir, [("GuardNoChase", 0 if mode == "plain" else 1), ("GuardHoldGround", 1 if mode == "hold" else 0)])
+
+
 def font_file(user_dir):
     """The full path the game is told to take its font from, or "" for its own fonts."""
     if not user_dir:

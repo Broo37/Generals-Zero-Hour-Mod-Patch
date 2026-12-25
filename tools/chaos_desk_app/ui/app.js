@@ -502,6 +502,24 @@
       btn.addEventListener("click", function () { call("set_strikes", "seconds", s); });
       early.appendChild(btn);
     });
+    var gd = state.guard || { mode: "plain", choices: ["plain", "close", "hold"] };
+    var guard = $("guard-mode");
+    guard.innerHTML = "";
+    guard.appendChild(el("span", "name", "Guard orders"));
+    [["plain", "As the mod made it", "The Guard button chases what comes near, as always. Ctrl+G still gives Guard Close."],
+     ["close", "Never chase", "The Guard button gives Guard Close: your units fight inside their guard area and never run after an enemy that leaves it."],
+     ["hold", "Never chase, never move", "As Never chase, and a guarding unit stays on its spot: it fires at what its gun reaches from there and lets the rest be. Not in LAN or online matches."]
+    ].forEach(function (c) {
+      if (gd.choices.indexOf(c[0]) < 0) return;
+      var btn = el("button", "", c[1]);
+      btn.type = "button";
+      btn.title = c[2];
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", gd.mode === c[0] ? "true" : "false");
+      btn.disabled = state.busy;
+      btn.addEventListener("click", function () { call("set_guard", c[0]); });
+      guard.appendChild(btn);
+    });
     var st = state.steps || { now: 60, have: [60] };
     var steps = $("sim-steps");
     steps.innerHTML = "";

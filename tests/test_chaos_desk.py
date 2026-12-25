@@ -1498,6 +1498,51 @@ class RingsAndFontTests(unittest.TestCase):
 quiet = lambda: False
 
 
+class GuardTests(unittest.TestCase):
+    """The Guard orders row: two lines of the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.closed = lambda: False
+
+    def text(self):
+        with open(os.path.join(self.user, cd.HUD_FILE), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_nothing_set_is_the_game_as_chaos_made_it(self):
+        self.assertEqual(cd.guard_mode(self.user), "plain")
+        self.assertEqual(cd.guard_mode(""), "plain")
+
+    def test_each_choice_writes_both_lines_and_reads_back(self):
+        with open(os.path.join(self.user, cd.HUD_FILE), "w", encoding="latin-1", newline="") as f:
+            f.write("HudScale = 120\r\n")
+        for mode, lines in (("close", "GuardNoChase = 1\r\nGuardHoldGround = 0\r\n"),
+                            ("hold", "GuardNoChase = 1\r\nGuardHoldGround = 1\r\n"),
+                            ("plain", "GuardNoChase = 0\r\nGuardHoldGround = 0\r\n")):
+            cd.set_guard(self.user, mode, running=self.closed)
+            self.assertEqual(self.text(), "HudScale = 120\r\n" + lines)
+            self.assertEqual(cd.guard_mode(self.user), mode)
+
+    def test_a_hand_made_file_reads_as_the_game_reads_it(self):
+        for text, mode in (("GuardHoldGround = 1\n", "plain"),          # the Guard button still chases: Guard Close holds
+                           ("guardnochase = 1\n", "close"),
+                           ("GuardNoChase = 2\nGuardHoldGround = 7\n", "hold"),
+                           ("GuardNoChase = yes\n", "plain")):
+            with open(os.path.join(self.user, cd.HUD_FILE), "w", encoding="latin-1", newline="") as f:
+                f.write(text)
+            self.assertEqual(cd.guard_mode(self.user), mode, text)
+
+    def test_nothing_changes_while_the_game_runs_or_for_a_wrong_choice(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_guard(self.user, "hold", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        with self.assertRaises(cd.DeskError):
+            cd.set_guard(self.user, "always", running=self.closed)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
+
+
 class StepsTests(unittest.TestCase):
     """Simulation steps: the same build compiled twice, the picked one is the game's exe."""
 

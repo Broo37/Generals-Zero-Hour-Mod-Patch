@@ -442,6 +442,8 @@ large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 
 ## Faction girls
 
+**Guard orders** (Game screen): how your own units guard in our Vanguard build, three choices. *As the mod made it*: the Guard button chases, as always. *Never chase*: the Guard button gives the Guard Close order (the game's guard without pursuit), on every unit, also the many that have no Guard Close button. *Never chase, never move*: as before, and a guarding unit stays on its spot, fires at what its biggest gun reaches from where it stands and lets everything else be (the game's own guard area is 1.8 times the unit's sight, not its gun range). The last one changes game rules, so the game never applies it in a LAN or online match; a unit that must touch its target is left out. Written as GuardNoChase and GuardHoldGround in GXHud.ini, read when the game starts. Apart from the row, Ctrl+G (GXGuardCloseKey in CommandButtonHotKeys.ini) arms Guard Close for any selection that can guard. In-game checks, all open: K1 Ctrl+G then a click on a unit without the button: it guards and does not chase; K2 Never chase: the plain Guard button behaves the same; K3 Never chase, never move: an artillery unit on guard fires at an enemy inside its gun range and outside its sight, and a tank on guard does not drive to an enemy it sees but cannot reach; K4 back on As the mod made it: Guard chases again.
+
 **Simulation steps** (Game screen): 60 a second (our build's usual, smoother) or 30 (the original game's, lighter
 in big fights). It is a compile-time setting, so the choice is between two exes of one commit: `stage.ps1 -Build
 <60 build> -Build30 <30 build>` keeps both in `<run>\steps\60` and `\30` (each with its `BUILD.txt`; the 30 one
