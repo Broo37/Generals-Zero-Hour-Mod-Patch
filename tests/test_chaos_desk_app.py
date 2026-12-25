@@ -639,7 +639,9 @@ class ApiTests(unittest.TestCase):
         api.open_shot("sshot_1.png")
         api.open_folder("shots")
         self.assertEqual(self.opened, [os.path.join(docs, "Screenshots", "sshot_1.png"), os.path.join(docs, "Screenshots")])
-        self.assertEqual(api.open_shot("gone.png")["message"], "That picture is not there.")
+        for bad in ("gone.png", "notes.txt", "..\\Options.ini"):
+            self.assertEqual(api.open_shot(bad)["message"], "That picture is not there.")
+        self.assertEqual(len(self.opened), 2)
 
     def test_open_folder(self):
         api = self.api()

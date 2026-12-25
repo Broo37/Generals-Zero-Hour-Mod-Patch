@@ -558,3 +558,11 @@ User checks: (1) Settings has Sound and Controls; the rows show what the game ha
 on, FPS counter Small); (2) move Music to 40, start a match: quieter music; put it back; (3) Maps rows show small
 map pictures, a click shows one larger; (4) Screenshots shows your pictures by day; a click opens one large, "Open
 the file" opens it in the PC's viewer; (5) with the game running a Sound change says to close the game first.
+
+Review of the batch (a fresh reviewer, 2026-12-25) and what was fixed: every settings write now goes through one
+lock, and a row with two keys is written in one go (six rows written at once used to lose some and raise "could not
+write"); a pair reads each key with the game's own default (edge scroll: window off, fullscreen on); a picture that
+could not be read answers None, so the page asks again (three tries) instead of keeping a grey box; each picture is
+made in a temp file of its own; a slider keeps the keyboard focus and is not rebuilt while it is held; a map picture
+clicked before it loaded now fills in; no game folder means no Maps or Screenshots page. Left as is: nothing ever
+clears the picture cache (it grows slowly).

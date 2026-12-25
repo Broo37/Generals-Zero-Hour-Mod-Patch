@@ -152,7 +152,7 @@ class Api:
             "keys": cd.keys_page(self._user_dir, self._settings["mod"], self._run_dir),
             "saves": saves,
             "maps": cd.maps_page(self._user_dir, saves["rows"]),
-            "shots": cd.shots_page(self._user_dir),
+            "shots": cd.shots_page(self._user_dir) if self._user_dir else None,
             "options": cd.option_settings(self._user_dir) if self._user_dir and os.path.isdir(self._user_dir) else None,
             "message": self._message,
         }

@@ -16,6 +16,7 @@ Nothing here changes a file while the game runs.
 import json
 import os
 import subprocess
+import threading
 import time
 
 from tools import vanguard_mod as vm
@@ -265,7 +266,7 @@ ADDON_SMALL, ADDON_LARGE = 480, 1600      # widest, in pixels: the row's picture
 
 def addon_picture_file(name, game_dir=vm.GAME_DIR, repo=REPO, table=None):
     """The picture file of one add-on, or "". `name` must be a plain folder name of an add-on that is there."""
-    if not isinstance(name, str) or not name or name in (".", "..") or name != os.path.basename(name) \
+    if not isinstance(name, str) or not name.strip(" .") or name != os.path.basename(name) \
             or any(c in name for c in '\\/:'):
         return ""
     folder = os.path.join(game_dir, "GLM", vm.CHAOS, "Addons", name)
@@ -515,9 +516,22 @@ def hud_settings(user_dir):
             "picture": _number(lines.get("playerpicture")) > 0 and os.path.isfile(os.path.join(user_dir, HUD_PICTURE))}
 
 
+_WRITING = threading.Lock()                         # the page sends every click in its own thread
+
+
 def _hud_write(user_dir, key, value, file=HUD_FILE, encoding="latin-1"):
     """Set one line of a settings file and leave every other line as it is (the game writes its own lines in
     GXHud.ini too)."""
+    _hud_write_all(user_dir, [(key, value)], file, encoding)
+
+
+def _hud_write_all(user_dir, pairs, file=HUD_FILE, encoding="latin-1"):
+    """Set several lines of a settings file in one go: all of them are written, or none. One writer at a time."""
+    with _WRITING:
+        _hud_write_locked(user_dir, pairs, file, encoding)
+
+
+def _hud_write_locked(user_dir, pairs, file, encoding):
     path = os.path.join(user_dir, file)
     try:
         with open(path, encoding=encoding, errors="replace", newline="") as f:
@@ -527,12 +541,14 @@ def _hud_write(user_dir, key, value, file=HUD_FILE, encoding="latin-1"):
     except OSError as e:
         raise DeskError(f"Could not read {file}: {e}") from e
     eol = "\r\n" if "\r\n" in text or not text else "\n"
-    lines, done = text.splitlines(), False
-    for i, line in enumerate(lines):
-        if line.partition("=")[1] and line.partition("=")[0].strip().lower() == key.lower():
-            lines[i], done = f"{key} = {value}", True
-    if not done:
-        lines.append(f"{key} = {value}")
+    lines = text.splitlines()
+    for key, value in pairs:
+        done = False
+        for i, line in enumerate(lines):
+            if line.partition("=")[1] and line.partition("=")[0].strip().lower() == key.lower():
+                lines[i], done = f"{key} = {value}", True
+        if not done:
+            lines.append(f"{key} = {value}")
     try:
         os.makedirs(user_dir, exist_ok=True)
         with open(path + ".new", "w", encoding=encoding, newline="") as f:
@@ -889,17 +905,17 @@ OPTION_LEVELS = {                # what: (key, lowest, highest)
     "voices": ("VoiceVolume", 0, 100),      "money": ("MoneyTransactionVolume", 0, 100),
     "scroll": ("ScrollFactor", 5, 200),     "shot_quality": ("JpegQuality", 50, 95),
 }
-OPTION_SWITCHES = {              # what: (keys, the game's default when the key is absent)
-    "right_click": (("UseAlternateMouse",), False),
-    "right_drag": (("UseRightMouseScrollWithAlternateMouse",), False),
-    "double_click": (("UseDoubleClickAttackMove",), False),
-    "retaliate": (("Retaliation",), True),
-    "edge_scroll": (("ScreenEdgeScrollEnabledInWindowedApp", "ScreenEdgeScrollEnabledInFullscreenApp"), True),
-    "keep_mouse": (("CursorCaptureEnabledInWindowedGame", "CursorCaptureEnabledInFullscreenGame"), True),
-    "anchor": (("DrawScrollAnchor",), False),
-    "anchor_moves": (("MoveScrollAnchor",), True),
-    "money_rate": (("ShowMoneyPerMinute",), False),
-    "keep_replays": (("ArchiveReplays",), True),
+OPTION_SWITCHES = {              # what: ((key, the game's default when that key is absent), ...); on when any is on
+    "right_click": (("UseAlternateMouse", False),),
+    "right_drag": (("UseRightMouseScrollWithAlternateMouse", False),),
+    "double_click": (("UseDoubleClickAttackMove", False),),
+    "retaliate": (("Retaliation", True),),
+    "edge_scroll": (("ScreenEdgeScrollEnabledInWindowedApp", False), ("ScreenEdgeScrollEnabledInFullscreenApp", True)),
+    "keep_mouse": (("CursorCaptureEnabledInWindowedGame", True), ("CursorCaptureEnabledInFullscreenGame", True)),
+    "anchor": (("DrawScrollAnchor", False),),
+    "anchor_moves": (("MoveScrollAnchor", True),),
+    "money_rate": (("ShowMoneyPerMinute", False),),
+    "keep_replays": (("ArchiveReplays", True),),
 }
 OPTION_SIZES = {"fps": "RenderFpsFontSize", "clock": "SystemTimeFontSize", "timer": "GameTimeFontSize"}
 TEXT_SIZES = (0, 5, 8, 12, 16)                      # 0 hides the readout; 8 is the game's own
@@ -917,9 +933,8 @@ def option_settings(user_dir):
             out[what] = min(max(int(round(float(lines.get(key.lower(), "")))), low), high)
         except (ValueError, OverflowError):
             out[what] = None
-    for what, (keys, default) in OPTION_SWITCHES.items():
-        said = [lines[k.lower()].strip().lower() == "yes" for k in keys if k.lower() in lines]
-        out[what] = any(said) if said else default
+    for what, keys in OPTION_SWITCHES.items():
+        out[what] = any(lines[k.lower()].strip().lower() == "yes" if k.lower() in lines else default for k, default in keys)
     for what, key in OPTION_SIZES.items():
         n = _whole(lines.get(key.lower()))
         out[what] = 8 if n is None else max(n, 0)
@@ -932,14 +947,13 @@ def set_option(user_dir, what, value, running=None):
     if what in OPTION_LEVELS and whole and OPTION_LEVELS[what][1] <= value <= OPTION_LEVELS[what][2]:
         writes = [(OPTION_LEVELS[what][0], str(value))]
     elif what in OPTION_SWITCHES and isinstance(value, bool):
-        writes = [(key, "yes" if value else "no") for key in OPTION_SWITCHES[what][0]]
+        writes = [(key, "yes" if value else "no") for key, _ in OPTION_SWITCHES[what]]
     elif what in OPTION_SIZES and whole and value in TEXT_SIZES:
         writes = [(OPTION_SIZES[what], str(value))]
     else:
         raise DeskError(NOT_OPTION)
     _hud_gate(user_dir, running)
-    for key, text in writes:
-        _hud_write(user_dir, key, text, OPTIONS_FILE)
+    _hud_write_all(user_dir, writes, OPTIONS_FILE)
 
 
 KEYS_FILE = "CommandButtonHotKeys.ini"              # the game's own key file: the user's key bindings live here too
@@ -1191,9 +1205,9 @@ def maps_page(user_dir, saves=()):
     """{"found", "count", "sides": [name, ...], "groups": [{"title", "side", "rows": [{"folder", "title", "variant",
     "saves", "last"}]}]}: the Chaos sets first (China, USA, GLA; by general), then other missions, then the rest.
     `saves`: saves_page rows, to say how many saves a map has and when the last one was made."""
-    folder = os.path.join(user_dir, MAPS_DIR)
+    folder = os.path.join(user_dir, MAPS_DIR) if user_dir else ""
     try:
-        with os.scandir(folder) as found:
+        with os.scandir(folder or os.devnull) as found:
             names = sorted((e.name for e in found if e.is_dir()), key=str.lower)
     except OSError:
         return {"found": False, "count": 0, "sides": [], "groups": []}
@@ -1223,7 +1237,7 @@ def maps_page(user_dir, saves=()):
 
 def map_folder(user_dir, name):
     """The full path of one Maps folder, or "": `name` must be a plain name of a folder that is there."""
-    if not isinstance(name, str) or not name or name in (".", "..") or name != os.path.basename(name) \
+    if not user_dir or not isinstance(name, str) or not name.strip(" .") or name != os.path.basename(name) \
             or any(ch in name for ch in "\\/:"):
         return ""
     full = os.path.join(user_dir, MAPS_DIR, name)
@@ -1236,7 +1250,7 @@ MAP_SIDE = 256
 
 def _data_uri(source, cache_dir, kind, widest, quality=85):
     """A picture file as a JPEG data URI no wider than `widest`, kept in the cache under the file's path, size and
-    date; "" when it is no picture."""
+    date; None when it could not be made (the page may ask again)."""
     import base64
     import hashlib
     try:
@@ -1250,12 +1264,18 @@ def _data_uri(source, cache_dir, kind, widest, quality=85):
                 if im.width > widest:
                     im = im.resize((widest, max(1, round(im.height * widest / im.width))), Image.LANCZOS)
                 os.makedirs(cache_dir, exist_ok=True)
-                im.save(cached + ".new", "JPEG", quality=quality)
-            os.replace(cached + ".new", cached)
+                new = f"{cached}.{os.getpid()}.{threading.get_ident()}.new"      # two askers never share one
+                im.save(new, "JPEG", quality=quality)
+            try:
+                os.replace(new, cached)
+            except OSError:
+                if not os.path.isfile(cached):      # another asker put it there first: fine
+                    raise
+                os.remove(new)
         with open(cached, "rb") as f:
             return "data:image/jpeg;base64," + base64.b64encode(f.read()).decode("ascii")
     except Exception:                               # PIL raises many kinds for a file that is not a picture
-        return ""
+        return None
 
 
 def map_picture_file(user_dir, name):
@@ -1275,7 +1295,7 @@ def map_picture_file(user_dir, name):
 
 
 def map_picture(user_dir, name, cache_dir=PICTURE_DIR):
-    """One map's picture as a data URI, or ""."""
+    """One map's picture as a data URI; "" when it has none, None when the picture could not be read."""
     source = map_picture_file(user_dir, name)
     return _data_uri(source, cache_dir, "map", MAP_SIDE) if source else ""
 
@@ -1289,10 +1309,10 @@ SHOT_SMALL, SHOT_LARGE = 420, 1920
 
 def shots_page(user_dir):
     """{"found", "count", "bytes", "rows": [{"file", "when", "bytes"}]}: the game's screenshots, newest first."""
-    folder = os.path.join(user_dir, SHOTS_DIR)
+    folder = os.path.join(user_dir, SHOTS_DIR) if user_dir else ""
     rows = []
     try:
-        with os.scandir(folder) as found:
+        with os.scandir(folder or os.devnull) as found:
             for e in found:
                 if e.is_file() and e.name.lower().endswith(SHOT_KINDS):
                     st = e.stat()
@@ -1305,15 +1325,16 @@ def shots_page(user_dir):
 
 def shot_file(user_dir, name):
     """The full path of one screenshot, or "": `name` must be a plain file name that is there."""
-    if not isinstance(name, str) or not name or name != os.path.basename(name) or any(ch in name for ch in "\\/:") \
-            or not name.lower().endswith(SHOT_KINDS):
+    if not user_dir or not isinstance(name, str) or not name or name != os.path.basename(name) \
+            or any(ch in name for ch in "\\/:") or not name.lower().endswith(SHOT_KINDS):
         return ""
     full = os.path.join(user_dir, SHOTS_DIR, name)
     return full if os.path.isfile(full) else ""
 
 
 def shot_picture(user_dir, name, large=False, cache_dir=PICTURE_DIR):
-    """One screenshot as a data URI (small for the page, large for the viewer), or ""."""
+    """One screenshot as a data URI (small for the page, large for the viewer); "" when it is not there, None when
+    it could not be read."""
     source = shot_file(user_dir, name)
     return _data_uri(source, cache_dir, "shot", SHOT_LARGE if large else SHOT_SMALL, 82) if source else ""
 

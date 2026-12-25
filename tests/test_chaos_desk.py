@@ -690,6 +690,43 @@ class OptionTests(Folders):
         self.assertEqual((o["right_click"], o["retaliate"], o["edge_scroll"], o["keep_mouse"]), (True, False, True, False))
         self.assertEqual((o["fps"], o["clock"], o["timer"], o["shot_quality"]), (5, 0, 0, 50))
 
+    def test_a_pair_reads_each_key_with_its_own_default(self):
+        self.options("ScreenEdgeScrollEnabledInWindowedApp = no\n")              # fullscreen absent: the game's default is on
+        self.assertTrue(cd.option_settings(self.path("user"))["edge_scroll"])
+        self.options("ScreenEdgeScrollEnabledInFullscreenApp = no\n")            # windowed absent: the game's default is off
+        self.assertFalse(cd.option_settings(self.path("user"))["edge_scroll"])
+        self.options("CursorCaptureEnabledInWindowedGame = no\nUseAlternateMouse = YES\nRetaliation = Yes\n")
+        o = cd.option_settings(self.path("user"))
+        self.assertEqual((o["keep_mouse"], o["right_click"], o["retaliate"]), (True, True, True))
+
+    def test_many_rows_written_at_once_all_land(self):
+        import threading
+        self.options("Gamma = 50\n")
+        rows = {"music": 11, "sounds": 22, "sounds3d": 33, "voices": 44, "money": 55, "scroll": 66}
+        errors = []
+
+        def one(what, value):
+            try:
+                for _ in range(15):
+                    cd.set_option(self.path("user"), what, value, running=lambda: False)
+            except Exception as e:                                                # noqa: BLE001
+                errors.append(e)
+        threads = [threading.Thread(target=one, args=item) for item in rows.items()]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(errors, [])
+        o = cd.option_settings(self.path("user"))
+        self.assertEqual({w: o[w] for w in rows}, rows)
+
+    def test_a_pair_is_written_whole_or_not_at_all(self):
+        from unittest import mock
+        self.options("ScreenEdgeScrollEnabledInWindowedApp = no\nScreenEdgeScrollEnabledInFullscreenApp = no\n")
+        with mock.patch("os.replace", side_effect=OSError("held")), self.assertRaises(cd.DeskError):
+            cd.set_option(self.path("user"), "edge_scroll", True, running=lambda: False)
+        self.assertEqual(self.lines(), "ScreenEdgeScrollEnabledInWindowedApp = no\r\nScreenEdgeScrollEnabledInFullscreenApp = no\r\n")
+
     def test_writing_one_row_keeps_the_rest(self):
         self.options("Gamma = 50\nMusicVolume = 70\nResolution = 2560 1600\n")
         quiet = lambda: False                                                         # noqa: E731
@@ -737,14 +774,33 @@ class MapPictureAndShotTests(Folders):
         self.picture("user", "Maps", "China01 Chaos Tank", "China01 Chaos Tank.tga")
         self.assertEqual(self.opened(cd.map_picture(user, "China01 Chaos Tank", cache)), (128, 128))
         self.assertEqual(len(os.listdir(cache)), 1)
-        cd.map_picture(user, "China01 Chaos Tank", cache)
-        self.assertEqual(len(os.listdir(cache)), 1)                    # the second time comes from the cache
+        made = os.stat(os.path.join(cache, os.listdir(cache)[0])).st_mtime_ns
+        from unittest import mock
+        with mock.patch("PIL.Image.open", side_effect=AssertionError("made again")):
+            again = cd.map_picture(user, "China01 Chaos Tank", cache)
+        self.assertEqual(self.opened(again), (128, 128))
+        self.assertEqual([os.stat(os.path.join(cache, n)).st_mtime_ns for n in os.listdir(cache)], [made])      # from the cache
         self.picture("user", "MapPreviews", "userdata_maps_bare_bare.tga", size=(600, 300))
         self.assertEqual(self.opened(cd.map_picture(user, "Bare", cache)), (256, 128))      # the game's cache, made smaller
         self.write(os.path.join("user", "Maps", "Broken", "Broken.tga"), b"not a picture")
-        self.assertEqual(cd.map_picture(user, "Broken", cache), "")
-        for bad in ("..", "..\\Save", "Not There", None):
+        self.assertIsNone(cd.map_picture(user, "Broken", cache))       # there, but no picture: the page may ask again
+        for bad in ("..", "..\\Save", "Not There", " ", "...", None):
             self.assertEqual(cd.map_picture(user, bad, cache), "")
+        self.assertEqual((cd.map_folder("", "Bare"), cd.maps_page("")["found"], cd.shots_page("")["found"], cd.shot_file("", "a.png")),
+                         ("", False, False, ""))
+
+    def test_one_picture_asked_by_many_at_once(self):
+        import threading
+        user, cache, answers = self.path("user"), self.path("cache"), []
+        self.picture("user", "Screenshots", "big.png", size=(2560, 1600), kind="PNG")
+        threads = [threading.Thread(target=lambda: answers.append(cd.shot_picture(user, "big.png", False, cache))) for _ in range(6)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(set(answers)), 1)
+        self.assertTrue(answers[0].startswith("data:image/jpeg;base64,"))
+        self.assertEqual(len(os.listdir(cache)), 1)                    # no temp file left behind
 
     def test_shots_page_and_pictures(self):
         user, cache = self.path("user"), self.path("cache")

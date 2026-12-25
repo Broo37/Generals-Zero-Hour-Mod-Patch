@@ -69,8 +69,12 @@
     input.value = value == null ? Math.round((range[0] + range[1]) / 2) : value;
     input.setAttribute("aria-label", name);
     input.disabled = state.busy;
+    var sent = false;
     input.addEventListener("input", function () { out.textContent = input.value + unit; });
-    input.addEventListener("change", function () { onchange(Number(input.value)); });
+    input.addEventListener("pointerdown", function () { sliding = true; });
+    input.addEventListener("change", function () { sent = true; onchange(Number(input.value)); });
+    // "Game's own" sits in the middle: a click that leaves it there still means "this value"
+    input.addEventListener("click", function () { if (value == null && !sent) { sent = true; onchange(Number(input.value)); } });
     box.appendChild(input);
     box.appendChild(out);
     return pickRow(name, note, "", box, false);
@@ -78,11 +82,19 @@
 
   function headRow(words) { return el("li", "head", words); }
 
+  // While a slider is held the Sound and Controls rows are not rebuilt: an answer to the last change must not take
+  // the slider out of the hand.
+  var sliding = false, optionsDrawn = null;
+  window.addEventListener("pointerup", function () { setTimeout(function () { sliding = false; }, 0); });
+  window.addEventListener("pointercancel", function () { sliding = false; });
+
   // ---- Settings, Sound and Controls: more of the game's own Options.ini
   var SIZE_WORDS = { 0: "Off", 5: "Small", 8: "Medium", 12: "Large", 16: "Very large" };
 
   function drawOptions(o) {
-    var sound = $("sound"), controls = $("controls");
+    var sound = $("sound"), controls = $("controls"), mark = JSON.stringify([o, state.busy]);
+    if (sliding || mark === optionsDrawn) return;
+    optionsDrawn = mark;
     sound.innerHTML = "";
     controls.innerHTML = "";
     $("sound-none").hidden = !!o;
@@ -268,7 +280,7 @@
 
   // Every draw rebuilds the lists, which would drop the keyboard's place. Remember it as "the n-th control inside the
   // nearest part with an id" and put it back afterwards.
-  var CONTROLS = "button, select";
+  var CONTROLS = "button, select, input";
 
   function focusMark() {
     var at = document.activeElement, home = at;
@@ -696,10 +708,10 @@
     if (picWaits[id]) { picWaits[id].push(got); return; }
     picWaits[id] = [got];
     var done = function (uri) {
-      if (uri != null) pics[id] = uri || "";
+      if (uri != null) pics[id] = uri;               // "" is "it has none"; null is "ask again"
       var waits = picWaits[id];
       delete picWaits[id];
-      waits.forEach(function (w) { w(uri || ""); });
+      waits.forEach(function (w) { w(uri || "", uri == null); });
     };
     if (sample) done(/^(Twin|Quarry)/.test(key) ? "" : window.sampleAddonPicture(key, large));
     else if (api() && api()[method]) api()[method](key, large).then(done, function () { done(null); });
@@ -707,10 +719,16 @@
   }
 
   function loadLazy(node) {
-    askPicture(node._ask[0], node._ask[1], false, function (uri) {
+    askPicture(node._ask[0], node._ask[1], false, function (uri, failed) {
+      if (failed) {                                  // could not be read just now: once more, a little later
+        node._tries = (node._tries || 0) + 1;
+        if (node._tries < 3) setTimeout(function () { if (document.body.contains(node)) loadLazy(node); }, 2500);
+        else node.classList.add("nopic");
+        return;
+      }
       if (uri) node.style.backgroundImage = "url(" + JSON.stringify(uri) + ")";
       node.classList.add(uri ? "got" : "nopic");
-      if (!uri) node.disabled = true;
+      if (!uri && "disabled" in node) node.disabled = true;
     });
   }
 
@@ -739,8 +757,10 @@
     viewerOpens = opens || null;
     $("viewer-open").hidden = !opens;
     if (!box.open) box.showModal();
-    if (method !== "map_picture") askPicture(method, key, true, function (uri) {
-      if (uri && box.open && box.getAttribute("data-addon") === token) img.src = uri;
+    askPicture(method, key, method !== "map_picture", function (uri, failed) {      // a map has one size only
+      if (!box.open || box.getAttribute("data-addon") !== token) return;
+      if (uri) img.src = uri;
+      else if (failed) $("viewer-note").textContent = (note ? note + ". " : "") + "The picture could not be read just now.";
     });
   }
 
