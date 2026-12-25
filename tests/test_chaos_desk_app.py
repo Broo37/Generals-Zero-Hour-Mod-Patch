@@ -146,10 +146,11 @@ class ApiTests(unittest.TestCase):
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
         self.assertEqual(public, ["addon_picture", "apply", "choose_font_folder", "choose_girls_folder", "choose_picture", "dismiss",
-                                  "mod_picture", "open_folder", "open_map",
-                                  "open_settings", "pick_mod", "play", "remove_picture", "set_display_mode", "set_font",
+                                  "map_picture", "mod_picture", "open_folder", "open_map",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "set_display_mode", "set_font",
                                   "set_girl_news", "set_girls", "set_graphics", "set_hotkeys", "set_hud",
-                                  "set_names", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom", "state", "toggle_addon"])
+                                  "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_strikes", "set_zoom",
+                                  "shot_picture", "state", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
         s = self.api().state()
@@ -606,6 +607,39 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.opened, [os.path.join(self.maps, "China01 Chaos Tank")])
         self.assertEqual(api.open_map("..\\Mods")["message"], "That folder is not there.")
         self.assertEqual(len(self.opened), 1)
+
+    def test_sound_and_controls_rows(self):
+        docs = os.path.dirname(self.maps)
+        self.put(os.path.join(docs, "Options.ini"), b"MusicVolume = 70\r\nUseAlternateMouse = yes\r\n")
+        api = self.api()
+        o = api.state()["options"]
+        self.assertEqual((o["music"], o["right_click"], o["sounds"]), (70, True, None))
+        o = api.set_option("music", 20)["options"]
+        self.assertEqual(o["music"], 20)
+        self.assertEqual(api.set_option("music", 500)["message"], cd.NOT_OPTION)
+        self.is_running = True
+        self.assertEqual(api.set_option("right_click", False)["message"], cd.CLOSE_FIRST)
+        self.assertTrue(api.state()["options"]["right_click"])
+
+    def test_screenshots_and_map_pictures(self):
+        from PIL import Image
+        docs = os.path.dirname(self.maps)
+        os.makedirs(os.path.join(docs, "Screenshots"))
+        os.makedirs(os.path.join(self.maps, "China01 Chaos Tank"))
+        Image.new("RGB", (640, 400), (9, 9, 9)).save(os.path.join(docs, "Screenshots", "sshot_1.png"))
+        Image.new("RGB", (128, 128), (9, 9, 9)).save(os.path.join(self.maps, "China01 Chaos Tank", "China01 Chaos Tank.tga"))
+        api = self.api()
+        shots = api.state()["shots"]
+        self.assertEqual((shots["count"], shots["rows"][0]["file"]), (1, "sshot_1.png"))
+        self.assertTrue(api.shot_picture("sshot_1.png").startswith("data:image/jpeg;base64,"))
+        self.assertTrue(api.shot_picture("sshot_1.png", True).startswith("data:image/jpeg;base64,"))
+        self.assertTrue(api.map_picture("China01 Chaos Tank").startswith("data:image/jpeg;base64,"))
+        self.assertEqual((api.shot_picture("..\\Options.ini"), api.map_picture("..")), ("", ""))
+        self.assertEqual(sorted(n[:4] for n in os.listdir(os.path.join(os.path.dirname(self.settings), "pictures"))), ["map-", "shot", "shot"])
+        api.open_shot("sshot_1.png")
+        api.open_folder("shots")
+        self.assertEqual(self.opened, [os.path.join(docs, "Screenshots", "sshot_1.png"), os.path.join(docs, "Screenshots")])
+        self.assertEqual(api.open_shot("gone.png")["message"], "That picture is not there.")
 
     def test_open_folder(self):
         api = self.api()

@@ -69,6 +69,7 @@ class Api:
             self._modes = []
         self._settings = cd.load_settings(settings_path)
         self._plays_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PLAYS))
+        self._pictures_dir = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PICTURE_DIR))
         available = [a["name"] for a in cd.list_addons(game_dir)]
         if self._settings["addons"] is None:       # first start: what GenLauncher has on is what the package holds
             first = cd.first_addons(available, yaml_path)
@@ -100,7 +101,7 @@ class Api:
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
-                    "keys": None, "saves": None, "maps": None, "progress": None, "message": self._message}
+                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "progress": None, "message": self._message}
 
     def _read_state(self):
         mods = self._mods()
@@ -151,6 +152,8 @@ class Api:
             "keys": cd.keys_page(self._user_dir, self._settings["mod"], self._run_dir),
             "saves": saves,
             "maps": cd.maps_page(self._user_dir, saves["rows"]),
+            "shots": cd.shots_page(self._user_dir),
+            "options": cd.option_settings(self._user_dir) if self._user_dir and os.path.isdir(self._user_dir) else None,
             "message": self._message,
         }
 
@@ -181,6 +184,14 @@ class Api:
         """One add-on's preview picture as a data URI ("" when it has none): small for its row, large for a look.
         Not part of the state: the page asks once and keeps the answer."""
         return cd.addon_picture(name, bool(large), game_dir=self._game_dir)
+
+    def map_picture(self, name):
+        """One map's small picture as a data URI ("" when it has none). The page asks as a row scrolls into view."""
+        return cd.map_picture(self._user_dir, name, self._pictures_dir)
+
+    def shot_picture(self, name, large=False):
+        """One screenshot as a data URI: small for the page, large for a look."""
+        return cd.shot_picture(self._user_dir, name, bool(large), self._pictures_dir)
 
     def dismiss(self):
         self._message = ""
@@ -246,6 +257,9 @@ class Api:
             self._settings["display_mode"] = mode
             self._save()
         return self._do(action)
+
+    def set_option(self, what, value):
+        return self._do(lambda: cd.set_option(self._user_dir, what, value, running=self._running))
 
     def set_hotkeys(self, what, value):
         return self._do(lambda: cd.set_hotkeys(self._user_dir, what, value, running=self._running))
@@ -490,9 +504,19 @@ class Api:
             self._opener(folder)
         return self._do(action)
 
+    def open_shot(self, name):
+        """Open one screenshot in the PC's own picture viewer (a plain file name of Screenshots, nothing else)."""
+        def action():
+            file = cd.shot_file(self._user_dir, name)
+            if not file:
+                raise cd.DeskError("That picture is not there.")
+            self._opener(file)
+        return self._do(action)
+
     def open_folder(self, kind):
         def action():
             folder = (self._mod_path() if kind == "mod" else os.path.join(self._user_dir, cd.SAVE_DIR) if kind == "saves"
+                      else os.path.join(self._user_dir, cd.SHOTS_DIR) if kind == "shots"
                       else os.path.join(os.path.dirname(self._mods_dir), "Maps"))
             if not folder or not os.path.isdir(folder):
                 raise cd.DeskError("That folder is not there.")

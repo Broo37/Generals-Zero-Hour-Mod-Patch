@@ -666,6 +666,105 @@ class MapsTests(Folders):
             self.assertEqual(cd.map_folder(self.path("user"), bad), "", bad)
 
 
+class OptionTests(Folders):
+    """The Sound and Controls boxes: more lines of the game's Options.ini."""
+
+    def options(self, text):
+        self.write(os.path.join("user", "Options.ini"), text.replace("\n", "\r\n").encode("latin-1"))
+
+    def lines(self):
+        with open(self.path("user", "Options.ini"), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_reading(self):
+        o = cd.option_settings(self.path("user"))                       # no file: the game's defaults
+        self.assertEqual((o["music"], o["scroll"], o["right_click"], o["retaliate"], o["edge_scroll"], o["fps"]),
+                         (None, None, False, True, True, 8))
+        self.assertEqual((o["ranges"]["scroll"], o["ranges"]["shot_quality"], o["sizes"]), ([5, 200], [50, 95], [0, 5, 8, 12, 16]))
+        self.options("MusicVolume = 70\nSFXVolume = 63.4\nVoiceVolume = 900\nScrollFactor = junk\nUseAlternateMouse = yes\n"
+                     "Retaliation = no\nScreenEdgeScrollEnabledInWindowedApp = no\nScreenEdgeScrollEnabledInFullscreenApp = yes\n"
+                     "CursorCaptureEnabledInWindowedGame = no\nCursorCaptureEnabledInFullscreenGame = NO\n"
+                     "RenderFpsFontSize = 5\nSystemTimeFontSize = 0\nGameTimeFontSize = -3\nJpegQuality = 10\n")
+        o = cd.option_settings(self.path("user"))
+        self.assertEqual((o["music"], o["sounds"], o["voices"], o["scroll"], o["sounds3d"]), (70, 63, 100, None, None))
+        self.assertEqual((o["right_click"], o["retaliate"], o["edge_scroll"], o["keep_mouse"]), (True, False, True, False))
+        self.assertEqual((o["fps"], o["clock"], o["timer"], o["shot_quality"]), (5, 0, 0, 50))
+
+    def test_writing_one_row_keeps_the_rest(self):
+        self.options("Gamma = 50\nMusicVolume = 70\nResolution = 2560 1600\n")
+        quiet = lambda: False                                                         # noqa: E731
+        cd.set_option(self.path("user"), "music", 35, running=quiet)
+        cd.set_option(self.path("user"), "edge_scroll", False, running=quiet)
+        cd.set_option(self.path("user"), "clock", 12, running=quiet)
+        self.assertEqual(self.lines(), "Gamma = 50\r\nMusicVolume = 35\r\nResolution = 2560 1600\r\n"
+                         "ScreenEdgeScrollEnabledInWindowedApp = no\r\nScreenEdgeScrollEnabledInFullscreenApp = no\r\n"
+                         "SystemTimeFontSize = 12\r\n")
+
+    def test_refusals(self):
+        self.options("MusicVolume = 70\n")
+        quiet = lambda: False                                                         # noqa: E731
+        for what, value in (("music", 101), ("music", -1), ("music", True), ("music", "50"), ("music", 50.0),
+                            ("scroll", 4), ("shot_quality", 96), ("right_click", 1), ("right_click", "yes"),
+                            ("fps", 9), ("fps", True), ("Gamma", 10), ("nothing", True), (None, 1)):
+            with self.assertRaises(cd.DeskError, msg=(what, value)) as e:
+                cd.set_option(self.path("user"), what, value, running=quiet)
+            self.assertEqual(str(e.exception), cd.NOT_OPTION)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_option(self.path("user"), "music", 10, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertEqual(self.lines(), "MusicVolume = 70\r\n")
+
+
+class MapPictureAndShotTests(Folders):
+    """The small map pictures and the Screenshots page; read only."""
+
+    def picture(self, *parts, size=(128, 128), kind="TGA"):
+        from PIL import Image
+        os.makedirs(os.path.dirname(self.path(*parts)), exist_ok=True)
+        Image.new("RGB", size, (40, 90, 160)).save(self.path(*parts), kind)
+
+    def opened(self, uri):
+        import base64
+        import io
+        from PIL import Image
+        self.assertTrue(uri.startswith("data:image/jpeg;base64,"), uri[:40])
+        return Image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1]))).size
+
+    def test_map_picture(self):
+        user, cache = self.path("user"), self.path("cache")
+        os.makedirs(self.path("user", "Maps", "Bare"))
+        self.assertEqual(cd.map_picture(user, "Bare", cache), "")
+        self.picture("user", "Maps", "China01 Chaos Tank", "China01 Chaos Tank.tga")
+        self.assertEqual(self.opened(cd.map_picture(user, "China01 Chaos Tank", cache)), (128, 128))
+        self.assertEqual(len(os.listdir(cache)), 1)
+        cd.map_picture(user, "China01 Chaos Tank", cache)
+        self.assertEqual(len(os.listdir(cache)), 1)                    # the second time comes from the cache
+        self.picture("user", "MapPreviews", "userdata_maps_bare_bare.tga", size=(600, 300))
+        self.assertEqual(self.opened(cd.map_picture(user, "Bare", cache)), (256, 128))      # the game's cache, made smaller
+        self.write(os.path.join("user", "Maps", "Broken", "Broken.tga"), b"not a picture")
+        self.assertEqual(cd.map_picture(user, "Broken", cache), "")
+        for bad in ("..", "..\\Save", "Not There", None):
+            self.assertEqual(cd.map_picture(user, bad, cache), "")
+
+    def test_shots_page_and_pictures(self):
+        user, cache = self.path("user"), self.path("cache")
+        self.assertEqual(cd.shots_page(user), {"found": False, "count": 0, "bytes": 0, "rows": []})
+        self.picture("user", "Screenshots", "sshot_1.png", size=(2560, 1600), kind="PNG")
+        self.picture("user", "Screenshots", "sshot_2.jpg", size=(300, 200), kind="JPEG")
+        self.write(os.path.join("user", "Screenshots", "notes.txt"), b"x")
+        os.utime(self.path("user", "Screenshots", "sshot_1.png"), (1000, 1000))
+        os.utime(self.path("user", "Screenshots", "sshot_2.jpg"), (2000, 2000))
+        page = cd.shots_page(user)
+        self.assertEqual((page["found"], page["count"], [r["file"] for r in page["rows"]]), (True, 2, ["sshot_2.jpg", "sshot_1.png"]))
+        self.assertEqual(page["bytes"], sum(r["bytes"] for r in page["rows"]))
+        self.assertEqual(self.opened(cd.shot_picture(user, "sshot_1.png", False, cache)), (420, 262))
+        self.assertEqual(self.opened(cd.shot_picture(user, "sshot_1.png", True, cache)), (1920, 1200))
+        self.assertEqual(self.opened(cd.shot_picture(user, "sshot_2.jpg", True, cache)), (300, 200))
+        for bad in ("notes.txt", "..\\Options.ini", "", "gone.png", None, 5):
+            self.assertEqual(cd.shot_file(user, bad), "", bad)
+            self.assertEqual(cd.shot_picture(user, bad, False, cache), "")
+
+
 class GameOverTests(unittest.TestCase):
     """Field Desk hides while the game runs: when is the game over?"""
 

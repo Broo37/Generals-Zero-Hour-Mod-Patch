@@ -882,6 +882,66 @@ def set_graphics(user_dir, what, value, running=None, modes=()):
         _hud_write(user_dir, key, text, file)
 
 
+# The Sound and Controls boxes: more of the game's own Options.ini (OptionPreferences.cpp). A level is a whole number
+# in its range; a switch is yes / no (the game reads only "yes" as on) and may stand for more than one key.
+OPTION_LEVELS = {                # what: (key, lowest, highest)
+    "music": ("MusicVolume", 0, 100),       "sounds": ("SFXVolume", 0, 100),      "sounds3d": ("SFX3DVolume", 0, 100),
+    "voices": ("VoiceVolume", 0, 100),      "money": ("MoneyTransactionVolume", 0, 100),
+    "scroll": ("ScrollFactor", 5, 200),     "shot_quality": ("JpegQuality", 50, 95),
+}
+OPTION_SWITCHES = {              # what: (keys, the game's default when the key is absent)
+    "right_click": (("UseAlternateMouse",), False),
+    "right_drag": (("UseRightMouseScrollWithAlternateMouse",), False),
+    "double_click": (("UseDoubleClickAttackMove",), False),
+    "retaliate": (("Retaliation",), True),
+    "edge_scroll": (("ScreenEdgeScrollEnabledInWindowedApp", "ScreenEdgeScrollEnabledInFullscreenApp"), True),
+    "keep_mouse": (("CursorCaptureEnabledInWindowedGame", "CursorCaptureEnabledInFullscreenGame"), True),
+    "anchor": (("DrawScrollAnchor",), False),
+    "anchor_moves": (("MoveScrollAnchor",), True),
+    "money_rate": (("ShowMoneyPerMinute",), False),
+    "keep_replays": (("ArchiveReplays",), True),
+}
+OPTION_SIZES = {"fps": "RenderFpsFontSize", "clock": "SystemTimeFontSize", "timer": "GameTimeFontSize"}
+TEXT_SIZES = (0, 5, 8, 12, 16)                      # 0 hides the readout; 8 is the game's own
+NOT_OPTION = "That is not a sound or controls choice."
+
+
+def option_settings(user_dir):
+    """What the Sound and Controls boxes show: every OPTION_LEVELS row (a whole number, or None for "the game's
+    own": the key is absent), every OPTION_SWITCHES row (on when any of its keys says yes), every OPTION_SIZES row,
+    plus "ranges" and "sizes" for the page."""
+    lines = _hud_lines(user_dir, OPTIONS_FILE) if user_dir else {}
+    out = {"ranges": {w: [low, high] for w, (_, low, high) in OPTION_LEVELS.items()}, "sizes": list(TEXT_SIZES)}
+    for what, (key, low, high) in OPTION_LEVELS.items():
+        try:
+            out[what] = min(max(int(round(float(lines.get(key.lower(), "")))), low), high)
+        except (ValueError, OverflowError):
+            out[what] = None
+    for what, (keys, default) in OPTION_SWITCHES.items():
+        said = [lines[k.lower()].strip().lower() == "yes" for k in keys if k.lower() in lines]
+        out[what] = any(said) if said else default
+    for what, key in OPTION_SIZES.items():
+        n = _whole(lines.get(key.lower()))
+        out[what] = 8 if n is None else max(n, 0)
+    return out
+
+
+def set_option(user_dir, what, value, running=None):
+    """One row of the Sound or Controls box into Options.ini; every other line stays as it is."""
+    whole = isinstance(value, int) and not isinstance(value, bool)
+    if what in OPTION_LEVELS and whole and OPTION_LEVELS[what][1] <= value <= OPTION_LEVELS[what][2]:
+        writes = [(OPTION_LEVELS[what][0], str(value))]
+    elif what in OPTION_SWITCHES and isinstance(value, bool):
+        writes = [(key, "yes" if value else "no") for key in OPTION_SWITCHES[what][0]]
+    elif what in OPTION_SIZES and whole and value in TEXT_SIZES:
+        writes = [(OPTION_SIZES[what], str(value))]
+    else:
+        raise DeskError(NOT_OPTION)
+    _hud_gate(user_dir, running)
+    for key, text in writes:
+        _hud_write(user_dir, key, text, OPTIONS_FILE)
+
+
 KEYS_FILE = "CommandButtonHotKeys.ini"              # the game's own key file: the user's key bindings live here too
 KEY_CORNERS = ("BottomLeft", "BottomRight", "TopLeft", "TopRight")     # the game's own words (HotKey.cpp)
 
@@ -1168,6 +1228,94 @@ def map_folder(user_dir, name):
         return ""
     full = os.path.join(user_dir, MAPS_DIR, name)
     return full if os.path.isdir(full) else ""
+
+
+MAP_PREVIEWS = "MapPreviews"                        # the game's own cache: userdata_maps_<folder>_<map>.tga, lower case
+MAP_SIDE = 256
+
+
+def _data_uri(source, cache_dir, kind, widest, quality=85):
+    """A picture file as a JPEG data URI no wider than `widest`, kept in the cache under the file's path, size and
+    date; "" when it is no picture."""
+    import base64
+    import hashlib
+    try:
+        st = os.stat(source)
+        mark = hashlib.sha256(f"{os.path.abspath(source).lower()}|{st.st_size}|{st.st_mtime_ns}|{widest}".encode()).hexdigest()[:24]
+        cached = os.path.join(cache_dir, f"{kind}-{mark}.jpg")
+        if not os.path.isfile(cached):
+            from PIL import Image
+            with Image.open(source) as im:
+                im = im.convert("RGB")
+                if im.width > widest:
+                    im = im.resize((widest, max(1, round(im.height * widest / im.width))), Image.LANCZOS)
+                os.makedirs(cache_dir, exist_ok=True)
+                im.save(cached + ".new", "JPEG", quality=quality)
+            os.replace(cached + ".new", cached)
+        with open(cached, "rb") as f:
+            return "data:image/jpeg;base64," + base64.b64encode(f.read()).decode("ascii")
+    except Exception:                               # PIL raises many kinds for a file that is not a picture
+        return ""
+
+
+def map_picture_file(user_dir, name):
+    """The small map picture of one Maps folder: the .tga beside its .map, else the game's own cached preview."""
+    folder = map_folder(user_dir, name)
+    if not folder:
+        return ""
+    try:
+        with os.scandir(folder) as found:
+            own = sorted(e.name for e in found if e.is_file() and e.name.lower().endswith(".tga"))
+    except OSError:
+        own = []
+    for n in sorted(own, key=lambda n: n.lower() != name.lower() + ".tga"):
+        return os.path.join(folder, n)
+    cached = os.path.join(user_dir, MAP_PREVIEWS, f"userdata_maps_{name.lower()}_{name.lower()}.tga")
+    return cached if os.path.isfile(cached) else ""
+
+
+def map_picture(user_dir, name, cache_dir=PICTURE_DIR):
+    """One map's picture as a data URI, or ""."""
+    source = map_picture_file(user_dir, name)
+    return _data_uri(source, cache_dir, "map", MAP_SIDE) if source else ""
+
+
+# ---------------------------------------------------------------- screenshots (read only)
+
+SHOTS_DIR = "Screenshots"
+SHOT_KINDS = (".jpg", ".jpeg", ".png", ".bmp")
+SHOT_SMALL, SHOT_LARGE = 420, 1920
+
+
+def shots_page(user_dir):
+    """{"found", "count", "bytes", "rows": [{"file", "when", "bytes"}]}: the game's screenshots, newest first."""
+    folder = os.path.join(user_dir, SHOTS_DIR)
+    rows = []
+    try:
+        with os.scandir(folder) as found:
+            for e in found:
+                if e.is_file() and e.name.lower().endswith(SHOT_KINDS):
+                    st = e.stat()
+                    rows.append({"file": e.name, "when": st.st_mtime, "bytes": st.st_size})
+    except OSError:
+        return {"found": False, "count": 0, "bytes": 0, "rows": []}
+    rows.sort(key=lambda r: (-r["when"], r["file"].lower()))
+    return {"found": True, "count": len(rows), "bytes": sum(r["bytes"] for r in rows), "rows": rows}
+
+
+def shot_file(user_dir, name):
+    """The full path of one screenshot, or "": `name` must be a plain file name that is there."""
+    if not isinstance(name, str) or not name or name != os.path.basename(name) or any(ch in name for ch in "\\/:") \
+            or not name.lower().endswith(SHOT_KINDS):
+        return ""
+    full = os.path.join(user_dir, SHOTS_DIR, name)
+    return full if os.path.isfile(full) else ""
+
+
+def shot_picture(user_dir, name, large=False, cache_dir=PICTURE_DIR):
+    """One screenshot as a data URI (small for the page, large for the viewer), or ""."""
+    source = shot_file(user_dir, name)
+    return _data_uri(source, cache_dir, "shot", SHOT_LARGE if large else SHOT_SMALL, 82) if source else ""
 
 
 # ---------------------------------------------------------------- saved games (read only)
