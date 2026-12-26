@@ -80,3 +80,8 @@ lines and the comment above them.
   (hash matches) in `Addons\Chaos Zoom Out\1\`, GenLauncherCfg.yaml item added and on (old config kept as
   `GenLauncherCfg.yaml.2026-12-02.bak`). FPS counter added to `dxvk.conf` for `modded.exe` only (old file kept as
   `dxvk.conf.2026-12-02.bak`). Awaiting in-game checks 1-7.
+- 2026-12-03: the user played a Chaos map with China's Tank General at 450 and reports the FPS is okay (check 3; no
+  lowest number noted). Checks 4-7 not reported yet.
+- 2026-12-03: FPS counter removed at the user's request: the DXVK number clashed with GenTool's own top-left text.
+  `dxvk.conf` restored from `dxvk.conf.2026-12-02.bak` (hash checked; only the crash fix line remains). The Zoom Out
+  add-on stays on.

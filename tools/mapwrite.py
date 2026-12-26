@@ -52,6 +52,12 @@ SPEC = {
     "HIDE_COUNTER": (237, [4]),                                          # counter
     # condition: side, comparison, count, object type or list, trigger area
     "PLAYER_HAS_COMPARISON_UNIT_TYPE_IN_TRIGGER_AREA": (73, [11, 6, 0, 15, 9]),
+    # China 01 Artillery warnings (build_artillery01_warned.py, 2026-12-06); numbers from Scripts.h, param types
+    # from ScriptEngine.cpp (TheSuperHackers/GeneralsGameCode)
+    "RADAR_CREATE_EVENT": (87, [16, 29]),                                # position, radar event type
+    "NAMED_USE_COMMANDBUTTON_ABILITY_AT_WAYPOINT": (199, [14, 33, 7]),   # named object, command button, waypoint
+    "PLAYER_SET_MONEY": (154, [11, 0]),                                  # player, amount
+    "PLAYER_GIVE_MONEY": (155, [11, 0]),                                 # player, amount
 }
 REAL = 1  # param type of a float value (seconds)
 COORD3D = 16  # param type of a position: an (x, y, z) tuple of floats

@@ -1,8 +1,9 @@
 # What to borrow from Zero Hour Reforged for our Vanguard build
 
-Written 2026-12-25. **Status (2026-12-26): 1, 2, 3, 5, 6, 8 and 9 are written and pushed to the fork; 2 and 3 are proven by a
-before and after run without a window, 6 and 8 by orders given in a loaded save without a window; 1, 5 and 9, and the
-clicks of 6 and 8, have never been seen in a match. 4 is not needed. Only 7 is open.
+Written 2026-12-25. **Status (2026-12-26): the list is complete. 1, 2, 3, 5, 6, 7, 8 and 9 are written and pushed to the fork; 2 and 3 are proven by
+a before and after run without a window, 6 and 8 by orders given in a loaded save without a window, 7 by pictures it took of a
+loaded save; 1, 5, 8 and 9 were played with keys and clicks in a loaded save and looked at in pictures (S7). Still never tried: the
+click of 6. The user has played none of it yet. 4 is not needed.
 Not staged: the claude-team account checks the work and stages it (the user's plan, 2026-12-26).** See the handover.
 
 ## Handover to claude-team
@@ -10,14 +11,16 @@ Not staged: the claude-team account checks the work and stages it (the user's pl
 The user, 2026-12-26: "i plan to make our work complete then checked by claude-team, let them staged it bro".
 
 **`try-all` has moved on (2026-12-26, 09:40): `d9e8150` adds the objective list (another chat's work).** The pair to stage
-has it too: `try-all-reforged-objectives` `b9c79e2` = `1db03a9` + `d9e8150`. The only clash was two `#include` lines side by
-side in `InGameUI.cpp`, both kept. Our own work to read is still `1db03a9`, as below; the objective list has its own checks
+has it too, and item 7 on top: `photo-mode` `9b34d7a` = `try-all-reforged-objectives` `b9c79e2` + item 7, photo mode;
+`b9c79e2` = `1db03a9` + `d9e8150`. The only clash was two `#include` lines side by
+side in `InGameUI.cpp`, both kept. Our own work to read is `1db03a9`, as below, and item 7; the objective list has its own checks
 (O1 to O6 in `docs/chaos-desk.md`). If `try-all` is past `d9e8150` when you read this, merge it in and build again first.
 
 **What to check:** fork branch `try-all-reforged-patrol`, commit `1db03a9`, against the staged `try-all` `b3ee8eb`:
 
 ```bash
-git -C C:/dev/gx diff b3ee8eb 1db03a9
+git -C C:/dev/gx diff b3ee8eb 1db03a9   # items 1, 2, 3, 5, 6, 8 and 9
+git -C C:/dev/gx diff b9c79e2 9b34d7a   # item 7, photo mode
 ```
 
 **Already looking at an older one?** That work still counts, each is the one before plus one item: `20fa7e0`
@@ -29,14 +32,16 @@ git -C C:/dev/gx diff 20fa7e0 619490f   # item 6
 git -C C:/dev/gx diff 619490f 1db03a9   # item 8
 ```
 
-**The pair to stage** (both of commit `b9c79e2`, green 2026-12-26; each loads `00000044.sav` with no window and no crash
+**The pair to stage** (both of commit `9b34d7a`, green 2026-12-26; each loads `00000044.sav` with no window and no crash
 report, but that run draws nothing, so it says nothing about the look):
 
 | Steps | Folder | exe SHA-256 starts |
 |---|---|---|
-| 60 | `C:\dev\gx-artifacts\51885771880\generalszh-win64` | `33B2DD86` |
-| 30 | `C:\dev\gx-artifacts\51885775516-30steps\generalszh-win64` | `8310C97B` |
+| 60 | `C:\dev\gx-artifacts\51893801808\generalszh-win64` | `3F5BC6F4` |
+| 30 | `C:\dev\gx-artifacts\51893806595-30steps\generalszh-win64` | `7FD4B9E1` |
 
+To stage without photo mode, use the pair of `b9c79e2`: 60 = `C:\dev\gx-artifacts\51885771880\generalszh-win64`
+(`33B2DD86`), 30 = `C:\dev\gx-artifacts\51885775516-30steps\generalszh-win64` (`8310C97B`).
 To stage without the objective list, use the pair of `1db03a9`: 60 = `C:\dev\gx-artifacts\51884379629\generalszh-win64`
 (`4A351523`), 30 = `C:\dev\gx-artifacts\51884383533-30steps\generalszh-win64` (`BB82B69F`).
 To stage without item 8, use the pair of `619490f`: 60 = `C:\dev\gx-artifacts\51875181545\generalszh-win64`
@@ -44,7 +49,7 @@ To stage without item 8, use the pair of `619490f`: 60 = `C:\dev\gx-artifacts\51
 To stage without 6 and 8, use the pair of `20fa7e0`: 60 = `C:\dev\gx-artifacts\51866634964\generalszh-win64`
 (`0A4CEC18`), 30 = `C:\dev\gx-artifacts\51866638735-30steps\generalszh-win64` (`DA27F4F4`).
 
-**Worth a hard look, because nobody has seen it run:**
+**Worth a hard look:**
 
 - `GXAimRings.h` (9) sends its own triangles to the graphics card, in the middle of the terrain's drawing
   (`W3DWaypointBuffer::drawWaypoints`). Look for anything drawn wrongly right after it (building bibs, water, bridges).
@@ -53,6 +58,9 @@ To stage without 6 and 8, use the pair of `20fa7e0`: 60 = `C:\dev\gx-artifacts\5
 - `InGameUI.cpp`, `setRadiusCursor` and `handleRadiusCursor` (9): the game switches the circle off and on at every mouse
   move; `GXAimCircle::start` treats that as the same aiming for 250 ms.
 - `GXLoadUpKey.h` (5): it changes the selection, sends orders and puts the selection back.
+- (7) `GXPhotoMode.inl`, `Translator`: it sees every key and mouse message before the rest of the game, also while photo mode is
+  off. Look for a key or a button that could stay stuck. `W3DView.cpp`, `gxPhotoFrame`: it switches the global
+  `m_drawEntireTerrain` on and puts it back. `W3DScene.cpp`, `Visibility_Check`: what it hides.
 - Patrol routes (8) and orders into the fog (6) are the two items that add to the rules of a running match.
 - (8) `AIStates.cpp`, `AIAttackMoveToState::update`: the end of a leg sends a patrol to its next point instead of ending the
   attack move. `AIUpdate.cpp`: `gxClosePatrol`, `gxOnPatrol`. A closed route sits in the unit's ordinary list of points with
@@ -65,10 +73,15 @@ To stage without 6 and 8, use the pair of `20fa7e0`: 60 = `C:\dev\gx-artifacts\5
 - `Drawable.cpp`, `gxDrawFactoryPictures` (1): its cached texts must all be let go at the end of a match.
 
 **Then stage it,** with the game closed: back up the staged pair, `tools\vanguard_exe\stage.ps1 -Build <60> -Build30 <30>`,
-copy the Rajdhani font back, and tell the user which checks R1 to R21 to play. Afterwards `try-all` can go on from
-`try-all-reforged-objectives`, or merge the seven branches; otherwise the next combined build drops them.
+copy the Rajdhani font back, and tell the user which checks R1 to R27 to play. Afterwards `try-all` can go on from
+`photo-mode`, which holds everything; otherwise the next combined build drops them.
 
-**Not done:** no Field Desk rows for `FactoryPictures`, `AimCircles`, `FogOrders` and `PatrolRoutes` (all in `GXHud.ini`, all on by default).
+**Not done:** no Field Desk rows for `FactoryPictures`, `AimCircles`, `FogOrders`, `PatrolRoutes` and `PhotoMode` (all in `GXHud.ini`, all on by default).
+
+**You can look at the game without a window on the user's screen:** use the project skill `vanguard-hidden-test`
+(`.claude\skills\vanguard-hidden-test`, both accounts have it). It plays a build on an invisible Windows desktop, with keys, clicks and
+pictures from a text file. A build that has all of this list plus the step player is ready: `C:\dev\gx-artifacts\51899817162-probe`
+(branch `step-player-probe`, never merge or stage it).
 
 Zero Hour Reforged ([zerohour.gg](https://zerohour.gg/)) is another 64-bit build of EA's released source, by
 olcayseygan. Its code is public: `https://github.com/olcayseygan/CnCGeneralsZH-Reforged`. What follows comes from its
@@ -87,7 +100,7 @@ Sizes are guesses from reading, not from trying.
 | 4 | Evacuate on the spot | Everyone gets out where the transport stands, no second click (an option; Alt does the other way) | Small |
 | 5 | Transport comes to you | Click a soldier and the Humvee or Chinook goes to them; Ctrl+V loads everyone up | Medium |
 | 6 | Orders into the fog | Attack, capture or gather at a building seen earlier but fogged now | Medium |
-| 7 | Photo mode | Free camera with the interface hidden | Medium |
+| 7 | Photo mode (BUILT) | Free camera with the interface hidden | Medium |
 | 8 | Patrol routes (BUILT, with Alt) | Shift-click the first point of a route again and the units loop it | Medium |
 | 9 | Moving aim circles | Asked by the user from a video (`Ge1JaWm8MWs`, at 2:40 and 4:00): the guard circle in gold, and the same movement for every other circle you aim with | Medium |
 
@@ -99,15 +112,18 @@ Suggested first round: 1, 2 and 3.
 
 | # | Branch | Commit | State |
 |---|---|---|---|
-| 1 | `factory-pictures` | `78f8d8e` | Written; layout and text rules tested on GitHub (run `51798569605`, passed); the drawing never seen |
+| 1 | `factory-pictures` | `78f8d8e` | Written; layout and text rules tested on GitHub (run `51798569605`, passed); seen in a loaded save (S7) |
 | 2 | `team-order-load` | `eeb906e` | Tested (S2): works |
 | 3 | `script-unknown-kind` | `638845c` | Tested (S3): works |
 | 4 | none | | Dropped: Vanguard's Evacuate already empties the transport on the spot; the "asks where" click it switches off is Reforged's own |
-| 9 | `aim-circles` (off `try-all` `b3ee8eb`) | `117b277` | Timing, shapes and colours tested on GitHub (run `51866553993`, passed), which also drew `previews/vanguard-aim-circles-3-real-code.png` with the real code; never seen in the game |
-| 5 | `load-up-key` (off `guard-close-key`) | `63422e4` | Seating rule tested on GitHub (run `51807409784`, passed); the key never pressed in a match |
+| 9 | `aim-circles` (off `try-all` `b3ee8eb`) | `117b277` | Timing, shapes and colours tested on GitHub (run `51866553993`, passed), which also drew `previews/vanguard-aim-circles-3-real-code.png` with the real code; seen in a loaded save (S7) |
+| 5 | `load-up-key` (off `guard-close-key`) | `63422e4` | Seating rule tested on GitHub (run `51807409784`, passed); the key tried in a loaded save (S7) |
 | 6 | `fog-orders` (off `try-all` `b3ee8eb`) | `ffb5577` | The rule tested on GitHub (run `51874049780`, passed); the orders tested in a loaded save (S4); the click never tried in a match |
-| 8 | `patrol-routes` (off `try-all` `b3ee8eb`) | `66285a6` | The rule tested on GitHub (passed); patrols tested in a loaded save (S5); the clicks and the drawn route never tried in a match |
+| 7 | `photo-mode` (off `try-all-reforged-objectives` `b9c79e2`) | `9b34d7a` | The camera rule tested on GitHub (run `51890092893`, passed); flown and photographed in a loaded save (S6); the real mouse never tried |
+| 8 | `patrol-routes` (off `try-all` `b3ee8eb`) | `66285a6` | The rule tested on GitHub (passed); patrols tested in a loaded save (S5), the clicks and the drawn route too (S7) |
 
+- **With everything:** branch `photo-mode` (`9b34d7a`), worktree `C:\dev\gx\.claude\worktrees\photo-mode`. Builds: see the handover.
+  The branch `photo-mode-probe` is the throwaway test of S6: never merge it.
 - **With items 6 and 8:** branch `try-all-reforged-patrol` (`1db03a9`) = `try-all-reforged-fog` + `patrol-routes`, worktree
   `C:\dev\gx\.claude\worktrees\try-all-reforged-patrol`. Builds: see the handover. The branch `patrol-routes-probe` is the
   throwaway test of S5: never merge it.
@@ -171,6 +187,16 @@ and a patrol goes on after a load. `PatrolRoutes = 0` in `GXHud.ini` makes the c
 not tried: a jet that is out of ammo flies home and its patrol is over. Rule: `GXPatrolRule.h`; the rest: `AIUpdate.cpp`,
 `AIStates.cpp`, `CommandXlat.cpp` (`gxClosesPatrol`), `GameLogicDispatch.cpp` (`onAddWaypoint`), `W3dWaypointBuffer.cpp`.
 
+How 7 works: Ctrl+P, in a mission, a skirmish or a replay. The interface, health bars, rings and cursor go, the battle stands
+still and the camera flies free over the whole map. Mouse: look. W A S D or arrows: fly. E and Q (or Page Up and Page Down): up and down.
+Wheel: zoom. Shift fast, Ctrl slow. Space lets the battle run or stops it. F12 takes the picture (Ctrl+F12 a PNG); the help text at the
+bottom is never on it. H shows the help. Esc or Ctrl+P: back to the player's own camera, which never moved. The fog of war
+stays. A map that switched its sky off gets it back in photo mode only. A mod's range and repair circles go too: they are objects marked
+`FS_FAKE` and `CLICK_THROUGH`, and Chaos' `AirpadRepairDecal` hangs as a brown sheet over the whole map, about 2000 up. Ends by
+itself for a menu, a film scene or the end of the match. Not while playing against people. No order, save or replay changes.
+`PhotoMode = 0` in `GXHud.ini` turns it off; the key is `GXPhotoModeKey` in `CommandButtonHotKeys.ini` and in the key list. Rule:
+`GXPhotoRule.h`; the mode: `GXPhotoMode.h`, `GXPhotoMode.inl`; the camera: `W3DView.cpp` (`gxPhotoFrame`, `gxPhotoAim`).
+
 ### Checks
 
 Without a window, 2026-12-25, old = the staged `b3ee8eb`, new = `0eb352b` (60 steps), the user's own data folder not used
@@ -197,6 +223,21 @@ for S2 and S3 (`GX_USERDATA_DIR`):
   Battlemaster. Point out of reach: a tank stood still there for over 11 s (seen in the build before, `05343fcc`); now it
   gives up after about 3 s and finishes its round. Not covered: the Alt clicks, the text, the drawn route, big groups,
   soldiers, jets.
+- S6. (7) Passed, 2026-12-26. Save `00000044.sav`, drawn on an invisible desktop, in a throwaway build (`photo-mode-probe`, 60 steps)
+  that sends the keys itself. In: the battle stands still, same view. S and Q fly, the wheel zooms, Space runs and stops the battle, F12
+  takes clean pictures, Esc brings back the same camera, zoom and speed and does not open the menu; the next Esc does, and Ctrl+P does
+  nothing while the menu is open. Seen in the pictures: help text, sky, low and high shots, the interface back afterwards. The keys
+  were tried with the first build (`289fbe0`), the pictures looked at again with the last (`9b34d7a`). Not covered: turning with the
+  real mouse, Shift and Ctrl, Alt+Tab, a replay.
+- S7. (1, 5, 8, 9) Passed, 2026-12-26. Save `00000044.sav`, `9b34d7a` with the step player, keys and clicks sent the way the real ones
+  come in, every picture looked at. (1) War Factory "x5", Barracks "x8", Arms Dealer "x3" with their bars, Scud Storms counting down from
+  4:59; readable at 2560x1600. (9) Guard Close (Ctrl+G), Spectre, MOAB, Scud Storm: own colours, own symbols, they follow the hills,
+  buildings and units stand over them; guard: a flash on the click, then the faint ring; right click: gone; ground and bibs look normal
+  after. (8) Alt and three clicks, a click on the first point: "Patrol route set", the round drawn (once for a group), three tanks drive
+  it, a move order ends it for the one it was given to. (5) Ctrl+V: three Rangers into the Humvee beside them; with a far Humvee selected
+  it drives over and takes its two. Nothing had to be changed. Pictures: `previews/vanguard-factory-pictures-ingame.png`,
+  `vanguard-aim-circles-4-ingame.png`, `vanguard-patrol-route-ingame.png`. Not covered: an upgrade's picture (R2), the other circles, the
+  frame rate (R5, R13), Chinooks, the click of 6.
 
 In game, by the user:
 
@@ -224,6 +265,13 @@ In game, by the user:
 - R19. Let go of Alt with them selected: the round is drawn on the ground. A move order: it is gone and they stop patrolling.
 - R20. An enemy near the route: they stop, fight, and go on. Do they stray too far after it?
 - R21. A bigger group, and aircraft: no pile-up at the points. Save, load: they still patrol.
+- R22. Ctrl+P in a match: the interface goes, the battle stands still. The mouse turns the view smoothly, all the way round, and it does
+  not drift when the mouse lies still.
+- R23. W A S D, E, Q, wheel, Shift, Ctrl: is the speed right, near the ground and high up?
+- R24. F12: "Picture saved", and the picture in the Screenshots folder has no text on it.
+- R25. Space: the battle runs and the camera stays free. Space again: it stops.
+- R26. Esc: the old view is back, the cursor too, and orders, scrolling and the menu work as before.
+- R27. Alt+Tab out of photo mode and back: the mouse is free outside, nothing flies on by itself.
 - R5. The frame rate in a big base feels the same with `FactoryPictures = 0` and without it.
 
 ## Where to look

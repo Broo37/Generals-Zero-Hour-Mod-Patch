@@ -1,33 +1,38 @@
 # What to borrow from Zero Hour Remastered for our Vanguard build
 
 Written 2026-12-26 by the claude-personal chat. **Status: all ten items are handled and pushed to the fork: nine are built,
-one was already in Vanguard. Nobody has seen any of it in a match. Not staged and not merged: that is claude-team's part.**
+one was already in Vanguard. The effects were seen in a loaded save on a hidden desktop, but nobody has played a match with them.
+Not staged and not merged: that is claude-team's part.**
 
 The user, 2026-12-26: "build them bro, let we complete it all test it, then make md about this so Claude-team account that
 work on merged it to our vanguard".
 
 ## Handover to claude-team
 
-**What to check:** fork branch `battlefield-looks`, commit `c2df25f`, on top of `try-all-reforged-objectives` `b9c79e2`:
+**What to check:** fork branch `battlefield-looks`, commit `0fa5812`, on top of `try-all-reforged-objectives` `b9c79e2`:
 
 ```bash
-git -C C:/dev/gx diff b9c79e2 c2df25f
+git -C C:/dev/gx diff b9c79e2 0fa5812
 ```
 
-Two commits: `febc3e5` = the nine that only draw, `c2df25f` = the busier enemy AI, the only one that touches a match.
-To leave the AI out, take `febc3e5` alone. About 10,500 lines, but some 10,000 of them are Remastered's own files or the
+Six commits: `febc3e5` = the nine that only draw, `c2df25f` = the busier enemy AI, the only one that touches a match, and
+`6a78f8c`, `cab49cb`, `1cb1482`, `0fa5812` = the wreck fire fixes found in the hidden test. To leave the AI out, revert `c2df25f`
+(the fixes touch none of its files). About 10,500 lines, but some 10,000 of them are Remastered's own files or the
 test; the changes to files we already had are small. Read those first:
 
 ```bash
-git -C C:/dev/gx diff b9c79e2 c2df25f --diff-filter=M
+git -C C:/dev/gx diff b9c79e2 0fa5812 --diff-filter=M
 ```
 
-**The pair to stage** (both of commit `c2df25f`):
+**The pair to stage** (both of commit `0fa5812`):
 
 | Steps | Folder | exe SHA-256 starts |
 |---|---|---|
-| 60 | `C:\dev\gx-artifacts\51889845637\generalszh-win64` | `AC91CCDF` |
-| 30 | `C:\dev\gx-artifacts\51889849665-30steps\generalszh-win64` | `279D0341` |
+| 60 | `C:\dev\gx-artifacts\51906616828\generalszh-win64` | `514B3942` |
+| 30 | `C:\dev\gx-artifacts\51906620891-30steps\generalszh-win64` | `C31CC1B3` |
+
+**Do not stage the older pairs** of this branch (`AC91CCDF` / `279D0341` and the runs up to `51904076606`): their wreck fire is
+missing or has the wrong colour. **Never merge or stage `battlefield-looks-probe`**: it is this branch + photo mode + a player for test steps.
 
 **Then,** with the game closed: check the code, back up the staged pair, `tools\vanguard_exe\stage.ps1 -Build <60> -Build30 <30>`,
 copy the Rajdhani font back, and tell the user which checks B1 to B12 to play. This pair also holds everything from
@@ -35,7 +40,7 @@ copy the Rajdhani font back, and tell the user which checks B1 to B12 to play. T
 If `try-all` has moved past `b9c79e2`, merge it in and build again first.
 
 **Photo mode** (`photo-mode` `289fbe0`, another chat's work, same base) clashes with this branch in one file, `InGameUI.cpp`:
-both add code there, so keep both sides. The rest merges by itself (tried 2026-12-26, nothing merged or pushed).
+both add code there, so keep both sides. The rest merges by itself. Done that way in `battlefield-looks-probe` (with photo mode `9b34d7a`), and the two ran together.
 
 **Worktree:** `C:\dev\gx\.claude\worktrees\battlefield-looks`.
 
@@ -72,6 +77,8 @@ Remastered was made for the plain game. Checked against Chaos v49's own files (9
   also needs a burn mark of 150 or more, or a very strong camera shake.
 - **Big Chaos bombs** that no list names get a ring from the size of their burn mark and shake.
 - **Chaos's own helicopters** (Little Bird, Hind, MI8, Sky Crane, Medic, Dragonfly, Heli Train) raise dust. Kirovs do not.
+- **Wreck fire:** in a big base the game's particle limit (2,500) is always full, so the fire never showed. It now has the highest
+  particle priority. Chaos's fire pictures are grey or pale, so fire and embers get their orange from our code.
 - After that: 237 effects leave a scar, 236 a crater, 63 a ring. To print the whole list again, give the host test's exe the effect file.
 
 ## Worth a hard look
@@ -101,11 +108,24 @@ Done, 2026-12-26:
 - `tests/gx/battlefield_looks_core_test.cpp`: names, sizes, limits and Chaos cases. Passed here; GitHub runs it before each build.
 - Chaos's effect lists and aircraft read through the rules, see above.
 - Threads, by reading the source: the new drawing runs on the main thread.
-- GitHub builds: both green (runs `51889845637` and `51889849665`).
-- Load check without a window: passed, 60 and 30: each starts with Chaos and loads `00000044.sav` (13 and 12 s), no crash report. The log
-  shows scars and craters switched on and a first crater from a tank shell. It ran only about 2 s after the load and draws nothing.
+- GitHub builds: both green (runs `51906616828` and `51906620891`).
+- Load check on a hidden desktop: both builds of the pair load `00000044.sav`, no crash report.
+- Seen in loaded saves on a hidden desktop, with test builds of this branch + the step player:
+  - Save 44: scars, craters, the nuke's ring and crater, nuke tank shells without the ring, flying turrets, dark wrecks, helicopter
+    dust, spray on water, rain (`Rain = 2`, interface not covered). A removed unit leaves nothing.
+  - Save 30 (USA10): snow.
+  - The wreck fire: orange, with dark smoke. The final colours were picked there through test settings; the final pair has the
+    same numbers in its code, but its own fire was not looked at.
+  - The straight lower edge of the explosion glow is the game's own: it is there with everything off too.
+- Frame rate in save 44, no limit, average of two runs each (test build of `1cb1482`):
 
-**None of this shows how it looks or what it costs in frame rate.** Only a match does.
+| | All off | All on | Cost |
+|---|---|---|---|
+| Quiet base | 213 | 200 | 6 % |
+| Battle, 24 tanks dying | 197 | 190 | 3 % |
+| Right after it, ground full of marks | 235 | 202 | 14 % |
+
+**Not tested:** a real match, the busier AI, boat wakes, alt-tab, saving and then a second match, sound, and a long game with many more marks.
 
 In game, by the user:
 
