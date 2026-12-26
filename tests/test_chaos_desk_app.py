@@ -584,9 +584,9 @@ class ApiTests(unittest.TestCase):
         look = lambda s, key: next(r["value"] for r in s["looks"] if r["key"] == key)
         self.assertEqual((look(api.state(), "NewFire"), look(api.state(), "Rain")), (1, 0))
         self.assertEqual(look(api.set_battle_look("NewFire", 0), "NewFire"), 0)
-        self.assertEqual(look(api.set_battle_look("SmoothFog", 2.0), "SmoothFog"), 2)       # the page's numbers may arrive as floats
+        self.assertEqual(look(api.set_battle_look("SmoothFog", 1.0), "SmoothFog"), 1)       # the page's numbers may arrive as floats
         self.assertEqual({r["value"] for r in api.set_all_battle_looks(False)["looks"] if r["key"] != "CameraShakeStrength"}, {0})
-        self.assertEqual(look(api.set_all_battle_looks(True), "SmoothFog"), 3)
+        self.assertEqual(look(api.set_all_battle_looks(True), "SmoothFog"), 2)
         self.assertTrue(api.set_girl_voices(True)["girls"]["voices"])
         self.assertFalse(api.set_girl_voices(False)["girls"]["voices"])
         s = api.choose_girls_folder()

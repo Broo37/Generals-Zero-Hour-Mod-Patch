@@ -859,7 +859,7 @@ BATTLE_LOOKS = (
     ("Wind and ground", "GroundDust", 1, OFF_ON, "mountain", "Dust follows the ground", "Dust rings lie on hills instead of cutting through them.", ""),
     ("Wind and ground", "HelicopterDust", 1, OFF_ON, "follow", "Helicopter dust", "Low helicopters blow dust, or spray over water.", ""),
     ("Wind and ground", "WaterWakes", 1, OFF_ON, "waves", "Boat wakes", "Boats leave wakes, and things that fall in the water splash.", ""),
-    ("Fog and weather", "SmoothFog", 3, ((0, "Off"), (1, "A little"), (2, "Medium"), (3, "Soft")), "fog",
+    ("Fog and weather", "SmoothFog", 2, ((0, "Off"), (1, "A little"), (2, "Medium"), (3, "Soft")), "fog",
      "Round fog edge", "The edge of the fog of war is a soft curve instead of square steps.", ""),
     ("Fog and weather", "BetterSnow", 1, OFF_ON, "star", "Better snow", "Deeper, softer snowfall on maps where it snows.", ""),
     ("Fog and weather", "Rain", 0, ((0, "Off"), (1, "Some maps"), (2, "Every map")), "drop",
