@@ -184,6 +184,21 @@ TYPHOON_ADDED = {"Data\\INI\\Object\\PRIVCrazyTanks.ini": 2, "Data\\INI\\Command
                  "Data\\INI\\MappedImages\\TextureSize_512\\PRIVHeavyWeaponsPlant.ini": 2}
 
 
+DRONES_ADDED = 6          # a Scout and a Hellfire Drone module on the Super Tank, Buzzsaw Paladin and Fan Truck
+
+
+def _without_drone_package(text):
+    """(the built Object file's text without the Scout and Hellfire Drone modules the Drone Package brought back,
+    how many were taken out): since 2026-12-24 crazy_mod.drone_package keeps them, triggered by the Battle Drone
+    upgrade; the builds before had dropped them with their unknown upgrades (what the three modules hold:
+    tests/test_crazy_mod, tests/test_heavy_weapons_plant). Only a module of exactly these three lines goes."""
+    module = (r"[ \t]+Behavior[ \t]*=[ \t]*ObjectCreationUpgrade[ \t]+\S+\r\n"
+              r"[ \t]+UpgradeObject[ \t]*=[ \t]*OCL_American(?:Scout|Hellfire)Drone\r\n"
+              r"[ \t]+TriggeredBy[ \t]*=[ \t]*%s\r\n"
+              r"[ \t]+End[^\r\n]*\r\n" % re.escape(crazy_mod.DRONE_UPGRADE))
+    return re.subn(module, "", text)
+
+
 def _fan_boosted(text):
     """An installed build's Object file text with each block crazy_mod.boost_fan_truck changes swapped for its boosted
     text (the Fan Truck boost, 2026-12-22)."""
@@ -387,7 +402,10 @@ class PlantTests(unittest.TestCase):
                 self.assertEqual(self._text(path), hwp_parked.on_plant(others[path], data.decode("latin-1")), path)
             elif path == crazy_mod.OBJECT_INI:
                 # + the Fan Truck boost since 2026-12-22 (tests/test_crazy_mod FanTruckBoostTest)
-                self.assertEqual(_without_typhoon(path, self._text(path))[0], _fan_boosted(data.decode("latin-1")), path)
+                # + the Drone Package since 2026-12-24 (the Typhoon Truck's two go with its block)
+                new, drones = _without_drone_package(_without_typhoon(path, self._text(path))[0])
+                self.assertEqual(drones, DRONES_ADDED)
+                self.assertEqual(new, _fan_boosted(data.decode("latin-1")), path)
                 self.assertNotEqual(self.files[path], data, path)
             elif path in TYPHOON_ADDED:
                 self.assertEqual(_without_typhoon(path, self._text(path))[0], data.decode("latin-1"), path)
