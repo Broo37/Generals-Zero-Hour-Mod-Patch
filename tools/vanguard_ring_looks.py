@@ -451,6 +451,23 @@ PICTURES = {
 
 ONCE = 4000.0     # a pattern length no ring is long enough for: the repeats are then exactly `count` (or one)
 
+# How big the pieces are laid in the game, against how they are drawn here. Seen in the game 2026-12-26: at the
+# drawn size the marks covered the buildings inside the ring (the game's line stands up to face the camera, so a wide
+# piece looks about 1.6 times as tall at the ring's far and near side as it would lying on the ground).
+PATTERN_SCALE = 0.75
+MARK_SCALE = 0.62
+EXTRA_SCALE = {"usa_eagle": 0.8, "china_dragon": 0.8, "usa_stars": 0.85}
+
+
+def laid(layer, piece):
+    """(offset, width, length) of a layer as the game lays it: the piece's own size, scaled."""
+    kind, picture, offset = layer[3], layer[4], layer[5]
+    scale = (MARK_SCALE if kind == "marks" else PATTERN_SCALE) * EXTRA_SCALE.get(picture, 1.0)
+    if len(layer) > 9:                                   # a pattern laid a set number of times: only its width scales
+        return offset * scale, piece.width * scale, layer[9]
+    length = piece.length * (scale if kind == "marks" else 1.0)
+    return offset * scale, piece.width * scale, length
+
 # (side, look, ring, kind, picture, offset, count, turn in degrees from east over north, spin).
 # Width and length come from the picture's own piece. Drawn in this order.
 LAYERS = [
@@ -518,10 +535,9 @@ def layer_lines(made):
     lines = ["; Range ring looks for our Vanguard build. Written by tools/vanguard_ring_looks.py: change it there.",
              "; layer <side> <lite|busy> <ground|air> <pattern|marks> <picture> <offset> <width> <length> <count> <turn> <spin>"]
     for layer in LAYERS:
-        side, look, ring, kind, picture, offset, count, turn, spin = layer[:9]
-        piece = made[picture][1]
-        length = layer[9] if len(layer) > 9 else piece.length
-        lines.append(f"layer {side} {look} {ring} {kind} {file_name(picture)} {offset:g} {piece.width:g} {length:g} "
+        side, look, ring, kind, picture, _, count, turn, spin = layer[:9]
+        offset, width, length = laid(layer, made[picture][1])
+        lines.append(f"layer {side} {look} {ring} {kind} {file_name(picture)} {offset:.2f} {width:.2f} {length:.2f} "
                      f"{count} {turn:g} {spin:g}")
     return lines
 
@@ -577,13 +593,14 @@ def preview(made, side, look, ground, air, px_per_unit=1.6, tilt=0.605, tone=(98
         for layer in LAYERS:
             if layer[0] != side or layer[1] != look or layer[2] != ring:
                 continue
-            kind, name, offset, count, turn = layer[3], layer[4], layer[5], layer[6], layer[7]
+            kind, name, count, turn = layer[3], layer[4], layer[6], layer[7]
             picture, piece = made[name]
-            length = (layer[9] if len(layer) > 9 else piece.length) * size
+            offset, width, length = laid(layer, piece)
+            length *= size
             tex = np.asarray(picture.convert("RGBA"), dtype=np.float32)
             th, tw = tex.shape[:2]
             mid = radius + offset * size
-            across = (r - mid) / (piece.width * size) + 0.5            # 0 inside .. 1 outside
+            across = (r - mid) / (width * size) + 0.5            # 0 inside .. 1 outside
             ok = (across >= 0) & (across < 1)
             angle = (theta - math.radians(turn)) % (2 * math.pi)
             if kind == "pattern":
