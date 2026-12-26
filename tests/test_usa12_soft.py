@@ -11,6 +11,9 @@ import build_usa12_soft as soft
 from tools import mapcopy, mapfile, mapswap
 
 SRC, OUT = "USA12 Chaos Laser - Unlocked", "USA12 Chaos Laser - Soft"
+# udr's map and our three play-as copies of it: every one gets the same soft copy
+PAIRS = ((SRC, OUT),) + tuple((n, n + " - Soft") for n in ("USA12 Chaos Air Force", "USA12 Chaos Super Weapon",
+                                                            "USA12 Chaos Armor"))
 EASY, MEDIUM, HARD = 0, 1, 2
 MINUTE = 60
 RELOAD = 300                                    # ReloadTime of SuperweaponScudStorm and SuperweaponKarlGerat (Chaos v49)
@@ -22,12 +25,12 @@ ATTACKS = ("PLAYER_ENABLE_UNIT_CONSTRUCTION", "PLAYER_ENABLE_BASE_CONSTRUCTION",
 SITES = ("Toxin Missile Site 1", "Toxin Missile Site 2", "Toxin Vat 1", "Toxin Vat 2")
 
 
-def src_path():
-    return os.path.join(mapcopy.source_folder(soft.MAPS_DIRS[0], SRC), SRC + ".map")
+def src_path(src=SRC):
+    return os.path.join(mapcopy.source_folder(soft.MAPS_DIRS[0], src), src + ".map")
 
 
-def load():
-    with open(src_path(), "rb") as f:
+def load(src=SRC):
+    with open(src_path(src), "rb") as f:
         return mapfile.decompress_map(f.read())
 
 
@@ -122,16 +125,18 @@ class Clocks:
                    default=None)
 
 
-@unittest.skipUnless(os.path.isfile(src_path()), f"{SRC} is not installed")
-class SoftCopy(unittest.TestCase):
+class Checks:
+    """Every check, for one (source, copy) pair; the test classes are made from PAIRS at the end of the file."""
+    SRC, OUT = SRC, OUT
+
     @classmethod
     def setUpClass(cls):
-        cls.before = load()
+        cls.before = load(cls.SRC)
         cls.after, cls.changes = soft.soften(cls.before)
 
     def test_names(self):
-        self.assertEqual(soft.COPIES, ((SRC, OUT),))
-        self.assertTrue(build_udr_diff.is_ours(OUT))
+        self.assertEqual(soft.COPIES, PAIRS)
+        self.assertTrue(build_udr_diff.is_ours(self.OUT))
 
     def test_the_model_sees_udr_attack_early(self):
         for level in (EASY, MEDIUM, HARD):
@@ -244,10 +249,11 @@ class SoftCopy(unittest.TestCase):
             soft.soften(self.after)
 
     def test_build_writes_the_folder_and_leaves_the_source_alone(self):
-        with open(src_path(), "rb") as f:
+        SRC, OUT = self.SRC, self.OUT
+        with open(src_path(SRC), "rb") as f:
             raw = f.read()
         with tempfile.TemporaryDirectory() as tmp:
-            shutil.copytree(os.path.dirname(src_path()), os.path.join(tmp, SRC))
+            shutil.copytree(os.path.dirname(src_path(SRC)), os.path.join(tmp, SRC))
             dst = soft.build(tmp, SRC, OUT)
             self.assertEqual(sorted(os.listdir(dst)), [OUT + ".map", OUT + ".tga", OUT + ".wak"])
             with open(os.path.join(dst, OUT + ".map"), "rb") as f:
@@ -255,6 +261,12 @@ class SoftCopy(unittest.TestCase):
             with open(os.path.join(tmp, SRC, SRC + ".map"), "rb") as f:
                 self.assertEqual(f.read(), raw)
         self.assertEqual(struct.unpack_from("<4s", self.after)[0], b"CkMp")
+
+
+for _src, _out in PAIRS:
+    _name = "SoftCopy" + "".join(w for w in _src.split()[2:] if w.isalpha() and w != "Unlocked")
+    globals()[_name] = unittest.skipUnless(os.path.isfile(src_path(_src)), f"{_src} is not installed")(
+        type(_name, (Checks, unittest.TestCase), {"SRC": _src, "OUT": _out}))
 
 
 if __name__ == "__main__":

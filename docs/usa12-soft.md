@@ -1,10 +1,14 @@
-# USA12 Chaos Laser - Soft
+# USA12 soft copies (Laser, Air Force, Super Weapon, Armor)
 
 A softer copy of udr's `USA12 Chaos Laser - Unlocked` (only read, never changed). The user asked for it on 2026-12-25 after
 a 36-minute match: "please disable timer on rocket toxin count down also this map need delay like 15-30 min for me to
 prevent destroyed by gla, the enemy is so dense and i got more timer, so punishing".
 
-Build: `python -I build_usa12_soft.py` (writes `USA12 Chaos Laser - Soft` into both Maps folders). The delay is one number,
+Build: `python -I build_usa12_soft.py` (writes the four copies into both Maps folders).
+
+On 2026-12-26 the user said "go build usa12 bro", so the same copy was made from our three play-as maps: `USA12 Chaos Air
+Force - Soft`, `USA12 Chaos Super Weapon - Soft`, `USA12 Chaos Armor - Soft`. Those maps keep udr's script names and timers,
+so every change below is the same on all four. Run the build again after a play-as set is rebuilt. The delay is one number,
 `HOLD` (1200 seconds).
 
 ## What udr's map does
@@ -42,7 +46,7 @@ The Scud Storm cooldown is one for the whole GLA side: with two Scud Storms stan
 The clocks the game shows for the enemy's Scud Storm and Karl gun still run their 5 minutes and then stand at "ready"
 until the cooldown is over. The cooldown is one number, `COOLDOWN`.
 
-`tests/test_usa12_soft.py` (17 tests) plays the map's scripts second by second for a player who builds, attacks and destroys
+`tests/test_usa12_soft.py` (17 tests for each of the four maps, 68 in all) plays the map's scripts second by second for a player who builds, attacks and destroys
 everything the map asks about at second 0, on all three difficulties.
 
 ## In-game checklist (Vanguard, start from the Skirmish menu, after restarting the game; a new match, not a save)
@@ -55,4 +59,6 @@ everything the map asks about at second 0, on all three difficulties.
 6. The mission can still be won by capturing the two missile sites and the two toxin vats.
 7. After a Scud Storm hit, the next one comes 20 minutes later or more; the same for the Karl gun.
 
-Results: _not played yet_ (built and installed 2026-12-25).
+Results: the Laser copy was built and installed 2026-12-25; on 2026-12-26 the user asked for the other generals ("go build
+usa12 bro"), with no word on the single checks. The three other copies were built and installed 2026-12-26 (same files in
+both Maps folders) and have not been played yet.

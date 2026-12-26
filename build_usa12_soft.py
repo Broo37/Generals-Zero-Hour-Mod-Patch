@@ -40,7 +40,11 @@ from tools import mapcopy, mapfile, mapswap, mapwrite  # noqa: E402
 DOCS = os.path.join(os.path.expanduser("~"), "Documents")
 MAPS_DIRS = (os.path.join(DOCS, "GeneralsX", "GeneralsZH", "Maps"),                       # Generals Vanguard
              os.path.join(DOCS, "Command and Conquer Generals Zero Hour Data", "Maps"))
-COPIES = (("USA12 Chaos Laser - Unlocked", "USA12 Chaos Laser - Soft"),)
+SUFFIX = " - Soft"
+# udr's map, and our three play-as copies of it (the user's call 2026-12-26: "go build usa12 bro"). The play-as copies
+# keep udr's script names and timers, so all four get exactly the same changes. Run it again after a play-as rebuild.
+COPIES = (("USA12 Chaos Laser - Unlocked", "USA12 Chaos Laser" + SUFFIX),) + tuple(
+    (src, src + SUFFIX) for src in ("USA12 Chaos Air Force", "USA12 Chaos Super Weapon", "USA12 Chaos Armor"))
 
 HOLD = 1200.0                                   # seconds after the intro; the user asked for 15-30 minutes
 HOLD_TIMER = "Start Production"
@@ -79,7 +83,7 @@ def _waits_for_hold(clause):
 
 def soften(buf):
     """Return (the soft copy of the decompressed map, list of change lines). Raises ValueError on a map that is not
-    udr's USA12."""
+    udr's USA12 or a play-as copy of it."""
     out = bytearray(buf)
     changes = []
 
