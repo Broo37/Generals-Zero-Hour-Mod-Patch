@@ -839,8 +839,10 @@ def set_objectives(user_dir, on, running=None):
 
 
 OFF_ON = ((0, "Off"), (1, "On"))
+COSTS_MOST, COSTS_SOME = "Costs the most FPS", "Costs some FPS"
 # The battlefield looks of our Vanguard build (the game: GameClient/GXBattlefieldLooks.h), all in GXHud.ini:
-# (part, key, the game's own value when the line is missing, choices, icon, name, note, FPS cost as measured).
+# (part, key, the game's own value when the line is missing, choices, icon, name, note, FPS cost).
+# The cost is in words: the runs of 2026-12-26 agreed on which rows cost the most, but not on a percentage. No words = little.
 # With two choices the row is a switch, with more a line of buttons. Keep the values in step with the game's.
 BATTLE_LOOKS = (
     ("Blasts", "NewFire", 1, OFF_ON, "heat", "New fire", "Flames and fireballs roll and burn out instead of being one flat picture.", ""),
@@ -850,10 +852,10 @@ BATTLE_LOOKS = (
     ("Blasts", "GlowTracers", 1, OFF_ON, "speed", "Glowing bullets", "Tracer bullets are streaks of light.", ""),
     ("Blasts", "CameraShakeStrength", 100, ((0, "None"), (50, "Less"), (100, "Normal"), (200, "Strong")), "pulse",
      "Camera shake", "How much the screen shakes from a blast near where you look.", ""),
-    ("Wrecks and bodies", "TankDeaths", 1, OFF_ON, "wrench", "Turrets fly off", "A tank that blows up throws its turret.", ""),
+    ("Wrecks and bodies", "TankDeaths", 1, OFF_ON, "wrench", "Turrets fly off", "A tank that blows up throws its turret.", COSTS_SOME),
     ("Wrecks and bodies", "BurningWrecks", 1, OFF_ON, "burst", "Burning wrecks", "Wrecks burn and glow before they go dark.", ""),
     ("Wrecks and bodies", "Ragdolls", 1, OFF_ON, "aide", "Limp bodies", "Shot and blasted infantry fall limp instead of all falling the same way.", ""),
-    ("Wind and ground", "Wind", 1, OFF_ON, "wind", "Wind", "Trees sway in gusts and smoke drifts, all one way on a map.", ""),
+    ("Wind and ground", "Wind", 1, OFF_ON, "wind", "Wind", "Trees sway in gusts and smoke drifts, all one way on a map.", COSTS_SOME),
     ("Wind and ground", "BlowingSand", 1, OFF_ON, "cloud", "Blowing sand and snow", "Streaks over the ground on desert and snow maps. Needs Wind.", ""),
     ("Wind and ground", "SmokeShadows", 1, OFF_ON, "shadow-flat", "Smoke shadows", "Smoke darkens the ground under it.", ""),
     ("Wind and ground", "GroundDust", 1, OFF_ON, "mountain", "Dust follows the ground", "Dust rings lie on hills instead of cutting through them.", ""),
@@ -861,7 +863,7 @@ BATTLE_LOOKS = (
     ("Wind and ground", "WaterWakes", 1, OFF_ON, "waves", "Boat wakes", "Boats leave wakes, and things that fall in the water splash.", ""),
     ("Fog and weather", "SmoothFog", 2, ((0, "Off"), (1, "A little"), (2, "Medium"), (3, "Soft")), "fog",
      "Round fog edge", "The edge of the fog of war is a soft curve instead of square steps.", ""),
-    ("Fog and weather", "BetterSnow", 1, OFF_ON, "star", "Better snow", "Deeper, softer snowfall on maps where it snows.", ""),
+    ("Fog and weather", "BetterSnow", 1, OFF_ON, "star", "Better snow", "Deeper, softer snowfall on maps where it snows.", COSTS_MOST),
     ("Fog and weather", "Rain", 0, ((0, "Off"), (1, "Some maps"), (2, "Every map")), "drop",
      "Rain", "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", ""),
 )

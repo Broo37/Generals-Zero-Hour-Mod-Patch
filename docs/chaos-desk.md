@@ -713,6 +713,29 @@ the page escapes its folder). Its six findings, all fixed with tests:
 6. A game that never came up no longer counts as a session (`wait_for_game_over` now returns whether it saw the
    game). Known and left: `plays.json` keeps the last 500 Plays, so "in all" covers those.
 
+## Battle effects page (2026-12-26)
+
+Asked: "can each feature that cost fps got radio button on our field desk?" Settings has a seventh section, **Battle
+effects**: one row for each look of the fork branches `battlefield-looks` and `battlefield-looks-2`, in four parts (Blasts,
+Wrecks and bodies, Wind and ground, Fog and weather), and "All of them": as the game has them, or all off. Rows with more than
+off and on are a line of buttons: Camera shake, Round fog edge, Rain. All of them write GXHud.ini, never while the game runs.
+
+- `BATTLE_LOOKS` in `tools/chaos_desk.py` is the one table (part, key, the game's own value, choices, icon, name, note, cost).
+  A new effect is a new line there; the page needs no change. Its values must stay in step with the game's
+  (`GXBattlefieldLooks.h` in the fork). `ui/sample.js` holds a copy for looking at the page in a browser.
+- "All off" leaves the camera shake alone: it costs nothing.
+- Blowing sand and snow is locked while Wind is off, because the game needs the wind for it.
+- Not on the page: `BusierEnemyAI` (it changes the match, not the look), `WindStrength`, `BattleScarsSeconds`, `BattleScarsMax`.
+- The cost is in words, not percent. The same scene ran at 103 to 134 FPS from run to run, and lower while other work ran on
+  the PC. What the runs agreed on: Better snow costs the most (snow maps only), then Turrets fly off and Wind; the rest is
+  small; all of them together about a fifth of the frame rate in a staged big fight.
+- "Soft fog of war" on the Graphics page is Vanguard's own (the fog fades in time); "Round fog edge" here is the fog's shape.
+
+Needs a game build with those branches; an older one does not know the lines and ignores them.
+
+User checks: (1) Settings -> Battle effects: every row there, switches work; (2) New fire off, start the game: the old flames
+are back; (3) All off, then As the game has them: all back, only Rain off; (4) while the game runs a click says to close it first.
+
 ## Icons on the Settings rows (2026-12-25)
 
 Every row in the six Settings sections has its own small icon in the strip on its left: 20 px, the same line drawings
