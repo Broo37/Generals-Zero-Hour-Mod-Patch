@@ -133,7 +133,9 @@
     "backups": "shield",
     "Game diary and logs": "diary",
     "Field Desk picture cache": "picture",
-    "All together": "disk"
+    "All together": "disk",
+    // Battle effects: every other row brings its own icon (tools/chaos_desk.py, BATTLE_LOOKS)
+    "All of them": "burst"
   };
 
   function rowIcon(name, icon) {
@@ -199,6 +201,32 @@
   }
 
   function headRow(words) { return el("li", "head", words); }
+
+  // Settings, Battle effects: the rows come from tools/chaos_desk.py (BATTLE_LOOKS), so a new effect needs no code here.
+  function drawEffects() {
+    var rows = state.looks || [], box = $("effects"), all = $("effects-all"), part = "";
+    var on = function (key) { return rows.some(function (r) { return r.key === key && r.value !== 0; }); };
+    all.innerHTML = "";
+    rowHead(all, "All of them");
+    [[true, "As the game has them", "Every effect on, only the rain off."], [false, "All off", "The most FPS. The camera shake stays as it is."]].forEach(function (c) {
+      var btn = el("button", "", c[1]);
+      btn.type = "button";
+      btn.title = c[2];
+      btn.disabled = state.busy || !rows.length;
+      btn.addEventListener("click", function () { call("set_all_battle_looks", c[0]); });
+      all.appendChild(btn);
+    });
+    box.innerHTML = "";
+    rows.forEach(function (r) {
+      if (r.part !== part) { part = r.part; box.appendChild(headRow(part)); }
+      var needsWind = r.key === "BlowingSand" && !on("Wind");
+      var tag = needsWind ? "Switch Wind on first" : r.cost;
+      if (r.flip) box.appendChild(flipRow(r.value !== 0 && !needsWind, needsWind, r.name, r.note, tag,
+        function (value) { call("set_battle_look", r.key, value ? 1 : 0); }, r.icon));
+      else box.appendChild(pickRow(r.name, r.note, tag, buttons(r.name, r.choices, r.value,
+        function (value) { call("set_battle_look", r.key, Number(value)); }), false, r.icon));
+    });
+  }
 
   // While a slider is held the Sound and Controls rows are not rebuilt: an answer to the last change must not take
   // the slider out of the hand.
@@ -626,6 +654,7 @@
     subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
       "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
       function (on) { call("set_objectives", on); }));
+    drawEffects();
     var gd = state.guard || { mode: "plain", choices: ["plain", "close", "hold"] };
     var guard = $("guard-mode");
     guard.innerHTML = "";
@@ -1437,7 +1466,7 @@
     $("page-mods").setAttribute("aria-pressed", page === "mods" ? "true" : "false");
     $("page-settings").setAttribute("aria-pressed", page === "settings" ? "true" : "false");
     $("mods-dot").hidden = !(state && state.pending && page === "settings");
-    ["graphics", "sound", "controls", "screen", "patches", "storage"].forEach(function (s) {
+    ["graphics", "sound", "controls", "screen", "effects", "patches", "storage"].forEach(function (s) {
       $("settings-" + s).hidden = s !== section;
       if (s === section) $("section-" + s).setAttribute("aria-current", "true");
       else $("section-" + s).removeAttribute("aria-current");
@@ -1568,7 +1597,7 @@
   $("log-toggle").addEventListener("click", function () { showLog = !showLog; draw(state); });
   $("tab-addons").addEventListener("click", function () { tab = "addons"; showPage(); });
   $("tab-contents").addEventListener("click", function () { tab = "contents"; showPage(); });
-  ["graphics", "sound", "controls", "screen", "patches", "storage"].forEach(function (s) {
+  ["graphics", "sound", "controls", "screen", "effects", "patches", "storage"].forEach(function (s) {
     $("section-" + s).addEventListener("click", function () { section = s; showPage(); if (s === "storage") askStorage(); });
   });
   // the rows of Game screen that stand in index.html
@@ -1579,7 +1608,7 @@
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
     if (["mods", "settings", "keys", "saves", "maps", "shots", "replays"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
-    section = (location.search.match(/section=(graphics|sound|controls|screen|patches|storage)/) || [])[1] || "graphics";
+    section = (location.search.match(/section=(graphics|sound|controls|screen|effects|patches|storage)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
     if (page === "settings" && section === "storage") window.addEventListener("load", function () { setTimeout(askStorage, 50); });
     if (/go=map/.test(location.search)) window.addEventListener("load", function () {          // ?go=map: the first save's map link

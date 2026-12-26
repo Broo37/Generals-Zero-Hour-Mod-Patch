@@ -63,6 +63,26 @@
     subtitles: true,
     subtitles_eva: true,
     objectives: true,
+    looks: [        // cd.battle_looks("")
+      {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
+      {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
+      {"part": "Blasts", "key": "Craters", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "shadow-flat", "name": "Craters", "note": "Big blasts leave a dent in the ground. For the eye only: units drive over it as before.", "cost": ""},
+      {"part": "Blasts", "key": "ShockwaveRings", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "rings", "name": "Shockwave rings", "note": "A ring of dust runs out from big blasts.", "cost": ""},
+      {"part": "Blasts", "key": "GlowTracers", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "speed", "name": "Glowing bullets", "note": "Tracer bullets are streaks of light.", "cost": ""},
+      {"part": "Blasts", "key": "CameraShakeStrength", "value": 100, "choices": [[0, "None"], [50, "Less"], [100, "Normal"], [200, "Strong"]], "flip": false, "icon": "pulse", "name": "Camera shake", "note": "How much the screen shakes from a blast near where you look.", "cost": ""},
+      {"part": "Wrecks and bodies", "key": "TankDeaths", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "wrench", "name": "Turrets fly off", "note": "A tank that blows up throws its turret.", "cost": ""},
+      {"part": "Wrecks and bodies", "key": "BurningWrecks", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Burning wrecks", "note": "Wrecks burn and glow before they go dark.", "cost": ""},
+      {"part": "Wrecks and bodies", "key": "Ragdolls", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "aide", "name": "Limp bodies", "note": "Shot and blasted infantry fall limp instead of all falling the same way.", "cost": ""},
+      {"part": "Wind and ground", "key": "Wind", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "wind", "name": "Wind", "note": "Trees sway in gusts and smoke drifts, all one way on a map.", "cost": ""},
+      {"part": "Wind and ground", "key": "BlowingSand", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "cloud", "name": "Blowing sand and snow", "note": "Streaks over the ground on desert and snow maps. Needs Wind.", "cost": ""},
+      {"part": "Wind and ground", "key": "SmokeShadows", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "shadow-flat", "name": "Smoke shadows", "note": "Smoke darkens the ground under it.", "cost": ""},
+      {"part": "Wind and ground", "key": "GroundDust", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "mountain", "name": "Dust follows the ground", "note": "Dust rings lie on hills instead of cutting through them.", "cost": ""},
+      {"part": "Wind and ground", "key": "HelicopterDust", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "follow", "name": "Helicopter dust", "note": "Low helicopters blow dust, or spray over water.", "cost": ""},
+      {"part": "Wind and ground", "key": "WaterWakes", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "waves", "name": "Boat wakes", "note": "Boats leave wakes, and things that fall in the water splash.", "cost": ""},
+      {"part": "Fog and weather", "key": "SmoothFog", "value": 3, "choices": [[0, "Off"], [1, "A little"], [2, "Medium"], [3, "Soft"]], "flip": false, "icon": "fog", "name": "Round fog edge", "note": "The edge of the fog of war is a soft curve instead of square steps.", "cost": ""},
+      {"part": "Fog and weather", "key": "BetterSnow", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "star", "name": "Better snow", "note": "Deeper, softer snowfall on maps where it snows.", "cost": ""},
+      {"part": "Fog and weather", "key": "Rain", "value": 0, "choices": [[0, "Off"], [1, "Some maps"], [2, "Every map"]], "flip": false, "icon": "drop", "name": "Rain", "note": "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", "cost": ""}
+    ],
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
     zoom: { height: 450, choices: [310, 350, 400, 450, 500, 600] },
@@ -212,6 +232,8 @@
     if (name === "set_steps") state.steps.now = args[0];
     if (name === "set_guard") state.guard.mode = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
+    if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
+    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" ? 0 : r.key === "SmoothFog" ? 3 : 1; });
     if (name === "set_subtitles_eva") state.subtitles_eva = args[0];
     if (name === "set_objectives") state.objectives = args[0];
     if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
