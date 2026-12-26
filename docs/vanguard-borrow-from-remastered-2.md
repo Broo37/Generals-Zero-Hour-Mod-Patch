@@ -2,27 +2,31 @@
 
 Written 2026-12-26 by the claude-personal chat. Follows [vanguard-borrow-from-remastered.md](vanguard-borrow-from-remastered.md)
 (round one; its line "No Field Desk rows" is done here). **Status: built, pushed to the fork, and looked at in loaded saves on a
-hidden desktop. Nobody has played a match with them. Not staged and not merged: that is claude-team's part, on the user's word.**
+hidden desktop. Merged into `try-all` on the user's word ("Merge and build"). Nobody has played a match with them, and it is not staged.**
 
 The user, 2026-12-26: "Build 1 to 7" and "can each feature that cost fps got radio button on our field desk?"
 
 ## Handover to claude-team
 
-**What to check:** fork branch `battlefield-looks-2`, commit `926131f`. It holds round one (`0fa5812`) too, so merge only this one.
+**What to check:** `try-all` `663275b` = Full Salvage (`01cdb60`) + branch `battlefield-looks-2` (`926131f`), merged without a clash.
+That branch sits on the Reforged work, so these came in with it and still need the check the user planned for them
+(see [vanguard-borrow-from-reforged.md](vanguard-borrow-from-reforged.md)): factory pictures, load-up key, aim circles, orders into
+the fog, patrol routes, and two fixes for saves and map scripts. Photo mode is not in.
+
+Round two alone (about 4,850 new lines, some 790 of them in files we already had):
 
 ```bash
 git -C C:/dev/gx diff 0fa5812 926131f --diff-filter=M
 ```
 
-About 4,850 new lines, but only some 790 of them in files we already had. A trial merge into `try-all` `01cdb60` (Full Salvage)
-has no clash. That merge has not been built or run.
-
-**The pair of this branch** (base is older than `01cdb60`, so for staging merge first and build again):
+**The pair to stage** (both of `try-all` `663275b`; each loads `00000044.sav` on the hidden desktop, no crash):
 
 | Steps | Folder | exe SHA-256 starts |
 |---|---|---|
-| 60 | `C:\dev\gx-artifacts\51941087508\generalszh-win64` | `26850C77` |
-| 30 | `C:\dev\gx-artifacts\51941099727-30steps\generalszh-win64` | `D5E633DC` |
+| 60 | `C:\dev\gx-artifacts\51961990049\generalszh-win64` | `D74FD3C8` |
+| 30 | `C:\dev\gx-artifacts\51962006969-30steps\generalszh-win64` | `FC6DC88A` |
+
+An older save asks once whether to load it, as it was made by another build.
 
 **Never merge or stage `battlefield-looks-2-probe`:** the same code + photo mode + a player for test steps.
 
