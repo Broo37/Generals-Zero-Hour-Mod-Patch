@@ -106,7 +106,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "rings": True, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
 
     def _read_state(self):
@@ -156,6 +156,7 @@ class Api:
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
             "objectives": cd.objectives_on(self._user_dir),
+            "salvage": cd.salvage_state(self._user_dir),
             "girls": dict(cd.girls_state(self._user_dir), note=self._girls_note),
             "zoom": {"height": cd.zoom_height(self._user_dir), "choices": list(cd.ZOOM_HEIGHTS)},
             "recorder": bool(self._settings.get("recorder", True)),
@@ -314,6 +315,9 @@ class Api:
 
     def set_objectives(self, on):
         return self._do(lambda: cd.set_objectives(self._user_dir, bool(on), running=self._running))
+
+    def set_salvage(self, on):
+        return self._do(lambda: cd.set_salvage(self._user_dir, bool(on), running=self._running))
 
     def set_steps(self, steps):
         return self._do(lambda: cd.set_steps(self._run_dir, steps, running=self._running))
