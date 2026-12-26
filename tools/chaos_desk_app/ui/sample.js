@@ -59,6 +59,7 @@
     ],
     hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,
+    ring_look: { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: true },
     guard: { mode: "hold", choices: ["plain", "close", "hold"] },
     subtitles: true,
     subtitles_eva: true,
@@ -206,6 +207,7 @@
     if (name === "set_hud") { if (args[0] === "icons") state.hud.icons = args[1]; else if (args[0] === "theme") state.hud.theme = args[1]; else state.hud.bar = args[1]; }
     if (name === "choose_picture") state.hud.picture = true;
     if (name === "set_rings") state.rings = args[0];
+    if (name === "set_ring_look") state.ring_look.look = args[0];
     if (name === "set_girls") state.girls.on = args[0];
     if (name === "set_girl_news") state.girls.good_news = args[0];
     if (name === "set_girl_tips") state.girls.tips = args[0];

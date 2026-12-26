@@ -104,6 +104,7 @@
     "Power bar": "bolt",
     "Your picture in the emblem box": "crest",
     "Range rings": "rings",
+    "Ring look": "palette",
     "Strike warnings": "alert",
     "Attack alerts": "siren",
     "Early warning": "stopwatch",
@@ -597,6 +598,11 @@
     rings.appendChild(flipRow(state.rings !== false, false, "Range rings",
       "Rings when you select a defense or place one. Holding Caps Lock shows all your defenses either way.", "",
       function (on) { call("set_rings", on); }));
+    var rl = state.ring_look || { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: false };
+    rings.appendChild(pickRow("Ring look",
+      "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. Enemy rings and strike rings stay Classic."
+        + (rl.ready ? "" : " The pictures for Lite and Busy are not in your game folder yet, so the game draws Classic."), "",
+      buttons("Ring look", rl.choices.map(function (c) { return [c, c]; }), rl.look, function (v) { call("set_ring_look", v); })));
     var k = state.strikes || { on: true, seconds: 60, choices: [] };
     rings.appendChild(flipRow(k.on, false, "Strike warnings",
       "A box and a siren before an enemy superweapon is ready, and a red ring where an enemy power lands.", "",

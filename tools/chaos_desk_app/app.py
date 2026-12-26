@@ -106,7 +106,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
 
     def _read_state(self):
@@ -152,6 +152,7 @@ class Api:
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
             "hud": cd.hud_settings(self._user_dir),
             "rings": cd.rings_on(self._user_dir),
+            "ring_look": cd.ring_look(self._user_dir),
             "guard": {"mode": cd.guard_mode(self._user_dir), "choices": list(cd.GUARD_MODES)},
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
@@ -303,6 +304,9 @@ class Api:
 
     def set_girl_tips(self, on):
         return self._do(lambda: cd.set_girl_tips(self._user_dir, bool(on), running=self._running))
+
+    def set_ring_look(self, look):
+        return self._do(lambda: cd.set_ring_look(self._user_dir, look, running=self._running))
 
     def set_guard(self, mode):
         return self._do(lambda: cd.set_guard(self._user_dir, mode, running=self._running))

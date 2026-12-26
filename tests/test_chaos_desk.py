@@ -1455,6 +1455,33 @@ class RingsAndFontTests(unittest.TestCase):
             f.write(b"new game that reads GXNames.ini at a match's start")
         self.assertTrue(cd.build_has(cd.LIVE_MARK, run))
 
+    def test_ring_look_is_classic_until_picked_and_keeps_the_other_lines(self):
+        self.assertEqual(cd.ring_look(""), {"look": "Classic", "choices": ["Classic", "Lite", "Busy"], "ready": False})
+        self.assertEqual(cd.ring_look(self.user)["look"], "Classic")
+        with open(os.path.join(self.user, "GXRings.ini"), "w") as f:
+            f.write("Rings = Off\nDashes = Pieces\nlook = busy\n")
+        self.assertEqual(cd.ring_look(self.user)["look"], "Busy")
+        cd.set_ring_look(self.user, "Lite", running=lambda: False)
+        with open(os.path.join(self.user, "GXRings.ini")) as f:
+            self.assertEqual(f.read().split(), "Rings = Off Dashes = Pieces Look = Lite".split())
+        self.assertFalse(cd.rings_on(self.user))
+        with open(os.path.join(self.user, "GXRings.ini"), "w") as f:
+            f.write("Look = Neon\n")
+        self.assertEqual(cd.ring_look(self.user)["look"], "Classic")          # as the game: an unknown word is Classic
+        with self.assertRaises(cd.DeskError):
+            cd.set_ring_look(self.user, "Neon", running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_ring_look(self.user, "Lite", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_ring_look_is_ready_with_its_layer_list_and_pictures(self):
+        self.assertFalse(cd.ring_look(self.user)["ready"])
+        open(os.path.join(self.user, "GXRingLooks.txt"), "w").close()
+        self.assertFalse(cd.ring_look(self.user)["ready"])
+        os.makedirs(os.path.join(self.user, "Textures"), exist_ok=True)
+        open(os.path.join(self.user, "Textures", "GXRing_usa_lite.tga"), "w").close()
+        self.assertTrue(cd.ring_look(self.user)["ready"])
+
     def test_rings_are_on_until_the_file_says_off(self):
         self.assertTrue(cd.rings_on(self.user))
         self.assertTrue(cd.rings_on(""))

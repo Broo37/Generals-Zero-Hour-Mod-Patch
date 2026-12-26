@@ -790,6 +790,28 @@ def set_rings(user_dir, on, running=None):
     _hud_write(user_dir, "Rings", "On" if on else "Off", RINGS_FILE, "ascii")
 
 
+RING_LOOKS = ("Classic", "Lite", "Busy")            # "Look = ..." in GXRings.ini; no line = Classic (fork: ring-looks)
+RING_LOOK_FILES = ("GXRingLooks.txt", os.path.join("Textures", "GXRing_*.tga"))   # what Lite and Busy are drawn from
+
+
+def ring_look(user_dir):
+    """{"look", "choices", "ready"}: how your own range rings are drawn. Without the look's pictures in the user
+    folder ("ready" False) the game draws Classic whatever the line says."""
+    import glob
+    word = _hud_lines(user_dir, RINGS_FILE).get("look", "").strip().lower() if user_dir else ""
+    look = next((c for c in RING_LOOKS if c.lower() == word), RING_LOOKS[0])
+    ready = bool(user_dir) and os.path.isfile(os.path.join(user_dir, RING_LOOK_FILES[0])) \
+        and bool(glob.glob(os.path.join(glob.escape(user_dir), RING_LOOK_FILES[1])))
+    return {"look": look, "choices": list(RING_LOOKS), "ready": ready}
+
+
+def set_ring_look(user_dir, look, running=None):
+    if look not in RING_LOOKS:
+        raise DeskError(f"The ring look can be: {', '.join(RING_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Look", look, RINGS_FILE, "ascii")
+
+
 GUARD_MODES = ("plain", "close", "hold")            # as Chaos made it / never chase / never chase and never move
 
 

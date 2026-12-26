@@ -152,7 +152,7 @@ class ApiTests(unittest.TestCase):
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "restart", "set_display_mode", "set_font",
                                   "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
-                                  "set_names", "set_objectives", "set_option", "set_patch", "set_recorder", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_zoom",
+                                  "set_names", "set_objectives", "set_option", "set_patch", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_zoom",
                                   "shot_picture", "state", "storage", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -604,6 +604,16 @@ class ApiTests(unittest.TestCase):
         self.is_running = True
         s = api.set_rings(True)
         self.assertEqual((s["rings"], s["message"]), (False, cd.CLOSE_FIRST))
+
+    def test_ring_look_choice(self):
+        api = self.api()
+        self.assertEqual(api.state()["ring_look"], {"look": "Classic", "choices": ["Classic", "Lite", "Busy"], "ready": False})
+        s = api.set_ring_look("Busy")
+        self.assertEqual((s["ring_look"]["look"], s["message"]), ("Busy", ""))
+        self.assertEqual(api.set_ring_look("Neon")["message"], "The ring look can be: Classic, Lite, Busy.")
+        self.is_running = True
+        s = api.set_ring_look("Lite")
+        self.assertEqual((s["ring_look"]["look"], s["message"]), ("Busy", cd.CLOSE_FIRST))
 
     def test_font_folder_then_font_then_game_default(self):
         fonts = os.path.join(self.root, "My Fonts")
