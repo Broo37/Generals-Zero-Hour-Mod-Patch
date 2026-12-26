@@ -1605,6 +1605,20 @@ class SubtitleTests(unittest.TestCase):
         with self.assertRaises(cd.DeskError):
             cd.set_tooltip_card(self.user, False, running=lambda: True)
 
+    def test_her_comment_on_the_card_is_on_until_the_file_says_0(self):
+        self.assertTrue(cd.tooltip_girl_on(self.user))
+        self.assertTrue(cd.tooltip_girl_on(""))
+        cd.set_tooltip_girl(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "TooltipGirl = 0\r\n")
+        self.assertFalse(cd.tooltip_girl_on(self.user))
+        cd.set_tooltip_girl(self.user, True, running=self.closed)
+        self.assertTrue(cd.tooltip_girl_on(self.user))
+        with self.assertRaises(cd.DeskError):
+            cd.set_tooltip_girl(self.user, False, running=lambda: True)
+
+    def test_the_girls_have_an_explaining_face_for_the_card(self):
+        self.assertIn("explain", cd.GIRL_FACES)
+
     def test_a_settings_row_has_a_picture_only_when_its_file_is_there(self):
         import tempfile
         from PIL import Image
@@ -1996,8 +2010,8 @@ class GirlTests(unittest.TestCase):
     def test_no_file_means_on_with_nothing_there(self):
         s = cd.girls_state(self.user)
         self.assertEqual((s["on"], s["good_news"], s["have"]), (True, True, []))
-        self.assertEqual(len(s["missing"]), 15)
-        self.assertEqual(s["missing"][:6], ["usa_calm", "usa_happy", "usa_worried", "usa_panic", "usa_angry", "china_calm"])
+        self.assertEqual(len(s["missing"]), 18)
+        self.assertEqual(s["missing"][:7], ["usa_calm", "usa_happy", "usa_worried", "usa_panic", "usa_angry", "usa_explain", "china_calm"])
         self.assertEqual(cd.girls_state("")["on"], True)
 
     def test_the_switches_keep_her_own_lines(self):
@@ -2052,7 +2066,7 @@ class GirlTests(unittest.TestCase):
             self.assertEqual(data[18:22], bytes(4))                # a tall picture is not stretched: clear at its sides
         self.assertFalse(os.path.exists(os.path.join(self.user, "Textures", "GXGirl_gla_calm.tga")))
         s = cd.girls_state(self.user)
-        self.assertEqual((s["have"], len(s["missing"])), (["usa_happy", "usa_panic"], 13))
+        self.assertEqual((s["have"], len(s["missing"])), (["usa_happy", "usa_panic"], 16))
 
     def test_a_second_import_replaces(self):
         self.png("china_angry.png")

@@ -159,6 +159,7 @@ class Api:
             "objectives": cd.objectives_on(self._user_dir),
             "aim_circles": cd.aim_circles_on(self._user_dir),
             "tooltip_card": cd.tooltip_card_on(self._user_dir),
+            "tooltip_girl": cd.tooltip_girl_on(self._user_dir),
             "setting_pictures": cd.setting_pictures(),
             "looks": cd.battle_looks(self._user_dir),
             "salvage": cd.salvage_state(self._user_dir),
@@ -333,6 +334,9 @@ class Api:
 
     def set_tooltip_card(self, on):
         return self._do(lambda: cd.set_tooltip_card(self._user_dir, bool(on), running=self._running))
+
+    def set_tooltip_girl(self, on):
+        return self._do(lambda: cd.set_tooltip_girl(self._user_dir, bool(on), running=self._running))
 
     def set_battle_look(self, key, value):
         value = int(value) if isinstance(value, float) and value.is_integer() else value

@@ -121,6 +121,7 @@
     "Objective list": "check",
     "Aim circles": "focus",
     "Tooltip cards": "tag",
+    "Her comment on the card": "speech",
     "Full Salvage upgrade": "wrench",
     "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
@@ -669,6 +670,9 @@
     subs.appendChild(withPicture(flipRow(state.tooltip_card !== false, false, "Tooltip cards",
       "The tooltip of a unit or a building you can build is a card: bars for armour, attack, range and speed (each against the best of the open build menu, the best one wears a crown), and GND / AIR badges for what it can hit. Off gives the lines of text.", "",
       function (on) { call("set_tooltip_card", on); }), "Tooltip cards", "A drawing on a screenshot, with sample numbers"));
+    subs.appendChild(flipRow(state.tooltip_girl !== false, false, "Her comment on the card",
+      "Your faction girl says one line about the unit at the foot of its tooltip card, with her explaining face: what it is best at among the buttons shown, and what it cannot hit. Needs Tooltip cards and the faction girls on.", "",
+      function (on) { call("set_tooltip_girl", on); }));
     drawEffects();
     var sv = state.salvage || { on: false, cost: 4000, seconds: 60 };
     subs.appendChild(flipRow(sv.on === true, false, "Full Salvage upgrade",

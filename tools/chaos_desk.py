@@ -663,7 +663,7 @@ def set_picture(user_dir, source, running=None):
 
 GIRLS_FILE = "GXGirl.ini"                           # "Girls = Off", "GoodNews = Off", and her own lines (UTF-8)
 GIRL_NAMES = ("usa", "china", "gla")
-GIRL_FACES = ("calm", "happy", "worried", "panic", "angry")
+GIRL_FACES = ("calm", "happy", "worried", "panic", "angry", "explain")    # explain: the tooltip card
 GIRL_PICTURE = os.path.join("Textures", "GXGirl_{}.tga")      # GXGirl_usa_happy.tga: 512 x 512, see-through around her
 _SAYS_OFF = ("off", "no", "false", "0")
 GIRLS_FILE_LIMIT = 8000                             # the game reads 8191 bytes of the file and no more
@@ -672,7 +672,7 @@ VOICES_END = "; each girl's own lines: to here"
 
 
 def girls_state(user_dir):
-    """The two switches and which of the 15 pictures the game's folder holds (as "usa_happy")."""
+    """The two switches and which of the 18 pictures the game's folder holds (as "usa_happy")."""
     lines = _hud_lines(user_dir, GIRLS_FILE, "utf-8") if user_dir else {}
     wanted = [f"{girl}_{face}" for girl in GIRL_NAMES for face in GIRL_FACES]
     have = [n for n in wanted if user_dir and os.path.isfile(os.path.join(user_dir, GIRL_PICTURE.format(n)))]
@@ -919,6 +919,20 @@ def tooltip_card_on(user_dir):
 def set_tooltip_card(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "TooltipCard", 1 if on else 0)
+
+
+def tooltip_girl_on(user_dir):
+    """The faction girl's line about the unit at the foot of the tooltip card: "TooltipGirl" in GXHud.ini, on unless
+    the line is there and is not a number other than 0 (the game: GameClient/GXTooltipDraw.h girlSetting)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("tooltipgirl")
+    return True if value is None else _number(value) != 0
+
+
+def set_tooltip_girl(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "TooltipGirl", 1 if on else 0)
 
 
 OFF_ON = ((0, "Off"), (1, "On"))
