@@ -174,15 +174,16 @@ def _without_typhoon(path, text):
         return text, n
     pattern = {hwp.COMMAND_SET_INI: r"[ \t]+4 = PRIV_Command_ConstructTyphoonTruck\r\n|"      # + its own button list
                                     + block % ("CommandSet", "PRIV_HWP_TyphoonTruckCommandSet"),
-               hwp.COMMAND_BUTTON_INI: block % ("CommandButton", "PRIV_Command_ConstructTyphoonTruck"),
-               hwp.IMAGES_INI: block % ("MappedImage", "PRIVHWP_TyphoonTruck(?:_L)?")}.get(path)
+               hwp.COMMAND_BUTTON_INI: block % ("CommandButton",                 # + its two mode buttons (2026-12-27)
+                                                 "PRIV_Command_(?:ConstructTyphoonTruck|Typhoon(?:Arc|Lift)Mode)"),
+               hwp.IMAGES_INI: block % ("MappedImage", "PRIVHWP_Typhoon(?:Truck(?:_L)?|Arc|Lift)")}.get(path)
     return re.subn(pattern, "", text) if pattern else (text, 0)
 
 
-TYPHOON_SHEET = "Art\\Textures\\PRIVHWP_TyphoonTruck.tga"
+TYPHOON_SHEETS = {"Art\\Textures\\PRIVHWP_Typhoon%s.tga" % n for n in ("Truck", "Arc", "Lift")}
 TYPHOON_ADDED = {"Data\\INI\\Object\\PRIVCrazyTanks.ini": 2, "Data\\INI\\CommandSet.ini": 6,
-                 "Data\\INI\\CommandButton.ini": 1,
-                 "Data\\INI\\MappedImages\\TextureSize_512\\PRIVHeavyWeaponsPlant.ini": 2}
+                 "Data\\INI\\CommandButton.ini": 3,
+                 "Data\\INI\\MappedImages\\TextureSize_512\\PRIVHeavyWeaponsPlant.ini": 4}
 
 
 DRONES_ADDED = 6          # a Scout and a Hellfire Drone module on the Super Tank, Buzzsaw Paladin and Fan Truck
@@ -386,7 +387,7 @@ class PlantTests(unittest.TestCase):
         # + the USA / GLA plants' parked vehicles since 2026-12-22 (their models and modules: tests/test_hwp_parked)
         parked = {p.path for p in hwp_parked.PARKED.values()}
         # + the Typhoon Truck since 2026-12-24 (its picture sheet; _without_typhoon takes its lines out below)
-        self.assertEqual(set(self.files), set(old) | {self.m.MODEL_PATH} | parked | {TYPHOON_SHEET})
+        self.assertEqual(set(self.files), set(old) | {self.m.MODEL_PATH} | parked | TYPHOON_SHEETS)
         self.assertEqual({p: _without_typhoon(p, self._text(p))[1] for p in TYPHOON_ADDED}, TYPHOON_ADDED)
         china = {self.hwp.plant_ini(p) for p in self.hwp.PLANTS if p.key in self.hwp.MISSILE_PLANTS}
         others = {self.hwp.plant_ini(p): hwp_parked.PARKED[p.side] for p in self.hwp.PLANTS

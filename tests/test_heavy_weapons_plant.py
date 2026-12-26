@@ -297,7 +297,7 @@ class ChaosPlantTests(unittest.TestCase):
         self.assertTrue(_text(self.files, hwp.COMMAND_BUTTON_INI).startswith(self.chaos_buttons))
         self.assertEqual(sorted(cn.parse_ini([tail])["CommandButton"]),
                          sorted(b.lower() for b in [p.button for p in hwp.PLANTS] +
-                                [u.button for u in hwp.UNITS + hwp.CRAZY_UNITS] +
+                                [u.button for u in hwp.UNITS + hwp.CRAZY_UNITS] + [b[0] for b in hwp.OWN_BUTTONS] +
                                 [b.name for b in hwp.crazy_unit_sets(self.chaos, hwp._crazy())[1]]))
 
     def test_plant_diff(self):

@@ -536,8 +536,26 @@ class CrazyUnitsTests(unittest.TestCase):
         self.assertEqual(cn._first(objects, crazy_mod.FAN_TRUCK, "CommandSet"), theirs)
         sets = self.merged["CommandSet"]
         fan = dict(cn._fields(sets[theirs.lower()]["lines"]))
-        self.assertEqual(dict(cn._fields(sets[ours.lower()]["lines"])), {**fan, "2": crazy_mod.CAMO_BUTTON})
-        self.assertNotIn("2", fan)
+        self.assertEqual(dict(cn._fields(sets[ours.lower()]["lines"])),
+                         {**fan, "2": crazy_mod.CAMO_BUTTON, "3": hwp.ARC_BUTTON, "4": hwp.LIFT_BUTTON})
+        self.assertEqual(sorted(fan), ["1", "11", "13", "14"])
+        # its two attack modes: the buttons as Chaos's Dragon Tank has its two, on our own pictures and texts
+        buttons = self.merged["CommandButton"]
+        dragon = dict(cn._fields(self.chaos.ini["CommandButton"]["command_dragontankswitchtoflameballweapon"]["lines"]))
+        for name, slot, picture, words in ((hwp.ARC_BUTTON, "PRIMARY", "PRIVHWP_TyphoonArc", ("Blow Away", "arc")),
+                                           (hwp.LIFT_BUTTON, "SECONDARY", "PRIVHWP_TyphoonLift", ("Blow Up", "straight up"))):
+            got = dict(cn._fields(buttons[name.lower()]["lines"]))
+            self.assertEqual(list(got), list(dragon), name)
+            self.assertEqual({k: v for k, v in got.items() if k in ("Command", "Options", "ButtonBorderType")},
+                             {k: v for k, v in dragon.items() if k in ("Command", "Options", "ButtonBorderType")})
+            self.assertEqual((got["WeaponSlot"], got["ButtonImage"]), (slot, picture))
+            labels_ = hwp.labels(self.chaos.strings)
+            self.assertEqual(labels_[got["TextLabel"]], words[0])
+            self.assertIn(words[1], labels_[got["DescriptLabel"]])
+            image = dict(cn._fields(self.merged["MappedImage"][picture.lower()]["lines"]))
+            self.assertEqual((image["Texture"], image["Coords"]), (picture + ".tga", "Left:0 Top:0 Right:120 Bottom:96"))
+            self.assertIn("Art\\Textures\\" + picture + ".tga", self.files)
+        self.assertEqual(cn._first(self.ini["Object"], truck, "Weapon"), "PRIMARY " + gun)
         self.assertNotIn(crazy_mod.CAMO_BUTTON, fan.values())
         button = self.chaos.ini["CommandButton"][crazy_mod.CAMO_BUTTON.lower()]
         self.assertEqual(cn._first({"b": button}, "b", "Upgrade"), crazy_mod.CAMO_UPGRADE)
@@ -553,6 +571,10 @@ class CrazyUnitsTests(unittest.TestCase):
         camo = list(crazy_mod.TYPHOON_CAMO)
         self.assertEqual(new[-len(camo) - 1:-1], camo)
         new = new[:-len(camo) - 1] + new[-1:]
+        lift = list(crazy_mod.TYPHOON_LIFT)            # + the second gun's two lines under the first (2026-12-27)
+        at = new.index("    Weapon = PRIMARY " + gun)
+        self.assertEqual(new[at + 1:at + 1 + len(lift)], lift)
+        del new[at + 1:at + 1 + len(lift)]
         self.assertEqual(len(old), len(new))
         self.assertEqual(len([1 for a, b in zip(old, new) if a != b]), 6)
         self.assertIsNone(cn._first(objects, "AmericaVehicleFanTruck", "StealthDelay"))

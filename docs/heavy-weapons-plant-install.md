@@ -407,6 +407,24 @@ losing it abilities on stealth? so it can attack and stealth too".
   looks only lack that mark. Not rebuilt.
 - **As built:** plant 18,584,988 bytes `4820EE66`. Against the installed build (`13944CF6`): the new list in
   `CommandSet.ini`, the truck's `CommandSet` line and the 9 module lines, nothing else.
+## Typhoon Truck: two attack modes (2026-12-27)
+
+The user: "go with typhoon truck gets both modes bro, generate new attack icon mode with codex".
+
+- **Two guns on the truck**, as Chaos's Dragon Tank carries its two: `Weapon = PRIMARY PRIVTyphoonTruckGun` (the arc)
+  and `Weapon = SECONDARY FanTruckGun` (the Fan Truck's own gun: straight up), with
+  `AutoChooseSources = SECONDARY NONE`, so the second fires only while its button has picked it. A new truck throws in
+  an arc.
+- **Two buttons of ours** (`heavy_weapons_plant.OWN_BUTTONS`, `Command = SWITCH_WEAPON`, the Dragon Tank's fields):
+  `PRIV_Command_TyphoonArcMode` "Blow Away" (slot 3) and `PRIV_Command_TyphoonLiftMode` "Blow Up" (slot 4) on the
+  truck's own list, after Battle Drone (1) and Camo Netting (2).
+- **Their pictures** are Codex drawings (style 1, "the flying tank"; brief, prompts and the other style in
+  `dist\own-art\typhoon-modes\`), one 128 x 128 sheet each: `PRIVHWP_TyphoonArc.tga`, `PRIVHWP_TyphoonLift.tga`.
+- Cameo Names writes their names on them and leaves their tooltips ours (the guns only push: no numbers to add).
+- **New buttons: every button-names look in use must be rebuilt and installed with the plant** (a list naming a
+  button the look lacks stops the game at load), Tooltip Marks too (4 new texts).
+- The Fan Truck is not touched.
+- Not known until seen in game: whether a switch while the fan blows is instant.
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
@@ -598,6 +616,9 @@ Typhoon Truck (2026-12-24), Generals Vanguard, skirmish as any USA general:
 | 49 | Buy it: about 2.5 s later the truck turns see-through (hidden to the enemy); it stays so while driving | Never hides: tell Claude |
 | 50 | Attack with it: it keeps blowing enemies away and stays see-through | It shows while firing: tell Claude |
 | 51 | When something damages it, it shows, then hides again a few seconds after the last hit | Note what you see |
+| 52 | Select a Typhoon Truck: two more buttons, "Blow Away" (orange, flying tank) and "Blow Up" (blue, whirlwind) | Buttons missing, or the game didn't start: tell Claude |
+| 53 | A new truck, or after "Blow Away": enemies fly away in an arc. After "Blow Up": they go straight up, like the Fan Truck's | The mode doesn't change the throw: tell Claude |
+| 54 | Switch mode while the fan is blowing | Note whether it is instant or pauses |
 
 ## Results
 

@@ -629,6 +629,12 @@ TYPHOON_PUSH = ("ShockWaveAmount", "30.0", "60.0")
 # IS_FIRING_WEAPON status in StealthUpdate.cpp); shown when it is hit and hidden again StealthDelay msec later: the
 # Radar Van's conditions exactly. The button is
 # Chaos's too, on a button list of the truck's own (the Fan Truck's list + slot 2: heavy_weapons_plant.OWN_LISTS).
+# Two modes (the user, 2026-12-27: "go with typhoon truck gets both modes"): the Fan Truck's own gun (straight up) is
+# the truck's second weapon, as Chaos's Dragon Tank carries its two: fired only while its SWITCH_WEAPON button has
+# picked it (AutoChooseSources = SECONDARY NONE); the arc gun is the first, so a new truck throws in an arc. The two
+# buttons are ours (heavy_weapons_plant.OWN_BUTTONS).
+TYPHOON_LIFT = ("    Weapon = SECONDARY FanTruckGun",
+                "    AutoChooseSources = SECONDARY NONE")
 TYPHOON_SET = ("CommandSet", "AmericaVehicleFanTruckCommandSet", "PRIV_HWP_TyphoonTruckCommandSet")
 CAMO_UPGRADE = "Upgrade_GLACamoNetting"
 CAMO_BUTTON = "Command_UpgradeGLACamoNetting"
@@ -690,11 +696,19 @@ def typhoon_truck(blocks):
     truck = _set_any(_set_value(truck, *TYPHOON_WEAPON), "DisplayName", TYPHOON_NAME)
     truck = _set_field(truck, *TYPHOON_SET)
     lines = truck.text.splitlines(keepends=True)
+    eol = "\r\n" if lines[0].endswith("\r\n") else "\n"
+    sets = [i for i, line in enumerate(lines) if _code(line).split() == ["WeaponSet"]]
+    guns = [i for i, line in enumerate(lines) if re.match(r"^\s*Weapon\s*=", _code(line))]
+    if len(sets) != 1 or len(guns) != 1 or _code(lines[guns[0]]).split() != ["Weapon", "=", "PRIMARY", TYPHOON_GUN] \
+            or any(re.match(r"^\s*AutoChooseSources\s*=", _code(line)) for line in lines):
+        raise CrazyMismatch(f"{FAN_TRUCK}: expected one WeaponSet with one gun and no AutoChooseSources")
+    if not lines[guns[0]].startswith(TYPHOON_LIFT[0][:4] + "W"):
+        raise CrazyMismatch(f"{FAN_TRUCK}: its Weapon line is not indented 4 spaces")
+    lines[guns[0] + 1:guns[0] + 1] = [line + eol for line in TYPHOON_LIFT]
     if any(re.match(r"^\s*Behavior\s*=\s*Stealth", _code(line), re.I) for line in lines):
         raise CrazyMismatch(f"{FAN_TRUCK} already has a stealth module")
     if not _is_end(lines[-1]):
         raise CrazyMismatch(f"{FAN_TRUCK} does not end with End")
-    eol = "\r\n" if lines[0].endswith("\r\n") else "\n"
     lines[-1:-1] = [line + eol for line in TYPHOON_CAMO]
     truck = truck._replace(text="".join(lines))
     out = []
