@@ -1581,6 +1581,43 @@ class SubtitleTests(unittest.TestCase):
         with self.assertRaises(cd.DeskError):
             cd.set_objectives(self.user, False, running=lambda: True)
 
+    def test_battle_effects_have_the_games_own_values_until_the_file_says_otherwise(self):
+        now = lambda: {r["key"]: r["value"] for r in cd.battle_looks(self.user)}
+        defaults = {row[1]: row[2] for row in cd.BATTLE_LOOKS}
+        self.assertEqual(now(), defaults)
+        self.assertEqual({r["key"]: r["value"] for r in cd.battle_looks("")}, defaults)
+        self.write("HudScale = 120\r\nNewFire = 0\r\nWind = 5\r\nSmoothFog = 1\r\nCameraShakeStrength = 80\r\nCraters = yes\r\n")
+        self.assertEqual(now(), dict(defaults, NewFire=0, Wind=1, SmoothFog=1, CameraShakeStrength=100, Craters=0))
+
+    def test_a_battle_effect_writes_its_own_line_only(self):
+        self.write("HudScale = 120\r\nNewFire = 1\r\n")
+        cd.set_battle_look(self.user, "NewFire", 0, running=self.closed)
+        cd.set_battle_look(self.user, "SmoothFog", 2, running=self.closed)
+        self.assertEqual(self.text(), "HudScale = 120\r\nNewFire = 0\r\nSmoothFog = 2\r\n")
+        for key, value in (("NewFire", 2), ("SmoothFog", 4), ("HudScale", 1), ("NewFire", True), ("NewFire", "0")):
+            with self.assertRaises(cd.DeskError):
+                cd.set_battle_look(self.user, key, value, running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_battle_look(self.user, "NewFire", 1, running=lambda: True)
+        self.assertEqual(self.text(), "HudScale = 120\r\nNewFire = 0\r\nSmoothFog = 2\r\n")
+
+    def test_all_battle_effects_off_and_back(self):
+        self.write("CameraShakeStrength = 50\r\n")
+        cd.set_all_battle_looks(self.user, False, running=self.closed)
+        rows = {r["key"]: r["value"] for r in cd.battle_looks(self.user)}
+        self.assertEqual(rows.pop("CameraShakeStrength"), 50)
+        self.assertEqual(set(rows.values()), {0})
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual({r["key"]: r["value"] for r in cd.battle_looks(self.user)},
+                         dict({row[1]: row[2] for row in cd.BATTLE_LOOKS}, CameraShakeStrength=50))
+
+    def test_every_battle_effect_has_a_drawn_icon(self):
+        ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")
+        with open(ui, encoding="utf-8") as f:
+            icons = f.read()
+        for row in cd.BATTLE_LOOKS:
+            self.assertIn(f'"{row[4]}": ', icons, row[1])
+
     def test_the_full_salvage_upgrade_is_off_until_the_file_says_a_number_that_is_not_zero(self):
         usual = {"on": False, "cost": 4000, "seconds": 60}
         self.assertEqual(cd.salvage_state(self.user), usual)            # no file
