@@ -10,8 +10,9 @@ import unittest
 import numpy as np
 
 from tests.paths import HAVE_CHAOS_INI, HAVE_CRAZY
-from tests.test_hwp_missile import (CONSTRUCTION, TYPHOON_ADDED, TYPHOON_SHEET, _best, _chaos, _chaos_text, _cstr,
-                                    _fan_boosted, _first_draw, _without_typhoon,
+from tests.test_hwp_missile import (CONSTRUCTION, DRONES_ADDED, TYPHOON_ADDED, TYPHOON_SHEET, _best, _chaos,
+                                    _chaos_text, _cstr, _fan_boosted, _first_draw, _without_drone_package,
+                                    _without_typhoon,
                                     _mesh_headers, _pivots, _Reader, _states, _walk)
 from tools import cameo_names as cn
 from tools import crazy_mod
@@ -476,7 +477,10 @@ class PlantTests(unittest.TestCase):
                 self.assertNotEqual(self.files[path], data, path)
             elif path == crazy_mod.OBJECT_INI:
                 # + the Fan Truck boost since 2026-12-22 (tests/test_crazy_mod FanTruckBoostTest)
-                self.assertEqual(_without_typhoon(path, self._text(path))[0], _fan_boosted(data.decode("latin-1")), path)
+                # + the Drone Package since 2026-12-24 (the Typhoon Truck's two go with its block)
+                new, drones = _without_drone_package(_without_typhoon(path, self._text(path))[0])
+                self.assertEqual(drones, DRONES_ADDED)
+                self.assertEqual(new, _fan_boosted(data.decode("latin-1")), path)
                 self.assertNotEqual(self.files[path], data, path)
             elif path in TYPHOON_ADDED:
                 self.assertEqual(_without_typhoon(path, self._text(path))[0], data.decode("latin-1"), path)
