@@ -83,6 +83,7 @@
       {"part": "Fog and weather", "key": "BetterSnow", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "star", "name": "Better snow", "note": "Deeper, softer snowfall on maps where it snows.", "cost": ""},
       {"part": "Fog and weather", "key": "Rain", "value": 0, "choices": [[0, "Off"], [1, "Some maps"], [2, "Every map"]], "flip": false, "icon": "drop", "name": "Rain", "note": "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", "cost": ""}
     ],
+    salvage: { on: true, cost: 4000, seconds: 60 },
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
     zoom: { height: 450, choices: [310, 350, 400, 450, 500, 600] },
@@ -236,6 +237,7 @@
     if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
     if (name === "set_subtitles_eva") state.subtitles_eva = args[0];
     if (name === "set_objectives") state.objectives = args[0];
+    if (name === "set_salvage") state.salvage.on = args[0];
     if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
     if (name === "set_names") state.names[args[0]] = args[1];
     if (name === "set_strikes") state.strikes[args[0]] = args[1];

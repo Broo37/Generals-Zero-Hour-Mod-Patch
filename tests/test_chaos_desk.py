@@ -1591,6 +1591,71 @@ class SubtitleTests(unittest.TestCase):
         for row in cd.BATTLE_LOOKS:
             self.assertIn(f'"{row[4]}": ', icons, row[1])
 
+    def test_the_full_salvage_upgrade_is_off_until_the_file_says_a_number_that_is_not_zero(self):
+        usual = {"on": False, "cost": 4000, "seconds": 60}
+        self.assertEqual(cd.salvage_state(self.user), usual)            # no file
+        self.assertEqual(cd.salvage_state(""), usual)
+        for text, on in (("FullSalvageUpgrade = 1\n", True), ("fullsalvageupgrade=2\n", True),
+                         ("FullSalvageUpgrade = 0\n", False), ("FullSalvageUpgrade = yes\n", False),
+                         ("; FullSalvageUpgrade = 1\n", False)):
+            self.write(text)
+            self.assertEqual(cd.salvage_state(self.user)["on"], on, text)
+
+    def test_the_full_salvage_price_and_time_are_read_inside_what_the_game_allows(self):
+        self.write("FullSalvageCost = 2500\r\nFullSalvageSeconds = 30\r\n")
+        self.assertEqual(cd.salvage_state(self.user), {"on": False, "cost": 2500, "seconds": 30})
+        self.write("FullSalvageCost = -5\r\nFullSalvageSeconds = 0\r\n")
+        self.assertEqual(cd.salvage_state(self.user), {"on": False, "cost": 0, "seconds": 1})
+        self.write("FullSalvageCost = 99999999\r\nFullSalvageSeconds = 99999\r\n")
+        self.assertEqual(cd.salvage_state(self.user), {"on": False, "cost": 100000, "seconds": 3600})
+        self.write("FullSalvageCost = lots\r\nFullSalvageSeconds = soon\r\n")
+        self.assertEqual(cd.salvage_state(self.user), {"on": False, "cost": 4000, "seconds": 60})
+
+    def test_the_full_salvage_switch_writes_its_line_and_puts_the_picture_there(self):
+        from PIL import Image
+        art = os.path.join(self.user, "art.png")
+        Image.new("RGBA", (600, 480), (255, 0, 0, 255)).save(art)
+        self.write("Subtitles = 1\r\nFullSalvageCost = 2500\r\n")
+        cd.set_salvage(self.user, True, running=self.closed, art=art)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nFullSalvageCost = 2500\r\nFullSalvageUpgrade = 1\r\n")
+        self.assertEqual(cd.salvage_state(self.user), {"on": True, "cost": 2500, "seconds": 60})
+        with open(os.path.join(self.user, cd.SALVAGE_PICTURE), "rb") as f:
+            data = f.read()
+        self.assertEqual(len(data), 18 + 256 * 256 * 4)
+        self.assertEqual((data[2], data[16], data[17]), (2, 32, 8))     # plain 32-bit, bottom row first
+        self.assertEqual((int.from_bytes(data[12:14], "little"), int.from_bytes(data[14:16], "little")), (256, 256))
+
+        def pixel(x, y):                                                # y from the top, as the game shows it
+            at = 18 + ((255 - y) * 256 + x) * 4
+            return tuple(data[at:at + 4])                               # blue, green, red, see-through
+
+        self.assertEqual(pixel(0, 0), (0, 0, 255, 255))                 # the drawing: the top left 250 x 200
+        self.assertEqual(pixel(249, 199), (0, 0, 255, 255))
+        self.assertEqual(pixel(250, 0)[3], 0)                           # the rest is see-through
+        self.assertEqual(pixel(0, 200)[3], 0)
+        self.assertEqual(pixel(255, 255)[3], 0)
+        cd.set_salvage(self.user, False, running=self.closed, art=art)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nFullSalvageCost = 2500\r\nFullSalvageUpgrade = 0\r\n")
+        self.assertTrue(os.path.isfile(os.path.join(self.user, cd.SALVAGE_PICTURE)))    # off keeps the picture
+
+    def test_the_full_salvage_switch_works_without_a_picture_and_never_while_the_game_runs(self):
+        cd.set_salvage(self.user, True, running=self.closed, art=os.path.join(self.user, "none.png"))
+        self.assertEqual(self.text(), "FullSalvageUpgrade = 1\r\n")     # the game borrows a picture of the mod
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.SALVAGE_PICTURE)))
+        broken = os.path.join(self.user, "broken.png")
+        with open(broken, "wb") as f:
+            f.write(b"not a picture")
+        with self.assertRaises(cd.DeskError):
+            cd.set_salvage(self.user, True, running=self.closed, art=broken)
+        with self.assertRaises(cd.DeskError):
+            cd.set_salvage(self.user, False, running=lambda: True)
+        self.assertEqual(self.text(), "FullSalvageUpgrade = 1\r\n")
+
+    def test_the_full_salvage_drawing_of_the_repository_is_a_button_shaped_picture(self):
+        from PIL import Image
+        with Image.open(cd.SALVAGE_ART) as picture:
+            self.assertEqual(picture.size[0] * 4, picture.size[1] * 5)  # 5 wide to 4 high, as a button
+
     def test_evas_words_are_a_second_line_of_the_file(self):
         self.assertFalse(cd.subtitles_eva(self.user))
         self.assertFalse(cd.subtitles_eva(""))

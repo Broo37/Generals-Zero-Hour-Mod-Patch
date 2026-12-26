@@ -898,6 +898,56 @@ def set_all_battle_looks(user_dir, on, running=None):
     _hud_write_all(user_dir, [(r[1], r[2] if on else 0) for r in BATTLE_LOOKS if r[1] != "CameraShakeStrength"])
 
 
+SALVAGE_COST, SALVAGE_SECONDS = 4000, 60            # the game's own, when GXHud.ini names none (Common/GXFullSalvage.h)
+SALVAGE_PICTURE = os.path.join("Textures", "GXFullSalvage.tga")     # 256 x 256; the drawing is its top left 250 x 200
+SALVAGE_ART = os.path.join(REPO, "tools", "pictures", "gx_full_salvage.png")
+SALVAGE_SIDE, SALVAGE_SIZE = 256, (250, 200)
+
+
+def salvage_state(user_dir):
+    """The Full Salvage upgrade of our Vanguard build: a Black Market upgrade that gives every vehicle its full
+    salvage level. "FullSalvageUpgrade" in GXHud.ini puts its button there (off unless a number other than 0);
+    FullSalvageCost and FullSalvageSeconds are its price and time, kept inside what the game allows."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+
+    def whole(key, usual, low, high):
+        try:
+            return min(max(int(lines.get(key)), low), high)
+        except (TypeError, ValueError):             # no line, or not a number: the game keeps its own
+            return usual
+
+    return {"on": _number(lines.get("fullsalvageupgrade")) != 0,
+            "cost": whole("fullsalvagecost", SALVAGE_COST, 0, 100000),
+            "seconds": whole("fullsalvageseconds", SALVAGE_SECONDS, 1, 3600)}
+
+
+def set_salvage(user_dir, on, running=None, art=SALVAGE_ART):
+    """Switch the Black Market button. Switching it on also puts the button's picture where the game looks for it;
+    without one the game borrows a salvage picture of the mod."""
+    _hud_gate(user_dir, running)
+    if on and os.path.isfile(art):
+        from PIL import Image
+        try:
+            with Image.open(art) as opened:
+                drawing = opened.convert("RGBA").resize(SALVAGE_SIZE, Image.LANCZOS)
+        except Exception as e:                      # PIL raises many kinds for a file that is not a picture
+            raise DeskError("The Full Salvage picture could not be read.") from e
+        square = Image.new("RGBA", (SALVAGE_SIDE, SALVAGE_SIDE), (0, 0, 0, 0))
+        square.paste(drawing, (0, 0))
+        header = (bytes([0, 0, 2]) + bytes(9) + SALVAGE_SIDE.to_bytes(2, "little") + SALVAGE_SIDE.to_bytes(2, "little")
+                  + bytes([32, 8]))
+        rows = [square.crop((0, y, SALVAGE_SIDE, y + 1)).tobytes("raw", "BGRA") for y in range(SALVAGE_SIDE - 1, -1, -1)]
+        target = os.path.join(user_dir, SALVAGE_PICTURE)
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target + ".new", "wb") as f:
+                f.write(header + b"".join(rows))
+            os.replace(target + ".new", target)
+        except OSError as e:
+            raise DeskError(f"Could not save the Full Salvage picture: {e}") from e
+    _hud_write(user_dir, "FullSalvageUpgrade", 1 if on else 0)
+
+
 def subtitles_eva(user_dir):
     """EVA's own announcements as subtitles too: "SubtitlesEva" in GXHud.ini; the game shows them only with
     Subtitles on as well."""

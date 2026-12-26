@@ -118,6 +118,7 @@
     "Guard orders": "shield",
     "Mission subtitles": "speech",
     "Objective list": "check",
+    "Full Salvage upgrade": "wrench",
     "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
@@ -655,6 +656,10 @@
       "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
       function (on) { call("set_objectives", on); }));
     drawEffects();
+    var sv = state.salvage || { on: false, cost: 4000, seconds: 60 };
+    subs.appendChild(flipRow(sv.on === true, false, "Full Salvage upgrade",
+      "A new upgrade on the GLA Black Market ($" + sv.cost + ", " + sv.seconds + " s): every vehicle that can use salvage gets its full salvage level at once, and so do the ones you build or capture later. For matches against the computer.", "",
+      function (on) { call("set_salvage", on); }));
     var gd = state.guard || { mode: "plain", choices: ["plain", "close", "hold"] };
     var guard = $("guard-mode");
     guard.innerHTML = "";
