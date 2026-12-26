@@ -117,6 +117,7 @@
     "Zoom-out height": "zoom-out",
     "Guard orders": "shield",
     "Mission subtitles": "speech",
+    "Objective list": "check",
     "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
@@ -622,6 +623,9 @@
     subs.appendChild(flipRow(state.subtitles === true && state.subtitles_eva === true, state.subtitles !== true, "EVA\u2019s words too",
       "Her everyday calls as well: unit lost, low power, building under attack. In every match, not only missions.", "",
       function (on) { call("set_subtitles_eva", on); }));
+    subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
+      "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
+      function (on) { call("set_objectives", on); }));
     var gd = state.guard || { mode: "plain", choices: ["plain", "close", "hold"] };
     var guard = $("guard-mode");
     guard.innerHTML = "";

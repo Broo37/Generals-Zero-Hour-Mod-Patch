@@ -824,6 +824,20 @@ def set_subtitles(user_dir, on, running=None):
     _hud_write(user_dir, "Subtitles", 1 if on else 0)
 
 
+def objectives_on(user_dir):
+    """The objective list of our Vanguard build: "Objectives" in GXHud.ini, on unless the line is there and is not a
+    number other than 0 (the game: GameClient/GXObjectives.h, read with gxHudSetting("Objectives", 1))."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("objectives")
+    return True if value is None else _number(value) != 0
+
+
+def set_objectives(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Objectives", 1 if on else 0)
+
+
 def subtitles_eva(user_dir):
     """EVA's own announcements as subtitles too: "SubtitlesEva" in GXHud.ini; the game shows them only with
     Subtitles on as well."""

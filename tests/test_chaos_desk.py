@@ -1538,6 +1538,22 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual(self.text(), "HudScale = 120\r\nGuardNoChase = 1\r\nSubtitles = 0\r\n")
         self.assertFalse(cd.subtitles_on(self.user))
 
+    def test_the_objective_list_is_on_until_the_file_says_0(self):
+        self.assertTrue(cd.objectives_on(self.user))                    # no file: the game shows it
+        self.assertTrue(cd.objectives_on(""))
+        self.write("Subtitles = 1\r\n")
+        self.assertTrue(cd.objectives_on(self.user))
+        cd.set_objectives(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nObjectives = 0\r\n")
+        self.assertFalse(cd.objectives_on(self.user))
+        cd.set_objectives(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nObjectives = 1\r\n")
+        self.assertTrue(cd.objectives_on(self.user))
+        self.write("Objectives = banana\r\n")                         # not a number: the game reads 0
+        self.assertFalse(cd.objectives_on(self.user))
+        with self.assertRaises(cd.DeskError):
+            cd.set_objectives(self.user, False, running=lambda: True)
+
     def test_evas_words_are_a_second_line_of_the_file(self):
         self.assertFalse(cd.subtitles_eva(self.user))
         self.assertFalse(cd.subtitles_eva(""))
