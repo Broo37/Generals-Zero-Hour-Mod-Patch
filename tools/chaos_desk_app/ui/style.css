@@ -319,6 +319,7 @@ button.shot:hover { border-color: var(--blue); }
   color: var(--dim); font-size: 12px; line-height: 1.25; text-align: center;
 }
 .shot.gap { border: 0; background: none; height: 0; }
+.switches li.pick .ctl .shot { flex: none; width: 96px; height: 54px; }
 .switches li.off .shot { opacity: .7; }
 
 /* a pick-one group as cards (the bottom bar): a picture or a plain field, the name, a line about it */

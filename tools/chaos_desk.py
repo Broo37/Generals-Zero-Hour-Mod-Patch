@@ -283,13 +283,12 @@ def addon_picture_file(name, game_dir=vm.GAME_DIR, repo=REPO, table=None):
     return full if full and os.path.isfile(full) else ""
 
 
-def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=PICTURE_DIR, table=None):
-    """One add-on's picture as a JPEG data URI, at most ADDON_SMALL (or ADDON_LARGE) wide; "" when it has none or
+def _preview_uri(source, large, cache_dir):
+    """A picture file as a JPEG data URI, at most ADDON_SMALL (or ADDON_LARGE) wide; "" when there is none or
     anything goes wrong. The shrunk copy is kept in `cache_dir` until the file changes."""
     import base64
     import hashlib
     try:
-        source = addon_picture_file(name, game_dir, repo, table)
         if not source:
             return ""
         widest = ADDON_LARGE if large else ADDON_SMALL
@@ -318,6 +317,38 @@ def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=
         return ""
     return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii") if data else ""
 
+
+def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=PICTURE_DIR, table=None):
+    """One add-on's picture as a JPEG data URI (see _preview_uri); "" when it has none."""
+    try:
+        source = addon_picture_file(name, game_dir, repo, table)
+    except Exception:                                  # noqa: BLE001 - a picture must never stop the window
+        return ""
+    return _preview_uri(source, large, cache_dir)
+
+
+# A preview picture per Settings row, shown small in the row and large on a click. Game pictures stay out of git
+# (the repository is public): a row whose file is not on this PC simply has no picture.
+SETTING_PICTURES = {     # the row's name, lower case -> a file in the repository
+    "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
+}
+
+
+def setting_picture_file(name, repo=REPO, table=None):
+    """The picture file of one Settings row, or ""."""
+    rel = (SETTING_PICTURES if table is None else table).get(name.lower()) if isinstance(name, str) else None
+    full = os.path.join(repo, *rel.split("/")) if rel else ""
+    return full if full and os.path.isfile(full) else ""
+
+
+def setting_pictures(repo=REPO, table=None):
+    """The Settings rows that have a picture on this PC, by name (lower case)."""
+    return sorted(n for n in (SETTING_PICTURES if table is None else table) if setting_picture_file(n, repo, table))
+
+
+def setting_picture(name, large=False, repo=REPO, cache_dir=PICTURE_DIR, table=None):
+    """One Settings row's picture as a JPEG data URI (see _preview_uri); "" when it has none."""
+    return _preview_uri(setting_picture_file(name, repo, table), large, cache_dir)
 
 def list_addons(game_dir=vm.GAME_DIR):
     """Every add-on folder GenLauncher has for Chaos, with what it changes where we know it. `ready`: it can be
@@ -858,6 +889,20 @@ def objectives_on(user_dir):
 def set_objectives(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "Objectives", 1 if on else 0)
+
+
+def aim_circles_on(user_dir):
+    """The moving aim circles of our Vanguard build (guard spot, powers, area weapons): "AimCircles" in GXHud.ini, on
+    unless the line is there and is not a number other than 0 (the game: gxHudSetting("AimCircles", 1))."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("aimcircles")
+    return True if value is None else _number(value) != 0
+
+
+def set_aim_circles(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "AimCircles", 1 if on else 0)
 
 
 OFF_ON = ((0, "Off"), (1, "On"))

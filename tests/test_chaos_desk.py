@@ -1581,6 +1581,35 @@ class SubtitleTests(unittest.TestCase):
         with self.assertRaises(cd.DeskError):
             cd.set_objectives(self.user, False, running=lambda: True)
 
+    def test_aim_circles_are_on_until_the_file_says_0(self):
+        self.assertTrue(cd.aim_circles_on(self.user))                   # no file: the game draws them
+        self.assertTrue(cd.aim_circles_on(""))
+        self.write("Subtitles = 1\r\n")
+        cd.set_aim_circles(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nAimCircles = 0\r\n")
+        self.assertFalse(cd.aim_circles_on(self.user))
+        cd.set_aim_circles(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nAimCircles = 1\r\n")
+        self.assertTrue(cd.aim_circles_on(self.user))
+        with self.assertRaises(cd.DeskError):
+            cd.set_aim_circles(self.user, False, running=lambda: True)
+
+    def test_a_settings_row_has_a_picture_only_when_its_file_is_there(self):
+        import tempfile
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as repo:
+            table = {"aim circles": "previews/a.png", "other row": "previews/missing.png"}
+            self.assertEqual(cd.setting_pictures(repo, table), [])
+            self.assertEqual(cd.setting_picture("aim circles", repo=repo, cache_dir=os.path.join(repo, "c"), table=table), "")
+            os.makedirs(os.path.join(repo, "previews"))
+            Image.new("RGB", (900, 300), (200, 150, 40)).save(os.path.join(repo, "previews", "a.png"))
+            self.assertEqual(cd.setting_pictures(repo, table), ["aim circles"])
+            uri = cd.setting_picture("Aim circles", repo=repo, cache_dir=os.path.join(repo, "c"), table=table)
+            self.assertTrue(uri.startswith("data:image/jpeg;base64,"))
+            self.assertEqual(cd.setting_picture("other row", repo=repo, cache_dir=os.path.join(repo, "c"), table=table), "")
+            self.assertEqual(cd.setting_picture(None, repo=repo, cache_dir=os.path.join(repo, "c"), table=table), "")
+            self.assertEqual(cd.setting_picture("..\\x", repo=repo, cache_dir=os.path.join(repo, "c"), table=table), "")
+
     def test_battle_effects_have_the_games_own_values_until_the_file_says_otherwise(self):
         now = lambda: {r["key"]: r["value"] for r in cd.battle_looks(self.user)}
         defaults = {row[1]: row[2] for row in cd.BATTLE_LOOKS}

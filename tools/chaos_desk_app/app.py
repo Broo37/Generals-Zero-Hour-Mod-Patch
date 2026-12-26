@@ -106,7 +106,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
 
     def _read_state(self):
@@ -157,6 +157,8 @@ class Api:
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
             "objectives": cd.objectives_on(self._user_dir),
+            "aim_circles": cd.aim_circles_on(self._user_dir),
+            "setting_pictures": cd.setting_pictures(),
             "looks": cd.battle_looks(self._user_dir),
             "salvage": cd.salvage_state(self._user_dir),
             "girls": dict(cd.girls_state(self._user_dir), note=self._girls_note),
@@ -204,6 +206,10 @@ class Api:
         """One add-on's preview picture as a data URI ("" when it has none): small for its row, large for a look.
         Not part of the state: the page asks once and keeps the answer."""
         return cd.addon_picture(name, bool(large), game_dir=self._game_dir)
+
+    def setting_picture(self, name, large=False):
+        """One Settings row's preview picture as a data URI ("" when it has none)."""
+        return cd.setting_picture(name, bool(large), cache_dir=self._pictures_dir)
 
     def map_picture(self, name, large=False):
         """One map's small picture as a data URI ("" when it has none; there is one size only). The page asks as a
@@ -320,6 +326,9 @@ class Api:
 
     def set_objectives(self, on):
         return self._do(lambda: cd.set_objectives(self._user_dir, bool(on), running=self._running))
+
+    def set_aim_circles(self, on):
+        return self._do(lambda: cd.set_aim_circles(self._user_dir, bool(on), running=self._running))
 
     def set_battle_look(self, key, value):
         value = int(value) if isinstance(value, float) and value.is_integer() else value

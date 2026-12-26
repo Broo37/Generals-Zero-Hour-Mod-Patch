@@ -119,6 +119,7 @@
     "Guard orders": "shield",
     "Mission subtitles": "speech",
     "Objective list": "check",
+    "Aim circles": "focus",
     "Full Salvage upgrade": "wrench",
     "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
@@ -631,6 +632,9 @@
       "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. Enemy rings and strike rings stay Classic."
         + (rl.ready ? "" : " The pictures for Lite and Busy are not in your game folder yet, so the game draws Classic."), "",
       buttons("Ring look", rl.choices.map(function (c) { return [c, c]; }), rl.look, function (v) { call("set_ring_look", v); })));
+    rings.appendChild(withPicture(flipRow(state.aim_circles !== false, false, "Aim circles",
+      "The circle under the mouse while you aim Guard, a power or an area weapon moves, closes in and flashes on the click, and selected guards show the spot they hold. Off gives the game\u2019s plain circle.", "",
+      function (on) { call("set_aim_circles", on); }), "Aim circles", "Six shots from a loaded game: gold is Guard, the other colours are powers"));
     var k = state.strikes || { on: true, seconds: 60, choices: [] };
     rings.appendChild(flipRow(k.on, false, "Strike warnings",
       "A box and a siren before an enemy superweapon is ready, and a red ring where an enemy power lands.", "",
@@ -964,6 +968,22 @@
   function lazyPicture(node, method, key) {
     node._ask = [method, key];
     if (lazy) lazy.observe(node); else loadLazy(node);
+  }
+
+  // A Settings row with a preview picture: a small one before its control, the large one on a click. Only when the
+  // picture is on this PC (state.setting_pictures).
+  function withPicture(li, name, note) {
+    var key = name.toLowerCase();
+    if ((state.setting_pictures || []).indexOf(key) < 0) return li;
+    var b = el("button", "shot");
+    b.type = "button";
+    b.setAttribute("aria-label", "Picture of " + name);
+    b.title = "See the picture";
+    b.addEventListener("click", function () { openPicture(name, note, "setting_picture", key); });
+    lazyPicture(b, "setting_picture", key);
+    var ctl = li.querySelector(".ctl");
+    ctl.insertBefore(b, ctl.firstChild);
+    return li;
   }
 
   function openPicture(name, note, method, key, opens, bins) {
