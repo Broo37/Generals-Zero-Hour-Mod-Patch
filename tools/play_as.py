@@ -38,7 +38,7 @@ import struct
 
 import build_china10_no_drain as no_drain
 import build_lend_lease_fix as lend_lease
-from tools import cameo_names, mapcopy, mapfile, mapswap, mapwrite, scout_mission, truck_win
+from tools import cameo_names, mapcopy, mapfile, mapswap, mapwrite, scout_mission, sentry_win, truck_win
 
 MAPS_DIR = lend_lease.MAPS_DIR
 SOURCES = tuple(f"China{n:02d} Chaos Tank" for n in range(1, 13))
@@ -892,6 +892,8 @@ def build(gen, maps, src_name, out_name, chaos):
     ini = fix_map_ini(gen, moved_ini, add_block, tags)
     if src_name in truck_win.MAPS:
         ini = truck_win.add(ini)
+    if src_name in sentry_win.MAPS:
+        ini = sentry_win.add(ini)
     clashes = new_clashes(chaos, gen, buf, src_ini, new, ini, kept, idle, his)
     accepted = gen.accepted_clashes.get(src_name, [])
     extra = [c for c in clashes if c not in accepted]
@@ -929,6 +931,8 @@ def build(gen, maps, src_name, out_name, chaos):
                      f"{', '.join(f'{t} {p}' for t, p in gen.cc_tags.items())})")
     if src_name in truck_win.MAPS:
         lines.append("map.ini: Command Trucks no longer count as buildings (the win check)")
+    if src_name in sentry_win.MAPS:
+        lines.append("map.ini: sentry guns no longer count as buildings (the win check)")
     lines += [f"map.ini: {g} moved to {source.gifts[g][0]}" for g in gifts]
     lines += [f"side bar: accepted after a capture: {power} vs {obj}'s {other}" for power, obj, other in accepted]
     lines += [f"side bar: Chaos's own clash (every {gen.label} game): {power} vs {obj}'s {other}"
