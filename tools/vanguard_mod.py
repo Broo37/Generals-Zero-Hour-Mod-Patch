@@ -860,6 +860,13 @@ HUD_EMOJI_TEXTURE = "Art\\Textures\\CCNEmojiHud.tga"
 HUD_EMOJI_INI = "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmojiHud.ini"
 
 
+# The tooltip card's own pictures (GXTooltipDraw.h): the stopwatch (Noto Emoji), the four kind marks and the crown
+# (drawn here, white so the game can tint them).
+CARD_EMOJI_NAMES = ("Time", "KindVehicle", "KindAircraft", "KindInfantry", "KindBuilding", "Crown")
+CARD_EMOJI_TEXTURE = "Art\\Textures\\CCNEmojiCard.tga"
+CARD_EMOJI_INI = "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmojiCard.ini"
+
+
 def _emoji_sheet(folder, names, texture, width, height):
     """(tga bytes, ini bytes) of one sheet: `names` four to a row in 64-pixel cells, see-through around each."""
     from PIL import Image
@@ -890,7 +897,9 @@ def emoji_files(folder=EMOJI_DIR):
     row first, and its mapped-image names. Every other exe never asks for them."""
     tip = _emoji_sheet(folder, EMOJI_NAMES, EMOJI_TEXTURE, EMOJI_SHEET, EMOJI_SHEET)
     hud = _emoji_sheet(folder, HUD_EMOJI_NAMES, HUD_EMOJI_TEXTURE, EMOJI_SHEET, EMOJI_CELL)
-    return {EMOJI_TEXTURE: tip[0], EMOJI_INI: tip[1], HUD_EMOJI_TEXTURE: hud[0], HUD_EMOJI_INI: hud[1]}
+    card = _emoji_sheet(folder, CARD_EMOJI_NAMES, CARD_EMOJI_TEXTURE, EMOJI_SHEET, 2 * EMOJI_CELL)
+    return {EMOJI_TEXTURE: tip[0], EMOJI_INI: tip[1], HUD_EMOJI_TEXTURE: hud[0], HUD_EMOJI_INI: hud[1],
+            CARD_EMOJI_TEXTURE: card[0], CARD_EMOJI_INI: card[1]}
 
 def extra_names(paths, loose, fixes, emoji=None):
     """{"emoji": name, "loose": name, "fixes": name} of the archives after the copies: the tooltip pictures, the loose

@@ -331,6 +331,7 @@ def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=
 # (the repository is public): a row whose file is not on this PC simply has no picture.
 SETTING_PICTURES = {     # the row's name, lower case -> a file in the repository
     "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
+    "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
 }
 
 
@@ -903,6 +904,21 @@ def aim_circles_on(user_dir):
 def set_aim_circles(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "AimCircles", 1 if on else 0)
+
+
+def tooltip_card_on(user_dir):
+    """The tooltip card of our Vanguard build (bars, GND / AIR badges and a header for a unit or a building you can
+    build): "TooltipCard" in GXHud.ini, on unless the line is there and is not a number other than 0 (the game:
+    GameClient/GXTooltipDraw.h cardSetting)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("tooltipcard")
+    return True if value is None else _number(value) != 0
+
+
+def set_tooltip_card(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "TooltipCard", 1 if on else 0)
 
 
 OFF_ON = ((0, "Off"), (1, "On"))

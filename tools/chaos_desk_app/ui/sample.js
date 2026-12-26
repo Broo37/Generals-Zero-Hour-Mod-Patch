@@ -65,7 +65,8 @@
     subtitles_eva: true,
     objectives: true,
     aim_circles: true,
-    setting_pictures: ["aim circles"],
+    tooltip_card: true,
+    setting_pictures: ["aim circles", "tooltip cards"],
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
@@ -242,6 +243,7 @@
     if (name === "set_subtitles_eva") state.subtitles_eva = args[0];
     if (name === "set_objectives") state.objectives = args[0];
     if (name === "set_aim_circles") state.aim_circles = args[0];
+    if (name === "set_tooltip_card") state.tooltip_card = args[0];
     if (name === "set_salvage") state.salvage.on = args[0];
     if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
     if (name === "set_names") state.names[args[0]] = args[1];

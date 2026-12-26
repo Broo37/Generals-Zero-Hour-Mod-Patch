@@ -1594,6 +1594,17 @@ class SubtitleTests(unittest.TestCase):
         with self.assertRaises(cd.DeskError):
             cd.set_aim_circles(self.user, False, running=lambda: True)
 
+    def test_the_tooltip_card_is_on_until_the_file_says_0(self):
+        self.assertTrue(cd.tooltip_card_on(self.user))
+        self.assertTrue(cd.tooltip_card_on(""))
+        cd.set_tooltip_card(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "TooltipCard = 0\r\n")
+        self.assertFalse(cd.tooltip_card_on(self.user))
+        cd.set_tooltip_card(self.user, True, running=self.closed)
+        self.assertTrue(cd.tooltip_card_on(self.user))
+        with self.assertRaises(cd.DeskError):
+            cd.set_tooltip_card(self.user, False, running=lambda: True)
+
     def test_a_settings_row_has_a_picture_only_when_its_file_is_there(self):
         import tempfile
         from PIL import Image

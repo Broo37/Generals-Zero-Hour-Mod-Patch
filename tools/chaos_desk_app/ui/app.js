@@ -120,6 +120,7 @@
     "Mission subtitles": "speech",
     "Objective list": "check",
     "Aim circles": "focus",
+    "Tooltip cards": "tag",
     "Full Salvage upgrade": "wrench",
     "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
@@ -665,6 +666,9 @@
     subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
       "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
       function (on) { call("set_objectives", on); }));
+    subs.appendChild(withPicture(flipRow(state.tooltip_card !== false, false, "Tooltip cards",
+      "The tooltip of a unit or a building you can build is a card: bars for armour, attack, range and speed (each against the best of the open build menu, the best one wears a crown), and GND / AIR badges for what it can hit. Off gives the lines of text.", "",
+      function (on) { call("set_tooltip_card", on); }), "Tooltip cards", "A drawing on a screenshot, with sample numbers"));
     drawEffects();
     var sv = state.salvage || { on: false, cost: 4000, seconds: 60 };
     subs.appendChild(flipRow(sv.on === true, false, "Full Salvage upgrade",
