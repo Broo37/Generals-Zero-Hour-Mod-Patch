@@ -172,6 +172,9 @@ KWAI_TANKS = ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling")
 # read from Crazy for such a unit (requirements, button lists, their buttons) is the Crazy unit's; its blocks are
 # added after the closure (crazy_blocks), so they carry everything done to the Crazy unit's (requirements, boost)
 DERIVED = {crazy_mod.TYPHOON: crazy_mod.FAN_TRUCK}
+# button lists of our own made from a Crazy unit's built list plus buttons of Chaos's: {ours: (Crazy's, {slot: button})}.
+# The Typhoon Truck's (2026-12-27): the Fan Truck's + Chaos's Camo Netting (crazy_mod.TYPHOON_CAMO)
+OWN_LISTS = {crazy_mod.TYPHOON_SET[2]: (crazy_mod.TYPHOON_SET[1], {crazy_mod.CAMO_SLOT: crazy_mod.CAMO_BUTTON})}
 # units whose picture is a drawing of our own on its own sheet, like the plants' (PICTURE_SOURCES): {picture: its key}
 OWN_UNIT_PICTURES = {"PRIVHWP_TyphoonTruck": "TyphoonTruck"}
 
@@ -650,8 +653,33 @@ def kept_slots(chaos, plant, factory_set):
     return kept
 
 
-def plant_sets(chaos):
-    """Our comment and every plant's twin lists: its units (slot = place in `plant.units`, 1-12) + kept_slots."""
+def own_sets(chaos, crazy):
+    """Our OWN_LISTS lists: the Crazy list as built (crazy_unit_sets: without DROP_BUTTONS) plus our slots.
+    PlantMismatch when the Crazy list is not among the built ones, a slot is taken, the button is not Chaos's or the
+    upgrade it buys is not a per-object one."""
+    built = {b.name.lower(): b for b in crazy_unit_sets(chaos, crazy)[0]}
+    out = []
+    for ours, (theirs, more) in OWN_LISTS.items():
+        if theirs.lower() not in built:
+            raise PlantMismatch(f"{theirs} is not among the Crazy units' built button lists")
+        slots = {int(k): v for k, v in _crazy_fields(built[theirs.lower()])}
+        for slot, button in more.items():
+            if slot in slots or button in slots.values():
+                raise PlantMismatch(f"{theirs}: slot {slot} is taken or {button} is already on it")
+            if button.lower() not in chaos.ini["CommandButton"]:
+                raise PlantMismatch(f"{button} is not a Chaos button")
+            fields = dict(cn._fields(chaos.ini["CommandButton"][button.lower()]["lines"]))
+            upgrade = chaos.ini["Upgrade"].get((fields.get("Upgrade") or "").lower())
+            if fields.get("Command") != "OBJECT_UPGRADE" or upgrade is None \
+                    or dict(cn._fields(upgrade["lines"])).get("Type") != "OBJECT":
+                raise PlantMismatch(f"{button} does not buy a per-object upgrade of Chaos's")
+        out.append(("CommandSet", ours, sorted({**slots, **more}.items())))
+    return out
+
+
+def plant_sets(chaos, more=()):
+    """Our comment and every plant's twin lists: its units (slot = place in `plant.units`, 1-12) + kept_slots; then
+    the trimmed Chaos lists and `more` blocks (own_sets)."""
     blocks = []
     for plant in PLANTS:
         units = {i + 1: unit(k).button for i, k in enumerate(plant.units)}
@@ -667,7 +695,7 @@ def plant_sets(chaos):
             kept = kept_slots(chaos, plant, factory_set)
             blocks.append(("CommandSet", twin, sorted({**units, **kept}.items())))
             done.append(twin)
-    return _file(blocks + trimmed_sets(chaos))
+    return _file(blocks + trimmed_sets(chaos) + list(more))
 
 
 def trimmed_sets(chaos):
@@ -692,8 +720,9 @@ def command_set_ini(chaos, crazy=None):
     text = dozer_tidy.tidy(_raw(chaos, COMMAND_SET_INI))
     for plant in PLANTS:
         text = dozer_slot(text, plant)
-    extra = "".join(EOL + b.text for b in crazy_unit_sets(chaos, _crazy(crazy))[0])
-    return append_blocks(text, plant_sets(chaos) + extra)
+    crazy = _crazy(crazy)
+    extra = "".join(EOL + b.text for b in crazy_unit_sets(chaos, crazy)[0])
+    return append_blocks(text, plant_sets(chaos, own_sets(chaos, crazy)) + extra)
 
 
 def _plant_button(chaos, plant):
@@ -823,7 +852,7 @@ def append_labels(text, crazy=None):
 
 def _check_names(chaos, crazy):
     twins = [twin_set(p, s) for p in PLANTS for s in factory_sets(_raw(chaos, p.factory_ini))]
-    ours = {"Object": [p.object for p in PLANTS] + [u.object for u in CRAZY_UNITS], "CommandSet": twins + [o for o, _drop in LIST_TRIMS.values()],
+    ours = {"Object": [p.object for p in PLANTS] + [u.object for u in CRAZY_UNITS], "CommandSet": twins + [o for o, _drop in LIST_TRIMS.values()] + list(OWN_LISTS),
             "CommandButton": [p.button for p in PLANTS] + [u.button for u in UNITS + CRAZY_UNITS],
             "MappedImage": _pictures()}
     taken = [f"{kind} {n}" for kind, names in ours.items() for n in names if n.lower() in chaos.ini[kind]]

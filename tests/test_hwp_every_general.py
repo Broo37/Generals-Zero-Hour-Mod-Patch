@@ -529,15 +529,33 @@ class CrazyUnitsTests(unittest.TestCase):
         self.assertEqual(cn._first(objects, truck, "Weapon"), "PRIMARY " + gun)
         self.assertEqual(cn._first(objects, "AmericaVehicleFanTruck", "Weapon"), "PRIMARY FanTruckGun")
         self.assertEqual(cn._first(objects, truck, "DisplayName"), "OBJECT:PRIVTyphoonTruck")
+        # 2026-12-27 the Camo Netting upgrade: its own button list = the Fan Truck's + Chaos's Camo Netting button
+        ours, theirs = crazy_mod.TYPHOON_SET[2], crazy_mod.TYPHOON_SET[1]
+        self.assertEqual(ours, "PRIV_HWP_TyphoonTruckCommandSet")
+        self.assertEqual(cn._first(objects, truck, "CommandSet"), ours)
+        self.assertEqual(cn._first(objects, crazy_mod.FAN_TRUCK, "CommandSet"), theirs)
+        sets = self.merged["CommandSet"]
+        fan = dict(cn._fields(sets[theirs.lower()]["lines"]))
+        self.assertEqual(dict(cn._fields(sets[ours.lower()]["lines"])), {**fan, "2": crazy_mod.CAMO_BUTTON})
+        self.assertNotIn("2", fan)
+        self.assertNotIn(crazy_mod.CAMO_BUTTON, fan.values())
+        button = self.chaos.ini["CommandButton"][crazy_mod.CAMO_BUTTON.lower()]
+        self.assertEqual(cn._first({"b": button}, "b", "Upgrade"), crazy_mod.CAMO_UPGRADE)
+        self.assertEqual(cn._first({"b": button}, "b", "Command"), "OBJECT_UPGRADE")
         self.assertEqual(cn._first(objects, truck, "ButtonImage"), "PRIVHWP_TyphoonTruck")
         self.assertEqual(cn._first(objects, truck, "SelectPortrait"), "PRIVHWP_TyphoonTruck_L")
         self.assertEqual(cn._first(objects, "AmericaVehicleFanTruck", "ButtonImage"), "PRIVHWP_FanTruck")
         self.assertLess(self.text.index("Weapon " + gun), self.text.index("Object " + truck))   # ORDER
-        # the copy differs from the built Fan Truck in its name, DisplayName, gun and the two pictures: nothing else
+        # the copy differs from the built Fan Truck in its name, DisplayName, gun, the two pictures, its button list
+        # and the Camo Netting modules at its end (2026-12-27): nothing else
         old = _object_block(self.text, "AmericaVehicleFanTruck").splitlines()
         new = _object_block(self.text, truck).splitlines()
+        camo = list(crazy_mod.TYPHOON_CAMO)
+        self.assertEqual(new[-len(camo) - 1:-1], camo)
+        new = new[:-len(camo) - 1] + new[-1:]
         self.assertEqual(len(old), len(new))
-        self.assertEqual(len([1 for a, b in zip(old, new) if a != b]), 5)
+        self.assertEqual(len([1 for a, b in zip(old, new) if a != b]), 6)
+        self.assertIsNone(cn._first(objects, "AmericaVehicleFanTruck", "StealthDelay"))
         labels = hwp.labels(self.chaos.strings)
         self.assertEqual(labels["OBJECT:PRIVTyphoonTruck"], "Typhoon Truck")
         self.assertEqual(labels["CONTROLBAR:PRIVConstructTyphoonTruck"], "Typhoon Truck")

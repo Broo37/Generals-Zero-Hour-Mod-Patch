@@ -388,6 +388,25 @@ the design, "YES BRO, you can make the new pic then with codex" (picked drawing 
   rebuilt and installed with it. A look built before this change does not define the button the plant's lists name:
   never install the plant without the look.
 
+## Typhoon Truck camouflage (2026-12-27)
+
+The user: "on typhoon truck can you add update camouflage skill?", then "can we also make typhoon truck attack without
+losing it abilities on stealth? so it can attack and stealth too".
+
+- **The upgrade is Chaos's own** `Upgrade_GLACamoNetting` (Type OBJECT: bought on the one truck, $500, 5 s, any
+  side), with Chaos's button `Command_UpgradeGLACamoNetting` on slot 2 of the truck's own button list
+  `PRIV_HWP_TyphoonTruckCommandSet` (= the Fan Truck's list + that slot). A new Upgrade can't be shipped.
+- **Two modules at the end of the truck's block** (`crazy_mod.TYPHOON_CAMO`): a `StealthUpdate` (`InnateStealth = No`,
+  `StealthDelay = 2500`, `StealthForbiddenConditions = TAKING_DAMAGE`) and a `StealthUpgrade` triggered by the
+  upgrade. These are the GLA Radar Van's conditions: hidden while driving and while firing (no `ATTACKING`); shown
+  when it is damaged, hidden again 2.5 s later. Detectors see it as any stealth unit.
+- The Fan Truck has neither the modules nor the button. Only `CommandSet.ini` and the Object file change.
+- The button's tooltip is Chaos's: "This structure gains camouflage." (kept: a text of our own would need a button
+  of our own and every button-names look rebuilt).
+- Cameo Names, rebuilt, would draw its stealth mark on the truck's two pictures (sheets 12 and 15); the installed
+  looks only lack that mark. Not rebuilt.
+- **As built:** plant 18,584,988 bytes `4820EE66`. Against the installed build (`13944CF6`): the new list in
+  `CommandSet.ini`, the truck's `CommandSet` line and the 9 module lines, nothing else.
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
@@ -575,6 +594,10 @@ Typhoon Truck (2026-12-24), Generals Vanguard, skirmish as any USA general:
 | 45 | Aim the Typhoon Truck at enemy vehicles that are parked (they drove there and stopped) and at ones driving past: both fly away from the truck in an arc; enemies close round the target fly with it. The Fan Truck still throws straight up | Straight up, nothing flies, or they fly off the map every time: tell Claude; say roughly how far they land (the push is one number) |
 | 46 | Your own units next to its target stay put; a Ctrl force-fire at one of your own units throws that one (known) | Own units near the target fly: tell Claude |
 | 47 | Its tooltip reads "A Fan Truck with its fan aimed low..."; it has no "Range" line (Cameo Names lists no range for a weapon that only sets a status; its range is 300, like the Fan Truck's) | Note what it says |
+| 48 | Select a Typhoon Truck: a second button "Camo Netting" ($500) sits next to Battle Drone. The Fan Truck has no such button | Button missing, or the game didn't start: tell Claude |
+| 49 | Buy it: about 2.5 s later the truck turns see-through (hidden to the enemy); it stays so while driving | Never hides: tell Claude |
+| 50 | Attack with it: it keeps blowing enemies away and stays see-through | It shows while firing: tell Claude |
+| 51 | When something damages it, it shows, then hides again a few seconds after the last hit | Note what you see |
 
 ## Results
 

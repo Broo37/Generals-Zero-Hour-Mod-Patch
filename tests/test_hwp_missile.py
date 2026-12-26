@@ -172,14 +172,15 @@ def _without_typhoon(path, text):
                 assert text.count("\r\n" + b.text) == 1, b.name
                 text, n = text.replace("\r\n" + b.text, ""), n + 1
         return text, n
-    pattern = {hwp.COMMAND_SET_INI: r"[ \t]+4 = PRIV_Command_ConstructTyphoonTruck\r\n",
+    pattern = {hwp.COMMAND_SET_INI: r"[ \t]+4 = PRIV_Command_ConstructTyphoonTruck\r\n|"      # + its own button list
+                                    + block % ("CommandSet", "PRIV_HWP_TyphoonTruckCommandSet"),
                hwp.COMMAND_BUTTON_INI: block % ("CommandButton", "PRIV_Command_ConstructTyphoonTruck"),
                hwp.IMAGES_INI: block % ("MappedImage", "PRIVHWP_TyphoonTruck(?:_L)?")}.get(path)
     return re.subn(pattern, "", text) if pattern else (text, 0)
 
 
 TYPHOON_SHEET = "Art\\Textures\\PRIVHWP_TyphoonTruck.tga"
-TYPHOON_ADDED = {"Data\\INI\\Object\\PRIVCrazyTanks.ini": 2, "Data\\INI\\CommandSet.ini": 5,
+TYPHOON_ADDED = {"Data\\INI\\Object\\PRIVCrazyTanks.ini": 2, "Data\\INI\\CommandSet.ini": 6,
                  "Data\\INI\\CommandButton.ini": 1,
                  "Data\\INI\\MappedImages\\TextureSize_512\\PRIVHeavyWeaponsPlant.ini": 2}
 

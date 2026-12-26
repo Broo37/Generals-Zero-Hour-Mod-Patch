@@ -346,13 +346,40 @@ class TyphoonTruckTest(unittest.TestCase):
     def test_truck(self):
         t = ("object", cm.TYPHOON)
         old, new = self.lines("object", cm.FAN_TRUCK), self.lines(*t)
+        camo = [l + "" for l in cm.TYPHOON_CAMO]
+        self.assertEqual(new[-len(camo) - 1:-1], camo)                 # the camouflage modules, last in the block
+        self.assertEqual(new[-1].strip().lower(), "end")
+        new = new[:-len(camo) - 1] + new[-1:]
         self.assertEqual(len(old), len(new))
         changed = [(a, b) for a, b in zip(old, new) if a != b]
-        self.assertEqual(len(changed), 3, changed)
+        self.assertEqual(len(changed), 4, changed)                     # header, name, gun, button list
+        self.assertEqual(self.values(*t, "CommandSet"), [[cm.TYPHOON_SET[2]]])
+        self.assertEqual(self.values("object", cm.FAN_TRUCK, "CommandSet"), [[cm.TYPHOON_SET[1]]])
         self.assertEqual(new[0], "Object " + cm.TYPHOON)
         self.assertEqual(self.values(*t, "DisplayName"), [[cm.TYPHOON_NAME]])
         self.assertEqual(self.values(*t, "Weapon"), [["PRIMARY", cm.TYPHOON_GUN]])
         self.assertEqual(self.values(*t, "VisionRange"), [["300"]])
+
+    def test_camouflage(self):
+        # the user, 2026-12-27: "on typhoon truck can you add update camouflage skill?" Chaos's own per-unit Camo
+        # Netting (the Radar Van's): hidden once bought, shown when it is hit, hidden again 2.5 s later. The user,
+        # same day: "can we also make typhoon truck attack without losing it abilities on stealth? so it can
+        # attack and stealth too": firing does not show it (no ATTACKING), exactly the Radar Van's conditions
+        t = ("object", cm.TYPHOON)
+        self.assertEqual(self.values(*t, "Behavior"), self.values("object", cm.FAN_TRUCK, "Behavior") +
+                         [["StealthUpdate", "ModuleTag_PRIVCamo01"], ["StealthUpgrade", "ModuleTag_PRIVCamo02"]])
+        self.assertEqual(self.values(*t, "StealthDelay"), [["2500"]])
+        self.assertEqual(self.values(*t, "StealthForbiddenConditions"), [["TAKING_DAMAGE"]])
+        van = chaos().ini["Object"]["glavehicleradarvan"]["lines"]
+        self.assertEqual([l.split("=")[1].split() for l in van if "StealthForbiddenConditions" in l], [["TAKING_DAMAGE"]])
+        self.assertEqual(self.values(*t, "InnateStealth"), [["No"]])
+        self.assertEqual(self.values(*t, "TriggeredBy")[-1], [cm.CAMO_UPGRADE])
+        self.assertEqual(cm.CAMO_UPGRADE, "Upgrade_GLACamoNetting")
+        up = chaos().ini["Upgrade"][cm.CAMO_UPGRADE.lower()]["lines"]
+        self.assertEqual([l.split("=")[1].strip() for l in up if l.split("=")[0].strip() == "Type"], ["OBJECT"])
+        self.assertFalse([l for l in self.lines("object", cm.FAN_TRUCK) if "Stealth" in l])
+        tags = [v[1] for v in self.values(*t, "Behavior")]
+        self.assertEqual(len(tags), len(set(tags)))
 
     def test_order(self):
         at = self.names.index
