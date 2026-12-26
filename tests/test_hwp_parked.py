@@ -11,7 +11,7 @@ import numpy as np
 
 from tests.paths import HAVE_CHAOS_INI, HAVE_CRAZY
 from tests.test_hwp_missile import (CONSTRUCTION, DRONES_ADDED, TYPHOON_ADDED, TYPHOON_SHEETS, _best, _chaos,
-                                    _chaos_text, _cstr, _fan_boosted, _first_draw, _without_drone_package,
+                                    _chaos_text, _cstr, _fan_boosted, _first_draw, _without_drone_package, _without_tank_pictures, TANK_PICTURES,
                                     _without_typhoon,
                                     _mesh_headers, _pivots, _Reader, _states, _walk)
 from tools import cameo_names as cn
@@ -482,6 +482,11 @@ class PlantTests(unittest.TestCase):
                 self.assertEqual(drones, DRONES_ADDED)
                 self.assertEqual(new, _fan_boosted(data.decode("latin-1")), path)
                 self.assertNotEqual(self.files[path], data, path)
+            elif path == self.hwp.IMAGES_INI:
+                new, old_text = (_without_tank_pictures(t) for t in (_without_typhoon(path, self._text(path))[0],
+                                                                     data.decode("latin-1")))
+                self.assertEqual((new[1], old_text[1]), (TANK_PICTURES, TANK_PICTURES))
+                self.assertEqual(new[0], old_text[0], path)
             elif path in TYPHOON_ADDED:
                 self.assertEqual(_without_typhoon(path, self._text(path))[0], data.decode("latin-1"), path)
             else:

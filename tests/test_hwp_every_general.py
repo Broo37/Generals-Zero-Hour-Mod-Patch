@@ -590,6 +590,21 @@ class CrazyUnitsTests(unittest.TestCase):
                          (truck, "CONTROLBAR:PRIVConstructTyphoonTruck", "CONTROLBAR:PRIVToolTipTyphoonTruck",
                           "PRIVHWP_TyphoonTruck"))
 
+    def test_tanks_own_pictures(self):
+        # the user, 2026-12-27: "generate new icon for buzzsaw paladin and battle tank bro, it still use paladin icon"
+        for obj, picture, source in (("AmericaTankSuper", "PRIVHWP_Battletank", "super_tank.png"),
+                                     ("AmericaTankPaladinBuzzSaw", "PRIVHWP_BuzzsawPaladin", "buzzsaw_paladin.png")):
+            self.assertEqual((cn._first(self.ini["Object"], obj, "ButtonImage"),
+                              cn._first(self.ini["Object"], obj, "SelectPortrait")), (picture, picture + "_L"))
+            for name in (picture, picture + "_L"):
+                image = dict(cn._fields(self.merged["MappedImage"][name.lower()]["lines"]))
+                self.assertEqual((image["Texture"], image["Coords"]), (picture + ".tga", "Left:0 Top:0 Right:120 Bottom:96"))
+            self.assertIn("Art\\Textures\\" + picture + ".tga", self.files)
+            self.assertEqual(os.path.basename(hwp.PICTURE_SOURCES[hwp.OWN_UNIT_PICTURES[picture]]), source)
+        paladin = dict(cn._fields(self.chaos.ini["MappedImage"]["sapaladin"]["lines"]))["Texture"]
+        self.assertNotIn(paladin, [dict(cn._fields(b["lines"])).get("Texture") for k, b in self.merged["MappedImage"].items()
+                                   if k.startswith("privhwp_b")])
+
     def test_kwai_tanks(self):
         objects = self.ini["Object"]
         for name in ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling"):

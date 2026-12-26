@@ -100,9 +100,9 @@ CRAZY_UNITS = (
     _cu("Gattlinglord", "Tank_ChinaTankUberGattling", _C + "ConstructChinaTankGattlinglord", "=",
         _C + "ToolTipChinaBuildGattlinglord", "=", "PRIVHWP_Gattlinglord", "SNEmpTank", True, True),
     _cu("Battletank", "AmericaTankSuper", _C + "ConstructAmericaTankSuper", "=", _C + "ToolTipUSABuildSuperTank", "=",
-        "PRIVHWP_Battletank", "SAPaladin", tip_limit=True),
+        "PRIVHWP_Battletank", None, tip_limit=True),
     _cu("BuzzsawPaladin", "AmericaTankPaladinBuzzSaw", _C + "ConstructAmericaTankBuzzsawPaladin", "=",
-        _C + "ToolTipUSABuildBuzzsawPaladin", "=", "PRIVHWP_BuzzsawPaladin", "SAPaladin"),
+        _C + "ToolTipUSABuildBuzzsawPaladin", "=", "PRIVHWP_BuzzsawPaladin", None),
     _cu("FanTruck", "AmericaVehicleFanTruck", _C + "ConstructAmericaFanTruck", "=", _C + "ToolTipUSABuildFanTruck", "=",
         "PRIVHWP_FanTruck", "SAPowTruck"),
     # a unit of ours made from the built Fan Truck (DERIVED, crazy_mod.typhoon_truck), on a picture of its own
@@ -191,7 +191,9 @@ OWN_BUTTONS = ((ARC_BUTTON, "PRIMARY", "CONTROLBAR:PRIVTyphoonArcMode", "CONTROL
                 "PRIVHWP_TyphoonLift"))
 OWN_BUTTON_PICTURES = {"PRIVHWP_TyphoonArc": "TyphoonArc", "PRIVHWP_TyphoonLift": "TyphoonLift"}
 # units whose picture is a drawing of our own on its own sheet, like the plants' (PICTURE_SOURCES): {picture: its key}
-OWN_UNIT_PICTURES = {"PRIVHWP_TyphoonTruck": "TyphoonTruck"}
+# (2026-12-27: + the Super Tank and the Buzzsaw Paladin, which showed Chaos's Paladin picture till then)
+OWN_UNIT_PICTURES = {"PRIVHWP_TyphoonTruck": "TyphoonTruck", "PRIVHWP_Battletank": "Battletank",
+                     "PRIVHWP_BuzzsawPaladin": "BuzzsawPaladin"}
 
 # ---------------------------------------------------------------- one plant per general (2026-12-19)
 # docs/superpowers/specs/2026-12-18-heavy-weapons-plant-every-general-design.md: each general's plant is a renamed copy
@@ -496,6 +498,8 @@ PICTURE_SOURCES = {"Plant": os.path.join(_PICTURES_DIR, "heavy_weapons_plant.png
                    "PlantUSA": os.path.join(_PICTURES_DIR, "heavy_weapons_plant_usa.png"),
                    "PlantGLA": os.path.join(_PICTURES_DIR, "heavy_weapons_plant_gla.png"),
                    "TyphoonTruck": os.path.join(_PICTURES_DIR, "typhoon_truck.png"),    # a unit's (OWN_UNIT_PICTURES)
+                   "Battletank": os.path.join(_PICTURES_DIR, "super_tank.png"),
+                   "BuzzsawPaladin": os.path.join(_PICTURES_DIR, "buzzsaw_paladin.png"),
                    "TyphoonArc": os.path.join(_PICTURES_DIR, "typhoon_arc.png"),        # buttons' (OWN_BUTTON_PICTURES)
                    "TyphoonLift": os.path.join(_PICTURES_DIR, "typhoon_lift.png")}
 TEXTURES = {name: "PRIVHWP_" + name + ".tga" for name in PICTURE_SOURCES}

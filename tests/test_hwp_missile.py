@@ -180,10 +180,23 @@ def _without_typhoon(path, text):
     return re.subn(pattern, "", text) if pattern else (text, 0)
 
 
-TYPHOON_SHEETS = {"Art\\Textures\\PRIVHWP_Typhoon%s.tga" % n for n in ("Truck", "Arc", "Lift")}
+# + the Super Tank's and the Buzzsaw Paladin's own pictures (2026-12-27; they showed Chaos's Paladin picture before)
+TYPHOON_SHEETS = {"Art\\Textures\\PRIVHWP_%s.tga" % n for n in ("TyphoonTruck", "TyphoonArc", "TyphoonLift",
+                                                                  "Battletank", "BuzzsawPaladin")}
 TYPHOON_ADDED = {"Data\\INI\\Object\\PRIVCrazyTanks.ini": 2, "Data\\INI\\CommandSet.ini": 6,
                  "Data\\INI\\CommandButton.ini": 3,
                  "Data\\INI\\MappedImages\\TextureSize_512\\PRIVHeavyWeaponsPlant.ini": 4}
+
+
+TANK_PICTURES = 4         # the Super Tank's and the Buzzsaw Paladin's picture and portrait names
+
+
+def _without_tank_pictures(text):
+    """(a picture-names file's text without the Super Tank's and Buzzsaw Paladin's 4 names, how many went): copies
+    of Chaos's Paladin picture in the builds before, drawings of ours on their own sheets since 2026-12-27 (what
+    they hold: tests/test_hwp_every_general)."""
+    return re.subn(r"\r\nMappedImage[ \t]+PRIVHWP_(?:Battletank|BuzzsawPaladin)(?:_L)?\r\n(?:[ \t]+[^\r\n]*\r\n)*End\r\n",
+                   "", text)
 
 
 DRONES_ADDED = 6          # a Scout and a Hellfire Drone module on the Super Tank, Buzzsaw Paladin and Fan Truck
@@ -409,6 +422,11 @@ class PlantTests(unittest.TestCase):
                 self.assertEqual(drones, DRONES_ADDED)
                 self.assertEqual(new, _fan_boosted(data.decode("latin-1")), path)
                 self.assertNotEqual(self.files[path], data, path)
+            elif path == self.hwp.IMAGES_INI:
+                new, old_text = (_without_tank_pictures(t) for t in (_without_typhoon(path, self._text(path))[0],
+                                                                     data.decode("latin-1")))
+                self.assertEqual((new[1], old_text[1]), (TANK_PICTURES, TANK_PICTURES))
+                self.assertEqual(new[0], old_text[0], path)
             elif path in TYPHOON_ADDED:
                 self.assertEqual(_without_typhoon(path, self._text(path))[0], data.decode("latin-1"), path)
             else:
