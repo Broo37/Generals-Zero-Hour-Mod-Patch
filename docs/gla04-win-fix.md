@@ -33,10 +33,13 @@ Both Maps folders, the four GLA04 folders, same `map.ini` hashes in both. The ta
 
 ## Checks in the game
 
-Not run in the game engine yet: the game was open at install time.
+No hidden engine test was run (the game was open at install time); check 1 is the user's own load of the save.
 
 1. Load the save made before the fix (USA base destroyed, minute 89): the win banner comes about 14 seconds later.
 2. A fresh GLA04 game: the sentry guns around the west Strategy Center still shoot and can be destroyed.
 3. A fresh GLA04 game does not end while a real USA building stands.
 
-Results: none yet.
+Results:
+
+- Check 1 PASSED 2026-12-26: the user loaded save 46 on udr's GLA04 Chaos Stealth Ver2 and the win banner showed.
+- Checks 2 and 3: no word yet. The Demolition, Toxin and Salvage copies have not been played with the fix.
