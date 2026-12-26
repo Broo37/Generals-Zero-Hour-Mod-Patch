@@ -731,3 +731,5 @@ rows have their dropdown or buttons. The Library's add-on list keeps its switche
 
 User checks: (1) Settings -> each of the six sections: every row has an icon that fits; (2) switches still work, now on
 the right; (3) other pages unchanged.
+
+**Restart** (bottom bar; asked 2026-12-26): closes Field Desk and opens it again, so it reads its own code and the game's settings files anew. The button starts a second copy with `--restart`; that copy asks the open window to close (as its close button does), waits until it is gone and opens. The same from outside, for Claude after a code change: `tools\chaos_desk_app\restart.ps1`. It does nothing while the game runs (the window is hidden then and comes back by itself), and the button is off while a build runs. Check, open: R1 press Restart: the window closes and a new one opens within a few seconds, on the Mods page.

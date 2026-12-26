@@ -779,6 +779,7 @@
     hint.appendChild(second);
     $("play").disabled = state.busy || !b.commit || (state.is_chaos && state.pending) || badSize;
     $("settings").disabled = state.busy;
+    $("restart").disabled = state.busy;
 
     showPage();
 
@@ -1521,6 +1522,7 @@
   $("again").addEventListener("click", function () { call("apply"); });
   $("play").addEventListener("click", function () { call("play"); });
   $("settings").addEventListener("click", function () { call("open_settings"); });
+  $("restart").addEventListener("click", function () { call("restart"); });
   $("open-mod").addEventListener("click", function () { call("open_folder", "mod"); });
   $("open-maps").addEventListener("click", function () { call("open_folder", "maps"); });
   $("picture-choose").addEventListener("click", function () { call("choose_picture"); });

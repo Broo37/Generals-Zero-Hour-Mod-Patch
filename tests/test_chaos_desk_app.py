@@ -150,7 +150,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "backup", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "set_display_mode", "set_font",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "restart", "set_display_mode", "set_font",
                                   "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
                                   "set_names", "set_objectives", "set_option", "set_patch", "set_recorder", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_zoom",
                                   "shot_picture", "state", "storage", "toggle_addon"])
@@ -635,6 +635,12 @@ class ApiTests(unittest.TestCase):
         os.remove(self.official)
         self.assertEqual(api.open_settings()["message"], "Vanguard's own launcher is not installed here.")
 
+    def test_restart_starts_the_copy_that_takes_this_ones_place(self):
+        api = self.api()
+        self.assertEqual(api.restart()["message"], "")
+        self.assertEqual(self.started[-1][0], desk_app.restart_command())
+        self.assertEqual(self.started[-1][0][-1], "--restart")
+
     def test_saves_in_the_state_and_their_folder_opens(self):
         api = self.api()
         self.assertEqual(api.state()["saves"], {"found": False, "rows": []})
@@ -841,6 +847,43 @@ class FirstCopyTests(unittest.TestCase):
             def mark(self, name):
                 raise OSError("no")
         self.assertTrue(desk_app.first_copy(windows=Broken()))
+
+    def test_restart_asks_the_open_one_to_close_and_takes_its_place(self):
+        w = self.Windows(True)
+        left = [7, 7, 0]                                # the window is there, still there, then gone
+        w.find = lambda title: left.pop(0) if left else 0
+        w.close = lambda window: w.did.append(("close", window))
+        before = len(desk_app._one)
+        self.assertTrue(desk_app.close_other(windows=w, sleep=lambda s: w.did.append(("wait",))))
+        self.assertEqual(w.did, [("close", 7), ("wait",), ("wait",)])
+        self.assertEqual(len(desk_app._one), before + 1)        # the one-window mark is the new copy's now
+        del desk_app._one[before:]
+
+    def test_restart_with_none_open_just_opens_and_one_that_will_not_close_is_left_alone(self):
+        w = self.Windows(False, window=0)
+        w.close = lambda window: w.did.append(("close", window))
+        before = len(desk_app._one)
+        self.assertTrue(desk_app.close_other(windows=w, sleep=lambda s: None))
+        self.assertEqual(w.did, [])
+        del desk_app._one[before:]
+        stuck = self.Windows(True)
+        stuck.close = lambda window: stuck.did.append(("close", window))
+        self.assertFalse(desk_app.close_other(windows=stuck, sleep=lambda s: None, waits=3))
+        self.assertEqual(len(desk_app._one), before)
+
+        class Broken:
+            def find(self, title):
+                raise OSError("no")
+        self.assertTrue(desk_app.close_other(windows=Broken()))
+
+    def test_the_restart_command_starts_this_program_without_a_console(self):
+        with tempfile.TemporaryDirectory() as d:
+            python = os.path.join(d, "python.exe")
+            self.assertEqual(desk_app.restart_command(python, "app.py"), [python, "-I", "app.py", "--restart"])
+            open(os.path.join(d, "pythonw.exe"), "w").close()
+            self.assertEqual(desk_app.restart_command(python, "app.py"),
+                             [os.path.join(d, "pythonw.exe"), "-I", "app.py", "--restart"])
+        self.assertTrue(desk_app.restart_command()[2].endswith("app.py"))
 
     def test_the_real_calls_answer(self):
         self.assertTrue(desk_app.first_copy(name="Local\\FieldDesk.Test." + str(os.getpid())))

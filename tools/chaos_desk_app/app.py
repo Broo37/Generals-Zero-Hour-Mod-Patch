@@ -531,6 +531,16 @@ class Api:
             except Exception:
                 pass
 
+    def restart(self):
+        """Close this Field Desk and open a new one, which reads its code and the settings again: the page's Restart
+        button. The new one asks this window to close (main, --restart)."""
+        def action():
+            try:
+                self._start(restart_command(), cwd=os.path.dirname(os.path.dirname(os.path.dirname(UI))))
+            except OSError as e:
+                raise cd.DeskError(f"Field Desk could not start again: {e}") from e
+        return self._do(action)
+
     def open_settings(self):
         def action():
             if not os.path.isfile(self._official):
@@ -643,6 +653,7 @@ class _Windows:
         for f in (self._u.IsWindowVisible, self._u.IsIconic, self._u.SetForegroundWindow):
             f.argtypes = (wintypes.HWND,)
         self._u.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
+        self._u.PostMessageW.argtypes = (wintypes.HWND, ctypes.c_uint, wintypes.WPARAM, wintypes.LPARAM)
 
     def mark(self, name):
         """(handle, it was there already)"""
@@ -651,6 +662,9 @@ class _Windows:
 
     def find(self, title):
         return self._u.FindWindowW(None, title)
+
+    def close(self, window):
+        self._u.PostMessageW(window, 0x0010, 0, 0)     # WM_CLOSE: as a click on the window's own close button
 
     def visible(self, window):
         return bool(self._u.IsWindowVisible(window))
@@ -696,8 +710,40 @@ def first_copy(name=ONE_NAME, title=cd.APP_NAME, windows=None, running=cd.game_r
         return True
 
 
-def main():
-    if not first_copy():
+def restart_command(executable=None, app=None):
+    """How to start the Field Desk that takes this one's place: the same Python without a console window, told to
+    close the one that is open first."""
+    executable = executable or sys.executable
+    windowless = os.path.join(os.path.dirname(executable), "pythonw.exe")
+    return [windowless if os.path.isfile(windowless) else executable, "-I", app or os.path.abspath(__file__), "--restart"]
+
+
+def close_other(title=cd.APP_NAME, name=ONE_NAME, windows=None, sleep=time.sleep, waits=40):
+    """Ask the Field Desk that is open to close, wait until its window is gone, and take the one-window mark. True
+    when none is left. Whatever fails answers True: the new window opens anyway."""
+    try:
+        w = windows or _Windows()
+        other = w.find(title)
+        if other:
+            w.close(other)
+            for _ in range(waits):
+                sleep(0.25)
+                if not w.find(title):
+                    break
+            else:
+                return False                           # it did not close (a question box is open, or it hangs)
+        _one.append(w.mark(name)[0])                   # ours from here on, also while the old one still winds down
+        return True
+    except Exception:                                  # noqa: BLE001
+        return True
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if "--restart" in argv:
+        if cd.game_running() or not close_other():     # hidden for a game, or it would not close: leave it be
+            return
+    elif not first_copy():
         return
     import webview
     api = Api()

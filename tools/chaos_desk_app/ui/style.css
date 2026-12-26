@@ -459,7 +459,7 @@ select option:disabled { color: var(--dim); }
 .apply.busy { color: var(--wait); }
 .apply.busy .ic { animation: turn 1.6s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
-.launcher { flex: none; }
+.launcher, .restart { flex: none; }
 .apply[hidden] + .launcher { margin-left: auto; }
 
 @media (max-width: 900px) {
@@ -474,7 +474,7 @@ select option:disabled { color: var(--dim); }
   .build + .gear { margin-left: auto; }
   .bar { padding-left: 24px; gap: 12px; }
   .play { min-width: 0; padding: 14px 30px; }
-  .launcher { padding: 8px 10px; }
+  .launcher, .restart { padding: 8px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
