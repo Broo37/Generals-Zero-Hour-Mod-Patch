@@ -418,7 +418,7 @@ The user: "go with typhoon truck gets both modes bro, generate new attack icon m
 - **Two buttons of ours** (`heavy_weapons_plant.OWN_BUTTONS`, `Command = SWITCH_WEAPON`, the Dragon Tank's fields):
   `PRIV_Command_TyphoonArcMode` "Blow Away" (slot 3) and `PRIV_Command_TyphoonLiftMode` "Blow Up" (slot 4) on the
   truck's own list, after Battle Drone (1) and Camo Netting (2).
-- **Their pictures** are Codex drawings (round 2, the "bye" pair, the user's pick: the fan and the tank flying off; the truck under a tank in the clouds; briefs, prompts and the other drawings in
+- **Their pictures** are Codex drawings (round 3, the "panic" pair, the user's pick 2026-12-27: the fan and a tank running in the air; the truck under a spinning tank, crewman and cow; briefs, prompts and the other drawings in
   `dist\own-art\typhoon-modes\`), one 128 x 128 sheet each: `PRIVHWP_TyphoonArc.tga`, `PRIVHWP_TyphoonLift.tga`.
 - Cameo Names writes their names on them and leaves their tooltips ours (the guns only push: no numbers to add).
 - **New buttons: every button-names look in use must be rebuilt and installed with the plant** (a list naming a
