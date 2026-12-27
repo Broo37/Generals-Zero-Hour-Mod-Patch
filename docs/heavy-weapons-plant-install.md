@@ -439,10 +439,13 @@ shape but still a meme"); the pictures in use are round 3, cropped tighter: the 
 chair, the Buzzsaw Paladin with a halved watermelon ("okay bro your pick").
 
 - **As built, the whole round (camouflage, two modes, three pictures), 2026-12-27:** plant 18,782,964 bytes
-  `C0A1358E`, Tooltip Marks `6FE28456`, Modern `93C104B2`, Classic `AB216529`, Tactical `B806E298`, Live
-  6,505,935 bytes `21346F80`. Against the installed plant (`13944CF6`): 4 new sheets, +10 lines in
+  `CFF0D743`, Tooltip Marks `DFB7EC96`, Modern `8390F76B`, Classic `314407C4`, Tactical `48EAD6BB`, Live
+  6,505,935 bytes `2542E64E`. Against the installed plant (`13944CF6`): 4 new sheets, +10 lines in
   `CommandButton.ini`, +4 in `CommandSet.ini`, +6 -2 in the picture names, +9 in `PRIVCrazyTanks.ini`. Tooltip
   Marks: the mode buttons' texts. Live: the same texts, the 2 buttons, their names.
+- **Installed 2026-12-27** (the user: "install bro"): all six to the GenLauncher add-on folders, and the plant,
+  Tooltip Marks and Live to Vanguard's V015 / V014 / V016; every hash matched. Before: 
+  `dist\backup\2026-12-27-before-typhoon-modes`. Load check and checks 48-55: open.
 
 ## What the archive holds
 
