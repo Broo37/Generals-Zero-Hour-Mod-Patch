@@ -445,7 +445,7 @@ chair, the Buzzsaw Paladin with a halved watermelon ("okay bro your pick").
   Marks: the mode buttons' texts. Live: the same texts, the 2 buttons, their names.
 - **Installed 2026-12-27** (the user: "install bro"): all six to the GenLauncher add-on folders, and the plant,
   Tooltip Marks and Live to Vanguard's V015 / V014 / V016; every hash matched. Before: 
-  `dist\backup\2026-12-27-before-typhoon-modes`. Load check and checks 48-55: open.
+  `dist\backup\2026-12-27-before-typhoon-modes`. Load check 2026-12-28 (our exe): the game reached its menu marker after 8 s, no crash report. Checks 48-55: open.
 
 ## What the archive holds
 
