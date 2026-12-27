@@ -405,8 +405,9 @@ losing it abilities on stealth? so it can attack and stealth too".
   of our own and every button-names look rebuilt).
 - Cameo Names, rebuilt, would draw its stealth mark on the truck's two pictures (sheets 12 and 15); the installed
   looks only lack that mark. Not rebuilt.
-- **As built:** plant 18,584,988 bytes `4820EE66`. Against the installed build (`13944CF6`): the new list in
-  `CommandSet.ini`, the truck's `CommandSet` line and the 9 module lines, nothing else.
+- The camouflage-only build was never installed; the as-built numbers of the whole round are under the tank
+  pictures below.
+
 ## Typhoon Truck: two attack modes (2026-12-27)
 
 The user: "go with typhoon truck gets both modes bro, generate new attack icon mode with codex".
@@ -425,6 +426,7 @@ The user: "go with typhoon truck gets both modes bro, generate new attack icon m
   button the look lacks stops the game at load), Tooltip Marks too (4 new texts).
 - The Fan Truck is not touched.
 - Not known until seen in game: whether a switch while the fan blows is instant.
+
 ## Super Tank and Buzzsaw Paladin: their own pictures (2026-12-27)
 
 The user: "also generate new icon for buzzsaw paladin and battle tank bro, it still use paladin icon", then "make
@@ -432,7 +434,16 @@ the tanks funnier too". Both showed a copy of Chaos's Paladin picture. They now 
 128 x 128 sheet (`OWN_UNIT_PICTURES`, as the Typhoon Truck: `PRIVHWP_Battletank.tga`, `PRIVHWP_BuzzsawPaladin.tga`;
 sources `tools/pictures/super_tank.png`, `buzzsaw_paladin.png`). Codex drew them from renders of the real models
 (briefs, prompts, renders and all 8 drawings in `dist\own-art\usa-tanks\`). The picture names in the game files do
-not change, only where they point.
+not change, only where they point. Round 2 (bent, stretched tanks) was turned down ("look like a slop ... a normal
+shape but still a meme"); the pictures in use are round 3, cropped tighter: the Super Tank with a crewman in a deck
+chair, the Buzzsaw Paladin with a halved watermelon ("okay bro your pick").
+
+- **As built, the whole round (camouflage, two modes, three pictures), 2026-12-27:** plant 18,782,964 bytes
+  `C0A1358E`, Tooltip Marks `6FE28456`, Modern `93C104B2`, Classic `AB216529`, Tactical `B806E298`, Live
+  6,505,935 bytes `21346F80`. Against the installed plant (`13944CF6`): 4 new sheets, +10 lines in
+  `CommandButton.ini`, +4 in `CommandSet.ini`, +6 -2 in the picture names, +9 in `PRIVCrazyTanks.ini`. Tooltip
+  Marks: the mode buttons' texts. Live: the same texts, the 2 buttons, their names.
+
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
