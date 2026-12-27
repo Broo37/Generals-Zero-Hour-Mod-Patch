@@ -638,7 +638,7 @@ Typhoon Truck (2026-12-24), Generals Vanguard, skirmish as any USA general:
 | 49 | Buy it: about 2.5 s later the truck turns see-through (hidden to the enemy); it stays so while driving | Never hides: tell Claude |
 | 50 | Attack with it: it keeps blowing enemies away and stays see-through | It shows while firing: tell Claude |
 | 51 | When something damages it, it shows, then hides again a few seconds after the last hit | Note what you see |
-| 52 | Select a Typhoon Truck: two more buttons, "Blow Away" (orange, flying tank) and "Blow Up" (blue, whirlwind) | Buttons missing, or the game didn't start: tell Claude |
+| 52 | Select a Typhoon Truck: two more buttons, "Blow Away" (the fan and a tank running in the air) and "Blow Up" (the truck under a spinning tank, crewman and cow) | Buttons missing, or the game didn't start: tell Claude |
 | 53 | A new truck, or after "Blow Away": enemies fly away in an arc. After "Blow Up": they go straight up, like the Fan Truck's | The mode doesn't change the throw: tell Claude |
 | 54 | Switch mode while the fan is blowing | Note whether it is instant or pauses |
 | 55 | The USA plant's buttons for the Super Tank and the Buzzsaw Paladin show their own funny pictures, no longer the Paladin's; so do their portraits when selected | Still the Paladin picture: tell Claude |
