@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import tempfile
 import unittest
 
@@ -1671,6 +1672,92 @@ class SubtitleTests(unittest.TestCase):
             icons = f.read()
         for row in cd.BATTLE_LOOKS:
             self.assertIn(f'"{row[4]}": ', icons, row[1])
+
+    def game_with(self, *keys):
+        """A run folder whose game file holds these keys."""
+        run = os.path.join(self.user, "run")
+        os.makedirs(run, exist_ok=True)
+        with open(os.path.join(run, cd.EXE), "wb") as f:
+            f.write(b"MZ\0" + b"\0".join(k.encode("ascii") for k in keys) + b"\0end")
+        return run
+
+    def test_first_person_shows_the_rows_the_staged_game_knows(self):
+        keys = lambda run: [r["key"] for r in cd.first_person(self.user, run)]
+        every = [r[1] for r in cd.FIRST_PERSON]
+        self.assertEqual(keys(os.path.join(self.user, "nothing")), [])
+        self.assertEqual(keys(self.game_with("NewFire", "DriveTanksBehind2")), [])
+        soldier = [k for k in every if not k.startswith("DriveTanks")]
+        self.assertEqual(keys(self.game_with(*soldier)), soldier)
+        self.assertEqual(keys(self.game_with(*every)), every)
+        self.assertEqual(every[0], cd.FIRST_PERSON_ON)
+
+    def test_first_person_reads_the_file_as_the_game_does(self):
+        run = self.game_with(*[r[1] for r in cd.FIRST_PERSON])
+        now = lambda: {r["key"]: r["value"] for r in cd.first_person(self.user, run)}
+        usual = {r[1]: r[2] for r in cd.FIRST_PERSON}
+        self.assertEqual(now(), usual)
+        self.assertEqual({r["key"]: r["value"] for r in cd.first_person("", run)}, usual)
+        self.write("SoldierGun=0\nplaysoldieratonce = 7\nFirstPersonMouse=900\nFirstPersonWidth = 5\nSniperScope = no\n"
+                   "SoldierGunSize = 80 percent\n; SoldierCross = 0\n")
+        self.assertEqual(now(), dict(usual, SoldierGun=0, PlaySoldierAtOnce=1, FirstPersonMouse=300, FirstPersonWidth=60,
+                                     SoldierGunSize=80))
+
+    def test_first_person_rows_do_not_count_while_what_they_need_is_off(self):
+        run = self.game_with(*[r[1] for r in cd.FIRST_PERSON])
+        idle = lambda: {r["key"] for r in cd.first_person(self.user, run) if not r["counts"]}
+        self.assertEqual(idle(), set())
+        self.write("SoldierGun = 0\n")
+        self.assertEqual(idle(), {"SoldierGunMoves", "SoldierGunKicks", "SniperScope", "SoldierGunSize"})
+        self.write("UnitEyes = 0\n")
+        self.assertEqual(idle(), {r[1] for r in cd.FIRST_PERSON} - {"UnitEyes"})
+
+    def test_first_person_writes_its_own_line_and_defaults_only_what_the_game_knows(self):
+        run = self.game_with("UnitEyes", "PlaySoldier", "FirstPersonMouse")
+        self.write("HudScale = 120\r\nPlaySoldier=0\r\n")
+        cd.set_first_person(self.user, "FirstPersonMouse", 150, running=self.closed)
+        cd.set_first_person(self.user, "PlaySoldier", 1, running=self.closed)
+        self.assertEqual(self.text(), "HudScale = 120\r\nPlaySoldier = 1\r\nFirstPersonMouse = 150\r\n")
+        for key, value in (("PlaySoldier", 2), ("FirstPersonMouse", 19), ("FirstPersonMouse", 301), ("HudScale", 1),
+                           ("PlaySoldier", True), ("PlaySoldier", "0")):
+            with self.assertRaises(cd.DeskError):
+                cd.set_first_person(self.user, key, value, running=self.closed)
+        for write in (lambda: cd.set_first_person(self.user, "PlaySoldier", 0, running=lambda: True),
+                      lambda: cd.reset_first_person(self.user, run, running=lambda: True)):
+            with self.assertRaises(cd.DeskError):
+                write()
+        cd.reset_first_person(self.user, run, running=self.closed)
+        self.assertEqual(self.text(), "HudScale = 120\r\nPlaySoldier = 1\r\nFirstPersonMouse = 100\r\nUnitEyes = 1\r\n")
+
+    def test_every_first_person_row_has_a_drawn_icon_and_needs_a_row_that_is_there(self):
+        ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")
+        with open(ui, encoding="utf-8") as f:
+            icons = f.read()
+        keys = [r[1] for r in cd.FIRST_PERSON]
+        for row in cd.FIRST_PERSON:
+            self.assertIn(f'"{row[6]}": ', icons, row[1])
+            self.assertTrue(row[5] == "" if row[1] == cd.FIRST_PERSON_ON else row[5] in keys, row[1])
+
+    def test_first_person_is_the_same_page_as_the_games(self):
+        """The game's own table, from whichever branch of the fork on this PC knows the most rows."""
+        trees = os.path.join("C:\\dev", "gx", ".claude", "worktrees")
+        rule = os.path.join("Core", "GameEngine", "Include", "GameClient", "GXFirstPersonRule.h")
+        texts = []
+        for tree in ([trees] + [os.path.join(trees, n) for n in os.listdir(trees)] if os.path.isdir(trees) else []):
+            try:
+                with open(os.path.join(tree, rule), encoding="utf-8", errors="replace") as f:
+                    texts.append(f.read())
+            except OSError:
+                pass
+        if not texts:
+            self.skipTest("no fork of the game on this PC")
+        row = re.compile(r'\{ "(\w+)", L"([^"]*)", L"([^"]*)", (\d+), (\d+), (\d+), (\w+) \}')
+        found = max((row.findall(t) for t in texts), key=len)
+        names = re.sub(r"\s", "", re.search(r"enum Setting\s*\{(.*?)COUNT", max(texts, key=lambda t: len(row.findall(t))), re.S)
+                       .group(1)).strip(",").split(",")
+        keys = {name: r[0] for name, r in zip(names, found)}
+        game = [(key, int(usual), int(low), int(high), "" if keys[need] == key else keys[need], label, tip)
+                for key, label, tip, usual, low, high, need in found]
+        self.assertEqual([(r[1], r[2], r[3], r[4], r[5], r[7], r[8]) for r in cd.FIRST_PERSON], game)
 
     def test_the_full_salvage_upgrade_is_off_until_the_file_says_a_number_that_is_not_zero(self):
         usual = {"on": False, "cost": 4000, "seconds": 60}

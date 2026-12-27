@@ -162,6 +162,7 @@ class Api:
             "tooltip_girl": cd.tooltip_girl_on(self._user_dir),
             "setting_pictures": cd.setting_pictures(),
             "looks": cd.battle_looks(self._user_dir),
+            "first_person": cd.first_person(self._user_dir, self._run_dir),
             "salvage": cd.salvage_state(self._user_dir),
             "girls": dict(cd.girls_state(self._user_dir), note=self._girls_note),
             "zoom": {"height": cd.zoom_height(self._user_dir), "choices": list(cd.ZOOM_HEIGHTS)},
@@ -344,6 +345,13 @@ class Api:
 
     def set_all_battle_looks(self, on):
         return self._do(lambda: cd.set_all_battle_looks(self._user_dir, bool(on), running=self._running))
+
+    def set_first_person(self, key, value):
+        value = int(value) if isinstance(value, (bool, float)) and value == int(value) else value
+        return self._do(lambda: cd.set_first_person(self._user_dir, key, value, running=self._running))
+
+    def reset_first_person(self):
+        return self._do(lambda: cd.reset_first_person(self._user_dir, self._run_dir, running=self._running))
 
     def set_salvage(self, on):
         return self._do(lambda: cd.set_salvage(self._user_dir, bool(on), running=self._running))

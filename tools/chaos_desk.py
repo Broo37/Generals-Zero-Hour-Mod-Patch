@@ -15,6 +15,7 @@ Nothing here changes a file while the game runs.
 """
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -995,6 +996,87 @@ def set_all_battle_looks(user_dir, on, running=None):
     nothing."""
     _hud_gate(user_dir, running)
     _hud_write_all(user_dir, [(r[1], r[2] if on else 0) for r in BATTLE_LOOKS if r[1] != "CameraShakeStrength"])
+
+
+# The First Person page of the game's own Options screen, the same rows (the game: GameClient/GXFirstPersonRule.h), all in
+# GXHud.ini: (part, key, the game's own value, lowest, highest, the key it needs or "", icon, name, note). 0 to 1 is a
+# switch, anything else a slider. Keep them in step with the game's: a test compares them when the fork is on this PC.
+FIRST_PERSON_ON = "UnitEyes"
+FIRST_PERSON = (
+    ("", "UnitEyes", 1, 0, 1, "", "eye", "First person", "Ctrl+E looks out of the eyes of the unit you selected. Off: the key does nothing."),
+    ("Soldier", "PlaySoldier", 1, 0, 1, "UnitEyes", "aide", "Play the soldier yourself", "E in a soldier's eyes: walk, jump and shoot with it. Missions, challenges and skirmish."),
+    ("Soldier", "PlaySoldierAtOnce", 0, 0, 1, "PlaySoldier", "play", "Play at once", "Ctrl+E on your own soldier starts to play it, without the E."),
+    ("Soldier", "SoldierAlwaysRuns", 0, 0, 1, "PlaySoldier", "speed", "Always run", "The soldier runs, and walks while you hold Shift."),
+    ("Soldier", "SoldierGun", 1, 0, 1, "UnitEyes", "gun", "Gun in the hands", "The soldier's gun and hands in the picture."),
+    ("Soldier", "SoldierGunMoves", 1, 0, 1, "SoldierGun", "waves", "Gun moves along", "The gun swings a little when you walk and turn."),
+    ("Soldier", "SoldierGunKicks", 1, 0, 1, "SoldierGun", "burst", "Kick and fire", "The gun jumps back at every shot, with fire at its end."),
+    ("Soldier", "SniperScope", 1, 0, 1, "SoldierGun", "focus", "Sniper scope", "The right button looks through the scope of a sniper rifle."),
+    ("Soldier", "SoldierGunSize", 100, 60, 140, "SoldierGun", "resize", "Size of the gun", "How much of the picture the gun fills."),
+    ("Picture and mouse", "SoldierCross", 1, 0, 1, "PlaySoldier", "aim", "Cross in the middle", "Red: an enemy you can hit. Orange: too far. Green: a friend."),
+    ("Picture and mouse", "SoldierHealth", 1, 0, 1, "PlaySoldier", "shield", "Health and shots", "The soldier's health and the shots left, at the bottom left."),
+    ("Picture and mouse", "FirstPersonHelp", 1, 0, 1, "UnitEyes", "keyboard", "Help with the keys", "The keys at the bottom when you begin. H shows them any time."),
+    ("Picture and mouse", "MouseUpsideDown", 0, 0, 1, "UnitEyes", "mouse", "Mouse up looks down", "Up and down of the mouse are swapped."),
+    ("Picture and mouse", "CloserStays", 0, 0, 1, "UnitEyes", "right-click", "Look closer stays on", "One click of the right button looks closer, the next one goes back. Off: hold it."),
+    ("Picture and mouse", "FirstPersonMouse", 100, 20, 300, "UnitEyes", "speed", "Mouse speed", "How fast the mouse turns your head."),
+    ("Picture and mouse", "FirstPersonWidth", 75, 60, 110, "UnitEyes", "monitor", "Width of the view", "How many degrees you see from left to right."),
+    ("Tanks and cars", "DriveTanks", 1, 0, 1, "UnitEyes", "tank", "Drive tanks", "E in the eyes of a tank or a car: drive it, turn its turret and shoot. Missions, challenges and skirmish."),
+    ("Tanks and cars", "DriveTanksBehind", 0, 0, 1, "DriveTanks", "camera", "Start behind it", "You begin behind the tank, not in the commander's seat. The wheel changes it any time."),
+    ("Tanks and cars", "DriveTanksLook", 0, 0, 1, "DriveTanks", "mouse", "Mouse steers", "W drives where you look, the tank turns there by itself. Off: A and D turn it."),
+)
+_first_person_known = {}                            # {(exe, time, size): the keys it holds}, the last exe only
+
+
+def first_person_keys(run_dir=RUN_DIR):
+    """The keys of FIRST_PERSON the staged game knows: a build from before the page has none, one without the tanks not
+    theirs. The exe is read again only after it changes."""
+    path = os.path.join(run_dir, EXE)
+    try:
+        stat = os.stat(path)
+        mark = (path, stat.st_mtime_ns, stat.st_size)
+        if mark not in _first_person_known:
+            with open(path, "rb") as f:
+                data = f.read()
+            keys = frozenset(row[1] for row in FIRST_PERSON if b"\0" + row[1].encode("ascii") + b"\0" in data)
+            _first_person_known.clear()
+            _first_person_known[mark] = keys
+        return _first_person_known[mark]
+    except OSError:
+        return frozenset()
+
+
+def first_person(user_dir, run_dir=RUN_DIR):
+    """The rows of the First person page, those the staged game knows, each with the value the game will read: its own
+    without a line or a number, else kept inside the row's limits. "counts" is false while something it needs is off."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+    known, values, needs = first_person_keys(run_dir), {}, {}
+    for part, key, usual, low, high, need, icon, name, note in FIRST_PERSON:
+        number = re.match(r"[+-]?\d+", lines.get(key.lower(), ""))
+        values[key], needs[key] = min(max(int(number.group()), low), high) if number else usual, need
+
+    def counts(key):
+        need = needs[key]
+        return not need or (values[need] != 0 and counts(need))
+
+    return [{"part": part, "key": key, "value": values[key], "usual": usual, "range": [low, high],
+             "flip": (low, high) == (0, 1), "unit": "\u00b0" if key == "FirstPersonWidth" else "%", "counts": counts(key),
+             "icon": icon, "name": name, "note": note}
+            for part, key, usual, low, high, need, icon, name, note in FIRST_PERSON if key in known]
+
+
+def set_first_person(user_dir, key, value, running=None):
+    row = next((r for r in FIRST_PERSON if r[1] == key), None)
+    if row is None or type(value) is not int or not row[3] <= value <= row[4]:
+        raise DeskError("That is not a first person setting.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, value)
+
+
+def reset_first_person(user_dir, run_dir=RUN_DIR, running=None):
+    """The page's Defaults: every row the staged game knows back to the game's own value, as the game's button does."""
+    known = first_person_keys(run_dir)
+    _hud_gate(user_dir, running)
+    if known:
+        _hud_write_all(user_dir, [(r[1], r[2]) for r in FIRST_PERSON if r[1] in known])
 
 
 SALVAGE_COST, SALVAGE_SECONDS = 4000, 60            # the game's own, when GXHud.ini names none (Common/GXFullSalvage.h)

@@ -88,6 +88,27 @@
       {"part": "Fog and weather", "key": "BetterSnow", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "star", "name": "Better snow", "note": "Deeper, softer snowfall on maps where it snows.", "cost": "Costs the most FPS"},
       {"part": "Fog and weather", "key": "Rain", "value": 0, "choices": [[0, "Off"], [1, "Some maps"], [2, "Every map"]], "flip": false, "icon": "drop", "name": "Rain", "note": "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", "cost": ""}
     ],
+    first_person: [        // cd.first_person("", a game that knows them all)
+      {"part": "", "key": "UnitEyes", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "eye", "name": "First person", "note": "Ctrl+E looks out of the eyes of the unit you selected. Off: the key does nothing."},
+      {"part": "Soldier", "key": "PlaySoldier", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "aide", "name": "Play the soldier yourself", "note": "E in a soldier's eyes: walk, jump and shoot with it. Missions, challenges and skirmish."},
+      {"part": "Soldier", "key": "PlaySoldierAtOnce", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "play", "name": "Play at once", "note": "Ctrl+E on your own soldier starts to play it, without the E."},
+      {"part": "Soldier", "key": "SoldierAlwaysRuns", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "speed", "name": "Always run", "note": "The soldier runs, and walks while you hold Shift."},
+      {"part": "Soldier", "key": "SoldierGun", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "gun", "name": "Gun in the hands", "note": "The soldier's gun and hands in the picture."},
+      {"part": "Soldier", "key": "SoldierGunMoves", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "waves", "name": "Gun moves along", "note": "The gun swings a little when you walk and turn."},
+      {"part": "Soldier", "key": "SoldierGunKicks", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "burst", "name": "Kick and fire", "note": "The gun jumps back at every shot, with fire at its end."},
+      {"part": "Soldier", "key": "SniperScope", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "focus", "name": "Sniper scope", "note": "The right button looks through the scope of a sniper rifle."},
+      {"part": "Soldier", "key": "SoldierGunSize", "value": 100, "usual": 100, "range": [60, 140], "flip": false, "unit": "%", "counts": true, "icon": "resize", "name": "Size of the gun", "note": "How much of the picture the gun fills."},
+      {"part": "Picture and mouse", "key": "SoldierCross", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "aim", "name": "Cross in the middle", "note": "Red: an enemy you can hit. Orange: too far. Green: a friend."},
+      {"part": "Picture and mouse", "key": "SoldierHealth", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "shield", "name": "Health and shots", "note": "The soldier's health and the shots left, at the bottom left."},
+      {"part": "Picture and mouse", "key": "FirstPersonHelp", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "keyboard", "name": "Help with the keys", "note": "The keys at the bottom when you begin. H shows them any time."},
+      {"part": "Picture and mouse", "key": "MouseUpsideDown", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "mouse", "name": "Mouse up looks down", "note": "Up and down of the mouse are swapped."},
+      {"part": "Picture and mouse", "key": "CloserStays", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "right-click", "name": "Look closer stays on", "note": "One click of the right button looks closer, the next one goes back. Off: hold it."},
+      {"part": "Picture and mouse", "key": "FirstPersonMouse", "value": 100, "usual": 100, "range": [20, 300], "flip": false, "unit": "%", "counts": true, "icon": "speed", "name": "Mouse speed", "note": "How fast the mouse turns your head."},
+      {"part": "Picture and mouse", "key": "FirstPersonWidth", "value": 75, "usual": 75, "range": [60, 110], "flip": false, "unit": "\u00b0", "counts": true, "icon": "monitor", "name": "Width of the view", "note": "How many degrees you see from left to right."},
+      {"part": "Tanks and cars", "key": "DriveTanks", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "tank", "name": "Drive tanks", "note": "E in the eyes of a tank or a car: drive it, turn its turret and shoot. Missions, challenges and skirmish."},
+      {"part": "Tanks and cars", "key": "DriveTanksBehind", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "camera", "name": "Start behind it", "note": "You begin behind the tank, not in the commander's seat. The wheel changes it any time."},
+      {"part": "Tanks and cars", "key": "DriveTanksLook", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "mouse", "name": "Mouse steers", "note": "W drives where you look, the tank turns there by itself. Off: A and D turn it."}
+    ],
     salvage: { on: true, cost: 4000, seconds: 60 },
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
@@ -241,6 +262,14 @@
     if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
     if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
+    if (name === "set_first_person") state.first_person.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
+    if (name === "reset_first_person") state.first_person.forEach(function (r) { r.value = r.usual; });
+    if (name === "set_first_person" || name === "reset_first_person") {      // as cd.first_person counts them
+      var pv = {}, needs = { PlaySoldierAtOnce: "PlaySoldier", SoldierAlwaysRuns: "PlaySoldier", SoldierCross: "PlaySoldier", SoldierHealth: "PlaySoldier",
+        SoldierGunMoves: "SoldierGun", SoldierGunKicks: "SoldierGun", SniperScope: "SoldierGun", SoldierGunSize: "SoldierGun", DriveTanksBehind: "DriveTanks", DriveTanksLook: "DriveTanks" };
+      state.first_person.forEach(function (r) { pv[r.key] = r.value; });
+      state.first_person.forEach(function (r) { r.counts = r.key === "UnitEyes" || (pv.UnitEyes !== 0 && (!needs[r.key] || pv[needs[r.key]] !== 0)); });
+    }
     if (name === "set_subtitles_eva") state.subtitles_eva = args[0];
     if (name === "set_objectives") state.objectives = args[0];
     if (name === "set_aim_circles") state.aim_circles = args[0];

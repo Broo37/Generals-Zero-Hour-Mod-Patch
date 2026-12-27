@@ -140,7 +140,9 @@
     "Field Desk picture cache": "picture",
     "All together": "disk",
     // Battle effects: every other row brings its own icon (tools/chaos_desk.py, BATTLE_LOOKS)
-    "All of them": "burst"
+    "All of them": "burst",
+    // First person: the other rows bring their own too (FIRST_PERSON)
+    "All of it": "again"
   };
 
   function rowIcon(name, icon) {
@@ -185,7 +187,7 @@
   }
 
   // A row with a slider: a volume or a speed. Written when the slider is let go, not while it moves.
-  function levelRow(name, note, value, range, unit, onchange) {
+  function levelRow(name, note, value, range, unit, onchange, locked, icon) {
     var box = el("span", "level"), input = el("input"), out = el("output", "", value == null ? "Game\u2019s own" : value + unit);
     input.type = "range";
     input.min = range[0];
@@ -193,7 +195,7 @@
     input.step = 1;
     input.value = value == null ? Math.round((range[0] + range[1]) / 2) : value;
     input.setAttribute("aria-label", name);
-    input.disabled = state.busy;
+    input.disabled = !!locked || state.busy;
     var sent = false;
     input.addEventListener("input", function () { out.textContent = input.value + unit; });
     input.addEventListener("pointerdown", function () { sliding = true; });
@@ -202,7 +204,7 @@
     input.addEventListener("click", function () { if (value == null && !sent) { sent = true; onchange(Number(input.value)); } });
     box.appendChild(input);
     box.appendChild(out);
-    return pickRow(name, note, "", box, false);
+    return pickRow(name, note, "", box, !!locked, icon);
   }
 
   function headRow(words) { return el("li", "head", words); }
@@ -238,6 +240,37 @@
   var sliding = false, optionsDrawn = null;
   window.addEventListener("pointerup", function () { setTimeout(function () { sliding = false; }, 0); });
   window.addEventListener("pointercancel", function () { sliding = false; });
+
+  // ---- Settings, First person: the rows come from tools/chaos_desk.py (FIRST_PERSON), only those the staged game knows
+  var personDrawn = null;
+
+  function drawPerson() {
+    var rows = state.first_person || [], list = $("person"), all = $("person-all"), part = "";
+    var mark = JSON.stringify([rows, state.busy]);
+    if (sliding || mark === personDrawn) return;
+    personDrawn = mark;
+    list.innerHTML = "";
+    all.innerHTML = "";
+    all.hidden = !rows.length;
+    $("person-none").hidden = !!rows.length;
+    rows.forEach(function (r) {
+      if (r.part !== part) { part = r.part; list.appendChild(headRow(part)); }
+      var set = function (value) { call("set_first_person", r.key, Number(value)); };
+      if (r.flip) {
+        var li = flipRow(r.value !== 0, !r.counts, r.name, r.note, "", set, r.icon);
+        li.classList.toggle("off", !r.counts || r.value === 0);
+        list.appendChild(li);
+      } else list.appendChild(levelRow(r.name, r.note, r.value, r.range, r.unit, set, !r.counts, r.icon));
+    });
+    if (!rows.length) return;
+    rowHead(all, "All of it");
+    var usual = el("button", "", "Defaults");
+    usual.type = "button";
+    usual.title = "Every row on this page as the game first had it.";
+    usual.disabled = state.busy || rows.every(function (r) { return r.value === r.usual; });
+    usual.addEventListener("click", function () { call("reset_first_person"); });
+    all.appendChild(usual);
+  }
 
   // ---- Settings, Sound and Controls: more of the game's own Options.ini
   var SIZE_WORDS = { 0: "Off", 5: "Small", 8: "Medium", 12: "Large", 16: "Very large" };
@@ -674,6 +707,7 @@
       "Your faction girl says one line about the unit at the foot of its tooltip card, with her explaining face: what it is best at among the buttons shown, and what it cannot hit. Needs Tooltip cards and the faction girls on.", "",
       function (on) { call("set_tooltip_girl", on); }));
     drawEffects();
+    drawPerson();
     var sv = state.salvage || { on: false, cost: 4000, seconds: 60 };
     subs.appendChild(flipRow(sv.on === true, false, "Full Salvage upgrade",
       "A new upgrade on the GLA Black Market ($" + sv.cost + ", " + sv.seconds + " s): every vehicle that can use salvage gets its full salvage level at once, and so do the ones you build or capture later. For matches against the computer.", "",
@@ -1506,7 +1540,7 @@
     $("page-mods").setAttribute("aria-pressed", page === "mods" ? "true" : "false");
     $("page-settings").setAttribute("aria-pressed", page === "settings" ? "true" : "false");
     $("mods-dot").hidden = !(state && state.pending && page === "settings");
-    ["graphics", "sound", "controls", "screen", "effects", "patches", "storage"].forEach(function (s) {
+    ["graphics", "sound", "controls", "screen", "effects", "person", "patches", "storage"].forEach(function (s) {
       $("settings-" + s).hidden = s !== section;
       if (s === section) $("section-" + s).setAttribute("aria-current", "true");
       else $("section-" + s).removeAttribute("aria-current");
@@ -1638,9 +1672,16 @@
   $("log-toggle").addEventListener("click", function () { showLog = !showLog; draw(state); });
   $("tab-addons").addEventListener("click", function () { tab = "addons"; showPage(); });
   $("tab-contents").addEventListener("click", function () { tab = "contents"; showPage(); });
-  ["graphics", "sound", "controls", "screen", "effects", "patches", "storage"].forEach(function (s) {
-    $("section-" + s).addEventListener("click", function () { section = s; showPage(); if (s === "storage") askStorage(); });
+  ["graphics", "sound", "controls", "screen", "effects", "person", "patches", "storage"].forEach(function (s) {
+    $("section-" + s).addEventListener("click", function () {
+      section = s;
+      showPage();
+      if (s === "storage") askStorage();
+      if (s === "person") call("state");
+    });
   });
+  // the game's own First Person page writes the same lines: a game started some other way may have changed them
+  window.addEventListener("focus", function () { if (page === "settings" && section === "person" && !sliding) call("state"); });
   // the rows of Game screen that stand in index.html
   Array.prototype.forEach.call(document.querySelectorAll("#settings-screen .picture > .name"), function (n) {
     n.parentNode.insertBefore(rowIcon(n.textContent), n);
@@ -1649,7 +1690,7 @@
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
     if (["mods", "settings", "keys", "saves", "maps", "shots", "replays"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
-    section = (location.search.match(/section=(graphics|sound|controls|screen|effects|patches|storage)/) || [])[1] || "graphics";
+    section = (location.search.match(/section=(graphics|sound|controls|screen|effects|person|patches|storage)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
     if (page === "settings" && section === "storage") window.addEventListener("load", function () { setTimeout(askStorage, 50); });
     if (/go=map/.test(location.search)) window.addEventListener("load", function () {          // ?go=map: the first save's map link

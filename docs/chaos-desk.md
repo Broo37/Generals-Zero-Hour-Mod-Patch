@@ -719,6 +719,27 @@ the page escapes its folder). Its six findings, all fixed with tests:
 6. A game that never came up no longer counts as a session (`wait_for_game_over` now returns whether it saw the
    game). Known and left: `plays.json` keeps the last 500 Plays, so "in all" covers those.
 
+## First person page (2026-12-27)
+
+Asked: "i want it setting sync too in field desk app". Settings has an eighth section, **First person**: the rows of the
+game's own page (Options > First Person), with the same names, texts, limits and grey rows, and a Defaults button. Look:
+`previews/field-desk-first-person.png` (sample data).
+
+- Both sides read and write the same lines of `GXHud.ini`, so there is nothing to copy over. Field Desk writes only while the
+  game is closed; what is changed in the game shows here when the window comes back, gets the focus, or the section is opened.
+- `FIRST_PERSON` in `tools/chaos_desk.py` is the one table. A test compares it with the game's `GXFirstPersonRule.h` in the fork's
+  worktrees (the one with the most rows), and is skipped on a PC without the fork.
+- Only the rows whose key is in the staged game file are shown (`first_person_keys`): `all-in-one-girl` has 16, a build with
+  `drive-tanks` 19. A game without the page: "This build of the game has no first person view."
+- A value is read as the game reads it: no line or no number = the game's own, else kept inside the limits.
+
+Checked: the 262 launcher tests; the page by clicks with sample data in a browser; and in the running game on the hidden desktop:
+five values written by Field Desk stood on the game's page, two boxes changed there and accepted were read back, every
+other line of the file was still there. Not seen yet in the real Field Desk window.
+
+User checks: (1) Settings > First person: every row there; (2) change Mouse speed, start the game, Options > FIRST PERSON shows it;
+(3) change a box there, ACCEPT, quit: Field Desk shows it.
+
 ## Battle effects page (2026-12-26)
 
 Asked: "can each feature that cost fps got radio button on our field desk?" Settings has a seventh section, **Battle

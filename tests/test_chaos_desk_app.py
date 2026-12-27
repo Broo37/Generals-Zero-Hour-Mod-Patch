@@ -150,7 +150,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "backup", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "restart", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_display_mode", "set_font",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_display_mode", "set_first_person", "set_font",
                                   "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
                                   "set_names", "set_objectives", "set_option", "set_patch", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon"])
@@ -598,6 +598,16 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(look(api.set_battle_look("SmoothFog", 1.0), "SmoothFog"), 1)       # the page's numbers may arrive as floats
         self.assertEqual({r["value"] for r in api.set_all_battle_looks(False)["looks"] if r["key"] != "CameraShakeStrength"}, {0})
         self.assertEqual(look(api.set_all_battle_looks(True), "SmoothFog"), 2)
+        self.assertEqual(api.state()["first_person"], [])                     # this game does not know the page
+        with open(os.path.join(api._run_dir, cd.EXE), "ab") as f:
+            f.write(b"\0".join([b""] + [r[1].encode() for r in cd.FIRST_PERSON if not r[1].startswith("Drive")] + [b""]))
+        person = lambda s, key: next(r["value"] for r in s["first_person"] if r["key"] == key)
+        self.assertEqual(len(api.state()["first_person"]), 16)
+        self.assertEqual(person(api.set_first_person("PlaySoldier", False), "PlaySoldier"), 0)
+        self.assertEqual(person(api.set_first_person("FirstPersonMouse", 140.0), "FirstPersonMouse"), 140)
+        self.assertNotEqual(api.set_first_person("FirstPersonMouse", 1.5)["message"], "")
+        s = api.reset_first_person()
+        self.assertEqual((person(s, "PlaySoldier"), person(s, "FirstPersonMouse"), s["message"]), (1, 100, ""))
         self.assertEqual(api.state()["salvage"], {"on": False, "cost": 4000, "seconds": 60})
         self.assertIs(api.set_salvage(True)["salvage"]["on"], True)
         self.assertIs(api.set_salvage(False)["salvage"]["on"], False)
