@@ -922,6 +922,29 @@ def set_tooltip_card(user_dir, on, running=None):
     _hud_write(user_dir, "TooltipCard", 1 if on else 0)
 
 
+CARD_SIZES = ("large", "tight", "compact", "small")  # TooltipCardSize 0 to 3 (the game: GameClient/GXTooltipCard.h sizeOf)
+CARD_SIZE_USUAL = "compact"                          # the game's own, without the line
+
+
+def card_size(user_dir):
+    """The size of the tooltip card: "TooltipCardSize" in GXHud.ini, 0 the largest (the first card). Anything else
+    than a number the game knows is the game's own size, as the game reads it (GXTooltipDraw.h cardSize)."""
+    if not user_dir:
+        return CARD_SIZE_USUAL
+    value = _hud_lines(user_dir).get("tooltipcardsize")
+    number = re.match(r"\s*[+-]?\d+", value or "")          # as the game's strtol reads it
+    if not number or not 0 <= int(number.group()) < len(CARD_SIZES):
+        return CARD_SIZE_USUAL
+    return CARD_SIZES[int(number.group())]
+
+
+def set_card_size(user_dir, size, running=None):
+    if size not in CARD_SIZES:
+        raise DeskError(f"The tooltip card can be: {', '.join(CARD_SIZES)}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "TooltipCardSize", CARD_SIZES.index(size))
+
+
 def tooltip_girl_on(user_dir):
     """The faction girl's line about the unit at the foot of the tooltip card: "TooltipGirl" in GXHud.ini, on unless
     the line is there and is not a number other than 0 (the game: GameClient/GXTooltipDraw.h girlSetting)."""

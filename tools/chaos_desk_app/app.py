@@ -106,7 +106,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
 
     def _read_state(self):
@@ -160,6 +160,7 @@ class Api:
             "aim_circles": cd.aim_circles_on(self._user_dir),
             "tooltip_card": cd.tooltip_card_on(self._user_dir),
             "tooltip_girl": cd.tooltip_girl_on(self._user_dir),
+            "card_size": {"size": cd.card_size(self._user_dir), "choices": list(cd.CARD_SIZES)},
             "setting_pictures": cd.setting_pictures(),
             "looks": cd.battle_looks(self._user_dir),
             "first_person": cd.first_person(self._user_dir, self._run_dir),
@@ -335,6 +336,9 @@ class Api:
 
     def set_tooltip_card(self, on):
         return self._do(lambda: cd.set_tooltip_card(self._user_dir, bool(on), running=self._running))
+
+    def set_card_size(self, size):
+        return self._do(lambda: cd.set_card_size(self._user_dir, size, running=self._running))
 
     def set_tooltip_girl(self, on):
         return self._do(lambda: cd.set_tooltip_girl(self._user_dir, bool(on), running=self._running))

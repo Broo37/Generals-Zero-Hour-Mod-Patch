@@ -1606,6 +1606,31 @@ class SubtitleTests(unittest.TestCase):
         with self.assertRaises(cd.DeskError):
             cd.set_tooltip_card(self.user, False, running=lambda: True)
 
+    def test_the_tooltip_card_has_four_sizes_and_compact_without_a_line(self):
+        self.assertEqual(cd.CARD_SIZES, ("large", "tight", "compact", "small"))
+        self.assertEqual(cd.card_size(self.user), "compact")
+        self.assertEqual(cd.card_size(""), "compact")
+        cd.set_card_size(self.user, "large", running=self.closed)
+        self.assertEqual(self.text(), "TooltipCardSize = 0\r\n")
+        self.assertEqual(cd.card_size(self.user), "large")
+        self.assertTrue(cd.tooltip_card_on(self.user))          # the size line is not the card's own switch
+        cd.set_card_size(self.user, "small", running=self.closed)
+        self.assertEqual(self.text(), "TooltipCardSize = 3\r\n")
+        self.assertEqual(cd.card_size(self.user), "small")
+        cd.set_tooltip_card(self.user, False, running=self.closed)
+        self.assertEqual(cd.card_size(self.user), "small")      # and the switch is not the size
+        for size in ("huge", "", None, 2):
+            with self.assertRaises(cd.DeskError):
+                cd.set_card_size(self.user, size, running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_card_size(self.user, "tight", running=lambda: True)
+
+    def test_a_size_the_game_does_not_know_reads_as_the_games_own(self):
+        for line in ("TooltipCardSize = 9", "TooltipCardSize = -1", "TooltipCardSize = big", "TooltipCardSize ="):
+            with open(os.path.join(self.user, "GXHud.ini"), "w", newline="") as f:
+                f.write(line + "\r\n")
+            self.assertEqual(cd.card_size(self.user), "compact", line)
+
     def test_her_comment_on_the_card_is_on_until_the_file_says_0(self):
         self.assertTrue(cd.tooltip_girl_on(self.user))
         self.assertTrue(cd.tooltip_girl_on(""))

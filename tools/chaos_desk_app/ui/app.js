@@ -122,6 +122,7 @@
     "Aim circles": "focus",
     "Tooltip cards": "tag",
     "Her comment on the card": "speech",
+    "Tooltip card size": "resize",
     "Full Salvage upgrade": "wrench",
     "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
@@ -712,6 +713,25 @@
     subs.appendChild(flipRow(sv.on === true, false, "Full Salvage upgrade",
       "A new upgrade on the GLA Black Market ($" + sv.cost + ", " + sv.seconds + " s): every vehicle that can use salvage gets its full salvage level at once, and so do the ones you build or capture later. For matches against the computer.", "",
       function (on) { call("set_salvage", on); }));
+    var cs = state.card_size || { size: "compact", choices: ["large", "tight", "compact", "small"] };
+    var sizes = $("card-size");
+    sizes.innerHTML = "";
+    rowHead(sizes, "Tooltip card size");
+    [["large", "Large", "The first card: the most room around everything, GND / AIR on a row of their own."],
+     ["tight", "Tight", "As wide as Large and the same letters, with less room: a thinner header with GND / AIR in it, closer rows, the description as one paragraph."],
+     ["compact", "Compact", "Tight, and narrower: the four bars stand in two pairs."],
+     ["small", "Small", "Compact, with smaller letters."]
+    ].forEach(function (c) {
+      if (cs.choices.indexOf(c[0]) < 0) return;
+      var btn = el("button", "", c[1]);
+      btn.type = "button";
+      btn.title = c[2];
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", cs.size === c[0] ? "true" : "false");
+      btn.disabled = state.busy || state.tooltip_card === false;
+      btn.addEventListener("click", function () { call("set_card_size", c[0]); });
+      sizes.appendChild(btn);
+    });
     var gd = state.guard || { mode: "plain", choices: ["plain", "close", "hold"] };
     var guard = $("guard-mode");
     guard.innerHTML = "";

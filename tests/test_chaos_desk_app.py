@@ -150,7 +150,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "backup", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_display_mode", "set_first_person", "set_font",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_display_mode", "set_first_person", "set_font",
                                   "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
                                   "set_names", "set_objectives", "set_option", "set_patch", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon"])
@@ -587,6 +587,8 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.state()["tooltip_card"], True)
         self.assertIs(api.set_tooltip_card(False)["tooltip_card"], False)
         self.assertIs(api.set_tooltip_card(True)["tooltip_card"], True)
+        self.assertEqual(api.state()["card_size"], {"size": "compact", "choices": ["large", "tight", "compact", "small"]})
+        self.assertEqual(api.set_card_size("large")["card_size"]["size"], "large")
         self.assertIs(api.state()["tooltip_girl"], True)
         self.assertIs(api.set_tooltip_girl(False)["tooltip_girl"], False)
         self.assertIs(api.set_tooltip_girl(True)["tooltip_girl"], True)
