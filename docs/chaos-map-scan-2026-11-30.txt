@@ -1,0 +1,114 @@
+Chaos v49 map check, 2026-11-30. HIGH = map.ini asks for something Chaos removed (may crash or misbehave on load/in game). MEDIUM = scripts/teams ask for removed units/upgrades (pieces of the mission may not happen). Folders not listed look fine.
+LEVEL	FOLDER	MAPS	MAP.INI NAMES	SCRIPT NAMES
+HIGH	[Mission] Avis Interitus	1	INI: RocketBuggyToxinUpgrade, Upgrade_AmericaHellfireDrone, Upgrade_AmericaRadar, Upgrade_AmericaScoutDrone	SCRIPT: 
+HIGH	[Mission] Avis Interitus P2 [EASY]	1	INI: RocketBuggyToxinUpgrade, Upgrade_AmericaHellfireDrone, Upgrade_AmericaScoutDrone	SCRIPT: CINE_AircraftCarrier, Upgrade_ChinaNeutronShells
+HIGH	[Mission] Avis Interitus P2 [HARD]	1	INI: RocketBuggyToxinUpgrade, Upgrade_AmericaHellfireDrone, Upgrade_AmericaScoutDrone	SCRIPT: CINE_AircraftCarrier, Upgrade_ChinaNeutronShells
+HIGH	[Mission] Avis Interitus P2 [MEDIUM]	1	INI: RocketBuggyToxinUpgrade, Upgrade_AmericaHellfireDrone, Upgrade_AmericaScoutDrone	SCRIPT: CINE_AircraftCarrier, Upgrade_ChinaNeutronShells
+HIGH	[Mission] Bellum Calamitatis A	1	INI: RocketBuggyToxinUpgrade, Upgrade_AmericaHellfireDrone, Upgrade_AmericaScoutDrone	SCRIPT: 
+HIGH	[Mission] Bellum Calamitatis B	1	INI: RocketBuggyToxinUpgrade, Upgrade_AmericaHellfireDrone, Upgrade_AmericaScoutDrone	SCRIPT: 
+HIGH	[Mission] Operation Kihill Beach - Part 1 v2	1	INI: Upgrade_AmericaHellfireDrone	SCRIPT: SCIENCE_AirF_CarpetBomb
+HIGH	[Mission] Operation Kihill Beach - Part 2 - Brutal ALPHA v2	1	INI: Upgrade_AmericaHellfireDrone	SCRIPT: SCIENCE_AirF_CarpetBomb
+HIGH	[Mission] Operation Kihill Beach - Part 2 - Hard ALPHA v2	1	INI: Upgrade_AmericaHellfireDrone	SCRIPT: SCIENCE_AirF_CarpetBomb
+HIGH	[Mission] Operation Kihill Beach - Part 2 - Normal ALPHA v2	1	INI: Upgrade_AmericaHellfireDrone	SCRIPT: SCIENCE_AirF_CarpetBomb
+HIGH	[Mission] TK-Part 01 Trapped	1	INI: GC_Slth_QuadCannonSnipeGun	SCRIPT: 
+HIGH	[Mission] TK-Part 03 Toxic Desert	1	INI: Command_NapalmStrikeFromShortcut, GC_Chem_Command_ConstructGLAVehicleBombTruck, GC_Chem_Command_ConstructGLAVehicleQuadCannon, GC_Chem_Command_ConstructGLAVehicleRadarVan, GC_Chem_Command_ConstructGLAVehicleScudLauncher	SCRIPT: GC_Chem_GLAInfantryJarmenKell, GC_Chem_GLAInfantryRebel, GC_Chem_GLAInfantryTerrorist, GC_Chem_GLAInfantryTunnelDefender, GC_Chem_GLAInfantryWorker +4
+HIGH	[Mission] TK-Part 04 Escape Island	1	INI: Upgrade_AmericaRadar	SCRIPT: 
+HIGH	[Mission] TK-Part 05 Apprehension Mountains	1	INI: RocketBuggyToxinUpgrade	SCRIPT: 
+HIGH	[Mission] TK-Part 06 Airforce Assault	1	INI: RocketBuggyToxinUpgrade, Upgrade_AmericaRadar	SCRIPT: 
+HIGH	[Mission] TK-Part 08 Prison War	1	INI: AirF_Command_UpgradeAmericaLaserMissiles, HumveeMissileWeaponAirDummy, RocketBuggyToxinUpgrade, Upgrade_AmericaHellfireDrone, Upgrade_AmericaRadar	SCRIPT: 
+HIGH	[Mod] Cash Bounty ZH by Moqqy v4	1	INI: Command_UpgradeChinaNeutronShells	SCRIPT: GC_Chem_GLAScudStorm, GC_Slth_GLABlackMarket, GC_Slth_GLAScudStorm, SupW_AmericaNuclearMissileLauncher
+HIGH	[Zombies] Wheel Of Death V6	1	INI: GC_Slth_Command_ConstructGLAInfantryTerrorist	SCRIPT: 
+HIGH	China10 Chaos Tank	1	INI: Upgrade_AmericaRadar	SCRIPT: 
+HIGH	Desert Gauntlet v2	1	INI: Upgrade_AmericaRadar, Upgrade_ChinaNeutronShells	SCRIPT: Command_ChinaNeutronWarhead, PoisonFieldAnthraxGammaBomb, SCIENCE_AirF_CarpetBomb
+HIGH	MD_CHI10	1	INI: Upgrade_AmericaRadar	SCRIPT: 
+HIGH	MD_GLA10	2	INI: Upgrade_AmericaRadar	SCRIPT: CINE_AircraftCarrier, CINE_AmericaParticleCannonUplink
+HIGH	UNITEDFACTIONSMission4-OperationBlackSnow	1	INI: RocketBuggyToxinUpgrade	SCRIPT: Boss_InfantryRanger, Boss_InfantryTankHunter, Boss_TankGattling, Boss_TankOverlord, Boss_VehicleTomahawk +4
+HIGH	UNITEDFACTIONSMission5-Eviction	1	INI: AvengerAirLaserDummy, Boss_Command_UpgradeChinaNationalism, Chem_SCUDLauncherGunAnthraxGammaPlusTwo, Command_ChinaNeutronWarhead, Command_UpgradeChinaNeutronShells	SCRIPT: 
+HIGH	UNITEDFACTIONSMission6-TheDragonsMight	1	INI: AirF_AuroraBombWeapon, AvengerAirLaserDummy, Boss_Command_UpgradeChinaNationalism, Chem_SCUDLauncherGunAnthraxGammaPlusTwo, Command_ChinaNeutronWarhead	SCRIPT: CINE_BShipWeaponDetonationObject, CINE_CruiseMissileDetObject
+HIGH	UNITEDFACTIONSMission7-AtomicVigilance	3	INI: AirF_AuroraBombWeapon, AvengerAirLaserDummy, Boss_Command_UpgradeChinaNationalism, Chem_SCUDLauncherGunAnthraxGammaPlusTwo, Command_ChinaNeutronWarhead	SCRIPT: 
+HIGH	UNITEDFACTIONSMission8-BushehrHasFallen	3	INI: AirF_AuroraBombWeapon, AvengerAirLaserDummy, Boss_Command_UpgradeChinaNationalism, Chem_SCUDLauncherGunAnthraxGammaPlusTwo, Command_ChinaNeutronWarhead	SCRIPT: CINE_AmericaInfantryRanger
+MEDIUM	[AOD] Air Wave 2013 (China AI) (Pro Players) [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaJetCargoPlane, Boss_JetMIG, GC_Chem_GLATankScorpion
+MEDIUM	[AOD] Charge 2010 Final [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, AirF_Command_UpgradeAmericaLaserMissiles, Boss_TankDragon, GC_Chem_Command_UpgradeGLAAnthraxGamma, GC_Chem_GLABlackMarket +7
+MEDIUM	[AOD] Circle 4p by Vocux	1	INI: 	SCRIPT: GC_Chem_GLAInfantryTerrorist, GC_Slth_GLAInfantryRebel, GC_Slth_GLAInfantryTerrorist, GC_Slth_GLAInfantryTunnelDefender, GC_Slth_GLAVehicleCombatBikeRocket +3
+MEDIUM	[AOD] City 4p (China AI) by Vocux [pashacnc com]	1	INI: 	SCRIPT: Command_UpgradeChinaNeutronShells, GC_Chem_GLAInfantryTerrorist, GC_Slth_GLAInfantryRebel, GC_Slth_GLAInfantryTunnelDefender, Upgrade_Infa_ChinaHelixBattleBunker
+MEDIUM	[AOD] Cobalt Rush v2	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, AirF_AmericaVehicleBattleDrone, AmericaVehiclePOWTruck, Boss_Command_ConstructAmericaVehiclePaladin, Boss_InfantryHacker +28
+MEDIUM	[AOD] Crossfire (USA AI) v2	1	INI: 	SCRIPT: AmericaVehiclePOWTruck
+MEDIUM	[AOD] Cute v9 by I^Love^Mixery	1	INI: 	SCRIPT: AmericaVehiclePOWTruck, Boss_VehicleCombatBikeTerrorist, GC_Slth_GLAVehicleQuadCannon, GC_Slth_GLAVehicleRadarVan, SupW_AmericaJetSpectreGunship
+MEDIUM	[AOD] Defend till the End Remastered	1	INI: 	SCRIPT: GC_Slth_GLAVehicleQuadCannon
+MEDIUM	[AOD] Demilitarized Zone (China AI) by Twinsen [pashacnc com]	1	INI: 	SCRIPT: Boss_Airfield, Boss_Barracks, Boss_CommandCenter, Boss_InfantryBlackLotus, Boss_InfantryColonelBurton +20
+MEDIUM	[AOD] Extreme Circle by Twinsen [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaJetCargoPlane, AirF_AmericaVehicleHellfireDrone, Boss_InfantryPathfinder, Boss_VehicleHelix, Command_UpgradeChinaNeutronShells +8
+MEDIUM	[AOD] Extreme Spiral by Twinsen [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaJetCargoPlane, Boss_JetAurora, Boss_VehicleHelix, Command_UpgradeChinaNeutronShells, GC_Chem_GLAInfantryWorker +4
+MEDIUM	[AOD] FIFA World Cup Terrorist Takedown v5	1	INI: 	SCRIPT: AirF_AmericaJetB52, AirF_AmericaJetCargoPlane, Boss_JetSpectreGunship, Boss_TankGattling, Boss_VehicleRocketBuggy +6
+MEDIUM	[AOD] Hardest AOD	1	INI: 	SCRIPT: AmericaVehiclePOWTruck
+MEDIUM	[AOD] Mission Black Fork - GLA Out of Control v2	1	INI: 	SCRIPT: Boss_InfantryColonelBurton, Boss_InfantryJarmenKell, Boss_JetMIG, Boss_TankGattling, Boss_VehicleHelix +16
+MEDIUM	[AOD] No Money AOD	1	INI: 	SCRIPT: AmericaVehiclePOWTruck, Boss_InfantryColonelBurton, Boss_InfantryRanger, Boss_TankOverlord, Boss_VehicleCombatBikeTerrorist +3
+MEDIUM	[AOD] Pasha Challenges You (4P) v2 [pashacnc com]	1	INI: 	SCRIPT: Boss_TankPaladin, Boss_VehicleRocketBuggy, Upgrade_AmericaHellfireDrone, Upgrade_ChinaNeutronShells, Upgrade_Infa_ChinaHelixBattleBunker
+MEDIUM	[AOD] Pasha Fire Circle [No Laser, EMP] (AI USA) Final V02 [pashacnc com]	1	INI: 	SCRIPT: Boss_TankOverlord, Boss_TankPaladin, Boss_VehicleRocketBuggy, Boss_VehicleTomahawk, Command_NapalmStrikeFromShortcut +13
+MEDIUM	[AOD] Pasha's Back to Back Defense v1 [pashacnc com]	1	INI: 	SCRIPT: Boss_TankAvenger, Boss_TankPaladin, Boss_VehicleTomahawk, Upgrade_AmericaHellfireDrone, Upgrade_ChinaNeutronShells +1
+MEDIUM	[AOD] Pasha's Pentagram v3 [pashacnc com]	1	INI: 	SCRIPT: Boss_InfantryBlackLotus, Boss_InfantryColonelBurton, Boss_InfantryTankHunter, Boss_JetMIG, Boss_TankAvenger +7
+MEDIUM	[AOD] Pasha's R&D Zone v2 [pashacnc com]	1	INI: 	SCRIPT: Boss_TankPaladin, SCIENCE_AirF_CarpetBomb
+MEDIUM	[AOD] Pentagram by Nemes1s &  wWw (air-v2) [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaVehicleBattleDrone, AirF_AmericaVehicleHellfireDrone, Infa_Command_UpgradeChinaHelixBattleBunker
+MEDIUM	[AOD] Pentagram by Nemes1s & wWw (air-v2) [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaVehicleBattleDrone, AirF_AmericaVehicleHellfireDrone, Infa_Command_UpgradeChinaHelixBattleBunker
+MEDIUM	[AOD] Super V by RDB v2 [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaJetB52, AirF_AmericaJetCargoPlane, Boss_InfantryRanger, Boss_VehicleTomahawk, GC_Slth_GLAVehicleCombatBike
+MEDIUM	[AOD] Swarm by wWw [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaVehicleBattleDrone, AirF_AmericaVehicleHellfireDrone, AirF_Command_UpgradeAmericaLaserMissiles, Boss_PowerPlant, GC_Chem_GLAInfantryHijacker +17
+MEDIUM	[AOD] The Moment of Truth by Kingnino	1	INI: 	SCRIPT: GC_Slth_GLAInfantryRebel
+MEDIUM	[AOD] The Persian Gulf by Rebel [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaJetCargoPlane, Boss_Airfield, Boss_Barracks, Boss_Bunker, Boss_CommandCenter +41
+MEDIUM	[AOD] Time Machine 2021 by wWw [pashacnc com]	1	INI: 	SCRIPT: AirF_Command_UpgradeAmericaLaserMissiles, Boss_InfantryHacker, Boss_VehicleDozer, Chem_PoisonFieldGammaMedium, Chem_PoisonFieldGammaSmall +1
+MEDIUM	[AOD] Time or Die (AI GLA slot 8)	1	INI: 	SCRIPT: AirF_AmericaJetB52, AirF_Command_UpgradeAmericaLaserMissiles, Boss_InfantryColonelBurton, Boss_InfantryPathfinder, Boss_VehicleSentryDrone +3
+MEDIUM	[AOD] Triangle Base v2 [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaJetB52, Boss_Airfield, Boss_Barracks, Boss_Command_ConstructAmericaPatriotBattery, Boss_Command_ConstructChinaAirfield +47
+MEDIUM	[AOD] Trinity by Evanz1987 fixed by Pasha v2 [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaVehicleHellfireDrone, Demo_Upgrade_GLADemoTrapHighExplosiveBomb, GC_Slth_GLAScudStorm, GC_Slth_Upgrade_GLAQuadCannonSnipe, RocketBuggyToxinUpgrade +10
+MEDIUM	[AOD] U Turn [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaJetB52, AmericaVehiclePOWTruck, Demo_Upgrade_GLADemoTrapHighExplosiveBomb, GC_Slth_Upgrade_GLAQuadCannonSnipe, RocketBuggyToxinUpgrade +12
+MEDIUM	[AOD] Ultimate Overlord by Twinsen v3 [pashacnc com]	1	INI: 	SCRIPT: AirF_AmericaVehicleHellfireDrone, Boss_InfantryTankHunter, Command_UpgradeChinaNeutronShells, GC_Slth_GLAInfantryTerrorist, GC_Slth_GLAVehicleQuadCannon +2
+MEDIUM	[Compstomp] 4vs4 Massacre ZH	1	INI: 	SCRIPT: AirF_AmericaJetB52, Chem_GLAHoleSupplyStash, Chem_GLASneakAttackTunnelNetwork, Demo_GLAHoleSupplyStash, Demo_GLAInfantryHijacker +24
+MEDIUM	[Coop] Iranian Counterstrike ZH	1	INI: 	SCRIPT: Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaVehicleScoutDrone, SCIENCE_AirF_CarpetBomb, Slth_GLAInfantryAngryMobNexus +8
+MEDIUM	[Coop] North-Korea Conflict	1	INI: 	SCRIPT: Upgrade_ChinaNeutronShells
+MEDIUM	[Mission] TK-Part 0 Intro USA Campaign	1	INI: 	SCRIPT: Boss_InfantryHacker
+MEDIUM	[Mod] Battle Royale v2	1	INI: 	SCRIPT: GC_Chem_GLAInfantryTerrorist, GC_Slth_GLAVehicleTechnical
+MEDIUM	[Mod] Casino - Islands Of Fortune v6	1	INI: 	SCRIPT: AmericaVehiclePOWTruck, Boss_VehicleCombatBikeTerrorist, Boss_VehicleDozer, CINE_AircraftCarrier, Command_UpgradeChinaNeutronShells +6
+MEDIUM	[Mod] Casino - Resurrection Five v7	1	INI: 	SCRIPT: Boss_VehicleDozer, CINE_U06_CruiseMissileFLY, GC_Chem_GLAInfantryTunnelDefender, GC_Slth_GLAInfantryHijacker, GC_Slth_GLAInfantryJarmenKell +9
+MEDIUM	[Mod] Casino - Resurrection Four v8	1	INI: 	SCRIPT: Boss_InfantryHacker, Boss_NuclearMissileLauncher, Boss_ScudStorm, Boss_VehicleDozer, Boss_WarFactory +20
+MEDIUM	[Mod] Casino - Resurrection Six v11	1	INI: 	SCRIPT: Boss_InfantryBlackLotus, Boss_InfantryHacker, Boss_InfantryRanger, Boss_JetAurora, Boss_JetMIG +28
+MEDIUM	[Mod] Casino - Resurrection Three v6	1	INI: 	SCRIPT: Boss_InfantryHacker, Boss_NuclearMissileLauncher, Boss_ScudStorm, Boss_VehicleDozer, Boss_WarFactory +20
+MEDIUM	[Mod] Casino - Resurrection Two v8	1	INI: 	SCRIPT: Boss_InfantryHacker, Boss_NuclearMissileLauncher, Boss_ScudStorm, Boss_VehicleDozer, Boss_WarFactory +20
+MEDIUM	[Mod] Casino 2v2 - Resurrection Two v2	1	INI: 	SCRIPT: Boss_InfantryHacker, Boss_NuclearMissileLauncher, Boss_ScudStorm, Boss_VehicleDozer, Boss_WarFactory +20
+MEDIUM	[Mod] CTF - Armored Fury v2	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] CTF - Coral Islands v2	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] CTF - Defcon 51 v7	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] CTF - Imperial Palace v8	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] CTF - Tournament A v2	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] CTF FFA - Armored Fury v3	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] CTF FFA - Conflict in the Mediterranean v5	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] CTF FFA - Coral Islands v2	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] CTF FFA - Mortal Temptation v2	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] CTF FFA - Purple Hearts v4	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] CTF FFA - Trinity Island v2	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, GC_Slth_GLABarracks, Lazr_AmericaInfantryPilot, Lazr_AmericaVehicleScoutDrone +14
+MEDIUM	[Mod] Money Fields Reloaded	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, Demo_GLAInfantryHijacker, Lazr_AmericaInfantryPilot, Slth_GLAInfantryAngryMobMolotov02, Slth_GLAInfantryAngryMobNexus +11
+MEDIUM	[Mod] Rebel Uprise 1 v1	1	INI: 	SCRIPT: GC_Chem_GLAInfantryRebel
+MEDIUM	[Mod] Rebel Uprise 2 v10	1	INI: 	SCRIPT: Command_UpgradeChinaNeutronShells, GC_Chem_Command_UpgradeGLAAnthraxGamma, GC_Slth_GLAInfantryTunnelDefender
+MEDIUM	[NoMoney] !1v1 cXn	1	INI: 	SCRIPT: SCIENCE_AirF_CarpetBomb
+MEDIUM	[NoMoney] !2v2 cXn	1	INI: 	SCRIPT: SCIENCE_AirF_CarpetBomb
+MEDIUM	[NoMoney] 1v1v1v1v1v1 by Krisu v5	1	INI: 	SCRIPT: AirF_AmericaInfantryPilot, AirF_AmericaJetCargoPlane, AirF_AmericaVehicleBattleDrone, AirF_AmericaVehicleHellfireDrone, AirF_AmericaVehicleScoutDrone +76
+MEDIUM	[NoMoney] Blue Fox + Jono Remix ZH	1	INI: 	SCRIPT: GC_Chem_GLABlackMarket, GC_Slth_GLABlackMarket
+MEDIUM	[NoMoney] Volcano	1	INI: 	SCRIPT: CINE_BShipWeaponDetonationObject, CINE_MiniNukeExplosion, Command_UpgradeChinaNeutronShells, GC_Slth_GLAScudStorm, SCIENCE_AirF_CarpetBomb
+MEDIUM	[RANK] Black Hell ZH v1	1	INI: 	SCRIPT: MiGFirestorm
+MEDIUM	China09 Chaos Tank	1	INI: 	SCRIPT: Command_UpgradeGLABombTruckHighExplosiveBomb
+MEDIUM	China11 Chaos Tank	1	INI: 	SCRIPT: Command_UpgradeChinaNeutronShells
+MEDIUM	China12 Chaos Tank	2	INI: 	SCRIPT: GC_Slth_Command_UpgradeGLAQuadCannonSnipeGun, GC_Slth_GLAInfantryJarmenKell, GC_Slth_GLAInfantryRebel, GC_Slth_GLAInfantrySniper, GC_Slth_GLAInfantryTunnelDefender
+MEDIUM	MD_CHI09	1	INI: 	SCRIPT: Command_UpgradeGLABombTruckHighExplosiveBomb
+MEDIUM	MD_CHI11	1	INI: 	SCRIPT: Command_UpgradeChinaNeutronShells
+MEDIUM	MD_CHI12	2	INI: 	SCRIPT: GC_Slth_Command_UpgradeGLAQuadCannonSnipeGun, GC_Slth_GLAInfantryJarmenKell, GC_Slth_GLAInfantryRebel, GC_Slth_GLAInfantrySniper, GC_Slth_GLAInfantryTunnelDefender
+MEDIUM	MD_GLA05	1	INI: 	SCRIPT: AmericaVehiclePOWTruck
+MEDIUM	MD_GLA08	1	INI: 	SCRIPT: CINE_CruiseMissileDetObject, CINE_MiniNukeExplosion, CINE_U06_CruiseMissileAttack, CINE_U06_CruiseMissileFLY
+MEDIUM	MD_GLA09	1	INI: 	SCRIPT: GC_Slth_GLAInfantryJarmenKell
+MEDIUM	MD_GLA10  Reborn	1	INI: 	SCRIPT: CINE_AircraftCarrier, CINE_AmericaParticleCannonUplink
+MEDIUM	MD_USA11	1	INI: 	SCRIPT: CINE_USA04_PARADROP_AmericaInfantryRanger
+MEDIUM	MD_USA12	1	INI: 	SCRIPT: CINE_CruiseMissileDetObject, CINE_U06_CruiseMissileAttack, CINE_U06_CruiseMissileFLY, GC_Chem_GLAVehicleToxinTruck, Upgrade_GLABombTruckBioBomb
+MEDIUM	MiddleMan-Friendly	1	INI: 	SCRIPT: CINE_BShipWeaponDetonationObject, CINE_MiniNukeExplosion
+MEDIUM	Naval Base Mabuhay [WBC2022]	1	INI: 	SCRIPT: AirF_AmericaJetB52, Chem_GLAHoleSupplyStash, Chem_GLASneakAttackTunnelNetwork, Demo_GLAHoleSupplyStash, Demo_GLAInfantryHijacker +24
+MEDIUM	Trinity Island X	1	INI: 	SCRIPT: AirF_AmericaJetB52, Chem_GLAHoleSupplyStash, Chem_GLASneakAttackTunnelNetwork, Demo_GLAHoleSupplyStash, Demo_GLAInfantryHijacker +24
+MEDIUM	Twenty4Seven [WBC2021]	1	INI: 	SCRIPT: AirF_AmericaJetB52, Chem_GLAHoleSupplyStash, Chem_GLASneakAttackTunnelNetwork, Demo_GLAHoleSupplyStash, Demo_GLAInfantryHijacker +24
+MEDIUM	UNITEDFACTIONSMission2-TheWhakjirPass	1	INI: 	SCRIPT: Command_UpgradeGLABombTruckBioBomb, Command_UpgradeGLABombTruckHighExplosiveBomb
+MEDIUM	USA02 Chaos Laser - Unlocked	1	INI: 	SCRIPT: CINE_AmericaVehicleComanche
+MEDIUM	Volcanic Rush v5 KT	1	INI: 	SCRIPT: MiGFirestorm
+MEDIUM	Volcano Revenge v2	1	INI: 	SCRIPT: CINE_BShipWeaponDetonationObject
+MEDIUM	Volcano Rush v3 [WBC2020]	1	INI: 	SCRIPT: CINE_BShipWeaponDetonationObject
