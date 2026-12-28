@@ -210,6 +210,7 @@
   <section class="sheet" aria-live="polite">
    <div id="settings-screen">
     <div class="title"><h2>Game screen</h2><p>Our build's extras. They show from the next time the game starts.</p></div>
+    <h3 class="part">Top bar</h3>
     <ul class="switches" id="hud"></ul>
     <div class="choice" id="hud-bar" role="radiogroup" aria-label="Power bar"></div>
     <figure class="example">
@@ -224,8 +225,14 @@
       <span class="path" id="picture-path" hidden></span>
     </div>
 
+    <h3 class="part">Rings and aiming</h3>
     <ul class="switches" id="rings"></ul>
+
+    <h3 class="part">Warnings</h3>
+    <ul class="switches" id="warnings"></ul>
     <div class="choice" id="strike-seconds" role="radiogroup" aria-label="Early warning"></div>
+
+    <h3 class="part">Faction girl</h3>
     <ul class="switches" id="girls"></ul>
     <div class="picture girls">
       <span class="name">Her pictures</span>
@@ -233,14 +240,27 @@
       <button type="button" class="quiet out" id="girls-folder"><span class="ic" data-icon="folder"></span>Choose folder</button>
       <span class="path" id="girls-path" hidden></span>
     </div>
+
+    <h3 class="part">Command buttons</h3>
+    <ul class="switches" id="names"></ul>
+    <div class="choice" id="name-size" role="radiogroup" aria-label="Name size"></div>
     <ul class="switches" id="hotkeys"></ul>
     <div class="choice" id="hotkey-corner" role="radiogroup" aria-label="Letter corner"></div>
-    <div class="choice" id="zoom-height" role="radiogroup" aria-label="Zoom-out height"></div>
+
+    <h3 class="part">Tooltips</h3>
+    <ul class="switches" id="cards"></ul>
     <div class="choice" id="card-size" role="radiogroup" aria-label="Tooltip card size"></div>
-    <div class="choice" id="guard-mode" role="radiogroup" aria-label="Guard orders"></div>
+    <ul class="switches" id="card-girl"></ul>
+
+    <h3 class="part">Missions</h3>
     <ul class="switches" id="subtitles"></ul>
-    <div class="choice" id="sim-steps" role="radiogroup" aria-label="Simulation steps"></div>
-    <ul class="switches" id="recorder"></ul>
+
+    <h3 class="part">Camera, orders and upgrades</h3>
+    <div class="choice" id="zoom-height" role="radiogroup" aria-label="Zoom-out height"></div>
+    <div class="choice" id="guard-mode" role="radiogroup" aria-label="Guard orders"></div>
+    <ul class="switches" id="salvage"></ul>
+
+    <h3 class="part">The whole game</h3>
     <div class="picture font">
       <span class="name">Font for the whole game</span>
       <span class="tag" id="font-state"></span>
@@ -248,9 +268,8 @@
       <span class="path" id="font-path" hidden></span>
     </div>
     <div class="fonts" id="fonts" role="radiogroup" aria-label="Font"></div>
-
-    <ul class="switches" id="names"></ul>
-    <div class="choice" id="name-size" role="radiogroup" aria-label="Name size"></div>
+    <div class="choice" id="sim-steps" role="radiogroup" aria-label="Simulation steps"></div>
+    <ul class="switches" id="recorder"></ul>
    </div>
 
    <div id="settings-effects">

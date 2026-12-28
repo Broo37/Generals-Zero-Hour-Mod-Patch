@@ -681,6 +681,8 @@
       "The circle under the mouse while you aim Guard, a power or an area weapon moves, closes in and flashes on the click, and selected guards show the spot they hold. Off gives the game\u2019s plain circle.", "",
       function (on) { call("set_aim_circles", on); }), "Aim circles", "Six shots from a loaded game: gold is Guard, the other colours are powers"));
     var k = state.strikes || { on: true, seconds: 60, choices: [] };
+    rings = $("warnings");
+    rings.innerHTML = "";
     rings.appendChild(flipRow(k.on, false, "Strike warnings",
       "A box and a siren before an enemy superweapon is ready, and a red ring where an enemy power lands.", "",
       function (on) { call("set_strikes", "on", on); }));
@@ -710,15 +712,21 @@
     subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
       "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
       function (on) { call("set_objectives", on); }));
+    subs = $("cards");
+    subs.innerHTML = "";
     subs.appendChild(withPicture(flipRow(state.tooltip_card !== false, false, "Tooltip cards",
       "The tooltip of a unit or a building you can build is a card: bars for armour, attack, range and speed (each against the best of the open build menu, the best one wears a crown), and GND / AIR badges for what it can hit. Off gives the lines of text.", "",
       function (on) { call("set_tooltip_card", on); }), "Tooltip cards", "A drawing on a screenshot, with sample numbers"));
+    subs = $("card-girl");
+    subs.innerHTML = "";
     subs.appendChild(flipRow(state.tooltip_girl !== false, false, "Her comment on the card",
       "Your faction girl says one line about the unit at the foot of its tooltip card, with her explaining face: what it is best at among the buttons shown, and what it cannot hit. Needs Tooltip cards and the faction girls on.", "",
       function (on) { call("set_tooltip_girl", on); }));
     drawEffects();
     drawPerson();
     var sv = state.salvage || { on: false, cost: 4000, seconds: 60 };
+    subs = $("salvage");
+    subs.innerHTML = "";
     subs.appendChild(flipRow(sv.on === true, false, "Full Salvage upgrade",
       "A new upgrade on the GLA Black Market ($" + sv.cost + ", " + sv.seconds + " s): every vehicle that can use salvage gets its full salvage level at once, and so do the ones you build or capture later. For matches against the computer.", "",
       function (on) { call("set_salvage", on); }));

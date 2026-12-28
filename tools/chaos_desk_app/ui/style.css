@@ -294,6 +294,8 @@ button.mappic.got:hover { border-color: var(--slate); }
 .switches .note { grid-column: 2 / 4; max-width: 78ch; color: var(--dim); font-size: 13.5px; }
 .switches .tag { padding-top: 2px; color: var(--dim); font-size: 12.5px; white-space: nowrap; }
 .switches li.off .name { color: var(--soft); }
+.sheet h3.part { margin: 0; padding: 30px 0 8px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 13px; font-weight: 500; }
+.sheet .title + h3.part { padding-top: 14px; }
 .switches li.head { display: block; padding: 22px 0 8px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 13px; font-weight: 500; }
 .rowic { width: 48px; color: var(--dim); }                  /* the row's icon, in the strip on its left */
 .switches li.pick { align-items: center; }
