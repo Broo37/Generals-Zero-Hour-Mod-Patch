@@ -111,6 +111,63 @@ class ApiTests(unittest.TestCase):
         keys = self.api().state()["keys"]
         self.assertEqual((keys["found"], keys["sections"], keys["can"]), (False, [], False))
 
+    def keys_api(self, **kw):
+        """An Api with a key list, a build that knows two actions, and a mod with one menu of two clashing buttons."""
+        from tools import bigfile
+        user = os.path.dirname(self.mods)
+        row = "map\t{}\tKEY_{}\tNONE\tDOWN\tGAME\tCONTROL\t{}\t\n"
+        self.put(os.path.join(user, cd.KEYS_LIST),
+                 ("# GXKeyList 1\n# mod=\n" + row.format("SCATTER", "X", "Scatter") + row.format("STOP", "S", "Stop")).encode())
+        self.put(os.path.join(self.run, "generalszh.exe"), b"GXKeyList.txt\0SCATTER\0STOP\0")
+        bigfile.write_big(os.path.join(self.mods, vm.MOD_NAME, "V001_a.big"), {
+            r"Data\INI\CommandButton.ini": b"CommandButton Cmd_A\n TextLabel = L:A\nEnd\nCommandButton Cmd_B\n TextLabel = L:B\nEnd\n",
+            r"Data\INI\CommandSet.ini": b"CommandSet SetA\n 1 = Cmd_A\n 2 = Cmd_B\nEnd\n",
+            r"Data\Generals.str": b"L:A\n\"&Tank\"\nEND\nL:B\n\"&Truck\"\nEND\nL:U\n\"Factory\"\nEND\nL:S\n\"Kwai\"\nEND\n",
+            r"Data\INI\Object\a.ini": b"Object Fac\n DisplayName = L:U\n Side = K\n CommandSet = SetA\nEnd\n",
+            r"Data\INI\PlayerTemplate.ini": b"PlayerTemplate P\n Side = K\n DisplayName = L:S\nEnd\n"})
+        return self.api(**kw)
+
+    def test_changing_keys_from_the_page(self):
+        api = self.keys_api()
+        menus = api.key_menus()
+        self.assertEqual((menus["mod"], [m["name"] for m in menus["menus"]]), (vm.MOD_NAME, ["Factory"]))
+        self.assertEqual(menus["buttons"], {"Cmd_A": {"name": "Tank", "now": "t", "was": "t"},
+                                            "Cmd_B": {"name": "Truck", "now": "t", "was": "t"}})
+        self.assertEqual(api.fix_letters({"Cmd_A": "t", "Cmd_B": "t", "Nothing": "t"}, "SetA"), {"Cmd_B": "r"})
+        edits = {"keys": {"SCATTER": {"key": "KEY_S", "mods": "NONE"}}, "buttons": {"Cmd_B": "r"}}
+        self.assertEqual(api.try_key({"keys": {}, "buttons": {}}, "SCATTER", "KEY_S", "NONE")["clash"]["id"], "STOP")
+        self.assertIn("caps", api.try_key({"keys": {"STOP": {"key": "KEY_X", "mods": "NONE"}}}, "SCATTER", "KEY_S", "NONE"))
+        self.assertIn("error", api.try_key({}, "NOTHING", "KEY_S", "NONE"))
+        self.assertIn("both on S", api.save_keys(edits)["message"])
+        self.assertEqual(cd.load_settings(self.settings)["keys"], {})                    # refused: nothing kept
+        edits["keys"]["STOP"] = {"key": "KEY_X", "mods": "NONE"}
+        s = api.save_keys(edits)
+        self.assertEqual((s["message"], s["keys"]["changes"], s["keys"]["letters"]), ("", 3, {"Cmd_B": "r"}))
+        self.assertEqual(api.key_menus()["buttons"]["Cmd_B"], {"name": "Truck", "now": "r", "was": "t"})
+        self.assertIn("does not know that button", api.save_keys({"buttons": {"Cmd_Z": "r"}})["message"])
+        # a new window has them too; the switch turns them off and on
+        api = self.api()
+        self.assertFalse(api.use_my_keys(False)["keys"]["on"])
+        self.assertEqual(api.key_menus()["buttons"]["Cmd_B"]["now"], "t")
+        self.assertEqual(api.use_my_keys(True)["keys"]["changes"], 3)
+        self.is_running = True
+        self.assertEqual(api.use_my_keys(False)["message"], cd.CLOSE_FIRST)
+
+    def test_play_writes_the_keys_again_when_they_are_gone(self):
+        api = self.keys_api()
+        api.save_keys({"keys": {"SCATTER": {"key": "KEY_D", "mods": "CTRL"}}})
+        path = os.path.join(os.path.dirname(self.mods), cd.USER_KEYS)
+        os.remove(path)
+        api.play()
+        with open(path) as f:
+            self.assertIn("CommandMap SCATTER", f.read())
+        self.assertEqual(len(self.started), 1)
+
+    def test_play_leaves_the_key_files_alone_without_changes(self):
+        api = self.keys_api()
+        api.play()
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(self.mods), cd.USER_KEYS)))
+
     def test_the_state_carries_the_build_step_only_while_building(self):
         seen = []
 
@@ -147,13 +204,13 @@ class ApiTests(unittest.TestCase):
 
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
-        self.assertEqual(public, ["addon_picture", "apply", "backup", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
-                                  "choose_picture", "dismiss",
+        self.assertEqual(public, ["addon_picture", "apply", "backup", "button_picture", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
+                                  "choose_picture", "dismiss", "fix_letters", "key_menus",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_display_mode", "set_first_person", "set_font",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_display_mode", "set_first_person", "set_font",
                                   "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done",
                                   "set_names", "set_objectives", "set_option", "set_patch", "set_picture_logo", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
-                                  "shot_picture", "state", "storage", "toggle_addon"])
+                                  "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
         s = self.api().state()

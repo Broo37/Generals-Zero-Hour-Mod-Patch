@@ -14,7 +14,7 @@ import time
 if __name__ == "__main__":      # started as a file: the repo is two folders up
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from tools import chaos_desk as cd, vanguard_mod as vm  # noqa: E402
+from tools import chaos_desk as cd, chaos_desk_keys as ck, chaos_desk_menus as cm, vanguard_mod as vm  # noqa: E402
 
 UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "index.html")
 UNFINISHED = "The last build did not finish. Press Build first."
@@ -75,6 +75,9 @@ class Api:
         self._pictures_dir = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PICTURE_DIR))
         self._done_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.DONE))
         self._backup_note = ""                      # what the last backup of this run did
+        self._menus_dir = os.path.join(os.path.dirname(settings_path), "menus")
+        self._menus_kept = (None, {}, {})
+        self._menus_lock = threading.Lock()         # reading a mod's menus takes seconds: once is enough
         cd.prune_pictures(self._pictures_dir)       # old map and screenshot pictures of our own cache
         available = [a["name"] for a in cd.list_addons(game_dir)]
         if self._settings["addons"] is None:       # first start: what GenLauncher has on is what the package holds
@@ -175,7 +178,7 @@ class Api:
             "strikes": dict(cd.strikes_settings(self._user_dir), choices=list(cd.STRIKE_SECONDS)),
             "font": self._font_state(),
             "graphics": self._graphics_state(),
-            "keys": cd.keys_page(self._user_dir, self._settings["mod"], self._run_dir),
+            "keys": ck.page(self._user_dir, self._settings["mod"], self._my_keys(), self._run_dir),
             "saves": saves,
             "maps": maps,
             "shots": cd.shots_page(self._user_dir) if self._user_dir else None,
@@ -297,6 +300,74 @@ class Api:
 
     def set_hotkeys(self, what, value):
         return self._do(lambda: cd.set_hotkeys(self._user_dir, what, value, running=self._running))
+
+    # ---- the Keys page: the user's own keys (tools/chaos_desk_keys.py). `edits` are the page's unsaved changes.
+
+    def _my_keys(self):
+        return ck.clean_store(self._settings.get("keys"))
+
+    def _keep_keys(self, store):
+        self._settings["keys"] = store
+        self._save()
+
+    def _menus(self):
+        """(the picked mod's button menus, who holds each file) for the build buttons, kept until an archive changes."""
+        patches, path = os.path.join(self._run_dir, "GeneralsXPatch"), self._mod_path()
+        with self._menus_lock:
+            mark = cm.mark(path, self._game_dir, patches)
+            if self._menus_kept[0] != mark:
+                data = cm.menus(path, self._menus_dir, self._game_dir, patches)
+                self._menus_kept = (mark, data, cm.holders(path, self._game_dir, patches) if data else {})
+            return self._menus_kept[1:]
+
+    def try_key(self, edits, action, key, mods):
+        """What stands in the way of one key the user pressed; nothing is written."""
+        try:
+            return ck.try_key(self._user_dir, self._my_keys(), edits, action, key, mods)
+        except cd.DeskError as e:
+            return {"error": str(e)}
+
+    def save_keys(self, edits):
+        def action():
+            letters = isinstance(edits, dict) and edits.get("buttons")
+            known = set(self._menus()[0].get("buttons", {})) if letters else None
+            self._keep_keys(ck.save(self._user_dir, self._my_keys(), edits, self._run_dir, self._running, known))
+        return self._do(action)
+
+    def use_my_keys(self, on):
+        return self._do(lambda: self._keep_keys(ck.switch(self._user_dir, self._my_keys(), bool(on), self._run_dir,
+                                                          self._running)))
+
+    def key_menus(self):
+        """The build buttons of the picked mod: {"mod", "menus", "buttons": {id: {"name", "now", "was"}}}. Not part of
+        the state: the page asks when the Keys page is open."""
+        try:
+            data = self._menus()[0]
+            letters = ck.button_letters(data, self._user_dir, self._my_keys())
+        except cd.DeskError:
+            data, letters = {}, {}
+        return {"mod": self._settings["mod"], "menus": data.get("menus", []),
+                "buttons": {b: {"name": i["name"], "now": letters[b][0], "was": letters[b][1]}
+                            for b, i in data.get("buttons", {}).items()} if data else {}}
+
+    def fix_letters(self, letters, menu=None):
+        """{button: a free letter} for every button that has no key because another one of its menu has it. `letters`:
+        {button: letter or ""} as the page shows them; `menu`: one menu, or None for all."""
+        data = self._menus()[0]
+        if not data or not isinstance(letters, dict):
+            return {}
+        known = {b: str(x) for b, x in letters.items() if b in data["buttons"]}
+        return cm.fix(data, known, ck.bare_letters(self._user_dir, self._my_keys()), menu)
+
+    def button_picture(self, button, large=False):
+        """One build button's picture as a data URI, "" when it has none."""
+        import base64
+        data, files = self._menus()
+        try:
+            png = cm.button_picture(data["buttons"][button]["image"], data, files)
+        except Exception:                           # noqa: BLE001 - a picture we cannot read is no picture
+            return ""
+        return "data:image/png;base64," + base64.b64encode(png).decode("ascii") if png else ""
 
     def set_strikes(self, what, value):
         return self._do(lambda: cd.set_strikes(self._user_dir, what, value, running=self._running))
@@ -555,6 +626,9 @@ class Api:
             if mode == "fullscreen" and not cd.fullscreen_ok(
                     cd.graphics_settings(self._user_dir, self._modes)["size"], self._modes):
                 raise cd.DeskError(cd.BAD_FULLSCREEN)
+            mine = self._my_keys()
+            if ck.count(mine):                          # another launcher may have written the key files since
+                ck.ensure(self._user_dir, mine, self._run_dir)
             recorder = bool(self._settings.get("recorder", True))
             if recorder:
                 cd.keep_log(self._user_dir)             # the last session's diary, before the game replaces its log

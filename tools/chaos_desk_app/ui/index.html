@@ -95,13 +95,19 @@
       <p class="count" id="keys-count" aria-live="polite"></p>
     </div>
   </div>
-  <div class="keycols" id="keys-list"></div>
+  <div class="keybar" id="keys-bar" hidden>
+    <div class="on" id="keys-on"></div>
+    <button type="button" class="quiet" id="keys-undo" hidden><span class="ic" data-icon="again"></span>Undo all</button>
+    <button type="button" class="quiet" id="keys-edit"><span class="ic" data-icon="pencil"></span><span class="label">Edit keys</span></button>
+  </div>
+  <section class="keymenu" id="keys-menu" hidden></section>
+  <div class="keytwo" id="keys-list"></div>
   <p class="none" id="keys-nomatch" hidden>No key or action matches that. Clear the box to see them all.</p>
   <details class="unbound" id="keys-unbound" hidden>
     <summary id="keys-unbound-head"></summary>
     <p id="keys-unbound-names"></p>
   </details>
-  <p class="keysnote">This page only shows the keys. To change one, use Vanguard&#8217;s launcher.</p>
+  <p class="keysnote">The page is locked until you press Edit keys. The game reads its keys when it starts.</p>
  </div>
 
  <div class="keys maps" id="maps-page" hidden>

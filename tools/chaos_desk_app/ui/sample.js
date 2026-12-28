@@ -241,9 +241,30 @@
       { title: "Vanguard extras", rows: [kr(["Ctrl", "A"], "Select all units"), kr(["Ctrl", "I"], "Select all infantry")] },
       { title: "Our build", rows: [kr(["Caps Lock"], "Range rings", { hold: true, description: "Shows the range of all your defenses." })] }
     ],
-    unbound: ["Select the hero", "Select Previous Worker", "Chat with players"]
+    free: [kr([], "Select the hero"), kr([], "Previous worker"), kr([], "Chat with players")], on: true, changes: 0, letters: {}, waiting: false
   };
-  if (!state.keys.found) { state.keys.sections = []; state.keys.unbound = []; state.keys.shown = 0; }
+  if (!state.keys.found) { state.keys.sections = []; state.keys.free = []; state.keys.shown = 0; }
+  function eachKey(f) { state.keys.sections.forEach(function (s) { s.rows.forEach(f); }); state.keys.free.forEach(f); }
+  eachKey(function (r) {                                    // as chaos_desk_keys.page adds it to each row
+    var set = r.keys.some(function (c) { return /\d-/.test(c); }) || r.keys.join() === "Caps Lock" || (r.hold && /^(Ctrl|Alt|Shift)$/.test(r.keys.join()));
+    r.id = set ? "" : r.name.replace(/\W+/g, "_").toUpperCase();
+    r.fixed = set ? "The number row and F1-F8 stay together." : "";
+    r.chord = r.wasChord = r.keys.length ? [r.keys.join("+"), "NONE"] : ["KEY_NONE", "NONE"];
+    r.clear = !set && r.keys.length > 0;
+    r.was = null;
+  });
+  // The questions of the Keys page that are not the state: the same answers in shape, much simpler rules.
+  var sampleButtons = { A: { name: "War Factory", now: "a", was: "a" }, B: { name: "Barracks", now: "b", was: "b" }, N: { name: "Industrial Plant", now: "n", was: "n" },
+    D: { name: "Base Defenses", now: "n", was: "n" }, L: { name: "Clear Mines", now: "l", was: "l" } };
+  window.sampleKeys = function (name, args, rows, chord) {
+    if (name === "key_menus") return { mod: state.mod, menus: [{ set: "S1", name: "Construction Dozer", side: "Tank General", building: false, buttons: ["A", "B", "N", "D", "L"] },
+      { set: "S2", name: "Barracks", side: "Infantry General", building: true, buttons: ["A", "L"] }], buttons: JSON.parse(JSON.stringify(sampleButtons)) };
+    if (name === "fix_letters") return args[0].D === args[0].N ? { D: "d" } : {};
+    var word = args[2].slice(4), bare = { KPPLUS: "Numpad +" }[word] || word.replace(/^KP(\d)$/, "Numpad $1");
+    var caps = ["CTRL", "ALT", "SHIFT"].filter(function (m) { return args[3].indexOf(m) >= 0; }).map(function (m) { return m[0] + m.slice(1).toLowerCase(); }).concat([bare]);
+    var other = Object.keys(rows).filter(function (id) { return id !== args[1] && chord(id).caps.join() === caps.join(); })[0];
+    return other ? { caps: caps, clash: { id: other, name: rows[other].name, swap: chord(args[1]).caps.length > 0, clear: rows[other].clear, why: "" } } : { caps: caps };
+  };
 
   window.sampleCall = function (name, args) {
     if (name === "toggle_addon") {
@@ -285,6 +306,21 @@
     if (name === "set_salvage") state.salvage.on = args[0];
     if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
     if (name === "set_names") state.names[args[0]] = args[1];
+    if (name === "use_my_keys") state.keys.on = args[0];
+    if (name === "save_keys") {
+      eachKey(function (r) {
+        var e = args[0].keys[r.id];
+        if (!e) return;
+        r.was = r.was || r.keys;
+        r.keys = e.key === "KEY_NONE" ? [] : ["CTRL", "ALT", "SHIFT"].filter(function (m) { return e.mods.indexOf(m) >= 0; }).map(function (m) { return m[0] + m.slice(1).toLowerCase(); }).concat([e.key.replace("KEY_", "").replace("NONE", "").split("+").pop()]);
+        r.chord = [e.key, e.mods];
+        r.yours = true;
+        state.keys.changes++;
+      });
+      Object.keys(args[0].buttons).forEach(function (b) { sampleButtons[b].now = args[0].buttons[b] || sampleButtons[b].was; state.keys.letters[b] = sampleButtons[b].now; state.keys.changes++; });
+      state.keys = JSON.parse(JSON.stringify(state.keys));
+      state.keys.waiting = true;
+    }
     if (name === "set_strikes") state.strikes[args[0]] = args[1];
     if (name === "set_hotkeys") state.hotkeys[args[0]] = args[1];
     if (name === "set_recorder") state.recorder = args[0];

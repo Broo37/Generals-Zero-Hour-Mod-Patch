@@ -55,7 +55,7 @@ BAD_FULLSCREEN = "Pick a screen size your monitor has."
 def _defaults():
     return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
             "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None,
-            "side_picture_files": {}}
+            "side_picture_files": {}, "keys": {}}
 
 
 def _names(value):
@@ -89,6 +89,8 @@ def load_settings(path=SETTINGS):
     for key in ("girls_folder", "picture_file"):        # where the girls' pictures / the emblem picture were taken from
         if isinstance(data.get(key), str) and data[key]:
             out[key] = data[key]
+    if isinstance(data.get("keys"), dict):
+        out["keys"] = data["keys"]                    # the user's own keys (chaos_desk_keys.clean_store checks them)
     sides = data.get("side_picture_files")              # the same for the picture of one side
     if isinstance(sides, dict):
         out["side_picture_files"] = {s: sides[s] for s in SIDES if isinstance(sides.get(s), str) and sides[s]}
@@ -101,7 +103,7 @@ def save_settings(settings, path=SETTINGS):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
                                                     "display_mode", "guides_dir", "girls_folder", "picture_file",
-                                                    "side_picture_files")},
+                                                    "side_picture_files", "keys")},
                   f, indent=2)
     os.replace(tmp, path)
 
@@ -1635,6 +1637,9 @@ KEY_PLAIN_NAMES = {
     "STEP_FRAME": "Step one frame", "STEP_FRAME_ALT": "Step one frame (other key)",
     "TOGGLE_PAUSE_ALT": "Pause (other key)",
 }
+# The mod calls all four "Next Object" / "Previous Object".
+KEY_OUR_NAMES = {"SELECT_NEXT_UNIT": "Next unit", "SELECT_PREV_UNIT": "Previous unit",
+                 "SELECT_NEXT_WORKER": "Next worker", "SELECT_PREV_WORKER": "Previous worker"}
 KEY_WORDS = {
     "TICK": "`", "ESC": "Esc", "BACKSPACE": "Backspace", "DEL": "Delete", "INS": "Insert", "ENTER": "Enter",
     "TAB": "Tab", "SPACE": "Space", "CAPSLOCK": "Caps Lock", "COMMA": ",", "PERIOD": ".", "SLASH": "/",
@@ -1706,7 +1711,7 @@ def _mod_caps(mods):
 
 
 def _key_name(row, action):
-    return row["name"] or KEY_PLAIN_NAMES.get(action) or action.replace("_", " ").capitalize()
+    return KEY_OUR_NAMES.get(action) or row["name"] or KEY_PLAIN_NAMES.get(action) or action.replace("_", " ").capitalize()
 
 
 def _key_section(row, action):
@@ -2451,16 +2456,17 @@ def saves_page(user_dir, plays=()):
     return {"found": True, "rows": rows}
 
 
-def keys_page(user_dir, picked_mod, run_dir=RUN_DIR):
+def keys_page(user_dir, picked_mod, run_dir=RUN_DIR, got=None, yours=None):
     """What the Keys page shows: sections of rows (runs and hold pairs folded), the names of actions without a key,
-    and whether the list is there, is from the picked mod, and can be written by the staged game build at all."""
+    and whether the list is there, is from the picked mod, and can be written by the staged game build at all.
+    got and yours: the list and the changed actions, when the caller has put the user's own keys in already."""
     import re
-    got = read_key_list(user_dir)
+    got = got or read_key_list(user_dir)
     last = os.path.basename(got["mod"].replace("\\", "/").rstrip("/")).lower()
     page = {"can": build_has(KEYS_MARK, run_dir), "found": got["found"], "mod": got["mod"], "when": got["when"],
             "same_mod": got["found"] and (last == (picked_mod or "").lower() if last else picked_mod == ZERO_HOUR),
             "sections": [], "unbound": [], "shown": 0}
-    yours = user_key_actions(user_dir)
+    yours = user_key_actions(user_dir) if yours is None else yours
     rows = [r for r in got["rows"] if not r["action"].upper().startswith(KEY_HIDDEN)]
     begun = {r["action"].upper()[6:] for r in rows if r["action"].upper().startswith("BEGIN_")}
 
@@ -2519,7 +2525,8 @@ def keys_page(user_dir, picked_mod, run_dir=RUN_DIR):
             key, name, description = first["word"], _key_name(row, first["action"]), row["description"]
         caps = first["mods"] + ([key] if key else [])
         by_section.setdefault(_key_section(row, first["action"]), []).append(
-            {"keys": caps, "hold": first["hold"], "name": name, "description": description, "yours": first["yours"]})
+            {"keys": caps, "hold": first["hold"], "name": name, "description": description, "yours": first["yours"],
+             "ids": [o["row"]["action"].upper() if o["row"]["source"] == "map" else o["row"]["action"] for o in run]})
         page["shown"] += 1
     page["sections"] = [{"title": t, "rows": by_section[t]} for t in KEY_SECTIONS if t in by_section]
     return page
