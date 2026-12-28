@@ -227,6 +227,11 @@ after Water and ground, for the settings Vanguard keeps in a second file, `GXGra
 
 - Switching the upscaler on while the level is the game's hidden default (`custom` with `GXRenderScale`) first
   writes `GXUpscaleQuality = quality`. A `custom` already in the file shows as "Custom (NN %)" until a level is picked.
+- **Native really runs (2026-12-29):** the game starts in the old Zero Hour folder, whose `dxvk.conf` holds
+  `d3d9.textureMemory = 0` (a crash fix for the old 32-bit game). Native refuses an option it does not know and fell back to
+  Classic without a word. On Native, Play now gives the game its own file (`DXVK_CONFIG_FILE`, next to `settings.json`); the
+  old game's file is not touched, and Classic starts as before. The row says what the last game really ran on (`renderer_ran`,
+  from the game's log).
 - Level and sharpness are greyed while the upscaler is Off; Sun shadow map while New renderer is Classic; Smooth leaf
   edges while New renderer is Classic or Smooth edges is Off.
 - An upscaler this build cannot run (`dlss`, `fsr3`, ...) shows as "Off (this build cannot run dlss)".

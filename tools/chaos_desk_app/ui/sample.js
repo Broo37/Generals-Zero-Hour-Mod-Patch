@@ -138,7 +138,7 @@
                  sharpness: [0, 20, 40, 60, 80, 100] },
       upscaler: want === "upscaled" ? "fsr1" : "off", upscaler_asked: "", upscale_level: want === "upscaled" ? "balanced" : "custom",
       upscale_percent: want === "upscaled" ? 59 : 67, sharpness: 20, shadow_map: false, leaf_edges: true,
-      route: "dxvk vulkan-ok"
+      renderer_ran: ["native", ""], route: "dxvk vulkan-ok"
     },
     message: want === "refused" ? "Close the game first." : ""
   };

@@ -66,6 +66,13 @@ class ApiTests(unittest.TestCase):
         with open(os.path.join(os.path.dirname(self.mods), "Options.ini"), "w", encoding="latin-1", newline="") as f:
             f.write(text)
 
+    def test_play_on_native_and_on_classic(self):
+        for renderer, want in (("native", True), ("classic", False)):
+            self.write_options(f"GXRenderer = {renderer}\r\n")
+            self.api().play()
+            self.assertEqual("DXVK_CONFIG_FILE" in self.started[-1][1]["env"], want)
+        self.assertEqual(self.api().state()["graphics"]["renderer_ran"], ["", ""])
+
     def test_graphics_in_the_state_and_a_click(self):
         api = self.graphics_api()
         s = api.state()["graphics"]

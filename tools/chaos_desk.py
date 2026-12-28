@@ -1407,6 +1407,7 @@ def graphics_settings(user_dir, modes=()):
     leaf = extras.get("gxalphatocoverage")
     out["leaf_edges"] = True if leaf is None else leaf.strip().lower() in ("yes", "on", "1")
     out["choices"].update(upscaler=list(UPSCALERS), upscale_level=list(UPSCALE_LEVELS), sharpness=list(SHARPNESS))
+    out["renderer_ran"] = renderer_ran(user_dir) if user_dir else ["", ""]
     out["route"] = ""
     if user_dir:
         try:
@@ -2685,6 +2686,41 @@ def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False
     if recorder:
         env.update(RECORDER_ENV)
     return {"args": args, "cwd": game_dir, "env": env}
+
+
+DXVK_FILE = "vanguard-dxvk.conf"
+DXVK_TEXT = """# Written by Field Desk for Generals Vanguard on the Native renderer, so that it does not read the dxvk.conf of the old
+# game in the Zero Hour folder: Native does not start with a DXVK option it does not know (d3d9.textureMemory).
+dxvk.logLevel = info
+"""
+
+
+def dxvk_env(user_dir, folder):
+    """What the game is started with on Native: DXVK's settings from our own file in `folder` instead of the working
+    folder's dxvk.conf. That one holds a crash fix of the old 32-bit game, which the 64-bit Vanguard does not need.
+    {} on Classic, and when the file cannot be written (the game then falls back to Classic by itself)."""
+    if _hud_lines(user_dir, OPTIONS_FILE).get("gxrenderer", "").strip().lower() != "native":
+        return {}
+    path = os.path.join(folder, DXVK_FILE)
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(path, "w", encoding="ascii", newline="\n") as f:
+            f.write(DXVK_TEXT)
+    except OSError:
+        return {}
+    return {"DXVK_CONFIG_FILE": path}
+
+
+def renderer_ran(user_dir):
+    """What the last game with New renderer on Native really ran on, from its log: ["native", ""], ["classic", why] or
+    ["", ""] (it was not asked for, or there is no log)."""
+    try:
+        with open(os.path.join(user_dir, GAME_LOG), "rb") as f:
+            head = f.read(1 << 18).decode("latin-1")            # the line is written while the game starts
+    except OSError:
+        return ["", ""]
+    hit = re.search(r'\[GXNATIVE\] session=(native|classic)(?: reason=(?:"([^"]*)"|(\S+)))?', head)
+    return [hit[1], hit[2] or hit[3] or ""] if hit else ["", ""]
 
 
 STEPS = (60, 30)                                    # simulation steps a second: ours, and the original game's
