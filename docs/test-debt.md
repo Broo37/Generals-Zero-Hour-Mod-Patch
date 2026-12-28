@@ -42,6 +42,9 @@ These are the ones that matter most: they are in the game you play today.
 | 29 | Remastered effects, rounds 1 and 2 | Fire, scars, craters, turrets flying off, limp bodies, wind, tracers, round fog edge; switches on Field Desk's Battle effects page | passed (seen drawn) | [ ] |
 | 29b | Reforged items | Pictures over busy factories, Ctrl+V load up, moving aim circles, right-click a building's dark picture in the fog, close a waypoint route on its first point for a patrol | passed (each seen once) | [ ] |
 | 29c | Field Desk Aim circles row | Settings, Game screen, under Ring look: the row shows a small picture, a click opens it large; switch off, start a match, aim Guard: the game's plain circle; switch on: the moving gold circle | not possible hidden | [ ] |
+| 29d | Tooltip cards (needs the tooltip build staged + Build pressed in Field Desk) | Hover a unit's build button in a factory: header with kind mark, name, stopwatch + time, money + cost; GND / AIR badges; four bars with a crown on the best; green tick / red cross lines. Switch "Tooltip cards" off in Field Desk, restart the game: the old tooltip. An upgrade's tooltip is unchanged | seen in a loaded save (5 units, 2026-12-27) | [ ] |
+| 29e | Her comment on the tooltip card (needs the build with tooltip-girl staged) | Hover a unit's build button: your faction girl's explaining face and one line under the card; the line fits the unit (the crowned one is called the best; "cannot hit aircraft" where true). Switch "Her comment on the card" off in Field Desk, restart the game: the card without her | seen in a loaded save (USA girl, 5 units, 2026-12-27) | [ ] |
+| 29f | Tooltip card size (needs a build with tooltip-tight staged; NOT staged yet) | Field Desk > Settings > Game screen > Tooltip card size: try Large, Tight, Compact, Small (restart the game after each). S1 each looks as named, nothing cut off; S2 an upgrade's or power's tooltip keeps its full width after a card was shown; S3 GND / AIR are a tank and a plane picture, the one it cannot hit is dim and struck through | [ ] |
 
 Known small things, not fixed: the attack label at the left edge shows through the open objective list; two
 alert labels can sit on top of each other; a transmission line has an empty square that reads like a job.
@@ -57,17 +60,18 @@ Not your debt until they are staged. Listed so they are not forgotten.
 | List 3: point defense fix, Ctrl+J ready aircraft, mixed Evacuate, look through a unit's eyes, play a soldier | docs/vanguard-borrow-list-3.md | built, hidden test, not staged |
 | Chaos Vanguard Bar (sharp bottom bar) | branch vanguard-bar | test build, never seen |
 
-All three lists are in one build since 2026-12-26 (fork branch `all-lists`, exe `262CCE99`), so one staging brings all of rows 70 to 86.
+Everything of the three lists is in one build with your tooltip cards and ring looks since 2026-12-27 (fork branch `all-in-one`, exe `855318CB`), so one staging
+brings all of rows 70 to 92.
 
 Your tests once they are staged. The codes (L, R, B) are the full checks in the document of each list.
 
 | # | Thing | What to do and look at | Checks | Hidden test | You |
 |---|---|---|---|---|---|
-| 70 | Play a soldier | Select a Ranger, Ctrl+E, then E. Walk to an enemy with W, hold the left button: the cross turns red, it shoots and reloads | L8 | passed (hit a neutral tank) | [ ] |
+| 70 | Play a soldier | Select a Ranger, Ctrl+E, then E. Walk to an enemy with W, hold the left button: the cross turns red, it shoots and reloads | L8 | passed (hit a neutral tank) | [x] "feels good" (2026-12-27) |
 | 71 | Play a soldier: walls | Walk along a building; hold Space at a sandbag wall and it climbs over | L9 | passed | [ ] |
 | 72 | Play a soldier: let go | E, then Esc: the soldier takes normal orders again | L10 | let go passed, the order not tried | [ ] |
 | 73 | Play a soldier: replay | Watch the replay of that match: the same moves, the same end | L11 | not run | [ ] |
-| 74 | Play a soldier: is it fun? | Your word decides on step 3 (guns in the hands, tanks) | - | - | [ ] |
+| 74 | Play a soldier: is it fun? | Your word decides on step 3 (guns in the hands, tanks) | - | - | [x] "feels good" (2026-12-27) |
 | 75 | A unit's eyes | Ctrl+E on a tank, on three fighting soldiers (left click = the next one), on a flying jet | L5-L7 | passed (the jet not tried) | [ ] |
 | 76 | Evacuate, mixed group | Two tanks, a full Humvee and a flying Comanche selected, V: only the Rangers get out | L1, L2 | passed | [ ] |
 | 77 | Ready aircraft | Ctrl+J a few times: walks through the loaded jets | L3 | passed | [ ] |
@@ -84,6 +88,27 @@ Your tests once they are staged. The codes (L, R, B) are the full checks in the 
 | 88 | Vanguard 0.9.97: saves | Save, load and overwrite in the game menu; load an old save (it warns about another build, that is normal) | - | save and load passed, overwrite not tried | [ ] |
 | 89 | Game menu looks | Esc: is the logo on top pink and mirrored? In Save/Load: LOAD GAME is free now, no money box over it | - | money box fixed, logo seen pink | [ ] |
 | 90 | Strike plan | Select jets, point at a group of enemies, press K: they share the targets, hit them in one go, fly home | L12, L13 | passed (replay, MiGs, moving enemies not tried) | [ ] |
+| 91 | Soldier guns | Ctrl+E on a soldier: right gun, good size? E and shoot: kick, fire, reload. Right button: sights, on a Pathfinder the scope. Try a Ranger, a rebel, a Mini-Gunner, a rocket soldier | L12, L13 | passed (snow, night, buildings not tried) | [ ] |
+| 92 | First Person page | Options, FIRST PERSON (top right), from the main menu and in a match: change mouse speed, gun size, always run, mouse up looks down; Accept; does it do what it says, and is it still set after a restart? | L12, L13 | passed in a match; main menu and those four not tried | [x] "on menu approved" (2026-12-27) |
+
+All of these are in your game now (`all-in-one-tanks`, staged on 2026-12-27).
+
+| # | Thing | What to do and look at | Checks | Hidden test | You |
+|---|---|---|---|---|---|
+| 93 | Soldier over a bridge (`soldier-bridge`) | Play a soldier, walk over a bridge and back. In `all-in-one` without this fix they can get stuck at the first plank | - | passed | [ ] |
+| 94 | Drive a tank or a car | Ctrl+E on a Crusader, a Quad Cannon or a Technical, then E: W S A D, Space brakes, the mouse turns the turret, left button shoots, right button is the sight. Does the speed feel right? | - | passed | [ ] |
+| 95 | Drive: sound | Do you hear the engine when it drives, and does it stop when the tank stops or you press E? | - | cannot be heard | [ ] |
+| 96 | Drive: in your base | Between buildings, up a hill, over a bridge; does it get stuck? E gives it back to its crew | - | passed | [ ] |
+| 97 | Drive: settings | Options > FIRST PERSON, bottom row: start behind it, mouse steers. Which do you like? | - | passed | [ ] |
+| 99 | Drive: what you see | Quad Cannon, Technical, a tank going uphill: the eyes rise a little when your own gun hides the aim. Smooth, or does it bother you? | - | passed | [ ] |
+| 98 | First person settings in Field Desk (`field-desk-first-person`) | Field Desk > Settings > First person: change Mouse speed, play, Options > FIRST PERSON shows the same; change a box there, ACCEPT, quit: Field Desk shows it | launcher tests passed | passed, both ways | [x] "on menu approved" (2026-12-27) |
+| 100 | Building bar (`hud-pictures`, staged) | A dozer or worker puts something up: a bar with the time left in place of the percent; grey with a pause mark when nobody builds. Size and colours right? Does a GLA worker show it too? | rule test passed | passed with a dozer | [ ] |
+| 101 | Queue over the radar | Order units in two factories, put up a building: pictures over the radar, soonest first. Click = camera there, right click = the newest is cancelled and paid back | rule test passed | passed (unit pictures, an upgrade cancelled) | [ ] |
+| 102 | Pick a kind | Drag a square over mixed units: one picture a kind in the unit box. Click = only that kind stays, Shift+click = that kind leaves. Try it with an angry mob too | rule test passed | passed, not with a mob | [ ] |
+| 103 | Superweapon pictures (`hud-pictures`, staged) | Top right: yours, allies and enemies under their own heading; time left, READY or OFF. Click one of yours = camera there. Size right? | rule test passed | passed (yours and enemies; no allies) | [ ] |
+| 104 | Powers three a row (`hud-pictures`, staged) | Bottom right over the star button. Click and hotkeys work? Buy a new power: it goes on at the end, the others stay. F10 hides and brings it back | rule test passed | passed by mouse, 11 and 13 powers | [ ] |
+| 105 | Select buttons (`hud-buttons`, not staged) | Right of the commands: army, soldiers, tanks, aircraft. Click = next one without an order, Shift+click = all of those, right click = everyone of the kind. Is the gold number right? Do guards stay out of it? | rule test passed | passed | [ ] |
+| 106 | "!" button (`hud-buttons`, not staged) | Between the wrench and the chat button. In a fight it beats red; click = camera there, again within 3 seconds = the fight before | rule test passed | passed with one fight | [ ] |
 
 ## 3. Mission maps (in both Maps folders)
 
@@ -151,4 +176,4 @@ checklist, zoom-out checks 4-6, Chaos for Vanguard flat bullets check 9.
 1. One GLA or USA mission with Guard orders on "never chase": rows 4-7, 12-16.
 2. One skirmish as China against a superweapon general: rows 9, 18, 19, 20.
 3. Main menu + Field Desk, no match needed: rows 3, 22, 23, 24.
-4. After the next staging, one USA skirmish with Rangers, tanks, a Humvee and jets: rows 70-72, 74-84, 90. Then watch its replay: row 73.
+4. After the next staging, one USA skirmish with Rangers, tanks, a Humvee and jets: rows 70-72, 74-84, 90-92. Then watch its replay: row 73.
