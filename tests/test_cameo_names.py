@@ -3228,7 +3228,8 @@ CRAZY_COPIED = {"Infa_Command_ChinaMRLSGroundAttack": "SNMLRSGroundAttack",
                 "Infa_Command_ActivateSpeakers": "SSNationalism",
                 "Command_MajorNukerFireNuclearStrikeBeacon": "MajorNuker"}
 PLANT_CELLS = {**{p.button: p.picture for p in _hwp.PLANTS},
-               **{u.button: u.picture for u in _hwp.UNITS + _hwp.CRAZY_UNITS}, **CRAZY_COPIED}
+               **{u.button: u.picture for u in _hwp.UNITS + _hwp.CRAZY_UNITS}, **CRAZY_COPIED,
+               **{b[0]: b[4] for b in _hwp.OWN_BUTTONS}}     # + the Typhoon Truck's two mode buttons (2026-12-27)
 PLANT_BUTTONS = frozenset(PLANT_CELLS)
 # redrawn: the plants' pictures and portraits, each Crazy unit's picture and portrait. Crazy's Combat Cycle Squad
 # picture, which its two members (named "Combat Cycle") share, says "Combat Cycle" with no icon since the shared
@@ -3238,7 +3239,8 @@ PLANT_PICTURES = tuple(sorted({_hwp.PIC_PLANT, _hwp.PIC_PLANT_PORTRAIT,
                                *(n for u in _hwp.CRAZY_UNITS for n in (u.picture, _hwp._portrait(u)))}))
 # every one gets a CCN_TIP tooltip but the Propaganda Truck's Activate Speakers: its upgrade has no research time, so
 # Cameo Names has no line to add and it keeps Crazy's own tooltip
-PLANT_UNTIPPED = frozenset({"Infa_Command_ActivateSpeakers"})
+# (2026-12-27) nor the Typhoon Truck's two mode buttons: its guns only push (STATUS damage), no numbers to list
+PLANT_UNTIPPED = frozenset({"Infa_Command_ActivateSpeakers"} | {b[0] for b in _hwp.OWN_BUTTONS})
 PLANT_TIPS = tuple((cn.TIP_PREFIX + b).lower() for b in sorted(PLANT_BUTTONS - PLANT_UNTIPPED))
 
 

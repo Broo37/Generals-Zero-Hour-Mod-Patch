@@ -529,15 +529,55 @@ class CrazyUnitsTests(unittest.TestCase):
         self.assertEqual(cn._first(objects, truck, "Weapon"), "PRIMARY " + gun)
         self.assertEqual(cn._first(objects, "AmericaVehicleFanTruck", "Weapon"), "PRIMARY FanTruckGun")
         self.assertEqual(cn._first(objects, truck, "DisplayName"), "OBJECT:PRIVTyphoonTruck")
+        # 2026-12-27 the Camo Netting upgrade: its own button list = the Fan Truck's + Chaos's Camo Netting button
+        ours, theirs = crazy_mod.TYPHOON_SET[2], crazy_mod.TYPHOON_SET[1]
+        self.assertEqual(ours, "PRIV_HWP_TyphoonTruckCommandSet")
+        self.assertEqual(cn._first(objects, truck, "CommandSet"), ours)
+        self.assertEqual(cn._first(objects, crazy_mod.FAN_TRUCK, "CommandSet"), theirs)
+        sets = self.merged["CommandSet"]
+        fan = dict(cn._fields(sets[theirs.lower()]["lines"]))
+        self.assertEqual(dict(cn._fields(sets[ours.lower()]["lines"])),
+                         {**fan, "2": crazy_mod.CAMO_BUTTON, "3": hwp.ARC_BUTTON, "4": hwp.LIFT_BUTTON})
+        self.assertEqual(sorted(fan), ["1", "11", "13", "14"])
+        # its two attack modes: the buttons as Chaos's Dragon Tank has its two, on our own pictures and texts
+        buttons = self.merged["CommandButton"]
+        dragon = dict(cn._fields(self.chaos.ini["CommandButton"]["command_dragontankswitchtoflameballweapon"]["lines"]))
+        for name, slot, picture, words in ((hwp.ARC_BUTTON, "PRIMARY", "PRIVHWP_TyphoonArc", ("Blow Away", "arc")),
+                                           (hwp.LIFT_BUTTON, "SECONDARY", "PRIVHWP_TyphoonLift", ("Blow Up", "straight up"))):
+            got = dict(cn._fields(buttons[name.lower()]["lines"]))
+            self.assertEqual(list(got), list(dragon), name)
+            self.assertEqual({k: v for k, v in got.items() if k in ("Command", "Options", "ButtonBorderType")},
+                             {k: v for k, v in dragon.items() if k in ("Command", "Options", "ButtonBorderType")})
+            self.assertEqual((got["WeaponSlot"], got["ButtonImage"]), (slot, picture))
+            labels_ = hwp.labels(self.chaos.strings)
+            self.assertEqual(labels_[got["TextLabel"]], words[0])
+            self.assertIn(words[1], labels_[got["DescriptLabel"]])
+            image = dict(cn._fields(self.merged["MappedImage"][picture.lower()]["lines"]))
+            self.assertEqual((image["Texture"], image["Coords"]), (picture + ".tga", "Left:0 Top:0 Right:120 Bottom:96"))
+            self.assertIn("Art\\Textures\\" + picture + ".tga", self.files)
+        self.assertEqual(cn._first(self.ini["Object"], truck, "Weapon"), "PRIMARY " + gun)
+        self.assertNotIn(crazy_mod.CAMO_BUTTON, fan.values())
+        button = self.chaos.ini["CommandButton"][crazy_mod.CAMO_BUTTON.lower()]
+        self.assertEqual(cn._first({"b": button}, "b", "Upgrade"), crazy_mod.CAMO_UPGRADE)
+        self.assertEqual(cn._first({"b": button}, "b", "Command"), "OBJECT_UPGRADE")
         self.assertEqual(cn._first(objects, truck, "ButtonImage"), "PRIVHWP_TyphoonTruck")
         self.assertEqual(cn._first(objects, truck, "SelectPortrait"), "PRIVHWP_TyphoonTruck_L")
         self.assertEqual(cn._first(objects, "AmericaVehicleFanTruck", "ButtonImage"), "PRIVHWP_FanTruck")
         self.assertLess(self.text.index("Weapon " + gun), self.text.index("Object " + truck))   # ORDER
-        # the copy differs from the built Fan Truck in its name, DisplayName, gun and the two pictures: nothing else
+        # the copy differs from the built Fan Truck in its name, DisplayName, gun, the two pictures, its button list
+        # and the Camo Netting modules at its end (2026-12-27): nothing else
         old = _object_block(self.text, "AmericaVehicleFanTruck").splitlines()
         new = _object_block(self.text, truck).splitlines()
+        camo = list(crazy_mod.TYPHOON_CAMO)
+        self.assertEqual(new[-len(camo) - 1:-1], camo)
+        new = new[:-len(camo) - 1] + new[-1:]
+        lift = list(crazy_mod.TYPHOON_LIFT)            # + the second gun's two lines under the first (2026-12-27)
+        at = new.index("    Weapon = PRIMARY " + gun)
+        self.assertEqual(new[at + 1:at + 1 + len(lift)], lift)
+        del new[at + 1:at + 1 + len(lift)]
         self.assertEqual(len(old), len(new))
-        self.assertEqual(len([1 for a, b in zip(old, new) if a != b]), 5)
+        self.assertEqual(len([1 for a, b in zip(old, new) if a != b]), 6)
+        self.assertIsNone(cn._first(objects, "AmericaVehicleFanTruck", "StealthDelay"))
         labels = hwp.labels(self.chaos.strings)
         self.assertEqual(labels["OBJECT:PRIVTyphoonTruck"], "Typhoon Truck")
         self.assertEqual(labels["CONTROLBAR:PRIVConstructTyphoonTruck"], "Typhoon Truck")
@@ -549,6 +589,21 @@ class CrazyUnitsTests(unittest.TestCase):
         self.assertEqual((b["Object"], b["TextLabel"], b["DescriptLabel"], b["ButtonImage"]),
                          (truck, "CONTROLBAR:PRIVConstructTyphoonTruck", "CONTROLBAR:PRIVToolTipTyphoonTruck",
                           "PRIVHWP_TyphoonTruck"))
+
+    def test_tanks_own_pictures(self):
+        # the user, 2026-12-27: "generate new icon for buzzsaw paladin and battle tank bro, it still use paladin icon"
+        for obj, picture, source in (("AmericaTankSuper", "PRIVHWP_Battletank", "super_tank.png"),
+                                     ("AmericaTankPaladinBuzzSaw", "PRIVHWP_BuzzsawPaladin", "buzzsaw_paladin.png")):
+            self.assertEqual((cn._first(self.ini["Object"], obj, "ButtonImage"),
+                              cn._first(self.ini["Object"], obj, "SelectPortrait")), (picture, picture + "_L"))
+            for name in (picture, picture + "_L"):
+                image = dict(cn._fields(self.merged["MappedImage"][name.lower()]["lines"]))
+                self.assertEqual((image["Texture"], image["Coords"]), (picture + ".tga", "Left:0 Top:0 Right:120 Bottom:96"))
+            self.assertIn("Art\\Textures\\" + picture + ".tga", self.files)
+            self.assertEqual(os.path.basename(hwp.PICTURE_SOURCES[hwp.OWN_UNIT_PICTURES[picture]]), source)
+        paladin = dict(cn._fields(self.chaos.ini["MappedImage"]["sapaladin"]["lines"]))["Texture"]
+        self.assertNotIn(paladin, [dict(cn._fields(b["lines"])).get("Texture") for k, b in self.merged["MappedImage"].items()
+                                   if k.startswith("privhwp_b")])
 
     def test_kwai_tanks(self):
         objects = self.ini["Object"]

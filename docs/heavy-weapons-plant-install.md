@@ -388,6 +388,65 @@ the design, "YES BRO, you can make the new pic then with codex" (picked drawing 
   rebuilt and installed with it. A look built before this change does not define the button the plant's lists name:
   never install the plant without the look.
 
+## Typhoon Truck camouflage (2026-12-27)
+
+The user: "on typhoon truck can you add update camouflage skill?", then "can we also make typhoon truck attack without
+losing it abilities on stealth? so it can attack and stealth too".
+
+- **The upgrade is Chaos's own** `Upgrade_GLACamoNetting` (Type OBJECT: bought on the one truck, $500, 5 s, any
+  side), with Chaos's button `Command_UpgradeGLACamoNetting` on slot 2 of the truck's own button list
+  `PRIV_HWP_TyphoonTruckCommandSet` (= the Fan Truck's list + that slot). A new Upgrade can't be shipped.
+- **Two modules at the end of the truck's block** (`crazy_mod.TYPHOON_CAMO`): a `StealthUpdate` (`InnateStealth = No`,
+  `StealthDelay = 2500`, `StealthForbiddenConditions = TAKING_DAMAGE`) and a `StealthUpgrade` triggered by the
+  upgrade. These are the GLA Radar Van's conditions: hidden while driving and while firing (no `ATTACKING`); shown
+  when it is damaged, hidden again 2.5 s later. Detectors see it as any stealth unit.
+- The Fan Truck has neither the modules nor the button. Only `CommandSet.ini` and the Object file change.
+- The button's tooltip is Chaos's: "This structure gains camouflage." (kept: a text of our own would need a button
+  of our own and every button-names look rebuilt).
+- Cameo Names, rebuilt, would draw its stealth mark on the truck's two pictures (sheets 12 and 15); the installed
+  looks only lack that mark. Not rebuilt.
+- The camouflage-only build was never installed; the as-built numbers of the whole round are under the tank
+  pictures below.
+
+## Typhoon Truck: two attack modes (2026-12-27)
+
+The user: "go with typhoon truck gets both modes bro, generate new attack icon mode with codex".
+
+- **Two guns on the truck**, as Chaos's Dragon Tank carries its two: `Weapon = PRIMARY PRIVTyphoonTruckGun` (the arc)
+  and `Weapon = SECONDARY FanTruckGun` (the Fan Truck's own gun: straight up), with
+  `AutoChooseSources = SECONDARY NONE`, so the second fires only while its button has picked it. A new truck throws in
+  an arc.
+- **Two buttons of ours** (`heavy_weapons_plant.OWN_BUTTONS`, `Command = SWITCH_WEAPON`, the Dragon Tank's fields):
+  `PRIV_Command_TyphoonArcMode` "Blow Away" (slot 3) and `PRIV_Command_TyphoonLiftMode` "Blow Up" (slot 4) on the
+  truck's own list, after Battle Drone (1) and Camo Netting (2).
+- **Their pictures** are Codex drawings (round 3, the "panic" pair, the user's pick 2026-12-27: the fan and a tank running in the air; the truck under a spinning tank, crewman and cow; briefs, prompts and the other drawings in
+  `dist\own-art\typhoon-modes\`), one 128 x 128 sheet each: `PRIVHWP_TyphoonArc.tga`, `PRIVHWP_TyphoonLift.tga`.
+- Cameo Names writes their names on them and leaves their tooltips ours (the guns only push: no numbers to add).
+- **New buttons: every button-names look in use must be rebuilt and installed with the plant** (a list naming a
+  button the look lacks stops the game at load), Tooltip Marks too (4 new texts).
+- The Fan Truck is not touched.
+- Not known until seen in game: whether a switch while the fan blows is instant.
+
+## Super Tank and Buzzsaw Paladin: their own pictures (2026-12-27)
+
+The user: "also generate new icon for buzzsaw paladin and battle tank bro, it still use paladin icon", then "make
+the tanks funnier too". Both showed a copy of Chaos's Paladin picture. They now have a drawing each on its own
+128 x 128 sheet (`OWN_UNIT_PICTURES`, as the Typhoon Truck: `PRIVHWP_Battletank.tga`, `PRIVHWP_BuzzsawPaladin.tga`;
+sources `tools/pictures/super_tank.png`, `buzzsaw_paladin.png`). Codex drew them from renders of the real models
+(briefs, prompts, renders and all 8 drawings in `dist\own-art\usa-tanks\`). The picture names in the game files do
+not change, only where they point. Round 2 (bent, stretched tanks) was turned down ("look like a slop ... a normal
+shape but still a meme"); the pictures in use are round 3, cropped tighter: the Super Tank with a crewman in a deck
+chair, the Buzzsaw Paladin with a halved watermelon ("okay bro your pick").
+
+- **As built, the whole round (camouflage, two modes, three pictures), 2026-12-27:** plant 18,782,964 bytes
+  `CFF0D743`, Tooltip Marks `DFB7EC96`, Modern `8390F76B`, Classic `314407C4`, Tactical `48EAD6BB`, Live
+  6,505,935 bytes `2542E64E`. Against the installed plant (`13944CF6`): 4 new sheets, +10 lines in
+  `CommandButton.ini`, +4 in `CommandSet.ini`, +6 -2 in the picture names, +9 in `PRIVCrazyTanks.ini`. Tooltip
+  Marks: the mode buttons' texts. Live: the same texts, the 2 buttons, their names.
+- **Installed 2026-12-27** (the user: "install bro"): all six to the GenLauncher add-on folders, and the plant,
+  Tooltip Marks and Live to Vanguard's V015 / V014 / V016; every hash matched. Before: 
+  `dist\backup\2026-12-27-before-typhoon-modes`. Load check 2026-12-28 (our exe): the game reached its menu marker after 8 s, no crash report. Checks 48-55: open.
+
 ## What the archive holds
 
 `dist\!!ChaosHeavyWeaponsPlant.gib` ("!!" beats Chaos's "!Shw_ini.gib"):
@@ -575,6 +634,14 @@ Typhoon Truck (2026-12-24), Generals Vanguard, skirmish as any USA general:
 | 45 | Aim the Typhoon Truck at enemy vehicles that are parked (they drove there and stopped) and at ones driving past: both fly away from the truck in an arc; enemies close round the target fly with it. The Fan Truck still throws straight up | Straight up, nothing flies, or they fly off the map every time: tell Claude; say roughly how far they land (the push is one number) |
 | 46 | Your own units next to its target stay put; a Ctrl force-fire at one of your own units throws that one (known) | Own units near the target fly: tell Claude |
 | 47 | Its tooltip reads "A Fan Truck with its fan aimed low..."; it has no "Range" line (Cameo Names lists no range for a weapon that only sets a status; its range is 300, like the Fan Truck's) | Note what it says |
+| 48 | Select a Typhoon Truck: a second button "Camo Netting" ($500) sits next to Battle Drone. The Fan Truck has no such button | Button missing, or the game didn't start: tell Claude |
+| 49 | Buy it: about 2.5 s later the truck turns see-through (hidden to the enemy); it stays so while driving | Never hides: tell Claude |
+| 50 | Attack with it: it keeps blowing enemies away and stays see-through | It shows while firing: tell Claude |
+| 51 | When something damages it, it shows, then hides again a few seconds after the last hit | Note what you see |
+| 52 | Select a Typhoon Truck: two more buttons, "Blow Away" (the fan and a tank running in the air) and "Blow Up" (the truck under a spinning tank, crewman and cow) | Buttons missing, or the game didn't start: tell Claude |
+| 53 | A new truck, or after "Blow Away": enemies fly away in an arc. After "Blow Up": they go straight up, like the Fan Truck's | The mode doesn't change the throw: tell Claude |
+| 54 | Switch mode while the fan is blowing | Note whether it is instant or pauses |
+| 55 | The USA plant's buttons for the Super Tank and the Buzzsaw Paladin show their own funny pictures, no longer the Paladin's; so do their portraits when selected | Still the Paladin picture: tell Claude |
 
 ## Results
 

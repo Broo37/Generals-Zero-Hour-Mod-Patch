@@ -346,13 +346,59 @@ class TyphoonTruckTest(unittest.TestCase):
     def test_truck(self):
         t = ("object", cm.TYPHOON)
         old, new = self.lines("object", cm.FAN_TRUCK), self.lines(*t)
+        camo = [l + "" for l in cm.TYPHOON_CAMO]
+        self.assertEqual(new[-len(camo) - 1:-1], camo)                 # the camouflage modules, last in the block
+        self.assertEqual(new[-1].strip().lower(), "end")
+        new = new[:-len(camo) - 1] + new[-1:]
+        lift = list(cm.TYPHOON_LIFT)                                    # the second gun, right under the first
+        at = [i for i, l in enumerate(new) if l.split() == ["Weapon", "=", "PRIMARY", cm.TYPHOON_GUN]]
+        self.assertEqual(len(at), 1)
+        self.assertEqual(new[at[0] + 1:at[0] + 1 + len(lift)], lift)
+        self.assertEqual(new[at[0]].index("W"), lift[0].index("W"))
+        del new[at[0] + 1:at[0] + 1 + len(lift)]
         self.assertEqual(len(old), len(new))
         changed = [(a, b) for a, b in zip(old, new) if a != b]
-        self.assertEqual(len(changed), 3, changed)
+        self.assertEqual(len(changed), 4, changed)                     # header, name, gun, button list
+        self.assertEqual(self.values(*t, "CommandSet"), [[cm.TYPHOON_SET[2]]])
+        self.assertEqual(self.values("object", cm.FAN_TRUCK, "CommandSet"), [[cm.TYPHOON_SET[1]]])
         self.assertEqual(new[0], "Object " + cm.TYPHOON)
         self.assertEqual(self.values(*t, "DisplayName"), [[cm.TYPHOON_NAME]])
-        self.assertEqual(self.values(*t, "Weapon"), [["PRIMARY", cm.TYPHOON_GUN]])
+        self.assertEqual(self.values(*t, "Weapon")[0], ["PRIMARY", cm.TYPHOON_GUN])
         self.assertEqual(self.values(*t, "VisionRange"), [["300"]])
+
+    def test_two_modes(self):
+        # the user, 2026-12-27: "go with typhoon truck gets both modes": the arc gun stays the first weapon, the Fan
+        # Truck's own gun (straight up) is the second, fired only when its button picks it (Chaos's Dragon Tank
+        # pattern: AutoChooseSources = SECONDARY NONE)
+        t = ("object", cm.TYPHOON)
+        self.assertEqual(self.values(*t, "Weapon"), [["PRIMARY", cm.TYPHOON_GUN], ["SECONDARY", cm.FAN_WEAPONS[0]]])
+        self.assertEqual(self.values(*t, "AutoChooseSources"), [["SECONDARY", "NONE"]])
+        self.assertEqual(self.values("object", cm.FAN_TRUCK, "Weapon"), [["PRIMARY", cm.FAN_WEAPONS[0]]])
+        self.assertEqual(self.values("object", cm.FAN_TRUCK, "AutoChooseSources"), [])
+        self.assertEqual(len([l for l in self.lines(*t) if l.split() == ["WeaponSet"]]), 1)
+        dragon = chaos().ini["Object"]["spec_chinatankdragon"]["lines"]
+        self.assertIn("AutoChooseSources = SECONDARY NONE", [l.strip() for l in dragon])
+
+    def test_camouflage(self):
+        # the user, 2026-12-27: "on typhoon truck can you add update camouflage skill?" Chaos's own per-unit Camo
+        # Netting (the Radar Van's): hidden once bought, shown when it is hit, hidden again 2.5 s later. The user,
+        # same day: "can we also make typhoon truck attack without losing it abilities on stealth? so it can
+        # attack and stealth too": firing does not show it (no ATTACKING), exactly the Radar Van's conditions
+        t = ("object", cm.TYPHOON)
+        self.assertEqual(self.values(*t, "Behavior"), self.values("object", cm.FAN_TRUCK, "Behavior") +
+                         [["StealthUpdate", "ModuleTag_PRIVCamo01"], ["StealthUpgrade", "ModuleTag_PRIVCamo02"]])
+        self.assertEqual(self.values(*t, "StealthDelay"), [["2500"]])
+        self.assertEqual(self.values(*t, "StealthForbiddenConditions"), [["TAKING_DAMAGE"]])
+        van = chaos().ini["Object"]["glavehicleradarvan"]["lines"]
+        self.assertEqual([l.split("=")[1].split() for l in van if "StealthForbiddenConditions" in l], [["TAKING_DAMAGE"]])
+        self.assertEqual(self.values(*t, "InnateStealth"), [["No"]])
+        self.assertEqual(self.values(*t, "TriggeredBy")[-1], [cm.CAMO_UPGRADE])
+        self.assertEqual(cm.CAMO_UPGRADE, "Upgrade_GLACamoNetting")
+        up = chaos().ini["Upgrade"][cm.CAMO_UPGRADE.lower()]["lines"]
+        self.assertEqual([l.split("=")[1].strip() for l in up if l.split("=")[0].strip() == "Type"], ["OBJECT"])
+        self.assertFalse([l for l in self.lines("object", cm.FAN_TRUCK) if "Stealth" in l])
+        tags = [v[1] for v in self.values(*t, "Behavior")]
+        self.assertEqual(len(tags), len(set(tags)))
 
     def test_order(self):
         at = self.names.index
