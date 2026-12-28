@@ -166,6 +166,7 @@ class Api:
             "first_person": cd.first_person(self._user_dir, self._run_dir),
             "salvage": cd.salvage_state(self._user_dir),
             "girls": dict(cd.girls_state(self._user_dir), note=self._girls_note),
+            "paths": self._paths(),
             "zoom": {"height": cd.zoom_height(self._user_dir), "choices": list(cd.ZOOM_HEIGHTS)},
             "recorder": bool(self._settings.get("recorder", True)),
             "hotkeys": dict(cd.hotkey_settings(self._user_dir), corners=list(cd.KEY_CORNERS)),
@@ -301,6 +302,19 @@ class Api:
     def set_names(self, what, value):
         return self._do(lambda: cd.set_names(self._user_dir, what, value, running=self._running))
 
+    def _paths(self):
+        """For the rows that take a file or a folder: the path to show under each, "" for none. The place the user
+        picked when Field Desk knows it; for a picture set before it kept that, the game's own copy."""
+        user = self._user_dir or ""
+        own = os.path.join(user, cd.HUD_PICTURE) if user else ""
+        picture = ""
+        if own and os.path.isfile(own):
+            picture = self._settings.get("picture_file") or own
+        girls = ""
+        if user and cd.girls_state(user)["have"]:
+            girls = self._settings.get("girls_folder") or os.path.join(user, "Textures")
+        return {"picture": picture, "girls": girls, "font": self._font_state()["folder"]}
+
     def _font_state(self):
         """The font the game is told to use, and the font files of the folder the user last looked in."""
         file = cd.font_file(self._user_dir)
@@ -384,6 +398,9 @@ class Api:
                 note += (", " + count(len(names), "file") + " left out: " + ", ".join(names[:5])
                          + (" and more" if len(names) > 5 else ""))
             self._girls_note = note
+            if out["copied"]:
+                self._settings["girls_folder"] = folder
+                self._save()
         return self._do(action)
 
     def _ask_folder(self):
@@ -425,10 +442,16 @@ class Api:
             source = self._picker()
             if source:
                 cd.set_picture(self._user_dir, source, running=self._running)
+                self._settings["picture_file"] = source
+                self._save()
         return self._do(action)
 
     def remove_picture(self):
-        return self._do(lambda: cd.clear_picture(self._user_dir, running=self._running))
+        def action():
+            cd.clear_picture(self._user_dir, running=self._running)
+            self._settings["picture_file"] = None
+            self._save()
+        return self._do(action)
 
     def apply(self):
         """Build the package with the chosen add-ons; with nothing changed, build it again (a new add-on build)."""

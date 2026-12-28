@@ -467,13 +467,38 @@ class ApiTests(unittest.TestCase):
         Image.new("RGB", (200, 400), (10, 20, 30)).save(source)
         asked = []
         api = self.api(picker=lambda: asked.append(1) or source)
+        self.assertEqual(api.state()["paths"]["picture"], "")
         s = api.choose_picture()
         self.assertEqual((s["hud"]["picture"], s["message"]), (True, ""))
         self.assertTrue(os.path.isfile(os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")))
+        self.assertEqual(s["paths"]["picture"], source)                 # the row shows where the picture came from
+        self.assertEqual(self.api().state()["paths"]["picture"], source)        # and still after a restart
         s = api.remove_picture()
         self.assertEqual((s["hud"]["picture"], s["message"]), (False, ""))
+        self.assertEqual(s["paths"]["picture"], "")
+        self.assertEqual(self.api().state()["paths"]["picture"], "")
         self.assertFalse(os.path.exists(os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")))
         self.assertEqual(api.choose_picture.__self__ is api and len(asked), 1)
+
+    def test_a_picture_from_before_the_path_was_kept_shows_the_games_own_copy(self):
+        own = os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")
+        os.makedirs(os.path.dirname(own), exist_ok=True)
+        self.put(own)
+        self.assertEqual(self.api().state()["paths"]["picture"], own)
+
+    def test_the_girls_and_font_rows_show_their_folders(self):
+        from PIL import Image
+        pics, fonts = os.path.join(self.root, "my girls"), os.path.join(self.root, "my fonts")
+        os.makedirs(pics)
+        os.makedirs(fonts)
+        Image.new("RGBA", (64, 64), (1, 2, 3, 255)).save(os.path.join(pics, "gla_happy.png"), "PNG")
+        self.assertEqual(self.api().state()["paths"], {"picture": "", "girls": "", "font": ""})
+        self.assertEqual(self.api(folder_picker=lambda: pics).choose_girls_folder()["paths"]["girls"], pics)
+        self.assertEqual(self.api().state()["paths"]["girls"], pics)                    # kept over a restart
+        empty = os.path.join(self.root, "empty")
+        os.makedirs(empty)
+        self.assertEqual(self.api(folder_picker=lambda: empty).choose_girls_folder()["paths"]["girls"], pics)   # nothing taken: the old place stays
+        self.assertEqual(self.api(folder_picker=lambda: fonts).choose_font_folder()["paths"]["font"], fonts)
 
     def test_picture_dialog_closed_or_game_running_changes_nothing(self):
         asked = []

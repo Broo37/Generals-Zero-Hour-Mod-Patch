@@ -53,7 +53,7 @@ BAD_FULLSCREEN = "Pick a screen size your monitor has."
 
 def _defaults():
     return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
-            "display_mode": "borderless", "guides_dir": None}
+            "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None}
 
 
 def _names(value):
@@ -84,6 +84,9 @@ def load_settings(path=SETTINGS):
         out["display_mode"] = data["display_mode"]      # the Window row: a flag on the Play command, not a file key
     if isinstance(data.get("guides_dir"), str) and data["guides_dir"]:
         out["guides_dir"] = data["guides_dir"]          # where the Maps page looks for the user's mission notes
+    for key in ("girls_folder", "picture_file"):        # where the girls' pictures / the emblem picture were taken from
+        if isinstance(data.get(key), str) and data[key]:
+            out[key] = data[key]
     return out
 
 
@@ -92,7 +95,8 @@ def save_settings(settings, path=SETTINGS):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
-                                                    "display_mode", "guides_dir")}, f, indent=2)
+                                                    "display_mode", "guides_dir", "girls_folder", "picture_file")},
+                  f, indent=2)
     os.replace(tmp, path)
 
 

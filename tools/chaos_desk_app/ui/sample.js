@@ -67,6 +67,7 @@
     aim_circles: true,
     tooltip_card: true,
     tooltip_girl: true,
+    paths: { picture: "D:\\Pictures\\me.png", girls: "D:\\Pictures\\faction girls", font: "C:\\Users\\you\\Fonts" },
     card_size: { size: "compact", choices: ["large", "tight", "compact", "small"] },
     setting_pictures: ["aim circles", "tooltip cards"],
     looks: [        // cd.battle_looks("")
