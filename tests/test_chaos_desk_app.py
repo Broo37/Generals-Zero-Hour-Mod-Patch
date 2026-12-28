@@ -151,8 +151,8 @@ class ApiTests(unittest.TestCase):
                                   "choose_picture", "dismiss",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_display_mode", "set_first_person", "set_font",
-                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
-                                  "set_names", "set_objectives", "set_option", "set_patch", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
+                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done",
+                                  "set_names", "set_objectives", "set_option", "set_patch", "set_picture_logo", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -479,6 +479,30 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.api().state()["paths"]["picture"], "")
         self.assertFalse(os.path.exists(os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")))
         self.assertEqual(api.choose_picture.__self__ is api and len(asked), 1)
+
+    def test_a_picture_for_one_side(self):
+        from PIL import Image
+        source = os.path.join(self.root, "general.png")
+        Image.new("RGB", (400, 400), (10, 20, 30)).save(source)
+        api = self.api(picker=lambda: source)
+        self.assertEqual(api.state()["side_pictures"]["gla"], {"on": False, "path": ""})
+        s = api.choose_picture("gla")
+        self.assertEqual((s["side_pictures"]["gla"], s["hud"]["picture"], s["message"]), ({"on": True, "path": source}, False, ""))
+        self.assertEqual(self.api().state()["side_pictures"]["gla"]["path"], source)    # kept over a restart
+        self.assertIn("A picture can be for", api.choose_picture("boss")["message"])
+        s = api.remove_picture("gla")
+        self.assertEqual((s["side_pictures"]["gla"], s["message"]), ({"on": False, "path": ""}, ""))
+        self.assertEqual(self.api().state()["side_pictures"]["gla"], {"on": False, "path": ""})
+
+    def test_faction_logo_rows(self):
+        api = self.api()
+        self.assertEqual(api.state()["logo"], {"look": "default", "place": "corner", "looks": ["default", "flat", "metal"],
+                                               "places": ["off", "corner", "behind"]})
+        self.assertEqual(api.set_logo_look("metal")["logo"]["look"], "metal")
+        self.assertEqual(api.set_picture_logo("behind")["logo"]["place"], "behind")
+        self.is_running = True
+        s = api.set_logo_look("flat")
+        self.assertEqual((s["logo"]["look"], s["message"]), ("metal", cd.CLOSE_FIRST))
 
     def test_a_picture_from_before_the_path_was_kept_shows_the_games_own_copy(self):
         own = os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")

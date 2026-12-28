@@ -60,13 +60,13 @@ class Folders(unittest.TestCase):
 class SettingsTests(Folders):
     def test_defaults_when_there_is_no_file(self):
         self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
-                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None})
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}})
 
     def test_round_trip(self):
         path = self.path("ChaosDesk", "settings.json")
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
         self.assertEqual(cd.load_settings(path),
-                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None})
+                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}})
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": [], "applying": ["A"]}, path)
         self.assertEqual(cd.load_settings(path)["applying"], ["A"])
 
@@ -78,7 +78,7 @@ class SettingsTests(Folders):
         self.assertEqual(cd.load_settings(path)["addons"], None)
         with open(path, "w") as f:
             json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
-        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None})
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}})
 
 
     def test_display_mode_in_the_settings(self):
@@ -1298,6 +1298,67 @@ class HudTests(unittest.TestCase):
         self.assertEqual(self.read(), "PlayerPicture = 0\r\n")
         self.assertFalse(cd.hud_settings(self.user)["picture"])
         cd.clear_picture(self.user, running=lambda: False)             # twice is fine
+
+    def test_a_side_has_its_own_picture(self):
+        cd.set_picture(self.user, self.picture((400, 400)), running=lambda: False, side="china")
+        self.assertEqual(self.read(), "PlayerPictureChina = 1000\r\n")
+        self.assertTrue(os.path.isfile(os.path.join(self.user, "Textures", "GXOwnPicture_china.tga")))
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_PICTURE)))       # the one for every side is not touched
+        self.assertEqual(cd.side_pictures(self.user), {"usa": False, "china": True, "gla": False})
+        self.assertFalse(cd.hud_settings(self.user)["picture"])
+        cd.clear_picture(self.user, running=lambda: False, side="china")
+        self.assertEqual(self.read(), "PlayerPictureChina = 0\r\n")
+        self.assertEqual(cd.side_pictures(self.user), {"usa": False, "china": False, "gla": False})
+        for change in (lambda: cd.set_picture(self.user, self.picture(), running=lambda: False, side="..\\x"),
+                       lambda: cd.clear_picture(self.user, running=lambda: False, side="boss")):
+            with self.assertRaises(cd.DeskError):
+                change()
+        self.assertEqual(cd.side_pictures(None), {"usa": False, "china": False, "gla": False})
+
+    def test_faction_logo_looks(self):
+        self.assertEqual(cd.logo_settings(None), {"look": "default", "place": "corner"})
+        with open(os.path.join(self.user, cd.OPTIONS_FILE), "w") as f:
+            f.write("Resolution = 2560 1600\n")
+        cd.set_logo_look(self.user, "flat", running=lambda: False)
+        first = {}
+        for side in cd.SIDES:
+            for name, edge in (("GXLogo_", 512), ("GXLogoSmall_", 128)):
+                with open(os.path.join(self.user, "Textures", f"{name}{side}.tga"), "rb") as f:
+                    first[name + side] = tga = f.read()
+                self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                                 (edge, edge, 32, 18 + edge * edge * 4))
+                self.assertEqual(tga[18:22], bytes(4))                  # see-through around the logo
+        self.assertEqual((self.read(), cd.logo_settings(self.user)["look"]), ("PlayerLogoLook = 1\r\n", "flat"))
+        cd.set_logo_look(self.user, "metal", running=lambda: False)
+        with open(os.path.join(self.user, "Textures", "GXLogo_usa.tga"), "rb") as f:
+            self.assertNotEqual(f.read(), first["GXLogo_usa"])
+        self.assertEqual(self.read(), "PlayerLogoLook = 2\r\n")
+        cd.set_logo_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.logo_settings(self.user)["look"]), ("PlayerLogoLook = 0\r\n", "default"))
+        with self.assertRaises(cd.DeskError):
+            cd.set_logo_look(self.user, "gold", running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_logo_look(self.user, "flat", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_the_big_logo_keeps_its_shape_on_the_users_screen(self):
+        for screen in ((2560, 1600), (1920, 1080), (1024, 768)):
+            big, small = cd._logo_pictures("metal", "china", screen)      # the China logo is nearly round
+            left, top, right, bottom = big.getbbox()
+            shown = ((right - left) / 512 * cd.LOGO_BOX[0] * screen[0] / 1920) / ((bottom - top) / 512 * cd.LOGO_BOX[1] * screen[1] / 1080)
+            self.assertAlmostEqual(shown, 942 / 1006, delta=0.02)
+            self.assertEqual((big.size, small.size), ((512, 512), (128, 128)))
+            box = small.getbbox()
+            self.assertTrue(box[0] >= 16 and box[1] >= 16 and box[2] <= 112 and box[3] <= 112)
+
+    def test_logo_place(self):
+        for place, number in (("behind", 2), ("off", 0), ("corner", 1)):
+            cd.set_picture_logo(self.user, place, running=lambda: False)
+            self.assertEqual((self.read(), cd.logo_settings(self.user)["place"]), (f"PlayerPictureLogo = {number}\r\n", place))
+        self.write("PlayerPictureLogo = 9\r\nPlayerLogoLook = 7\r\n")
+        self.assertEqual(cd.logo_settings(self.user), {"look": "default", "place": "corner"})
+        with self.assertRaises(cd.DeskError):
+            cd.set_picture_logo(self.user, "top", running=lambda: False)
 
     def test_a_line_without_its_file_is_no_picture(self):
         self.write("PlayerPicture = 750\r\n")
