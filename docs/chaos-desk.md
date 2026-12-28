@@ -323,8 +323,8 @@ User check: press Build (or Build again) and watch the step text and bar move; S
 
 ## Keys page (2026-12-24)
 
-A second page in the top bar, **Keys**, lists the keys and key combinations the game really has. It only shows:
-no control on it changes anything, so it also opens while the game runs. To change a key, use Vanguard's launcher.
+A second page in the top bar, **Keys**, lists the keys and key combinations the game really has. It is locked until
+**Edit keys** is pressed (see "Change keys" below), so it also opens while the game runs.
 
 - **Where the list comes from:** our game build writes its final key table to `<user data>\GXKeyList.txt` at every
   start (fork branch `key-list`). Field Desk reads that file (`chaos_desk.read_key_list`, `keys_page`). Contract:
@@ -352,6 +352,44 @@ User checks (Keys page):
 3. Type "group" in the search box: only the four group rows stay.
 4. Pick Zero Hour in Library, open Keys: it says the list is from Shockwave Chaos.
 5. With the game running, the Keys page still opens and shows the list.
+
+### Change keys (2026-12-28, branch `field-desk-keys`)
+
+Asked by the user: "locked first; if I want to edit, I must press a button to edit; the button will be a save button if
+there is an edit, if not a cancel button". No new game build is needed: the game reads both key files at every start.
+
+- **One button:** Edit keys -> Cancel (nothing changed) -> Save (as soon as something changed). **Undo all** and an Undo
+  on each row take changes back; the button is Cancel again when none is left. Nothing is written before Save. A refused
+  Save ("Close the game first.") keeps the changes on the page.
+- **A key:** Change on its row, press the new key. The page checks it at once: free, taken (Swap the two / Take it, the
+  other gets no key), or not possible, with the reason. "Back to X" gives the normal key.
+- **A build button's letter:** the Build buttons box shows one menu of the picked mod at a time, with the game's
+  pictures. Click a picture, press a letter; Backspace takes the letter away. Two buttons on one letter are amber: the
+  game gives the letter to the first only. **Fix it for me** gives the others a free letter (their own name's letters
+  first, letters that do something alone such as S last); **Fix all of them** does it for every menu of the mod (96 of
+  826 in Chaos 49 with our add-ons, 0 left after it). A letter belongs to the button, so it changes in every menu that has it.
+- **Use my keys** (the on/off switch): off takes our lines out of the game's files, the changes are kept for later.
+- **Fixed on purpose:** Ctrl/Alt/Shift alone, the number row (groups) and F1-F8 (saved views), Esc, the two "a step" camera turns, Caps Lock (range
+  rings). Vanguard's added keys (Guard Close, Load up ...) need Ctrl, Alt or Shift: the game does not take them alone.
+
+Code: `tools/chaos_desk_keys.py` (rules, clashes, the two files), `tools/chaos_desk_menus.py` (the mod's menus, letters,
+pictures; kept in `%LOCALAPPDATA%\ChaosDesk\menus`), `ui/app.js` from "the Keys page". What it rests on:
+
+- `GXUserKeys.ini`: a `CommandMap` block merges into the action's record, so only `Key` and `Modifiers` are written; the
+  last block wins. **An unknown action name there stops the game from starting**, so a name is written only when the
+  staged exe holds it as a whole word, and the file is replaced in one step.
+- `CommandButtonHotKeys.ini`: `<button> = <letter>` or `none`; `GXGuardCloseKey = CTRL+KEY_G` and its kind; the idle
+  worker goes there as `GXIdleWorkerKey` because that line beats every CommandMap block.
+- Ours is a marked section at the end of each file; every other line stays (Vanguard's launcher writes both files). Play
+  puts the section back when another program dropped it.
+- Actions the engine fills in itself (FPS, time scale, pause, screenshots, idle worker ...) cannot be left without a key.
+
+User checks (Change keys):
+
+6. Keys -> Edit keys: the button says Cancel; change Scatter to Ctrl+D: it says Save. Undo: Cancel again.
+7. Save, start a match: Ctrl+D scatters the selected units, X does nothing.
+8. Build buttons -> your general -> Construction Dozer -> Fix it for me -> Save: in the game the amber button now has a key.
+9. Use my keys off: the normal keys are back in the next match. On: yours again.
 
 ## Button icons and colours (2026-12-24)
 

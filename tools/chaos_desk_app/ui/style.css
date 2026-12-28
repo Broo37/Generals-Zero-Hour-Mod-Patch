@@ -169,7 +169,7 @@ button:disabled { cursor: default; }
 .log { margin-top: 14px; }
 .pending { color: var(--wait); font-size: 14px; font-weight: 500; }
 
-/* ---- Keys: the game's own list, read only */
+/* ---- Keys: the game's own list, locked until Edit keys is pressed */
 .keys { min-height: 0; overflow-y: auto; padding: 30px 44px 40px; }
 .keyshead { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 40px; flex-wrap: wrap; max-width: 1500px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
 .keyshead .title { padding: 0; border: 0; min-width: 0; }
@@ -204,6 +204,55 @@ kbd {
 .unbound summary { cursor: pointer; font-weight: 500; padding: 4px 0; }
 .unbound p { margin-top: 8px; max-width: 110ch; color: var(--dim); font-size: 13.5px; line-height: 1.6; }
 .keysnote { margin-top: 26px; color: var(--dim); font-size: 13px; }
+.keybar { position: sticky; top: -30px; z-index: 5; display: flex; align-items: center; gap: 12px; max-width: 1500px; margin-top: 6px; padding: 12px 0; background: var(--page); }
+.keybar .on { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; font-size: 14px; }
+.keybar .words { color: var(--dim); font-size: 13.5px; }
+.keybar .words.due { color: var(--wait); }
+#keys-edit { min-width: 118px; }
+.quiet.save { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700; }
+.quiet.save:hover:not(:disabled) { background: var(--blue-up); border-color: var(--blue-up); color: #fff; }
+.keytwo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 20px; align-items: start; max-width: 1500px; padding-top: 20px; }
+@media (max-width: 1100px) { .keytwo { grid-template-columns: minmax(0, 1fr); } }
+.keytwo .keysec li { grid-template-columns: 216px minmax(0, 1fr) auto; }
+.keytwo li.ed { background: #1b2636; box-shadow: inset 3px 0 0 var(--blue-up); }
+.keytwo .end { display: flex; align-items: center; gap: 6px; }
+.keytwo .fixed { color: #6d7785; font-size: 12.5px; cursor: help; }
+.keytwo .nokey { color: var(--dim); font-size: 13px; }
+.keytwo kbd.new { border-color: var(--blue-up); color: #cfe0ff; }
+.waitkey { padding: 4px 12px; border: 1px dashed var(--blue-up); border-radius: 6px; color: var(--blue-up); font-size: 13px; font-weight: 700; }
+.what .said { display: block; margin-top: 6px; color: var(--wait); font-size: 13.5px; }
+.what .tag.due { border-color: var(--wait-low); color: var(--wait); }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mk { padding: 4px 11px; background: transparent; border: 1px solid var(--line); border-radius: 6px; color: var(--soft); font-size: 12.5px; white-space: nowrap; }
+.mk:hover:not(:disabled) { border-color: #3a4658; background: var(--panel); color: var(--ink); }
+.mk:disabled { opacity: .45; }
+.mk.strong { color: var(--ink); font-weight: 700; border-color: var(--slate-low); }
+.mk.go { background: var(--blue); border-color: var(--blue); color: #fff; }
+.mk.go:hover:not(:disabled) { background: var(--blue-up); border-color: var(--blue-up); color: #fff; }
+
+/* the build buttons: one menu as it stands on the game's bar, seven to a row */
+.keymenu { max-width: 1500px; margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--lib); overflow: hidden; }
+.keymenu.away { display: none; }
+.keymenu h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 700; }
+.keymenu h3 .ic { color: var(--blue-up); }
+.keymenu h3 select { max-width: 320px; }
+.keymenu h3 .mk { margin-left: auto; }
+.keymenu .g { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px 10px; padding: 18px 16px 12px; }
+.keymenu .b { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 6px 2px; background: none; border: 1px solid transparent; border-radius: 6px; text-align: center; font-size: 12.5px; line-height: 1.35; color: var(--soft); }
+.keymenu button.b:hover:not(:disabled) { background: var(--panel); }
+.keymenu .pic { position: relative; width: 100px; aspect-ratio: 5 / 4; margin-bottom: 7px; border: 2px solid #2b3646; border-radius: 4px; background: var(--panel) center / 100% 100% no-repeat; }
+.keymenu .pic kbd { position: absolute; left: 3px; bottom: 3px; min-width: 24px; padding: 2px 6px; background: #12161cee; font-weight: 700; }
+.keymenu .pic kbd.none { color: var(--dim); }
+.keymenu .b small { color: var(--dim); font-size: 11.5px; }
+.keymenu .b.new .pic { border-color: var(--blue-up); }
+.keymenu .b.bad .pic { border-color: var(--wait); }
+.keymenu .b.bad .pic kbd { background: var(--wait); color: #1a1206; }
+.keymenu .b.bad .pic kbd.none { text-decoration: line-through; }
+.keymenu .b.bad .nm { color: var(--wait); }
+.keymenu .b.ed { background: #1b2636; border: 1px dashed var(--blue-up); }
+.keymenu p { padding: 0 16px 14px; color: var(--soft); font-size: 13.5px; }
+.keymenu p.due { color: var(--wait); }
+.keymenu p.all { color: var(--dim); }
 
 /* ---- a level row (volume, scroll speed): a slider and what it says */
 .level { display: flex; align-items: center; gap: 12px; }
