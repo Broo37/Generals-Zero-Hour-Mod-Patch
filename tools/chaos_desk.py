@@ -15,6 +15,7 @@ Nothing here changes a file while the game runs.
 """
 import json
 import os
+import re
 import subprocess
 import threading
 import time
@@ -52,7 +53,7 @@ BAD_FULLSCREEN = "Pick a screen size your monitor has."
 
 def _defaults():
     return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
-            "display_mode": "borderless", "guides_dir": None}
+            "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None}
 
 
 def _names(value):
@@ -83,6 +84,9 @@ def load_settings(path=SETTINGS):
         out["display_mode"] = data["display_mode"]      # the Window row: a flag on the Play command, not a file key
     if isinstance(data.get("guides_dir"), str) and data["guides_dir"]:
         out["guides_dir"] = data["guides_dir"]          # where the Maps page looks for the user's mission notes
+    for key in ("girls_folder", "picture_file"):        # where the girls' pictures / the emblem picture were taken from
+        if isinstance(data.get(key), str) and data[key]:
+            out[key] = data[key]
     return out
 
 
@@ -91,7 +95,8 @@ def save_settings(settings, path=SETTINGS):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
-                                                    "display_mode", "guides_dir")}, f, indent=2)
+                                                    "display_mode", "guides_dir", "girls_folder", "picture_file")},
+                  f, indent=2)
     os.replace(tmp, path)
 
 
@@ -283,13 +288,12 @@ def addon_picture_file(name, game_dir=vm.GAME_DIR, repo=REPO, table=None):
     return full if full and os.path.isfile(full) else ""
 
 
-def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=PICTURE_DIR, table=None):
-    """One add-on's picture as a JPEG data URI, at most ADDON_SMALL (or ADDON_LARGE) wide; "" when it has none or
+def _preview_uri(source, large, cache_dir):
+    """A picture file as a JPEG data URI, at most ADDON_SMALL (or ADDON_LARGE) wide; "" when there is none or
     anything goes wrong. The shrunk copy is kept in `cache_dir` until the file changes."""
     import base64
     import hashlib
     try:
-        source = addon_picture_file(name, game_dir, repo, table)
         if not source:
             return ""
         widest = ADDON_LARGE if large else ADDON_SMALL
@@ -318,6 +322,39 @@ def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=
         return ""
     return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii") if data else ""
 
+
+def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=PICTURE_DIR, table=None):
+    """One add-on's picture as a JPEG data URI (see _preview_uri); "" when it has none."""
+    try:
+        source = addon_picture_file(name, game_dir, repo, table)
+    except Exception:                                  # noqa: BLE001 - a picture must never stop the window
+        return ""
+    return _preview_uri(source, large, cache_dir)
+
+
+# A preview picture per Settings row, shown small in the row and large on a click. Game pictures stay out of git
+# (the repository is public): a row whose file is not on this PC simply has no picture.
+SETTING_PICTURES = {     # the row's name, lower case -> a file in the repository
+    "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
+    "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
+}
+
+
+def setting_picture_file(name, repo=REPO, table=None):
+    """The picture file of one Settings row, or ""."""
+    rel = (SETTING_PICTURES if table is None else table).get(name.lower()) if isinstance(name, str) else None
+    full = os.path.join(repo, *rel.split("/")) if rel else ""
+    return full if full and os.path.isfile(full) else ""
+
+
+def setting_pictures(repo=REPO, table=None):
+    """The Settings rows that have a picture on this PC, by name (lower case)."""
+    return sorted(n for n in (SETTING_PICTURES if table is None else table) if setting_picture_file(n, repo, table))
+
+
+def setting_picture(name, large=False, repo=REPO, cache_dir=PICTURE_DIR, table=None):
+    """One Settings row's picture as a JPEG data URI (see _preview_uri); "" when it has none."""
+    return _preview_uri(setting_picture_file(name, repo, table), large, cache_dir)
 
 def list_addons(game_dir=vm.GAME_DIR):
     """Every add-on folder GenLauncher has for Chaos, with what it changes where we know it. `ready`: it can be
@@ -631,7 +668,7 @@ def set_picture(user_dir, source, running=None):
 
 GIRLS_FILE = "GXGirl.ini"                           # "Girls = Off", "GoodNews = Off", and her own lines (UTF-8)
 GIRL_NAMES = ("usa", "china", "gla")
-GIRL_FACES = ("calm", "happy", "worried", "panic", "angry")
+GIRL_FACES = ("calm", "happy", "worried", "panic", "angry", "explain")    # explain: the tooltip card
 GIRL_PICTURE = os.path.join("Textures", "GXGirl_{}.tga")      # GXGirl_usa_happy.tga: 512 x 512, see-through around her
 _SAYS_OFF = ("off", "no", "false", "0")
 GIRLS_FILE_LIMIT = 8000                             # the game reads 8191 bytes of the file and no more
@@ -640,7 +677,7 @@ VOICES_END = "; each girl's own lines: to here"
 
 
 def girls_state(user_dir):
-    """The two switches and which of the 15 pictures the game's folder holds (as "usa_happy")."""
+    """The two switches and which of the 18 pictures the game's folder holds (as "usa_happy")."""
     lines = _hud_lines(user_dir, GIRLS_FILE, "utf-8") if user_dir else {}
     wanted = [f"{girl}_{face}" for girl in GIRL_NAMES for face in GIRL_FACES]
     have = [n for n in wanted if user_dir and os.path.isfile(os.path.join(user_dir, GIRL_PICTURE.format(n)))]
@@ -790,6 +827,28 @@ def set_rings(user_dir, on, running=None):
     _hud_write(user_dir, "Rings", "On" if on else "Off", RINGS_FILE, "ascii")
 
 
+RING_LOOKS = ("Classic", "Lite", "Busy")            # "Look = ..." in GXRings.ini; no line = Classic (fork: ring-looks)
+RING_LOOK_FILES = ("GXRingLooks.txt", os.path.join("Textures", "GXRing_*.tga"))   # what Lite and Busy are drawn from
+
+
+def ring_look(user_dir):
+    """{"look", "choices", "ready"}: how your own range rings are drawn. Without the look's pictures in the user
+    folder ("ready" False) the game draws Classic whatever the line says."""
+    import glob
+    word = _hud_lines(user_dir, RINGS_FILE).get("look", "").strip().lower() if user_dir else ""
+    look = next((c for c in RING_LOOKS if c.lower() == word), RING_LOOKS[0])
+    ready = bool(user_dir) and os.path.isfile(os.path.join(user_dir, RING_LOOK_FILES[0])) \
+        and bool(glob.glob(os.path.join(glob.escape(user_dir), RING_LOOK_FILES[1])))
+    return {"look": look, "choices": list(RING_LOOKS), "ready": ready}
+
+
+def set_ring_look(user_dir, look, running=None):
+    if look not in RING_LOOKS:
+        raise DeskError(f"The ring look can be: {', '.join(RING_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Look", look, RINGS_FILE, "ascii")
+
+
 GUARD_MODES = ("plain", "close", "hold")            # as Chaos made it / never chase / never chase and never move
 
 
@@ -822,6 +881,292 @@ def subtitles_on(user_dir):
 def set_subtitles(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "Subtitles", 1 if on else 0)
+
+
+def objectives_on(user_dir):
+    """The objective list of our Vanguard build: "Objectives" in GXHud.ini, on unless the line is there and is not a
+    number other than 0 (the game: GameClient/GXObjectives.h, read with gxHudSetting("Objectives", 1))."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("objectives")
+    return True if value is None else _number(value) != 0
+
+
+def set_objectives(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Objectives", 1 if on else 0)
+
+
+def aim_circles_on(user_dir):
+    """The moving aim circles of our Vanguard build (guard spot, powers, area weapons): "AimCircles" in GXHud.ini, on
+    unless the line is there and is not a number other than 0 (the game: gxHudSetting("AimCircles", 1))."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("aimcircles")
+    return True if value is None else _number(value) != 0
+
+
+def set_aim_circles(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "AimCircles", 1 if on else 0)
+
+
+def tooltip_card_on(user_dir):
+    """The tooltip card of our Vanguard build (bars, GND / AIR badges and a header for a unit or a building you can
+    build): "TooltipCard" in GXHud.ini, on unless the line is there and is not a number other than 0 (the game:
+    GameClient/GXTooltipDraw.h cardSetting)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("tooltipcard")
+    return True if value is None else _number(value) != 0
+
+
+def set_tooltip_card(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "TooltipCard", 1 if on else 0)
+
+
+CARD_SIZES = ("large", "tight", "compact", "small")  # TooltipCardSize 0 to 3 (the game: GameClient/GXTooltipCard.h sizeOf)
+CARD_SIZE_USUAL = "compact"                          # the game's own, without the line
+
+
+def card_size(user_dir):
+    """The size of the tooltip card: "TooltipCardSize" in GXHud.ini, 0 the largest (the first card). Anything else
+    than a number the game knows is the game's own size, as the game reads it (GXTooltipDraw.h cardSize)."""
+    if not user_dir:
+        return CARD_SIZE_USUAL
+    value = _hud_lines(user_dir).get("tooltipcardsize")
+    number = re.match(r"\s*[+-]?\d+", value or "")          # as the game's strtol reads it
+    if not number or not 0 <= int(number.group()) < len(CARD_SIZES):
+        return CARD_SIZE_USUAL
+    return CARD_SIZES[int(number.group())]
+
+
+def set_card_size(user_dir, size, running=None):
+    if size not in CARD_SIZES:
+        raise DeskError(f"The tooltip card can be: {', '.join(CARD_SIZES)}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "TooltipCardSize", CARD_SIZES.index(size))
+
+
+def tooltip_girl_on(user_dir):
+    """The faction girl's line about the unit at the foot of the tooltip card: "TooltipGirl" in GXHud.ini, on unless
+    the line is there and is not a number other than 0 (the game: GameClient/GXTooltipDraw.h girlSetting)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("tooltipgirl")
+    return True if value is None else _number(value) != 0
+
+
+def set_tooltip_girl(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "TooltipGirl", 1 if on else 0)
+
+
+OFF_ON = ((0, "Off"), (1, "On"))
+COSTS_MOST, COSTS_SOME = "Costs the most FPS", "Costs some FPS"
+# The battlefield looks of our Vanguard build (the game: GameClient/GXBattlefieldLooks.h), all in GXHud.ini:
+# (part, key, the game's own value when the line is missing, choices, icon, name, note, FPS cost).
+# The cost is in words: the runs of 2026-12-26 agreed on which rows cost the most, but not on a percentage. No words = little.
+# With two choices the row is a switch, with more a line of buttons. Keep the values in step with the game's.
+BATTLE_LOOKS = (
+    ("Blasts", "NewFire", 1, OFF_ON, "heat", "New fire", "Flames and fireballs roll and burn out instead of being one flat picture.", ""),
+    ("Blasts", "BattleScars", 1, OFF_ON, "texture", "Battle scars", "Burn marks stay on the ground for 15 minutes.", ""),
+    ("Blasts", "Craters", 1, OFF_ON, "shadow-flat", "Craters", "Big blasts leave a dent in the ground. For the eye only: units drive over it as before.", ""),
+    ("Blasts", "ShockwaveRings", 1, OFF_ON, "rings", "Shockwave rings", "A ring of dust runs out from big blasts.", ""),
+    ("Blasts", "GlowTracers", 1, OFF_ON, "speed", "Glowing bullets", "Tracer bullets are streaks of light.", ""),
+    ("Blasts", "CameraShakeStrength", 100, ((0, "None"), (50, "Less"), (100, "Normal"), (200, "Strong")), "pulse",
+     "Camera shake", "How much the screen shakes from a blast near where you look.", ""),
+    ("Wrecks and bodies", "TankDeaths", 1, OFF_ON, "wrench", "Turrets fly off", "A tank that blows up throws its turret.", COSTS_SOME),
+    ("Wrecks and bodies", "BurningWrecks", 1, OFF_ON, "burst", "Burning wrecks", "Wrecks burn and glow before they go dark.", ""),
+    ("Wrecks and bodies", "Ragdolls", 1, OFF_ON, "aide", "Limp bodies", "Shot and blasted infantry fall limp instead of all falling the same way.", ""),
+    ("Wind and ground", "Wind", 1, OFF_ON, "wind", "Wind", "Trees sway in gusts and smoke drifts, all one way on a map.", COSTS_SOME),
+    ("Wind and ground", "BlowingSand", 1, OFF_ON, "cloud", "Blowing sand and snow", "Streaks over the ground on desert and snow maps. Needs Wind.", ""),
+    ("Wind and ground", "SmokeShadows", 1, OFF_ON, "shadow-flat", "Smoke shadows", "Smoke darkens the ground under it.", ""),
+    ("Wind and ground", "GroundDust", 1, OFF_ON, "mountain", "Dust follows the ground", "Dust rings lie on hills instead of cutting through them.", ""),
+    ("Wind and ground", "HelicopterDust", 1, OFF_ON, "follow", "Helicopter dust", "Low helicopters blow dust, or spray over water.", ""),
+    ("Wind and ground", "WaterWakes", 1, OFF_ON, "waves", "Boat wakes", "Boats leave wakes, and things that fall in the water splash.", ""),
+    ("Fog and weather", "SmoothFog", 2, ((0, "Off"), (1, "A little"), (2, "Medium"), (3, "Soft")), "fog",
+     "Round fog edge", "The edge of the fog of war is a soft curve instead of square steps.", ""),
+    ("Fog and weather", "BetterSnow", 1, OFF_ON, "star", "Better snow", "Deeper, softer snowfall on maps where it snows.", COSTS_MOST),
+    ("Fog and weather", "Rain", 0, ((0, "Off"), (1, "Some maps"), (2, "Every map")), "drop",
+     "Rain", "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", ""),
+)
+
+
+def battle_looks(user_dir):
+    """The rows of the Battle effects page, each with the value the game will read. A line that is not a number is 0,
+    as the game reads it; a value between the choices shows as the nearest one."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+    rows = []
+    for part, key, default, choices, icon, name, note, cost in BATTLE_LOOKS:
+        text = lines.get(key.lower())
+        value = default if text is None else _number(text)
+        if choices is OFF_ON:
+            value = 1 if value != 0 else 0
+        rows.append({"part": part, "key": key, "value": min((c[0] for c in choices), key=lambda c: abs(c - value)),
+                     "choices": [list(c) for c in choices], "flip": choices is OFF_ON, "icon": icon, "name": name,
+                     "note": note, "cost": cost})
+    return rows
+
+
+def set_battle_look(user_dir, key, value, running=None):
+    row = next((r for r in BATTLE_LOOKS if r[1] == key), None)
+    if row is None or type(value) is not int or value not in [c[0] for c in row[3]]:
+        raise DeskError("That is not a battle effect.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, value)
+
+
+def set_all_battle_looks(user_dir, on, running=None):
+    """Everything as the game has it (on), or everything off for the most FPS. The camera shake is left alone: it costs
+    nothing."""
+    _hud_gate(user_dir, running)
+    _hud_write_all(user_dir, [(r[1], r[2] if on else 0) for r in BATTLE_LOOKS if r[1] != "CameraShakeStrength"])
+
+
+# The First Person page of the game's own Options screen, the same rows (the game: GameClient/GXFirstPersonRule.h), all in
+# GXHud.ini: (part, key, the game's own value, lowest, highest, the key it needs or "", icon, name, note). 0 to 1 is a
+# switch, anything else a slider. Keep them in step with the game's: a test compares them when the fork is on this PC.
+FIRST_PERSON_ON = "UnitEyes"
+FIRST_PERSON = (
+    ("", "UnitEyes", 1, 0, 1, "", "eye", "First person", "Ctrl+E looks out of the eyes of the unit you selected. Off: the key does nothing."),
+    ("Soldier", "PlaySoldier", 1, 0, 1, "UnitEyes", "aide", "Play the soldier yourself", "E in a soldier's eyes: walk, jump and shoot with it. Missions, challenges and skirmish."),
+    ("Soldier", "PlaySoldierAtOnce", 0, 0, 1, "PlaySoldier", "play", "Play at once", "Ctrl+E on your own soldier starts to play it, without the E."),
+    ("Soldier", "SoldierAlwaysRuns", 0, 0, 1, "PlaySoldier", "speed", "Always run", "The soldier runs, and walks while you hold Shift."),
+    ("Soldier", "SoldierGun", 1, 0, 1, "UnitEyes", "gun", "Gun in the hands", "The soldier's gun and hands in the picture."),
+    ("Soldier", "SoldierGunMoves", 1, 0, 1, "SoldierGun", "waves", "Gun moves along", "The gun swings a little when you walk and turn."),
+    ("Soldier", "SoldierGunKicks", 1, 0, 1, "SoldierGun", "burst", "Kick and fire", "The gun jumps back at every shot, with fire at its end."),
+    ("Soldier", "SniperScope", 1, 0, 1, "SoldierGun", "focus", "Sniper scope", "The right button looks through the scope of a sniper rifle."),
+    ("Soldier", "SoldierGunSize", 100, 60, 140, "SoldierGun", "resize", "Size of the gun", "How much of the picture the gun fills."),
+    ("Picture and mouse", "SoldierCross", 1, 0, 1, "PlaySoldier", "aim", "Cross in the middle", "Red: an enemy you can hit. Orange: too far. Green: a friend."),
+    ("Picture and mouse", "SoldierHealth", 1, 0, 1, "PlaySoldier", "shield", "Health and shots", "The soldier's health and the shots left, at the bottom left."),
+    ("Picture and mouse", "FirstPersonHelp", 1, 0, 1, "UnitEyes", "keyboard", "Help with the keys", "The keys at the bottom when you begin. H shows them any time."),
+    ("Picture and mouse", "MouseUpsideDown", 0, 0, 1, "UnitEyes", "mouse", "Mouse up looks down", "Up and down of the mouse are swapped."),
+    ("Picture and mouse", "CloserStays", 0, 0, 1, "UnitEyes", "right-click", "Look closer stays on", "One click of the right button looks closer, the next one goes back. Off: hold it."),
+    ("Picture and mouse", "FirstPersonMouse", 100, 20, 300, "UnitEyes", "speed", "Mouse speed", "How fast the mouse turns your head."),
+    ("Picture and mouse", "FirstPersonWidth", 75, 60, 110, "UnitEyes", "monitor", "Width of the view", "How many degrees you see from left to right."),
+    ("Tanks and cars", "DriveTanks", 1, 0, 1, "UnitEyes", "tank", "Drive tanks", "E in the eyes of a tank or a car: drive it, turn its turret and shoot. Missions, challenges and skirmish."),
+    ("Tanks and cars", "DriveTanksBehind", 0, 0, 1, "DriveTanks", "camera", "Start behind it", "You begin behind the tank, not in the commander's seat. The wheel changes it any time."),
+    ("Tanks and cars", "DriveTanksLook", 0, 0, 1, "DriveTanks", "mouse", "Mouse steers", "W drives where you look, the tank turns there by itself. Off: A and D turn it."),
+)
+_first_person_known = {}                            # {(exe, time, size): the keys it holds}, the last exe only
+
+
+def first_person_keys(run_dir=RUN_DIR):
+    """The keys of FIRST_PERSON the staged game knows: a build from before the page has none, one without the tanks not
+    theirs. The exe is read again only after it changes."""
+    path = os.path.join(run_dir, EXE)
+    try:
+        stat = os.stat(path)
+        mark = (path, stat.st_mtime_ns, stat.st_size)
+        if mark not in _first_person_known:
+            with open(path, "rb") as f:
+                data = f.read()
+            keys = frozenset(row[1] for row in FIRST_PERSON if b"\0" + row[1].encode("ascii") + b"\0" in data)
+            _first_person_known.clear()
+            _first_person_known[mark] = keys
+        return _first_person_known[mark]
+    except OSError:
+        return frozenset()
+
+
+def first_person(user_dir, run_dir=RUN_DIR):
+    """The rows of the First person page, those the staged game knows, each with the value the game will read: its own
+    without a line or a number, else kept inside the row's limits. "counts" is false while something it needs is off."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+    known, values, needs = first_person_keys(run_dir), {}, {}
+    for part, key, usual, low, high, need, icon, name, note in FIRST_PERSON:
+        number = re.match(r"[+-]?\d+", lines.get(key.lower(), ""))
+        values[key], needs[key] = min(max(int(number.group()), low), high) if number else usual, need
+
+    def counts(key):
+        need = needs[key]
+        return not need or (values[need] != 0 and counts(need))
+
+    return [{"part": part, "key": key, "value": values[key], "usual": usual, "range": [low, high],
+             "flip": (low, high) == (0, 1), "unit": "\u00b0" if key == "FirstPersonWidth" else "%", "counts": counts(key),
+             "icon": icon, "name": name, "note": note}
+            for part, key, usual, low, high, need, icon, name, note in FIRST_PERSON if key in known]
+
+
+def set_first_person(user_dir, key, value, running=None):
+    row = next((r for r in FIRST_PERSON if r[1] == key), None)
+    if row is None or type(value) is not int or not row[3] <= value <= row[4]:
+        raise DeskError("That is not a first person setting.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, key, value)
+
+
+def reset_first_person(user_dir, run_dir=RUN_DIR, running=None):
+    """The page's Defaults: every row the staged game knows back to the game's own value, as the game's button does."""
+    known = first_person_keys(run_dir)
+    _hud_gate(user_dir, running)
+    if known:
+        _hud_write_all(user_dir, [(r[1], r[2]) for r in FIRST_PERSON if r[1] in known])
+
+
+SALVAGE_COST, SALVAGE_SECONDS = 4000, 60            # the game's own, when GXHud.ini names none (Common/GXFullSalvage.h)
+SALVAGE_PICTURE = os.path.join("Textures", "GXFullSalvage.tga")     # 256 x 256; the drawing is its top left 250 x 200
+SALVAGE_ART = os.path.join(REPO, "tools", "pictures", "gx_full_salvage.png")
+SALVAGE_SIDE, SALVAGE_SIZE = 256, (250, 200)
+
+
+def salvage_state(user_dir):
+    """The Full Salvage upgrade of our Vanguard build: a Black Market upgrade that gives every vehicle its full
+    salvage level. "FullSalvageUpgrade" in GXHud.ini puts its button there (off unless a number other than 0);
+    FullSalvageCost and FullSalvageSeconds are its price and time, kept inside what the game allows."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+
+    def whole(key, usual, low, high):
+        try:
+            return min(max(int(lines.get(key)), low), high)
+        except (TypeError, ValueError):             # no line, or not a number: the game keeps its own
+            return usual
+
+    return {"on": _number(lines.get("fullsalvageupgrade")) != 0,
+            "cost": whole("fullsalvagecost", SALVAGE_COST, 0, 100000),
+            "seconds": whole("fullsalvageseconds", SALVAGE_SECONDS, 1, 3600)}
+
+
+def set_salvage(user_dir, on, running=None, art=SALVAGE_ART):
+    """Switch the Black Market button. Switching it on also puts the button's picture where the game looks for it;
+    without one the game borrows a salvage picture of the mod."""
+    _hud_gate(user_dir, running)
+    if on and os.path.isfile(art):
+        from PIL import Image
+        try:
+            with Image.open(art) as opened:
+                drawing = opened.convert("RGBA").resize(SALVAGE_SIZE, Image.LANCZOS)
+        except Exception as e:                      # PIL raises many kinds for a file that is not a picture
+            raise DeskError("The Full Salvage picture could not be read.") from e
+        square = Image.new("RGBA", (SALVAGE_SIDE, SALVAGE_SIDE), (0, 0, 0, 0))
+        square.paste(drawing, (0, 0))
+        header = (bytes([0, 0, 2]) + bytes(9) + SALVAGE_SIDE.to_bytes(2, "little") + SALVAGE_SIDE.to_bytes(2, "little")
+                  + bytes([32, 8]))
+        rows = [square.crop((0, y, SALVAGE_SIDE, y + 1)).tobytes("raw", "BGRA") for y in range(SALVAGE_SIDE - 1, -1, -1)]
+        target = os.path.join(user_dir, SALVAGE_PICTURE)
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target + ".new", "wb") as f:
+                f.write(header + b"".join(rows))
+            os.replace(target + ".new", target)
+        except OSError as e:
+            raise DeskError(f"Could not save the Full Salvage picture: {e}") from e
+    _hud_write(user_dir, "FullSalvageUpgrade", 1 if on else 0)
+
+
+def subtitles_eva(user_dir):
+    """EVA's own announcements as subtitles too: "SubtitlesEva" in GXHud.ini; the game shows them only with
+    Subtitles on as well."""
+    if not user_dir:
+        return False
+    return _number(_hud_lines(user_dir).get("subtitleseva")) != 0
+
+
+def set_subtitles_eva(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "SubtitlesEva", 1 if on else 0)
 
 
 def font_file(user_dir):

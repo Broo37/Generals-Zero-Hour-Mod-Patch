@@ -813,12 +813,23 @@ class TooltipEmojiTests(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_emoji_files_have_the_tooltip_cards_pictures(self):
+        self.assertEqual(vm.CARD_EMOJI_NAMES, ("Time", "KindVehicle", "KindAircraft", "KindInfantry", "KindBuilding", "Crown"))  # GXTooltipDraw.h
+        files = vm.emoji_files()
+        blocks = [b for b in files[vm.CARD_EMOJI_INI].decode("ascii").split("MappedImage ")[1:]]
+        self.assertEqual([b.split()[0] for b in blocks], ["CCNEmoji_" + n for n in vm.CARD_EMOJI_NAMES])
+        self.assertIn("Coords = Left:64 Top:64 Right:128 Bottom:128", blocks[5])       # the sixth: second row, second cell
+        tga = files[vm.CARD_EMOJI_TEXTURE]
+        self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little")), (256, 128))
+        self.assertEqual(len(tga), 18 + 256 * 128 * 4)
+
     def test_emoji_files_16_names_in_order(self):
         self.assertEqual(vm.EMOJI_NAMES, ("Cost", "Strong", "Weak", "HP", "Speed", "Build", "Range", "Dmg", "Power",
                                           "Cooldown", "Research", "Seats", "Garrison", "Max", "Affects", "Requires"))
         files = vm.emoji_files()
-        self.assertEqual(sorted(files), ["Art\\Textures\\CCNEmoji.tga", "Art\\Textures\\CCNEmojiHud.tga",
+        self.assertEqual(sorted(files), ["Art\\Textures\\CCNEmoji.tga", "Art\\Textures\\CCNEmojiCard.tga", "Art\\Textures\\CCNEmojiHud.tga",
                                          "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmoji.ini",
+                                         "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmojiCard.ini",
                                          "Data\\INI\\MappedImages\\TextureSize_512\\CCNEmojiHud.ini"])
         ini = files["Data\\INI\\MappedImages\\TextureSize_512\\CCNEmoji.ini"].decode("ascii")
         blocks = ini.split("MappedImage ")[1:]
