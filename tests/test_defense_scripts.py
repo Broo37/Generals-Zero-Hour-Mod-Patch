@@ -424,3 +424,39 @@ class DefenseScriptsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAVE_CHAOS, "Chaos archive not installed")
+class NukeMapTests(unittest.TestCase):
+    """General Tao's map: the real plan goes into the real map."""
+    PATH = "maps\\GC_NukeGeneral\\GC_NukeGeneral.map"
+
+    @classmethod
+    def setUpClass(cls):
+        from tools import defense_scripts
+        cls.ds = defense_scripts
+        cls.base = build(cls.PATH)
+        cls.out = defense_scripts.patch_defense(cls.PATH, cls.base)
+        cls.strings = defense_scripts.defense_strings(cls.PATH)
+
+    def test_budget(self):
+        self.assertLess(len(self.ds.counters_used(self.out)), 256)
+
+    def test_two_gate_areas_and_the_maps_own_kept(self):
+        before, after = mapfile.polygons(self.base), mapfile.polygons(self.out)
+        self.assertEqual(sorted(set(after) - set(before)), ["PRIV DP East gate", "PRIV DP North gate"])
+        for name, points in before.items():
+            self.assertEqual(after[name], points, name)
+
+    def test_the_maps_own_scripts_are_kept(self):
+        old = [s.name for s in mapfile.iter_scripts(self.base)]
+        new = [s.name for s in mapfile.iter_scripts(self.out)]
+        self.assertEqual([n for n in new if not n.startswith("PRIV DP")], old)
+        self.assertGreater(len(new), len(old))
+
+    def test_attack_captions_name_no_gate(self):
+        now = {k: v for k, v in self.strings.items() if k.endswith("_Now") and "_Truce_" not in k}
+        self.assertTrue(now)
+        for label, text in now.items():
+            self.assertRegex(text, r"^[A-Za-z ]+ attack now$", label)
+        self.assertIn("Nuke Cannon attack in:", self.strings.values())

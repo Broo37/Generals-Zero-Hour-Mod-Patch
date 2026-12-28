@@ -237,3 +237,32 @@ class ChemPlanTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NukePlanTests(unittest.TestCase):
+    PATH = "maps\\GC_NukeGeneral\\GC_NukeGeneral.map"
+
+    def test_nuke_plan_shape(self):
+        plans = dd.PLANS[self.PATH]
+        self.assertEqual(tuple(plans), dd.DIFFICULTIES)
+        for difficulty, p in plans.items():
+            with self.subTest(difficulty=difficulty):
+                self.assertEqual(tuple(g.key for g in p.gates), ("N", "E"))
+                self.assertEqual(dd.check_plan(p), [])
+                # every attack takes a random road: both gates get the same tasks, and no attack names a gate
+                north = [t._replace(gate="E") for t in p.tasks if t.gate == "N"]
+                self.assertEqual(north, [t for t in p.tasks if t.gate == "E"])
+                self.assertTrue(all(a.gate is None for a in p.attacks))
+        roles = {d: {t.role for t in p.tasks} for d, p in plans.items()}
+        self.assertEqual(roles["Easy"], {"anti_infantry", "anti_tank"})        # his air starts on Normal
+        self.assertEqual(roles["Normal"], roles["Easy"] | {"anti_air"})
+        self.assertEqual(roles["Hard"], roles["Normal"] | {"detector"})        # the stealthed convoy trucks
+        kinds = {d: [a.kind for a in p.attacks] for d, p in plans.items()}
+        self.assertEqual(kinds["Easy"], ["Infantry", "Tank"])
+        self.assertIn("Nuke Cannon", kinds["Normal"])                           # outranges defenses: a clock, no task
+
+    def test_attack_without_a_gate(self):
+        p = dd.PLANS[self.PATH]["Normal"]
+        self.assertEqual(dd.now_text(p.attacks[0], p), "Infantry attack now")
+        self.assertEqual(dd.now_text(dd.Attack("Tank", "E", 10), p), "Tank attack now: East gate")
+        self.assertEqual(dd.clock_text(p.attacks[-1]), "Nuke Cannon attack in:")

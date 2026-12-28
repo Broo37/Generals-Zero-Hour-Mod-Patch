@@ -104,6 +104,7 @@
     "Power bar": "bolt",
     "Your picture in the emblem box": "crest",
     "Range rings": "rings",
+    "Ring look": "palette",
     "Strike warnings": "alert",
     "Attack alerts": "siren",
     "Early warning": "stopwatch",
@@ -117,6 +118,13 @@
     "Zoom-out height": "zoom-out",
     "Guard orders": "shield",
     "Mission subtitles": "speech",
+    "Objective list": "check",
+    "Aim circles": "focus",
+    "Tooltip cards": "tag",
+    "Her comment on the card": "speech",
+    "Tooltip card size": "resize",
+    "Full Salvage upgrade": "wrench",
+    "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
     "Font for the whole game": "type",
@@ -131,7 +139,11 @@
     "backups": "shield",
     "Game diary and logs": "diary",
     "Field Desk picture cache": "picture",
-    "All together": "disk"
+    "All together": "disk",
+    // Battle effects: every other row brings its own icon (tools/chaos_desk.py, BATTLE_LOOKS)
+    "All of them": "burst",
+    // First person: the other rows bring their own too (FIRST_PERSON)
+    "All of it": "again"
   };
 
   function rowIcon(name, icon) {
@@ -176,7 +188,7 @@
   }
 
   // A row with a slider: a volume or a speed. Written when the slider is let go, not while it moves.
-  function levelRow(name, note, value, range, unit, onchange) {
+  function levelRow(name, note, value, range, unit, onchange, locked, icon) {
     var box = el("span", "level"), input = el("input"), out = el("output", "", value == null ? "Game\u2019s own" : value + unit);
     input.type = "range";
     input.min = range[0];
@@ -184,7 +196,7 @@
     input.step = 1;
     input.value = value == null ? Math.round((range[0] + range[1]) / 2) : value;
     input.setAttribute("aria-label", name);
-    input.disabled = state.busy;
+    input.disabled = !!locked || state.busy;
     var sent = false;
     input.addEventListener("input", function () { out.textContent = input.value + unit; });
     input.addEventListener("pointerdown", function () { sliding = true; });
@@ -193,16 +205,81 @@
     input.addEventListener("click", function () { if (value == null && !sent) { sent = true; onchange(Number(input.value)); } });
     box.appendChild(input);
     box.appendChild(out);
-    return pickRow(name, note, "", box, false);
+    return pickRow(name, note, "", box, !!locked, icon);
   }
 
   function headRow(words) { return el("li", "head", words); }
+
+  // The file or folder a row was given, on a line of its own under it; nothing while there is none.
+  function showPath(id, path) {
+    var line = $(id);
+    line.hidden = !path;
+    line.textContent = path || "";
+    line.title = path || "";
+  }
+
+  // Settings, Battle effects: the rows come from tools/chaos_desk.py (BATTLE_LOOKS), so a new effect needs no code here.
+  function drawEffects() {
+    var rows = state.looks || [], box = $("effects"), all = $("effects-all"), part = "";
+    var on = function (key) { return rows.some(function (r) { return r.key === key && r.value !== 0; }); };
+    all.innerHTML = "";
+    rowHead(all, "All of them");
+    [[true, "As the game has them", "Every effect on, only the rain off."], [false, "All off", "The most FPS. The camera shake stays as it is."]].forEach(function (c) {
+      var btn = el("button", "", c[1]);
+      btn.type = "button";
+      btn.title = c[2];
+      btn.disabled = state.busy || !rows.length;
+      btn.addEventListener("click", function () { call("set_all_battle_looks", c[0]); });
+      all.appendChild(btn);
+    });
+    box.innerHTML = "";
+    rows.forEach(function (r) {
+      if (r.part !== part) { part = r.part; box.appendChild(headRow(part)); }
+      var needsWind = r.key === "BlowingSand" && !on("Wind");
+      var tag = needsWind ? "Switch Wind on first" : r.cost;
+      if (r.flip) box.appendChild(flipRow(r.value !== 0 && !needsWind, needsWind, r.name, r.note, tag,
+        function (value) { call("set_battle_look", r.key, value ? 1 : 0); }, r.icon));
+      else box.appendChild(pickRow(r.name, r.note, tag, buttons(r.name, r.choices, r.value,
+        function (value) { call("set_battle_look", r.key, Number(value)); }), false, r.icon));
+    });
+  }
 
   // While a slider is held the Sound and Controls rows are not rebuilt: an answer to the last change must not take
   // the slider out of the hand.
   var sliding = false, optionsDrawn = null;
   window.addEventListener("pointerup", function () { setTimeout(function () { sliding = false; }, 0); });
   window.addEventListener("pointercancel", function () { sliding = false; });
+
+  // ---- Settings, First person: the rows come from tools/chaos_desk.py (FIRST_PERSON), only those the staged game knows
+  var personDrawn = null;
+
+  function drawPerson() {
+    var rows = state.first_person || [], list = $("person"), all = $("person-all"), part = "";
+    var mark = JSON.stringify([rows, state.busy]);
+    if (sliding || mark === personDrawn) return;
+    personDrawn = mark;
+    list.innerHTML = "";
+    all.innerHTML = "";
+    all.hidden = !rows.length;
+    $("person-none").hidden = !!rows.length;
+    rows.forEach(function (r) {
+      if (r.part !== part) { part = r.part; list.appendChild(headRow(part)); }
+      var set = function (value) { call("set_first_person", r.key, Number(value)); };
+      if (r.flip) {
+        var li = flipRow(r.value !== 0, !r.counts, r.name, r.note, "", set, r.icon);
+        li.classList.toggle("off", !r.counts || r.value === 0);
+        list.appendChild(li);
+      } else list.appendChild(levelRow(r.name, r.note, r.value, r.range, r.unit, set, !r.counts, r.icon));
+    });
+    if (!rows.length) return;
+    rowHead(all, "All of it");
+    var usual = el("button", "", "Defaults");
+    usual.type = "button";
+    usual.title = "Every row on this page as the game first had it.";
+    usual.disabled = state.busy || rows.every(function (r) { return r.value === r.usual; });
+    usual.addEventListener("click", function () { call("reset_first_person"); });
+    all.appendChild(usual);
+  }
 
   // ---- Settings, Sound and Controls: more of the game's own Options.ini
   var SIZE_WORDS = { 0: "Off", 5: "Small", 8: "Medium", 12: "Large", 16: "Very large" };
@@ -586,6 +663,7 @@
     $("hud-example").alt = "Example of the row with " + (h.icons ? "pictures" : "words") + " and " + barName;
     $("hud-example-note").textContent = "Example with " + (h.icons ? "pictures" : "words") + " and " + barName + " (a drawing, not your game)";
     $("picture-state").textContent = h.picture ? "chosen" : "none";
+    showPath("picture-path", (state.paths || {}).picture);
     $("picture-choose").disabled = state.busy;
     $("picture-remove").disabled = state.busy || !h.picture;
 
@@ -594,6 +672,14 @@
     rings.appendChild(flipRow(state.rings !== false, false, "Range rings",
       "Rings when you select a defense or place one. Holding Caps Lock shows all your defenses either way.", "",
       function (on) { call("set_rings", on); }));
+    var rl = state.ring_look || { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: false };
+    rings.appendChild(pickRow("Ring look",
+      "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. Enemy rings and strike rings stay Classic."
+        + (rl.ready ? "" : " The pictures for Lite and Busy are not in your game folder yet, so the game draws Classic."), "",
+      buttons("Ring look", rl.choices.map(function (c) { return [c, c]; }), rl.look, function (v) { call("set_ring_look", v); })));
+    rings.appendChild(withPicture(flipRow(state.aim_circles !== false, false, "Aim circles",
+      "The circle under the mouse while you aim Guard, a power or an area weapon moves, closes in and flashes on the click, and selected guards show the spot they hold. Off gives the game\u2019s plain circle.", "",
+      function (on) { call("set_aim_circles", on); }), "Aim circles", "Six shots from a loaded game: gold is Guard, the other colours are powers"));
     var k = state.strikes || { on: true, seconds: 60, choices: [] };
     rings.appendChild(flipRow(k.on, false, "Strike warnings",
       "A box and a siren before an enemy superweapon is ready, and a red ring where an enemy power lands.", "",
@@ -618,6 +704,43 @@
     subs.appendChild(flipRow(state.subtitles === true, false, "Mission subtitles",
       "What the voices in a mission say, written at the bottom of the screen. Only for lines the game has the words for.", "",
       function (on) { call("set_subtitles", on); }));
+    subs.appendChild(flipRow(state.subtitles === true && state.subtitles_eva === true, state.subtitles !== true, "EVA\u2019s words too",
+      "Her everyday calls as well: unit lost, low power, building under attack. In every match, not only missions.", "",
+      function (on) { call("set_subtitles_eva", on); }));
+    subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
+      "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
+      function (on) { call("set_objectives", on); }));
+    subs.appendChild(withPicture(flipRow(state.tooltip_card !== false, false, "Tooltip cards",
+      "The tooltip of a unit or a building you can build is a card: bars for armour, attack, range and speed (each against the best of the open build menu, the best one wears a crown), and GND / AIR badges for what it can hit. Off gives the lines of text.", "",
+      function (on) { call("set_tooltip_card", on); }), "Tooltip cards", "A drawing on a screenshot, with sample numbers"));
+    subs.appendChild(flipRow(state.tooltip_girl !== false, false, "Her comment on the card",
+      "Your faction girl says one line about the unit at the foot of its tooltip card, with her explaining face: what it is best at among the buttons shown, and what it cannot hit. Needs Tooltip cards and the faction girls on.", "",
+      function (on) { call("set_tooltip_girl", on); }));
+    drawEffects();
+    drawPerson();
+    var sv = state.salvage || { on: false, cost: 4000, seconds: 60 };
+    subs.appendChild(flipRow(sv.on === true, false, "Full Salvage upgrade",
+      "A new upgrade on the GLA Black Market ($" + sv.cost + ", " + sv.seconds + " s): every vehicle that can use salvage gets its full salvage level at once, and so do the ones you build or capture later. For matches against the computer.", "",
+      function (on) { call("set_salvage", on); }));
+    var cs = state.card_size || { size: "compact", choices: ["large", "tight", "compact", "small"] };
+    var sizes = $("card-size");
+    sizes.innerHTML = "";
+    rowHead(sizes, "Tooltip card size");
+    [["large", "Large", "The first card: the most room around everything, GND / AIR on a row of their own."],
+     ["tight", "Tight", "As wide as Large and the same letters, with less room: a thinner header with GND / AIR in it, closer rows, the description as one paragraph."],
+     ["compact", "Compact", "Tight, and narrower: the four bars stand in two pairs."],
+     ["small", "Small", "Compact, with smaller letters."]
+    ].forEach(function (c) {
+      if (cs.choices.indexOf(c[0]) < 0) return;
+      var btn = el("button", "", c[1]);
+      btn.type = "button";
+      btn.title = c[2];
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", cs.size === c[0] ? "true" : "false");
+      btn.disabled = state.busy || state.tooltip_card === false;
+      btn.addEventListener("click", function () { call("set_card_size", c[0]); });
+      sizes.appendChild(btn);
+    });
     var gd = state.guard || { mode: "plain", choices: ["plain", "close", "hold"] };
     var guard = $("guard-mode");
     guard.innerHTML = "";
@@ -668,6 +791,7 @@
       function (on) { call("set_girl_voices", on); }));
     $("girls-state").textContent = g.note || (g.have.length + " of " + (g.have.length + g.missing.length) + " pictures (named like usa_happy.png)");
     $("girls-folder").disabled = state.busy;
+    showPath("girls-path", (state.paths || {}).girls);
     var hk = state.hotkeys || { on: true, corner: "BottomLeft", corners: [] };
     var keys = $("hotkeys");
     keys.innerHTML = "";
@@ -708,6 +832,7 @@
     var f = state.font || { file: "", name: "", folder: "", fonts: [] };
     $("font-state").textContent = f.name || "game default";
     $("font-folder").disabled = state.busy;
+    showPath("font-path", (state.paths || {}).font);
     var fonts = $("fonts");
     fonts.innerHTML = "";
     [""].concat(f.fonts).forEach(function (name) {
@@ -766,6 +891,7 @@
     hint.appendChild(second);
     $("play").disabled = state.busy || !b.commit || (state.is_chaos && state.pending) || badSize;
     $("settings").disabled = state.busy;
+    $("restart").disabled = state.busy;
 
     showPage();
 
@@ -915,6 +1041,22 @@
   function lazyPicture(node, method, key) {
     node._ask = [method, key];
     if (lazy) lazy.observe(node); else loadLazy(node);
+  }
+
+  // A Settings row with a preview picture: a small one before its control, the large one on a click. Only when the
+  // picture is on this PC (state.setting_pictures).
+  function withPicture(li, name, note) {
+    var key = name.toLowerCase();
+    if ((state.setting_pictures || []).indexOf(key) < 0) return li;
+    var b = el("button", "shot");
+    b.type = "button";
+    b.setAttribute("aria-label", "Picture of " + name);
+    b.title = "See the picture";
+    b.addEventListener("click", function () { openPicture(name, note, "setting_picture", key); });
+    lazyPicture(b, "setting_picture", key);
+    var ctl = li.querySelector(".ctl");
+    ctl.insertBefore(b, ctl.firstChild);
+    return li;
   }
 
   function openPicture(name, note, method, key, opens, bins) {
@@ -1146,8 +1288,9 @@
       : !m.count ? "No maps in the Maps folder yet." : "Your maps, by campaign set.";
     var notes = (m && m.notes) || { folder: "", count: 0 };
     $("notes-state").textContent = !notes.folder ? "Have mission notes (scout reports, guides)? Choose their folder and each map with a note gets a button to open it."
-      : notes.count ? notes.count + (notes.count === 1 ? " mission note" : " mission notes") + " found in " + notes.folder + ". A map with a note has a book button."
-      : "No mission notes found in " + notes.folder + ". It looks for folders like \u201cChina Chaos Tank\u201d with notes like \u201cChina02 - Scout Report.md\u201d.";
+      : notes.count ? notes.count + (notes.count === 1 ? " mission note" : " mission notes") + " found. A map with a note has a book button."
+      : "No mission notes found. It looks for folders like \u201cChina Chaos Tank\u201d with notes like \u201cChina02 - Scout Report.md\u201d.";
+    showPath("notes-path", notes.folder);
     if (!found) { filterMaps(); return; }
     if (m.sides.indexOf(mapSide) < 0) mapSide = "All";
     ["All"].concat(m.sides).forEach(function (s) {
@@ -1429,7 +1572,7 @@
     $("page-mods").setAttribute("aria-pressed", page === "mods" ? "true" : "false");
     $("page-settings").setAttribute("aria-pressed", page === "settings" ? "true" : "false");
     $("mods-dot").hidden = !(state && state.pending && page === "settings");
-    ["graphics", "sound", "controls", "screen", "patches", "storage"].forEach(function (s) {
+    ["graphics", "sound", "controls", "screen", "effects", "person", "patches", "storage"].forEach(function (s) {
       $("settings-" + s).hidden = s !== section;
       if (s === section) $("section-" + s).setAttribute("aria-current", "true");
       else $("section-" + s).removeAttribute("aria-current");
@@ -1508,6 +1651,7 @@
   $("again").addEventListener("click", function () { call("apply"); });
   $("play").addEventListener("click", function () { call("play"); });
   $("settings").addEventListener("click", function () { call("open_settings"); });
+  $("restart").addEventListener("click", function () { call("restart"); });
   $("open-mod").addEventListener("click", function () { call("open_folder", "mod"); });
   $("open-maps").addEventListener("click", function () { call("open_folder", "maps"); });
   $("picture-choose").addEventListener("click", function () { call("choose_picture"); });
@@ -1560,9 +1704,16 @@
   $("log-toggle").addEventListener("click", function () { showLog = !showLog; draw(state); });
   $("tab-addons").addEventListener("click", function () { tab = "addons"; showPage(); });
   $("tab-contents").addEventListener("click", function () { tab = "contents"; showPage(); });
-  ["graphics", "sound", "controls", "screen", "patches", "storage"].forEach(function (s) {
-    $("section-" + s).addEventListener("click", function () { section = s; showPage(); if (s === "storage") askStorage(); });
+  ["graphics", "sound", "controls", "screen", "effects", "person", "patches", "storage"].forEach(function (s) {
+    $("section-" + s).addEventListener("click", function () {
+      section = s;
+      showPage();
+      if (s === "storage") askStorage();
+      if (s === "person") call("state");
+    });
   });
+  // the game's own First Person page writes the same lines: a game started some other way may have changed them
+  window.addEventListener("focus", function () { if (page === "settings" && section === "person" && !sliding) call("state"); });
   // the rows of Game screen that stand in index.html
   Array.prototype.forEach.call(document.querySelectorAll("#settings-screen .picture > .name"), function (n) {
     n.parentNode.insertBefore(rowIcon(n.textContent), n);
@@ -1571,7 +1722,7 @@
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
     if (["mods", "settings", "keys", "saves", "maps", "shots", "replays"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
-    section = (location.search.match(/section=(graphics|sound|controls|screen|patches|storage)/) || [])[1] || "graphics";
+    section = (location.search.match(/section=(graphics|sound|controls|screen|effects|person|patches|storage)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
     if (page === "settings" && section === "storage") window.addEventListener("load", function () { setTimeout(askStorage, 50); });
     if (/go=map/.test(location.search)) window.addEventListener("load", function () {          // ?go=map: the first save's map link

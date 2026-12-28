@@ -100,9 +100,9 @@ CRAZY_UNITS = (
     _cu("Gattlinglord", "Tank_ChinaTankUberGattling", _C + "ConstructChinaTankGattlinglord", "=",
         _C + "ToolTipChinaBuildGattlinglord", "=", "PRIVHWP_Gattlinglord", "SNEmpTank", True, True),
     _cu("Battletank", "AmericaTankSuper", _C + "ConstructAmericaTankSuper", "=", _C + "ToolTipUSABuildSuperTank", "=",
-        "PRIVHWP_Battletank", "SAPaladin", tip_limit=True),
+        "PRIVHWP_Battletank", None, tip_limit=True),
     _cu("BuzzsawPaladin", "AmericaTankPaladinBuzzSaw", _C + "ConstructAmericaTankBuzzsawPaladin", "=",
-        _C + "ToolTipUSABuildBuzzsawPaladin", "=", "PRIVHWP_BuzzsawPaladin", "SAPaladin"),
+        _C + "ToolTipUSABuildBuzzsawPaladin", "=", "PRIVHWP_BuzzsawPaladin", None),
     _cu("FanTruck", "AmericaVehicleFanTruck", _C + "ConstructAmericaFanTruck", "=", _C + "ToolTipUSABuildFanTruck", "=",
         "PRIVHWP_FanTruck", "SAPowTruck"),
     # a unit of ours made from the built Fan Truck (DERIVED, crazy_mod.typhoon_truck), on a picture of its own
@@ -143,6 +143,11 @@ OUR_TEXTS = {
     "CONTROLBAR:PRIVConstructJordan": "&Jordan",
     # the Typhoon Truck (2026-12-24): Crazy's Fan Truck texts have no hotkey, ours neither; its strong / weak lines kept
     crazy_mod.TYPHOON_NAME: "Typhoon Truck",
+    # its two attack modes (2026-12-27, OWN_BUTTONS)
+    "CONTROLBAR:PRIVTyphoonArcMode": "Blow Away",
+    "CONTROLBAR:PRIVToolTipTyphoonArcMode": "In this mode the fan throws enemy units away from the truck in a long arc.",
+    "CONTROLBAR:PRIVTyphoonLiftMode": "Blow Up",
+    "CONTROLBAR:PRIVToolTipTyphoonLiftMode": "In this mode the fan lifts enemy units straight up, like the Fan Truck's.",
     "CONTROLBAR:PRIVConstructTyphoonTruck": "Typhoon Truck",
     "CONTROLBAR:PRIVToolTipTyphoonTruck": "A Fan Truck with its fan aimed low: blows enemy units away from it in a long "
                                           "arc.  Cannot damage structures.\\n \\n Strong vs. tanks, light vehicles, "
@@ -172,8 +177,23 @@ KWAI_TANKS = ("ChinaTankUberGattling", "Tank_ChinaTankUberGattling")
 # read from Crazy for such a unit (requirements, button lists, their buttons) is the Crazy unit's; its blocks are
 # added after the closure (crazy_blocks), so they carry everything done to the Crazy unit's (requirements, boost)
 DERIVED = {crazy_mod.TYPHOON: crazy_mod.FAN_TRUCK}
+# button lists of our own made from a Crazy unit's built list plus buttons of Chaos's: {ours: (Crazy's, {slot: button})}.
+# The Typhoon Truck's (2026-12-27): the Fan Truck's + Chaos's Camo Netting (crazy_mod.TYPHOON_CAMO)
+# and its two attack-mode buttons (slots 3 and 4: Blow Away = the arc gun, Blow Up = the Fan Truck's gun)
+ARC_BUTTON, LIFT_BUTTON = "PRIV_Command_TyphoonArcMode", "PRIV_Command_TyphoonLiftMode"
+OWN_LISTS = {crazy_mod.TYPHOON_SET[2]: (crazy_mod.TYPHOON_SET[1], {crazy_mod.CAMO_SLOT: crazy_mod.CAMO_BUTTON,
+                                                                   3: ARC_BUTTON, 4: LIFT_BUTTON})}
+# weapon-switch buttons of our own, as Chaos's Dragon Tank has them: (button, weapon slot, name label, tooltip label,
+# picture). Their pictures are drawings of ours, one sheet each (OWN_BUTTON_PICTURES, PICTURE_SOURCES)
+OWN_BUTTONS = ((ARC_BUTTON, "PRIMARY", "CONTROLBAR:PRIVTyphoonArcMode", "CONTROLBAR:PRIVToolTipTyphoonArcMode",
+                "PRIVHWP_TyphoonArc"),
+               (LIFT_BUTTON, "SECONDARY", "CONTROLBAR:PRIVTyphoonLiftMode", "CONTROLBAR:PRIVToolTipTyphoonLiftMode",
+                "PRIVHWP_TyphoonLift"))
+OWN_BUTTON_PICTURES = {"PRIVHWP_TyphoonArc": "TyphoonArc", "PRIVHWP_TyphoonLift": "TyphoonLift"}
 # units whose picture is a drawing of our own on its own sheet, like the plants' (PICTURE_SOURCES): {picture: its key}
-OWN_UNIT_PICTURES = {"PRIVHWP_TyphoonTruck": "TyphoonTruck"}
+# (2026-12-27: + the Super Tank and the Buzzsaw Paladin, which showed Chaos's Paladin picture till then)
+OWN_UNIT_PICTURES = {"PRIVHWP_TyphoonTruck": "TyphoonTruck", "PRIVHWP_Battletank": "Battletank",
+                     "PRIVHWP_BuzzsawPaladin": "BuzzsawPaladin"}
 
 # ---------------------------------------------------------------- one plant per general (2026-12-19)
 # docs/superpowers/specs/2026-12-18-heavy-weapons-plant-every-general-design.md: each general's plant is a renamed copy
@@ -477,7 +497,11 @@ _PICTURES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "pictur
 PICTURE_SOURCES = {"Plant": os.path.join(_PICTURES_DIR, "heavy_weapons_plant.png"),
                    "PlantUSA": os.path.join(_PICTURES_DIR, "heavy_weapons_plant_usa.png"),
                    "PlantGLA": os.path.join(_PICTURES_DIR, "heavy_weapons_plant_gla.png"),
-                   "TyphoonTruck": os.path.join(_PICTURES_DIR, "typhoon_truck.png")}    # a unit's (OWN_UNIT_PICTURES)
+                   "TyphoonTruck": os.path.join(_PICTURES_DIR, "typhoon_truck.png"),    # a unit's (OWN_UNIT_PICTURES)
+                   "Battletank": os.path.join(_PICTURES_DIR, "super_tank.png"),
+                   "BuzzsawPaladin": os.path.join(_PICTURES_DIR, "buzzsaw_paladin.png"),
+                   "TyphoonArc": os.path.join(_PICTURES_DIR, "typhoon_arc.png"),        # buttons' (OWN_BUTTON_PICTURES)
+                   "TyphoonLift": os.path.join(_PICTURES_DIR, "typhoon_lift.png")}
 TEXTURES = {name: "PRIVHWP_" + name + ".tga" for name in PICTURE_SOURCES}
 TEXTURE_PATHS = {name: "Art\\Textures\\" + t for name, t in TEXTURES.items()}
 PICTURE_SOURCE, TEXTURE, TEXTURE_PATH = PICTURE_SOURCES["Plant"], TEXTURES["Plant"], TEXTURE_PATHS["Plant"]   # Kwai's
@@ -650,8 +674,35 @@ def kept_slots(chaos, plant, factory_set):
     return kept
 
 
-def plant_sets(chaos):
-    """Our comment and every plant's twin lists: its units (slot = place in `plant.units`, 1-12) + kept_slots."""
+def own_sets(chaos, crazy):
+    """Our OWN_LISTS lists: the Crazy list as built (crazy_unit_sets: without DROP_BUTTONS) plus our slots.
+    PlantMismatch when the Crazy list is not among the built ones, a slot is taken, the button is not Chaos's or the
+    upgrade it buys is not a per-object one."""
+    built = {b.name.lower(): b for b in crazy_unit_sets(chaos, crazy)[0]}
+    out = []
+    for ours, (theirs, more) in OWN_LISTS.items():
+        if theirs.lower() not in built:
+            raise PlantMismatch(f"{theirs} is not among the Crazy units' built button lists")
+        slots = {int(k): v for k, v in _crazy_fields(built[theirs.lower()])}
+        for slot, button in more.items():
+            if slot in slots or button in slots.values():
+                raise PlantMismatch(f"{theirs}: slot {slot} is taken or {button} is already on it")
+            if button in [b[0] for b in OWN_BUTTONS]:
+                continue
+            if button.lower() not in chaos.ini["CommandButton"]:
+                raise PlantMismatch(f"{button} is not a Chaos button")
+            fields = dict(cn._fields(chaos.ini["CommandButton"][button.lower()]["lines"]))
+            upgrade = chaos.ini["Upgrade"].get((fields.get("Upgrade") or "").lower())
+            if fields.get("Command") != "OBJECT_UPGRADE" or upgrade is None \
+                    or dict(cn._fields(upgrade["lines"])).get("Type") != "OBJECT":
+                raise PlantMismatch(f"{button} does not buy a per-object upgrade of Chaos's")
+        out.append(("CommandSet", ours, sorted({**slots, **more}.items())))
+    return out
+
+
+def plant_sets(chaos, more=()):
+    """Our comment and every plant's twin lists: its units (slot = place in `plant.units`, 1-12) + kept_slots; then
+    the trimmed Chaos lists and `more` blocks (own_sets)."""
     blocks = []
     for plant in PLANTS:
         units = {i + 1: unit(k).button for i, k in enumerate(plant.units)}
@@ -667,7 +718,7 @@ def plant_sets(chaos):
             kept = kept_slots(chaos, plant, factory_set)
             blocks.append(("CommandSet", twin, sorted({**units, **kept}.items())))
             done.append(twin)
-    return _file(blocks + trimmed_sets(chaos))
+    return _file(blocks + trimmed_sets(chaos) + list(more))
 
 
 def trimmed_sets(chaos):
@@ -692,8 +743,9 @@ def command_set_ini(chaos, crazy=None):
     text = dozer_tidy.tidy(_raw(chaos, COMMAND_SET_INI))
     for plant in PLANTS:
         text = dozer_slot(text, plant)
-    extra = "".join(EOL + b.text for b in crazy_unit_sets(chaos, _crazy(crazy))[0])
-    return append_blocks(text, plant_sets(chaos) + extra)
+    crazy = _crazy(crazy)
+    extra = "".join(EOL + b.text for b in crazy_unit_sets(chaos, crazy)[0])
+    return append_blocks(text, plant_sets(chaos, own_sets(chaos, crazy)) + extra)
 
 
 def _plant_button(chaos, plant):
@@ -721,6 +773,10 @@ def command_buttons(chaos, crazy=None):
             ("TextLabel", u.text_label), ("ButtonImage", u.picture), ("ButtonBorderType", "BUILD"),
             ("DescriptLabel", u.tip_label)]))
     blocks += [_plant_button(chaos, plant) for plant in PLANTS[1:]]
+    for button, slot, text, tip, picture in OWN_BUTTONS:
+        blocks.append(("CommandButton", button, [
+            ("Command", "SWITCH_WEAPON"), ("WeaponSlot", slot), ("Options", "CHECK_LIKE OK_FOR_MULTI_SELECT"),
+            ("TextLabel", text), ("ButtonImage", picture), ("ButtonBorderType", "ACTION"), ("DescriptLabel", tip)]))
     return _file(blocks) + "".join(EOL + b.text for b in crazy_unit_sets(chaos, _crazy(crazy))[1])
 
 
@@ -738,7 +794,8 @@ def _portrait_copies():
 def _pictures():
     return ([PIC_PLANT, PIC_PLANT_PORTRAIT] + [u.picture for u in UNITS + CRAZY_UNITS if u.picture not in OWN_UNIT_PICTURES]
             + [p for p, _ in _portrait_copies()]
-            + [n for p in (PIC_PLANT_USA, PIC_PLANT_GLA) + tuple(OWN_UNIT_PICTURES) for n in (p, p + "_L")])
+            + [n for p in (PIC_PLANT_USA, PIC_PLANT_GLA) + tuple(OWN_UNIT_PICTURES) for n in (p, p + "_L")]
+            + list(OWN_BUTTON_PICTURES))
 
 
 def mapped_images(chaos, crazy=None):
@@ -755,7 +812,8 @@ def mapped_images(chaos, crazy=None):
                  [("MappedImage", p, cn._fields(_block(chaos, "MappedImage", src)["lines"])) for p, src in _portrait_copies()] +
                  [("MappedImage", b.name, _crazy_fields(b)) for b in _crazy_pictures(chaos, _crazy(crazy))] +
                  [("MappedImage", "PRIVHWP_" + name + end, ours(name))
-                  for name in ("PlantUSA", "PlantGLA") + tuple(OWN_UNIT_PICTURES.values()) for end in ("", "_L")])
+                  for name in ("PlantUSA", "PlantGLA") + tuple(OWN_UNIT_PICTURES.values()) for end in ("", "_L")] +
+                 [("MappedImage", p, ours(name)) for p, name in OWN_BUTTON_PICTURES.items()])
 
 
 def plant_picture(name="Plant"):
@@ -823,8 +881,8 @@ def append_labels(text, crazy=None):
 
 def _check_names(chaos, crazy):
     twins = [twin_set(p, s) for p in PLANTS for s in factory_sets(_raw(chaos, p.factory_ini))]
-    ours = {"Object": [p.object for p in PLANTS] + [u.object for u in CRAZY_UNITS], "CommandSet": twins + [o for o, _drop in LIST_TRIMS.values()],
-            "CommandButton": [p.button for p in PLANTS] + [u.button for u in UNITS + CRAZY_UNITS],
+    ours = {"Object": [p.object for p in PLANTS] + [u.object for u in CRAZY_UNITS], "CommandSet": twins + [o for o, _drop in LIST_TRIMS.values()] + list(OWN_LISTS),
+            "CommandButton": [p.button for p in PLANTS] + [u.button for u in UNITS + CRAZY_UNITS] + [b[0] for b in OWN_BUTTONS],
             "MappedImage": _pictures()}
     taken = [f"{kind} {n}" for kind, names in ours.items() for n in names if n.lower() in chaos.ini[kind]]
     taken += [label for label in labels(chaos.strings, crazy) if label.lower() in chaos.strings]

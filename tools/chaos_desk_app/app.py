@@ -106,7 +106,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
 
     def _read_state(self):
@@ -152,9 +152,21 @@ class Api:
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
             "hud": cd.hud_settings(self._user_dir),
             "rings": cd.rings_on(self._user_dir),
+            "ring_look": cd.ring_look(self._user_dir),
             "guard": {"mode": cd.guard_mode(self._user_dir), "choices": list(cd.GUARD_MODES)},
             "subtitles": cd.subtitles_on(self._user_dir),
+            "subtitles_eva": cd.subtitles_eva(self._user_dir),
+            "objectives": cd.objectives_on(self._user_dir),
+            "aim_circles": cd.aim_circles_on(self._user_dir),
+            "tooltip_card": cd.tooltip_card_on(self._user_dir),
+            "tooltip_girl": cd.tooltip_girl_on(self._user_dir),
+            "card_size": {"size": cd.card_size(self._user_dir), "choices": list(cd.CARD_SIZES)},
+            "setting_pictures": cd.setting_pictures(),
+            "looks": cd.battle_looks(self._user_dir),
+            "first_person": cd.first_person(self._user_dir, self._run_dir),
+            "salvage": cd.salvage_state(self._user_dir),
             "girls": dict(cd.girls_state(self._user_dir), note=self._girls_note),
+            "paths": self._paths(),
             "zoom": {"height": cd.zoom_height(self._user_dir), "choices": list(cd.ZOOM_HEIGHTS)},
             "recorder": bool(self._settings.get("recorder", True)),
             "hotkeys": dict(cd.hotkey_settings(self._user_dir), corners=list(cd.KEY_CORNERS)),
@@ -199,6 +211,10 @@ class Api:
         """One add-on's preview picture as a data URI ("" when it has none): small for its row, large for a look.
         Not part of the state: the page asks once and keeps the answer."""
         return cd.addon_picture(name, bool(large), game_dir=self._game_dir)
+
+    def setting_picture(self, name, large=False):
+        """One Settings row's preview picture as a data URI ("" when it has none)."""
+        return cd.setting_picture(name, bool(large), cache_dir=self._pictures_dir)
 
     def map_picture(self, name, large=False):
         """One map's small picture as a data URI ("" when it has none; there is one size only). The page asks as a
@@ -286,6 +302,19 @@ class Api:
     def set_names(self, what, value):
         return self._do(lambda: cd.set_names(self._user_dir, what, value, running=self._running))
 
+    def _paths(self):
+        """For the rows that take a file or a folder: the path to show under each, "" for none. The place the user
+        picked when Field Desk knows it; for a picture set before it kept that, the game's own copy."""
+        user = self._user_dir or ""
+        own = os.path.join(user, cd.HUD_PICTURE) if user else ""
+        picture = ""
+        if own and os.path.isfile(own):
+            picture = self._settings.get("picture_file") or own
+        girls = ""
+        if user and cd.girls_state(user)["have"]:
+            girls = self._settings.get("girls_folder") or os.path.join(user, "Textures")
+        return {"picture": picture, "girls": girls, "font": self._font_state()["folder"]}
+
     def _font_state(self):
         """The font the game is told to use, and the font files of the folder the user last looked in."""
         file = cd.font_file(self._user_dir)
@@ -301,11 +330,49 @@ class Api:
     def set_girl_tips(self, on):
         return self._do(lambda: cd.set_girl_tips(self._user_dir, bool(on), running=self._running))
 
+    def set_ring_look(self, look):
+        return self._do(lambda: cd.set_ring_look(self._user_dir, look, running=self._running))
+
     def set_guard(self, mode):
         return self._do(lambda: cd.set_guard(self._user_dir, mode, running=self._running))
 
     def set_subtitles(self, on):
         return self._do(lambda: cd.set_subtitles(self._user_dir, bool(on), running=self._running))
+
+    def set_subtitles_eva(self, on):
+        return self._do(lambda: cd.set_subtitles_eva(self._user_dir, bool(on), running=self._running))
+
+    def set_objectives(self, on):
+        return self._do(lambda: cd.set_objectives(self._user_dir, bool(on), running=self._running))
+
+    def set_aim_circles(self, on):
+        return self._do(lambda: cd.set_aim_circles(self._user_dir, bool(on), running=self._running))
+
+    def set_tooltip_card(self, on):
+        return self._do(lambda: cd.set_tooltip_card(self._user_dir, bool(on), running=self._running))
+
+    def set_card_size(self, size):
+        return self._do(lambda: cd.set_card_size(self._user_dir, size, running=self._running))
+
+    def set_tooltip_girl(self, on):
+        return self._do(lambda: cd.set_tooltip_girl(self._user_dir, bool(on), running=self._running))
+
+    def set_battle_look(self, key, value):
+        value = int(value) if isinstance(value, float) and value.is_integer() else value
+        return self._do(lambda: cd.set_battle_look(self._user_dir, key, value, running=self._running))
+
+    def set_all_battle_looks(self, on):
+        return self._do(lambda: cd.set_all_battle_looks(self._user_dir, bool(on), running=self._running))
+
+    def set_first_person(self, key, value):
+        value = int(value) if isinstance(value, (bool, float)) and value == int(value) else value
+        return self._do(lambda: cd.set_first_person(self._user_dir, key, value, running=self._running))
+
+    def reset_first_person(self):
+        return self._do(lambda: cd.reset_first_person(self._user_dir, self._run_dir, running=self._running))
+
+    def set_salvage(self, on):
+        return self._do(lambda: cd.set_salvage(self._user_dir, bool(on), running=self._running))
 
     def set_steps(self, steps):
         return self._do(lambda: cd.set_steps(self._run_dir, steps, running=self._running))
@@ -331,6 +398,9 @@ class Api:
                 note += (", " + count(len(names), "file") + " left out: " + ", ".join(names[:5])
                          + (" and more" if len(names) > 5 else ""))
             self._girls_note = note
+            if out["copied"]:
+                self._settings["girls_folder"] = folder
+                self._save()
         return self._do(action)
 
     def _ask_folder(self):
@@ -372,10 +442,16 @@ class Api:
             source = self._picker()
             if source:
                 cd.set_picture(self._user_dir, source, running=self._running)
+                self._settings["picture_file"] = source
+                self._save()
         return self._do(action)
 
     def remove_picture(self):
-        return self._do(lambda: cd.clear_picture(self._user_dir, running=self._running))
+        def action():
+            cd.clear_picture(self._user_dir, running=self._running)
+            self._settings["picture_file"] = None
+            self._save()
+        return self._do(action)
 
     def apply(self):
         """Build the package with the chosen add-ons; with nothing changed, build it again (a new add-on build)."""
@@ -519,6 +595,16 @@ class Api:
             except Exception:
                 pass
 
+    def restart(self):
+        """Close this Field Desk and open a new one, which reads its code and the settings again: the page's Restart
+        button. The new one asks this window to close (main, --restart)."""
+        def action():
+            try:
+                self._start(restart_command(), cwd=os.path.dirname(os.path.dirname(os.path.dirname(UI))))
+            except OSError as e:
+                raise cd.DeskError(f"Field Desk could not start again: {e}") from e
+        return self._do(action)
+
     def open_settings(self):
         def action():
             if not os.path.isfile(self._official):
@@ -631,6 +717,7 @@ class _Windows:
         for f in (self._u.IsWindowVisible, self._u.IsIconic, self._u.SetForegroundWindow):
             f.argtypes = (wintypes.HWND,)
         self._u.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
+        self._u.PostMessageW.argtypes = (wintypes.HWND, ctypes.c_uint, wintypes.WPARAM, wintypes.LPARAM)
 
     def mark(self, name):
         """(handle, it was there already)"""
@@ -639,6 +726,9 @@ class _Windows:
 
     def find(self, title):
         return self._u.FindWindowW(None, title)
+
+    def close(self, window):
+        self._u.PostMessageW(window, 0x0010, 0, 0)     # WM_CLOSE: as a click on the window's own close button
 
     def visible(self, window):
         return bool(self._u.IsWindowVisible(window))
@@ -684,8 +774,40 @@ def first_copy(name=ONE_NAME, title=cd.APP_NAME, windows=None, running=cd.game_r
         return True
 
 
-def main():
-    if not first_copy():
+def restart_command(executable=None, app=None):
+    """How to start the Field Desk that takes this one's place: the same Python without a console window, told to
+    close the one that is open first."""
+    executable = executable or sys.executable
+    windowless = os.path.join(os.path.dirname(executable), "pythonw.exe")
+    return [windowless if os.path.isfile(windowless) else executable, "-I", app or os.path.abspath(__file__), "--restart"]
+
+
+def close_other(title=cd.APP_NAME, name=ONE_NAME, windows=None, sleep=time.sleep, waits=40):
+    """Ask the Field Desk that is open to close, wait until its window is gone, and take the one-window mark. True
+    when none is left. Whatever fails answers True: the new window opens anyway."""
+    try:
+        w = windows or _Windows()
+        other = w.find(title)
+        if other:
+            w.close(other)
+            for _ in range(waits):
+                sleep(0.25)
+                if not w.find(title):
+                    break
+            else:
+                return False                           # it did not close (a question box is open, or it hangs)
+        _one.append(w.mark(name)[0])                   # ours from here on, also while the old one still winds down
+        return True
+    except Exception:                                  # noqa: BLE001
+        return True
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if "--restart" in argv:
+        if cd.game_running() or not close_other():     # hidden for a game, or it would not close: leave it be
+            return
+    elif not first_copy():
         return
     import webview
     api = Api()

@@ -622,6 +622,32 @@ TYPHOON_DAMAGE = ("DamageType", "SMALL_ARMS", "STATUS")
 TYPHOON_STATUS = "DamageStatusType = IS_BRAKING"                  # the line added under DamageType
 TYPHOON_DELAY = ("DelayBetweenShots", "1", "60")                  # msec: every 2nd frame
 TYPHOON_PUSH = ("ShockWaveAmount", "30.0", "60.0")
+# Camouflage (the user, 2026-12-27: "on typhoon truck can you add update camouflage skill?"): Chaos's own per-unit
+# Camo Netting, as its Radar Van has it (Upgrade_GLACamoNetting is Type OBJECT: bought on the truck itself, $500, by
+# any side; a new Upgrade can't be shipped). Hidden once bought, also while driving and while firing (the user, same
+# day: "can we also make typhoon truck attack without losing it abilities on stealth?": no ATTACKING, which is the
+# IS_FIRING_WEAPON status in StealthUpdate.cpp); shown when it is hit and hidden again StealthDelay msec later: the
+# Radar Van's conditions exactly. The button is
+# Chaos's too, on a button list of the truck's own (the Fan Truck's list + slot 2: heavy_weapons_plant.OWN_LISTS).
+# Two modes (the user, 2026-12-27: "go with typhoon truck gets both modes"): the Fan Truck's own gun (straight up) is
+# the truck's second weapon, as Chaos's Dragon Tank carries its two: fired only while its SWITCH_WEAPON button has
+# picked it (AutoChooseSources = SECONDARY NONE); the arc gun is the first, so a new truck throws in an arc. The two
+# buttons are ours (heavy_weapons_plant.OWN_BUTTONS).
+TYPHOON_LIFT = ("    Weapon = SECONDARY FanTruckGun",
+                "    AutoChooseSources = SECONDARY NONE")
+TYPHOON_SET = ("CommandSet", "AmericaVehicleFanTruckCommandSet", "PRIV_HWP_TyphoonTruckCommandSet")
+CAMO_UPGRADE = "Upgrade_GLACamoNetting"
+CAMO_BUTTON = "Command_UpgradeGLACamoNetting"
+CAMO_SLOT = 2
+TYPHOON_CAMO = ("  Behavior = StealthUpdate ModuleTag_PRIVCamo01",
+                "    StealthDelay = 2500",
+                "    StealthForbiddenConditions = TAKING_DAMAGE",
+                "    InnateStealth = No",
+                "    OrderIdleEnemiesToAttackMeUponReveal = Yes",
+                "  End",
+                "  Behavior = StealthUpgrade ModuleTag_PRIVCamo02",
+                "    TriggeredBy = " + CAMO_UPGRADE,
+                "  End")
 
 
 def _renamed(block, name):
@@ -647,7 +673,8 @@ def _drop_field(block, field, old):
 
 def typhoon_truck(blocks):
     """The blocks plus the Typhoon Truck's two, made from the boosted Fan Truck's: its gun (no projectile, circle 15,
-    no taper) right after FanTruckGun and the truck (our name, DisplayName and gun) right after the Fan Truck, so the
+    no taper) right after FanTruckGun and the truck (our name, DisplayName, gun, button list and the Camo Netting
+    modules: TYPHOON_CAMO) right after the Fan Truck, so the
     weapon stays above the object (ORDER); the gun also takes the brake off its victims (STATUS damage, see above). The Fan Truck's own blocks are not touched. CrazyMismatch if a block is
     missing, a value is not the expected one or the copy is already there."""
     by = {(b.kind.lower(), b.name.lower()): i for i, b in enumerate(blocks)}
@@ -667,6 +694,23 @@ def typhoon_truck(blocks):
     gun = gun._replace(text="".join(lines))
     truck = _renamed(blocks[by[("object", FAN_TRUCK.lower())]], TYPHOON)
     truck = _set_any(_set_value(truck, *TYPHOON_WEAPON), "DisplayName", TYPHOON_NAME)
+    truck = _set_field(truck, *TYPHOON_SET)
+    lines = truck.text.splitlines(keepends=True)
+    eol = "\r\n" if lines[0].endswith("\r\n") else "\n"
+    sets = [i for i, line in enumerate(lines) if _code(line).split() == ["WeaponSet"]]
+    guns = [i for i, line in enumerate(lines) if re.match(r"^\s*Weapon\s*=", _code(line))]
+    if len(sets) != 1 or len(guns) != 1 or _code(lines[guns[0]]).split() != ["Weapon", "=", "PRIMARY", TYPHOON_GUN] \
+            or any(re.match(r"^\s*AutoChooseSources\s*=", _code(line)) for line in lines):
+        raise CrazyMismatch(f"{FAN_TRUCK}: expected one WeaponSet with one gun and no AutoChooseSources")
+    if not lines[guns[0]].startswith(TYPHOON_LIFT[0][:4] + "W"):
+        raise CrazyMismatch(f"{FAN_TRUCK}: its Weapon line is not indented 4 spaces")
+    lines[guns[0] + 1:guns[0] + 1] = [line + eol for line in TYPHOON_LIFT]
+    if any(re.match(r"^\s*Behavior\s*=\s*Stealth", _code(line), re.I) for line in lines):
+        raise CrazyMismatch(f"{FAN_TRUCK} already has a stealth module")
+    if not _is_end(lines[-1]):
+        raise CrazyMismatch(f"{FAN_TRUCK} does not end with End")
+    lines[-1:-1] = [line + eol for line in TYPHOON_CAMO]
+    truck = truck._replace(text="".join(lines))
     out = []
     for b in blocks:
         out.append(b)

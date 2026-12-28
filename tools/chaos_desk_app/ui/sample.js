@@ -59,8 +59,59 @@
     ],
     hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,
+    ring_look: { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: true },
     guard: { mode: "hold", choices: ["plain", "close", "hold"] },
     subtitles: true,
+    subtitles_eva: true,
+    objectives: true,
+    aim_circles: true,
+    tooltip_card: true,
+    tooltip_girl: true,
+    paths: { picture: "D:\\Pictures\\me.png", girls: "D:\\Pictures\\faction girls", font: "C:\\Users\\you\\Fonts" },
+    card_size: { size: "compact", choices: ["large", "tight", "compact", "small"] },
+    setting_pictures: ["aim circles", "tooltip cards"],
+    looks: [        // cd.battle_looks("")
+      {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
+      {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
+      {"part": "Blasts", "key": "Craters", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "shadow-flat", "name": "Craters", "note": "Big blasts leave a dent in the ground. For the eye only: units drive over it as before.", "cost": ""},
+      {"part": "Blasts", "key": "ShockwaveRings", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "rings", "name": "Shockwave rings", "note": "A ring of dust runs out from big blasts.", "cost": ""},
+      {"part": "Blasts", "key": "GlowTracers", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "speed", "name": "Glowing bullets", "note": "Tracer bullets are streaks of light.", "cost": ""},
+      {"part": "Blasts", "key": "CameraShakeStrength", "value": 100, "choices": [[0, "None"], [50, "Less"], [100, "Normal"], [200, "Strong"]], "flip": false, "icon": "pulse", "name": "Camera shake", "note": "How much the screen shakes from a blast near where you look.", "cost": ""},
+      {"part": "Wrecks and bodies", "key": "TankDeaths", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "wrench", "name": "Turrets fly off", "note": "A tank that blows up throws its turret.", "cost": "Costs some FPS"},
+      {"part": "Wrecks and bodies", "key": "BurningWrecks", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Burning wrecks", "note": "Wrecks burn and glow before they go dark.", "cost": ""},
+      {"part": "Wrecks and bodies", "key": "Ragdolls", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "aide", "name": "Limp bodies", "note": "Shot and blasted infantry fall limp instead of all falling the same way.", "cost": ""},
+      {"part": "Wind and ground", "key": "Wind", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "wind", "name": "Wind", "note": "Trees sway in gusts and smoke drifts, all one way on a map.", "cost": "Costs some FPS"},
+      {"part": "Wind and ground", "key": "BlowingSand", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "cloud", "name": "Blowing sand and snow", "note": "Streaks over the ground on desert and snow maps. Needs Wind.", "cost": ""},
+      {"part": "Wind and ground", "key": "SmokeShadows", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "shadow-flat", "name": "Smoke shadows", "note": "Smoke darkens the ground under it.", "cost": ""},
+      {"part": "Wind and ground", "key": "GroundDust", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "mountain", "name": "Dust follows the ground", "note": "Dust rings lie on hills instead of cutting through them.", "cost": ""},
+      {"part": "Wind and ground", "key": "HelicopterDust", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "follow", "name": "Helicopter dust", "note": "Low helicopters blow dust, or spray over water.", "cost": ""},
+      {"part": "Wind and ground", "key": "WaterWakes", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "waves", "name": "Boat wakes", "note": "Boats leave wakes, and things that fall in the water splash.", "cost": ""},
+      {"part": "Fog and weather", "key": "SmoothFog", "value": 2, "choices": [[0, "Off"], [1, "A little"], [2, "Medium"], [3, "Soft"]], "flip": false, "icon": "fog", "name": "Round fog edge", "note": "The edge of the fog of war is a soft curve instead of square steps.", "cost": ""},
+      {"part": "Fog and weather", "key": "BetterSnow", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "star", "name": "Better snow", "note": "Deeper, softer snowfall on maps where it snows.", "cost": "Costs the most FPS"},
+      {"part": "Fog and weather", "key": "Rain", "value": 0, "choices": [[0, "Off"], [1, "Some maps"], [2, "Every map"]], "flip": false, "icon": "drop", "name": "Rain", "note": "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", "cost": ""}
+    ],
+    first_person: [        // cd.first_person("", a game that knows them all)
+      {"part": "", "key": "UnitEyes", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "eye", "name": "First person", "note": "Ctrl+E looks out of the eyes of the unit you selected. Off: the key does nothing."},
+      {"part": "Soldier", "key": "PlaySoldier", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "aide", "name": "Play the soldier yourself", "note": "E in a soldier's eyes: walk, jump and shoot with it. Missions, challenges and skirmish."},
+      {"part": "Soldier", "key": "PlaySoldierAtOnce", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "play", "name": "Play at once", "note": "Ctrl+E on your own soldier starts to play it, without the E."},
+      {"part": "Soldier", "key": "SoldierAlwaysRuns", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "speed", "name": "Always run", "note": "The soldier runs, and walks while you hold Shift."},
+      {"part": "Soldier", "key": "SoldierGun", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "gun", "name": "Gun in the hands", "note": "The soldier's gun and hands in the picture."},
+      {"part": "Soldier", "key": "SoldierGunMoves", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "waves", "name": "Gun moves along", "note": "The gun swings a little when you walk and turn."},
+      {"part": "Soldier", "key": "SoldierGunKicks", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "burst", "name": "Kick and fire", "note": "The gun jumps back at every shot, with fire at its end."},
+      {"part": "Soldier", "key": "SniperScope", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "focus", "name": "Sniper scope", "note": "The right button looks through the scope of a sniper rifle."},
+      {"part": "Soldier", "key": "SoldierGunSize", "value": 100, "usual": 100, "range": [60, 140], "flip": false, "unit": "%", "counts": true, "icon": "resize", "name": "Size of the gun", "note": "How much of the picture the gun fills."},
+      {"part": "Picture and mouse", "key": "SoldierCross", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "aim", "name": "Cross in the middle", "note": "Red: an enemy you can hit. Orange: too far. Green: a friend."},
+      {"part": "Picture and mouse", "key": "SoldierHealth", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "shield", "name": "Health and shots", "note": "The soldier's health and the shots left, at the bottom left."},
+      {"part": "Picture and mouse", "key": "FirstPersonHelp", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "keyboard", "name": "Help with the keys", "note": "The keys at the bottom when you begin. H shows them any time."},
+      {"part": "Picture and mouse", "key": "MouseUpsideDown", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "mouse", "name": "Mouse up looks down", "note": "Up and down of the mouse are swapped."},
+      {"part": "Picture and mouse", "key": "CloserStays", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "right-click", "name": "Look closer stays on", "note": "One click of the right button looks closer, the next one goes back. Off: hold it."},
+      {"part": "Picture and mouse", "key": "FirstPersonMouse", "value": 100, "usual": 100, "range": [20, 300], "flip": false, "unit": "%", "counts": true, "icon": "speed", "name": "Mouse speed", "note": "How fast the mouse turns your head."},
+      {"part": "Picture and mouse", "key": "FirstPersonWidth", "value": 75, "usual": 75, "range": [60, 110], "flip": false, "unit": "\u00b0", "counts": true, "icon": "monitor", "name": "Width of the view", "note": "How many degrees you see from left to right."},
+      {"part": "Tanks and cars", "key": "DriveTanks", "value": 1, "usual": 1, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "tank", "name": "Drive tanks", "note": "E in the eyes of a tank or a car: drive it, turn its turret and shoot. Missions, challenges and skirmish."},
+      {"part": "Tanks and cars", "key": "DriveTanksBehind", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "camera", "name": "Start behind it", "note": "You begin behind the tank, not in the commander's seat. The wheel changes it any time."},
+      {"part": "Tanks and cars", "key": "DriveTanksLook", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "mouse", "name": "Mouse steers", "note": "W drives where you look, the tank turns there by itself. Off: A and D turn it."}
+    ],
+    salvage: { on: true, cost: 4000, seconds: 60 },
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
     zoom: { height: 450, choices: [310, 350, 400, 450, 500, 600] },
@@ -203,6 +254,7 @@
     if (name === "set_hud") { if (args[0] === "icons") state.hud.icons = args[1]; else if (args[0] === "theme") state.hud.theme = args[1]; else state.hud.bar = args[1]; }
     if (name === "choose_picture") state.hud.picture = true;
     if (name === "set_rings") state.rings = args[0];
+    if (name === "set_ring_look") state.ring_look.look = args[0];
     if (name === "set_girls") state.girls.on = args[0];
     if (name === "set_girl_news") state.girls.good_news = args[0];
     if (name === "set_girl_tips") state.girls.tips = args[0];
@@ -210,6 +262,23 @@
     if (name === "set_steps") state.steps.now = args[0];
     if (name === "set_guard") state.guard.mode = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
+    if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
+    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
+    if (name === "set_first_person") state.first_person.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
+    if (name === "reset_first_person") state.first_person.forEach(function (r) { r.value = r.usual; });
+    if (name === "set_first_person" || name === "reset_first_person") {      // as cd.first_person counts them
+      var pv = {}, needs = { PlaySoldierAtOnce: "PlaySoldier", SoldierAlwaysRuns: "PlaySoldier", SoldierCross: "PlaySoldier", SoldierHealth: "PlaySoldier",
+        SoldierGunMoves: "SoldierGun", SoldierGunKicks: "SoldierGun", SniperScope: "SoldierGun", SoldierGunSize: "SoldierGun", DriveTanksBehind: "DriveTanks", DriveTanksLook: "DriveTanks" };
+      state.first_person.forEach(function (r) { pv[r.key] = r.value; });
+      state.first_person.forEach(function (r) { r.counts = r.key === "UnitEyes" || (pv.UnitEyes !== 0 && (!needs[r.key] || pv[needs[r.key]] !== 0)); });
+    }
+    if (name === "set_subtitles_eva") state.subtitles_eva = args[0];
+    if (name === "set_objectives") state.objectives = args[0];
+    if (name === "set_aim_circles") state.aim_circles = args[0];
+    if (name === "set_tooltip_card") state.tooltip_card = args[0];
+    if (name === "set_tooltip_girl") state.tooltip_girl = args[0];
+    if (name === "set_card_size") state.card_size.size = args[0];
+    if (name === "set_salvage") state.salvage.on = args[0];
     if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
     if (name === "set_names") state.names[args[0]] = args[1];
     if (name === "set_strikes") state.strikes[args[0]] = args[1];

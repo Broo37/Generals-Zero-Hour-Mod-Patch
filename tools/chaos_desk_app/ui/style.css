@@ -319,6 +319,7 @@ button.shot:hover { border-color: var(--blue); }
   color: var(--dim); font-size: 12px; line-height: 1.25; text-align: center;
 }
 .shot.gap { border: 0; background: none; height: 0; }
+.switches li.pick .ctl .shot { flex: none; width: 96px; height: 54px; }
 .switches li.off .shot { opacity: .7; }
 
 /* a pick-one group as cards (the bottom bar): a picture or a plain field, the name, a line about it */
@@ -372,6 +373,10 @@ button.shot:hover { border-color: var(--blue); }
 .choice, .picture { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 12px 0; border-bottom: 1px solid #202834; }
 .choice .name, .picture .name { margin-right: auto; padding-left: 8px; font-size: 15px; font-weight: 500; }
 .picture .tag { margin-right: 6px; color: var(--dim); font-size: 12.5px; }
+/* the file or folder a row was given: a line of its own under the row, the whole path, broken where it must */
+.path { flex-basis: 100%; padding-left: 62px; color: var(--dim); font-size: 12.5px; overflow-wrap: anywhere; user-select: text; }
+.path[hidden] { display: none; }
+.maps .keysnote.notes .path { flex-basis: auto; padding-left: 0; }
 .choice.inline { padding: 0; border-bottom: 0; }
 .choice button, .fonts button {
   padding: 7px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px;
@@ -459,7 +464,7 @@ select option:disabled { color: var(--dim); }
 .apply.busy { color: var(--wait); }
 .apply.busy .ic { animation: turn 1.6s linear infinite; }
 @keyframes turn { to { transform: rotate(360deg); } }
-.launcher { flex: none; }
+.launcher, .restart { flex: none; }
 .apply[hidden] + .launcher { margin-left: auto; }
 
 @media (max-width: 900px) {
@@ -474,7 +479,7 @@ select option:disabled { color: var(--dim); }
   .build + .gear { margin-left: auto; }
   .bar { padding-left: 24px; gap: 12px; }
   .play { min-width: 0; padding: 14px 30px; }
-  .launcher { padding: 8px 10px; }
+  .launcher, .restart { padding: 8px 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }

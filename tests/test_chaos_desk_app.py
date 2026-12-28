@@ -150,9 +150,9 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "backup", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "set_display_mode", "set_font",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_display_mode", "set_first_person", "set_font",
                                   "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
-                                  "set_names", "set_option", "set_patch", "set_recorder", "set_rings", "set_steps", "set_strikes", "set_subtitles", "set_zoom",
+                                  "set_names", "set_objectives", "set_option", "set_patch", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -467,13 +467,38 @@ class ApiTests(unittest.TestCase):
         Image.new("RGB", (200, 400), (10, 20, 30)).save(source)
         asked = []
         api = self.api(picker=lambda: asked.append(1) or source)
+        self.assertEqual(api.state()["paths"]["picture"], "")
         s = api.choose_picture()
         self.assertEqual((s["hud"]["picture"], s["message"]), (True, ""))
         self.assertTrue(os.path.isfile(os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")))
+        self.assertEqual(s["paths"]["picture"], source)                 # the row shows where the picture came from
+        self.assertEqual(self.api().state()["paths"]["picture"], source)        # and still after a restart
         s = api.remove_picture()
         self.assertEqual((s["hud"]["picture"], s["message"]), (False, ""))
+        self.assertEqual(s["paths"]["picture"], "")
+        self.assertEqual(self.api().state()["paths"]["picture"], "")
         self.assertFalse(os.path.exists(os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")))
         self.assertEqual(api.choose_picture.__self__ is api and len(asked), 1)
+
+    def test_a_picture_from_before_the_path_was_kept_shows_the_games_own_copy(self):
+        own = os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")
+        os.makedirs(os.path.dirname(own), exist_ok=True)
+        self.put(own)
+        self.assertEqual(self.api().state()["paths"]["picture"], own)
+
+    def test_the_girls_and_font_rows_show_their_folders(self):
+        from PIL import Image
+        pics, fonts = os.path.join(self.root, "my girls"), os.path.join(self.root, "my fonts")
+        os.makedirs(pics)
+        os.makedirs(fonts)
+        Image.new("RGBA", (64, 64), (1, 2, 3, 255)).save(os.path.join(pics, "gla_happy.png"), "PNG")
+        self.assertEqual(self.api().state()["paths"], {"picture": "", "girls": "", "font": ""})
+        self.assertEqual(self.api(folder_picker=lambda: pics).choose_girls_folder()["paths"]["girls"], pics)
+        self.assertEqual(self.api().state()["paths"]["girls"], pics)                    # kept over a restart
+        empty = os.path.join(self.root, "empty")
+        os.makedirs(empty)
+        self.assertEqual(self.api(folder_picker=lambda: empty).choose_girls_folder()["paths"]["girls"], pics)   # nothing taken: the old place stays
+        self.assertEqual(self.api(folder_picker=lambda: fonts).choose_font_folder()["paths"]["font"], fonts)
 
     def test_picture_dialog_closed_or_game_running_changes_nothing(self):
         asked = []
@@ -576,6 +601,43 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.state()["subtitles"], False)
         self.assertIs(api.set_subtitles(True)["subtitles"], True)
         self.assertIs(api.set_subtitles(False)["subtitles"], False)
+        self.assertIs(api.state()["subtitles_eva"], False)
+        self.assertIs(api.set_subtitles_eva(True)["subtitles_eva"], True)
+        self.assertIs(api.state()["objectives"], True)
+        self.assertIs(api.set_objectives(False)["objectives"], False)
+        self.assertIs(api.set_objectives(True)["objectives"], True)
+        self.assertIs(api.state()["aim_circles"], True)
+        self.assertIs(api.set_aim_circles(False)["aim_circles"], False)
+        self.assertIs(api.set_aim_circles(True)["aim_circles"], True)
+        self.assertIs(api.state()["tooltip_card"], True)
+        self.assertIs(api.set_tooltip_card(False)["tooltip_card"], False)
+        self.assertIs(api.set_tooltip_card(True)["tooltip_card"], True)
+        self.assertEqual(api.state()["card_size"], {"size": "compact", "choices": ["large", "tight", "compact", "small"]})
+        self.assertEqual(api.set_card_size("large")["card_size"]["size"], "large")
+        self.assertIs(api.state()["tooltip_girl"], True)
+        self.assertIs(api.set_tooltip_girl(False)["tooltip_girl"], False)
+        self.assertIs(api.set_tooltip_girl(True)["tooltip_girl"], True)
+        self.assertIsInstance(api.state()["setting_pictures"], list)
+        self.assertEqual(api.setting_picture("no such row"), "")
+        look = lambda s, key: next(r["value"] for r in s["looks"] if r["key"] == key)
+        self.assertEqual((look(api.state(), "NewFire"), look(api.state(), "Rain")), (1, 0))
+        self.assertEqual(look(api.set_battle_look("NewFire", 0), "NewFire"), 0)
+        self.assertEqual(look(api.set_battle_look("SmoothFog", 1.0), "SmoothFog"), 1)       # the page's numbers may arrive as floats
+        self.assertEqual({r["value"] for r in api.set_all_battle_looks(False)["looks"] if r["key"] != "CameraShakeStrength"}, {0})
+        self.assertEqual(look(api.set_all_battle_looks(True), "SmoothFog"), 2)
+        self.assertEqual(api.state()["first_person"], [])                     # this game does not know the page
+        with open(os.path.join(api._run_dir, cd.EXE), "ab") as f:
+            f.write(b"\0".join([b""] + [r[1].encode() for r in cd.FIRST_PERSON if not r[1].startswith("Drive")] + [b""]))
+        person = lambda s, key: next(r["value"] for r in s["first_person"] if r["key"] == key)
+        self.assertEqual(len(api.state()["first_person"]), 16)
+        self.assertEqual(person(api.set_first_person("PlaySoldier", False), "PlaySoldier"), 0)
+        self.assertEqual(person(api.set_first_person("FirstPersonMouse", 140.0), "FirstPersonMouse"), 140)
+        self.assertNotEqual(api.set_first_person("FirstPersonMouse", 1.5)["message"], "")
+        s = api.reset_first_person()
+        self.assertEqual((person(s, "PlaySoldier"), person(s, "FirstPersonMouse"), s["message"]), (1, 100, ""))
+        self.assertEqual(api.state()["salvage"], {"on": False, "cost": 4000, "seconds": 60})
+        self.assertIs(api.set_salvage(True)["salvage"]["on"], True)
+        self.assertIs(api.set_salvage(False)["salvage"]["on"], False)
         self.assertTrue(api.set_girl_voices(True)["girls"]["voices"])
         self.assertFalse(api.set_girl_voices(False)["girls"]["voices"])
         s = api.choose_girls_folder()
@@ -596,6 +658,16 @@ class ApiTests(unittest.TestCase):
         self.is_running = True
         s = api.set_rings(True)
         self.assertEqual((s["rings"], s["message"]), (False, cd.CLOSE_FIRST))
+
+    def test_ring_look_choice(self):
+        api = self.api()
+        self.assertEqual(api.state()["ring_look"], {"look": "Classic", "choices": ["Classic", "Lite", "Busy"], "ready": False})
+        s = api.set_ring_look("Busy")
+        self.assertEqual((s["ring_look"]["look"], s["message"]), ("Busy", ""))
+        self.assertEqual(api.set_ring_look("Neon")["message"], "The ring look can be: Classic, Lite, Busy.")
+        self.is_running = True
+        s = api.set_ring_look("Lite")
+        self.assertEqual((s["ring_look"]["look"], s["message"]), ("Busy", cd.CLOSE_FIRST))
 
     def test_font_folder_then_font_then_game_default(self):
         fonts = os.path.join(self.root, "My Fonts")
@@ -626,6 +698,12 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.started[0][0], [self.official])
         os.remove(self.official)
         self.assertEqual(api.open_settings()["message"], "Vanguard's own launcher is not installed here.")
+
+    def test_restart_starts_the_copy_that_takes_this_ones_place(self):
+        api = self.api()
+        self.assertEqual(api.restart()["message"], "")
+        self.assertEqual(self.started[-1][0], desk_app.restart_command())
+        self.assertEqual(self.started[-1][0][-1], "--restart")
 
     def test_saves_in_the_state_and_their_folder_opens(self):
         api = self.api()
@@ -833,6 +911,43 @@ class FirstCopyTests(unittest.TestCase):
             def mark(self, name):
                 raise OSError("no")
         self.assertTrue(desk_app.first_copy(windows=Broken()))
+
+    def test_restart_asks_the_open_one_to_close_and_takes_its_place(self):
+        w = self.Windows(True)
+        left = [7, 7, 0]                                # the window is there, still there, then gone
+        w.find = lambda title: left.pop(0) if left else 0
+        w.close = lambda window: w.did.append(("close", window))
+        before = len(desk_app._one)
+        self.assertTrue(desk_app.close_other(windows=w, sleep=lambda s: w.did.append(("wait",))))
+        self.assertEqual(w.did, [("close", 7), ("wait",), ("wait",)])
+        self.assertEqual(len(desk_app._one), before + 1)        # the one-window mark is the new copy's now
+        del desk_app._one[before:]
+
+    def test_restart_with_none_open_just_opens_and_one_that_will_not_close_is_left_alone(self):
+        w = self.Windows(False, window=0)
+        w.close = lambda window: w.did.append(("close", window))
+        before = len(desk_app._one)
+        self.assertTrue(desk_app.close_other(windows=w, sleep=lambda s: None))
+        self.assertEqual(w.did, [])
+        del desk_app._one[before:]
+        stuck = self.Windows(True)
+        stuck.close = lambda window: stuck.did.append(("close", window))
+        self.assertFalse(desk_app.close_other(windows=stuck, sleep=lambda s: None, waits=3))
+        self.assertEqual(len(desk_app._one), before)
+
+        class Broken:
+            def find(self, title):
+                raise OSError("no")
+        self.assertTrue(desk_app.close_other(windows=Broken()))
+
+    def test_the_restart_command_starts_this_program_without_a_console(self):
+        with tempfile.TemporaryDirectory() as d:
+            python = os.path.join(d, "python.exe")
+            self.assertEqual(desk_app.restart_command(python, "app.py"), [python, "-I", "app.py", "--restart"])
+            open(os.path.join(d, "pythonw.exe"), "w").close()
+            self.assertEqual(desk_app.restart_command(python, "app.py"),
+                             [os.path.join(d, "pythonw.exe"), "-I", "app.py", "--restart"])
+        self.assertTrue(desk_app.restart_command()[2].endswith("app.py"))
 
     def test_the_real_calls_answer(self):
         self.assertTrue(desk_app.first_copy(name="Local\\FieldDesk.Test." + str(os.getpid())))

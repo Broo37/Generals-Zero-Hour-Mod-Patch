@@ -10,8 +10,8 @@ import unittest
 import numpy as np
 
 from tests.paths import HAVE_CHAOS_INI, HAVE_CRAZY
-from tests.test_hwp_missile import (CONSTRUCTION, DRONES_ADDED, TYPHOON_ADDED, TYPHOON_SHEET, _best, _chaos,
-                                    _chaos_text, _cstr, _fan_boosted, _first_draw, _without_drone_package,
+from tests.test_hwp_missile import (CONSTRUCTION, DRONES_ADDED, TYPHOON_ADDED, TYPHOON_SHEETS, _best, _chaos,
+                                    _chaos_text, _cstr, _fan_boosted, _first_draw, _without_drone_package, _without_tank_pictures, TANK_PICTURES,
                                     _without_typhoon,
                                     _mesh_headers, _pivots, _Reader, _states, _walk)
 from tools import cameo_names as cn
@@ -465,7 +465,7 @@ class PlantTests(unittest.TestCase):
         from tools import bigfile
         old = {name: bigfile.read_file(BEFORE, name) for name, _o, _s in bigfile.read_entries(BEFORE)}
         # + the Typhoon Truck since 2026-12-24 (its picture sheet; _without_typhoon takes its lines out below)
-        self.assertEqual(set(self.files), set(old) | {p.path for p in self.m.PARKED.values()} | {TYPHOON_SHEET})
+        self.assertEqual(set(self.files), set(old) | {p.path for p in self.m.PARKED.values()} | TYPHOON_SHEETS)
         self.assertEqual({p: _without_typhoon(p, self._text(p))[1] for p in TYPHOON_ADDED}, TYPHOON_ADDED)
         changed = {self.hwp.plant_ini(p): self.m.PARKED[p.side] for p in self.hwp.PLANTS
                    if p.key in self.hwp.PARKED_PLANTS}
@@ -482,6 +482,11 @@ class PlantTests(unittest.TestCase):
                 self.assertEqual(drones, DRONES_ADDED)
                 self.assertEqual(new, _fan_boosted(data.decode("latin-1")), path)
                 self.assertNotEqual(self.files[path], data, path)
+            elif path == self.hwp.IMAGES_INI:
+                new, old_text = (_without_tank_pictures(t) for t in (_without_typhoon(path, self._text(path))[0],
+                                                                     data.decode("latin-1")))
+                self.assertEqual((new[1], old_text[1]), (TANK_PICTURES, TANK_PICTURES))
+                self.assertEqual(new[0], old_text[0], path)
             elif path in TYPHOON_ADDED:
                 self.assertEqual(_without_typhoon(path, self._text(path))[0], data.decode("latin-1"), path)
             else:

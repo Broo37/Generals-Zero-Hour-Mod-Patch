@@ -1,8 +1,8 @@
 # What to borrow from Zero Hour Remastered for our Vanguard build
 
 Written 2026-12-26 by the claude-personal chat. **Status: all ten items are handled and pushed to the fork: nine are built,
-one was already in Vanguard. The effects were seen in a loaded save on a hidden desktop, but nobody has played a match with them.
-Not staged and not merged: that is claude-team's part.**
+one was already in Vanguard. Staged since 2026-12-26 with round two ([vanguard-borrow-from-remastered-2.md](vanguard-borrow-from-remastered-2.md)),
+and in every build staged after it. The user's checks B1 to B12 are open. The pairs named below are history: do not stage them.**
 
 The user, 2026-12-26: "build them bro, let we complete it all test it, then make md about this so Claude-team account that
 work on merged it to our vanguard".
@@ -145,7 +145,7 @@ In game, by the user:
 
 ## Not done
 
-- No Field Desk rows. Wanted: one per switch above, with rain as off / some maps / every map.
+- Field Desk rows: done in round two, Settings -> Battle effects.
 
 ## Source and credit
 

@@ -120,6 +120,7 @@
   <p class="keysnote notes">
     <button type="button" class="quiet out" id="notes-folder"><span class="ic" data-icon="book"></span>Choose notes folder</button>
     <span id="notes-state"></span>
+    <span class="path" id="notes-path" hidden></span>
   </p>
   <div class="keycols" id="maps-list"></div>
   <p class="none" id="maps-nomatch" hidden>No map matches that. Clear the box to see them all.</p>
@@ -198,6 +199,8 @@
         <li><button type="button" id="section-sound"><span class="ic" data-icon="sound" data-size="20"></span><span>Sound<small>Volumes</small></span></button></li>
         <li><button type="button" id="section-controls"><span class="ic" data-icon="mouse" data-size="20"></span><span>Controls<small>Mouse, scrolling, clocks</small></span></button></li>
         <li><button type="button" id="section-screen"><span class="ic" data-icon="hud" data-size="20"></span><span>Game screen<small>Our build's extras</small></span></button></li>
+        <li><button type="button" id="section-effects"><span class="ic" data-icon="burst" data-size="20"></span><span>Battle effects<small>Fire, wrecks, wind, fog</small></span></button></li>
+        <li><button type="button" id="section-person"><span class="ic" data-icon="eye" data-size="20"></span><span>First person<small>See and play as a unit</small></span></button></li>
         <li><button type="button" id="section-patches"><span class="ic" data-icon="wrench" data-size="20"></span><span>Patches<small>Only for this copy of the game</small></span></button></li>
         <li><button type="button" id="section-storage"><span class="ic" data-icon="disk" data-size="20"></span><span>Disk space<small>What the game keeps on this PC</small></span></button></li>
       </ul>
@@ -218,6 +221,7 @@
       <span class="tag" id="picture-state"></span>
       <button type="button" class="quiet out" id="picture-choose"><span class="ic" data-icon="picture"></span>Choose picture</button>
       <button type="button" class="quiet danger" id="picture-remove"><span class="ic" data-icon="bin"></span>Remove picture</button>
+      <span class="path" id="picture-path" hidden></span>
     </div>
 
     <ul class="switches" id="rings"></ul>
@@ -227,10 +231,12 @@
       <span class="name">Her pictures</span>
       <span class="tag" id="girls-state"></span>
       <button type="button" class="quiet out" id="girls-folder"><span class="ic" data-icon="folder"></span>Choose folder</button>
+      <span class="path" id="girls-path" hidden></span>
     </div>
     <ul class="switches" id="hotkeys"></ul>
     <div class="choice" id="hotkey-corner" role="radiogroup" aria-label="Letter corner"></div>
     <div class="choice" id="zoom-height" role="radiogroup" aria-label="Zoom-out height"></div>
+    <div class="choice" id="card-size" role="radiogroup" aria-label="Tooltip card size"></div>
     <div class="choice" id="guard-mode" role="radiogroup" aria-label="Guard orders"></div>
     <ul class="switches" id="subtitles"></ul>
     <div class="choice" id="sim-steps" role="radiogroup" aria-label="Simulation steps"></div>
@@ -239,11 +245,25 @@
       <span class="name">Font for the whole game</span>
       <span class="tag" id="font-state"></span>
       <button type="button" class="quiet out" id="font-folder"><span class="ic" data-icon="folder"></span>Choose folder</button>
+      <span class="path" id="font-path" hidden></span>
     </div>
     <div class="fonts" id="fonts" role="radiogroup" aria-label="Font"></div>
 
     <ul class="switches" id="names"></ul>
     <div class="choice" id="name-size" role="radiogroup" aria-label="Name size"></div>
+   </div>
+
+   <div id="settings-effects">
+    <div class="title"><h2>Battle effects</h2><p>Our build's own looks. If a big fight gets slow, switch off the rows marked with a cost first; the others cost little. They show from the next time the game starts.</p></div>
+    <div class="choice" id="effects-all" aria-label="All battle effects"></div>
+    <ul class="switches" id="effects"></ul>
+   </div>
+
+   <div id="settings-person">
+    <div class="title"><h2>First person</h2><p>Select a unit in a match and press Ctrl+E: you see what it sees. The game has the same page under Options, First Person. Both change the same settings.</p></div>
+    <ul class="switches" id="person"></ul>
+    <div class="choice" id="person-all"></div>
+    <p class="none" id="person-none" hidden>This build of the game has no first person view.</p>
    </div>
 
    <div id="settings-graphics">
@@ -296,6 +316,7 @@
   <p class="hint" id="hint"></p>
   <button type="button" class="apply" id="apply"><span class="ic" data-icon="hammer" data-size="18"></span><span class="label">Build</span></button>
   <button type="button" class="quiet launcher" id="settings" title="Sound, keys, updates"><span class="ic" data-icon="out"></span>Vanguard's launcher</button>
+  <button type="button" class="quiet restart" id="restart" title="Close Field Desk and open it again"><span class="ic" data-icon="again"></span>Restart</button>
 </footer>
 
 <script src="sample.js"></script>

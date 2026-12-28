@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import tempfile
 import unittest
 
@@ -59,13 +60,13 @@ class Folders(unittest.TestCase):
 class SettingsTests(Folders):
     def test_defaults_when_there_is_no_file(self):
         self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
-                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None})
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None})
 
     def test_round_trip(self):
         path = self.path("ChaosDesk", "settings.json")
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
         self.assertEqual(cd.load_settings(path),
-                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None})
+                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None})
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": [], "applying": ["A"]}, path)
         self.assertEqual(cd.load_settings(path)["applying"], ["A"])
 
@@ -77,7 +78,7 @@ class SettingsTests(Folders):
         self.assertEqual(cd.load_settings(path)["addons"], None)
         with open(path, "w") as f:
             json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
-        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None})
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None})
 
 
     def test_display_mode_in_the_settings(self):
@@ -1455,6 +1456,33 @@ class RingsAndFontTests(unittest.TestCase):
             f.write(b"new game that reads GXNames.ini at a match's start")
         self.assertTrue(cd.build_has(cd.LIVE_MARK, run))
 
+    def test_ring_look_is_classic_until_picked_and_keeps_the_other_lines(self):
+        self.assertEqual(cd.ring_look(""), {"look": "Classic", "choices": ["Classic", "Lite", "Busy"], "ready": False})
+        self.assertEqual(cd.ring_look(self.user)["look"], "Classic")
+        with open(os.path.join(self.user, "GXRings.ini"), "w") as f:
+            f.write("Rings = Off\nDashes = Pieces\nlook = busy\n")
+        self.assertEqual(cd.ring_look(self.user)["look"], "Busy")
+        cd.set_ring_look(self.user, "Lite", running=lambda: False)
+        with open(os.path.join(self.user, "GXRings.ini")) as f:
+            self.assertEqual(f.read().split(), "Rings = Off Dashes = Pieces Look = Lite".split())
+        self.assertFalse(cd.rings_on(self.user))
+        with open(os.path.join(self.user, "GXRings.ini"), "w") as f:
+            f.write("Look = Neon\n")
+        self.assertEqual(cd.ring_look(self.user)["look"], "Classic")          # as the game: an unknown word is Classic
+        with self.assertRaises(cd.DeskError):
+            cd.set_ring_look(self.user, "Neon", running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_ring_look(self.user, "Lite", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_ring_look_is_ready_with_its_layer_list_and_pictures(self):
+        self.assertFalse(cd.ring_look(self.user)["ready"])
+        open(os.path.join(self.user, "GXRingLooks.txt"), "w").close()
+        self.assertFalse(cd.ring_look(self.user)["ready"])
+        os.makedirs(os.path.join(self.user, "Textures"), exist_ok=True)
+        open(os.path.join(self.user, "Textures", "GXRing_usa_lite.tga"), "w").close()
+        self.assertTrue(cd.ring_look(self.user)["ready"])
+
     def test_rings_are_on_until_the_file_says_off(self):
         self.assertTrue(cd.rings_on(self.user))
         self.assertTrue(cd.rings_on(""))
@@ -1537,6 +1565,303 @@ class SubtitleTests(unittest.TestCase):
         cd.set_subtitles(self.user, False, running=self.closed)
         self.assertEqual(self.text(), "HudScale = 120\r\nGuardNoChase = 1\r\nSubtitles = 0\r\n")
         self.assertFalse(cd.subtitles_on(self.user))
+
+    def test_the_objective_list_is_on_until_the_file_says_0(self):
+        self.assertTrue(cd.objectives_on(self.user))                    # no file: the game shows it
+        self.assertTrue(cd.objectives_on(""))
+        self.write("Subtitles = 1\r\n")
+        self.assertTrue(cd.objectives_on(self.user))
+        cd.set_objectives(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nObjectives = 0\r\n")
+        self.assertFalse(cd.objectives_on(self.user))
+        cd.set_objectives(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nObjectives = 1\r\n")
+        self.assertTrue(cd.objectives_on(self.user))
+        self.write("Objectives = banana\r\n")                         # not a number: the game reads 0
+        self.assertFalse(cd.objectives_on(self.user))
+        with self.assertRaises(cd.DeskError):
+            cd.set_objectives(self.user, False, running=lambda: True)
+
+    def test_aim_circles_are_on_until_the_file_says_0(self):
+        self.assertTrue(cd.aim_circles_on(self.user))                   # no file: the game draws them
+        self.assertTrue(cd.aim_circles_on(""))
+        self.write("Subtitles = 1\r\n")
+        cd.set_aim_circles(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nAimCircles = 0\r\n")
+        self.assertFalse(cd.aim_circles_on(self.user))
+        cd.set_aim_circles(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nAimCircles = 1\r\n")
+        self.assertTrue(cd.aim_circles_on(self.user))
+        with self.assertRaises(cd.DeskError):
+            cd.set_aim_circles(self.user, False, running=lambda: True)
+
+    def test_the_tooltip_card_is_on_until_the_file_says_0(self):
+        self.assertTrue(cd.tooltip_card_on(self.user))
+        self.assertTrue(cd.tooltip_card_on(""))
+        cd.set_tooltip_card(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "TooltipCard = 0\r\n")
+        self.assertFalse(cd.tooltip_card_on(self.user))
+        cd.set_tooltip_card(self.user, True, running=self.closed)
+        self.assertTrue(cd.tooltip_card_on(self.user))
+        with self.assertRaises(cd.DeskError):
+            cd.set_tooltip_card(self.user, False, running=lambda: True)
+
+    def test_the_tooltip_card_has_four_sizes_and_compact_without_a_line(self):
+        self.assertEqual(cd.CARD_SIZES, ("large", "tight", "compact", "small"))
+        self.assertEqual(cd.card_size(self.user), "compact")
+        self.assertEqual(cd.card_size(""), "compact")
+        cd.set_card_size(self.user, "large", running=self.closed)
+        self.assertEqual(self.text(), "TooltipCardSize = 0\r\n")
+        self.assertEqual(cd.card_size(self.user), "large")
+        self.assertTrue(cd.tooltip_card_on(self.user))          # the size line is not the card's own switch
+        cd.set_card_size(self.user, "small", running=self.closed)
+        self.assertEqual(self.text(), "TooltipCardSize = 3\r\n")
+        self.assertEqual(cd.card_size(self.user), "small")
+        cd.set_tooltip_card(self.user, False, running=self.closed)
+        self.assertEqual(cd.card_size(self.user), "small")      # and the switch is not the size
+        for size in ("huge", "", None, 2):
+            with self.assertRaises(cd.DeskError):
+                cd.set_card_size(self.user, size, running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_card_size(self.user, "tight", running=lambda: True)
+
+    def test_a_size_the_game_does_not_know_reads_as_the_games_own(self):
+        for line in ("TooltipCardSize = 9", "TooltipCardSize = -1", "TooltipCardSize = big", "TooltipCardSize ="):
+            with open(os.path.join(self.user, "GXHud.ini"), "w", newline="") as f:
+                f.write(line + "\r\n")
+            self.assertEqual(cd.card_size(self.user), "compact", line)
+
+    def test_her_comment_on_the_card_is_on_until_the_file_says_0(self):
+        self.assertTrue(cd.tooltip_girl_on(self.user))
+        self.assertTrue(cd.tooltip_girl_on(""))
+        cd.set_tooltip_girl(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "TooltipGirl = 0\r\n")
+        self.assertFalse(cd.tooltip_girl_on(self.user))
+        cd.set_tooltip_girl(self.user, True, running=self.closed)
+        self.assertTrue(cd.tooltip_girl_on(self.user))
+        with self.assertRaises(cd.DeskError):
+            cd.set_tooltip_girl(self.user, False, running=lambda: True)
+
+    def test_the_girls_have_an_explaining_face_for_the_card(self):
+        self.assertIn("explain", cd.GIRL_FACES)
+
+    def test_a_settings_row_has_a_picture_only_when_its_file_is_there(self):
+        import tempfile
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as repo:
+            table = {"aim circles": "previews/a.png", "other row": "previews/missing.png"}
+            self.assertEqual(cd.setting_pictures(repo, table), [])
+            self.assertEqual(cd.setting_picture("aim circles", repo=repo, cache_dir=os.path.join(repo, "c"), table=table), "")
+            os.makedirs(os.path.join(repo, "previews"))
+            Image.new("RGB", (900, 300), (200, 150, 40)).save(os.path.join(repo, "previews", "a.png"))
+            self.assertEqual(cd.setting_pictures(repo, table), ["aim circles"])
+            uri = cd.setting_picture("Aim circles", repo=repo, cache_dir=os.path.join(repo, "c"), table=table)
+            self.assertTrue(uri.startswith("data:image/jpeg;base64,"))
+            self.assertEqual(cd.setting_picture("other row", repo=repo, cache_dir=os.path.join(repo, "c"), table=table), "")
+            self.assertEqual(cd.setting_picture(None, repo=repo, cache_dir=os.path.join(repo, "c"), table=table), "")
+            self.assertEqual(cd.setting_picture("..\\x", repo=repo, cache_dir=os.path.join(repo, "c"), table=table), "")
+
+    def test_battle_effects_have_the_games_own_values_until_the_file_says_otherwise(self):
+        now = lambda: {r["key"]: r["value"] for r in cd.battle_looks(self.user)}
+        defaults = {row[1]: row[2] for row in cd.BATTLE_LOOKS}
+        self.assertEqual(now(), defaults)
+        self.assertEqual({r["key"]: r["value"] for r in cd.battle_looks("")}, defaults)
+        self.write("HudScale = 120\r\nNewFire = 0\r\nWind = 5\r\nSmoothFog = 1\r\nCameraShakeStrength = 80\r\nCraters = yes\r\n")
+        self.assertEqual(now(), dict(defaults, NewFire=0, Wind=1, SmoothFog=1, CameraShakeStrength=100, Craters=0))
+
+    def test_a_battle_effect_writes_its_own_line_only(self):
+        self.write("HudScale = 120\r\nNewFire = 1\r\n")
+        cd.set_battle_look(self.user, "NewFire", 0, running=self.closed)
+        cd.set_battle_look(self.user, "SmoothFog", 2, running=self.closed)
+        self.assertEqual(self.text(), "HudScale = 120\r\nNewFire = 0\r\nSmoothFog = 2\r\n")
+        for key, value in (("NewFire", 2), ("SmoothFog", 4), ("HudScale", 1), ("NewFire", True), ("NewFire", "0")):
+            with self.assertRaises(cd.DeskError):
+                cd.set_battle_look(self.user, key, value, running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_battle_look(self.user, "NewFire", 1, running=lambda: True)
+        self.assertEqual(self.text(), "HudScale = 120\r\nNewFire = 0\r\nSmoothFog = 2\r\n")
+
+    def test_all_battle_effects_off_and_back(self):
+        self.write("CameraShakeStrength = 50\r\n")
+        cd.set_all_battle_looks(self.user, False, running=self.closed)
+        rows = {r["key"]: r["value"] for r in cd.battle_looks(self.user)}
+        self.assertEqual(rows.pop("CameraShakeStrength"), 50)
+        self.assertEqual(set(rows.values()), {0})
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual({r["key"]: r["value"] for r in cd.battle_looks(self.user)},
+                         dict({row[1]: row[2] for row in cd.BATTLE_LOOKS}, CameraShakeStrength=50))
+
+    def test_every_battle_effect_has_a_drawn_icon(self):
+        ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")
+        with open(ui, encoding="utf-8") as f:
+            icons = f.read()
+        for row in cd.BATTLE_LOOKS:
+            self.assertIn(f'"{row[4]}": ', icons, row[1])
+
+    def game_with(self, *keys):
+        """A run folder whose game file holds these keys."""
+        run = os.path.join(self.user, "run")
+        os.makedirs(run, exist_ok=True)
+        with open(os.path.join(run, cd.EXE), "wb") as f:
+            f.write(b"MZ\0" + b"\0".join(k.encode("ascii") for k in keys) + b"\0end")
+        return run
+
+    def test_first_person_shows_the_rows_the_staged_game_knows(self):
+        keys = lambda run: [r["key"] for r in cd.first_person(self.user, run)]
+        every = [r[1] for r in cd.FIRST_PERSON]
+        self.assertEqual(keys(os.path.join(self.user, "nothing")), [])
+        self.assertEqual(keys(self.game_with("NewFire", "DriveTanksBehind2")), [])
+        soldier = [k for k in every if not k.startswith("DriveTanks")]
+        self.assertEqual(keys(self.game_with(*soldier)), soldier)
+        self.assertEqual(keys(self.game_with(*every)), every)
+        self.assertEqual(every[0], cd.FIRST_PERSON_ON)
+
+    def test_first_person_reads_the_file_as_the_game_does(self):
+        run = self.game_with(*[r[1] for r in cd.FIRST_PERSON])
+        now = lambda: {r["key"]: r["value"] for r in cd.first_person(self.user, run)}
+        usual = {r[1]: r[2] for r in cd.FIRST_PERSON}
+        self.assertEqual(now(), usual)
+        self.assertEqual({r["key"]: r["value"] for r in cd.first_person("", run)}, usual)
+        self.write("SoldierGun=0\nplaysoldieratonce = 7\nFirstPersonMouse=900\nFirstPersonWidth = 5\nSniperScope = no\n"
+                   "SoldierGunSize = 80 percent\n; SoldierCross = 0\n")
+        self.assertEqual(now(), dict(usual, SoldierGun=0, PlaySoldierAtOnce=1, FirstPersonMouse=300, FirstPersonWidth=60,
+                                     SoldierGunSize=80))
+
+    def test_first_person_rows_do_not_count_while_what_they_need_is_off(self):
+        run = self.game_with(*[r[1] for r in cd.FIRST_PERSON])
+        idle = lambda: {r["key"] for r in cd.first_person(self.user, run) if not r["counts"]}
+        self.assertEqual(idle(), set())
+        self.write("SoldierGun = 0\n")
+        self.assertEqual(idle(), {"SoldierGunMoves", "SoldierGunKicks", "SniperScope", "SoldierGunSize"})
+        self.write("UnitEyes = 0\n")
+        self.assertEqual(idle(), {r[1] for r in cd.FIRST_PERSON} - {"UnitEyes"})
+
+    def test_first_person_writes_its_own_line_and_defaults_only_what_the_game_knows(self):
+        run = self.game_with("UnitEyes", "PlaySoldier", "FirstPersonMouse")
+        self.write("HudScale = 120\r\nPlaySoldier=0\r\n")
+        cd.set_first_person(self.user, "FirstPersonMouse", 150, running=self.closed)
+        cd.set_first_person(self.user, "PlaySoldier", 1, running=self.closed)
+        self.assertEqual(self.text(), "HudScale = 120\r\nPlaySoldier = 1\r\nFirstPersonMouse = 150\r\n")
+        for key, value in (("PlaySoldier", 2), ("FirstPersonMouse", 19), ("FirstPersonMouse", 301), ("HudScale", 1),
+                           ("PlaySoldier", True), ("PlaySoldier", "0")):
+            with self.assertRaises(cd.DeskError):
+                cd.set_first_person(self.user, key, value, running=self.closed)
+        for write in (lambda: cd.set_first_person(self.user, "PlaySoldier", 0, running=lambda: True),
+                      lambda: cd.reset_first_person(self.user, run, running=lambda: True)):
+            with self.assertRaises(cd.DeskError):
+                write()
+        cd.reset_first_person(self.user, run, running=self.closed)
+        self.assertEqual(self.text(), "HudScale = 120\r\nPlaySoldier = 1\r\nFirstPersonMouse = 100\r\nUnitEyes = 1\r\n")
+
+    def test_every_first_person_row_has_a_drawn_icon_and_needs_a_row_that_is_there(self):
+        ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")
+        with open(ui, encoding="utf-8") as f:
+            icons = f.read()
+        keys = [r[1] for r in cd.FIRST_PERSON]
+        for row in cd.FIRST_PERSON:
+            self.assertIn(f'"{row[6]}": ', icons, row[1])
+            self.assertTrue(row[5] == "" if row[1] == cd.FIRST_PERSON_ON else row[5] in keys, row[1])
+
+    def test_first_person_is_the_same_page_as_the_games(self):
+        """The game's own table, from whichever branch of the fork on this PC knows the most rows."""
+        trees = os.path.join("C:\\dev", "gx", ".claude", "worktrees")
+        rule = os.path.join("Core", "GameEngine", "Include", "GameClient", "GXFirstPersonRule.h")
+        texts = []
+        for tree in ([trees] + [os.path.join(trees, n) for n in os.listdir(trees)] if os.path.isdir(trees) else []):
+            try:
+                with open(os.path.join(tree, rule), encoding="utf-8", errors="replace") as f:
+                    texts.append(f.read())
+            except OSError:
+                pass
+        if not texts:
+            self.skipTest("no fork of the game on this PC")
+        row = re.compile(r'\{ "(\w+)", L"([^"]*)", L"([^"]*)", (\d+), (\d+), (\d+), (\w+) \}')
+        found = max((row.findall(t) for t in texts), key=len)
+        names = re.sub(r"\s", "", re.search(r"enum Setting\s*\{(.*?)COUNT", max(texts, key=lambda t: len(row.findall(t))), re.S)
+                       .group(1)).strip(",").split(",")
+        keys = {name: r[0] for name, r in zip(names, found)}
+        game = [(key, int(usual), int(low), int(high), "" if keys[need] == key else keys[need], label, tip)
+                for key, label, tip, usual, low, high, need in found]
+        self.assertEqual([(r[1], r[2], r[3], r[4], r[5], r[7], r[8]) for r in cd.FIRST_PERSON], game)
+
+    def test_the_full_salvage_upgrade_is_off_until_the_file_says_a_number_that_is_not_zero(self):
+        usual = {"on": False, "cost": 4000, "seconds": 60}
+        self.assertEqual(cd.salvage_state(self.user), usual)            # no file
+        self.assertEqual(cd.salvage_state(""), usual)
+        for text, on in (("FullSalvageUpgrade = 1\n", True), ("fullsalvageupgrade=2\n", True),
+                         ("FullSalvageUpgrade = 0\n", False), ("FullSalvageUpgrade = yes\n", False),
+                         ("; FullSalvageUpgrade = 1\n", False)):
+            self.write(text)
+            self.assertEqual(cd.salvage_state(self.user)["on"], on, text)
+
+    def test_the_full_salvage_price_and_time_are_read_inside_what_the_game_allows(self):
+        self.write("FullSalvageCost = 2500\r\nFullSalvageSeconds = 30\r\n")
+        self.assertEqual(cd.salvage_state(self.user), {"on": False, "cost": 2500, "seconds": 30})
+        self.write("FullSalvageCost = -5\r\nFullSalvageSeconds = 0\r\n")
+        self.assertEqual(cd.salvage_state(self.user), {"on": False, "cost": 0, "seconds": 1})
+        self.write("FullSalvageCost = 99999999\r\nFullSalvageSeconds = 99999\r\n")
+        self.assertEqual(cd.salvage_state(self.user), {"on": False, "cost": 100000, "seconds": 3600})
+        self.write("FullSalvageCost = lots\r\nFullSalvageSeconds = soon\r\n")
+        self.assertEqual(cd.salvage_state(self.user), {"on": False, "cost": 4000, "seconds": 60})
+
+    def test_the_full_salvage_switch_writes_its_line_and_puts_the_picture_there(self):
+        from PIL import Image
+        art = os.path.join(self.user, "art.png")
+        Image.new("RGBA", (600, 480), (255, 0, 0, 255)).save(art)
+        self.write("Subtitles = 1\r\nFullSalvageCost = 2500\r\n")
+        cd.set_salvage(self.user, True, running=self.closed, art=art)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nFullSalvageCost = 2500\r\nFullSalvageUpgrade = 1\r\n")
+        self.assertEqual(cd.salvage_state(self.user), {"on": True, "cost": 2500, "seconds": 60})
+        with open(os.path.join(self.user, cd.SALVAGE_PICTURE), "rb") as f:
+            data = f.read()
+        self.assertEqual(len(data), 18 + 256 * 256 * 4)
+        self.assertEqual((data[2], data[16], data[17]), (2, 32, 8))     # plain 32-bit, bottom row first
+        self.assertEqual((int.from_bytes(data[12:14], "little"), int.from_bytes(data[14:16], "little")), (256, 256))
+
+        def pixel(x, y):                                                # y from the top, as the game shows it
+            at = 18 + ((255 - y) * 256 + x) * 4
+            return tuple(data[at:at + 4])                               # blue, green, red, see-through
+
+        self.assertEqual(pixel(0, 0), (0, 0, 255, 255))                 # the drawing: the top left 250 x 200
+        self.assertEqual(pixel(249, 199), (0, 0, 255, 255))
+        self.assertEqual(pixel(250, 0)[3], 0)                           # the rest is see-through
+        self.assertEqual(pixel(0, 200)[3], 0)
+        self.assertEqual(pixel(255, 255)[3], 0)
+        cd.set_salvage(self.user, False, running=self.closed, art=art)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nFullSalvageCost = 2500\r\nFullSalvageUpgrade = 0\r\n")
+        self.assertTrue(os.path.isfile(os.path.join(self.user, cd.SALVAGE_PICTURE)))    # off keeps the picture
+
+    def test_the_full_salvage_switch_works_without_a_picture_and_never_while_the_game_runs(self):
+        cd.set_salvage(self.user, True, running=self.closed, art=os.path.join(self.user, "none.png"))
+        self.assertEqual(self.text(), "FullSalvageUpgrade = 1\r\n")     # the game borrows a picture of the mod
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.SALVAGE_PICTURE)))
+        broken = os.path.join(self.user, "broken.png")
+        with open(broken, "wb") as f:
+            f.write(b"not a picture")
+        with self.assertRaises(cd.DeskError):
+            cd.set_salvage(self.user, True, running=self.closed, art=broken)
+        with self.assertRaises(cd.DeskError):
+            cd.set_salvage(self.user, False, running=lambda: True)
+        self.assertEqual(self.text(), "FullSalvageUpgrade = 1\r\n")
+
+    def test_the_full_salvage_drawing_of_the_repository_is_a_button_shaped_picture(self):
+        from PIL import Image
+        with Image.open(cd.SALVAGE_ART) as picture:
+            self.assertEqual(picture.size[0] * 4, picture.size[1] * 5)  # 5 wide to 4 high, as a button
+
+    def test_evas_words_are_a_second_line_of_the_file(self):
+        self.assertFalse(cd.subtitles_eva(self.user))
+        self.assertFalse(cd.subtitles_eva(""))
+        self.write("Subtitles = 1\r\n")
+        cd.set_subtitles_eva(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nSubtitlesEva = 1\r\n")
+        self.assertTrue(cd.subtitles_eva(self.user) and cd.subtitles_on(self.user))
+        cd.set_subtitles(self.user, False, running=self.closed)          # the main switch leaves hers as it is
+        self.assertEqual(self.text(), "Subtitles = 0\r\nSubtitlesEva = 1\r\n")
+        cd.set_subtitles_eva(self.user, False, running=self.closed)
+        self.assertFalse(cd.subtitles_eva(self.user))
+        with self.assertRaises(cd.DeskError):
+            cd.set_subtitles_eva(self.user, True, running=lambda: True)
 
     def test_nothing_changes_while_the_game_runs(self):
         with self.assertRaises(cd.DeskError) as e:
@@ -1797,8 +2122,8 @@ class GirlTests(unittest.TestCase):
     def test_no_file_means_on_with_nothing_there(self):
         s = cd.girls_state(self.user)
         self.assertEqual((s["on"], s["good_news"], s["have"]), (True, True, []))
-        self.assertEqual(len(s["missing"]), 15)
-        self.assertEqual(s["missing"][:6], ["usa_calm", "usa_happy", "usa_worried", "usa_panic", "usa_angry", "china_calm"])
+        self.assertEqual(len(s["missing"]), 18)
+        self.assertEqual(s["missing"][:7], ["usa_calm", "usa_happy", "usa_worried", "usa_panic", "usa_angry", "usa_explain", "china_calm"])
         self.assertEqual(cd.girls_state("")["on"], True)
 
     def test_the_switches_keep_her_own_lines(self):
@@ -1853,7 +2178,7 @@ class GirlTests(unittest.TestCase):
             self.assertEqual(data[18:22], bytes(4))                # a tall picture is not stretched: clear at its sides
         self.assertFalse(os.path.exists(os.path.join(self.user, "Textures", "GXGirl_gla_calm.tga")))
         s = cd.girls_state(self.user)
-        self.assertEqual((s["have"], len(s["missing"])), (["usa_happy", "usa_panic"], 13))
+        self.assertEqual((s["have"], len(s["missing"])), (["usa_happy", "usa_panic"], 16))
 
     def test_a_second_import_replaces(self):
         self.png("china_angry.png")
