@@ -1585,6 +1585,70 @@
       if (s === section) $("section-" + s).setAttribute("aria-current", "true");
       else $("section-" + s).removeAttribute("aria-current");
     });
+    markFound();
+  }
+
+  // ---- Settings, Find a setting: the rows are read from the page itself, so a new row is found without a line here
+  var SECTIONS = ["graphics", "sound", "controls", "screen", "effects", "person", "patches", "storage"];
+  var found = null;                   // { section, name, until }: the row to blink; a draw rebuilds the rows, so it is kept by name
+
+  function settingRows() {
+    var rows = [];
+    SECTIONS.forEach(function (s) {
+      var root = $("settings-" + s), group = "";
+      var title = (root.querySelector(".title h2") || {}).textContent || "";
+      Array.prototype.forEach.call(root.querySelectorAll("h3.part, .switches > li, .choice, .picture, .storage > li"), function (n) {
+        if (n.matches("h3.part, li.head")) { group = n.textContent; return; }
+        var gone = n.closest("[hidden]"), name = n.querySelector(".name");
+        if ((gone && gone !== root) || !name || n.parentNode.closest(".switches > li, .choice, .picture")) return;
+        var note = n.querySelector(".note");
+        rows.push({ section: s, node: n, name: name.textContent, where: title + (group ? ", " + group : ""),
+          words: (name.textContent + " " + (note ? note.textContent : "") + " " + group + " " + title).toLowerCase() });
+      });
+    });
+    return rows;
+  }
+
+  function markFound() {
+    if (!found) return;
+    if (Date.now() > found.until || page !== "settings") {
+      Array.prototype.forEach.call(document.querySelectorAll(".sheet .found"), function (n) { n.classList.remove("found"); });
+      found = null;
+      return;
+    }
+    var row = settingRows().filter(function (r) { return r.section === found.section && r.name === found.name; })[0];
+    if (row && !row.node.classList.contains("found")) row.node.classList.add("found");
+    return row;
+  }
+
+  function goToSetting(row) {
+    section = row.section;
+    found = { section: row.section, name: row.name, until: Date.now() + 2200 };
+    showPage();
+    if (section === "storage") askStorage();
+    var hit = markFound();
+    if (hit) hit.node.scrollIntoView({ block: "center" });
+    setTimeout(markFound, 2300);
+  }
+
+  function drawSettingHits() {
+    var words = $("settings-search").value.toLowerCase().split(/\s+/).filter(Boolean), list = $("settings-hits");
+    list.innerHTML = "";
+    var hits = !words.length ? [] : settingRows().filter(function (r) {
+      return words.every(function (w) { return r.words.indexOf(w) >= 0; });
+    });
+    var inName = function (r) { return words.every(function (w) { return r.name.toLowerCase().indexOf(w) >= 0; }) ? 0 : 1; };
+    hits.sort(function (a, b) { return inName(a) - inName(b); });
+    hits.slice(0, 12).forEach(function (r) {
+      var li = el("li"), btn = el("button", "", r.name);
+      btn.type = "button";
+      btn.appendChild(el("small", "", r.where));
+      btn.addEventListener("click", function () { goToSetting(r); });
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+    list.hidden = !hits.length;
+    $("settings-nohit").hidden = !words.length || !!hits.length;
   }
 
   // ---- Settings, Disk space: asked for when the section opens (counting 200 map folders is not for every state)
@@ -1720,6 +1784,23 @@
       if (s === "person") call("state");
     });
   });
+  $("settings-search").addEventListener("input", drawSettingHits);
+  $("settings-search").addEventListener("keydown", function (e) {
+    var first = document.querySelector("#settings-hits button");
+    if (e.key === "Enter" && first) first.click();
+    if (e.key === "ArrowDown" && first) { e.preventDefault(); first.focus(); }
+    if (e.key === "Escape") { $("settings-search").value = ""; drawSettingHits(); }
+  });
+  $("settings-hits").addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    var all = Array.prototype.slice.call(document.querySelectorAll("#settings-hits button")), at = all.indexOf(document.activeElement);
+    e.preventDefault();
+    if (e.key === "ArrowUp" && at <= 0) $("settings-search").focus();
+    else (all[at + (e.key === "ArrowDown" ? 1 : -1)] || all[at]).focus();
+  });
+  window.addEventListener("keydown", function (e) {
+    if (e.ctrlKey && e.key.toLowerCase() === "f" && page === "settings") { e.preventDefault(); $("settings-search").focus(); $("settings-search").select(); }
+  });
   // the game's own First Person page writes the same lines: a game started some other way may have changed them
   window.addEventListener("focus", function () { if (page === "settings" && section === "person" && !sliding) call("state"); });
   // the rows of Game screen that stand in index.html
@@ -1732,6 +1813,14 @@
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|sound|controls|screen|effects|person|patches|storage)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
+    if (/sfind=/.test(location.search)) window.addEventListener("load", function () {          // ?sfind=zoom[&sgo=1]: the settings search
+      setTimeout(function () {
+        $("settings-search").value = decodeURIComponent(location.search.match(/sfind=([^&]+)/)[1]);
+        drawSettingHits();
+        var first = document.querySelector("#settings-hits button");
+        if (/sgo=1/.test(location.search) && first) first.click();
+      }, 120);
+    });
     if (page === "settings" && section === "storage") window.addEventListener("load", function () { setTimeout(askStorage, 50); });
     if (/go=map/.test(location.search)) window.addEventListener("load", function () {          // ?go=map: the first save's map link
       setTimeout(function () { var l = document.querySelector("#saves-list .maplink"); if (l) l.click(); }, 80);
