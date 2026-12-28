@@ -2,7 +2,8 @@
 
 Written 2026-12-26 by the claude-personal chat. Follows [vanguard-borrow-from-remastered.md](vanguard-borrow-from-remastered.md)
 (round one; its line "No Field Desk rows" is done here). **Status: built, pushed to the fork, and looked at in loaded saves on a
-hidden desktop. Merged into `try-all` on the user's word ("Merge and build"). Nobody has played a match with them, and it is not staged.**
+hidden desktop. Merged into `try-all` on the user's word ("Merge and build"), staged since 2026-12-26 22:31 (`7c5544f`) and in
+every build staged after it. The user's checks B13 to B20 are open. The pair named below is history: do not stage it.**
 
 The user, 2026-12-26: "Build 1 to 7" and "can each feature that cost fps got radio button on our field desk?"
 
@@ -19,7 +20,7 @@ Round two alone (about 4,850 new lines, some 790 of them in files we already had
 git -C C:/dev/gx diff 0fa5812 926131f --diff-filter=M
 ```
 
-**The pair to stage** (both of `try-all` `663275b`; each loads `00000044.sav` on the hidden desktop, no crash):
+**The pair of that merge** (history; both of `try-all` `663275b`; each loads `00000044.sav` on the hidden desktop, no crash):
 
 | Steps | Folder | exe SHA-256 starts |
 |---|---|---|
@@ -30,9 +31,8 @@ An older save asks once whether to load it, as it was made by another build.
 
 **Never merge or stage `battlefield-looks-2-probe`:** the same code + photo mode + a player for test steps.
 
-**Field Desk:** branch `field-desk-looks` of this repo (local, on top of `vanguard-mods-list` `86969f6`), page Settings -> Battle effects.
-See "Battle effects page" in [chaos-desk.md](chaos-desk.md). Merge it into `vanguard-mods-list` when the game build is staged:
-with an older build its switches do nothing.
+**Field Desk:** page Settings -> Battle effects, merged into `vanguard-mods-list` on 2026-12-26 (`cfaaaa3`). See "Battle effects page"
+in [chaos-desk.md](chaos-desk.md). With an older game build its switches do nothing.
 
 ## The seven
 
