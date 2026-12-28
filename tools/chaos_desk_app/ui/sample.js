@@ -69,7 +69,9 @@
     tooltip_girl: true,
     paths: { picture: "D:\\Pictures\\me.png", girls: "D:\\Pictures\\faction girls", font: "C:\\Users\\you\\Fonts" },
     card_size: { size: "compact", choices: ["large", "tight", "compact", "small"] },
-    setting_pictures: ["aim circles", "tooltip cards"],
+    logo: { look: "metal", place: "corner" },
+    side_pictures: { usa: { on: true, path: "D:\\Pictures\\general-usa.png" }, china: { on: false, path: "" }, gla: { on: false, path: "" } },
+    setting_pictures: ["aim circles", "faction logo", "tooltip cards"],
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
@@ -252,7 +254,9 @@
     if (name === "pick_mod") { state.mod = args[0]; state.is_chaos = args[0] === "Shockwave Chaos"; }
     if (name === "dismiss") state.message = "";
     if (name === "set_hud") { if (args[0] === "icons") state.hud.icons = args[1]; else if (args[0] === "theme") state.hud.theme = args[1]; else state.hud.bar = args[1]; }
-    if (name === "choose_picture") state.hud.picture = true;
+    if (name === "choose_picture") { if (args[0]) state.side_pictures[args[0]] = { on: true, path: "D:\\Pictures\\general-" + args[0] + ".png" }; else state.hud.picture = true; }
+    if (name === "set_logo_look") state.logo.look = args[0];
+    if (name === "set_picture_logo") state.logo.place = args[0];
     if (name === "set_rings") state.rings = args[0];
     if (name === "set_ring_look") state.ring_look.look = args[0];
     if (name === "set_girls") state.girls.on = args[0];
@@ -286,7 +290,7 @@
     if (name === "set_recorder") state.recorder = args[0];
     if (name === "set_zoom") state.zoom.height = args[0];
     if (name === "set_font") { state.font.name = args[0]; state.font.file = args[0] ? "D:\\Fonts\\" + args[0] : ""; }
-    if (name === "remove_picture") state.hud.picture = false;
+    if (name === "remove_picture") { if (args[0]) state.side_pictures[args[0]] = { on: false, path: "" }; else state.hud.picture = false; }
     if (name === "set_graphics") {
       state.graphics[args[0]] = args[1];
       if (args[0] === "upscaler" && args[1] !== "off" && state.graphics.upscale_level === "custom") state.graphics.upscale_level = "quality";

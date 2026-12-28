@@ -789,3 +789,18 @@ the right; (3) other pages unchanged.
 **Restart** (bottom bar; asked 2026-12-26): closes Field Desk and opens it again, so it reads its own code and the game's settings files anew. The button starts a second copy with `--restart`; that copy asks the open window to close (as its close button does), waits until it is gone and opens. The same from outside, for Claude after a code change: `tools\chaos_desk_app\restart.ps1`. It does nothing while the game runs (the window is hidden then and comes back by itself), and the button is off while a build runs. Check, open: R1 press Restart: the window closes and a new one opens within a few seconds, on the Mods page.
 
 **Ring look** (Settings, under Range rings; asked 2026-12-26 through the vgd-mod-meetings chat): Classic / Lite / Busy, one line `Look = ...` in `GXRings.ini` beside `Rings` and `Dashes` (the other lines stay). It needs a game build with fork branch `ring-looks`; older builds ignore the line. Lite and Busy are drawn from `GXRingLooks.txt` and `Textures\GXRing_*.tga` in the user folder (made by `build_vanguard_ring_looks.py` on branch vanguard-ring-looks); without them the row says so and the game draws Classic. Checks, open: K1 pick Busy, play USA: your own rings have the USA look, an enemy's ring is the plain line. K2 Classic again: as before.
+
+## Faction logo and your picture (asked 2026-12-28)
+
+Settings, Game screen, a group of its own. All of it shows from the next start of the game; no Build is needed.
+
+- **Faction logo**: Default (the logos the game came with) / New, flat / New, metal. A new set is written to the user's
+  `Textures` folder (`GXLogo_<side>.tga`, `GXLogoSmall_<side>.tga`) and `PlayerLogoLook = 0 / 1 / 2` to `GXHud.ini`. The
+  drawings are ours: `tools/pictures/faction_logo_<look>_<side>.png`. The big one is shaped for the screen size in
+  `Options.ini` when the look is chosen: after a change of screen size, choose the look again. This replaces the add-on
+  "Chaos Faction Logos" (branch `faction-logos`); leave that one off, or Default shows its logos.
+- **Your picture in the emblem box** is the picture for every side; **Your picture as USA / China / GLA** shows only while
+  playing that side (`PlayerPictureUSA` and so on, `GXOwnPicture_<side>.tga`).
+- **Logo with your picture**: Corner badge (`PlayerPictureLogo = 1`, the game's own) / Behind the picture (`2`) / No logo
+  (`0`). Behind shows only where the picture is see-through.
+- Needs a game build with the fork branch `logo-look` in it; an older one ignores the lines.

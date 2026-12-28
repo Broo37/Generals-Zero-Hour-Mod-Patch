@@ -151,6 +151,8 @@ class Api:
             "log": log,
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
             "hud": cd.hud_settings(self._user_dir),
+            "logo": dict(cd.logo_settings(self._user_dir), looks=list(cd.LOGO_LOOKS), places=list(cd.PICTURE_LOGOS)),
+            "side_pictures": self._side_pictures(),
             "rings": cd.rings_on(self._user_dir),
             "ring_look": cd.ring_look(self._user_dir),
             "guard": {"mode": cd.guard_mode(self._user_dir), "choices": list(cd.GUARD_MODES)},
@@ -435,22 +437,42 @@ class Api:
             file_types=("Pictures (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif)",)) if self._window else None
         return picked[0] if picked else None
 
-    def choose_picture(self):
+    def _side_pictures(self):
+        """{side: {"on", "path"}}: which sides have a picture of their own, and where the user took it from."""
+        kept = self._settings.get("side_picture_files") or {}
+        return {side: {"on": on, "path": (kept.get(side) or os.path.join(self._user_dir, cd.SIDE_PICTURE.format(side)))
+                       if on else ""} for side, on in cd.side_pictures(self._user_dir).items()}
+
+    def _keep_picture_file(self, side, source):
+        if side is None:
+            self._settings["picture_file"] = source
+        else:
+            files = dict(self._settings.get("side_picture_files") or {})
+            files.pop(side, None)
+            self._settings["side_picture_files"] = dict(files, **({side: source} if source else {}))
+        self._save()
+
+    def set_logo_look(self, look):
+        return self._do(lambda: cd.set_logo_look(self._user_dir, look, running=self._running))
+
+    def set_picture_logo(self, place):
+        return self._do(lambda: cd.set_picture_logo(self._user_dir, place, running=self._running))
+
+    def choose_picture(self, side=None):
+        """The picture for every side, or the one shown only while playing `side`."""
         def action():
             if self._running():                     # before the dialog: no point picking a file that will be refused
                 raise cd.DeskError(cd.CLOSE_FIRST)
             source = self._picker()
             if source:
-                cd.set_picture(self._user_dir, source, running=self._running)
-                self._settings["picture_file"] = source
-                self._save()
+                cd.set_picture(self._user_dir, source, running=self._running, side=side)
+                self._keep_picture_file(side, source)
         return self._do(action)
 
-    def remove_picture(self):
+    def remove_picture(self, side=None):
         def action():
-            cd.clear_picture(self._user_dir, running=self._running)
-            self._settings["picture_file"] = None
-            self._save()
+            cd.clear_picture(self._user_dir, running=self._running, side=side)
+            self._keep_picture_file(side, None)
         return self._do(action)
 
     def apply(self):

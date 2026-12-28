@@ -102,7 +102,12 @@
     "Pictures instead of words": "shapes",
     "Faction colours": "palette",
     "Power bar": "bolt",
+    "Faction logo": "medal",
     "Your picture in the emblem box": "crest",
+    "Your picture as USA": "picture",
+    "Your picture as China": "picture",
+    "Your picture as GLA": "picture",
+    "Logo with your picture": "corner",
     "Range rings": "rings",
     "Ring look": "palette",
     "Strike warnings": "alert",
@@ -145,6 +150,8 @@
     // First person: the other rows bring their own too (FIRST_PERSON)
     "All of it": "again"
   };
+
+  var PICTURE_SIDES = ["usa", "china", "gla"];
 
   function rowIcon(name, icon) {
     var ic = el("span", "ic rowic");
@@ -666,6 +673,28 @@
     showPath("picture-path", (state.paths || {}).picture);
     $("picture-choose").disabled = state.busy;
     $("picture-remove").disabled = state.busy || !h.picture;
+    PICTURE_SIDES.forEach(function (side) {
+      var own = (state.side_pictures || {})[side] || { on: false, path: "" };
+      $("picture-state-" + side).textContent = own.on ? "chosen" : h.picture ? "the one above" : "none";
+      showPath("picture-path-" + side, own.path);
+      $("picture-choose-" + side).disabled = state.busy;
+      $("picture-remove-" + side).disabled = state.busy || !own.on;
+    });
+    var lg = state.logo || { look: "default", place: "corner" };
+    var logos = $("logos");
+    logos.innerHTML = "";
+    logos.appendChild(withPicture(pickRow("Faction logo",
+      "The USA, China and GLA logo in the box at the right end of the bar, on the corner badge and beside your general\u2019s name. Default is the game\u2019s own.", "",
+      buttons("Faction logo", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], lg.look,
+        function (v) { call("set_logo_look", v); })), "Faction logo", "The two new sets: USA, China and GLA"));
+    var anyPicture = h.picture || PICTURE_SIDES.some(function (s) { return ((state.side_pictures || {})[s] || {}).on; });
+    logos = $("picture-logo");
+    logos.innerHTML = "";
+    logos.appendChild(pickRow("Logo with your picture",
+      "Where the logo goes while your picture has its box: a small badge on the corner, or the big logo behind the picture. Behind shows only where the picture is see-through.",
+      anyPicture ? "" : "needs a picture",
+      buttons("Logo with your picture", [["corner", "Corner badge"], ["behind", "Behind the picture"], ["off", "No logo"]], lg.place,
+        function (v) { call("set_picture_logo", v); })));
 
     var rings = $("rings");
     rings.innerHTML = "";
@@ -1728,6 +1757,10 @@
   $("open-maps").addEventListener("click", function () { call("open_folder", "maps"); });
   $("picture-choose").addEventListener("click", function () { call("choose_picture"); });
   $("picture-remove").addEventListener("click", function () { call("remove_picture"); });
+  PICTURE_SIDES.forEach(function (side) {
+    $("picture-choose-" + side).addEventListener("click", function () { call("choose_picture", side); });
+    $("picture-remove-" + side).addEventListener("click", function () { call("remove_picture", side); });
+  });
   $("font-folder").addEventListener("click", function () { call("choose_font_folder"); });
   $("girls-folder").addEventListener("click", function () { call("choose_girls_folder"); });
   $("page-mods").addEventListener("click", function () { page = "mods"; showPage(); });

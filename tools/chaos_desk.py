@@ -47,13 +47,15 @@ class DeskError(Exception):
 # ---------------------------------------------------------------- settings
 
 DISPLAY_MODES = ("borderless", "window", "fullscreen")
+SIDES = ("usa", "china", "gla")
 DISPLAY_FLAGS = {"borderless": [], "window": ["-win"], "fullscreen": ["-fullscreen"]}     # W3DDisplay.cpp
 BAD_FULLSCREEN = "Pick a screen size your monitor has."
 
 
 def _defaults():
     return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
-            "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None}
+            "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None,
+            "side_picture_files": {}}
 
 
 def _names(value):
@@ -87,6 +89,9 @@ def load_settings(path=SETTINGS):
     for key in ("girls_folder", "picture_file"):        # where the girls' pictures / the emblem picture were taken from
         if isinstance(data.get(key), str) and data[key]:
             out[key] = data[key]
+    sides = data.get("side_picture_files")              # the same for the picture of one side
+    if isinstance(sides, dict):
+        out["side_picture_files"] = {s: sides[s] for s in SIDES if isinstance(sides.get(s), str) and sides[s]}
     return out
 
 
@@ -95,7 +100,8 @@ def save_settings(settings, path=SETTINGS):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
-                                                    "display_mode", "guides_dir", "girls_folder", "picture_file")},
+                                                    "display_mode", "guides_dir", "girls_folder", "picture_file",
+                                                    "side_picture_files")},
                   f, indent=2)
     os.replace(tmp, path)
 
@@ -336,6 +342,7 @@ def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=
 # (the repository is public): a row whose file is not on this PC simply has no picture.
 SETTING_PICTURES = {     # the row's name, lower case -> a file in the repository
     "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
+    "faction logo": "previews/field-desk-logo-looks.png",
     "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
 }
 
@@ -529,6 +536,8 @@ def set_patch(file, on, patch_dir=PATCH_DIR, running=None):
 
 HUD_FILE = "GXHud.ini"                              # in the game's own settings folder, beside Maps
 HUD_PICTURE = os.path.join("Textures", "GXOwnPicture.tga")
+SIDE_PICTURE = os.path.join("Textures", "GXOwnPicture_{}.tga")      # shown only while playing that side
+SIDE_PICTURE_KEYS = {"usa": "PlayerPictureUSA", "china": "PlayerPictureChina", "gla": "PlayerPictureGLA"}
 HUD_BARS = ("old", "usage", "off")                  # PlayerPowerBar = 0 / 1 / 2
 HUD_SIDE = 512                                      # the picture is stretched over a square; the game crops it back
 NO_USER_DIR = "The game's settings folder was not found."
@@ -635,9 +644,38 @@ def set_hud(user_dir, what, value, running=None):
     _hud_write(user_dir, key, text)
 
 
-def set_picture(user_dir, source, running=None):
+def _picture_place(side):
+    """(file under the settings folder, line of GXHud.ini) of the picture for every side (None) or for one of SIDES."""
+    if side is None:
+        return HUD_PICTURE, "PlayerPicture"
+    if side not in SIDE_PICTURE_KEYS:
+        raise DeskError(f"A picture can be for: {', '.join(SIDES)}.")
+    return SIDE_PICTURE.format(side), SIDE_PICTURE_KEYS[side]
+
+
+def side_pictures(user_dir):
+    """{side: whether it has a picture of its own}; a side without one shows the picture for every side."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+    return {s: _number(lines.get(SIDE_PICTURE_KEYS[s].lower())) > 0
+            and os.path.isfile(os.path.join(user_dir, SIDE_PICTURE.format(s))) for s in SIDES}
+
+
+def _write_tga(target, picture):
+    """An RGBA picture as the game's 32-bit TGA (bottom row first), whole or not at all."""
+    width, height = picture.size
+    header = bytes([0, 0, 2]) + bytes(9) + width.to_bytes(2, "little") + height.to_bytes(2, "little") + bytes([32, 8])
+    rows = [picture.crop((0, y, width, y + 1)).tobytes("raw", "BGRA") for y in range(height - 1, -1, -1)]
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target + ".new", "wb") as f:
+        f.write(header + b"".join(rows))
+    os.replace(target + ".new", target)
+
+
+def set_picture(user_dir, source, running=None, side=None):
     """Put the user's picture where our build looks for it: a 512x512 32-bit TGA (bottom row first), the picture
-    stretched over it, and its real shape (width over height, times 1000) in GXHud.ini so the game can crop it back."""
+    stretched over it, and its real shape (width over height, times 1000) in GXHud.ini so the game can crop it back.
+    `side`: only while playing that side; None: for every side without one of its own."""
+    file, key = _picture_place(side)
     _hud_gate(user_dir, running)
     from PIL import Image
     try:
@@ -650,18 +688,74 @@ def set_picture(user_dir, source, running=None):
     if width < 16 or height < 16:
         raise DeskError("That picture is too small.")
     square = picture.resize((HUD_SIDE, HUD_SIDE), Image.LANCZOS)
-    header = (bytes([0, 0, 2]) + bytes(9) + HUD_SIDE.to_bytes(2, "little") + HUD_SIDE.to_bytes(2, "little")
-              + bytes([32, 8]))
-    rows = [square.crop((0, y, HUD_SIDE, y + 1)).tobytes("raw", "BGRA") for y in range(HUD_SIDE - 1, -1, -1)]
-    target = os.path.join(user_dir, HUD_PICTURE)
     try:
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        with open(target + ".new", "wb") as f:
-            f.write(header + b"".join(rows))
-        os.replace(target + ".new", target)
+        _write_tga(os.path.join(user_dir, file), square)
     except OSError as e:
         raise DeskError(f"Could not save the picture: {e}") from e
-    _hud_write(user_dir, "PlayerPicture", str(min(max(round(1000 * width / height), 1), 100000)))
+    _hud_write(user_dir, key, str(min(max(round(1000 * width / height), 1), 100000)))
+
+
+# ---------------------------------------------------------------- the faction logo (our build: ImageCollection::gxLogoLook)
+
+LOGO_LOOKS = ("default", "flat", "metal")           # PlayerLogoLook 0 / 1 / 2; 0 = the logos the game came with
+LOGO_PICTURE = os.path.join(REPO, "tools", "pictures", "faction_logo_{}_{}.png")        # look, side: our own drawings
+LOGO_FILE = os.path.join("Textures", "GXLogo_{}.tga")                # the big one: 512 square, stretched over the box
+LOGO_SMALL_FILE = os.path.join("Textures", "GXLogoSmall_{}.tga")     # badge and crest: 96 pixels inside a 128 square
+LOGO_BOX = (229, 184)                               # the box at the right of the bar, in ControlBar.wnd's 1920 x 1080
+LOGO_FILL = 0.94                                    # how much of the box's height the big logo takes
+LOGO_SMALL = (96, 128)                              # the game shrinks a picture without smoothing: a bigger one is jagged
+PICTURE_LOGOS = ("off", "corner", "behind")         # PlayerPictureLogo 0 / 1 / 2; the game's own is corner
+
+
+def logo_settings(user_dir):
+    """{"look": one of LOGO_LOOKS, "place": one of PICTURE_LOGOS} as the game reads them."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+    look, place = _number(lines.get("playerlogolook")), lines.get("playerpicturelogo")
+    place = _number(place) if place is not None else 1
+    return {"look": LOGO_LOOKS[look] if 0 <= look < len(LOGO_LOOKS) else LOGO_LOOKS[0],
+            "place": PICTURE_LOGOS[place] if 0 <= place < len(PICTURE_LOGOS) else "corner"}
+
+
+def _logo_pictures(look, side, screen):
+    """(big, small) of one logo. The game stretches the big one over LOGO_BOX, itself stretched over the screen: the
+    logo is squeezed by the same amount first, so it comes out in its own shape on `screen`."""
+    from PIL import Image
+    with Image.open(LOGO_PICTURE.format(look, side)) as opened:
+        logo = opened.convert("RGBA")
+    wide, high = LOGO_BOX[0] * screen[0] / 1920, LOGO_BOX[1] * screen[1] / 1080
+    tall = min(round(HUD_SIDE * LOGO_FILL), round(HUD_SIDE * LOGO_FILL * wide / high))
+    big = Image.new("RGBA", (HUD_SIDE, HUD_SIDE), (0, 0, 0, 0))
+    size = (round(tall * high / wide), tall)
+    big.paste(logo.resize(size, Image.LANCZOS), ((HUD_SIDE - size[0]) // 2, (HUD_SIDE - size[1]) // 2))
+    inner, outer = LOGO_SMALL
+    small = Image.new("RGBA", (outer, outer), (0, 0, 0, 0))
+    small.paste(logo.resize((inner, inner), Image.LANCZOS), ((outer - inner) // 2,) * 2)
+    return big, small
+
+
+def set_logo_look(user_dir, look, running=None):
+    """The faction logos of the bar: the game's own, or one of our two sets, put in the user's Textures folder."""
+    if look not in LOGO_LOOKS:
+        raise DeskError(f"The faction logo can be: {', '.join(LOGO_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != LOGO_LOOKS[0]:
+        screen = _size_in(_hud_lines(user_dir, OPTIONS_FILE).get("resolution")) or (1920, 1080)
+        try:
+            for side in SIDES:
+                big, small = _logo_pictures(look, side, screen)
+                _write_tga(os.path.join(user_dir, LOGO_FILE.format(side)), big)
+                _write_tga(os.path.join(user_dir, LOGO_SMALL_FILE.format(side)), small)
+        except OSError as e:
+            raise DeskError(f"Could not save the logos: {e}") from e
+    _hud_write(user_dir, "PlayerLogoLook", str(LOGO_LOOKS.index(look)))
+
+
+def set_picture_logo(user_dir, place, running=None):
+    """Where the logo goes while the user's own picture has its box: nowhere, on the corner, or behind the picture."""
+    if place not in PICTURE_LOGOS:
+        raise DeskError(f"The logo beside your picture can be: {', '.join(PICTURE_LOGOS)}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PlayerPictureLogo", str(PICTURE_LOGOS.index(place)))
 
 
 # ---------------------------------------------------------------- faction girls (our build reads GXGirl.ini)
@@ -797,16 +891,18 @@ def import_girls(user_dir, folder, running=None):
     return {"copied": copied, "skipped": skipped}
 
 
-def clear_picture(user_dir, running=None):
-    """Back to the faction emblem: the picture file goes, the line says none."""
+def clear_picture(user_dir, running=None, side=None):
+    """Back to the faction emblem (one side: back to the picture for every side): the picture file goes, the line
+    says none."""
+    file, key = _picture_place(side)
     _hud_gate(user_dir, running)
     try:
-        os.remove(os.path.join(user_dir, HUD_PICTURE))
+        os.remove(os.path.join(user_dir, file))
     except FileNotFoundError:
         pass
     except OSError as e:
         raise DeskError(f"Could not remove the picture: {e}") from e
-    _hud_write(user_dir, "PlayerPicture", "0")
+    _hud_write(user_dir, key, "0")
 
 # ---------------------------------------------------------------- range rings and the game's font (our build)
 
