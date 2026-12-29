@@ -10,7 +10,7 @@ had none.
 
 Run it again after a play-as set or a soft copy is rebuilt: a rebuild writes that map's map.ini anew.
 
-usage: python -I build_pilot_dummies.py [--maps <Maps folder>] [--only <folder name> ...] [--list]
+usage: python -I build_pilot_dummies.py [--maps <Maps folder>] [--only <folder name> ...] [--list | --undo]
 """
 import argparse
 import os
@@ -68,12 +68,44 @@ def install(maps, backup=BACKUP, only=None, named=named_in_file):
     return [name for name, _folder, _new in plan], skipped
 
 
+def undo(maps, backup=BACKUP):
+    """Put back what install kept: the old map.ini, or no map.ini for a map that had none. A map.ini that changed
+    after the install is left alone. Returns (names put back, [(name, why it was left alone)])."""
+    keep = os.path.join(os.path.dirname(os.path.normpath(os.path.abspath(maps))), backup)
+    done, left = [], []
+    for name in sorted(os.listdir(keep)) if os.path.isdir(keep) else []:
+        folder = os.path.join(maps, name)
+        now = mapcopy.map_ini_path(folder) if os.path.isdir(folder) else None
+        saved = [f for f in os.listdir(os.path.join(keep, name)) if f != NO_INI]
+        if saved:
+            with open(os.path.join(keep, name, saved[0]), encoding="latin-1", newline="") as f:
+                before = f.read()
+        else:
+            before = ""
+        if not now or mapcopy.read_map_ini(folder) != pilot_dummies.add(before):
+            left.append((name, "its map.ini is not the one this fix wrote"))
+        elif saved:
+            shutil.copyfile(os.path.join(keep, name, saved[0]), now)
+            done.append(name)
+        else:
+            os.remove(now)
+            done.append(name)
+    return done, left
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--maps", default=MAPS)
     ap.add_argument("--only", nargs="+")
     ap.add_argument("--list", action="store_true", help="only print the maps that name a helicopter kind")
+    ap.add_argument("--undo", action="store_true", help="put the old map.ini files back")
     args = ap.parse_args(argv)
+    if args.undo:
+        done, left = undo(args.maps)
+        for name, why in left:
+            print("LEFT ALONE", name, "|", why)
+        print(f"{len(done)} put back, {len(left)} left alone in {args.maps}")
+        return
     if args.list:
         for name in sorted(args.only or os.listdir(args.maps)):
             path = os.path.join(args.maps, name, name + ".map")

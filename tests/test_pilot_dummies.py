@@ -187,6 +187,26 @@ class InstallTest(unittest.TestCase):
                                        named=lambda path: {"AmericaVehicleComanche"})
         self.assertEqual(done, ["C"])
 
+class UndoTest(InstallTest):
+    def test_undo_puts_the_old_files_back(self):
+        self.put("A", "AmericaVehicleComanche", "; a\r\n")
+        self.put("C", "SupW_AmericaVehicleHeliTrain")
+        self.run_install()
+        done, left = build.undo(self.maps, backup="keep")
+        self.assertEqual((done, left), (["A", "C"], []))
+        self.assertEqual(self.ini("A"), "; a\r\n")
+        self.assertFalse(os.path.exists(os.path.join(self.maps, "C", "map.ini")))
+
+    def test_undo_leaves_a_map_ini_that_changed_after_the_install(self):
+        self.put("C", "SupW_AmericaVehicleHeliTrain")
+        self.run_install()
+        with open(os.path.join(self.maps, "C", "map.ini"), "a", encoding="latin-1", newline="") as f:
+            f.write("; mine\n")
+        done, left = build.undo(self.maps, backup="keep")
+        self.assertEqual(done, [])
+        self.assertEqual([name for name, _why in left], ["C"])
+        self.assertIn("; mine", self.ini("C"))
+
 
 if __name__ == "__main__":
     unittest.main()
