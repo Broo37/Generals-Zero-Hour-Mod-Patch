@@ -346,6 +346,7 @@ SETTING_PICTURES = {     # the row's name, lower case -> a file in the repositor
     "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
     "faction logo": "previews/field-desk-logo-looks.png",
     "general icon": "previews/field-desk-general-icons.png",
+    "selected units": "previews/vanguard-hud-9-pick-units.png",
     "challenge medals": "previews/field-desk-challenge-medals.png",
     "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
 }
@@ -1147,6 +1148,28 @@ def set_card_size(user_dir, size, running=None):
         raise DeskError(f"The tooltip card can be: {', '.join(CARD_SIZES)}.")
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "TooltipCardSize", CARD_SIZES.index(size))
+
+
+SELECTION_BOXES = ("off", "kinds", "units")          # PickTypes 0 / 1 / 2 (the game: GXHudPicks.inl drawPickKinds)
+SELECTION_USUAL = "units"                            # the game's own, without the line
+
+
+def selection_box(user_dir):
+    """What the unit box at the bottom right shows while several kinds of units are selected: "PickTypes" in GXHud.ini,
+    0 the first unit as the game does it, 1 a picture a kind, 2 a small picture a unit with pages."""
+    if not user_dir:
+        return SELECTION_USUAL
+    value = _hud_lines(user_dir).get("picktypes")
+    if value is None:
+        return SELECTION_USUAL
+    return SELECTION_BOXES[min(max(_number(value), 0), len(SELECTION_BOXES) - 1)]
+
+
+def set_selection_box(user_dir, look, running=None):
+    if look not in SELECTION_BOXES:
+        raise DeskError(f"The selection box can be: {', '.join(SELECTION_BOXES)}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PickTypes", SELECTION_BOXES.index(look))
 
 
 def tooltip_girl_on(user_dir):
