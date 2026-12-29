@@ -105,6 +105,7 @@
     "Faction logo": "medal",
     "General icon": "star",
     "Challenge medals": "medal",
+    "Skirmish medals": "medal",
     "Your picture in the emblem box": "crest",
     "Your picture as USA": "picture",
     "Your picture as China": "picture",
@@ -701,6 +702,10 @@
       "The generals\u2019 round medals on the map of the Generals Challenge menu. Default is the game\u2019s own.", "",
       buttons("Challenge medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.medal_look || "default",
         function (v) { call("set_medal_look", v); })), "Challenge medals", "Each medal: plain, under the mouse, picked"));
+    logos.appendChild(withPicture(pickRow("Skirmish medals",
+      "Twelve medals with bronze, silver and gold in the Skirmish menu, for superweapons fired, wins with each side, things built and things destroyed. They count in missions too. Default is the game\u2019s own Battle Honors.", "",
+      buttons("Skirmish medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.honor_look || "default",
+        function (v) { call("set_honor_look", v); })), "Skirmish medals", "The twelve medals: bronze, silver and gold"));
     var anyPicture = h.picture || PICTURE_SIDES.some(function (s) { return ((state.side_pictures || {})[s] || {}).on; });
     logos = $("picture-logo");
     logos.innerHTML = "";

@@ -14,6 +14,7 @@ tools/chaos_desk_app/app.py shows the page and forwards its clicks to these func
 Nothing here changes a file while the game runs.
 """
 import json
+import math
 import os
 import re
 import subprocess
@@ -349,6 +350,7 @@ SETTING_PICTURES = {     # the row's name, lower case -> a file in the repositor
     "general icon": "previews/field-desk-general-icons.png",
     "selected units": "previews/vanguard-hud-9-pick-units.png",
     "challenge medals": "previews/field-desk-challenge-medals.png",
+    "skirmish medals": "previews/field-desk-skirmish-medals.png",
     "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
 }
 
@@ -854,6 +856,70 @@ def set_medal_look(user_dir, look, running=None):
         except OSError as e:
             raise DeskError(f"Could not save the medals: {e}") from e
     _hud_write(user_dir, "PlayerMedalLook", str(LOGO_LOOKS.index(look)))
+
+
+# ------------------------------------------- our own medals in the Skirmish menu (our build: PlayerHonorLook, GXHonors.h)
+
+HONORS = {"Particle": "usa", "Nuke": "china", "Scud": "gla", "WinUSA": "usa", "WinChina": "china", "WinGLA": "gla",
+          "Generals": None, "Defenses": None, "Vehicles": None, "Aircraft": None, "Units": None, "Buildings": None}
+HONOR_STEPS = ("bronze", "silver", "gold")
+HONOR_FIELDS = {"usa": (38, 62, 140), "china": (140, 22, 26), "gla": (44, 84, 34), None: (44, 50, 64)}     # behind the symbol
+HONOR_SYMBOL = os.path.join(REPO, "tools", "pictures", "honor_{}_{}.png")               # look, medal: our own drawings
+HONOR_RIM = os.path.join(REPO, "tools", "pictures", "honor_rim_{}_{}.png")              # look, step
+HONOR_FILE = os.path.join("Textures", "GXHonor_{}_{}.tga")                              # a medal, a step
+HONOR = (224, 256)                                  # 224 pixels inside a 256 square
+HONOR_HOLE = 0.71                                   # the rim's hole, as a part of its picture's width
+HONOR_SYMBOL_PART = 0.94                            # the symbol's part of the hole, measured round
+
+
+def honor_look(user_dir):
+    """Which badges the Skirmish menu shows: one of LOGO_LOOKS, default = the game's own Battle Honors."""
+    look = _number((_hud_lines(user_dir) if user_dir else {}).get("playerhonorlook"))
+    return LOGO_LOOKS[look] if 0 <= look < len(LOGO_LOOKS) else LOGO_LOOKS[0]
+
+
+def _honors(look, medal):
+    """{step: picture} of one medal: a coloured field, its symbol (a win wears the faction logo), the step's rim."""
+    from PIL import Image, ImageDraw
+    inner, outer = HONOR
+    side = inner * 2                                # drawn larger, then shrunk: smooth edges
+    family = HONORS[medal]
+    source = LOGO_PICTURE.format(look, family) if medal.startswith("Win") else HONOR_SYMBOL.format(look, medal.lower())
+    with Image.open(source) as opened:
+        symbol = opened.convert("RGBA")
+    # the symbol fills the round hole: its farthest corner, not its square, goes near the edge
+    solid = symbol.getchannel("A").resize((64, 64), Image.LANCZOS)
+    reach = max(math.hypot(abs(x - 31.5) + 0.5, abs(y - 31.5) + 0.5)
+                for y in range(64) for x in range(64) if solid.getpixel((x, y)) > 60) / 32
+    symbol = symbol.resize((round(side * HONOR_HOLE * HONOR_SYMBOL_PART / reach),) * 2, Image.LANCZOS)
+    field = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    reach = round(side * (HONOR_HOLE / 2 + 0.03))   # a little under the rim
+    ImageDraw.Draw(field).ellipse((side // 2 - reach, side // 2 - reach, side // 2 + reach, side // 2 + reach),
+                                  fill=HONOR_FIELDS[family] + (255,))
+    field.alpha_composite(symbol, ((side - symbol.width) // 2,) * 2)
+    out = {}
+    for step in HONOR_STEPS:
+        with Image.open(HONOR_RIM.format(look, step)) as opened:
+            rim = opened.convert("RGBA").resize((side, side), Image.LANCZOS)
+        square = Image.new("RGBA", (outer, outer), (0, 0, 0, 0))
+        square.paste(Image.alpha_composite(field, rim).resize((inner, inner), Image.LANCZOS), ((outer - inner) // 2,) * 2)
+        out[step] = square
+    return out
+
+
+def set_honor_look(user_dir, look, running=None):
+    """The badges of the Skirmish menu: the game's own Battle Honors, or our medals with smaller steps, flat or metal."""
+    if look not in LOGO_LOOKS:
+        raise DeskError(f"The Skirmish medals can be: {', '.join(LOGO_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != LOGO_LOOKS[0]:
+        try:
+            for medal in HONORS:
+                for step, picture in _honors(look, medal).items():
+                    _write_tga(os.path.join(user_dir, HONOR_FILE.format(medal, step)), picture)
+        except OSError as e:
+            raise DeskError(f"Could not save the medals: {e}") from e
+    _hud_write(user_dir, "PlayerHonorLook", str(LOGO_LOOKS.index(look)))
 
 
 def set_picture_logo(user_dir, place, running=None):

@@ -1435,6 +1435,32 @@ class HudTests(unittest.TestCase):
             cd.set_medal_look(self.user, "flat", running=lambda: True)
         self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
 
+    def test_honor_looks(self):
+        self.assertEqual((cd.honor_look(None), cd.honor_look(self.user)), ("default", "default"))
+        for look, number in (("flat", 1), ("metal", 2)):
+            cd.set_honor_look(self.user, look, running=lambda: False)
+            seen = set()
+            for medal in cd.HONORS:
+                for step in ("bronze", "silver", "gold"):
+                    with open(os.path.join(self.user, "Textures", f"GXHonor_{medal}_{step}.tga"), "rb") as f:
+                        tga = f.read()
+                    self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                                     (256, 256, 32, 18 + 256 * 256 * 4))
+                    rows = [tga[18 + y * 1024:18 + y * 1024 + 1024] for y in range(256)]
+                    self.assertEqual(b"".join(rows[:16] + rows[240:]), bytes(1024 * 32))     # the game cuts these 16 off
+                    self.assertEqual(rows[128][128 * 4 + 3], 255)            # no see-through middle
+                    seen.add(tga)
+            self.assertEqual(len(seen), 36)
+            self.assertEqual((self.read(), cd.honor_look(self.user)), (f"PlayerHonorLook = {number}\r\n", look))
+        self.assertEqual(cd.medal_look(self.user), "default")        # the Challenge medals are a switch of their own
+        cd.set_honor_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.honor_look(self.user)), ("PlayerHonorLook = 0\r\n", "default"))
+        with self.assertRaises(cd.DeskError):
+            cd.set_honor_look(self.user, "gold", running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_honor_look(self.user, "flat", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
     def test_logo_place(self):
         for place, number in (("behind", 2), ("off", 0), ("corner", 1)):
             cd.set_picture_logo(self.user, place, running=lambda: False)

@@ -157,6 +157,7 @@ class Api:
             "logo": dict(cd.logo_settings(self._user_dir), looks=list(cd.LOGO_LOOKS), places=list(cd.PICTURE_LOGOS)),
             "general_look": cd.general_look(self._user_dir),
             "medal_look": cd.medal_look(self._user_dir),
+            "honor_look": cd.honor_look(self._user_dir),
             "side_pictures": self._side_pictures(),
             "rings": cd.rings_on(self._user_dir),
             "ring_look": cd.ring_look(self._user_dir),
@@ -541,6 +542,9 @@ class Api:
 
     def set_medal_look(self, look):
         return self._do(lambda: cd.set_medal_look(self._user_dir, look, running=self._running))
+
+    def set_honor_look(self, look):
+        return self._do(lambda: cd.set_honor_look(self._user_dir, look, running=self._running))
 
     def set_picture_logo(self, place):
         return self._do(lambda: cd.set_picture_logo(self._user_dir, place, running=self._running))
