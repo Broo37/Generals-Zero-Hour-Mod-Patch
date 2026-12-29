@@ -948,7 +948,7 @@
     first.appendChild(el("b", "", state.mod));
     if (state.is_chaos) first.appendChild(document.createTextNode(" with " + addonsOn + (addonsOn === 1 ? " add-on" : " add-ons")));
     var screen = g ? ({ borderless: "Borderless", window: "Window", fullscreen: "Fullscreen" }[g.display_mode] || "Borderless")
-      + ", " + (g.size ? g.size[0] + " x " + g.size[1] : "the monitor\u2019s own size") + (g.max_fps ? ", at most " + g.max_fps + " FPS" : "") + ". " : "";
+      + ", " + (g.size ? g.size[0] + " x " + g.size[1] : "the monitor\u2019s own size") + (g.max_fps ? ", " + g.max_fps + " FPS" : "") + ". " : "";
     second.textContent = why || screen + (state.is_chaos ? "Everything is built." : "Ready.");
     hint.appendChild(first);
     hint.appendChild(second);
