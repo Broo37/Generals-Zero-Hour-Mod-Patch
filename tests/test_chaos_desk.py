@@ -318,6 +318,36 @@ class PlayTests(Folders):
                          {"GX_REC": "1", "GX_GFX": "1", "GX_HITCH": "100"})
         self.assertNotIn("GX_REC", cd.play_command(self.mod, self.run, self.game)["env"])
 
+    def test_native_gets_its_own_dxvk_file(self):
+        """The old game's dxvk.conf (textureMemory = 0) lies in the folder the game starts in; Native refuses it."""
+        user, desk = self.path("user"), self.path("desk")
+        os.makedirs(user)
+        for text in (None, "GXRenderer = classic\r\n"):
+            if text:
+                self.write("user\\Options.ini", text.encode())
+            self.assertEqual(cd.dxvk_env(user, desk), {})
+        self.assertFalse(os.path.exists(desk))
+        self.write("user\\Options.ini", b"GXRenderer = Native\r\n")
+        path = os.path.join(desk, "vanguard-dxvk.conf")
+        self.assertEqual(cd.dxvk_env(user, desk), {"DXVK_CONFIG_FILE": path})
+        with open(path) as f:
+            options = [r for r in f.read().splitlines() if r and not r.startswith("#")]
+        self.assertEqual(options, ["dxvk.logLevel = info"])
+        self.write("blocked", b"")                                  # no folder can be made there: the game still starts
+        self.assertEqual(cd.dxvk_env(user, self.path("blocked", "x")), {})
+
+    def test_what_the_last_game_really_ran_on(self):
+        user = self.path("user")
+        os.makedirs(user)
+        self.assertEqual(cd.renderer_ran(user), ["", ""])
+        for line, want in (("[GXNATIVE] session=native device=\"RTX\" uuid=1", ["native", ""]),
+                           ("[GXNATIVE] session=classic reason=\"dxvk config: a not reproduced\" row=S5",
+                            ["classic", "dxvk config: a not reproduced"]),
+                           ("[GXNATIVE] session=classic reason=compat-graphics backend_reason=x", ["classic", "compat-graphics"]),
+                           ("[GXGFX] backend=dxvk", ["", ""])):
+            self.write("user\\" + cd.GAME_LOG, ("first\n" + line + "\nlast\n").encode())
+            self.assertEqual(cd.renderer_ran(user), want)
+
     def test_play_command_zero_hour(self):
         self.assertEqual(cd.play_command(None, self.run, self.game)["args"], [self.exe, "-useCwd"])
 
@@ -1772,6 +1802,20 @@ class SubtitleTests(unittest.TestCase):
                 f.write(line + "\r\n")
             self.assertEqual(cd.card_size(self.user), "compact", line)
 
+    def test_the_selection_box_has_three_looks_and_a_picture_a_unit_without_a_line(self):
+        self.assertEqual((cd.selection_box(self.user), cd.selection_box("")), ("units", "units"))
+        for look, number in (("off", 0), ("kinds", 1), ("units", 2)):
+            cd.set_selection_box(self.user, look, running=self.closed)
+            self.assertEqual((self.text(), cd.selection_box(self.user)), (f"PickTypes = {number}\r\n", look))
+        for value, look in (("9", "units"), ("-3", "off"), ("no", "off")):      # as the game reads them
+            with open(os.path.join(self.user, "GXHud.ini"), "w", newline="") as f:
+                f.write(f"PickTypes = {value}\r\n")
+            self.assertEqual(cd.selection_box(self.user), look, value)
+        with self.assertRaises(cd.DeskError):
+            cd.set_selection_box(self.user, "grid", running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_selection_box(self.user, "off", running=lambda: True)
+
     def test_her_comment_on_the_card_is_on_until_the_file_says_0(self):
         self.assertTrue(cd.tooltip_girl_on(self.user))
         self.assertTrue(cd.tooltip_girl_on(""))
@@ -1831,6 +1875,15 @@ class SubtitleTests(unittest.TestCase):
         cd.set_all_battle_looks(self.user, True, running=self.closed)
         self.assertEqual({r["key"]: r["value"] for r in cd.battle_looks(self.user)},
                          dict({row[1]: row[2] for row in cd.BATTLE_LOOKS}, CameraShakeStrength=50))
+
+    def test_the_toxin_fog_stays_off_until_the_player_picks_it(self):
+        fog = lambda: next(r for r in cd.battle_looks(self.user) if r["key"] == "ToxinFog")
+        self.assertEqual(fog()["value"], 0)
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual(fog()["value"], 0)
+        cd.set_battle_look(self.user, "ToxinFog", 2, running=self.closed)
+        self.assertEqual(fog()["value"], 2)
+        self.assertIn("Native", fog()["note"])
 
     def test_every_battle_effect_has_a_drawn_icon(self):
         ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")

@@ -347,6 +347,7 @@ SETTING_PICTURES = {     # the row's name, lower case -> a file in the repositor
     "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
     "faction logo": "previews/field-desk-logo-looks.png",
     "general icon": "previews/field-desk-general-icons.png",
+    "selected units": "previews/vanguard-hud-9-pick-units.png",
     "challenge medals": "previews/field-desk-challenge-medals.png",
     "skirmish medals": "previews/field-desk-skirmish-medals.png",
     "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
@@ -1215,6 +1216,28 @@ def set_card_size(user_dir, size, running=None):
     _hud_write(user_dir, "TooltipCardSize", CARD_SIZES.index(size))
 
 
+SELECTION_BOXES = ("off", "kinds", "units")          # PickTypes 0 / 1 / 2 (the game: GXHudPicks.inl drawPickKinds)
+SELECTION_USUAL = "units"                            # the game's own, without the line
+
+
+def selection_box(user_dir):
+    """What the unit box at the bottom right shows while several kinds of units are selected: "PickTypes" in GXHud.ini,
+    0 the first unit as the game does it, 1 a picture a kind, 2 a small picture a unit with pages."""
+    if not user_dir:
+        return SELECTION_USUAL
+    value = _hud_lines(user_dir).get("picktypes")
+    if value is None:
+        return SELECTION_USUAL
+    return SELECTION_BOXES[min(max(_number(value), 0), len(SELECTION_BOXES) - 1)]
+
+
+def set_selection_box(user_dir, look, running=None):
+    if look not in SELECTION_BOXES:
+        raise DeskError(f"The selection box can be: {', '.join(SELECTION_BOXES)}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PickTypes", SELECTION_BOXES.index(look))
+
+
 def tooltip_girl_on(user_dir):
     """The faction girl's line about the unit at the foot of the tooltip card: "TooltipGirl" in GXHud.ini, on unless
     the line is there and is not a number other than 0 (the game: GameClient/GXTooltipDraw.h girlSetting)."""
@@ -1254,6 +1277,8 @@ BATTLE_LOOKS = (
     ("Wind and ground", "WaterWakes", 1, OFF_ON, "waves", "Boat wakes", "Boats leave wakes, and things that fall in the water splash.", ""),
     ("Fog and weather", "SmoothFog", 2, ((0, "Off"), (1, "A little"), (2, "Medium"), (3, "Soft")), "fog",
      "Round fog edge", "The edge of the fog of war is a soft curve instead of square steps.", ""),
+    ("Fog and weather", "ToxinFog", 0, ((0, "Off"), (1, "Fast"), (2, "Fine")), "cloud",
+     "3D toxin fog", "Toxin and anthrax on the ground are rolling clouds. Works with the Native renderer only.", COSTS_SOME),
     ("Fog and weather", "BetterSnow", 1, OFF_ON, "star", "Better snow", "Deeper, softer snowfall on maps where it snows.", COSTS_MOST),
     ("Fog and weather", "Rain", 0, ((0, "Off"), (1, "Some maps"), (2, "Every map")), "drop",
      "Rain", "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", ""),
@@ -1575,6 +1600,7 @@ def graphics_settings(user_dir, modes=()):
     leaf = extras.get("gxalphatocoverage")
     out["leaf_edges"] = True if leaf is None else leaf.strip().lower() in ("yes", "on", "1")
     out["choices"].update(upscaler=list(UPSCALERS), upscale_level=list(UPSCALE_LEVELS), sharpness=list(SHARPNESS))
+    out["renderer_ran"] = renderer_ran(user_dir) if user_dir else ["", ""]
     out["route"] = ""
     if user_dir:
         try:
@@ -2853,6 +2879,41 @@ def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False
     if recorder:
         env.update(RECORDER_ENV)
     return {"args": args, "cwd": game_dir, "env": env}
+
+
+DXVK_FILE = "vanguard-dxvk.conf"
+DXVK_TEXT = """# Written by Field Desk for Generals Vanguard on the Native renderer, so that it does not read the dxvk.conf of the old
+# game in the Zero Hour folder: Native does not start with a DXVK option it does not know (d3d9.textureMemory).
+dxvk.logLevel = info
+"""
+
+
+def dxvk_env(user_dir, folder):
+    """What the game is started with on Native: DXVK's settings from our own file in `folder` instead of the working
+    folder's dxvk.conf. That one holds a crash fix of the old 32-bit game, which the 64-bit Vanguard does not need.
+    {} on Classic, and when the file cannot be written (the game then falls back to Classic by itself)."""
+    if _hud_lines(user_dir, OPTIONS_FILE).get("gxrenderer", "").strip().lower() != "native":
+        return {}
+    path = os.path.join(folder, DXVK_FILE)
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(path, "w", encoding="ascii", newline="\n") as f:
+            f.write(DXVK_TEXT)
+    except OSError:
+        return {}
+    return {"DXVK_CONFIG_FILE": path}
+
+
+def renderer_ran(user_dir):
+    """What the last game with New renderer on Native really ran on, from its log: ["native", ""], ["classic", why] or
+    ["", ""] (it was not asked for, or there is no log)."""
+    try:
+        with open(os.path.join(user_dir, GAME_LOG), "rb") as f:
+            head = f.read(1 << 18).decode("latin-1")            # the line is written while the game starts
+    except OSError:
+        return ["", ""]
+    hit = re.search(r'\[GXNATIVE\] session=(native|classic)(?: reason=(?:"([^"]*)"|(\S+)))?', head)
+    return [hit[1], hit[2] or hit[3] or ""] if hit else ["", ""]
 
 
 STEPS = (60, 30)                                    # simulation steps a second: ours, and the original game's

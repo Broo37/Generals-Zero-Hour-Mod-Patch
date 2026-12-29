@@ -67,6 +67,7 @@
     aim_circles: true,
     tooltip_card: true,
     tooltip_girl: true,
+    selection_box: "units",
     paths: { picture: "D:\\Pictures\\me.png", girls: "D:\\Pictures\\faction girls", font: "C:\\Users\\you\\Fonts" },
     card_size: { size: "compact", choices: ["large", "tight", "compact", "small"] },
     logo: { look: "metal", place: "corner" },
@@ -74,7 +75,7 @@
     medal_look: "metal",
     honor_look: "metal",
     side_pictures: { usa: { on: true, path: "D:\\Pictures\\general-usa.png" }, china: { on: false, path: "" }, gla: { on: false, path: "" } },
-    setting_pictures: ["aim circles", "challenge medals", "faction logo", "general icon", "skirmish medals", "tooltip cards"],
+    setting_pictures: ["aim circles", "challenge medals", "faction logo", "general icon", "selected units", "skirmish medals", "tooltip cards"],
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
@@ -92,6 +93,7 @@
       {"part": "Wind and ground", "key": "HelicopterDust", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "follow", "name": "Helicopter dust", "note": "Low helicopters blow dust, or spray over water.", "cost": ""},
       {"part": "Wind and ground", "key": "WaterWakes", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "waves", "name": "Boat wakes", "note": "Boats leave wakes, and things that fall in the water splash.", "cost": ""},
       {"part": "Fog and weather", "key": "SmoothFog", "value": 2, "choices": [[0, "Off"], [1, "A little"], [2, "Medium"], [3, "Soft"]], "flip": false, "icon": "fog", "name": "Round fog edge", "note": "The edge of the fog of war is a soft curve instead of square steps.", "cost": ""},
+      {"part": "Fog and weather", "key": "ToxinFog", "value": 0, "choices": [[0, "Off"], [1, "Fast"], [2, "Fine"]], "flip": false, "icon": "cloud", "name": "3D toxin fog", "note": "Toxin and anthrax on the ground are rolling clouds. Works with the Native renderer only.", "cost": "Costs some FPS"},
       {"part": "Fog and weather", "key": "BetterSnow", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "star", "name": "Better snow", "note": "Deeper, softer snowfall on maps where it snows.", "cost": "Costs the most FPS"},
       {"part": "Fog and weather", "key": "Rain", "value": 0, "choices": [[0, "Off"], [1, "Some maps"], [2, "Every map"]], "flip": false, "icon": "drop", "name": "Rain", "note": "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", "cost": ""}
     ],
@@ -141,7 +143,7 @@
                  sharpness: [0, 20, 40, 60, 80, 100] },
       upscaler: want === "upscaled" ? "fsr1" : "off", upscaler_asked: "", upscale_level: want === "upscaled" ? "balanced" : "custom",
       upscale_percent: want === "upscaled" ? 59 : 67, sharpness: 20, shadow_map: false, leaf_edges: true,
-      route: "dxvk vulkan-ok"
+      renderer_ran: ["native", ""], route: "dxvk vulkan-ok"
     },
     message: want === "refused" ? "Close the game first." : ""
   };
@@ -294,7 +296,7 @@
     if (name === "set_guard") state.guard.mode = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
-    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
+    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
     if (name === "set_first_person") state.first_person.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
     if (name === "reset_first_person") state.first_person.forEach(function (r) { r.value = r.usual; });
     if (name === "set_first_person" || name === "reset_first_person") {      // as cd.first_person counts them
@@ -308,6 +310,7 @@
     if (name === "set_aim_circles") state.aim_circles = args[0];
     if (name === "set_tooltip_card") state.tooltip_card = args[0];
     if (name === "set_tooltip_girl") state.tooltip_girl = args[0];
+    if (name === "set_selection_box") state.selection_box = args[0];
     if (name === "set_card_size") state.card_size.size = args[0];
     if (name === "set_salvage") state.salvage.on = args[0];
     if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";

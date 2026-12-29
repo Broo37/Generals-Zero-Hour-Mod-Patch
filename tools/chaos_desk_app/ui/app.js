@@ -128,6 +128,7 @@
     "Mission subtitles": "speech",
     "Objective list": "check",
     "Aim circles": "focus",
+    "Selected units": "shapes",
     "Tooltip cards": "tag",
     "Her comment on the card": "speech",
     "Tooltip card size": "resize",
@@ -427,7 +428,9 @@
     list.appendChild(pickRow("Window", "Borderless fills the screen and lets you switch to other windows quickly.", "",
       buttons("Window", [["borderless", "Borderless"], ["window", "Window"], ["fullscreen", "Fullscreen"]], g.display_mode,
         function (v) { call("set_display_mode", v); })));
-    list.appendChild(pickRow("New renderer", "Vanguard\u2019s new way of drawing the game. Go back to Classic if something looks wrong.", "",
+    var ran = g.renderer === "native" ? g.renderer_ran : ["", ""];
+    list.appendChild(pickRow("New renderer", "Vanguard\u2019s new way of drawing the game. Go back to Classic if something looks wrong."
+      + (ran[0] === "native" ? " Your last game ran on Native." : ran[0] ? " Your last game fell back to Classic: " + ran[1] + "." : ""), "",
       buttons("New renderer", [["classic", "Classic"], ["native", "Native"]], g.renderer, set("renderer"))));
     list.appendChild(pickRow("Smooth edges", "Smooths the jagged edges of units and buildings. Higher costs more FPS.", "",
       dropdown("Smooth edges", [[0, "Off"], [2, "2x"], [4, "4x"], [8, "8x"]], g.smooth, false, set("smooth"))));
@@ -756,6 +759,10 @@
     subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
       "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
       function (on) { call("set_objectives", on); }));
+    subs.appendChild(withPicture(pickRow("Selected units",
+      "The box at the bottom right when you select different kinds of units together. Every unit: a small picture for each one with its health, in pages; click keeps one, Ctrl+click its kind, Shift+click takes it out. Each kind: one picture a kind with its count. Off: the first unit only, as the game made it.", "",
+      buttons("Selected units", [["units", "Every unit"], ["kinds", "Each kind"], ["off", "Off"]], state.selection_box || "units",
+        function (v) { call("set_selection_box", v); })), "Selected units", "Every unit, and each kind"));
     subs = $("cards");
     subs.innerHTML = "";
     subs.appendChild(withPicture(flipRow(state.tooltip_card !== false, false, "Tooltip cards",
