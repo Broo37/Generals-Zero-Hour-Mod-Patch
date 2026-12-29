@@ -130,7 +130,7 @@
       size: want === "fullscreen" ? [1234, 777] : [2560, 1600],
       sizes: [[800, 600], [1024, 768], [1234, 777], [1280, 720], [1920, 1080], [1920, 1200], [2560, 1440], [2560, 1600]],
       display_mode: want === "fullscreen" ? "fullscreen" : "borderless", display_modes: ["borderless", "window", "fullscreen"],
-      fullscreen_ok: want !== "fullscreen",
+      fullscreen_ok: want !== "fullscreen", max_fps: 120, max_fps_choices: [0, 120, 90],
       renderer: "native", smooth: 2, detail: "Custom", particles: 2500, textures: 0,
       shadows3d: false, shadows_flat: true, clouds: true, ground_light: true, soft_shore: true, trees: true, animations: true,
       heat: true, auto_particles: true, outlines: true,
@@ -348,6 +348,7 @@
     if (name === "remove_shot") { state.shots.rows = state.shots.rows.filter(function (r) { return r.file !== args[0]; }); state.shots.count = state.shots.rows.length; }
     if (name === "set_option") state.options[args[0]] = args[1];
     if (name === "set_display_mode") state.graphics.display_mode = args[0];
+    if (name === "set_max_fps") state.graphics.max_fps = args[0];
     return state;
   };
 })();

@@ -283,6 +283,7 @@ class Api:
     def _graphics_state(self):
         g = cd.graphics_settings(self._user_dir, self._modes)
         return dict(g, display_mode=self._settings.get("display_mode", cd.DISPLAY_MODES[0]),
+                    max_fps=cd.fps_cap(self._settings.get("max_fps")), max_fps_choices=list(cd.MAX_FPS),
                     display_modes=list(cd.DISPLAY_MODES), fullscreen_ok=cd.fullscreen_ok(g["size"], self._modes))
 
     def set_graphics(self, what, value):
@@ -296,6 +297,16 @@ class Api:
             if self._running():
                 raise cd.DeskError(cd.CLOSE_FIRST)
             self._settings["display_mode"] = mode
+            self._save()
+        return self._do(action)
+
+    def set_max_fps(self, cap):
+        def action():
+            if type(cap) is not int or cap not in cd.MAX_FPS:
+                raise cd.DeskError("That is not a Max FPS choice.")
+            if self._running():
+                raise cd.DeskError(cd.CLOSE_FIRST)
+            self._settings["max_fps"] = cap
             self._save()
         return self._do(action)
 
@@ -649,7 +660,7 @@ class Api:
             if recorder:
                 cd.keep_log(self._user_dir)             # the last session's diary, before the game replaces its log
             cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir, recorder=recorder,
-                                  display_mode=mode)
+                                  display_mode=mode, max_fps=self._settings.get("max_fps"))
             cmd["env"].update(cd.dxvk_env(self._user_dir, os.path.dirname(self._settings_path)))
             try:
                 game = self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})

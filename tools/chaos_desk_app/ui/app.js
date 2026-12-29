@@ -49,6 +49,7 @@
     // Graphics
     "Screen size": "resize",
     "Window": "window",
+    "Max FPS": "gauge",
     "New renderer": "chip",
     "Smooth edges": "curve",
     "Detail": "sliders",
@@ -428,6 +429,9 @@
     list.appendChild(pickRow("Window", "Borderless fills the screen and lets you switch to other windows quickly.", "",
       buttons("Window", [["borderless", "Borderless"], ["window", "Window"], ["fullscreen", "Fullscreen"]], g.display_mode,
         function (v) { call("set_display_mode", v); })));
+    list.appendChild(pickRow("Max FPS", "The most pictures a second the game draws. Lower keeps the laptop cooler. Screen is your monitor\u2019s own rate.", "",
+      buttons("Max FPS", g.max_fps_choices.map(function (n) { return [n, n ? String(n) : "Screen"]; }), g.max_fps,
+        function (v) { call("set_max_fps", Number(v)); })));
     var ran = g.renderer === "native" ? g.renderer_ran : ["", ""];
     list.appendChild(pickRow("New renderer", "Vanguard\u2019s new way of drawing the game. Go back to Classic if something looks wrong."
       + (ran[0] === "native" ? " Your last game ran on Native." : ran[0] ? " Your last game fell back to Classic: " + ran[1] + "." : ""), "",
@@ -944,7 +948,7 @@
     first.appendChild(el("b", "", state.mod));
     if (state.is_chaos) first.appendChild(document.createTextNode(" with " + addonsOn + (addonsOn === 1 ? " add-on" : " add-ons")));
     var screen = g ? ({ borderless: "Borderless", window: "Window", fullscreen: "Fullscreen" }[g.display_mode] || "Borderless")
-      + ", " + (g.size ? g.size[0] + " x " + g.size[1] : "the monitor\u2019s own size") + ". " : "";
+      + ", " + (g.size ? g.size[0] + " x " + g.size[1] : "the monitor\u2019s own size") + (g.max_fps ? ", " + g.max_fps + " FPS" : "") + ". " : "";
     second.textContent = why || screen + (state.is_chaos ? "Everything is built." : "Ready.");
     hint.appendChild(first);
     hint.appendChild(second);
