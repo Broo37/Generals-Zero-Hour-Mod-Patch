@@ -14,10 +14,11 @@ import time
 if __name__ == "__main__":      # started as a file: the repo is two folders up
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from tools import chaos_desk as cd, chaos_desk_keys as ck, chaos_desk_menus as cm, vanguard_mod as vm  # noqa: E402
+from tools import chaos_desk as cd, chaos_desk_keys as ck, chaos_desk_menus as cm, cool_card, vanguard_mod as vm  # noqa: E402
 
 UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "index.html")
 UNFINISHED = "The last build did not finish. Press Build first."
+NO_CARD = "Cool card needs an NVIDIA graphics card."
 NOT_BUILT = "Your add-on changes are not built yet. Press Build first."
 
 
@@ -42,7 +43,7 @@ class Api:
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
                  picker=None, folder_picker=None, modes=cd.monitor_modes, picture=cd.mod_picture, sleep=time.sleep,
-                 obsidian=cd.has_obsidian, recycler=cd.recycle):
+                 obsidian=cd.has_obsidian, recycler=cd.recycle, cool=cool_card):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -61,6 +62,8 @@ class Api:
         self._picture = picture
         self._obsidian = obsidian
         self._recycler = recycler
+        self._cool = cool
+        self._cool_lock = threading.Lock()          # one permission question at a time
         self._picker = picker or self._ask_picture
         self._folder_picker = folder_picker or self._ask_folder
         self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
@@ -283,6 +286,7 @@ class Api:
     def _graphics_state(self):
         g = cd.graphics_settings(self._user_dir, self._modes)
         return dict(g, display_mode=self._settings.get("display_mode", cd.DISPLAY_MODES[0]),
+                    cool_card={"on": bool(self._settings.get("cool_card")) and self._cool.found(), "found": self._cool.found()},
                     max_fps=cd.fps_cap(self._settings.get("max_fps")), max_fps_choices=list(cd.MAX_FPS),
                     display_modes=list(cd.DISPLAY_MODES), fullscreen_ok=cd.fullscreen_ok(g["size"], self._modes))
 
@@ -298,6 +302,24 @@ class Api:
                 raise cd.DeskError(cd.CLOSE_FIRST)
             self._settings["display_mode"] = mode
             self._save()
+        return self._do(action)
+
+    def set_cool_card(self, on):
+        """Hold the graphics card back while the game runs. The first time Windows asks the user for permission."""
+        def action():
+            if self._running():
+                raise cd.DeskError(cd.CLOSE_FIRST)
+            if not self._cool_lock.acquire(blocking=False):
+                return                                      # the question is still on the screen
+            try:
+                if on and not self._cool.found():
+                    raise cd.DeskError(NO_CARD)
+                if on and not self._cool.ready():
+                    self._cool.setup()
+                self._settings["cool_card"] = bool(on)
+                self._save()
+            finally:
+                self._cool_lock.release()
         return self._do(action)
 
     def set_max_fps(self, cap):
@@ -666,6 +688,11 @@ class Api:
                 game = self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
             except OSError as e:
                 raise cd.DeskError(f"The game did not start: {e}") from e
+            if self._settings.get("cool_card"):
+                try:
+                    self._cool.start()                      # it lets go of the card by itself when the game is over
+                except cd.DeskError as e:
+                    self._message = str(e)
             cd.note_play(self._settings["mod"], self._plays_path)      # for the Saves page: which mod a save is from
             self._step_aside(game)
         return self._do(action)

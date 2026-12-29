@@ -56,7 +56,8 @@ BAD_FULLSCREEN = "Pick a screen size your monitor has."
 
 def _defaults():
     return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
-            "display_mode": "borderless", "max_fps": 0, "guides_dir": None, "girls_folder": None, "picture_file": None,
+            "display_mode": "borderless", "max_fps": 0, "cool_card": False,
+            "guides_dir": None, "girls_folder": None, "picture_file": None,
             "side_picture_files": {}, "keys": {}}
 
 
@@ -91,6 +92,7 @@ def load_settings(path=SETTINGS):
         out["recorder"] = data["recorder"]              # the flight recorder switch; on unless switched off
     if isinstance(data.get("display_mode"), str) and data["display_mode"] in DISPLAY_MODES:
         out["display_mode"] = data["display_mode"]      # the Window row: a flag on the Play command, not a file key
+    out["cool_card"] = data.get("cool_card") is True    # hold the graphics card back while the game runs (cool_card.py)
     out["max_fps"] = fps_cap(data.get("max_fps"))       # the Max FPS row: a flag on the Play command too
     if isinstance(data.get("guides_dir"), str) and data["guides_dir"]:
         out["guides_dir"] = data["guides_dir"]          # where the Maps page looks for the user's mission notes
@@ -110,7 +112,7 @@ def save_settings(settings, path=SETTINGS):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
-                                                    "display_mode", "max_fps", "guides_dir", "girls_folder", "picture_file",
+                                                    "display_mode", "max_fps", "cool_card", "guides_dir", "girls_folder", "picture_file",
                                                     "side_picture_files", "keys")},
                   f, indent=2)
     os.replace(tmp, path)

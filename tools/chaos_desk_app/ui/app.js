@@ -50,6 +50,7 @@
     "Screen size": "resize",
     "Window": "window",
     "Max FPS": "gauge",
+    "Cool card": "snow",
     "New renderer": "chip",
     "Smooth edges": "curve",
     "Detail": "sliders",
@@ -432,6 +433,8 @@
     list.appendChild(pickRow("Max FPS", "The most pictures a second the game draws. Lower keeps the laptop cooler. Screen is your monitor\u2019s own rate.", "",
       buttons("Max FPS", g.max_fps_choices.map(function (n) { return [n, n ? String(n) : "Screen"]; }), g.max_fps,
         function (v) { call("set_max_fps", Number(v)); })));
+    list.appendChild(flipRow(g.cool_card.on, !g.cool_card.found, "Cool card", "Holds the graphics card at 1300 MHz while you play: a much cooler laptop. "
+      + "Windows asks for permission the first time only.", g.cool_card.found ? "" : "NVIDIA cards only", function (on) { call("set_cool_card", on); }));
     var ran = g.renderer === "native" ? g.renderer_ran : ["", ""];
     list.appendChild(pickRow("New renderer", "Vanguard\u2019s new way of drawing the game. Go back to Classic if something looks wrong."
       + (ran[0] === "native" ? " Your last game ran on Native." : ran[0] ? " Your last game fell back to Classic: " + ran[1] + "." : ""), "",
