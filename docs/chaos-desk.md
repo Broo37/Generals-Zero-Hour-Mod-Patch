@@ -843,7 +843,8 @@ Settings, Game screen, a group of its own. All of it shows from the next start o
   wears our faction logo. Needs a game build with the fork branch `general-icons` in it.
 - **Challenge medals** (asked 2026-12-29): the twelve round medals on the map of the Generals Challenge menu: Default /
   New, flat / New, metal. `PlayerMedalLook = 0 / 1 / 2`, files `GXMedal_<general>.tga`, `..._over.tga` (under the mouse)
-  and `..._picked.tga` (96 pixels inside a 128 square), made from the general icons above, with a light or a gold glow.
+  and `..._picked.tga` (96 pixels inside a 128 square), made from the general icons above, with a white or a blue glow
+  (the menu's map is gold: a gold one is lost on it).
   The game's own medals are 40 pixels on every screen; the new ones fill the menu's own place for them, which grows with
   the screen. Needs a game build with the fork branch `general-medals` in it.
 - **Your picture in the emblem box** is the picture for every side; **Your picture as USA / China / GLA** shows only while

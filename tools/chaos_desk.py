@@ -794,9 +794,10 @@ def set_general_look(user_dir, look, running=None):
 # ------------------------------------- the generals' medals in the Generals Challenge menu (our build: PlayerMedalLook)
 
 MEDAL_FILE = os.path.join("Textures", "GXMedal_{}{}.tga")            # a general, a state
-MEDAL_STATES = {"": (None, 1.0), "_over": ((150, 205, 255), 1.18), "_picked": ((255, 196, 40), 1.08)}     # glow, brightness
+MEDAL_STATES = {"": (None, 1.0), "_over": ((255, 255, 255, 13, 6, 1.1), 1.15),       # glow (color, reach, blur, strength),
+                "_picked": ((40, 150, 255, 23, 6, 2.2), 1.1)}                        # brightness; the menu's map is gold
 MEDAL = (96, 128)                                   # 96 pixels inside a 128 square, as LOGO_SMALL
-MEDAL_FILL = 0.84                                   # the icon's part of the medal: the rest is room for the glow
+MEDAL_FILL = 0.82                                   # the icon's part of the medal: the rest is room for the glow
 
 
 def medal_look(user_dir):
@@ -806,7 +807,7 @@ def medal_look(user_dir):
 
 
 def _medals(look, general):
-    """{state: picture} of one general: the general icon with a dark edge, for the mouse a light glow, picked a gold one."""
+    """{state: picture} of one general: the general icon with a dark edge, for the mouse a white glow, picked a blue one."""
     from PIL import Image, ImageEnhance, ImageFilter
     inner, outer = MEDAL
     side = inner * 3                                # drawn larger, then shrunk: a smooth glow
@@ -827,7 +828,7 @@ def _medals(look, general):
     for state, (glow, light) in MEDAL_STATES.items():
         medal = clear.copy()
         if glow:
-            medal = Image.alpha_composite(medal, around(glow, 17, 7, 1.5))
+            medal = Image.alpha_composite(medal, around(glow[:3], *glow[3:]))
         medal = Image.alpha_composite(medal, around((0, 0, 0), 5, 2, 0.8))
         front = ImageEnhance.Brightness(plain.convert("RGB")).enhance(light).convert("RGBA")
         front.putalpha(shape)
