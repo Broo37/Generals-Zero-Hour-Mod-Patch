@@ -10,7 +10,7 @@ gets 99 hidden "pilot blocker" objects, and the game checks all of them for coll
 
 | Map | Helicopters placed | Blockers if all are Heroic | Diary |
 |---|---|---|---|
-| GLA04 | 30 Air Force Comanches (team "Guardians of the air") | 2970 | none |
+| GLA04 | 30 Air Force Comanches (team "Guardians of the air") | 2970 | none; the user's match did not lag, so these were not Heroic |
 | GLA10 | 30 Comanches | 2970 | none |
 | GLA05 | 15 Air Force + 5 plain | 1980 | none |
 | GLA07 | 10 Comanches (team "USA Final Defence") | 990 | 1000 blockers seen; step 11.8 ms (median), 76% of steps over 10 ms |
@@ -22,7 +22,7 @@ gets 99 hidden "pilot blocker" objects, and the game checks all of them for coll
 
 - Later GLA07 and GLA08 matches were smooth (step 2.7 to 3.0 ms) once the helicopters were dead.
 - Not found: what makes these placed helicopters Heroic at the start. The maps set no rank on them and Chaos has no
-  "born Heroic" module on them. The diaries show that they are (GLA07, GLA08), so the table assumes it for the rest.
+  "born Heroic" module on them. The diaries show that they are on GLA07 and GLA08, and GLA04 did not lag with 30 of them, so the third column is the worst case, not a forecast.
 - The fix (`docs/pilot-dummies-install.md`) takes the blockers away per map.
 
 Other slow things seen in the diaries, all one-off spikes, none worth a fix now:
