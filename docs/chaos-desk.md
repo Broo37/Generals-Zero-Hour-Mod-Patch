@@ -847,6 +847,26 @@ Settings, Game screen, a group of its own. All of it shows from the next start o
   (the menu's map is gold: a gold one is lost on it).
   The game's own medals are 40 pixels on every screen; the new ones fill the menu's own place for them, which grows with
   the screen. Needs a game build with the fork branch `general-medals` in it.
+- **Skirmish medals** (asked 2026-12-29: the game's own Battle Honors ask for 100 to 10,000 wins, and a mission started from
+  the Skirmish menu counts for none of them, since the game takes a lobby with only you in it for a practice match):
+  Default / New, flat / New, metal. `PlayerHonorLook = 0 / 1 / 2`. Twelve medals with a bronze, a silver and a gold step:
+
+  | Medal | For | Bronze / silver / gold |
+  |---|---|---|
+  | Eye in the Sky, Red Button, Storm Bringer | American, Chinese, GLA superweapons fired | 1 / 5 / 15 |
+  | Pride of the USA, of China, of the GLA | Wins as any general of that side | 1 / 5 / 10 |
+  | Every General | Wins with different generals | 3 / 7 / 12 |
+  | Fortress | Base defenses built | 25 / 100 / 250 |
+  | Tank Factory | Tanks and other vehicles built | 25 / 100 / 250 |
+  | Air Wing | Aircraft built | 10 / 40 / 100 |
+  | Tank Hunter | Enemy units destroyed | 100 / 500 / 1500 |
+  | Base Breaker | Enemy buildings destroyed | 10 / 50 / 150 |
+
+  Everything but the wins counts in a lost match too. The counts are in `GXHonors.ini` beside `GXHud.ini` and only run
+  while the row is not on Default; the wins and losses at the left of the badges are then ours too (they start from the
+  game's own). `SkirmishStats.ini`, the game's file, is never written. Pictures: `GXHonor_<medal>_<step>.tga` (224 pixels
+  inside a 256 square), put together from `tools/pictures/honor_<look>_<medal>.png`, the faction logos and the three rims
+  `honor_rim_<look>_<step>.png`, our own drawings. Needs a game build with the fork branch `skirmish-honors` in it.
 - **Your picture in the emblem box** is the picture for every side; **Your picture as USA / China / GLA** shows only while
   playing that side (`PlayerPictureUSA` and so on, `GXOwnPicture_<side>.tga`).
 - **Logo with your picture**: Corner badge (`PlayerPictureLogo = 1`, the game's own) / Behind the picture (`2`) / No logo
