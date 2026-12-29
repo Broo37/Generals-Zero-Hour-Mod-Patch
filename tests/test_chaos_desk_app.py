@@ -91,6 +91,22 @@ class ApiTests(unittest.TestCase):
         api.play()
         self.assertEqual(self.started[0][0][-1], "-win")
 
+    def test_max_fps_reaches_play(self):
+        api = self.graphics_api()
+        s = api.state()["graphics"]
+        self.assertEqual((s["max_fps"], s["max_fps_choices"]), (0, [0, 120, 90]))
+        for junk in (100, "120", None, True):
+            self.assertEqual(api.set_max_fps(junk)["message"], "That is not a Max FPS choice.")
+        api.play()
+        self.assertNotIn("-fps", self.started[-1][0])
+        self.assertEqual(api.set_max_fps(120)["graphics"]["max_fps"], 120)
+        self.assertEqual(cd.load_settings(self.settings)["max_fps"], 120)
+        self.api().play()                                   # also after Field Desk was closed and opened again
+        self.assertEqual(self.started[-1][0][-2:], ["-fps", "120"])
+        self.is_running = True
+        self.assertEqual(api.set_max_fps(90)["message"], cd.CLOSE_FIRST)
+        self.assertEqual(cd.load_settings(self.settings)["max_fps"], 120)
+
     def test_fullscreen_needs_a_size_the_monitor_has(self):
         api = self.graphics_api()
         self.write_options("Resolution = 1234 777\r\n")
@@ -215,7 +231,7 @@ class ApiTests(unittest.TestCase):
                                   "choose_picture", "dismiss", "fix_letters", "key_menus",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_display_mode", "set_first_person", "set_font", "set_general_look",
-                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_honor_look", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done", "set_medal_look",
+                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_honor_look", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done", "set_max_fps", "set_medal_look",
                                   "set_names", "set_objectives", "set_option", "set_patch", "set_picture_logo", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_selection_box", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 

@@ -50,13 +50,19 @@ class DeskError(Exception):
 DISPLAY_MODES = ("borderless", "window", "fullscreen")
 SIDES = ("usa", "china", "gla")
 DISPLAY_FLAGS = {"borderless": [], "window": ["-win"], "fullscreen": ["-fullscreen"]}     # W3DDisplay.cpp
+MAX_FPS = (0, 120, 90)          # 0: no flag, the game stops at the monitor's own rate (its Common/FpsLimitPolicy.h)
 BAD_FULLSCREEN = "Pick a screen size your monitor has."
 
 
 def _defaults():
     return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
-            "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None,
+            "display_mode": "borderless", "max_fps": 0, "guides_dir": None, "girls_folder": None, "picture_file": None,
             "side_picture_files": {}, "keys": {}}
+
+
+def fps_cap(value):
+    """One of MAX_FPS; anything else is 0, the monitor's own rate."""
+    return value if type(value) is int and value in MAX_FPS else 0
 
 
 def _names(value):
@@ -85,6 +91,7 @@ def load_settings(path=SETTINGS):
         out["recorder"] = data["recorder"]              # the flight recorder switch; on unless switched off
     if isinstance(data.get("display_mode"), str) and data["display_mode"] in DISPLAY_MODES:
         out["display_mode"] = data["display_mode"]      # the Window row: a flag on the Play command, not a file key
+    out["max_fps"] = fps_cap(data.get("max_fps"))       # the Max FPS row: a flag on the Play command too
     if isinstance(data.get("guides_dir"), str) and data["guides_dir"]:
         out["guides_dir"] = data["guides_dir"]          # where the Maps page looks for the user's mission notes
     for key in ("girls_folder", "picture_file"):        # where the girls' pictures / the emblem picture were taken from
@@ -103,7 +110,7 @@ def save_settings(settings, path=SETTINGS):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
-                                                    "display_mode", "guides_dir", "girls_folder", "picture_file",
+                                                    "display_mode", "max_fps", "guides_dir", "girls_folder", "picture_file",
                                                     "side_picture_files", "keys")},
                   f, indent=2)
     os.replace(tmp, path)
@@ -2863,7 +2870,8 @@ def fullscreen_ok(size, modes):
     return (int(size[0]), int(size[1])) in {(int(w), int(h)) for w, h in modes}
 
 
-def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False, display_mode="borderless"):
+def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False, display_mode="borderless",
+                 max_fps=0):
     """How to start our build with this mod folder (None: plain Zero Hour), the way Vanguard's launcher starts its own:
     the Zero Hour folder as the working folder, the mod by its full path."""
     exe = os.path.join(run_dir, EXE)
@@ -2875,6 +2883,8 @@ def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False
         raise DeskError(f"The mod folder {mod_path} is gone.")
     args = [exe] + (["-mod", mod_path] if mod_path is not None else []) + ["-useCwd"]
     args += DISPLAY_FLAGS.get(display_mode if isinstance(display_mode, str) else "", [])
+    cap = fps_cap(max_fps)
+    args += ["-fps", str(cap)] if cap else []
     env = {"CNC_GENERALS_ZH_PATH": game_dir + "\\"}
     if recorder:
         env.update(RECORDER_ENV)
