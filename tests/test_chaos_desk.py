@@ -1377,6 +1377,34 @@ class HudTests(unittest.TestCase):
             cd.set_general_look(self.user, "flat", running=lambda: True)
         self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
 
+    def test_medal_looks(self):
+        self.assertEqual((cd.medal_look(None), cd.medal_look(self.user)), ("default", "default"))
+        cd.set_medal_look(self.user, "metal", running=lambda: False)
+        seen, light = set(), {}
+        for name in cd.GENERALS:
+            for state in ("", "_over", "_picked"):                   # plain, under the mouse, picked
+                with open(os.path.join(self.user, "Textures", f"GXMedal_{name}{state}.tga"), "rb") as f:
+                    tga = f.read()
+                self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                                 (128, 128, 32, 18 + 128 * 128 * 4))
+                rows = [tga[18 + y * 512:18 + y * 512 + 512] for y in range(128)]
+                self.assertEqual(b"".join(rows[:16] + rows[112:]), bytes(512 * 32))     # the game cuts these 16 off all around
+                seen.add(tga)
+                light[name, state] = sum(tga[18 + 3::4])
+            self.assertGreater(light[name, "_picked"], light[name, ""])     # the picked one has a glow around it
+        self.assertEqual(len(seen), 36)
+        self.assertEqual((self.read(), cd.medal_look(self.user)), ("PlayerMedalLook = 2\r\n", "metal"))
+        self.assertEqual(cd.general_look(self.user), "default")      # the general icon is a switch of its own
+        cd.set_medal_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.medal_look(self.user)), ("PlayerMedalLook = 0\r\n", "default"))
+        self.write("PlayerMedalLook = 9\r\n")
+        self.assertEqual(cd.medal_look(self.user), "default")
+        with self.assertRaises(cd.DeskError):
+            cd.set_medal_look(self.user, "gold", running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_medal_look(self.user, "flat", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
     def test_logo_place(self):
         for place, number in (("behind", 2), ("off", 0), ("corner", 1)):
             cd.set_picture_logo(self.user, place, running=lambda: False)
