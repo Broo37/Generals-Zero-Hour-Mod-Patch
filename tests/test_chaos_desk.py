@@ -1776,6 +1776,19 @@ class SubtitleTests(unittest.TestCase):
                 f.write(line + "\r\n")
             self.assertEqual(cd.card_size(self.user), "compact", line)
 
+    def test_the_build_tabs_have_symbols_words_or_are_off(self):
+        self.assertEqual((cd.build_tabs(self.user), cd.build_tabs("")), ("symbols", "symbols"))
+        for look, number in (("off", 0), ("words", 1), ("symbols", 2)):
+            cd.set_build_tabs(self.user, look, running=self.closed)
+            self.assertEqual((self.text(), cd.build_tabs(self.user)), (f"BuildTabs = {number}\r\n", look))
+        with open(os.path.join(self.user, "GXHud.ini"), "w", newline="") as f:
+            f.write("BuildTabs = 7\r\n")
+        self.assertEqual(cd.build_tabs(self.user), "symbols")       # as the game reads it
+        with self.assertRaises(cd.DeskError):
+            cd.set_build_tabs(self.user, "pictures", running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_build_tabs(self.user, "off", running=lambda: True)
+
     def test_the_selection_box_has_three_looks_and_a_picture_a_unit_without_a_line(self):
         self.assertEqual((cd.selection_box(self.user), cd.selection_box("")), ("units", "units"))
         for look, number in (("off", 0), ("kinds", 1), ("units", 2)):
