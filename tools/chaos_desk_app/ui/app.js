@@ -103,6 +103,8 @@
     "Faction colours": "palette",
     "Power bar": "bolt",
     "Faction logo": "medal",
+    "General icon": "star",
+    "Challenge medals": "medal",
     "Your picture in the emblem box": "crest",
     "Your picture as USA": "picture",
     "Your picture as China": "picture",
@@ -689,6 +691,14 @@
       "The USA, China and GLA logo in the box at the right end of the bar, on the corner badge and beside your general\u2019s name. Default is the game\u2019s own.", "",
       buttons("Faction logo", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], lg.look,
         function (v) { call("set_logo_look", v); })), "Faction logo", "The two new sets: USA, China and GLA"));
+    logos.appendChild(withPicture(pickRow("General icon",
+      "Your general\u2019s badge at the right end of the money row, and on the score screen after a match. Default is the game\u2019s own.", "",
+      buttons("General icon", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.general_look || "default",
+        function (v) { call("set_general_look", v); })), "General icon", "The two new sets, four generals a side"));
+    logos.appendChild(withPicture(pickRow("Challenge medals",
+      "The generals\u2019 round medals on the map of the Generals Challenge menu. Default is the game\u2019s own.", "",
+      buttons("Challenge medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.medal_look || "default",
+        function (v) { call("set_medal_look", v); })), "Challenge medals", "Each medal: plain, under the mouse, picked"));
     var anyPicture = h.picture || PICTURE_SIDES.some(function (s) { return ((state.side_pictures || {})[s] || {}).on; });
     logos = $("picture-logo");
     logos.innerHTML = "";
