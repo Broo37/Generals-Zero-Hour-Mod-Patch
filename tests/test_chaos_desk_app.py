@@ -207,8 +207,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "backup", "button_picture", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss", "fix_letters", "key_menus",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_display_mode", "set_first_person", "set_font",
-                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_display_mode", "set_first_person", "set_font", "set_general_look",
+                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done", "set_medal_look",
                                   "set_names", "set_objectives", "set_option", "set_patch", "set_picture_logo", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
@@ -560,6 +560,24 @@ class ApiTests(unittest.TestCase):
         self.is_running = True
         s = api.set_logo_look("flat")
         self.assertEqual((s["logo"]["look"], s["message"]), ("metal", cd.CLOSE_FIRST))
+
+    def test_general_icon_row(self):
+        api = self.api()
+        self.assertEqual(api.state()["general_look"], "default")
+        s = api.set_general_look("flat")
+        self.assertEqual((s["general_look"], s["logo"]["look"], s["message"]), ("flat", "default", ""))
+        self.is_running = True
+        s = api.set_general_look("metal")
+        self.assertEqual((s["general_look"], s["message"]), ("flat", cd.CLOSE_FIRST))
+
+    def test_challenge_medals_row(self):
+        api = self.api()
+        self.assertEqual(api.state()["medal_look"], "default")
+        s = api.set_medal_look("metal")
+        self.assertEqual((s["medal_look"], s["general_look"], s["message"]), ("metal", "default", ""))
+        self.is_running = True
+        s = api.set_medal_look("flat")
+        self.assertEqual((s["medal_look"], s["message"]), ("metal", cd.CLOSE_FIRST))
 
     def test_a_picture_from_before_the_path_was_kept_shows_the_games_own_copy(self):
         own = os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")

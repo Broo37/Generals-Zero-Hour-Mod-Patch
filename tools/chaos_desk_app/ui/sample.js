@@ -70,8 +70,10 @@
     paths: { picture: "D:\\Pictures\\me.png", girls: "D:\\Pictures\\faction girls", font: "C:\\Users\\you\\Fonts" },
     card_size: { size: "compact", choices: ["large", "tight", "compact", "small"] },
     logo: { look: "metal", place: "corner" },
+    general_look: "metal",
+    medal_look: "metal",
     side_pictures: { usa: { on: true, path: "D:\\Pictures\\general-usa.png" }, china: { on: false, path: "" }, gla: { on: false, path: "" } },
-    setting_pictures: ["aim circles", "faction logo", "tooltip cards"],
+    setting_pictures: ["aim circles", "challenge medals", "faction logo", "general icon", "tooltip cards"],
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
@@ -277,6 +279,8 @@
     if (name === "set_hud") { if (args[0] === "icons") state.hud.icons = args[1]; else if (args[0] === "theme") state.hud.theme = args[1]; else state.hud.bar = args[1]; }
     if (name === "choose_picture") { if (args[0]) state.side_pictures[args[0]] = { on: true, path: "D:\\Pictures\\general-" + args[0] + ".png" }; else state.hud.picture = true; }
     if (name === "set_logo_look") state.logo.look = args[0];
+    if (name === "set_general_look") state.general_look = args[0];
+    if (name === "set_medal_look") state.medal_look = args[0];
     if (name === "set_picture_logo") state.logo.place = args[0];
     if (name === "set_rings") state.rings = args[0];
     if (name === "set_ring_look") state.ring_look.look = args[0];

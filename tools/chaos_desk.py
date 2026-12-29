@@ -345,6 +345,8 @@ def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=
 SETTING_PICTURES = {     # the row's name, lower case -> a file in the repository
     "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
     "faction logo": "previews/field-desk-logo-looks.png",
+    "general icon": "previews/field-desk-general-icons.png",
+    "challenge medals": "previews/field-desk-challenge-medals.png",
     "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
 }
 
@@ -750,6 +752,106 @@ def set_logo_look(user_dir, look, running=None):
         except OSError as e:
             raise DeskError(f"Could not save the logos: {e}") from e
     _hud_write(user_dir, "PlayerLogoLook", str(LOGO_LOOKS.index(look)))
+
+
+# ------------------------------------------------ the generals' icons (our build: PlayerGeneralLook, the same function)
+
+GENERALS = ("airforce", "laser", "superweapon", "armor", "tank", "infantry", "nuke", "special",
+            "toxin", "demolition", "stealth", "salvage")
+GENERAL_PICTURE = os.path.join(REPO, "tools", "pictures", "general_icon_{}_{}.png")     # look, general: our own drawings
+GENERAL_FILE = os.path.join("Textures", "GXGeneral_{}.tga")          # a general, or a side (plain USA, China, GLA)
+GENERAL_ICON = (48, 64)                             # 48 pixels inside a 64 square: the bar shows it 24 to 48 high
+
+
+def general_look(user_dir):
+    """Which generals' icons the game shows: one of LOGO_LOOKS."""
+    look = _number((_hud_lines(user_dir) if user_dir else {}).get("playergenerallook"))
+    return LOGO_LOOKS[look] if 0 <= look < len(LOGO_LOOKS) else LOGO_LOOKS[0]
+
+
+def set_general_look(user_dir, look, running=None):
+    """The badge beside the general's name (also the score screen's): the game's own, or one of our two sets. A plain
+    side has no general: its badge is our faction logo."""
+    from PIL import Image
+    if look not in LOGO_LOOKS:
+        raise DeskError(f"The general icon can be: {', '.join(LOGO_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != LOGO_LOOKS[0]:
+        inner, outer = GENERAL_ICON
+        sources = {**{g: GENERAL_PICTURE for g in GENERALS}, **{s: LOGO_PICTURE for s in SIDES}}
+        try:
+            for name, picture in sources.items():
+                with Image.open(picture.format(look, name)) as opened:
+                    icon = opened.convert("RGBA").resize((inner, inner), Image.LANCZOS)
+                square = Image.new("RGBA", (outer, outer), (0, 0, 0, 0))
+                square.paste(icon, ((outer - inner) // 2,) * 2)
+                _write_tga(os.path.join(user_dir, GENERAL_FILE.format(name)), square)
+        except OSError as e:
+            raise DeskError(f"Could not save the icons: {e}") from e
+    _hud_write(user_dir, "PlayerGeneralLook", str(LOGO_LOOKS.index(look)))
+
+
+# ------------------------------------- the generals' medals in the Generals Challenge menu (our build: PlayerMedalLook)
+
+MEDAL_FILE = os.path.join("Textures", "GXMedal_{}{}.tga")            # a general, a state
+MEDAL_STATES = {"": (None, 1.0), "_over": ((255, 255, 255, 13, 6, 1.1), 1.15),       # glow (color, reach, blur, strength),
+                "_picked": ((40, 150, 255, 23, 6, 2.2), 1.1)}                        # brightness; the menu's map is gold
+MEDAL = (96, 128)                                   # 96 pixels inside a 128 square, as LOGO_SMALL
+MEDAL_FILL = 0.82                                   # the icon's part of the medal: the rest is room for the glow
+
+
+def medal_look(user_dir):
+    """Which medals the Generals Challenge menu shows: one of LOGO_LOOKS."""
+    look = _number((_hud_lines(user_dir) if user_dir else {}).get("playermedallook"))
+    return LOGO_LOOKS[look] if 0 <= look < len(LOGO_LOOKS) else LOGO_LOOKS[0]
+
+
+def _medals(look, general):
+    """{state: picture} of one general: the general icon with a dark edge, for the mouse a white glow, picked a blue one."""
+    from PIL import Image, ImageEnhance, ImageFilter
+    inner, outer = MEDAL
+    side = inner * 3                                # drawn larger, then shrunk: a smooth glow
+    with Image.open(GENERAL_PICTURE.format(look, general)) as opened:
+        icon = opened.convert("RGBA").resize((round(side * MEDAL_FILL),) * 2, Image.LANCZOS)
+    clear = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    plain = clear.copy()
+    plain.paste(icon, ((side - icon.width) // 2,) * 2)
+    shape = plain.getchannel("A")
+
+    def around(color, grow, blur, strength):
+        ring = shape.filter(ImageFilter.MaxFilter(grow)).filter(ImageFilter.GaussianBlur(blur))
+        layer = Image.new("RGBA", (side, side), color + (0,))
+        layer.putalpha(ring.point(lambda v: min(255, round(v * strength))))
+        return layer
+
+    out = {}
+    for state, (glow, light) in MEDAL_STATES.items():
+        medal = clear.copy()
+        if glow:
+            medal = Image.alpha_composite(medal, around(glow[:3], *glow[3:]))
+        medal = Image.alpha_composite(medal, around((0, 0, 0), 5, 2, 0.8))
+        front = ImageEnhance.Brightness(plain.convert("RGB")).enhance(light).convert("RGBA")
+        front.putalpha(shape)
+        medal = Image.alpha_composite(medal, front).resize((inner, inner), Image.LANCZOS)
+        square = Image.new("RGBA", (outer, outer), (0, 0, 0, 0))
+        square.paste(medal, ((outer - inner) // 2,) * 2)
+        out[state] = square
+    return out
+
+
+def set_medal_look(user_dir, look, running=None):
+    """The round medals of the Generals Challenge menu: the game's own, or our general icons, flat or metal."""
+    if look not in LOGO_LOOKS:
+        raise DeskError(f"The Challenge medals can be: {', '.join(LOGO_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != LOGO_LOOKS[0]:
+        try:
+            for general in GENERALS:
+                for state, picture in _medals(look, general).items():
+                    _write_tga(os.path.join(user_dir, MEDAL_FILE.format(general, state)), picture)
+        except OSError as e:
+            raise DeskError(f"Could not save the medals: {e}") from e
+    _hud_write(user_dir, "PlayerMedalLook", str(LOGO_LOOKS.index(look)))
 
 
 def set_picture_logo(user_dir, place, running=None):
