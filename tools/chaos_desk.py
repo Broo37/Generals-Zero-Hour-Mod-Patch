@@ -345,6 +345,7 @@ def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=
 SETTING_PICTURES = {     # the row's name, lower case -> a file in the repository
     "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
     "faction logo": "previews/field-desk-logo-looks.png",
+    "general icon": "previews/field-desk-general-icons.png",
     "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
 }
 
@@ -750,6 +751,43 @@ def set_logo_look(user_dir, look, running=None):
         except OSError as e:
             raise DeskError(f"Could not save the logos: {e}") from e
     _hud_write(user_dir, "PlayerLogoLook", str(LOGO_LOOKS.index(look)))
+
+
+# ------------------------------------------------ the generals' icons (our build: PlayerGeneralLook, the same function)
+
+GENERALS = ("airforce", "laser", "superweapon", "armor", "tank", "infantry", "nuke", "special",
+            "toxin", "demolition", "stealth", "salvage")
+GENERAL_PICTURE = os.path.join(REPO, "tools", "pictures", "general_icon_{}_{}.png")     # look, general: our own drawings
+GENERAL_FILE = os.path.join("Textures", "GXGeneral_{}.tga")          # a general, or a side (plain USA, China, GLA)
+GENERAL_ICON = (48, 64)                             # 48 pixels inside a 64 square: the bar shows it 24 to 48 high
+
+
+def general_look(user_dir):
+    """Which generals' icons the game shows: one of LOGO_LOOKS."""
+    look = _number((_hud_lines(user_dir) if user_dir else {}).get("playergenerallook"))
+    return LOGO_LOOKS[look] if 0 <= look < len(LOGO_LOOKS) else LOGO_LOOKS[0]
+
+
+def set_general_look(user_dir, look, running=None):
+    """The badge beside the general's name (also the score screen's): the game's own, or one of our two sets. A plain
+    side has no general: its badge is our faction logo."""
+    from PIL import Image
+    if look not in LOGO_LOOKS:
+        raise DeskError(f"The general icon can be: {', '.join(LOGO_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != LOGO_LOOKS[0]:
+        inner, outer = GENERAL_ICON
+        sources = {**{g: GENERAL_PICTURE for g in GENERALS}, **{s: LOGO_PICTURE for s in SIDES}}
+        try:
+            for name, picture in sources.items():
+                with Image.open(picture.format(look, name)) as opened:
+                    icon = opened.convert("RGBA").resize((inner, inner), Image.LANCZOS)
+                square = Image.new("RGBA", (outer, outer), (0, 0, 0, 0))
+                square.paste(icon, ((outer - inner) // 2,) * 2)
+                _write_tga(os.path.join(user_dir, GENERAL_FILE.format(name)), square)
+        except OSError as e:
+            raise DeskError(f"Could not save the icons: {e}") from e
+    _hud_write(user_dir, "PlayerGeneralLook", str(LOGO_LOOKS.index(look)))
 
 
 def set_picture_logo(user_dir, place, running=None):

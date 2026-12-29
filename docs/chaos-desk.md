@@ -837,6 +837,10 @@ Settings, Game screen, a group of its own. All of it shows from the next start o
   drawings are ours: `tools/pictures/faction_logo_<look>_<side>.png`. The big one is shaped for the screen size in
   `Options.ini` when the look is chosen: after a change of screen size, choose the look again. This replaces the add-on
   "Chaos Faction Logos" (branch `faction-logos`); leave that one off, or Default shows its logos.
+- **General icon** (asked 2026-12-29): the badge beside the general's name, also on the score screen: Default / New, flat /
+  New, metal. `PlayerGeneralLook = 0 / 1 / 2`, files `GXGeneral_<general>.tga` (48 pixels inside a 64 square) from
+  `tools/pictures/general_icon_<look>_<general>.png`, our own drawings of the twelve generals' symbols; a plain side
+  wears our faction logo. Needs a game build with the fork branch `general-icons` in it.
 - **Your picture in the emblem box** is the picture for every side; **Your picture as USA / China / GLA** shows only while
   playing that side (`PlayerPictureUSA` and so on, `GXOwnPicture_<side>.tga`).
 - **Logo with your picture**: Corner badge (`PlayerPictureLogo = 1`, the game's own) / Behind the picture (`2`) / No logo

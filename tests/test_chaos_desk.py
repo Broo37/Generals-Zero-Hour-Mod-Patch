@@ -1351,6 +1351,32 @@ class HudTests(unittest.TestCase):
             box = small.getbbox()
             self.assertTrue(box[0] >= 16 and box[1] >= 16 and box[2] <= 112 and box[3] <= 112)
 
+    def test_general_icon_looks(self):
+        self.assertEqual((cd.general_look(None), cd.general_look(self.user)), ("default", "default"))
+        cd.set_general_look(self.user, "metal", running=lambda: False)
+        seen = set()
+        for name in cd.GENERALS + cd.SIDES:                          # a plain side wears our faction logo
+            with open(os.path.join(self.user, "Textures", f"GXGeneral_{name}.tga"), "rb") as f:
+                tga = f.read()
+            self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                             (64, 64, 32, 18 + 64 * 64 * 4))
+            rows = [tga[18 + y * 256:18 + y * 256 + 256] for y in range(64)]
+            self.assertEqual(b"".join(rows[:8] + rows[56:]), bytes(256 * 16))       # the game cuts these 8 off all around
+            self.assertTrue(any(tga[18 + 3::4]))
+            seen.add(tga)
+        self.assertEqual(len(seen), 15)                              # fifteen different pictures
+        self.assertEqual((self.read(), cd.general_look(self.user)), ("PlayerGeneralLook = 2\r\n", "metal"))
+        self.assertEqual(cd.logo_settings(self.user)["look"], "default")    # the faction logo is a switch of its own
+        cd.set_general_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.general_look(self.user)), ("PlayerGeneralLook = 0\r\n", "default"))
+        self.write("PlayerGeneralLook = 9\r\n")
+        self.assertEqual(cd.general_look(self.user), "default")
+        with self.assertRaises(cd.DeskError):
+            cd.set_general_look(self.user, "gold", running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_general_look(self.user, "flat", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
     def test_logo_place(self):
         for place, number in (("behind", 2), ("off", 0), ("corner", 1)):
             cd.set_picture_logo(self.user, place, running=lambda: False)
