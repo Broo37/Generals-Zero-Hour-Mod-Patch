@@ -856,11 +856,11 @@ Settings, Game screen, a group of its own. All of it shows from the next start o
   | Eye in the Sky, Red Button, Storm Bringer | American, Chinese, GLA superweapons fired | 1 / 5 / 15 |
   | Pride of the USA, of China, of the GLA | Wins as any general of that side | 1 / 5 / 10 |
   | Every General | Wins with different generals | 3 / 7 / 12 |
-  | Fortress | Base defenses built | 25 / 100 / 250 |
-  | Tank Factory | Tanks and other vehicles built | 25 / 100 / 250 |
-  | Air Wing | Aircraft built | 10 / 40 / 100 |
-  | Tank Hunter | Enemy units destroyed | 100 / 500 / 1500 |
-  | Base Breaker | Enemy buildings destroyed | 10 / 50 / 150 |
+  | Fortress | Base defenses built | 10 / 50 / 100 |
+  | Tank Factory | Tanks and other vehicles built | 50 / 200 / 500 |
+  | Air Wing | Aircraft built | 20 / 100 / 250 |
+  | Tank Hunter | Enemy units destroyed | 500 / 2000 / 5000 |
+  | Base Breaker | Enemy buildings destroyed | 20 / 100 / 250 |
 
   Everything but the wins counts in a lost match too. The counts are in `GXHonors.ini` beside `GXHud.ini` and only run
   while the row is not on Default; the wins and losses at the left of the badges are then ours too (they start from the
