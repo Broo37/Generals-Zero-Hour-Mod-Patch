@@ -1782,6 +1782,15 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual({r["key"]: r["value"] for r in cd.battle_looks(self.user)},
                          dict({row[1]: row[2] for row in cd.BATTLE_LOOKS}, CameraShakeStrength=50))
 
+    def test_the_toxin_fog_stays_off_until_the_player_picks_it(self):
+        fog = lambda: next(r for r in cd.battle_looks(self.user) if r["key"] == "ToxinFog")
+        self.assertEqual(fog()["value"], 0)
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual(fog()["value"], 0)
+        cd.set_battle_look(self.user, "ToxinFog", 2, running=self.closed)
+        self.assertEqual(fog()["value"], 2)
+        self.assertIn("Native", fog()["note"])
+
     def test_every_battle_effect_has_a_drawn_icon(self):
         ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")
         with open(ui, encoding="utf-8") as f:

@@ -1086,6 +1086,8 @@ BATTLE_LOOKS = (
     ("Wind and ground", "WaterWakes", 1, OFF_ON, "waves", "Boat wakes", "Boats leave wakes, and things that fall in the water splash.", ""),
     ("Fog and weather", "SmoothFog", 2, ((0, "Off"), (1, "A little"), (2, "Medium"), (3, "Soft")), "fog",
      "Round fog edge", "The edge of the fog of war is a soft curve instead of square steps.", ""),
+    ("Fog and weather", "ToxinFog", 0, ((0, "Off"), (1, "Fast"), (2, "Fine")), "cloud",
+     "3D toxin fog", "Toxin and anthrax on the ground are rolling clouds. Works with the Native renderer only.", COSTS_SOME),
     ("Fog and weather", "BetterSnow", 1, OFF_ON, "star", "Better snow", "Deeper, softer snowfall on maps where it snows.", COSTS_MOST),
     ("Fog and weather", "Rain", 0, ((0, "Off"), (1, "Some maps"), (2, "Every map")), "drop",
      "Rain", "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", ""),

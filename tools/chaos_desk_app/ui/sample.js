@@ -89,6 +89,7 @@
       {"part": "Wind and ground", "key": "HelicopterDust", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "follow", "name": "Helicopter dust", "note": "Low helicopters blow dust, or spray over water.", "cost": ""},
       {"part": "Wind and ground", "key": "WaterWakes", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "waves", "name": "Boat wakes", "note": "Boats leave wakes, and things that fall in the water splash.", "cost": ""},
       {"part": "Fog and weather", "key": "SmoothFog", "value": 2, "choices": [[0, "Off"], [1, "A little"], [2, "Medium"], [3, "Soft"]], "flip": false, "icon": "fog", "name": "Round fog edge", "note": "The edge of the fog of war is a soft curve instead of square steps.", "cost": ""},
+      {"part": "Fog and weather", "key": "ToxinFog", "value": 0, "choices": [[0, "Off"], [1, "Fast"], [2, "Fine"]], "flip": false, "icon": "cloud", "name": "3D toxin fog", "note": "Toxin and anthrax on the ground are rolling clouds. Works with the Native renderer only.", "cost": "Costs some FPS"},
       {"part": "Fog and weather", "key": "BetterSnow", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "star", "name": "Better snow", "note": "Deeper, softer snowfall on maps where it snows.", "cost": "Costs the most FPS"},
       {"part": "Fog and weather", "key": "Rain", "value": 0, "choices": [[0, "Off"], [1, "Some maps"], [2, "Every map"]], "flip": false, "icon": "drop", "name": "Rain", "note": "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", "cost": ""}
     ],
@@ -288,7 +289,7 @@
     if (name === "set_guard") state.guard.mode = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
-    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
+    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
     if (name === "set_first_person") state.first_person.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
     if (name === "reset_first_person") state.first_person.forEach(function (r) { r.value = r.usual; });
     if (name === "set_first_person" || name === "reset_first_person") {      // as cd.first_person counts them
