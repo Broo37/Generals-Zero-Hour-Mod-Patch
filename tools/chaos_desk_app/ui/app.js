@@ -756,7 +756,7 @@
       "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
       function (on) { call("set_objectives", on); }));
     subs.appendChild(withPicture(pickRow("Build tabs",
-      "The three tabs over the commands: buildings, ground units and aircraft from anywhere, without selecting the factory or the builder. The gold number is how many are being made. Off: no tabs.", "",
+      "The four tabs over the commands: buildings, soldiers, vehicles and aircraft from anywhere, without selecting the factory or the builder. The gold number is how many are being made. Off: no tabs.", "",
       buttons("Build tabs", [["symbols", "Symbols"], ["words", "Words"], ["off", "Off"]], state.build_tabs || "symbols",
         function (v) { call("set_build_tabs", v); })), "Build tabs", "With symbols, and with words"));
     subs.appendChild(withPicture(pickRow("Selected units",

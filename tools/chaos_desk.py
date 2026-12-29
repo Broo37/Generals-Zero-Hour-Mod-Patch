@@ -1178,7 +1178,7 @@ BUILD_TABS_USUAL = "symbols"                         # the game's own, without t
 
 
 def build_tabs(user_dir):
-    """The three tabs over the commands that build from anywhere (buildings, ground units, aircraft): "BuildTabs" in
+    """The four tabs over the commands that build from anywhere (buildings, soldiers, vehicles, aircraft): "BuildTabs" in
     GXHud.ini, 0 no tabs, 1 with words on them, 2 with symbols."""
     if not user_dir:
         return BUILD_TABS_USUAL
