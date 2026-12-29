@@ -642,6 +642,7 @@ class Api:
                 cd.keep_log(self._user_dir)             # the last session's diary, before the game replaces its log
             cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir, recorder=recorder,
                                   display_mode=mode)
+            cmd["env"].update(cd.dxvk_env(self._user_dir, os.path.dirname(self._settings_path)))
             try:
                 game = self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
             except OSError as e:
