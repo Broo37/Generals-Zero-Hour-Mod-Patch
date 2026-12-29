@@ -255,7 +255,8 @@ class Checks:
         with tempfile.TemporaryDirectory() as tmp:
             shutil.copytree(os.path.dirname(src_path(SRC)), os.path.join(tmp, SRC))
             dst = soft.build(tmp, SRC, OUT)
-            self.assertEqual(sorted(os.listdir(dst)), [OUT + ".map", OUT + ".tga", OUT + ".wak"])
+            carried = [n for n in ("map.ini",) if os.path.isfile(os.path.join(tmp, SRC, n))]    # the source's own, if any
+            self.assertEqual(sorted(os.listdir(dst)), [OUT + ".map", OUT + ".tga", OUT + ".wak"] + carried)
             with open(os.path.join(dst, OUT + ".map"), "rb") as f:
                 self.assertEqual(f.read(), self.after)
             with open(os.path.join(tmp, SRC, SRC + ".map"), "rb") as f:
