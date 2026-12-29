@@ -1776,6 +1776,20 @@ class SubtitleTests(unittest.TestCase):
                 f.write(line + "\r\n")
             self.assertEqual(cd.card_size(self.user), "compact", line)
 
+    def test_the_selection_box_has_three_looks_and_a_picture_a_unit_without_a_line(self):
+        self.assertEqual((cd.selection_box(self.user), cd.selection_box("")), ("units", "units"))
+        for look, number in (("off", 0), ("kinds", 1), ("units", 2)):
+            cd.set_selection_box(self.user, look, running=self.closed)
+            self.assertEqual((self.text(), cd.selection_box(self.user)), (f"PickTypes = {number}\r\n", look))
+        for value, look in (("9", "units"), ("-3", "off"), ("no", "off")):      # as the game reads them
+            with open(os.path.join(self.user, "GXHud.ini"), "w", newline="") as f:
+                f.write(f"PickTypes = {value}\r\n")
+            self.assertEqual(cd.selection_box(self.user), look, value)
+        with self.assertRaises(cd.DeskError):
+            cd.set_selection_box(self.user, "grid", running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_selection_box(self.user, "off", running=lambda: True)
+
     def test_her_comment_on_the_card_is_on_until_the_file_says_0(self):
         self.assertTrue(cd.tooltip_girl_on(self.user))
         self.assertTrue(cd.tooltip_girl_on(""))
