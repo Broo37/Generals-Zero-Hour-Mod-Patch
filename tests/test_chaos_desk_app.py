@@ -10,6 +10,30 @@ from tools.chaos_desk_app import app as desk_app
 from tests.test_chaos_desk import FakeBuilder, YAML
 
 
+class FakeCool:
+    """tools/cool_card.py without Windows: the permission is given unless `refuse` says why not."""
+    def __init__(self):
+        self.card, self.set_up, self.refuse, self.calls = True, False, "", []
+
+    def found(self):
+        return self.card
+
+    def ready(self):
+        return self.set_up
+
+    def _call(self, name):
+        if self.refuse:
+            raise cd.DeskError(self.refuse)
+        self.calls.append(name)
+
+    def setup(self):
+        self._call("setup")
+        self.set_up = True
+
+    def start(self):
+        self._call("start")
+
+
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -38,6 +62,7 @@ class ApiTests(unittest.TestCase):
         self.started, self.opened, self.binned = [], [], []
         self.builder = FakeBuilder()
         self.warned = []
+        self.cool = FakeCool()
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -55,7 +80,7 @@ class ApiTests(unittest.TestCase):
                     running=lambda: self.is_running, builder=self.builder, start=start, opener=self.opened.append,
                     official=self.official, yaml_path=self.yaml, threaded=False,
                     warn=lambda mod_dir: self.warned.append(mod_dir) or ["WARNING: loose file"], obsidian=lambda: False,
-                    recycler=lambda path: self.binned.append(path) or os.remove(path))
+                    recycler=lambda path: self.binned.append(path) or os.remove(path), cool=self.cool)
         args.update(kw)
         return desk_app.Api(**args)
 
@@ -90,6 +115,38 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(cd.load_settings(self.settings)["display_mode"], "window")
         api.play()
         self.assertEqual(self.started[0][0][-1], "-win")
+
+    def test_cool_card(self):
+        api = self.graphics_api()
+        self.assertEqual(api.state()["graphics"]["cool_card"], {"on": False, "found": True})
+        api.play()
+        self.assertEqual(self.cool.calls, [])                                # off: Windows is not even asked
+        s = api.set_cool_card(True)                                          # the first time: Windows asks the user
+        self.assertEqual((s["graphics"]["cool_card"]["on"], s["message"], self.cool.calls), (True, "", ["setup"]))
+        self.api().play()                                                    # also after Field Desk was opened again
+        self.assertEqual((len(self.started), self.cool.calls), (2, ["setup", "start"]))
+        api.set_cool_card(False)
+        api.set_cool_card(True)
+        self.assertEqual(self.cool.calls, ["setup", "start"])                # permission is asked once only
+
+    def test_cool_card_without_permission_or_card(self):
+        api = self.graphics_api()
+        self.cool.refuse = "No permission."
+        s = api.set_cool_card(True)
+        self.assertEqual((s["graphics"]["cool_card"]["on"], s["message"]), (False, "No permission."))
+        self.assertFalse(cd.load_settings(self.settings)["cool_card"])
+        self.cool.refuse, self.cool.card = "", False
+        self.assertEqual(api.set_cool_card(True)["message"], desk_app.NO_CARD)
+        self.assertEqual(api.state()["graphics"]["cool_card"], {"on": False, "found": False})
+        self.cool.card, self.is_running = True, True
+        self.assertEqual(api.set_cool_card(True)["message"], cd.CLOSE_FIRST)
+
+    def test_the_game_starts_even_when_the_limit_does_not(self):
+        api = self.graphics_api()
+        api.set_cool_card(True)
+        self.cool.refuse = "The card limit did not start."
+        self.assertEqual(api.play()["message"], "The card limit did not start.")
+        self.assertEqual(len(self.started), 1)
 
     def test_max_fps_reaches_play(self):
         api = self.graphics_api()
@@ -230,7 +287,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "backup", "button_picture", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss", "fix_letters", "key_menus",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_display_mode", "set_first_person", "set_font", "set_general_look",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_cool_card", "set_display_mode", "set_first_person", "set_font", "set_general_look",
                                   "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_honor_look", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done", "set_max_fps", "set_medal_look",
                                   "set_names", "set_objectives", "set_option", "set_patch", "set_picture_logo", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_selection_box", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])

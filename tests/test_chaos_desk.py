@@ -60,13 +60,13 @@ class Folders(unittest.TestCase):
 class SettingsTests(Folders):
     def test_defaults_when_there_is_no_file(self):
         self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
-                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "cool_card": False, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
 
     def test_round_trip(self):
         path = self.path("ChaosDesk", "settings.json")
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
         self.assertEqual(cd.load_settings(path),
-                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
+                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "cool_card": False, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": [], "applying": ["A"]}, path)
         self.assertEqual(cd.load_settings(path)["applying"], ["A"])
 
@@ -78,8 +78,16 @@ class SettingsTests(Folders):
         self.assertEqual(cd.load_settings(path)["addons"], None)
         with open(path, "w") as f:
             json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
-        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "cool_card": False, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
 
+
+    def test_cool_card_in_the_settings(self):
+        path = self.path("ChaosDesk", "settings.json")
+        for junk in ("yes", 1, None, []):
+            self.write("ChaosDesk\\settings.json", json.dumps({"cool_card": junk}).encode())
+            self.assertIs(cd.load_settings(path)["cool_card"], False)
+        cd.save_settings({"mod": "Zero Hour", "cool_card": True}, path)
+        self.assertIs(cd.load_settings(path)["cool_card"], True)
 
     def test_max_fps_in_the_settings(self):
         path = self.path("ChaosDesk", "settings.json")

@@ -180,6 +180,8 @@ under "From Vanguard", above the patches. Look: `previews/field-desk-graphics.pn
 |---|---|---|
 | Screen | Screen size (dropdown: the monitor's sizes, 800 x 600 or larger, plus the current one) | `Resolution = W H` |
 | | Window: Borderless / Window / Fullscreen | not a file key: `display_mode` in Field Desk's `settings.json`; Play adds nothing / `-win` / `-fullscreen` |
+| | Max FPS: Screen / 120 / 90 | not a file key: `max_fps` in `settings.json`; Play adds nothing / `-fps 120` / `-fps 90` |
+| | Cool card: off / on | not a file key: `cool_card` in `settings.json`; Play starts the scheduled task "Field Desk cool card" (`tools/cool_card.py`: 1300 MHz until the game is over; Windows asks for permission once, when it is switched on). To remove the task: `schtasks /delete /tn "Field Desk cool card"` as administrator |
 | | New renderer: Classic / Native | `GXRenderer = classic` / `native` |
 | | Smooth edges: Off / 2x / 4x / 8x | `AntiAliasing = 0` / `2` / `4` / `8` |
 | Detail | Detail: Low / Medium / High / Very high / Custom | `StaticGameLOD` |
