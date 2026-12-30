@@ -119,6 +119,8 @@
       {"part": "Tanks and cars", "key": "DriveTanksBehind", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "camera", "name": "Start behind it", "note": "You begin behind the tank, not in the commander's seat. The wheel changes it any time."},
       {"part": "Tanks and cars", "key": "DriveTanksLook", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "mouse", "name": "Mouse steers", "note": "W drives where you look, the tank turns there by itself. Off: A and D turn it."}
     ],
+    escort: true,
+    promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
@@ -295,6 +297,8 @@
     if (name === "set_girl_voices") state.girls.voices = args[0];
     if (name === "set_steps") state.steps.now = args[0];
     if (name === "set_guard") state.guard.mode = args[0];
+    if (name === "set_escort") state.escort = args[0];
+    if (name === "set_promotion_speed") state.promotion.speed = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
     if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" ? 0 : r.key === "SmoothFog" ? 2 : 1; });

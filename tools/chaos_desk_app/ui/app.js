@@ -127,6 +127,8 @@
     "Letter corner": "corner",
     "Zoom-out height": "zoom-out",
     "Guard orders": "shield",
+    "Escorts keep up": "speed",
+    "Promotion speed": "star",
     "Mission subtitles": "speech",
     "Objective list": "check",
     "Aim circles": "focus",
@@ -829,6 +831,26 @@
       btn.disabled = state.busy;
       btn.addEventListener("click", function () { call("set_guard", c[0]); });
       guard.appendChild(btn);
+    });
+    var escort = $("escort");
+    escort.innerHTML = "";
+    escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
+      "Units you order to guard a moving unit drive beside it, at its speed, and still fight what comes near. Off: they drive to where it was, stop, and set off again. Not for jets, and not in LAN or online matches.", "",
+      function (on) { call("set_escort", on); }));
+    var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
+    var promo = $("promotion-speed");
+    promo.innerHTML = "";
+    rowHead(promo, "Promotion speed");
+    ps.choices.forEach(function (c) {
+      var btn = el("button", "", c === 100 ? "Normal" : c + "%");
+      btn.type = "button";
+      btn.title = c === 100 ? "General's points as the mod gives them."
+        : "Your kills and special abilities give " + c + "% of the general's points. The computer's stay normal, a mission's highest rank stays, and LAN or online matches stay normal.";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", ps.speed === c ? "true" : "false");
+      btn.disabled = state.busy;
+      btn.addEventListener("click", function () { call("set_promotion_speed", c); });
+      promo.appendChild(btn);
     });
     var st = state.steps || { now: 60, have: [60] };
     var steps = $("sim-steps");

@@ -1174,6 +1174,38 @@ def set_guard(user_dir, mode, running=None):
     _hud_write_all(user_dir, [("GuardNoChase", 0 if mode == "plain" else 1), ("GuardHoldGround", 1 if mode == "hold" else 0)])
 
 
+def escort_on(user_dir):
+    """Guards that keep up with a moving unit: "GuardEscort" in GXHud.ini, on unless the line is there and is not a
+    number other than 0 (the game: Common/GXEscort.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("guardescort")
+    return True if value is None else _number(value) != 0
+
+
+def set_escort(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "GuardEscort", 1 if on else 0)
+
+
+PROMOTION_SPEEDS = (50, 100, 150, 200, 300, 500)    # percent; the game takes any number from 50 to 500
+
+
+def promotion_speed(user_dir):
+    """{"speed", "choices"}: how fast a person earns general's points, from "PromotionSpeed" in GXHud.ini, kept inside
+    what the game allows (the game: Common/GXPromotionSpeed.h). A number written by hand is one more choice."""
+    asked = _number(_hud_lines(user_dir).get("promotionspeed")) if user_dir else 0
+    speed = min(max(asked, PROMOTION_SPEEDS[0]), PROMOTION_SPEEDS[-1]) if asked > 0 else 100
+    return {"speed": speed, "choices": sorted(set(PROMOTION_SPEEDS) | {speed})}
+
+
+def set_promotion_speed(user_dir, speed, running=None):
+    if speed not in PROMOTION_SPEEDS:
+        raise DeskError("The promotion speed can be: " + ", ".join(f"{s}%" for s in PROMOTION_SPEEDS) + ".")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PromotionSpeed", speed)
+
+
 def subtitles_on(user_dir):
     """Mission subtitles of our Vanguard build: "Subtitles" in GXHud.ini, off unless it is a number other than 0
     (the game: Common/GXSubtitle.h)."""

@@ -166,6 +166,8 @@ class Api:
             "rings": cd.rings_on(self._user_dir),
             "ring_look": cd.ring_look(self._user_dir),
             "guard": {"mode": cd.guard_mode(self._user_dir), "choices": list(cd.GUARD_MODES)},
+            "escort": cd.escort_on(self._user_dir),
+            "promotion": cd.promotion_speed(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
             "objectives": cd.objectives_on(self._user_dir),
@@ -446,6 +448,12 @@ class Api:
 
     def set_guard(self, mode):
         return self._do(lambda: cd.set_guard(self._user_dir, mode, running=self._running))
+
+    def set_escort(self, on):
+        return self._do(lambda: cd.set_escort(self._user_dir, bool(on), running=self._running))
+
+    def set_promotion_speed(self, speed):
+        return self._do(lambda: cd.set_promotion_speed(self._user_dir, speed, running=self._running))
 
     def set_subtitles(self, on):
         return self._do(lambda: cd.set_subtitles(self._user_dir, bool(on), running=self._running))
