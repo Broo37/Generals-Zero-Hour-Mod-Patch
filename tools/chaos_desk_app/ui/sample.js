@@ -57,7 +57,7 @@
       { file: "!!GXEmblemHD.big", label: "HD faction emblems (upscaled, original colours)", on: true, required: false, missing: false },
       { file: "500_900_CommunityPatch_CoreINI.big", label: "Community patch: the plain game's unit and building rules, with its fixes", on: true, required: true, missing: false }
     ],
-    engine_fixes: [{ key: "PassengersOffGrid", name: "Passengers stay out of the collision grid", note: "A change of the map border no longer puts every passenger back in. It made GLA07 and GLA08 lag once Heroic Comanches flew.", on: true, required: true }],
+    engine_fixes: [{ key: "PassengersOffGrid", name: "Passengers stay out of the collision grid", note: "A change of the map border no longer puts every passenger back in. It made GLA07 and GLA08 lag once Heroic Comanches flew.", on: true, required: true }, { key: "AiDozerSearchOnce", name: "The enemy looks for a dozer once, not once per lost building", note: "A computer player with a wrecked base and no dozer searched every unit and every unit type again for each building it wanted back, every 2 seconds. A small hitch on a steady beat.", on: true, required: true }],
     hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,
     ring_look: { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: true },
