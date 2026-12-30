@@ -534,6 +534,9 @@ ENGINE_FIXES = (
     ("PassengersOffGrid", "Passengers stay out of the collision grid",
      "A change of the map border no longer puts every passenger back in. It made GLA07 and GLA08 lag once "
      "Heroic Comanches flew."),
+    ("AiDozerSearchOnce", "The enemy looks for a dozer once, not once per lost building",
+     "A computer player with a wrecked base and no dozer searched every unit and every unit type again for each "
+     "building it wanted back, every 2 seconds. A small hitch on a steady beat."),
 )
 
 

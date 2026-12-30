@@ -1520,7 +1520,7 @@ class HudThemeTests(unittest.TestCase):
 class EngineFixTests(unittest.TestCase):
     def test_the_fix_is_listed_as_on_and_required(self):
         rows = cd.engine_fixes()
-        self.assertEqual([r["key"] for r in rows], ["PassengersOffGrid"])
+        self.assertEqual([r["key"] for r in rows], ["PassengersOffGrid", "AiDozerSearchOnce"])
         self.assertTrue(all(r["on"] and r["required"] and r["name"] and r["note"] for r in rows))
 
     def test_a_fix_switched_off_by_hand_is_switched_on_again(self):
