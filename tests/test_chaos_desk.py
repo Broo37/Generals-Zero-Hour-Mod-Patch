@@ -2160,6 +2160,62 @@ class GuardTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
 
 
+class EscortAndPromotionTests(unittest.TestCase):
+    """The rows Escorts keep up and Promotion speed: a line each in the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.closed = lambda: False
+
+    def write(self, text):
+        with open(os.path.join(self.user, cd.HUD_FILE), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def text(self):
+        with open(os.path.join(self.user, cd.HUD_FILE), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_nothing_set_is_escorts_on_and_normal_speed(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.escort_on(user), True)
+            self.assertEqual(cd.promotion_speed(user), {"speed": 100, "choices": [50, 100, 150, 200, 300, 500]})
+
+    def test_the_escort_switch_writes_its_line_and_leaves_the_others(self):
+        self.write("GuardNoChase = 1\r\n")
+        cd.set_escort(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "GuardNoChase = 1\r\nGuardEscort = 0\r\n")
+        self.assertIs(cd.escort_on(self.user), False)
+        cd.set_escort(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "GuardNoChase = 1\r\nGuardEscort = 1\r\n")
+        self.assertIs(cd.escort_on(self.user), True)
+
+    def test_each_speed_is_written_and_read_back(self):
+        for speed in cd.PROMOTION_SPEEDS:
+            cd.set_promotion_speed(self.user, speed, running=self.closed)
+            self.assertEqual(self.text(), f"PromotionSpeed = {speed}\r\n")
+            self.assertEqual(cd.promotion_speed(self.user)["speed"], speed)
+
+    def test_a_hand_made_speed_reads_as_the_game_reads_it(self):
+        for written, speed in (("0", 100), ("-5", 100), ("10", 50), ("9000", 500), ("fast", 100)):
+            self.write(f"PromotionSpeed = {written}\n")
+            self.assertEqual(cd.promotion_speed(self.user)["speed"], speed, written)
+        self.write("PromotionSpeed = 125\n")
+        self.assertEqual(cd.promotion_speed(self.user), {"speed": 125, "choices": [50, 100, 125, 150, 200, 300, 500]})
+
+    def test_nothing_changes_while_the_game_runs_or_for_a_wrong_speed(self):
+        for change in (lambda: cd.set_escort(self.user, False, running=lambda: True),
+                       lambda: cd.set_promotion_speed(self.user, 200, running=lambda: True)):
+            with self.assertRaises(cd.DeskError) as e:
+                change()
+            self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        for wrong in (125, 0, "200", None):
+            with self.assertRaises(cd.DeskError):
+                cd.set_promotion_speed(self.user, wrong, running=self.closed)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
+
+
 class StepsTests(unittest.TestCase):
     """Simulation steps: the same build compiled twice, the picked one is the game's exe."""
 
