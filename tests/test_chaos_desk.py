@@ -1461,6 +1461,54 @@ class HudTests(unittest.TestCase):
             cd.set_medal_look(self.user, "flat", running=lambda: True)
         self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
 
+    def portraits(self, look):
+        """A set of portraits on this PC: every file in its own grey."""
+        from PIL import Image
+        folder = os.path.join(self.user, "sets")
+        os.makedirs(os.path.join(folder, look))
+        names = [f"{g}{pose}" for g in cd.GENERALS for pose in ("", "_lost", "_won")
+                 if not (pose and g in ("armor", "salvage"))]
+        for i, name in enumerate(names):
+            Image.new("RGB", (300, 300), (3 * i + 40,) * 3).save(os.path.join(folder, look, name + ".jpg"), quality=100)
+        return folder
+
+    def test_portrait_looks(self):
+        self.assertEqual((cd.portrait_look(None), cd.portrait_look(self.user)), ("default", "default"))
+        folder = self.portraits("hd")
+        cd.set_portrait_look(self.user, "hd", running=lambda: False, source_dir=folder)
+        self.assertEqual((self.read(), cd.portrait_look(self.user)), ("PlayerPortraitLook = 1\r\n", "hd"))
+        made = sorted(n for n in os.listdir(os.path.join(self.user, "Textures")) if n.startswith("GXPortrait_"))
+        self.assertEqual(len(made), 44)                          # Image.cpp asks for these 44
+        self.assertNotIn("GXPortrait_armor_lost.tga", made)      # one picture for everything
+        middle = {}
+        for name in made:
+            with open(os.path.join(self.user, "Textures", name), "rb") as f:
+                tga = f.read()
+            side = 512 if name.endswith("_small.tga") else 1024
+            self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                             (side, side, 32, 18 + side * side * 4))
+            middle[name] = tga[18 + side * side * 2]
+            self.assertEqual(tga[18 + side * side * 2 + 3], 255)
+        self.assertEqual(middle["GXPortrait_nuke.tga"], middle["GXPortrait_nuke_small.tga"])
+        self.assertEqual(len({v for k, v in middle.items() if "_small" not in k}), 32)     # no general has another's picture
+        cd.set_portrait_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.portrait_look(self.user)), ("PlayerPortraitLook = 0\r\n", "default"))
+        with self.assertRaises(cd.DeskError):
+            cd.set_portrait_look(self.user, "metal", running=lambda: False, source_dir=folder)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_portrait_look(self.user, "hd", running=lambda: True, source_dir=folder)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_half_a_portrait_set_changes_nothing(self):
+        folder = self.portraits("anime")
+        os.remove(os.path.join(folder, "anime", "tank_won.jpg"))
+        for look in ("anime", "hd"):                             # one file missing, the whole set missing
+            with self.assertRaises(cd.DeskError) as e:
+                cd.set_portrait_look(self.user, look, running=lambda: False, source_dir=folder)
+            self.assertIn("not on this PC: " + ("tank_won.jpg" if look == "anime" else "airforce.jpg"), str(e.exception))
+        self.assertEqual(cd.portrait_look(self.user), "default")
+        self.assertFalse(os.path.isdir(os.path.join(self.user, "Textures")))
+
     def test_honor_looks(self):
         self.assertEqual((cd.honor_look(None), cd.honor_look(self.user)), ("default", "default"))
         for look, number in (("flat", 1), ("metal", 2)):
