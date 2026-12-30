@@ -656,6 +656,11 @@
         p.required ? "required" : p.missing ? "not in this copy" : "",
         function (on) { call("set_patch", p.file, on); }, PATCH_ICON));
     });
+    var fixes = $("engine-fixes");
+    fixes.innerHTML = "";
+    (state.engine_fixes || []).forEach(function (f) {
+      fixes.appendChild(flipRow(f.on, true, f.name, f.note, "required", function () {}, PATCH_ICON));
+    });
 
     var h = state.hud || { icons: false, bar: "old", picture: false };
     var hud = $("hud");
