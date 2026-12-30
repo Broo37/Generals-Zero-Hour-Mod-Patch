@@ -514,8 +514,8 @@ large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 **Escorts keep up** (Game screen; asked 2026-12-30, idea from Zero Hour Unbound): units you order to guard a moving unit
 drive beside it, at its speed, and still stop for an enemy in their guard area. Off: they drive to where it was, stop, and
 set off again, as the game always did. `GuardEscort = 1 / 0` in `GXHud.ini`, on without the line. Your units only; not for
-jets, not for guards of a building, not in LAN or online matches. Units that are set to never move (Guard orders) and have
-to go somewhere first still go there. Needs a game build with the fork branch `escort-guard` in it.
+jets, not for guards of a building, not in LAN or online matches. Units set to never move (Guard orders) still go along
+with a unit that drives away, as they did before. Needs a game build with the fork branch `escort-guard` in it.
 
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
