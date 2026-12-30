@@ -1517,6 +1517,31 @@ class HudThemeTests(unittest.TestCase):
             self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
 
 
+class EngineFixTests(unittest.TestCase):
+    def test_the_fix_is_listed_as_on_and_required(self):
+        rows = cd.engine_fixes()
+        self.assertEqual([r["key"] for r in rows], ["PassengersOffGrid"])
+        self.assertTrue(all(r["on"] and r["required"] and r["name"] and r["note"] for r in rows))
+
+    def test_a_fix_switched_off_by_hand_is_switched_on_again(self):
+        with tempfile.TemporaryDirectory() as user:
+            with open(os.path.join(user, cd.HUD_FILE), "w", newline="") as f:
+                f.write("PlayerHudIcons = 1\r\nPassengersOffGrid = 0\r\n")
+            cd.keep_engine_fixes(user)
+            with open(os.path.join(user, cd.HUD_FILE), newline="") as f:
+                self.assertEqual(f.read(), "PlayerHudIcons = 1\r\nPassengersOffGrid = 1\r\n")
+
+    def test_a_file_without_the_line_is_left_as_it_is(self):
+        with tempfile.TemporaryDirectory() as user:
+            with open(os.path.join(user, cd.HUD_FILE), "w", newline="") as f:
+                f.write("PlayerHudIcons = 1\r\n")
+            cd.keep_engine_fixes(user)
+            with open(os.path.join(user, cd.HUD_FILE), newline="") as f:
+                self.assertEqual(f.read(), "PlayerHudIcons = 1\r\n")
+            cd.keep_engine_fixes(os.path.join(user, "none"))        # no folder, no error
+            cd.keep_engine_fixes("")
+
+
 class RingsAndFontTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

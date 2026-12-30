@@ -110,7 +110,7 @@ class Api:
             return {"build": {}, "zero_hour": cd.ZERO_HOUR, "mods": [{"name": cd.ZERO_HOUR, "ours": False}],
                     "mod": self._settings["mod"], "is_chaos": False,
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
-                    "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
+                    "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [], "engine_fixes": cd.engine_fixes(),
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
@@ -156,6 +156,7 @@ class Api:
             "busy": self._busy,
             "log": log,
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
+            "engine_fixes": cd.engine_fixes(),
             "hud": cd.hud_settings(self._user_dir),
             "logo": dict(cd.logo_settings(self._user_dir), looks=list(cd.LOGO_LOOKS), places=list(cd.PICTURE_LOGOS)),
             "general_look": cd.general_look(self._user_dir),
@@ -678,6 +679,7 @@ class Api:
             mine = self._my_keys()
             if ck.count(mine):                          # another launcher may have written the key files since
                 ck.ensure(self._user_dir, mine, self._run_dir)
+            cd.keep_engine_fixes(self._user_dir)
             recorder = bool(self._settings.get("recorder", True))
             if recorder:
                 cd.keep_log(self._user_dir)             # the last session's diary, before the game replaces its log

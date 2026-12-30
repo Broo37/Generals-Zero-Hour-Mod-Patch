@@ -528,6 +528,31 @@ def list_patches(patch_dir=PATCH_DIR):
     return out
 
 
+# Fixes of engine bugs in our own build. Each has a GXHud.ini line (1 = fixed) that the hidden tests switch for an
+# off / on proof; the user's game always runs fixed (user, 2026-12-30: "make it required and cant be turn off").
+ENGINE_FIXES = (
+    ("PassengersOffGrid", "Passengers stay out of the collision grid",
+     "A change of the map border no longer puts every passenger back in. It made GLA07 and GLA08 lag once "
+     "Heroic Comanches flew."),
+)
+
+
+def engine_fixes():
+    """The rows of the engine fixes: always on, never to switch."""
+    return [{"key": key, "name": name, "note": note, "on": True, "required": True} for key, name, note in ENGINE_FIXES]
+
+
+def keep_engine_fixes(user_dir):
+    """Before the game starts: a fix somebody switched off in GXHud.ini is on again. A file without the line stays
+    as it is, the build's own default is on."""
+    if not user_dir or not os.path.isfile(os.path.join(user_dir, HUD_FILE)):
+        return
+    lines = _hud_lines(user_dir)
+    off = [(key, "1") for key, _, _ in ENGINE_FIXES if key.lower() in lines and _number(lines[key.lower()]) != 1]
+    if off:
+        _hud_write_all(user_dir, off)
+
+
 def set_patch(file, on, patch_dir=PATCH_DIR, running=None):
     """Switch one optional patch archive of our copy: name.big <-> name.big.off."""
     patch = next((p for p in list_patches(patch_dir) if p["file"] == file), None)
