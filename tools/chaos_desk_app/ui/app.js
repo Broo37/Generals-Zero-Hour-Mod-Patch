@@ -130,6 +130,7 @@
     "Escorts keep up": "speed",
     "Promotion speed": "star",
     "Mission subtitles": "speech",
+    "Skip scenes with Space": "film",
     "Objective list": "check",
     "Aim circles": "focus",
     "Selected units": "shapes",
@@ -832,6 +833,11 @@
       btn.addEventListener("click", function () { call("set_guard", c[0]); });
       guard.appendChild(btn);
     });
+    var sceneSkip = $("scene-skip");
+    sceneSkip.innerHTML = "";
+    sceneSkip.appendChild(flipRow(state.scene_skip !== false, false, "Skip scenes with Space",
+      "While a mission plays a scene with the black bars, press Space: it runs to its end in a few seconds and you get the controls back. Nothing of the mission is left out. Films still end with Esc.", "",
+      function (on) { call("set_scene_skip", on); }));
     var escort = $("escort");
     escort.innerHTML = "";
     escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",

@@ -2191,6 +2191,18 @@ class EscortAndPromotionTests(unittest.TestCase):
         self.assertEqual(self.text(), "GuardNoChase = 1\r\nGuardEscort = 1\r\n")
         self.assertIs(cd.escort_on(self.user), True)
 
+    def test_the_scene_switch_is_on_writes_its_line_and_waits_for_the_game(self):
+        self.assertIs(cd.scene_skip_on(""), True)
+        self.assertIs(cd.scene_skip_on(self.user), True)
+        with self.assertRaises(cd.DeskError):
+            cd.set_scene_skip(self.user, False, running=lambda: True)
+        self.write("Subtitles = 1\r\n")
+        cd.set_scene_skip(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nSceneSkip = 0\r\n")
+        self.assertIs(cd.scene_skip_on(self.user), False)
+        cd.set_scene_skip(self.user, True, running=self.closed)
+        self.assertIs(cd.scene_skip_on(self.user), True)
+
     def test_each_speed_is_written_and_read_back(self):
         for speed in cd.PROMOTION_SPEEDS:
             cd.set_promotion_speed(self.user, speed, running=self.closed)
