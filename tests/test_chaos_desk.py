@@ -1478,7 +1478,11 @@ class HudTests(unittest.TestCase):
         cd.set_portrait_look(self.user, "hd", running=lambda: False, source_dir=folder)
         self.assertEqual((self.read(), cd.portrait_look(self.user)), ("PlayerPortraitLook = 1\r\n", "hd"))
         made = sorted(n for n in os.listdir(os.path.join(self.user, "Textures")) if n.startswith("GXPortrait_"))
-        self.assertEqual(len(made), 44)                          # Image.cpp asks for these 44
+        versus = made.pop(made.index("GXPortrait_versus.tga"))   # gxPortraitVersus: 512 square, see-through around it
+        with open(os.path.join(self.user, "Textures", versus), "rb") as f:
+            tga = f.read()
+        self.assertEqual((tga[12:17], len(tga), tga[18 + 3]), (bytes([0, 2, 0, 2, 32]), 18 + 512 * 512 * 4, 0))
+        self.assertEqual(len(made), 44)                          # gxLogoLook asks for these 44
         self.assertNotIn("GXPortrait_armor_lost.tga", made)      # one picture for everything
         middle = {}
         for name in made:

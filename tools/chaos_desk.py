@@ -904,6 +904,7 @@ PORTRAIT_LOOKS = ("default", "hd", "anime")         # PlayerPortraitLook 0 / 1 /
 PORTRAIT_FILE = os.path.join("Textures", "GXPortrait_{}{}.tga")      # a general, a pose
 PORTRAIT_POSES = {"": ("", 1024), "_small": ("", 512), "_lost": ("_lost", 1024), "_won": ("_won", 1024)}  # source, side
 PORTRAIT_ONE_POSE = ("armor", "salvage")            # the mod has one picture of these two, for a loss and a win too
+PORTRAIT_VERSUS = os.path.join(REPO, "tools", "pictures", "portrait_versus.png")        # "VS" between two: our own drawing
 
 
 def portrait_look(user_dir):
@@ -930,6 +931,8 @@ def set_portrait_look(user_dir, look, running=None, source_dir=None):
                 with Image.open(path) as opened:
                     picture = opened.convert("RGBA").resize((side, side), Image.LANCZOS)
                 _write_tga(os.path.join(user_dir, PORTRAIT_FILE.format(general, pose)), picture)
+            with Image.open(PORTRAIT_VERSUS) as opened:
+                _write_tga(os.path.join(user_dir, PORTRAIT_FILE.format("versus", "")), opened.convert("RGBA"))
         except OSError as e:
             raise DeskError(f"Could not save the portraits: {e}") from e
     _hud_write(user_dir, "PlayerPortraitLook", str(PORTRAIT_LOOKS.index(look)))
