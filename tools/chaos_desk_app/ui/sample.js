@@ -88,6 +88,7 @@
       {"part": "Wrecks and bodies", "key": "TankDeaths", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "wrench", "name": "Turrets fly off", "note": "A tank that blows up throws its turret.", "cost": "Costs some FPS"},
       {"part": "Wrecks and bodies", "key": "PlaneSkid", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "plane", "name": "Skidding planes", "note": "A plane that is shot down slides over the ground with dust and sparks before it breaks up. It hurts nothing on its way. Not in LAN or online matches.", "cost": ""},
       {"part": "Wrecks and bodies", "key": "BurningWrecks", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Burning wrecks", "note": "Wrecks burn and glow before they go dark.", "cost": ""},
+      {"part": "Wrecks and bodies", "key": "WrecksStay", "value": 150, "choices": [[0, "Off"], [50, "50"], [150, "150"], [300, "300"]], "flip": false, "icon": "tank", "name": "Wrecks stay", "note": "How many burnt out wrecks lie on the battlefield for the whole match; then the oldest sinks away. A building you put on one clears it. Not in LAN or online matches.", "cost": ""},
       {"part": "Wrecks and bodies", "key": "Ragdolls", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "aide", "name": "Limp bodies", "note": "Shot and blasted infantry fall limp instead of all falling the same way.", "cost": ""},
       {"part": "Wind and ground", "key": "Wind", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "wind", "name": "Wind", "note": "Trees sway in gusts and smoke drifts, all one way on a map.", "cost": "Costs some FPS"},
       {"part": "Wind and ground", "key": "BlowingSand", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "cloud", "name": "Blowing sand and snow", "note": "Streaks over the ground on desert and snow maps. Needs Wind.", "cost": ""},
@@ -122,6 +123,8 @@
       {"part": "Tanks and cars", "key": "DriveTanksLook", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "mouse", "name": "Mouse steers", "note": "W drives where you look, the tank turns there by itself. Off: A and D turn it."}
     ],
     escort: true,
+    scene_skip: true,
+    capture_bar: true,
     groups_all_fire: true,
     promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
@@ -303,6 +306,8 @@
     if (name === "set_steps") state.steps.now = args[0];
     if (name === "set_guard") state.guard.mode = args[0];
     if (name === "set_escort") state.escort = args[0];
+    if (name === "set_scene_skip") state.scene_skip = args[0];
+    if (name === "set_capture_bar") state.capture_bar = args[0];
     if (name === "set_groups_all_fire") state.groups_all_fire = args[0];
     if (name === "set_promotion_speed") state.promotion.speed = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];

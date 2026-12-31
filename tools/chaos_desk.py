@@ -1242,6 +1242,34 @@ def set_escort(user_dir, on, running=None):
     _hud_write(user_dir, "GuardEscort", 1 if on else 0)
 
 
+def scene_skip_on(user_dir):
+    """Space skips a scene a mission plays with its own units: "SceneSkip" in GXHud.ini, on unless the line is there and
+    is not a number other than 0 (the game: GameClient/GXSceneSkip.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("sceneskip")
+    return True if value is None else _number(value) != 0
+
+
+def set_scene_skip(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "SceneSkip", 1 if on else 0)
+
+
+def capture_bar_on(user_dir):
+    """The bar with the time left on a building that is being captured: "CaptureBar" in GXHud.ini, on unless the line is
+    there and is not a number other than 0 (the game: GameClient/GXCaptureBar.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("capturebar")
+    return True if value is None else _number(value) != 0
+
+
+def set_capture_bar(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "CaptureBar", 1 if on else 0)
+
+
 def groups_all_fire(user_dir):
     """Every vehicle of an attacking group finds its own firing spot: "GroupsAllFire" in GXHud.ini, on unless the line
     is there and is not a number other than 0 (the game: Common/GXAllFire.h)."""
@@ -1397,6 +1425,8 @@ BATTLE_LOOKS = (
     ("Wrecks and bodies", "TankDeaths", 1, OFF_ON, "wrench", "Turrets fly off", "A tank that blows up throws its turret.", COSTS_SOME),
     ("Wrecks and bodies", "PlaneSkid", 1, OFF_ON, "plane", "Skidding planes", "A plane that is shot down slides over the ground with dust and sparks before it breaks up. It hurts nothing on its way. Not in LAN or online matches.", ""),
     ("Wrecks and bodies", "BurningWrecks", 1, OFF_ON, "burst", "Burning wrecks", "Wrecks burn and glow before they go dark.", ""),
+    ("Wrecks and bodies", "WrecksStay", 150, ((0, "Off"), (50, "50"), (150, "150"), (300, "300")), "tank",
+     "Wrecks stay", "How many burnt out wrecks lie on the battlefield for the whole match; then the oldest sinks away. A building you put on one clears it. Not in LAN or online matches.", ""),
     ("Wrecks and bodies", "Ragdolls", 1, OFF_ON, "aide", "Limp bodies", "Shot and blasted infantry fall limp instead of all falling the same way.", ""),
     ("Wind and ground", "Wind", 1, OFF_ON, "wind", "Wind", "Trees sway in gusts and smoke drifts, all one way on a map.", COSTS_SOME),
     ("Wind and ground", "BlowingSand", 1, OFF_ON, "cloud", "Blowing sand and snow", "Streaks over the ground on desert and snow maps. Needs Wind.", ""),

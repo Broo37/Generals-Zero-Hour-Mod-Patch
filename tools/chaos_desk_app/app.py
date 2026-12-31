@@ -170,6 +170,9 @@ class Api:
             "ring_look": cd.ring_look(self._user_dir),
             "guard": {"mode": cd.guard_mode(self._user_dir), "choices": list(cd.GUARD_MODES)},
             "escort": cd.escort_on(self._user_dir),
+            "scene_skip": cd.scene_skip_on(self._user_dir),
+            "capture_bar": cd.capture_bar_on(self._user_dir),
+
             "groups_all_fire": cd.groups_all_fire(self._user_dir),
             "promotion": cd.promotion_speed(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
@@ -454,6 +457,12 @@ class Api:
 
     def set_escort(self, on):
         return self._do(lambda: cd.set_escort(self._user_dir, bool(on), running=self._running))
+
+    def set_capture_bar(self, on):
+        return self._do(lambda: cd.set_capture_bar(self._user_dir, bool(on), running=self._running))
+
+    def set_scene_skip(self, on):
+        return self._do(lambda: cd.set_scene_skip(self._user_dir, bool(on), running=self._running))
 
     def set_groups_all_fire(self, on):
         return self._do(lambda: cd.set_groups_all_fire(self._user_dir, bool(on), running=self._running))

@@ -2241,6 +2241,39 @@ class EscortAndPromotionTests(unittest.TestCase):
         self.assertEqual(self.text(), "GuardNoChase = 1\r\nGuardEscort = 1\r\n")
         self.assertIs(cd.escort_on(self.user), True)
 
+    def test_the_scene_switch_is_on_writes_its_line_and_waits_for_the_game(self):
+        self.assertIs(cd.scene_skip_on(""), True)
+        self.assertIs(cd.scene_skip_on(self.user), True)
+        with self.assertRaises(cd.DeskError):
+            cd.set_scene_skip(self.user, False, running=lambda: True)
+        self.write("Subtitles = 1\r\n")
+        cd.set_scene_skip(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nSceneSkip = 0\r\n")
+        self.assertIs(cd.scene_skip_on(self.user), False)
+        cd.set_scene_skip(self.user, True, running=self.closed)
+        self.assertIs(cd.scene_skip_on(self.user), True)
+
+    def test_the_capture_bar_switch_is_on_and_writes_its_line(self):
+        self.assertIs(cd.capture_bar_on(""), True)
+        self.assertIs(cd.capture_bar_on(self.user), True)
+        with self.assertRaises(cd.DeskError):
+            cd.set_capture_bar(self.user, False, running=lambda: True)
+        cd.set_capture_bar(self.user, False, running=self.closed)
+        self.assertEqual((self.text(), cd.capture_bar_on(self.user)), ("CaptureBar = 0\r\n", False))
+        cd.set_capture_bar(self.user, True, running=self.closed)
+        self.assertIs(cd.capture_bar_on(self.user), True)
+
+    def test_how_many_wrecks_stay_is_one_of_four_and_a_number_by_hand_shows_as_the_nearest(self):
+        stay = lambda: next(r["value"] for r in cd.battle_looks(self.user) if r["key"] == "WrecksStay")
+        self.assertEqual(stay(), 150)
+        for many in (0, 50, 150, 300):
+            cd.set_battle_look(self.user, "WrecksStay", many, running=self.closed)
+            self.assertEqual((self.text(), stay()), (f"WrecksStay = {many}\r\n", many))
+        self.write("WrecksStay = 500\r\n")
+        self.assertEqual(stay(), 300)
+        with self.assertRaises(cd.DeskError):
+            cd.set_battle_look(self.user, "WrecksStay", 1, running=self.closed)
+
     def test_each_speed_is_written_and_read_back(self):
         for speed in cd.PROMOTION_SPEEDS:
             cd.set_promotion_speed(self.user, speed, running=self.closed)

@@ -132,7 +132,9 @@
     "Escorts keep up": "speed",
     "Groups all fire": "tank",
     "Promotion speed": "star",
+    "Capture bar": "flag",
     "Mission subtitles": "speech",
+    "Skip scenes with Space": "film",
     "Aim circles": "focus",
     "Selected units": "shapes",
     "Tooltip cards": "tag",
@@ -838,11 +840,21 @@
       btn.addEventListener("click", function () { call("set_guard", c[0]); });
       guard.appendChild(btn);
     });
+    var sceneSkip = $("scene-skip");
+    sceneSkip.innerHTML = "";
+    sceneSkip.appendChild(flipRow(state.scene_skip !== false, false, "Skip scenes with Space",
+      "While a mission plays a scene with the black bars, press Space: it runs to its end in a few seconds and you get the controls back. Nothing of the mission is left out. Films still end with Esc.", "",
+      function (on) { call("set_scene_skip", on); }));
     var escort = $("escort");
     escort.innerHTML = "";
     escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
       "Units you order to guard a moving unit drive beside it, at its speed, and still fight what comes near. Off: they drive to where it was, stop, and set off again. Not for jets, and not in LAN or online matches.", "",
       function (on) { call("set_escort", on); }));
+    var captureBar = $("capture-bar");
+    captureBar.innerHTML = "";
+    captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
+      "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
+      function (on) { call("set_capture_bar", on); }));
     var allFire = $("groups-all-fire");
     allFire.innerHTML = "";
     allFire.appendChild(flipRow(state.groups_all_fire !== false, false, "Groups all fire",
