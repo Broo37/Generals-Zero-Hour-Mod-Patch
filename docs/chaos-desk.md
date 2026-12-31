@@ -523,6 +523,13 @@ set off again, as the game always did. `GuardEscort = 1 / 0` in `GXHud.ini`, on 
 jets, not for guards of a building, not in LAN or online matches. Units set to never move (Guard orders) still go along
 with a unit that drives away, as they did before. Needs a game build with the fork branch `escort-guard` in it.
 
+**Online play** (Game screen, The whole game; asked 2026-12-31, "our own exe without the original owner"): off without the line.
+Off: the game asks Vanguard's servers for nothing (sign-in, relay, relay list, Discord status) and the Online button on the main
+menu is grey; a match in the local network still works. `OnlinePlay = 1` in `GXHud.ini`: as Vanguard has it. Needs a game build
+with the fork branch `comrade-and-conquest` in it (that build is also called Comrade and Conquest in its menu line, window and
+file details). The button "Vanguard's launcher" shows only while that launcher is installed. The files the game keeps beside its
+exe and the patch archives the mod folder is built against come from our own copy, `C:\dev\comrade-base`.
+
 **Capture bar** (Game screen; asked 2026-12-31, idea from Zero Hour Reforged): a building that is being captured shows a bar
 with the time left, like the one on a building that is being put up, filled with the capturer's colour. For your captures and
 for captures of your buildings; there the edge blinks red. `CaptureBar = 1 / 0` in `GXHud.ini`, on without the line. Needs a

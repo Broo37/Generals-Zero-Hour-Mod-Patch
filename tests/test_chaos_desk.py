@@ -2263,6 +2263,18 @@ class EscortAndPromotionTests(unittest.TestCase):
         cd.set_capture_bar(self.user, True, running=self.closed)
         self.assertIs(cd.capture_bar_on(self.user), True)
 
+    def test_online_play_is_off_until_switched_on(self):
+        self.assertIs(cd.online_play_on(""), False)
+        self.assertIs(cd.online_play_on(self.user), False)
+        with self.assertRaises(cd.DeskError):
+            cd.set_online_play(self.user, True, running=lambda: True)
+        cd.set_online_play(self.user, True, running=self.closed)
+        self.assertEqual((self.text(), cd.online_play_on(self.user)), ("OnlinePlay = 1\r\n", True))
+        cd.set_online_play(self.user, False, running=self.closed)
+        self.assertEqual((self.text(), cd.online_play_on(self.user)), ("OnlinePlay = 0\r\n", False))
+        self.write("OnlinePlay = maybe\r\n")
+        self.assertIs(cd.online_play_on(self.user), False)
+
     def test_how_many_wrecks_stay_is_one_of_four_and_a_number_by_hand_shows_as_the_nearest(self):
         stay = lambda: next(r["value"] for r in cd.battle_looks(self.user) if r["key"] == "WrecksStay")
         self.assertEqual(stay(), 150)
