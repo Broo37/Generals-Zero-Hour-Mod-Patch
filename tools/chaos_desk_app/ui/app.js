@@ -846,7 +846,7 @@
     var allFire = $("groups-all-fire");
     allFire.innerHTML = "";
     allFire.appendChild(flipRow(state.groups_all_fire !== false, false, "Groups all fire",
-      "Tanks and other vehicles you send to attack each find their own spot in range, so the back of a big group fires too. Off: they stop behind the front row, as the game always did. Not in LAN or online matches.", "",
+      "Tanks and other vehicles you send to attack each find their own spot in range, so the back of a big group fires too. A target that drives is chased as before. Off: they stop behind the front row, as the game always did. Not in LAN or online matches.", "",
       function (on) { call("set_groups_all_fire", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
