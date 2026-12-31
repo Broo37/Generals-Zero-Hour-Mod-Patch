@@ -130,6 +130,7 @@
     "Zoom-out height": "zoom-out",
     "Guard orders": "shield",
     "Escorts keep up": "speed",
+    "Groups all fire": "tank",
     "Promotion speed": "star",
     "Mission subtitles": "speech",
     "Aim circles": "focus",
@@ -842,6 +843,11 @@
     escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
       "Units you order to guard a moving unit drive beside it, at its speed, and still fight what comes near. Off: they drive to where it was, stop, and set off again. Not for jets, and not in LAN or online matches.", "",
       function (on) { call("set_escort", on); }));
+    var allFire = $("groups-all-fire");
+    allFire.innerHTML = "";
+    allFire.appendChild(flipRow(state.groups_all_fire !== false, false, "Groups all fire",
+      "Tanks and other vehicles you send to attack each find their own spot in range, so the back of a big group fires too. A target that drives is chased as before. Off: they stop behind the front row, as the game always did. Not in LAN or online matches.", "",
+      function (on) { call("set_groups_all_fire", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";

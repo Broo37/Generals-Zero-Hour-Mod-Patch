@@ -2266,6 +2266,40 @@ class EscortAndPromotionTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
 
 
+class GroupsAllFireTests(unittest.TestCase):
+    """The row Groups all fire: one line in the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def text(self):
+        with open(self.path, encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_on_without_the_line(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.groups_all_fire(user), True)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("GuardEscort = 1\r\n")
+        cd.set_groups_all_fire(self.user, False, running=lambda: False)
+        self.assertEqual(self.text(), "GuardEscort = 1\r\nGroupsAllFire = 0\r\n")
+        self.assertIs(cd.groups_all_fire(self.user), False)
+        cd.set_groups_all_fire(self.user, True, running=lambda: False)
+        self.assertEqual(self.text(), "GuardEscort = 1\r\nGroupsAllFire = 1\r\n")
+        self.assertIs(cd.groups_all_fire(self.user), True)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_groups_all_fire(self.user, False, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
 class StepsTests(unittest.TestCase):
     """Simulation steps: the same build compiled twice, the picked one is the game's exe."""
 

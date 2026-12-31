@@ -517,6 +517,11 @@ set off again, as the game always did. `GuardEscort = 1 / 0` in `GXHud.ini`, on 
 jets, not for guards of a building, not in LAN or online matches. Units set to never move (Guard orders) still go along
 with a unit that drives away, as they did before. Needs a game build with the fork branch `escort-guard` in it.
 
+**Groups all fire** (Game screen; asked 2026-12-30, idea from Zero Hour Unbound): each vehicle you send to attack finds its
+own free spot in range, at the outer edge of it, so the back of a big group fires too. A target that drives is chased as before. Off: it stops behind the front row,
+as the game always did. `GroupsAllFire = 1 / 0` in `GXHud.ini`, on without the line. Your vehicles only (infantry already
+fires from the back), not in LAN or online matches. Needs a game build with the fork branch `all-fire` in it.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.
