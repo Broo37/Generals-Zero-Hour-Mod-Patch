@@ -523,6 +523,13 @@ set off again, as the game always did. `GuardEscort = 1 / 0` in `GXHud.ini`, on 
 jets, not for guards of a building, not in LAN or online matches. Units set to never move (Guard orders) still go along
 with a unit that drives away, as they did before. Needs a game build with the fork branch `escort-guard` in it.
 
+**The last settings of Vanguard's launcher** (asked 2026-12-31, so that launcher is not needed any more). Game screen, Camera:
+*Closest zoom* (`MinCameraHeight`, 50 to 200, 100 is normal) and *Ground drawn farther* (`TerrainDrawDistanceScale`, 100% to
+200%, 105% is normal; costs FPS), both in `Options.ini`, which wins over `SagePatch.ini`. Controls: *Zoom-out limit while
+scrolling* (`EnforceMaxCameraHeight`). Sound: *Battle in the main menu* (`ShellMapSoundVolumeScale`). Those two exist only in
+`SagePatch.ini`, where one line of the GameData block is changed. That file's `KeyboardScrollSpeedFactor` does nothing: the game
+puts `ScrollFactor` of `Options.ini` over it, and that is the row *Scroll speed*.
+
 **Capture bar** (Game screen; asked 2026-12-31, idea from Zero Hour Reforged): a building that is being captured shows a bar
 with the time left, like the one on a building that is being put up, filled with the capturer's colour. For your captures and
 for captures of your buildings; there the edge blinks red. `CaptureBar = 1 / 0` in `GXHud.ini`, on without the line. Needs a

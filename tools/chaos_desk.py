@@ -1828,6 +1828,76 @@ OPTION_SWITCHES = {              # what: ((key, the game's default when that key
 }
 OPTION_SIZES = {"fps": "RenderFpsFontSize", "clock": "SystemTimeFontSize", "timer": "GameTimeFontSize"}
 TEXT_SIZES = (0, 5, 8, 12, 16)                      # 0 hides the readout; 8 is the game's own
+# What only Vanguard's launcher could change until now. The closest zoom and the ground distance have a line in Options.ini
+# too, and that one wins (View::init). The other two are read from SagePatch.ini alone, a GameData block that the game
+# writes itself when the file is missing; its KeyboardScrollSpeedFactor does nothing, ScrollFactor above replaces it.
+OPTION_STEPS = {                 # what: (key, the choices, the game's own)
+    "closest": ("MinCameraHeight", (50, 75, 100, 150, 200), 100),
+    "ground_far": ("TerrainDrawDistanceScale", (100, 105, 125, 150, 200), 105),      # percent; the file has 1.05
+}
+SAGE_FILE = "SagePatch.ini"
+SAGE_USUAL = (("MaxCameraHeight", "310.0"), ("MinCameraHeight", "100.0"), ("EnforceMaxCameraHeight", "No"),
+              ("KeyboardScrollSpeedFactor", "1.0"), ("TerrainDrawDistanceScale", "1.05"), ("ShellMapSoundVolumeScale", "50%"))
+
+
+def _sage_block(lines):
+    """(first line after "GameData", the line of its "End"), or None: the only part of SagePatch.ini the game reads."""
+    words = [line.partition(";")[0].strip().lower() for line in lines]
+    if "gamedata" not in words:
+        return None
+    start = words.index("gamedata") + 1
+    return (start, words.index("end", start)) if "end" in words[start:] else None
+
+
+def _sage_values(user_dir):
+    """{key in lower case: value} of SagePatch.ini's block; what is not there is as the game writes it."""
+    out = {k.lower(): v for k, v in SAGE_USUAL}
+    try:
+        with open(os.path.join(user_dir, SAGE_FILE), encoding="latin-1") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return out
+    start, end = _sage_block(lines) or (0, 0)
+    for line in lines[start:end]:
+        key, sep, value = line.partition(";")[0].partition("=")
+        if sep:
+            out[key.strip().lower()] = value.strip()
+    return out
+
+
+def _sage_write(user_dir, key, value):
+    """One line inside SagePatch.ini's block; every other line stays. A missing file gets the game's own block."""
+    path = os.path.join(user_dir, SAGE_FILE)
+    with _WRITING:
+        try:
+            with open(path, encoding="latin-1", newline="") as f:
+                text = f.read()
+        except FileNotFoundError:
+            text = "\r\n".join(["GameData"] + [f"  {k} = {v}" for k, v in SAGE_USUAL] + ["End", ""])
+        except OSError as e:
+            raise DeskError(f"Could not read {SAGE_FILE}: {e}") from e
+        eol, lines = "\r\n" if "\r\n" in text else "\n", text.splitlines()
+        if _sage_block(lines) is None:
+            raise DeskError(f"{SAGE_FILE} has no GameData block. Delete the file: the game writes a new one.")
+        start, end = _sage_block(lines)
+        at = [i for i in range(start, end) if lines[i].partition(";")[0].partition("=")[0].strip().lower() == key.lower()]
+        for i in at:
+            lines[i] = f"  {key} = {value}"
+        if not at:
+            lines.insert(end, f"  {key} = {value}")
+        try:
+            with open(path + ".new", "w", encoding="latin-1", newline="") as f:
+                f.write(eol.join(lines) + eol)
+            os.replace(path + ".new", path)
+        except OSError as e:
+            raise DeskError(f"Could not write {SAGE_FILE}: {e}") from e
+
+
+def _float(text):
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return float("nan")
 NOT_OPTION = "That is not a sound or controls choice."
 
 
@@ -1847,6 +1917,18 @@ def option_settings(user_dir):
     for what, key in OPTION_SIZES.items():
         n = _whole(lines.get(key.lower()))
         out[what] = 8 if n is None else max(n, 0)
+    sage = _sage_values(user_dir) if user_dir else {k.lower(): v for k, v in SAGE_USUAL}
+    height = _float(lines.get("mincameraheight", sage["mincameraheight"]))
+    out["closest"] = 100 if height != height else int(min(max(height, 50), 300))
+    far = _float(lines.get("terraindrawdistancescale"))
+    if not 1 <= far <= 2:                           # the game skips such a line and takes the other file's
+        far = _float(sage["terraindrawdistancescale"])
+    out["ground_far"] = 105 if far != far else int(round(far * 100))
+    out["steps"] = {w: {"choices": list(choices), "usual": usual} for w, (_, choices, usual) in OPTION_STEPS.items()}
+    out["scroll_limit"] = sage["enforcemaxcameraheight"].lower() in ("yes", "true", "1")
+    menu = _float(sage["shellmapsoundvolumescale"].rstrip("% "))
+    out["menu_battle"] = 100 if not 0 <= menu < 100 else int(round(menu))       # the game takes 0 up to below 100, else full
+    out["ranges"]["menu_battle"] = [0, 100]
     return out
 
 
@@ -1859,6 +1941,15 @@ def set_option(user_dir, what, value, running=None):
         writes = [(key, "yes" if value else "no") for key, _ in OPTION_SWITCHES[what]]
     elif what in OPTION_SIZES and whole and value in TEXT_SIZES:
         writes = [(OPTION_SIZES[what], str(value))]
+    elif what in OPTION_STEPS and whole and value in OPTION_STEPS[what][1]:
+        writes = [(OPTION_STEPS[what][0], f"{value / 100:.2f}" if what == "ground_far" else str(value))]
+    elif (what == "scroll_limit" and isinstance(value, bool)) or (what == "menu_battle" and whole and 0 <= value <= 100):
+        _hud_gate(user_dir, running)
+        if what == "scroll_limit":
+            _sage_write(user_dir, "EnforceMaxCameraHeight", "Yes" if value else "No")
+        else:
+            _sage_write(user_dir, "ShellMapSoundVolumeScale", f"{value}%")
+        return
     else:
         raise DeskError(NOT_OPTION)
     _hud_gate(user_dir, running)
