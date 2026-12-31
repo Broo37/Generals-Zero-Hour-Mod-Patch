@@ -1,6 +1,15 @@
 # Heroic helicopter lag: per-map fix
 
-## What was wrong
+> **Status 2026-12-30, later the same day: undone, replaced by an engine fix.** The real cause is an engine bug, not
+> the blockers themselves: a change of the map border (script action `MAP_SWITCH_BORDER`) puts every object back into
+> the collision grid, sealed passengers too. GLA07 and GLA08 switch the border; GLA04 never does and ran fine with
+> 2970 blockers. Our Vanguard build now keeps sealed passengers out of the grid (fork branch `rider-grid`, GXHud.ini
+> `PassengersOffGrid`, always on). Seen in a loaded GLA07 save: after a border switch 1090 passengers in the grid and a
+> step of about 8 ms without the fix, 33 and 1.1 ms with it. The 85 map files were put back with
+> `python -I build_pilot_dummies.py --undo` (85 put back, 0 left), so Chaos's rule (no Pilot in a Heroic helicopter)
+> holds on every map again. The tool stays as a stopgap for a game build without the engine fix.
+
+## What was wrong (as understood when this was written)
 
 In Chaos v49 a Comanche (plain, Air Force, Laser, Super Weapon) or the Super Weapon Heli Train that reaches Heroic rank
 gets 99 hidden objects (`AmericaPilotNoCanEnterDummyObject`) put inside it. Their only job is to stop a Pilot from

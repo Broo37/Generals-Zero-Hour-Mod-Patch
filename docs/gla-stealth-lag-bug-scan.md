@@ -3,9 +3,15 @@
 Maps: `GLA01` to `GLA12 Chaos Stealth Ver2` in the Vanguard Maps folder. Read from the map files, Chaos v49 data and the
 match diaries (`generals-stderr.log`, `FlightRecorder\session-*.log`). Nothing here was played for this scan.
 
+> **Corrections, 2026-12-30 later:** the blockers only cost time after a map border switch (an engine bug, fixed in
+> our Vanguard build; see `pilot-dummies-install.md`). GLA04's helicopters WERE Heroic (its save holds 2970 blockers);
+> it ran fine because GLA04 never switches the border. The "enemy AI every 4 s" hitch is a computer player without a
+> dozer searching all objects and all unit types once per lost building, every 2 s; also fixed in the build
+> (`AiDozerSearchOnce`). The Stealth Palace hitch is not found yet: it does not show in a loaded save.
+
 ## Lag
 
-The one proven cause is the helicopter one: a Heroic Comanche (plain, Air Force, Laser, Super Weapon) or Heli Train
+The one proven cause (as understood when this was written) is the helicopter one: a Heroic Comanche (plain, Air Force, Laser, Super Weapon) or Heli Train
 gets 99 hidden "pilot blocker" objects, and the game checks all of them for collisions every step.
 
 | Map | Helicopters placed | Blockers if all are Heroic | Diary |
