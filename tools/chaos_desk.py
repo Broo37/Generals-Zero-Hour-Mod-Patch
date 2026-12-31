@@ -1395,6 +1395,7 @@ BATTLE_LOOKS = (
     ("Blasts", "CameraShakeStrength", 100, ((0, "None"), (50, "Less"), (100, "Normal"), (200, "Strong")), "pulse",
      "Camera shake", "How much the screen shakes from a blast near where you look.", ""),
     ("Wrecks and bodies", "TankDeaths", 1, OFF_ON, "wrench", "Turrets fly off", "A tank that blows up throws its turret.", COSTS_SOME),
+    ("Wrecks and bodies", "PlaneSkid", 1, OFF_ON, "plane", "Skidding planes", "A plane that is shot down slides over the ground with dust and sparks before it breaks up. It hurts nothing on its way. Not in LAN or online matches.", ""),
     ("Wrecks and bodies", "BurningWrecks", 1, OFF_ON, "burst", "Burning wrecks", "Wrecks burn and glow before they go dark.", ""),
     ("Wrecks and bodies", "Ragdolls", 1, OFF_ON, "aide", "Limp bodies", "Shot and blasted infantry fall limp instead of all falling the same way.", ""),
     ("Wind and ground", "Wind", 1, OFF_ON, "wind", "Wind", "Trees sway in gusts and smoke drifts, all one way on a map.", COSTS_SOME),
