@@ -1188,6 +1188,20 @@ def set_escort(user_dir, on, running=None):
     _hud_write(user_dir, "GuardEscort", 1 if on else 0)
 
 
+def groups_all_fire(user_dir):
+    """Every vehicle of an attacking group finds its own firing spot: "GroupsAllFire" in GXHud.ini, on unless the line
+    is there and is not a number other than 0 (the game: Common/GXAllFire.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("groupsallfire")
+    return True if value is None else _number(value) != 0
+
+
+def set_groups_all_fire(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "GroupsAllFire", 1 if on else 0)
+
+
 PROMOTION_SPEEDS = (50, 100, 150, 200, 300, 500)    # percent; the game takes any number from 50 to 500
 
 
