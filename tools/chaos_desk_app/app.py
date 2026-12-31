@@ -169,6 +169,7 @@ class Api:
             "escort": cd.escort_on(self._user_dir),
             "groups_all_fire": cd.groups_all_fire(self._user_dir),
             "promotion": cd.promotion_speed(self._user_dir),
+            "favourite_maps": cd.favourite_maps_on(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
             "objectives": cd.objectives_on(self._user_dir),
@@ -458,6 +459,9 @@ class Api:
 
     def set_promotion_speed(self, speed):
         return self._do(lambda: cd.set_promotion_speed(self._user_dir, speed, running=self._running))
+
+    def set_favourite_maps(self, on):
+        return self._do(lambda: cd.set_favourite_maps(self._user_dir, bool(on), running=self._running))
 
     def set_subtitles(self, on):
         return self._do(lambda: cd.set_subtitles(self._user_dir, bool(on), running=self._running))
