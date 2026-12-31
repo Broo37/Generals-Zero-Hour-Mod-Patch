@@ -76,6 +76,7 @@ class Api:
         self._settings = cd.load_settings(settings_path)
         self._plays_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PLAYS))
         self._pictures_dir = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PICTURE_DIR))
+        self._portrait_dir = os.path.join(os.path.dirname(settings_path), "portraits")
         self._done_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.DONE))
         self._backup_note = ""                      # what the last backup of this run did
         self._menus_dir = os.path.join(os.path.dirname(settings_path), "menus")
@@ -161,6 +162,8 @@ class Api:
             "logo": dict(cd.logo_settings(self._user_dir), looks=list(cd.LOGO_LOOKS), places=list(cd.PICTURE_LOGOS)),
             "general_look": cd.general_look(self._user_dir),
             "medal_look": cd.medal_look(self._user_dir),
+            "portrait_look": cd.portrait_look(self._user_dir),
+            "both_generals": cd.both_generals_on(self._user_dir),
             "honor_look": cd.honor_look(self._user_dir),
             "side_pictures": self._side_pictures(),
             "rings": cd.rings_on(self._user_dir),
@@ -170,7 +173,6 @@ class Api:
             "promotion": cd.promotion_speed(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
-            "objectives": cd.objectives_on(self._user_dir),
             "aim_circles": cd.aim_circles_on(self._user_dir),
             "tooltip_card": cd.tooltip_card_on(self._user_dir),
             "tooltip_girl": cd.tooltip_girl_on(self._user_dir),
@@ -461,9 +463,6 @@ class Api:
     def set_subtitles_eva(self, on):
         return self._do(lambda: cd.set_subtitles_eva(self._user_dir, bool(on), running=self._running))
 
-    def set_objectives(self, on):
-        return self._do(lambda: cd.set_objectives(self._user_dir, bool(on), running=self._running))
-
     def set_aim_circles(self, on):
         return self._do(lambda: cd.set_aim_circles(self._user_dir, bool(on), running=self._running))
 
@@ -580,6 +579,12 @@ class Api:
 
     def set_medal_look(self, look):
         return self._do(lambda: cd.set_medal_look(self._user_dir, look, running=self._running))
+
+    def set_portrait_look(self, look):
+        return self._do(lambda: cd.set_portrait_look(self._user_dir, look, running=self._running, source_dir=self._portrait_dir))
+
+    def set_both_generals(self, on):
+        return self._do(lambda: cd.set_both_generals(self._user_dir, bool(on), running=self._running))
 
     def set_honor_look(self, look):
         return self._do(lambda: cd.set_honor_look(self._user_dir, look, running=self._running))
