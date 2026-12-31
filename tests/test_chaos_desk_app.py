@@ -289,7 +289,7 @@ class ApiTests(unittest.TestCase):
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_both_generals", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_first_person", "set_font", "set_general_look",
                                   "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_honor_look", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done", "set_max_fps", "set_medal_look",
-                                  "set_names", "set_objectives", "set_option", "set_patch", "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_selection_box", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
+                                  "set_names", "set_option", "set_patch", "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_selection_box", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -822,9 +822,7 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.set_subtitles(False)["subtitles"], False)
         self.assertIs(api.state()["subtitles_eva"], False)
         self.assertIs(api.set_subtitles_eva(True)["subtitles_eva"], True)
-        self.assertIs(api.state()["objectives"], True)
-        self.assertIs(api.set_objectives(False)["objectives"], False)
-        self.assertIs(api.set_objectives(True)["objectives"], True)
+        self.assertNotIn("objectives", api.state())                     # retired: the game always shows the list
         self.assertIs(api.state()["aim_circles"], True)
         self.assertIs(api.set_aim_circles(False)["aim_circles"], False)
         self.assertIs(api.set_aim_circles(True)["aim_circles"], True)

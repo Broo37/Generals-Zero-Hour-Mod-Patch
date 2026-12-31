@@ -132,7 +132,6 @@
     "Escorts keep up": "speed",
     "Promotion speed": "star",
     "Mission subtitles": "speech",
-    "Objective list": "check",
     "Aim circles": "focus",
     "Selected units": "shapes",
     "Tooltip cards": "tag",
@@ -779,9 +778,6 @@
     subs.appendChild(flipRow(state.subtitles === true && state.subtitles_eva === true, state.subtitles !== true, "EVA\u2019s words too",
       "Her everyday calls as well: unit lost, low power, building under attack. In every match, not only missions.", "",
       function (on) { call("set_subtitles_eva", on); }));
-    subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
-      "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
-      function (on) { call("set_objectives", on); }));
     subs.appendChild(withPicture(pickRow("Selected units",
       "The box at the bottom right when you select different kinds of units together. Every unit: a small picture for each one with its health, in pages; click keeps one, Ctrl+click its kind, Shift+click takes it out. Each kind: one picture a kind with its count. Off: the first unit only, as the game made it.", "",
       buttons("Selected units", [["units", "Every unit"], ["kinds", "Each kind"], ["off", "Off"]], state.selection_box || "units",

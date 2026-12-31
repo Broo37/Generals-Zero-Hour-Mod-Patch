@@ -1850,21 +1850,9 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual(self.text(), "HudScale = 120\r\nGuardNoChase = 1\r\nSubtitles = 0\r\n")
         self.assertFalse(cd.subtitles_on(self.user))
 
-    def test_the_objective_list_is_on_until_the_file_says_0(self):
-        self.assertTrue(cd.objectives_on(self.user))                    # no file: the game shows it
-        self.assertTrue(cd.objectives_on(""))
-        self.write("Subtitles = 1\r\n")
-        self.assertTrue(cd.objectives_on(self.user))
-        cd.set_objectives(self.user, False, running=self.closed)
-        self.assertEqual(self.text(), "Subtitles = 1\r\nObjectives = 0\r\n")
-        self.assertFalse(cd.objectives_on(self.user))
-        cd.set_objectives(self.user, True, running=self.closed)
-        self.assertEqual(self.text(), "Subtitles = 1\r\nObjectives = 1\r\n")
-        self.assertTrue(cd.objectives_on(self.user))
-        self.write("Objectives = banana\r\n")                         # not a number: the game reads 0
-        self.assertFalse(cd.objectives_on(self.user))
-        with self.assertRaises(cd.DeskError):
-            cd.set_objectives(self.user, False, running=lambda: True)
+    def test_the_objective_list_has_no_switch_any_more(self):
+        self.assertFalse(hasattr(cd, "set_objectives"))                 # retired 2026-12-31: the game always shows it
+        self.assertFalse(hasattr(cd, "objectives_on"))
 
     def test_aim_circles_are_on_until_the_file_says_0(self):
         self.assertTrue(cd.aim_circles_on(self.user))                   # no file: the game draws them
