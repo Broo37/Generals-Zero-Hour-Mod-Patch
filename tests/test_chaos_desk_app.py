@@ -669,7 +669,7 @@ class ApiTests(unittest.TestCase):
         folder = os.path.join(os.path.dirname(self.settings), "portraits", "anime")
         os.makedirs(folder)
         for general in cd.GENERALS:
-            for pose in ("",) if general in ("armor", "salvage") else ("", "_lost", "_won"):
+            for pose in ("", "_lost", "_won"):
                 Image.new("RGB", (16, 16), "gray").save(os.path.join(folder, f"{general}{pose}.jpg"))
         s = api.set_portrait_look("anime")
         self.assertEqual((s["portrait_look"], s["general_look"], s["message"]), ("anime", "default", ""))

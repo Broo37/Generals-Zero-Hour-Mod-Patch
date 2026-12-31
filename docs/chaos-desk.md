@@ -871,8 +871,8 @@ Settings, Game screen, a group of its own. All of it shows from the next start o
   generals on the match loading screen, in the Generals Challenge menu, on its versus screen (still pictures and a
   "VS" of our own, `GXPortrait_versus.tga`: the game's are movies, and the 64-bit Windows build has no player for them, so
   on Default that screen stays empty) and after a win or a loss there. Files `GXPortrait_<general>.tga`, `..._lost.tga`,
-  `..._won.tga` (1024 square) and `..._small.tga` (512, for the menu); Armor and Salvage have one picture for everything,
-  as in the mod. The game's own are 331 pixels wide and get stretched with the screen, so faces are 16 to 30% too wide on
+  `..._won.tga` (1024 square) and `..._small.tga` (512, for the menu). The mod gives Armor and Salvage their front picture for
+  a loss and a win too; ours have a pose for each, which the game finds by the front picture's name. The game's own are 331 pixels wide and get stretched with the screen, so faces are 16 to 30% too wide on
   a 16:10 one; ours keep their shape and leave out a strip at the bottom instead. The two sets are remakes of the game's
   own photos: they are on the player's PC in `%LOCALAPPDATA%\ChaosDesk\portraits\<hd|anime>\` with `preview.jpg` for the
   row, never in this public repository; without them the row says so and changes nothing. Needs a game build with the

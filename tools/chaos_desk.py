@@ -903,7 +903,6 @@ def set_medal_look(user_dir, look, running=None):
 PORTRAIT_LOOKS = ("default", "hd", "anime")         # PlayerPortraitLook 0 / 1 / 2
 PORTRAIT_FILE = os.path.join("Textures", "GXPortrait_{}{}.tga")      # a general, a pose
 PORTRAIT_POSES = {"": ("", 1024), "_small": ("", 512), "_lost": ("_lost", 1024), "_won": ("_won", 1024)}  # source, side
-PORTRAIT_ONE_POSE = ("armor", "salvage")            # the mod has one picture of these two, for a loss and a win too
 PORTRAIT_VERSUS = os.path.join(REPO, "tools", "pictures", "portrait_versus.png")        # "VS" between two: our own drawing
 
 
@@ -922,7 +921,7 @@ def set_portrait_look(user_dir, look, running=None, source_dir=None):
     if look != PORTRAIT_LOOKS[0]:
         folder = os.path.join(source_dir or PORTRAIT_DIR, look)
         wanted = [(g, pose, os.path.join(folder, f"{g}{source}.jpg"), side) for g in GENERALS
-                  for pose, (source, side) in PORTRAIT_POSES.items() if not (source and g in PORTRAIT_ONE_POSE)]
+                  for pose, (source, side) in PORTRAIT_POSES.items()]
         missing = sorted({os.path.basename(path) for _, _, path, _ in wanted if not os.path.isfile(path)})
         if missing:                                 # half a set would mix old and new generals
             raise DeskError(f"These portraits are not on this PC: {', '.join(missing[:3])}{' ...' if missing[3:] else ''}")

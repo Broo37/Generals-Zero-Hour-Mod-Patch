@@ -1466,8 +1466,7 @@ class HudTests(unittest.TestCase):
         from PIL import Image
         folder = os.path.join(self.user, "sets")
         os.makedirs(os.path.join(folder, look))
-        names = [f"{g}{pose}" for g in cd.GENERALS for pose in ("", "_lost", "_won")
-                 if not (pose and g in ("armor", "salvage"))]
+        names = [f"{g}{pose}" for g in cd.GENERALS for pose in ("", "_lost", "_won")]
         for i, name in enumerate(names):
             Image.new("RGB", (300, 300), (3 * i + 40,) * 3).save(os.path.join(folder, look, name + ".jpg"), quality=100)
         return folder
@@ -1482,8 +1481,9 @@ class HudTests(unittest.TestCase):
         with open(os.path.join(self.user, "Textures", versus), "rb") as f:
             tga = f.read()
         self.assertEqual((tga[12:17], len(tga), tga[18 + 3]), (bytes([0, 2, 0, 2, 32]), 18 + 512 * 512 * 4, 0))
-        self.assertEqual(len(made), 44)                          # gxLogoLook asks for these 44
-        self.assertNotIn("GXPortrait_armor_lost.tga", made)      # one picture for everything
+        self.assertEqual(len(made), 48)                          # gxLogoLook asks for 44 of these,
+        for name in ("armor_lost", "armor_won", "salvage_lost", "salvage_won"):      # gxPortraitFor for the last four
+            self.assertIn(f"GXPortrait_{name}.tga", made)
         middle = {}
         for name in made:
             with open(os.path.join(self.user, "Textures", name), "rb") as f:
@@ -1494,7 +1494,7 @@ class HudTests(unittest.TestCase):
             middle[name] = tga[18 + side * side * 2]
             self.assertEqual(tga[18 + side * side * 2 + 3], 255)
         self.assertEqual(middle["GXPortrait_nuke.tga"], middle["GXPortrait_nuke_small.tga"])
-        self.assertEqual(len({v for k, v in middle.items() if "_small" not in k}), 32)     # no general has another's picture
+        self.assertEqual(len({v for k, v in middle.items() if "_small" not in k}), 36)     # no general has another's picture
         cd.set_portrait_look(self.user, "default", running=lambda: False)
         self.assertEqual((self.read(), cd.portrait_look(self.user)), ("PlayerPortraitLook = 0\r\n", "default"))
         with self.assertRaises(cd.DeskError):
