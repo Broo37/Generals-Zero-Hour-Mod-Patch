@@ -1302,6 +1302,25 @@ def set_promotion_speed(user_dir, speed, running=None):
     _hud_write(user_dir, "PromotionSpeed", speed)
 
 
+AUTO_SAVE_MINUTES = (0, 3, 5, 10)                   # 0 = off; the game takes any number up to 60
+
+
+def auto_save(user_dir):
+    """{"minutes", "choices"}: how often the game saves itself, from "AutoSaveMinutes" in GXHud.ini, 5 without the line
+    (the game: GameClient/GXAutoSave.h). A number written by hand is one more choice."""
+    value = _hud_lines(user_dir).get("autosaveminutes") if user_dir else None
+    number = re.match(r"\s*[+-]?\d+", value or "")          # as the game's strtol reads it
+    minutes = min(max(int(number.group()), 0), 60) if number else 5
+    return {"minutes": minutes, "choices": sorted(set(AUTO_SAVE_MINUTES) | {minutes})}
+
+
+def set_auto_save(user_dir, minutes, running=None):
+    if type(minutes) is not int or minutes not in AUTO_SAVE_MINUTES:
+        raise DeskError("The game can save itself every 3, 5 or 10 minutes, or not at all.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "AutoSaveMinutes", minutes)
+
+
 def subtitles_on(user_dir):
     """Mission subtitles of our Vanguard build: "Subtitles" in GXHud.ini, off unless it is a number other than 0
     (the game: Common/GXSubtitle.h)."""
