@@ -363,6 +363,7 @@ SETTING_PICTURES = {     # the row's name, lower case -> a file in the repositor
     "challenge medals": "previews/field-desk-challenge-medals.png",
     "skirmish medals": "previews/field-desk-skirmish-medals.png",
     "general portrait": os.path.join(PORTRAIT_DIR, "preview.jpg"),       # not in the repository, see PORTRAIT_DIR
+    "both generals at the end": os.path.join(PORTRAIT_DIR, "both.jpg"),  # the same
     "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
 }
 
@@ -935,6 +936,16 @@ def set_portrait_look(user_dir, look, running=None, source_dir=None):
         except OSError as e:
             raise DeskError(f"Could not save the portraits: {e}") from e
     _hud_write(user_dir, "PlayerPortraitLook", str(PORTRAIT_LOOKS.index(look)))
+
+
+def both_generals_on(user_dir):
+    """The Challenge win and loss screen shows the player's general beside the other (our build: PlayerBothGenerals)."""
+    return _number((_hud_lines(user_dir) if user_dir else {}).get("playerbothgenerals")) != 0
+
+
+def set_both_generals(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PlayerBothGenerals", 1 if on else 0)
 
 
 # ------------------------------------------- our own medals in the Skirmish menu (our build: PlayerHonorLook, GXHonors.h)

@@ -109,6 +109,7 @@
     "Challenge medals": "medal",
     "Skirmish medals": "medal",
     "General portrait": "aide",
+    "Both generals at the end": "swords",
     "Your picture in the emblem box": "crest",
     "Your picture as USA": "picture",
     "Your picture as China": "picture",
@@ -720,6 +721,9 @@
       "The generals\u2019 photos on the loading screen, in the Generals Challenge menu, on its versus screen and after a win or a loss. Default is the game\u2019s own.", "",
       buttons("General portrait", [["default", "Default"], ["hd", "HD photo"], ["anime", "Anime"]], state.portrait_look || "default",
         function (v) { call("set_portrait_look", v); })), "General portrait", "Default, HD photo and anime"));
+    logos.appendChild(withPicture(flipRow(state.both_generals === true, false, "Both generals at the end",
+      "After a Generals Challenge match your own general stands beside the enemy on the win and lose screen, the winner in a gold frame. Off: the enemy alone, as the game made it.", "",
+      function (on) { call("set_both_generals", on); }), "Both generals at the end", "After a win and after a loss"));
     logos.appendChild(withPicture(pickRow("Skirmish medals",
       "Twelve medals with bronze, silver and gold in the Skirmish menu, for superweapons fired, wins with each side, things built and things destroyed. They count in missions too. Default is the game\u2019s own Battle Honors.", "",
       buttons("Skirmish medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.honor_look || "default",

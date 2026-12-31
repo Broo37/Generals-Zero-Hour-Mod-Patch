@@ -163,6 +163,7 @@ class Api:
             "general_look": cd.general_look(self._user_dir),
             "medal_look": cd.medal_look(self._user_dir),
             "portrait_look": cd.portrait_look(self._user_dir),
+            "both_generals": cd.both_generals_on(self._user_dir),
             "honor_look": cd.honor_look(self._user_dir),
             "side_pictures": self._side_pictures(),
             "rings": cd.rings_on(self._user_dir),
@@ -585,6 +586,9 @@ class Api:
 
     def set_portrait_look(self, look):
         return self._do(lambda: cd.set_portrait_look(self._user_dir, look, running=self._running, source_dir=self._portrait_dir))
+
+    def set_both_generals(self, on):
+        return self._do(lambda: cd.set_both_generals(self._user_dir, bool(on), running=self._running))
 
     def set_honor_look(self, look):
         return self._do(lambda: cd.set_honor_look(self._user_dir, look, running=self._running))

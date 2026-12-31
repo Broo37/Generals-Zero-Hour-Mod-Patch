@@ -1503,6 +1503,16 @@ class HudTests(unittest.TestCase):
             cd.set_portrait_look(self.user, "hd", running=lambda: True, source_dir=folder)
         self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
 
+    def test_both_generals_at_the_end(self):
+        self.assertEqual((cd.both_generals_on(None), cd.both_generals_on(self.user)), (False, False))    # the game's own: the enemy alone
+        cd.set_both_generals(self.user, True, running=lambda: False)
+        self.assertEqual((self.read(), cd.both_generals_on(self.user)), ("PlayerBothGenerals = 1\r\n", True))
+        cd.set_both_generals(self.user, False, running=lambda: False)
+        self.assertEqual((self.read(), cd.both_generals_on(self.user)), ("PlayerBothGenerals = 0\r\n", False))
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_both_generals(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
     def test_half_a_portrait_set_changes_nothing(self):
         folder = self.portraits("anime")
         os.remove(os.path.join(folder, "anime", "tank_won.jpg"))
