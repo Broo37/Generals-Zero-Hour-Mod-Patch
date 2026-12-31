@@ -523,6 +523,13 @@ set off again, as the game always did. `GuardEscort = 1 / 0` in `GXHud.ini`, on 
 jets, not for guards of a building, not in LAN or online matches. Units set to never move (Guard orders) still go along
 with a unit that drives away, as they did before. Needs a game build with the fork branch `escort-guard` in it.
 
+**Capture bar** (Game screen; asked 2026-12-31, idea from Zero Hour Reforged): a building that is being captured shows a bar
+with the time left, like the one on a building that is being put up, filled with the capturer's colour. For your captures and
+for captures of your buildings; there the edge blinks red. `CaptureBar = 1 / 0` in `GXHud.ini`, on without the line. Needs a
+game build with the fork branch `capture-bar` in it. **Wrecks stay** (Battle effects, same day and source): Off, 50, 150 or
+300 burnt out vehicles and aircraft stay for the match, then the oldest sinks. `WrecksStay = 150`, by hand 0 to 500; not in
+LAN or online matches. Needs the fork branch `wrecks-stay`.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.

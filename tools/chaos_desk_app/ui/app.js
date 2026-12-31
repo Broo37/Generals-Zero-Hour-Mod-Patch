@@ -129,6 +129,7 @@
     "Guard orders": "shield",
     "Escorts keep up": "speed",
     "Promotion speed": "star",
+    "Capture bar": "flag",
     "Mission subtitles": "speech",
     "Skip scenes with Space": "film",
     "Objective list": "check",
@@ -843,6 +844,11 @@
     escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
       "Units you order to guard a moving unit drive beside it, at its speed, and still fight what comes near. Off: they drive to where it was, stop, and set off again. Not for jets, and not in LAN or online matches.", "",
       function (on) { call("set_escort", on); }));
+    var captureBar = $("capture-bar");
+    captureBar.innerHTML = "";
+    captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
+      "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
+      function (on) { call("set_capture_bar", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";
