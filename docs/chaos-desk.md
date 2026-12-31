@@ -870,6 +870,22 @@ Settings, Game screen, a group of its own. All of it shows from the next start o
   (the menu's map is gold: a gold one is lost on it).
   The game's own medals are 40 pixels on every screen; the new ones fill the menu's own place for them, which grows with
   the screen. Needs a game build with the fork branch `general-medals` in it.
+- **General portrait** (asked 2026-12-30): Default / HD photo / Anime. `PlayerPortraitLook = 0 / 1 / 2`. The twelve
+  generals on the match loading screen, in the Generals Challenge menu, on its versus screen (still pictures and a
+  "VS" of our own, `GXPortrait_versus.tga`: the game's are movies, and the 64-bit Windows build has no player for them, so
+  on Default that screen stays empty) and after a win or a loss there. Files `GXPortrait_<general>.tga`, `..._lost.tga`,
+  `..._won.tga` (1024 square) and `..._small.tga` (512, for the menu). The mod gives Armor and Salvage their front picture for
+  a loss and a win too; ours have a pose for each, which the game finds by the front picture's name. The game's own are 331 pixels wide and get stretched with the screen, so faces are 16 to 30% too wide on
+  a 16:10 one; ours keep their shape and leave out a strip at the bottom instead. The two sets are remakes of the game's
+  own photos: they are on the player's PC in `%LOCALAPPDATA%\ChaosDesk\portraits\<hd|anime>\` with `preview.jpg` for the
+  row, never in this public repository; without them the row says so and changes nothing. Needs a game build with the
+  fork branch `general-portraits` in it.
+- **Both generals at the end** (asked 2026-12-31): off / on. `PlayerBothGenerals = 0 / 1`. The win and loss screen of the
+  Generals Challenge shows the enemy alone; on, the player's own general stands at the left of the enemy, each in the
+  pose of the one who won or lost and turned to look at the other, the winner in a gold frame, the loser a little darker, the names
+  below. Works with every choice of General portrait. In Chaos nobody fights against Ironside or Deathstrike, so this is
+  the only place where their win and loss poses show. Its picture is `both.jpg` beside `preview.jpg`. Needs a game build
+  with the fork branch `both-generals` in it.
 - **Skirmish medals** (asked 2026-12-29: the game's own Battle Honors ask for 100 to 10,000 wins, and a mission started from
   the Skirmish menu counts for none of them, since the game takes a lobby with only you in it for a practice match):
   Default / New, flat / New, metal. `PlayerHonorLook = 0 / 1 / 2`. Twelve medals with a bronze, a silver and a gold step:
