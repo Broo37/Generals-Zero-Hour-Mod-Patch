@@ -137,6 +137,7 @@
     "Groups all fire": "tank",
     "Promotion speed": "star",
     "Capture bar": "flag",
+    "Online play": "globe",
     "Mission subtitles": "speech",
     "Skip scenes with Space": "film",
     "Aim circles": "focus",
@@ -864,7 +865,7 @@
     var online = $("online-play");
     online.innerHTML = "";
     online.appendChild(flipRow(state.online_play === true, false, "Online play",
-      "Off: the game stays away from Vanguard\u2019s servers (no sign-in, no relay, no Discord status) and the Online button is grey. Matches in your own network still work. On: as Vanguard has it.", "",
+      "Off: the game stays away from Vanguard\u2019s servers (no sign-in, no relay, no Discord status) and the Online button is grey. Matches in your own network are left alone. On: as Vanguard has it.", "",
       function (on) { call("set_online_play", on); }));
     var allFire = $("groups-all-fire");
     allFire.innerHTML = "";
