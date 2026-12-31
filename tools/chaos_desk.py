@@ -123,6 +123,9 @@ def save_settings(settings, path=SETTINGS):
 # The big picture of a mod on the page: the mod's own menu or loading picture. It is cut from the mod's archives into
 # a folder beside our settings and handed to the page as a data URI; no game picture is kept in the repository.
 PICTURE_DIR = os.path.join(os.path.dirname(SETTINGS), "pictures")
+# The generals' portraits, <look>/<general>[_lost|_won].jpg and preview.jpg: remakes of the game's own photos, so they stay
+# on this PC and out of the public repository.
+PORTRAIT_DIR = os.path.join(os.path.dirname(SETTINGS), "portraits")
 PICTURE_NAMES = ("mainmenubackdrop", "loadpageuserinterface", "titlescreenuserinterface")     # first that is found
 PICTURE_SHEET, PICTURE_CUT = (1024, 1024), (800, 600)     # the game keeps an 800 x 600 picture on a square sheet
 PICTURE_WIDEST = 1600
@@ -359,6 +362,8 @@ SETTING_PICTURES = {     # the row's name, lower case -> a file in the repositor
     "selected units": "previews/vanguard-hud-9-pick-units.png",
     "challenge medals": "previews/field-desk-challenge-medals.png",
     "skirmish medals": "previews/field-desk-skirmish-medals.png",
+    "general portrait": os.path.join(PORTRAIT_DIR, "preview.jpg"),       # not in the repository, see PORTRAIT_DIR
+    "both generals at the end": os.path.join(PORTRAIT_DIR, "both.jpg"),  # the same
     "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
 }
 
@@ -894,6 +899,55 @@ def set_medal_look(user_dir, look, running=None):
     _hud_write(user_dir, "PlayerMedalLook", str(LOGO_LOOKS.index(look)))
 
 
+# -------------------------------------------------------- the generals' portraits (our build: PlayerPortraitLook, GXPortrait.h)
+
+PORTRAIT_LOOKS = ("default", "hd", "anime")         # PlayerPortraitLook 0 / 1 / 2
+PORTRAIT_FILE = os.path.join("Textures", "GXPortrait_{}{}.tga")      # a general, a pose
+PORTRAIT_POSES = {"": ("", 1024), "_small": ("", 512), "_lost": ("_lost", 1024), "_won": ("_won", 1024)}  # source, side
+PORTRAIT_VERSUS = os.path.join(REPO, "tools", "pictures", "portrait_versus.png")        # "VS" between two: our own drawing
+
+
+def portrait_look(user_dir):
+    """Which generals' portraits the game shows: one of PORTRAIT_LOOKS."""
+    look = _number((_hud_lines(user_dir) if user_dir else {}).get("playerportraitlook"))
+    return PORTRAIT_LOOKS[look] if 0 <= look < len(PORTRAIT_LOOKS) else PORTRAIT_LOOKS[0]
+
+
+def set_portrait_look(user_dir, look, running=None, source_dir=None):
+    """The generals' portraits (loading screens, Challenge menu, win and loss): the game's own, or one of our two sets."""
+    from PIL import Image
+    if look not in PORTRAIT_LOOKS:
+        raise DeskError(f"The general portraits can be: {', '.join(PORTRAIT_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != PORTRAIT_LOOKS[0]:
+        folder = os.path.join(source_dir or PORTRAIT_DIR, look)
+        wanted = [(g, pose, os.path.join(folder, f"{g}{source}.jpg"), side) for g in GENERALS
+                  for pose, (source, side) in PORTRAIT_POSES.items()]
+        missing = sorted({os.path.basename(path) for _, _, path, _ in wanted if not os.path.isfile(path)})
+        if missing:                                 # half a set would mix old and new generals
+            raise DeskError(f"These portraits are not on this PC: {', '.join(missing[:3])}{' ...' if missing[3:] else ''}")
+        try:
+            for general, pose, path, side in wanted:
+                with Image.open(path) as opened:
+                    picture = opened.convert("RGBA").resize((side, side), Image.LANCZOS)
+                _write_tga(os.path.join(user_dir, PORTRAIT_FILE.format(general, pose)), picture)
+            with Image.open(PORTRAIT_VERSUS) as opened:
+                _write_tga(os.path.join(user_dir, PORTRAIT_FILE.format("versus", "")), opened.convert("RGBA"))
+        except OSError as e:
+            raise DeskError(f"Could not save the portraits: {e}") from e
+    _hud_write(user_dir, "PlayerPortraitLook", str(PORTRAIT_LOOKS.index(look)))
+
+
+def both_generals_on(user_dir):
+    """The Challenge win and loss screen shows the player's general beside the other (our build: PlayerBothGenerals)."""
+    return _number((_hud_lines(user_dir) if user_dir else {}).get("playerbothgenerals")) != 0
+
+
+def set_both_generals(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PlayerBothGenerals", 1 if on else 0)
+
+
 # ------------------------------------------- our own medals in the Skirmish menu (our build: PlayerHonorLook, GXHonors.h)
 
 HONORS = {"Particle": "usa", "Nuke": "china", "Scud": "gla", "WinUSA": "usa", "WinChina": "china", "WinGLA": "gla",
@@ -1220,17 +1274,6 @@ def set_promotion_speed(user_dir, speed, running=None):
     _hud_write(user_dir, "PromotionSpeed", speed)
 
 
-def favourite_maps_on(user_dir):
-    """Stars in the game's map lists: "FavouriteMaps" in GXHud.ini, off unless it is a number other than 0 (the game:
-    GameClient/GXFavouriteMaps.h). The starred maps themselves are in FavouriteMaps.txt, which the game writes."""
-    return bool(user_dir) and _number(_hud_lines(user_dir).get("favouritemaps")) != 0
-
-
-def set_favourite_maps(user_dir, on, running=None):
-    _hud_gate(user_dir, running)
-    _hud_write(user_dir, "FavouriteMaps", 1 if on else 0)
-
-
 def subtitles_on(user_dir):
     """Mission subtitles of our Vanguard build: "Subtitles" in GXHud.ini, off unless it is a number other than 0
     (the game: Common/GXSubtitle.h)."""
@@ -1244,18 +1287,9 @@ def set_subtitles(user_dir, on, running=None):
     _hud_write(user_dir, "Subtitles", 1 if on else 0)
 
 
-def objectives_on(user_dir):
-    """The objective list of our Vanguard build: "Objectives" in GXHud.ini, on unless the line is there and is not a
-    number other than 0 (the game: GameClient/GXObjectives.h, read with gxHudSetting("Objectives", 1))."""
-    if not user_dir:
-        return True
-    value = _hud_lines(user_dir).get("objectives")
-    return True if value is None else _number(value) != 0
-
-
-def set_objectives(user_dir, on, running=None):
-    _hud_gate(user_dir, running)
-    _hud_write(user_dir, "Objectives", 1 if on else 0)
+# The objective list had a row here until 2026-12-31: the game always shows it now (fork retire-switches), like the
+# building bar, the queue strip, the build tabs and the promotion ring. Features the player has seen and kept lose
+# their switch; choices of pictures, looks, fonts and sizes keep theirs.
 
 
 def aim_circles_on(user_dir):

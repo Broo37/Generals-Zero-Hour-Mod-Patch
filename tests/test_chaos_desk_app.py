@@ -287,9 +287,9 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "backup", "button_picture", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss", "fix_letters", "key_menus",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_favourite_maps", "set_first_person", "set_font", "set_general_look",
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_both_generals", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_first_person", "set_font", "set_general_look",
                                   "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done", "set_max_fps", "set_medal_look",
-                                  "set_names", "set_objectives", "set_option", "set_patch", "set_picture_logo", "set_promotion_speed", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_selection_box", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
+                                  "set_names", "set_option", "set_patch", "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_selection_box", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -659,6 +659,33 @@ class ApiTests(unittest.TestCase):
         s = api.set_medal_look("flat")
         self.assertEqual((s["medal_look"], s["message"]), ("metal", cd.CLOSE_FIRST))
 
+    def test_general_portrait_row(self):
+        from PIL import Image
+        api = self.api()
+        self.assertEqual(api.state()["portrait_look"], "default")
+        s = api.set_portrait_look("anime")                       # the sets are not in the repository
+        self.assertEqual(s["portrait_look"], "default")
+        self.assertIn("not on this PC", s["message"])
+        folder = os.path.join(os.path.dirname(self.settings), "portraits", "anime")
+        os.makedirs(folder)
+        for general in cd.GENERALS:
+            for pose in ("", "_lost", "_won"):
+                Image.new("RGB", (16, 16), "gray").save(os.path.join(folder, f"{general}{pose}.jpg"))
+        s = api.set_portrait_look("anime")
+        self.assertEqual((s["portrait_look"], s["general_look"], s["message"]), ("anime", "default", ""))
+        self.is_running = True
+        s = api.set_portrait_look("default")
+        self.assertEqual((s["portrait_look"], s["message"]), ("anime", cd.CLOSE_FIRST))
+
+    def test_both_generals_row(self):
+        api = self.api()
+        self.assertIs(api.state()["both_generals"], False)
+        s = api.set_both_generals(True)
+        self.assertEqual((s["both_generals"], s["portrait_look"], s["message"]), (True, "default", ""))
+        self.is_running = True
+        s = api.set_both_generals(False)
+        self.assertEqual((s["both_generals"], s["message"]), (True, cd.CLOSE_FIRST))
+
     def test_skirmish_medals_row(self):
         api = self.api()
         self.assertEqual(api.state()["honor_look"], "default")
@@ -792,16 +819,12 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.set_groups_all_fire(False)["groups_all_fire"], False)
         self.assertEqual(api.state()["promotion"]["speed"], 100)
         self.assertEqual(api.set_promotion_speed(200)["promotion"]["speed"], 200)
-        self.assertIs(api.state()["favourite_maps"], False)
-        self.assertIs(api.set_favourite_maps(True)["favourite_maps"], True)
         self.assertIs(api.state()["subtitles"], False)
         self.assertIs(api.set_subtitles(True)["subtitles"], True)
         self.assertIs(api.set_subtitles(False)["subtitles"], False)
         self.assertIs(api.state()["subtitles_eva"], False)
         self.assertIs(api.set_subtitles_eva(True)["subtitles_eva"], True)
-        self.assertIs(api.state()["objectives"], True)
-        self.assertIs(api.set_objectives(False)["objectives"], False)
-        self.assertIs(api.set_objectives(True)["objectives"], True)
+        self.assertNotIn("objectives", api.state())                     # retired: the game always shows the list
         self.assertIs(api.state()["aim_circles"], True)
         self.assertIs(api.set_aim_circles(False)["aim_circles"], False)
         self.assertIs(api.set_aim_circles(True)["aim_circles"], True)
