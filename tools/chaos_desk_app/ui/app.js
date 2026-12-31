@@ -140,6 +140,7 @@
     "Online play": "globe",
     "Mission subtitles": "speech",
     "Skip scenes with Space": "film",
+    "Automatic saves": "save",
     "Aim circles": "focus",
     "Selected units": "shapes",
     "Tooltip cards": "tag",
@@ -852,6 +853,11 @@
     sceneSkip.appendChild(flipRow(state.scene_skip !== false, false, "Skip scenes with Space",
       "While a mission plays a scene with the black bars, press Space: it runs to its end in a few seconds and you get the controls back. Nothing of the mission is left out. Films still end with Esc.", "",
       function (on) { call("set_scene_skip", on); }));
+    var au = state.auto_save || { minutes: 5, choices: [0, 3, 5, 10] };
+    sceneSkip.appendChild(pickRow("Automatic saves",
+      "The game saves itself while you play, so after a loss or a crash you go back a few minutes. It keeps the last three, called Auto-save in the Load list, and never touches your own saves. Not in LAN or online matches.", "",
+      buttons("Automatic saves", au.choices.map(function (c) { return [c, c === 0 ? "Off" : c + " min"]; }), au.minutes,
+        function (v) { call("set_auto_save", v); })));
     var escort = $("escort");
     escort.innerHTML = "";
     escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
