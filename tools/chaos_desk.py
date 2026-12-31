@@ -1206,17 +1206,6 @@ def set_promotion_speed(user_dir, speed, running=None):
     _hud_write(user_dir, "PromotionSpeed", speed)
 
 
-def favourite_maps_on(user_dir):
-    """Stars in the game's map lists: "FavouriteMaps" in GXHud.ini, off unless it is a number other than 0 (the game:
-    GameClient/GXFavouriteMaps.h). The starred maps themselves are in FavouriteMaps.txt, which the game writes."""
-    return bool(user_dir) and _number(_hud_lines(user_dir).get("favouritemaps")) != 0
-
-
-def set_favourite_maps(user_dir, on, running=None):
-    _hud_gate(user_dir, running)
-    _hud_write(user_dir, "FavouriteMaps", 1 if on else 0)
-
-
 def subtitles_on(user_dir):
     """Mission subtitles of our Vanguard build: "Subtitles" in GXHud.ini, off unless it is a number other than 0
     (the game: Common/GXSubtitle.h)."""
