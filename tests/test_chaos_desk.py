@@ -803,6 +803,64 @@ class OptionTests(Folders):
         self.assertEqual((o["right_click"], o["retaliate"], o["edge_scroll"], o["keep_mouse"]), (True, False, True, False))
         self.assertEqual((o["fps"], o["clock"], o["timer"], o["shot_quality"]), (5, 0, 0, 50))
 
+    SAGE = ("; written by the launcher\n; TerrainDrawDistanceScale = 1.9\nGameData\n  MaxCameraHeight = 310.0\n  MinCameraHeight = 90.0 ; near\n"
+            "  EnforceMaxCameraHeight = No\n  TerrainDrawDistanceScale = 1.1\n  ShellMapSoundVolumeScale = 30%\nEnd\n; below\n")
+
+    def sage(self, text=None):
+        if text is not None:
+            self.write(os.path.join("user", "SagePatch.ini"), text.encode("latin-1"))
+        with open(self.path("user", "SagePatch.ini"), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_the_rows_only_vanguards_launcher_had(self):
+        rows = lambda: tuple(cd.option_settings(self.path("user"))[w] for w in ("closest", "ground_far", "scroll_limit", "menu_battle"))
+        self.assertEqual(rows(), (100, 105, False, 50))                         # no file: what the game writes itself
+        self.sage(self.SAGE)
+        self.assertEqual(rows(), (90, 110, False, 30))
+        self.options("MinCameraHeight = 75\nTerrainDrawDistanceScale = 1.50\n")  # Options.ini wins over SagePatch.ini
+        self.assertEqual(rows()[:2], (75, 150))
+        self.options("MinCameraHeight = 5\nTerrainDrawDistanceScale = 105\n")    # pinned to 50; a percent there is skipped
+        self.assertEqual(rows()[:2], (50, 110))
+        self.options("MinCameraHeight = junk\n")
+        self.sage("GameData\n  TerrainDrawDistanceScale = junk\n  ShellMapSoundVolumeScale = 250%\n  EnforceMaxCameraHeight = Yes\nEnd\n")
+        self.assertEqual(rows(), (100, 105, True, 100))
+
+    def test_writing_them_changes_one_line_each(self):
+        closed = lambda: False
+        user = self.path("user")
+        self.options("Gamma = 50\n")
+        self.sage(self.SAGE)
+        cd.set_option(user, "closest", 50, running=closed)
+        cd.set_option(user, "ground_far", 125, running=closed)
+        self.assertEqual(self.lines(), "Gamma = 50\r\nMinCameraHeight = 50\r\nTerrainDrawDistanceScale = 1.25\r\n")
+        self.assertEqual(self.sage(), self.SAGE)
+        cd.set_option(user, "scroll_limit", True, running=closed)
+        cd.set_option(user, "menu_battle", 0, running=closed)
+        self.assertEqual(self.sage(), self.SAGE.replace("Height = No", "Height = Yes").replace("= 30%", "= 0%"))
+        o = cd.option_settings(user)
+        self.assertEqual((o["closest"], o["ground_far"], o["scroll_limit"], o["menu_battle"]), (50, 125, True, 0))
+        for what, bad in (("closest", 60), ("ground_far", 300), ("ground_far", True), ("scroll_limit", 1), ("menu_battle", 101), ("menu_battle", True)):
+            with self.assertRaises(cd.DeskError):
+                cd.set_option(user, what, bad, running=closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_option(user, "menu_battle", 10, running=lambda: True)
+        self.assertEqual(cd.option_settings(user)["menu_battle"], 0)
+
+    def test_a_line_that_is_missing_goes_inside_the_block_and_a_missing_file_is_made(self):
+        closed = lambda: False
+        user = self.path("user")
+        os.makedirs(user, exist_ok=True)
+        cd.set_option(user, "menu_battle", 20, running=closed)
+        text = self.sage()
+        self.assertTrue(text.startswith("GameData\r\n") and text.endswith("  ShellMapSoundVolumeScale = 20%\r\nEnd\r\n"), text)
+        self.sage("GameData\r\n  MaxCameraHeight = 310.0\r\nEnd\r\n; mine\r\n")
+        cd.set_option(user, "scroll_limit", True, running=closed)
+        self.assertEqual(self.sage(), "GameData\r\n  MaxCameraHeight = 310.0\r\n  EnforceMaxCameraHeight = Yes\r\nEnd\r\n; mine\r\n")
+        self.sage("nothing here\r\n")
+        with self.assertRaises(cd.DeskError):
+            cd.set_option(user, "scroll_limit", True, running=closed)
+        self.assertEqual(self.sage(), "nothing here\r\n")
+
     def test_a_pair_reads_each_key_with_its_own_default(self):
         self.options("ScreenEdgeScrollEnabledInWindowedApp = no\n")              # fullscreen absent: the game's default is on
         self.assertTrue(cd.option_settings(self.path("user"))["edge_scroll"])

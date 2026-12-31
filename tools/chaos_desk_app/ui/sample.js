@@ -205,9 +205,11 @@
              mset("USA", "Air Force", 11), mset("GLA", "Toxin", 12), mset("GLA", "Stealth", 12, "Ver2"),
              { title: "Other missions", side: "Missions", rows: [mrow("[Mission] Avis Interitus", "Avis Interitus"), mrow("[Coop] North-Korea Conflict", "North-Korea Conflict", "Co-op"), mrow("Battle for Arthandir - Mission 1", "Battle for Arthandir - Mission 1")] },
              { title: "Skirmish and other maps", side: "Other", rows: [mrow("TwinRidgesZHv2", "TwinRidgesZHv2"), mrow("Quarry8ZHv1", "Quarry8ZHv1"), mrow("Crown32ZHv1", "Crown32ZHv1"), mrow("Desert Gauntlet v2", "Desert Gauntlet v2"), mrow("LastStand32ZHv1", "LastStand32ZHv1")] }] };
-  state.options = { ranges: { music: [0, 100], sounds: [0, 100], sounds3d: [0, 100], voices: [0, 100], money: [0, 100], scroll: [5, 200], shot_quality: [50, 95] },
+  state.options = { ranges: { music: [0, 100], sounds: [0, 100], sounds3d: [0, 100], voices: [0, 100], money: [0, 100], scroll: [5, 200], shot_quality: [50, 95], menu_battle: [0, 100] },
     sizes: [0, 5, 8, 12, 16], music: 70, sounds: 63, sounds3d: 70, voices: 70, money: 0, scroll: 100, shot_quality: 80,
     right_click: true, right_drag: true, double_click: false, retaliate: false, edge_scroll: true, keep_mouse: true,
+    closest: 100, ground_far: 105, scroll_limit: false, menu_battle: 50,
+    steps: { closest: { choices: [50, 75, 100, 150, 200], usual: 100 }, ground_far: { choices: [100, 105, 125, 150, 200], usual: 105 } },
     anchor: false, anchor_moves: true, money_rate: false, keep_replays: true, fps: 5, clock: 0, timer: 5 };
   state.shots = /shots=none/.test(location.search) ? { found: true, count: 0, bytes: 0, rows: [] } : { found: true, count: 14, bytes: 14 * 6200000, rows: [] };
   for (var si = 0; si < 14; si++) state.shots.rows.push({ file: "sshot_202612" + (25 - (si > 4 ? 1 : 0) - (si > 10 ? 1 : 0)) + "_09" + (59 - si * 3) + "14_" + (100 + si) + (si % 3 ? ".jpg" : ".png"),
