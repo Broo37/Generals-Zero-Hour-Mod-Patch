@@ -522,6 +522,9 @@ with a unit that drives away, as they did before. Needs a game build with the fo
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.
 Needs a game build with the fork branch `promotion-speed` in it.
 
+**Favourite maps have no row** (user, 2026-12-31): the star in the game's map lists is always there. The stars are kept in
+`FavouriteMaps.txt` beside `GXHud.ini`. Build a36c236 still needs its line `FavouriteMaps = 1` there; later builds do not.
+
 **Simulation steps** (Game screen): 60 a second (our build's usual, smoother) or 30 (the original game's, lighter
 in big fights). It is a compile-time setting, so the choice is between two exes of one commit: `stage.ps1 -Build
 <60 build> -Build30 <30 build>` keeps both in `<run>\steps\60` and `\30` (each with its `BUILD.txt`; the 30 one
