@@ -135,6 +135,7 @@
     "Guard orders": "shield",
     "Escorts keep up": "speed",
     "Groups all fire": "tank",
+    "Fair eyes": "eye",
     "Promotion speed": "star",
     "Capture bar": "flag",
     "Online play": "globe",
@@ -878,6 +879,11 @@
     allFire.appendChild(flipRow(state.groups_all_fire !== false, false, "Groups all fire",
       "Tanks and other vehicles you send to attack each find their own spot in range, so the back of a big group fires too. A target that drives is chased as before. Off: they stop behind the front row, as the game always did. Not in LAN or online matches.", "",
       function (on) { call("set_groups_all_fire", on); }));
+    var fairEyes = $("fair-eyes");
+    fairEyes.innerHTML = "";
+    fairEyes.appendChild(flipRow(state.fair_eyes === true, false, "Fair eyes",
+      "Enemy units only pick targets their own side can see, as yours do. They still fight back at whoever hits them, and a mission's own attack waves still come. Off: they pick targets through the fog, as the game always did. Not in LAN or online matches.", "",
+      function (on) { call("set_fair_eyes", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";

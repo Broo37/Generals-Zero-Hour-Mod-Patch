@@ -556,6 +556,13 @@ own free spot in range, at the outer edge of it, so the back of a big group fire
 as the game always did. `GroupsAllFire = 1 / 0` in `GXHud.ini`, on without the line. Your vehicles only (infantry already
 fires from the back), not in LAN or online matches. Needs a game build with the fork branch `all-fire` in it.
 
+**Fair eyes** (Game screen; asked 2027-01-01): enemy units pick only targets that their own side can see, as your units do.
+Without it the game asks the fog only for people, so the computer's idle units, turrets, attack-moves and guards take
+targets they cannot see. A unit may still go after whoever hit it in the last ten seconds. A mission's own orders (attack
+this, hunt) are not touched. `FairEyes = 1 / 0` in `GXHud.ini`, OFF without the line. Only for computer players at war with
+you, not in LAN or online matches. Needs a game build with the fork branch `fair-eyes` in it. In-game check, open: a
+mission's defenders are not too passive.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.
