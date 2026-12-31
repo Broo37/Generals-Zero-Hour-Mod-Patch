@@ -2216,6 +2216,49 @@ class EscortAndPromotionTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
 
 
+class FavouriteMapsTests(unittest.TestCase):
+    """The row Favourite maps: a line in the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.closed = lambda: False
+
+    def write(self, text):
+        with open(os.path.join(self.user, cd.HUD_FILE), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def text(self):
+        with open(os.path.join(self.user, cd.HUD_FILE), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_it_is_off_until_it_is_switched_on(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.favourite_maps_on(user), False)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            self.write(f"FavouriteMaps = {written}\n")
+            self.assertIs(cd.favourite_maps_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others_and_the_stars(self):
+        self.write("ToxinFog = 1\r\n")
+        stars = os.path.join(self.user, "FavouriteMaps.txt")
+        with open(stars, "w", encoding="latin-1") as f:
+            f.write("my:china01 chaos tank\n")
+        cd.set_favourite_maps(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "ToxinFog = 1\r\nFavouriteMaps = 1\r\n")
+        cd.set_favourite_maps(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "ToxinFog = 1\r\nFavouriteMaps = 0\r\n")
+        with open(stars, encoding="latin-1") as f:
+            self.assertEqual(f.read(), "my:china01 chaos tank\n")
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_favourite_maps(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
+
+
 class StepsTests(unittest.TestCase):
     """Simulation steps: the same build compiled twice, the picked one is the game's exe."""
 
