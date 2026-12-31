@@ -128,6 +128,10 @@
     "Shortcut letter on buttons": "keycap",
     "Letter corner": "corner",
     "Zoom-out height": "zoom-out",
+    "Closest zoom": "zoom-in",
+    "Ground drawn farther": "mountain",
+    "Zoom-out limit while scrolling": "zoom-out",
+    "Battle in the main menu": "burst",
     "Guard orders": "shield",
     "Escorts keep up": "speed",
     "Groups all fire": "tank",
@@ -324,6 +328,7 @@
     level(sound, "sounds", "Sound effects", "Clicks, alarms and other sounds that do not come from a place on the map.", "");
     level(sound, "sounds3d", "Battle sounds", "Guns, engines and explosions on the map.", "");
     level(sound, "voices", "Voices", "Unit replies and the announcer.", "");
+    level(sound, "menu_battle", "Battle in the main menu", "How loud the battle behind the main menu is, on top of Battle sounds. The menu\u2019s music and clicks stay.", "%");
     level(sound, "money", "Money sound", "The ticking when money comes in or goes out. 0 is silent.", "");
 
     controls.appendChild(headRow("Mouse"));
@@ -333,6 +338,7 @@
     flip("keep_mouse", "Keep the mouse inside the game", "During a match the pointer cannot leave the game\u2019s screen.");
     controls.appendChild(headRow("Scrolling"));
     level(controls, "scroll", "Scroll speed", "How fast the camera moves with the arrow keys and at the screen edge.", "%");
+    flip("scroll_limit", "Zoom-out limit while scrolling", "Over low ground the camera comes down at once, so it is never higher than your zoom-out height. Off: it stays level and comes down when you stop scrolling.");
     flip("edge_scroll", "Scroll at the screen edge", "The camera moves when the pointer touches the edge of the screen.");
     flip("anchor", "Show the scroll anchor", "A mark where a right-button drag started.");
     flip("anchor_moves", "Anchor follows the mouse", "The mark moves along while you drag.");
@@ -944,6 +950,24 @@
       btn.disabled = state.busy;
       btn.addEventListener("click", function () { call("set_zoom", h); });
       zoom.appendChild(btn);
+    });
+    [["closest", "closest-zoom", "Closest zoom", "", "How close the camera may come to the ground. Lower is closer."],
+      ["ground_far", "ground-far", "Ground drawn farther", "%", "Only for when you see the ground end in black at the edge of the view. More ground costs FPS."]].forEach(function (r) {
+      var o = state.options, box = $(r[1]), steps = o && o.steps[r[0]];
+      box.innerHTML = "";
+      box.hidden = !steps;
+      if (!steps) return;
+      rowHead(box, r[2], steps.choices.indexOf(o[r[0]]) < 0 ? " (now " + o[r[0]] + r[3] + ")" : "");
+      steps.choices.forEach(function (c) {
+        var btn = el("button", "", c + r[3] + (c === steps.usual ? " (normal)" : ""));
+        btn.type = "button";
+        btn.title = r[4];
+        btn.setAttribute("role", "radio");
+        btn.setAttribute("aria-checked", o[r[0]] === c ? "true" : "false");
+        btn.disabled = state.busy;
+        btn.addEventListener("click", function () { call("set_option", r[0], c); });
+        box.appendChild(btn);
+      });
     });
     var f = state.font || { file: "", name: "", folder: "", fonts: [] };
     $("font-state").textContent = f.name || "game default";
