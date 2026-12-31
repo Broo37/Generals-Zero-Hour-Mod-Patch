@@ -64,7 +64,6 @@
     guard: { mode: "hold", choices: ["plain", "close", "hold"] },
     subtitles: true,
     subtitles_eva: true,
-    objectives: true,
     aim_circles: true,
     tooltip_card: true,
     tooltip_girl: true,
@@ -75,8 +74,10 @@
     general_look: "metal",
     medal_look: "metal",
     honor_look: "metal",
+    portrait_look: "hd",
+    both_generals: true,
     side_pictures: { usa: { on: true, path: "D:\\Pictures\\general-usa.png" }, china: { on: false, path: "" }, gla: { on: false, path: "" } },
-    setting_pictures: ["aim circles", "challenge medals", "faction logo", "general icon", "selected units", "skirmish medals", "tooltip cards"],
+    setting_pictures: ["aim circles", "both generals at the end", "challenge medals", "faction logo", "general icon", "general portrait", "selected units", "skirmish medals", "tooltip cards"],
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
@@ -85,6 +86,7 @@
       {"part": "Blasts", "key": "GlowTracers", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "speed", "name": "Glowing bullets", "note": "Tracer bullets are streaks of light.", "cost": ""},
       {"part": "Blasts", "key": "CameraShakeStrength", "value": 100, "choices": [[0, "None"], [50, "Less"], [100, "Normal"], [200, "Strong"]], "flip": false, "icon": "pulse", "name": "Camera shake", "note": "How much the screen shakes from a blast near where you look.", "cost": ""},
       {"part": "Wrecks and bodies", "key": "TankDeaths", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "wrench", "name": "Turrets fly off", "note": "A tank that blows up throws its turret.", "cost": "Costs some FPS"},
+      {"part": "Wrecks and bodies", "key": "PlaneSkid", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "plane", "name": "Skidding planes", "note": "A plane that is shot down slides over the ground with dust and sparks before it breaks up. It hurts nothing on its way. Not in LAN or online matches.", "cost": ""},
       {"part": "Wrecks and bodies", "key": "BurningWrecks", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Burning wrecks", "note": "Wrecks burn and glow before they go dark.", "cost": ""},
       {"part": "Wrecks and bodies", "key": "WrecksStay", "value": 150, "choices": [[0, "Off"], [50, "50"], [150, "150"], [300, "300"]], "flip": false, "icon": "tank", "name": "Wrecks stay", "note": "How many burnt out wrecks lie on the battlefield for the whole match; then the oldest sinks away. A building you put on one clears it. Not in LAN or online matches.", "cost": ""},
       {"part": "Wrecks and bodies", "key": "Ragdolls", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "aide", "name": "Limp bodies", "note": "Shot and blasted infantry fall limp instead of all falling the same way.", "cost": ""},
@@ -123,6 +125,7 @@
     escort: true,
     scene_skip: true,
     capture_bar: true,
+    groups_all_fire: true,
     promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
@@ -291,6 +294,8 @@
     if (name === "set_general_look") state.general_look = args[0];
     if (name === "set_medal_look") state.medal_look = args[0];
     if (name === "set_honor_look") state.honor_look = args[0];
+    if (name === "set_portrait_look") state.portrait_look = args[0];
+    if (name === "set_both_generals") state.both_generals = args[0];
     if (name === "set_picture_logo") state.logo.place = args[0];
     if (name === "set_rings") state.rings = args[0];
     if (name === "set_ring_look") state.ring_look.look = args[0];
@@ -303,6 +308,7 @@
     if (name === "set_escort") state.escort = args[0];
     if (name === "set_scene_skip") state.scene_skip = args[0];
     if (name === "set_capture_bar") state.capture_bar = args[0];
+    if (name === "set_groups_all_fire") state.groups_all_fire = args[0];
     if (name === "set_promotion_speed") state.promotion.speed = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
@@ -316,7 +322,6 @@
       state.first_person.forEach(function (r) { r.counts = r.key === "UnitEyes" || (pv.UnitEyes !== 0 && (!needs[r.key] || pv[needs[r.key]] !== 0)); });
     }
     if (name === "set_subtitles_eva") state.subtitles_eva = args[0];
-    if (name === "set_objectives") state.objectives = args[0];
     if (name === "set_aim_circles") state.aim_circles = args[0];
     if (name === "set_tooltip_card") state.tooltip_card = args[0];
     if (name === "set_tooltip_girl") state.tooltip_girl = args[0];

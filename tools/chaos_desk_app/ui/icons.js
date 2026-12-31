@@ -76,6 +76,7 @@
     "mouse-drag": '<rect x="8" y="3" width="8" height="18" rx="4"/><path d="M12 3v6.5h4M4.5 9l-3 3 3 3M19.5 9l3 3-3 3"/>',
     "double-click": '<path d="M10.5 10.5l11 4-4.9 2.1-2.1 4.9zM7.4 13.4a4.3 4.3 0 0 1 6-6M4.7 16.1A8.1 8.1 0 0 1 16.1 4.7"/>',
     "pointer-in": '<rect x="2" y="3" width="20" height="18" rx="2"/><path d="M8 7.5l9 3.4-4 1.7-1.7 4z"/>',
+    "plane": '<path d="M12 2l1.8 7L21 14v2l-7-2-.6 5L16 21v1l-4-1-4 1v-1l2.6-2L10 14l-7 2v-2l7.2-5z"/>',
     "speed": '<path d="M4 5l7 7-7 7M13 5l7 7-7 7"/>',
     "edge": '<path d="M21 3v18M3 12h13M10.5 6.5L16 12l-5.5 5.5"/>',
     "anchor": '<circle cx="12" cy="4.7" r="2.7"/><path d="M12 7.4V22M3.5 13a8.5 8.5 0 0 0 17 0M8 11h8"/>',

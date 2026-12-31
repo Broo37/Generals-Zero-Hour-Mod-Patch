@@ -108,6 +108,8 @@
     "General icon": "star",
     "Challenge medals": "medal",
     "Skirmish medals": "medal",
+    "General portrait": "aide",
+    "Both generals at the end": "swords",
     "Your picture in the emblem box": "crest",
     "Your picture as USA": "picture",
     "Your picture as China": "picture",
@@ -128,11 +130,11 @@
     "Zoom-out height": "zoom-out",
     "Guard orders": "shield",
     "Escorts keep up": "speed",
+    "Groups all fire": "tank",
     "Promotion speed": "star",
     "Capture bar": "flag",
     "Mission subtitles": "speech",
     "Skip scenes with Space": "film",
-    "Objective list": "check",
     "Aim circles": "focus",
     "Selected units": "shapes",
     "Tooltip cards": "tag",
@@ -717,6 +719,13 @@
       "The generals\u2019 round medals on the map of the Generals Challenge menu. Default is the game\u2019s own.", "",
       buttons("Challenge medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.medal_look || "default",
         function (v) { call("set_medal_look", v); })), "Challenge medals", "Each medal: plain, under the mouse, picked"));
+    logos.appendChild(withPicture(pickRow("General portrait",
+      "The generals\u2019 photos on the loading screen, in the Generals Challenge menu, on its versus screen and after a win or a loss. Default is the game\u2019s own.", "",
+      buttons("General portrait", [["default", "Default"], ["hd", "HD photo"], ["anime", "Anime"]], state.portrait_look || "default",
+        function (v) { call("set_portrait_look", v); })), "General portrait", "Default, HD photo and anime"));
+    logos.appendChild(withPicture(flipRow(state.both_generals === true, false, "Both generals at the end",
+      "After a Generals Challenge match your own general stands beside the enemy on the win and lose screen, the winner in a gold frame. Off: the enemy alone, as the game made it.", "",
+      function (on) { call("set_both_generals", on); }), "Both generals at the end", "After a win and after a loss"));
     logos.appendChild(withPicture(pickRow("Skirmish medals",
       "Twelve medals with bronze, silver and gold in the Skirmish menu, for superweapons fired, wins with each side, things built and things destroyed. They count in missions too. Default is the game\u2019s own Battle Honors.", "",
       buttons("Skirmish medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.honor_look || "default",
@@ -772,9 +781,6 @@
     subs.appendChild(flipRow(state.subtitles === true && state.subtitles_eva === true, state.subtitles !== true, "EVA\u2019s words too",
       "Her everyday calls as well: unit lost, low power, building under attack. In every match, not only missions.", "",
       function (on) { call("set_subtitles_eva", on); }));
-    subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
-      "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
-      function (on) { call("set_objectives", on); }));
     subs.appendChild(withPicture(pickRow("Selected units",
       "The box at the bottom right when you select different kinds of units together. Every unit: a small picture for each one with its health, in pages; click keeps one, Ctrl+click its kind, Shift+click takes it out. Each kind: one picture a kind with its count. Off: the first unit only, as the game made it.", "",
       buttons("Selected units", [["units", "Every unit"], ["kinds", "Each kind"], ["off", "Off"]], state.selection_box || "units",
@@ -849,6 +855,11 @@
     captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
       "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
       function (on) { call("set_capture_bar", on); }));
+    var allFire = $("groups-all-fire");
+    allFire.innerHTML = "";
+    allFire.appendChild(flipRow(state.groups_all_fire !== false, false, "Groups all fire",
+      "Tanks and other vehicles you send to attack each find their own spot in range, so the back of a big group fires too. A target that drives is chased as before. Off: they stop behind the front row, as the game always did. Not in LAN or online matches.", "",
+      function (on) { call("set_groups_all_fire", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";

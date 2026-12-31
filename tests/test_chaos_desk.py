@@ -1461,6 +1461,68 @@ class HudTests(unittest.TestCase):
             cd.set_medal_look(self.user, "flat", running=lambda: True)
         self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
 
+    def portraits(self, look):
+        """A set of portraits on this PC: every file in its own grey."""
+        from PIL import Image
+        folder = os.path.join(self.user, "sets")
+        os.makedirs(os.path.join(folder, look))
+        names = [f"{g}{pose}" for g in cd.GENERALS for pose in ("", "_lost", "_won")]
+        for i, name in enumerate(names):
+            Image.new("RGB", (300, 300), (3 * i + 40,) * 3).save(os.path.join(folder, look, name + ".jpg"), quality=100)
+        return folder
+
+    def test_portrait_looks(self):
+        self.assertEqual((cd.portrait_look(None), cd.portrait_look(self.user)), ("default", "default"))
+        folder = self.portraits("hd")
+        cd.set_portrait_look(self.user, "hd", running=lambda: False, source_dir=folder)
+        self.assertEqual((self.read(), cd.portrait_look(self.user)), ("PlayerPortraitLook = 1\r\n", "hd"))
+        made = sorted(n for n in os.listdir(os.path.join(self.user, "Textures")) if n.startswith("GXPortrait_"))
+        versus = made.pop(made.index("GXPortrait_versus.tga"))   # gxPortraitVersus: 512 square, see-through around it
+        with open(os.path.join(self.user, "Textures", versus), "rb") as f:
+            tga = f.read()
+        self.assertEqual((tga[12:17], len(tga), tga[18 + 3]), (bytes([0, 2, 0, 2, 32]), 18 + 512 * 512 * 4, 0))
+        self.assertEqual(len(made), 48)                          # gxLogoLook asks for 44 of these,
+        for name in ("armor_lost", "armor_won", "salvage_lost", "salvage_won"):      # gxPortraitFor for the last four
+            self.assertIn(f"GXPortrait_{name}.tga", made)
+        middle = {}
+        for name in made:
+            with open(os.path.join(self.user, "Textures", name), "rb") as f:
+                tga = f.read()
+            side = 512 if name.endswith("_small.tga") else 1024
+            self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                             (side, side, 32, 18 + side * side * 4))
+            middle[name] = tga[18 + side * side * 2]
+            self.assertEqual(tga[18 + side * side * 2 + 3], 255)
+        self.assertEqual(middle["GXPortrait_nuke.tga"], middle["GXPortrait_nuke_small.tga"])
+        self.assertEqual(len({v for k, v in middle.items() if "_small" not in k}), 36)     # no general has another's picture
+        cd.set_portrait_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.portrait_look(self.user)), ("PlayerPortraitLook = 0\r\n", "default"))
+        with self.assertRaises(cd.DeskError):
+            cd.set_portrait_look(self.user, "metal", running=lambda: False, source_dir=folder)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_portrait_look(self.user, "hd", running=lambda: True, source_dir=folder)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_both_generals_at_the_end(self):
+        self.assertEqual((cd.both_generals_on(None), cd.both_generals_on(self.user)), (False, False))    # the game's own: the enemy alone
+        cd.set_both_generals(self.user, True, running=lambda: False)
+        self.assertEqual((self.read(), cd.both_generals_on(self.user)), ("PlayerBothGenerals = 1\r\n", True))
+        cd.set_both_generals(self.user, False, running=lambda: False)
+        self.assertEqual((self.read(), cd.both_generals_on(self.user)), ("PlayerBothGenerals = 0\r\n", False))
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_both_generals(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_half_a_portrait_set_changes_nothing(self):
+        folder = self.portraits("anime")
+        os.remove(os.path.join(folder, "anime", "tank_won.jpg"))
+        for look in ("anime", "hd"):                             # one file missing, the whole set missing
+            with self.assertRaises(cd.DeskError) as e:
+                cd.set_portrait_look(self.user, look, running=lambda: False, source_dir=folder)
+            self.assertIn("not on this PC: " + ("tank_won.jpg" if look == "anime" else "airforce.jpg"), str(e.exception))
+        self.assertEqual(cd.portrait_look(self.user), "default")
+        self.assertFalse(os.path.isdir(os.path.join(self.user, "Textures")))
+
     def test_honor_looks(self):
         self.assertEqual((cd.honor_look(None), cd.honor_look(self.user)), ("default", "default"))
         for look, number in (("flat", 1), ("metal", 2)):
@@ -1788,21 +1850,9 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual(self.text(), "HudScale = 120\r\nGuardNoChase = 1\r\nSubtitles = 0\r\n")
         self.assertFalse(cd.subtitles_on(self.user))
 
-    def test_the_objective_list_is_on_until_the_file_says_0(self):
-        self.assertTrue(cd.objectives_on(self.user))                    # no file: the game shows it
-        self.assertTrue(cd.objectives_on(""))
-        self.write("Subtitles = 1\r\n")
-        self.assertTrue(cd.objectives_on(self.user))
-        cd.set_objectives(self.user, False, running=self.closed)
-        self.assertEqual(self.text(), "Subtitles = 1\r\nObjectives = 0\r\n")
-        self.assertFalse(cd.objectives_on(self.user))
-        cd.set_objectives(self.user, True, running=self.closed)
-        self.assertEqual(self.text(), "Subtitles = 1\r\nObjectives = 1\r\n")
-        self.assertTrue(cd.objectives_on(self.user))
-        self.write("Objectives = banana\r\n")                         # not a number: the game reads 0
-        self.assertFalse(cd.objectives_on(self.user))
-        with self.assertRaises(cd.DeskError):
-            cd.set_objectives(self.user, False, running=lambda: True)
+    def test_the_objective_list_has_no_switch_any_more(self):
+        self.assertFalse(hasattr(cd, "set_objectives"))                 # retired 2026-12-31: the game always shows it
+        self.assertFalse(hasattr(cd, "objectives_on"))
 
     def test_aim_circles_are_on_until_the_file_says_0(self):
         self.assertTrue(cd.aim_circles_on(self.user))                   # no file: the game draws them
@@ -2247,6 +2297,40 @@ class EscortAndPromotionTests(unittest.TestCase):
             with self.assertRaises(cd.DeskError):
                 cd.set_promotion_speed(self.user, wrong, running=self.closed)
         self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
+
+
+class GroupsAllFireTests(unittest.TestCase):
+    """The row Groups all fire: one line in the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def text(self):
+        with open(self.path, encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_on_without_the_line(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.groups_all_fire(user), True)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("GuardEscort = 1\r\n")
+        cd.set_groups_all_fire(self.user, False, running=lambda: False)
+        self.assertEqual(self.text(), "GuardEscort = 1\r\nGroupsAllFire = 0\r\n")
+        self.assertIs(cd.groups_all_fire(self.user), False)
+        cd.set_groups_all_fire(self.user, True, running=lambda: False)
+        self.assertEqual(self.text(), "GuardEscort = 1\r\nGroupsAllFire = 1\r\n")
+        self.assertIs(cd.groups_all_fire(self.user), True)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_groups_all_fire(self.user, False, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
 
 
 class StepsTests(unittest.TestCase):
