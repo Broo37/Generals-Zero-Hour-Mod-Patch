@@ -847,20 +847,10 @@
       "While a mission plays a scene with the black bars, press Space: it runs to its end in a few seconds and you get the controls back. Nothing of the mission is left out. Films still end with Esc.", "",
       function (on) { call("set_scene_skip", on); }));
     var au = state.auto_save || { minutes: 5, choices: [0, 3, 5, 10] };
-    var autoSave = $("auto-save");
-    autoSave.innerHTML = "";
-    rowHead(autoSave, "Automatic saves");
-    au.choices.forEach(function (c) {
-      var btn = el("button", "", c === 0 ? "Off" : c === 1 ? "Every minute" : "Every " + c + " minutes");
-      btn.type = "button";
-      btn.title = c === 0 ? "The game saves only when you do."
-        : "The game saves itself as you play, so you can go back after a loss or a crash. It keeps the last three, as Auto-save in the Load list, and never touches your own saves. Not in LAN or online matches.";
-      btn.setAttribute("role", "radio");
-      btn.setAttribute("aria-checked", au.minutes === c ? "true" : "false");
-      btn.disabled = state.busy;
-      btn.addEventListener("click", function () { call("set_auto_save", c); });
-      autoSave.appendChild(btn);
-    });
+    sceneSkip.appendChild(pickRow("Automatic saves",
+      "The game saves itself while you play, so after a loss or a crash you go back a few minutes. It keeps the last three, called Auto-save in the Load list, and never touches your own saves. Not in LAN or online matches.", "",
+      buttons("Automatic saves", au.choices.map(function (c) { return [c, c === 0 ? "Off" : c + " min"]; }), au.minutes,
+        function (v) { call("set_auto_save", v); })));
     var escort = $("escort");
     escort.innerHTML = "";
     escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
