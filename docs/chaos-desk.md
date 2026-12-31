@@ -523,8 +523,8 @@ computer's points, points a mission gives, the highest rank a mission allows, an
 Needs a game build with the fork branch `promotion-speed` in it.
 
 **Favourite maps** (Game screen, Missions; asked 2026-12-31, idea from Zero Hour Unbound): every map in the game's map lists (Skirmish,
-LAN, online) gets a star at the right end of its line. A click fills it gold and the map moves to the top of the list,
-above all others, whatever the list's order; a second click takes it off. The row under the mouse and the picked row show
+LAN, online) gets a star at the right end of its line. A click fills it gold, a second click takes it off. From the
+next time the list opens, is searched or sorted, the starred maps stand on top, whatever its order; it opens at them. The row under the mouse and the picked row show
 the empty star. `FavouriteMaps = 1 / 0` in `GXHud.ini`, off without the line. The stars are kept in `FavouriteMaps.txt`
 beside it, one map a line, also while the switch is off or a map's folder is away. Needs a game build with the fork branch
 `favourite-maps` in it.
