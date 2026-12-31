@@ -1270,6 +1270,20 @@ def set_capture_bar(user_dir, on, running=None):
     _hud_write(user_dir, "CaptureBar", 1 if on else 0)
 
 
+def online_play_on(user_dir):
+    """Online play over Vanguard's own servers: "OnlinePlay" in GXHud.ini, OFF unless the line is there with a number other
+    than 0 (the game: GameClient/GXOwnGame.h)."""
+    if not user_dir:
+        return False
+    value = _hud_lines(user_dir).get("onlineplay")
+    return value is not None and _number(value) != 0
+
+
+def set_online_play(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "OnlinePlay", 1 if on else 0)
+
+
 def groups_all_fire(user_dir):
     """Every vehicle of an attacking group finds its own firing spot: "GroupsAllFire" in GXHud.ini, on unless the line
     is there and is not a number other than 0 (the game: Common/GXAllFire.h)."""

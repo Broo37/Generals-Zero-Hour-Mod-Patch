@@ -530,6 +530,13 @@ set off again, as the game always did. `GuardEscort = 1 / 0` in `GXHud.ini`, on 
 jets, not for guards of a building, not in LAN or online matches. Units set to never move (Guard orders) still go along
 with a unit that drives away, as they did before. Needs a game build with the fork branch `escort-guard` in it.
 
+**Online play** (Game screen, The whole game; asked 2026-12-31, "our own exe without the original owner"): off without the line.
+Off: the game asks Vanguard's servers for nothing (sign-in, relay, relay list, Discord status) and the Online button on the main
+menu is grey; a match in the local network should still work (not tried). `OnlinePlay = 1` in `GXHud.ini`: as Vanguard has it. Needs a game build
+with the fork branch `comrade-and-conquest` in it (that build is also called Comrade and Conquest in its menu line, window and
+file details). The button "Vanguard's launcher" shows only while that launcher is installed. The files the game keeps beside its
+exe and the patch archives the mod folder is built against come from our own copy, `C:\dev\comrade-base`.
+
 **The last settings of Vanguard's launcher** (asked 2026-12-31, so that launcher is not needed any more). Game screen, Camera:
 *Closest zoom* (`MinCameraHeight`, 50 to 200, 100 is normal) and *Ground drawn farther* (`TerrainDrawDistanceScale`, 100% to
 200%, 105% is normal; costs FPS), both in `Options.ini`, which wins over `SagePatch.ini`. Controls: *Zoom-out limit while

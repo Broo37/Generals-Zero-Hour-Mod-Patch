@@ -125,6 +125,8 @@
     escort: true,
     scene_skip: true,
     capture_bar: true,
+    online_play: false,
+    official_launcher: true,
     groups_all_fire: true,
     auto_save: { minutes: 5, choices: [0, 3, 5, 10] },
     promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
@@ -311,6 +313,7 @@
     if (name === "set_escort") state.escort = args[0];
     if (name === "set_scene_skip") state.scene_skip = args[0];
     if (name === "set_capture_bar") state.capture_bar = args[0];
+    if (name === "set_online_play") state.online_play = args[0];
     if (name === "set_groups_all_fire") state.groups_all_fire = args[0];
     if (name === "set_promotion_speed") state.promotion.speed = args[0];
     if (name === "set_auto_save") state.auto_save.minutes = args[0];

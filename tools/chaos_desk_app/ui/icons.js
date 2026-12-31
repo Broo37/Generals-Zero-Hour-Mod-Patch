@@ -96,6 +96,7 @@
     "mic": '<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8.5 22h7"/>',
     "keycap": '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8.5 16.5L12 7.5l3.5 9M9.8 13.7h4.4"/>',
     "corner": '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7.5 11.5v5h5"/>',
+    "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 2.8 4.2 5.8 4.2 9s-1.2 6.2-4.2 9c-3-2.8-4.2-5.8-4.2-9S9 5.8 12 3z"/>',
     "zoom-in": '<circle cx="10.5" cy="10.5" r="7.5"/><path d="M21.5 21.5l-5.6-5.6M7.5 10.5h6M10.5 7.5v6"/>',
     "zoom-out": '<circle cx="10.5" cy="10.5" r="7.5"/><path d="M21.5 21.5l-5.6-5.6M7.5 10.5h6"/>',
     "pulse": '<path d="M2 12h4l3-8 5.5 16 3-8H22"/>',

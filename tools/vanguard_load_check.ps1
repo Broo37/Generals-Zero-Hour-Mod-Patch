@@ -3,7 +3,7 @@ param(
     [string]$Tag = "run",
     [int]$MaxSeconds = 150,
     [string]$Marker = "Shell::doPush() completed",
-    [string]$Exe = "$env:LOCALAPPDATA\Programs\GeneralsVanguard\generalszh.exe",
+    [string]$Exe = "C:\dev\GeneralsX-run\generalszh.exe",
     [string]$Save = "",
     [string[]]$Extra = @()
 )
@@ -12,7 +12,7 @@ param(
 # it and keeps a copy of its log (and the crash report) in a new folder under -OutDir. The player's own logs are
 # copied there first, because the game rotates them. No network game is started.
 #   powershell -File tools\vanguard_load_check.ps1 -OutDir <scratch folder>
-#   -Exe   another build of the game (ours: C:\dev\GeneralsX-run\generalszh.exe)
+#   -Exe   another build of the game (without it: the installed one, C:\dev\GeneralsX-run\generalszh.exe)
 #   -Save  a file name from the Save folder: load it too, saying yes to "made by another build", and wait for that
 $ErrorActionPreference = "Stop"
 $zh   = "C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"

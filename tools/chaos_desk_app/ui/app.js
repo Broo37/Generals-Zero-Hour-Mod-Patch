@@ -137,6 +137,7 @@
     "Groups all fire": "tank",
     "Promotion speed": "star",
     "Capture bar": "flag",
+    "Online play": "globe",
     "Mission subtitles": "speech",
     "Skip scenes with Space": "film",
     "Automatic saves": "save",
@@ -867,6 +868,11 @@
     captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
       "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
       function (on) { call("set_capture_bar", on); }));
+    var online = $("online-play");
+    online.innerHTML = "";
+    online.appendChild(flipRow(state.online_play === true, false, "Online play",
+      "Off: the game stays away from Vanguard\u2019s servers (no sign-in, no relay, no Discord status) and the Online button is grey. Matches in your own network are left alone. On: as Vanguard has it.", "",
+      function (on) { call("set_online_play", on); }));
     var allFire = $("groups-all-fire");
     allFire.innerHTML = "";
     allFire.appendChild(flipRow(state.groups_all_fire !== false, false, "Groups all fire",
@@ -1037,6 +1043,7 @@
     hint.appendChild(second);
     $("play").disabled = state.busy || !b.commit || (state.is_chaos && state.pending) || badSize;
     $("settings").disabled = state.busy;
+    $("settings").hidden = state.official_launcher === false;     // our own game needs it no more; the button goes with it
     $("restart").disabled = state.busy;
 
     showPage();
