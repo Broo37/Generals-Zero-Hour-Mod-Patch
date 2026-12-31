@@ -14,10 +14,11 @@ import time
 if __name__ == "__main__":      # started as a file: the repo is two folders up
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from tools import chaos_desk as cd, vanguard_mod as vm  # noqa: E402
+from tools import chaos_desk as cd, chaos_desk_keys as ck, chaos_desk_menus as cm, cool_card, vanguard_mod as vm  # noqa: E402
 
 UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "index.html")
 UNFINISHED = "The last build did not finish. Press Build first."
+NO_CARD = "Cool card needs an NVIDIA graphics card."
 NOT_BUILT = "Your add-on changes are not built yet. Press Build first."
 
 
@@ -42,7 +43,7 @@ class Api:
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
                  picker=None, folder_picker=None, modes=cd.monitor_modes, picture=cd.mod_picture, sleep=time.sleep,
-                 obsidian=cd.has_obsidian, recycler=cd.recycle):
+                 obsidian=cd.has_obsidian, recycler=cd.recycle, cool=cool_card):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -61,6 +62,8 @@ class Api:
         self._picture = picture
         self._obsidian = obsidian
         self._recycler = recycler
+        self._cool = cool
+        self._cool_lock = threading.Lock()          # one permission question at a time
         self._picker = picker or self._ask_picture
         self._folder_picker = folder_picker or self._ask_folder
         self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
@@ -75,6 +78,9 @@ class Api:
         self._pictures_dir = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PICTURE_DIR))
         self._done_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.DONE))
         self._backup_note = ""                      # what the last backup of this run did
+        self._menus_dir = os.path.join(os.path.dirname(settings_path), "menus")
+        self._menus_kept = (None, {}, {})
+        self._menus_lock = threading.Lock()         # reading a mod's menus takes seconds: once is enough
         cd.prune_pictures(self._pictures_dir)       # old map and screenshot pictures of our own cache
         available = [a["name"] for a in cd.list_addons(game_dir)]
         if self._settings["addons"] is None:       # first start: what GenLauncher has on is what the package holds
@@ -104,9 +110,9 @@ class Api:
             return {"build": {}, "zero_hour": cd.ZERO_HOUR, "mods": [{"name": cd.ZERO_HOUR, "ours": False}],
                     "mod": self._settings["mod"], "is_chaos": False,
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
-                    "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
+                    "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [], "engine_fixes": cd.engine_fixes(),
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
 
     def _read_state(self):
@@ -150,16 +156,25 @@ class Api:
             "busy": self._busy,
             "log": log,
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
+            "engine_fixes": cd.engine_fixes(),
             "hud": cd.hud_settings(self._user_dir),
+            "logo": dict(cd.logo_settings(self._user_dir), looks=list(cd.LOGO_LOOKS), places=list(cd.PICTURE_LOGOS)),
+            "general_look": cd.general_look(self._user_dir),
+            "medal_look": cd.medal_look(self._user_dir),
+            "honor_look": cd.honor_look(self._user_dir),
+            "side_pictures": self._side_pictures(),
             "rings": cd.rings_on(self._user_dir),
             "ring_look": cd.ring_look(self._user_dir),
             "guard": {"mode": cd.guard_mode(self._user_dir), "choices": list(cd.GUARD_MODES)},
+            "escort": cd.escort_on(self._user_dir),
+            "promotion": cd.promotion_speed(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
             "objectives": cd.objectives_on(self._user_dir),
             "aim_circles": cd.aim_circles_on(self._user_dir),
             "tooltip_card": cd.tooltip_card_on(self._user_dir),
             "tooltip_girl": cd.tooltip_girl_on(self._user_dir),
+            "selection_box": cd.selection_box(self._user_dir),
             "card_size": {"size": cd.card_size(self._user_dir), "choices": list(cd.CARD_SIZES)},
             "setting_pictures": cd.setting_pictures(),
             "looks": cd.battle_looks(self._user_dir),
@@ -173,7 +188,7 @@ class Api:
             "strikes": dict(cd.strikes_settings(self._user_dir), choices=list(cd.STRIKE_SECONDS)),
             "font": self._font_state(),
             "graphics": self._graphics_state(),
-            "keys": cd.keys_page(self._user_dir, self._settings["mod"], self._run_dir),
+            "keys": ck.page(self._user_dir, self._settings["mod"], self._my_keys(), self._run_dir),
             "saves": saves,
             "maps": maps,
             "shots": cd.shots_page(self._user_dir) if self._user_dir else None,
@@ -274,6 +289,8 @@ class Api:
     def _graphics_state(self):
         g = cd.graphics_settings(self._user_dir, self._modes)
         return dict(g, display_mode=self._settings.get("display_mode", cd.DISPLAY_MODES[0]),
+                    cool_card={"on": bool(self._settings.get("cool_card")) and self._cool.found(), "found": self._cool.found()},
+                    max_fps=cd.fps_cap(self._settings.get("max_fps")), max_fps_choices=list(cd.MAX_FPS),
                     display_modes=list(cd.DISPLAY_MODES), fullscreen_ok=cd.fullscreen_ok(g["size"], self._modes))
 
     def set_graphics(self, what, value):
@@ -290,11 +307,107 @@ class Api:
             self._save()
         return self._do(action)
 
+    def set_cool_card(self, on):
+        """Hold the graphics card back while the game runs. The first time Windows asks the user for permission."""
+        def action():
+            if self._running():
+                raise cd.DeskError(cd.CLOSE_FIRST)
+            if not self._cool_lock.acquire(blocking=False):
+                return                                      # the question is still on the screen
+            try:
+                if on and not self._cool.found():
+                    raise cd.DeskError(NO_CARD)
+                if on and not self._cool.ready():
+                    self._cool.setup()
+                self._settings["cool_card"] = bool(on)
+                self._save()
+            finally:
+                self._cool_lock.release()
+        return self._do(action)
+
+    def set_max_fps(self, cap):
+        def action():
+            if type(cap) is not int or cap not in cd.MAX_FPS:
+                raise cd.DeskError("That is not a Max FPS choice.")
+            if self._running():
+                raise cd.DeskError(cd.CLOSE_FIRST)
+            self._settings["max_fps"] = cap
+            self._save()
+        return self._do(action)
+
     def set_option(self, what, value):
         return self._do(lambda: cd.set_option(self._user_dir, what, value, running=self._running))
 
     def set_hotkeys(self, what, value):
         return self._do(lambda: cd.set_hotkeys(self._user_dir, what, value, running=self._running))
+
+    # ---- the Keys page: the user's own keys (tools/chaos_desk_keys.py). `edits` are the page's unsaved changes.
+
+    def _my_keys(self):
+        return ck.clean_store(self._settings.get("keys"))
+
+    def _keep_keys(self, store):
+        self._settings["keys"] = store
+        self._save()
+
+    def _menus(self):
+        """(the picked mod's button menus, who holds each file) for the build buttons, kept until an archive changes."""
+        patches, path = os.path.join(self._run_dir, "GeneralsXPatch"), self._mod_path()
+        with self._menus_lock:
+            mark = cm.mark(path, self._game_dir, patches)
+            if self._menus_kept[0] != mark:
+                data = cm.menus(path, self._menus_dir, self._game_dir, patches)
+                self._menus_kept = (mark, data, cm.holders(path, self._game_dir, patches) if data else {})
+            return self._menus_kept[1:]
+
+    def try_key(self, edits, action, key, mods):
+        """What stands in the way of one key the user pressed; nothing is written."""
+        try:
+            return ck.try_key(self._user_dir, self._my_keys(), edits, action, key, mods)
+        except cd.DeskError as e:
+            return {"error": str(e)}
+
+    def save_keys(self, edits):
+        def action():
+            letters = isinstance(edits, dict) and edits.get("buttons")
+            known = set(self._menus()[0].get("buttons", {})) if letters else None
+            self._keep_keys(ck.save(self._user_dir, self._my_keys(), edits, self._run_dir, self._running, known))
+        return self._do(action)
+
+    def use_my_keys(self, on):
+        return self._do(lambda: self._keep_keys(ck.switch(self._user_dir, self._my_keys(), bool(on), self._run_dir,
+                                                          self._running)))
+
+    def key_menus(self):
+        """The build buttons of the picked mod: {"mod", "menus", "buttons": {id: {"name", "now", "was"}}}. Not part of
+        the state: the page asks when the Keys page is open."""
+        try:
+            data = self._menus()[0]
+            letters = ck.button_letters(data, self._user_dir, self._my_keys())
+        except cd.DeskError:
+            data, letters = {}, {}
+        return {"mod": self._settings["mod"], "menus": data.get("menus", []),
+                "buttons": {b: {"name": i["name"], "now": letters[b][0], "was": letters[b][1]}
+                            for b, i in data.get("buttons", {}).items()} if data else {}}
+
+    def fix_letters(self, letters, menu=None):
+        """{button: a free letter} for every button that has no key because another one of its menu has it. `letters`:
+        {button: letter or ""} as the page shows them; `menu`: one menu, or None for all."""
+        data = self._menus()[0]
+        if not data or not isinstance(letters, dict):
+            return {}
+        known = {b: str(x) for b, x in letters.items() if b in data["buttons"]}
+        return cm.fix(data, known, ck.bare_letters(self._user_dir, self._my_keys()), menu)
+
+    def button_picture(self, button, large=False):
+        """One build button's picture as a data URI, "" when it has none."""
+        import base64
+        data, files = self._menus()
+        try:
+            png = cm.button_picture(data["buttons"][button]["image"], data, files)
+        except Exception:                           # noqa: BLE001 - a picture we cannot read is no picture
+            return ""
+        return "data:image/png;base64," + base64.b64encode(png).decode("ascii") if png else ""
 
     def set_strikes(self, what, value):
         return self._do(lambda: cd.set_strikes(self._user_dir, what, value, running=self._running))
@@ -336,6 +449,12 @@ class Api:
     def set_guard(self, mode):
         return self._do(lambda: cd.set_guard(self._user_dir, mode, running=self._running))
 
+    def set_escort(self, on):
+        return self._do(lambda: cd.set_escort(self._user_dir, bool(on), running=self._running))
+
+    def set_promotion_speed(self, speed):
+        return self._do(lambda: cd.set_promotion_speed(self._user_dir, speed, running=self._running))
+
     def set_subtitles(self, on):
         return self._do(lambda: cd.set_subtitles(self._user_dir, bool(on), running=self._running))
 
@@ -350,6 +469,9 @@ class Api:
 
     def set_tooltip_card(self, on):
         return self._do(lambda: cd.set_tooltip_card(self._user_dir, bool(on), running=self._running))
+
+    def set_selection_box(self, look):
+        return self._do(lambda: cd.set_selection_box(self._user_dir, look, running=self._running))
 
     def set_card_size(self, size):
         return self._do(lambda: cd.set_card_size(self._user_dir, size, running=self._running))
@@ -435,22 +557,51 @@ class Api:
             file_types=("Pictures (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif)",)) if self._window else None
         return picked[0] if picked else None
 
-    def choose_picture(self):
+    def _side_pictures(self):
+        """{side: {"on", "path"}}: which sides have a picture of their own, and where the user took it from."""
+        kept = self._settings.get("side_picture_files") or {}
+        return {side: {"on": on, "path": (kept.get(side) or os.path.join(self._user_dir, cd.SIDE_PICTURE.format(side)))
+                       if on else ""} for side, on in cd.side_pictures(self._user_dir).items()}
+
+    def _keep_picture_file(self, side, source):
+        if side is None:
+            self._settings["picture_file"] = source
+        else:
+            files = dict(self._settings.get("side_picture_files") or {})
+            files.pop(side, None)
+            self._settings["side_picture_files"] = dict(files, **({side: source} if source else {}))
+        self._save()
+
+    def set_logo_look(self, look):
+        return self._do(lambda: cd.set_logo_look(self._user_dir, look, running=self._running))
+
+    def set_general_look(self, look):
+        return self._do(lambda: cd.set_general_look(self._user_dir, look, running=self._running))
+
+    def set_medal_look(self, look):
+        return self._do(lambda: cd.set_medal_look(self._user_dir, look, running=self._running))
+
+    def set_honor_look(self, look):
+        return self._do(lambda: cd.set_honor_look(self._user_dir, look, running=self._running))
+
+    def set_picture_logo(self, place):
+        return self._do(lambda: cd.set_picture_logo(self._user_dir, place, running=self._running))
+
+    def choose_picture(self, side=None):
+        """The picture for every side, or the one shown only while playing `side`."""
         def action():
             if self._running():                     # before the dialog: no point picking a file that will be refused
                 raise cd.DeskError(cd.CLOSE_FIRST)
             source = self._picker()
             if source:
-                cd.set_picture(self._user_dir, source, running=self._running)
-                self._settings["picture_file"] = source
-                self._save()
+                cd.set_picture(self._user_dir, source, running=self._running, side=side)
+                self._keep_picture_file(side, source)
         return self._do(action)
 
-    def remove_picture(self):
+    def remove_picture(self, side=None):
         def action():
-            cd.clear_picture(self._user_dir, running=self._running)
-            self._settings["picture_file"] = None
-            self._save()
+            cd.clear_picture(self._user_dir, running=self._running, side=side)
+            self._keep_picture_file(side, None)
         return self._do(action)
 
     def apply(self):
@@ -533,15 +684,25 @@ class Api:
             if mode == "fullscreen" and not cd.fullscreen_ok(
                     cd.graphics_settings(self._user_dir, self._modes)["size"], self._modes):
                 raise cd.DeskError(cd.BAD_FULLSCREEN)
+            mine = self._my_keys()
+            if ck.count(mine):                          # another launcher may have written the key files since
+                ck.ensure(self._user_dir, mine, self._run_dir)
+            cd.keep_engine_fixes(self._user_dir)
             recorder = bool(self._settings.get("recorder", True))
             if recorder:
                 cd.keep_log(self._user_dir)             # the last session's diary, before the game replaces its log
             cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir, recorder=recorder,
-                                  display_mode=mode)
+                                  display_mode=mode, max_fps=self._settings.get("max_fps"))
+            cmd["env"].update(cd.dxvk_env(self._user_dir, os.path.dirname(self._settings_path)))
             try:
                 game = self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
             except OSError as e:
                 raise cd.DeskError(f"The game did not start: {e}") from e
+            if self._settings.get("cool_card"):
+                try:
+                    self._cool.start()                      # it lets go of the card by itself when the game is over
+                except cd.DeskError as e:
+                    self._message = str(e)
             cd.note_play(self._settings["mod"], self._plays_path)      # for the Saves page: which mod a save is from
             self._step_aside(game)
         return self._do(action)

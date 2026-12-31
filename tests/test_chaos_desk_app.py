@@ -10,6 +10,30 @@ from tools.chaos_desk_app import app as desk_app
 from tests.test_chaos_desk import FakeBuilder, YAML
 
 
+class FakeCool:
+    """tools/cool_card.py without Windows: the permission is given unless `refuse` says why not."""
+    def __init__(self):
+        self.card, self.set_up, self.refuse, self.calls = True, False, "", []
+
+    def found(self):
+        return self.card
+
+    def ready(self):
+        return self.set_up
+
+    def _call(self, name):
+        if self.refuse:
+            raise cd.DeskError(self.refuse)
+        self.calls.append(name)
+
+    def setup(self):
+        self._call("setup")
+        self.set_up = True
+
+    def start(self):
+        self._call("start")
+
+
 class ApiTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -38,6 +62,7 @@ class ApiTests(unittest.TestCase):
         self.started, self.opened, self.binned = [], [], []
         self.builder = FakeBuilder()
         self.warned = []
+        self.cool = FakeCool()
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -55,7 +80,7 @@ class ApiTests(unittest.TestCase):
                     running=lambda: self.is_running, builder=self.builder, start=start, opener=self.opened.append,
                     official=self.official, yaml_path=self.yaml, threaded=False,
                     warn=lambda mod_dir: self.warned.append(mod_dir) or ["WARNING: loose file"], obsidian=lambda: False,
-                    recycler=lambda path: self.binned.append(path) or os.remove(path))
+                    recycler=lambda path: self.binned.append(path) or os.remove(path), cool=self.cool)
         args.update(kw)
         return desk_app.Api(**args)
 
@@ -65,6 +90,13 @@ class ApiTests(unittest.TestCase):
     def write_options(self, text):
         with open(os.path.join(os.path.dirname(self.mods), "Options.ini"), "w", encoding="latin-1", newline="") as f:
             f.write(text)
+
+    def test_play_on_native_and_on_classic(self):
+        for renderer, want in (("native", True), ("classic", False)):
+            self.write_options(f"GXRenderer = {renderer}\r\n")
+            self.api().play()
+            self.assertEqual("DXVK_CONFIG_FILE" in self.started[-1][1]["env"], want)
+        self.assertEqual(self.api().state()["graphics"]["renderer_ran"], ["", ""])
 
     def test_graphics_in_the_state_and_a_click(self):
         api = self.graphics_api()
@@ -83,6 +115,54 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(cd.load_settings(self.settings)["display_mode"], "window")
         api.play()
         self.assertEqual(self.started[0][0][-1], "-win")
+
+    def test_cool_card(self):
+        api = self.graphics_api()
+        self.assertEqual(api.state()["graphics"]["cool_card"], {"on": False, "found": True})
+        api.play()
+        self.assertEqual(self.cool.calls, [])                                # off: Windows is not even asked
+        s = api.set_cool_card(True)                                          # the first time: Windows asks the user
+        self.assertEqual((s["graphics"]["cool_card"]["on"], s["message"], self.cool.calls), (True, "", ["setup"]))
+        self.api().play()                                                    # also after Field Desk was opened again
+        self.assertEqual((len(self.started), self.cool.calls), (2, ["setup", "start"]))
+        api.set_cool_card(False)
+        api.set_cool_card(True)
+        self.assertEqual(self.cool.calls, ["setup", "start"])                # permission is asked once only
+
+    def test_cool_card_without_permission_or_card(self):
+        api = self.graphics_api()
+        self.cool.refuse = "No permission."
+        s = api.set_cool_card(True)
+        self.assertEqual((s["graphics"]["cool_card"]["on"], s["message"]), (False, "No permission."))
+        self.assertFalse(cd.load_settings(self.settings)["cool_card"])
+        self.cool.refuse, self.cool.card = "", False
+        self.assertEqual(api.set_cool_card(True)["message"], desk_app.NO_CARD)
+        self.assertEqual(api.state()["graphics"]["cool_card"], {"on": False, "found": False})
+        self.cool.card, self.is_running = True, True
+        self.assertEqual(api.set_cool_card(True)["message"], cd.CLOSE_FIRST)
+
+    def test_the_game_starts_even_when_the_limit_does_not(self):
+        api = self.graphics_api()
+        api.set_cool_card(True)
+        self.cool.refuse = "The card limit did not start."
+        self.assertEqual(api.play()["message"], "The card limit did not start.")
+        self.assertEqual(len(self.started), 1)
+
+    def test_max_fps_reaches_play(self):
+        api = self.graphics_api()
+        s = api.state()["graphics"]
+        self.assertEqual((s["max_fps"], s["max_fps_choices"]), (0, [0, 120, 90]))
+        for junk in (100, "120", None, True):
+            self.assertEqual(api.set_max_fps(junk)["message"], "That is not a Max FPS choice.")
+        api.play()
+        self.assertNotIn("-fps", self.started[-1][0])
+        self.assertEqual(api.set_max_fps(120)["graphics"]["max_fps"], 120)
+        self.assertEqual(cd.load_settings(self.settings)["max_fps"], 120)
+        self.api().play()                                   # also after Field Desk was closed and opened again
+        self.assertEqual(self.started[-1][0][-2:], ["-fps", "120"])
+        self.is_running = True
+        self.assertEqual(api.set_max_fps(90)["message"], cd.CLOSE_FIRST)
+        self.assertEqual(cd.load_settings(self.settings)["max_fps"], 120)
 
     def test_fullscreen_needs_a_size_the_monitor_has(self):
         api = self.graphics_api()
@@ -110,6 +190,63 @@ class ApiTests(unittest.TestCase):
     def test_the_state_carries_the_keys_page(self):
         keys = self.api().state()["keys"]
         self.assertEqual((keys["found"], keys["sections"], keys["can"]), (False, [], False))
+
+    def keys_api(self, **kw):
+        """An Api with a key list, a build that knows two actions, and a mod with one menu of two clashing buttons."""
+        from tools import bigfile
+        user = os.path.dirname(self.mods)
+        row = "map\t{}\tKEY_{}\tNONE\tDOWN\tGAME\tCONTROL\t{}\t\n"
+        self.put(os.path.join(user, cd.KEYS_LIST),
+                 ("# GXKeyList 1\n# mod=\n" + row.format("SCATTER", "X", "Scatter") + row.format("STOP", "S", "Stop")).encode())
+        self.put(os.path.join(self.run, "generalszh.exe"), b"GXKeyList.txt\0SCATTER\0STOP\0")
+        bigfile.write_big(os.path.join(self.mods, vm.MOD_NAME, "V001_a.big"), {
+            r"Data\INI\CommandButton.ini": b"CommandButton Cmd_A\n TextLabel = L:A\nEnd\nCommandButton Cmd_B\n TextLabel = L:B\nEnd\n",
+            r"Data\INI\CommandSet.ini": b"CommandSet SetA\n 1 = Cmd_A\n 2 = Cmd_B\nEnd\n",
+            r"Data\Generals.str": b"L:A\n\"&Tank\"\nEND\nL:B\n\"&Truck\"\nEND\nL:U\n\"Factory\"\nEND\nL:S\n\"Kwai\"\nEND\n",
+            r"Data\INI\Object\a.ini": b"Object Fac\n DisplayName = L:U\n Side = K\n CommandSet = SetA\nEnd\n",
+            r"Data\INI\PlayerTemplate.ini": b"PlayerTemplate P\n Side = K\n DisplayName = L:S\nEnd\n"})
+        return self.api(**kw)
+
+    def test_changing_keys_from_the_page(self):
+        api = self.keys_api()
+        menus = api.key_menus()
+        self.assertEqual((menus["mod"], [m["name"] for m in menus["menus"]]), (vm.MOD_NAME, ["Factory"]))
+        self.assertEqual(menus["buttons"], {"Cmd_A": {"name": "Tank", "now": "t", "was": "t"},
+                                            "Cmd_B": {"name": "Truck", "now": "t", "was": "t"}})
+        self.assertEqual(api.fix_letters({"Cmd_A": "t", "Cmd_B": "t", "Nothing": "t"}, "SetA"), {"Cmd_B": "r"})
+        edits = {"keys": {"SCATTER": {"key": "KEY_S", "mods": "NONE"}}, "buttons": {"Cmd_B": "r"}}
+        self.assertEqual(api.try_key({"keys": {}, "buttons": {}}, "SCATTER", "KEY_S", "NONE")["clash"]["id"], "STOP")
+        self.assertIn("caps", api.try_key({"keys": {"STOP": {"key": "KEY_X", "mods": "NONE"}}}, "SCATTER", "KEY_S", "NONE"))
+        self.assertIn("error", api.try_key({}, "NOTHING", "KEY_S", "NONE"))
+        self.assertIn("both on S", api.save_keys(edits)["message"])
+        self.assertEqual(cd.load_settings(self.settings)["keys"], {})                    # refused: nothing kept
+        edits["keys"]["STOP"] = {"key": "KEY_X", "mods": "NONE"}
+        s = api.save_keys(edits)
+        self.assertEqual((s["message"], s["keys"]["changes"], s["keys"]["letters"]), ("", 3, {"Cmd_B": "r"}))
+        self.assertEqual(api.key_menus()["buttons"]["Cmd_B"], {"name": "Truck", "now": "r", "was": "t"})
+        self.assertIn("does not know that button", api.save_keys({"buttons": {"Cmd_Z": "r"}})["message"])
+        # a new window has them too; the switch turns them off and on
+        api = self.api()
+        self.assertFalse(api.use_my_keys(False)["keys"]["on"])
+        self.assertEqual(api.key_menus()["buttons"]["Cmd_B"]["now"], "t")
+        self.assertEqual(api.use_my_keys(True)["keys"]["changes"], 3)
+        self.is_running = True
+        self.assertEqual(api.use_my_keys(False)["message"], cd.CLOSE_FIRST)
+
+    def test_play_writes_the_keys_again_when_they_are_gone(self):
+        api = self.keys_api()
+        api.save_keys({"keys": {"SCATTER": {"key": "KEY_D", "mods": "CTRL"}}})
+        path = os.path.join(os.path.dirname(self.mods), cd.USER_KEYS)
+        os.remove(path)
+        api.play()
+        with open(path) as f:
+            self.assertIn("CommandMap SCATTER", f.read())
+        self.assertEqual(len(self.started), 1)
+
+    def test_play_leaves_the_key_files_alone_without_changes(self):
+        api = self.keys_api()
+        api.play()
+        self.assertFalse(os.path.exists(os.path.join(os.path.dirname(self.mods), cd.USER_KEYS)))
 
     def test_the_state_carries_the_build_step_only_while_building(self):
         seen = []
@@ -147,13 +284,13 @@ class ApiTests(unittest.TestCase):
 
     def test_only_page_methods_are_public(self):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
-        self.assertEqual(public, ["addon_picture", "apply", "backup", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
-                                  "choose_picture", "dismiss",
+        self.assertEqual(public, ["addon_picture", "apply", "backup", "button_picture", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
+                                  "choose_picture", "dismiss", "fix_letters", "key_menus",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_display_mode", "set_first_person", "set_font",
-                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_hotkeys", "set_hud", "set_map_done",
-                                  "set_names", "set_objectives", "set_option", "set_patch", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
-                                  "shot_picture", "state", "storage", "toggle_addon"])
+                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_first_person", "set_font", "set_general_look",
+                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_honor_look", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done", "set_max_fps", "set_medal_look",
+                                  "set_names", "set_objectives", "set_option", "set_patch", "set_picture_logo", "set_promotion_speed", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_selection_box", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
+                                  "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
         s = self.api().state()
@@ -480,6 +617,57 @@ class ApiTests(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")))
         self.assertEqual(api.choose_picture.__self__ is api and len(asked), 1)
 
+    def test_a_picture_for_one_side(self):
+        from PIL import Image
+        source = os.path.join(self.root, "general.png")
+        Image.new("RGB", (400, 400), (10, 20, 30)).save(source)
+        api = self.api(picker=lambda: source)
+        self.assertEqual(api.state()["side_pictures"]["gla"], {"on": False, "path": ""})
+        s = api.choose_picture("gla")
+        self.assertEqual((s["side_pictures"]["gla"], s["hud"]["picture"], s["message"]), ({"on": True, "path": source}, False, ""))
+        self.assertEqual(self.api().state()["side_pictures"]["gla"]["path"], source)    # kept over a restart
+        self.assertIn("A picture can be for", api.choose_picture("boss")["message"])
+        s = api.remove_picture("gla")
+        self.assertEqual((s["side_pictures"]["gla"], s["message"]), ({"on": False, "path": ""}, ""))
+        self.assertEqual(self.api().state()["side_pictures"]["gla"], {"on": False, "path": ""})
+
+    def test_faction_logo_rows(self):
+        api = self.api()
+        self.assertEqual(api.state()["logo"], {"look": "default", "place": "corner", "looks": ["default", "flat", "metal"],
+                                               "places": ["off", "corner", "behind"]})
+        self.assertEqual(api.set_logo_look("metal")["logo"]["look"], "metal")
+        self.assertEqual(api.set_picture_logo("behind")["logo"]["place"], "behind")
+        self.is_running = True
+        s = api.set_logo_look("flat")
+        self.assertEqual((s["logo"]["look"], s["message"]), ("metal", cd.CLOSE_FIRST))
+
+    def test_general_icon_row(self):
+        api = self.api()
+        self.assertEqual(api.state()["general_look"], "default")
+        s = api.set_general_look("flat")
+        self.assertEqual((s["general_look"], s["logo"]["look"], s["message"]), ("flat", "default", ""))
+        self.is_running = True
+        s = api.set_general_look("metal")
+        self.assertEqual((s["general_look"], s["message"]), ("flat", cd.CLOSE_FIRST))
+
+    def test_challenge_medals_row(self):
+        api = self.api()
+        self.assertEqual(api.state()["medal_look"], "default")
+        s = api.set_medal_look("metal")
+        self.assertEqual((s["medal_look"], s["general_look"], s["message"]), ("metal", "default", ""))
+        self.is_running = True
+        s = api.set_medal_look("flat")
+        self.assertEqual((s["medal_look"], s["message"]), ("metal", cd.CLOSE_FIRST))
+
+    def test_skirmish_medals_row(self):
+        api = self.api()
+        self.assertEqual(api.state()["honor_look"], "default")
+        s = api.set_honor_look("metal")
+        self.assertEqual((s["honor_look"], s["medal_look"], s["message"]), ("metal", "default", ""))
+        self.is_running = True
+        s = api.set_honor_look("flat")
+        self.assertEqual((s["honor_look"], s["message"]), ("metal", cd.CLOSE_FIRST))
+
     def test_a_picture_from_before_the_path_was_kept_shows_the_games_own_copy(self):
         own = os.path.join(self.root, "Docs", "Textures", "GXOwnPicture.tga")
         os.makedirs(os.path.dirname(own), exist_ok=True)
@@ -598,6 +786,10 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.state()["guard"], {"mode": "plain", "choices": ["plain", "close", "hold"]})
         self.assertEqual(api.set_guard("hold")["guard"]["mode"], "hold")
         self.assertEqual(api.set_guard("plain")["guard"]["mode"], "plain")
+        self.assertIs(api.state()["escort"], True)
+        self.assertIs(api.set_escort(False)["escort"], False)
+        self.assertEqual(api.state()["promotion"]["speed"], 100)
+        self.assertEqual(api.set_promotion_speed(200)["promotion"]["speed"], 200)
         self.assertIs(api.state()["subtitles"], False)
         self.assertIs(api.set_subtitles(True)["subtitles"], True)
         self.assertIs(api.set_subtitles(False)["subtitles"], False)
@@ -614,6 +806,8 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.set_tooltip_card(True)["tooltip_card"], True)
         self.assertEqual(api.state()["card_size"], {"size": "compact", "choices": ["large", "tight", "compact", "small"]})
         self.assertEqual(api.set_card_size("large")["card_size"]["size"], "large")
+        self.assertEqual(api.state()["selection_box"], "units")
+        self.assertEqual(api.set_selection_box("kinds")["selection_box"], "kinds")
         self.assertIs(api.state()["tooltip_girl"], True)
         self.assertIs(api.set_tooltip_girl(False)["tooltip_girl"], False)
         self.assertIs(api.set_tooltip_girl(True)["tooltip_girl"], True)

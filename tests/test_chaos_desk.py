@@ -60,13 +60,13 @@ class Folders(unittest.TestCase):
 class SettingsTests(Folders):
     def test_defaults_when_there_is_no_file(self):
         self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
-                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None})
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "cool_card": False, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
 
     def test_round_trip(self):
         path = self.path("ChaosDesk", "settings.json")
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
         self.assertEqual(cd.load_settings(path),
-                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None})
+                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "cool_card": False, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": [], "applying": ["A"]}, path)
         self.assertEqual(cd.load_settings(path)["applying"], ["A"])
 
@@ -78,8 +78,26 @@ class SettingsTests(Folders):
         self.assertEqual(cd.load_settings(path)["addons"], None)
         with open(path, "w") as f:
             json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
-        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None})
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "cool_card": False, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
 
+
+    def test_cool_card_in_the_settings(self):
+        path = self.path("ChaosDesk", "settings.json")
+        for junk in ("yes", 1, None, []):
+            self.write("ChaosDesk\\settings.json", json.dumps({"cool_card": junk}).encode())
+            self.assertIs(cd.load_settings(path)["cool_card"], False)
+        cd.save_settings({"mod": "Zero Hour", "cool_card": True}, path)
+        self.assertIs(cd.load_settings(path)["cool_card"], True)
+
+    def test_max_fps_in_the_settings(self):
+        path = self.path("ChaosDesk", "settings.json")
+        self.assertEqual(cd.load_settings(path)["max_fps"], 0)
+        for junk in ("120", 121, -1, None, True, False, 120.0, [120]):
+            self.write("ChaosDesk\\settings.json", json.dumps({"max_fps": junk}).encode())
+            self.assertIs(type(cd.load_settings(path)["max_fps"]), int)
+            self.assertEqual(cd.load_settings(path)["max_fps"], 0, junk)
+        cd.save_settings({"mod": "Zero Hour", "max_fps": 120}, path)
+        self.assertEqual(cd.load_settings(path)["max_fps"], 120)
 
     def test_display_mode_in_the_settings(self):
         self.assertEqual(cd.load_settings(self.path("ChaosDesk", "settings.json"))["display_mode"], "borderless")
@@ -318,6 +336,36 @@ class PlayTests(Folders):
                          {"GX_REC": "1", "GX_GFX": "1", "GX_HITCH": "100"})
         self.assertNotIn("GX_REC", cd.play_command(self.mod, self.run, self.game)["env"])
 
+    def test_native_gets_its_own_dxvk_file(self):
+        """The old game's dxvk.conf (textureMemory = 0) lies in the folder the game starts in; Native refuses it."""
+        user, desk = self.path("user"), self.path("desk")
+        os.makedirs(user)
+        for text in (None, "GXRenderer = classic\r\n"):
+            if text:
+                self.write("user\\Options.ini", text.encode())
+            self.assertEqual(cd.dxvk_env(user, desk), {})
+        self.assertFalse(os.path.exists(desk))
+        self.write("user\\Options.ini", b"GXRenderer = Native\r\n")
+        path = os.path.join(desk, "vanguard-dxvk.conf")
+        self.assertEqual(cd.dxvk_env(user, desk), {"DXVK_CONFIG_FILE": path})
+        with open(path) as f:
+            options = [r for r in f.read().splitlines() if r and not r.startswith("#")]
+        self.assertEqual(options, ["dxvk.logLevel = info"])
+        self.write("blocked", b"")                                  # no folder can be made there: the game still starts
+        self.assertEqual(cd.dxvk_env(user, self.path("blocked", "x")), {})
+
+    def test_what_the_last_game_really_ran_on(self):
+        user = self.path("user")
+        os.makedirs(user)
+        self.assertEqual(cd.renderer_ran(user), ["", ""])
+        for line, want in (("[GXNATIVE] session=native device=\"RTX\" uuid=1", ["native", ""]),
+                           ("[GXNATIVE] session=classic reason=\"dxvk config: a not reproduced\" row=S5",
+                            ["classic", "dxvk config: a not reproduced"]),
+                           ("[GXNATIVE] session=classic reason=compat-graphics backend_reason=x", ["classic", "compat-graphics"]),
+                           ("[GXGFX] backend=dxvk", ["", ""])):
+            self.write("user\\" + cd.GAME_LOG, ("first\n" + line + "\nlast\n").encode())
+            self.assertEqual(cd.renderer_ran(user), want)
+
     def test_play_command_zero_hour(self):
         self.assertEqual(cd.play_command(None, self.run, self.game)["args"], [self.exe, "-useCwd"])
 
@@ -363,6 +411,14 @@ class PlayTests(Folders):
         for mode, flags in (("borderless", []), ("window", ["-win"]), ("fullscreen", ["-fullscreen"]), ("junk", [])):
             args = cd.play_command(self.mod, self.run, self.game, display_mode=mode)["args"]
             self.assertEqual(args, [self.exe, "-mod", self.mod, "-useCwd"] + flags)
+
+    def test_play_command_max_fps(self):
+        usual = [self.exe, "-mod", self.mod, "-useCwd"]
+        for cap, flags in ((0, []), (120, ["-fps", "120"]), (90, ["-fps", "90"]), (7, []), ("120", []), (None, []), (True, [])):
+            self.assertEqual(cd.play_command(self.mod, self.run, self.game, max_fps=cap)["args"], usual + flags)
+        self.assertEqual(cd.play_command(self.mod, self.run, self.game)["args"], usual)      # as it was
+        self.assertEqual(cd.play_command(self.mod, self.run, self.game, display_mode="window", max_fps=90)["args"],
+                         usual + ["-win", "-fps", "90"])
 
     def test_monitor_modes(self):
         listed = [(800, 600), (1920, 1080), (1920, 1080)]
@@ -1299,6 +1355,147 @@ class HudTests(unittest.TestCase):
         self.assertFalse(cd.hud_settings(self.user)["picture"])
         cd.clear_picture(self.user, running=lambda: False)             # twice is fine
 
+    def test_a_side_has_its_own_picture(self):
+        cd.set_picture(self.user, self.picture((400, 400)), running=lambda: False, side="china")
+        self.assertEqual(self.read(), "PlayerPictureChina = 1000\r\n")
+        self.assertTrue(os.path.isfile(os.path.join(self.user, "Textures", "GXOwnPicture_china.tga")))
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_PICTURE)))       # the one for every side is not touched
+        self.assertEqual(cd.side_pictures(self.user), {"usa": False, "china": True, "gla": False})
+        self.assertFalse(cd.hud_settings(self.user)["picture"])
+        cd.clear_picture(self.user, running=lambda: False, side="china")
+        self.assertEqual(self.read(), "PlayerPictureChina = 0\r\n")
+        self.assertEqual(cd.side_pictures(self.user), {"usa": False, "china": False, "gla": False})
+        for change in (lambda: cd.set_picture(self.user, self.picture(), running=lambda: False, side="..\\x"),
+                       lambda: cd.clear_picture(self.user, running=lambda: False, side="boss")):
+            with self.assertRaises(cd.DeskError):
+                change()
+        self.assertEqual(cd.side_pictures(None), {"usa": False, "china": False, "gla": False})
+
+    def test_faction_logo_looks(self):
+        self.assertEqual(cd.logo_settings(None), {"look": "default", "place": "corner"})
+        with open(os.path.join(self.user, cd.OPTIONS_FILE), "w") as f:
+            f.write("Resolution = 2560 1600\n")
+        cd.set_logo_look(self.user, "flat", running=lambda: False)
+        first = {}
+        for side in cd.SIDES:
+            for name, edge in (("GXLogo_", 512), ("GXLogoSmall_", 128)):
+                with open(os.path.join(self.user, "Textures", f"{name}{side}.tga"), "rb") as f:
+                    first[name + side] = tga = f.read()
+                self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                                 (edge, edge, 32, 18 + edge * edge * 4))
+                self.assertEqual(tga[18:22], bytes(4))                  # see-through around the logo
+        self.assertEqual((self.read(), cd.logo_settings(self.user)["look"]), ("PlayerLogoLook = 1\r\n", "flat"))
+        cd.set_logo_look(self.user, "metal", running=lambda: False)
+        with open(os.path.join(self.user, "Textures", "GXLogo_usa.tga"), "rb") as f:
+            self.assertNotEqual(f.read(), first["GXLogo_usa"])
+        self.assertEqual(self.read(), "PlayerLogoLook = 2\r\n")
+        cd.set_logo_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.logo_settings(self.user)["look"]), ("PlayerLogoLook = 0\r\n", "default"))
+        with self.assertRaises(cd.DeskError):
+            cd.set_logo_look(self.user, "gold", running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_logo_look(self.user, "flat", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_the_big_logo_keeps_its_shape_on_the_users_screen(self):
+        for screen in ((2560, 1600), (1920, 1080), (1024, 768)):
+            big, small = cd._logo_pictures("metal", "china", screen)      # the China logo is nearly round
+            left, top, right, bottom = big.getbbox()
+            shown = ((right - left) / 512 * cd.LOGO_BOX[0] * screen[0] / 1920) / ((bottom - top) / 512 * cd.LOGO_BOX[1] * screen[1] / 1080)
+            self.assertAlmostEqual(shown, 942 / 1006, delta=0.02)
+            self.assertEqual((big.size, small.size), ((512, 512), (128, 128)))
+            box = small.getbbox()
+            self.assertTrue(box[0] >= 16 and box[1] >= 16 and box[2] <= 112 and box[3] <= 112)
+
+    def test_general_icon_looks(self):
+        self.assertEqual((cd.general_look(None), cd.general_look(self.user)), ("default", "default"))
+        cd.set_general_look(self.user, "metal", running=lambda: False)
+        seen = set()
+        for name in cd.GENERALS + cd.SIDES:                          # a plain side wears our faction logo
+            with open(os.path.join(self.user, "Textures", f"GXGeneral_{name}.tga"), "rb") as f:
+                tga = f.read()
+            self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                             (64, 64, 32, 18 + 64 * 64 * 4))
+            rows = [tga[18 + y * 256:18 + y * 256 + 256] for y in range(64)]
+            self.assertEqual(b"".join(rows[:8] + rows[56:]), bytes(256 * 16))       # the game cuts these 8 off all around
+            self.assertTrue(any(tga[18 + 3::4]))
+            seen.add(tga)
+        self.assertEqual(len(seen), 15)                              # fifteen different pictures
+        self.assertEqual((self.read(), cd.general_look(self.user)), ("PlayerGeneralLook = 2\r\n", "metal"))
+        self.assertEqual(cd.logo_settings(self.user)["look"], "default")    # the faction logo is a switch of its own
+        cd.set_general_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.general_look(self.user)), ("PlayerGeneralLook = 0\r\n", "default"))
+        self.write("PlayerGeneralLook = 9\r\n")
+        self.assertEqual(cd.general_look(self.user), "default")
+        with self.assertRaises(cd.DeskError):
+            cd.set_general_look(self.user, "gold", running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_general_look(self.user, "flat", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_medal_looks(self):
+        self.assertEqual((cd.medal_look(None), cd.medal_look(self.user)), ("default", "default"))
+        cd.set_medal_look(self.user, "metal", running=lambda: False)
+        seen, light = set(), {}
+        for name in cd.GENERALS:
+            for state in ("", "_over", "_picked"):                   # plain, under the mouse, picked
+                with open(os.path.join(self.user, "Textures", f"GXMedal_{name}{state}.tga"), "rb") as f:
+                    tga = f.read()
+                self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                                 (128, 128, 32, 18 + 128 * 128 * 4))
+                rows = [tga[18 + y * 512:18 + y * 512 + 512] for y in range(128)]
+                self.assertEqual(b"".join(rows[:16] + rows[112:]), bytes(512 * 32))     # the game cuts these 16 off all around
+                seen.add(tga)
+                light[name, state] = sum(tga[18 + 3::4])
+            self.assertGreater(light[name, "_picked"], light[name, ""])     # the picked one has a glow around it
+        self.assertEqual(len(seen), 36)
+        self.assertEqual((self.read(), cd.medal_look(self.user)), ("PlayerMedalLook = 2\r\n", "metal"))
+        self.assertEqual(cd.general_look(self.user), "default")      # the general icon is a switch of its own
+        cd.set_medal_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.medal_look(self.user)), ("PlayerMedalLook = 0\r\n", "default"))
+        self.write("PlayerMedalLook = 9\r\n")
+        self.assertEqual(cd.medal_look(self.user), "default")
+        with self.assertRaises(cd.DeskError):
+            cd.set_medal_look(self.user, "gold", running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_medal_look(self.user, "flat", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_honor_looks(self):
+        self.assertEqual((cd.honor_look(None), cd.honor_look(self.user)), ("default", "default"))
+        for look, number in (("flat", 1), ("metal", 2)):
+            cd.set_honor_look(self.user, look, running=lambda: False)
+            seen = set()
+            for medal in cd.HONORS:
+                for step in ("bronze", "silver", "gold"):
+                    with open(os.path.join(self.user, "Textures", f"GXHonor_{medal}_{step}.tga"), "rb") as f:
+                        tga = f.read()
+                    self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                                     (256, 256, 32, 18 + 256 * 256 * 4))
+                    rows = [tga[18 + y * 1024:18 + y * 1024 + 1024] for y in range(256)]
+                    self.assertEqual(b"".join(rows[:16] + rows[240:]), bytes(1024 * 32))     # the game cuts these 16 off
+                    self.assertEqual(rows[128][128 * 4 + 3], 255)            # no see-through middle
+                    seen.add(tga)
+            self.assertEqual(len(seen), 36)
+            self.assertEqual((self.read(), cd.honor_look(self.user)), (f"PlayerHonorLook = {number}\r\n", look))
+        self.assertEqual(cd.medal_look(self.user), "default")        # the Challenge medals are a switch of their own
+        cd.set_honor_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.honor_look(self.user)), ("PlayerHonorLook = 0\r\n", "default"))
+        with self.assertRaises(cd.DeskError):
+            cd.set_honor_look(self.user, "gold", running=lambda: False)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_honor_look(self.user, "flat", running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_logo_place(self):
+        for place, number in (("behind", 2), ("off", 0), ("corner", 1)):
+            cd.set_picture_logo(self.user, place, running=lambda: False)
+            self.assertEqual((self.read(), cd.logo_settings(self.user)["place"]), (f"PlayerPictureLogo = {number}\r\n", place))
+        self.write("PlayerPictureLogo = 9\r\nPlayerLogoLook = 7\r\n")
+        self.assertEqual(cd.logo_settings(self.user), {"look": "default", "place": "corner"})
+        with self.assertRaises(cd.DeskError):
+            cd.set_picture_logo(self.user, "top", running=lambda: False)
+
     def test_a_line_without_its_file_is_no_picture(self):
         self.write("PlayerPicture = 750\r\n")
         self.assertFalse(cd.hud_settings(self.user)["picture"])
@@ -1318,6 +1515,31 @@ class HudThemeTests(unittest.TestCase):
             with self.assertRaises(cd.DeskError) as e:
                 cd.set_hud(user, "theme", True, running=lambda: True)
             self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+
+class EngineFixTests(unittest.TestCase):
+    def test_the_fix_is_listed_as_on_and_required(self):
+        rows = cd.engine_fixes()
+        self.assertEqual([r["key"] for r in rows], ["PassengersOffGrid", "AiDozerSearchOnce"])
+        self.assertTrue(all(r["on"] and r["required"] and r["name"] and r["note"] for r in rows))
+
+    def test_a_fix_switched_off_by_hand_is_switched_on_again(self):
+        with tempfile.TemporaryDirectory() as user:
+            with open(os.path.join(user, cd.HUD_FILE), "w", newline="") as f:
+                f.write("PlayerHudIcons = 1\r\nPassengersOffGrid = 0\r\n")
+            cd.keep_engine_fixes(user)
+            with open(os.path.join(user, cd.HUD_FILE), newline="") as f:
+                self.assertEqual(f.read(), "PlayerHudIcons = 1\r\nPassengersOffGrid = 1\r\n")
+
+    def test_a_file_without_the_line_is_left_as_it_is(self):
+        with tempfile.TemporaryDirectory() as user:
+            with open(os.path.join(user, cd.HUD_FILE), "w", newline="") as f:
+                f.write("PlayerHudIcons = 1\r\n")
+            cd.keep_engine_fixes(user)
+            with open(os.path.join(user, cd.HUD_FILE), newline="") as f:
+                self.assertEqual(f.read(), "PlayerHudIcons = 1\r\n")
+            cd.keep_engine_fixes(os.path.join(user, "none"))        # no folder, no error
+            cd.keep_engine_fixes("")
 
 
 class RingsAndFontTests(unittest.TestCase):
@@ -1631,6 +1853,20 @@ class SubtitleTests(unittest.TestCase):
                 f.write(line + "\r\n")
             self.assertEqual(cd.card_size(self.user), "compact", line)
 
+    def test_the_selection_box_has_three_looks_and_a_picture_a_unit_without_a_line(self):
+        self.assertEqual((cd.selection_box(self.user), cd.selection_box("")), ("units", "units"))
+        for look, number in (("off", 0), ("kinds", 1), ("units", 2)):
+            cd.set_selection_box(self.user, look, running=self.closed)
+            self.assertEqual((self.text(), cd.selection_box(self.user)), (f"PickTypes = {number}\r\n", look))
+        for value, look in (("9", "units"), ("-3", "off"), ("no", "off")):      # as the game reads them
+            with open(os.path.join(self.user, "GXHud.ini"), "w", newline="") as f:
+                f.write(f"PickTypes = {value}\r\n")
+            self.assertEqual(cd.selection_box(self.user), look, value)
+        with self.assertRaises(cd.DeskError):
+            cd.set_selection_box(self.user, "grid", running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_selection_box(self.user, "off", running=lambda: True)
+
     def test_her_comment_on_the_card_is_on_until_the_file_says_0(self):
         self.assertTrue(cd.tooltip_girl_on(self.user))
         self.assertTrue(cd.tooltip_girl_on(""))
@@ -1690,6 +1926,15 @@ class SubtitleTests(unittest.TestCase):
         cd.set_all_battle_looks(self.user, True, running=self.closed)
         self.assertEqual({r["key"]: r["value"] for r in cd.battle_looks(self.user)},
                          dict({row[1]: row[2] for row in cd.BATTLE_LOOKS}, CameraShakeStrength=50))
+
+    def test_the_toxin_fog_stays_off_until_the_player_picks_it(self):
+        fog = lambda: next(r for r in cd.battle_looks(self.user) if r["key"] == "ToxinFog")
+        self.assertEqual(fog()["value"], 0)
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual(fog()["value"], 0)
+        cd.set_battle_look(self.user, "ToxinFog", 2, running=self.closed)
+        self.assertEqual(fog()["value"], 2)
+        self.assertIn("Native", fog()["note"])
 
     def test_every_battle_effect_has_a_drawn_icon(self):
         ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")
@@ -1912,6 +2157,62 @@ class GuardTests(unittest.TestCase):
         self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
         with self.assertRaises(cd.DeskError):
             cd.set_guard(self.user, "always", running=self.closed)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
+
+
+class EscortAndPromotionTests(unittest.TestCase):
+    """The rows Escorts keep up and Promotion speed: a line each in the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.closed = lambda: False
+
+    def write(self, text):
+        with open(os.path.join(self.user, cd.HUD_FILE), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def text(self):
+        with open(os.path.join(self.user, cd.HUD_FILE), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_nothing_set_is_escorts_on_and_normal_speed(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.escort_on(user), True)
+            self.assertEqual(cd.promotion_speed(user), {"speed": 100, "choices": [50, 100, 150, 200, 300, 500]})
+
+    def test_the_escort_switch_writes_its_line_and_leaves_the_others(self):
+        self.write("GuardNoChase = 1\r\n")
+        cd.set_escort(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "GuardNoChase = 1\r\nGuardEscort = 0\r\n")
+        self.assertIs(cd.escort_on(self.user), False)
+        cd.set_escort(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "GuardNoChase = 1\r\nGuardEscort = 1\r\n")
+        self.assertIs(cd.escort_on(self.user), True)
+
+    def test_each_speed_is_written_and_read_back(self):
+        for speed in cd.PROMOTION_SPEEDS:
+            cd.set_promotion_speed(self.user, speed, running=self.closed)
+            self.assertEqual(self.text(), f"PromotionSpeed = {speed}\r\n")
+            self.assertEqual(cd.promotion_speed(self.user)["speed"], speed)
+
+    def test_a_hand_made_speed_reads_as_the_game_reads_it(self):
+        for written, speed in (("0", 100), ("-5", 100), ("10", 50), ("9000", 500), ("fast", 100)):
+            self.write(f"PromotionSpeed = {written}\n")
+            self.assertEqual(cd.promotion_speed(self.user)["speed"], speed, written)
+        self.write("PromotionSpeed = 125\n")
+        self.assertEqual(cd.promotion_speed(self.user), {"speed": 125, "choices": [50, 100, 125, 150, 200, 300, 500]})
+
+    def test_nothing_changes_while_the_game_runs_or_for_a_wrong_speed(self):
+        for change in (lambda: cd.set_escort(self.user, False, running=lambda: True),
+                       lambda: cd.set_promotion_speed(self.user, 200, running=lambda: True)):
+            with self.assertRaises(cd.DeskError) as e:
+                change()
+            self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        for wrong in (125, 0, "200", None):
+            with self.assertRaises(cd.DeskError):
+                cd.set_promotion_speed(self.user, wrong, running=self.closed)
         self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
 
 

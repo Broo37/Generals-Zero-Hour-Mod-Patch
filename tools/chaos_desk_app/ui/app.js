@@ -49,6 +49,8 @@
     // Graphics
     "Screen size": "resize",
     "Window": "window",
+    "Max FPS": "gauge",
+    "Cool card": "snow",
     "New renderer": "chip",
     "Smooth edges": "curve",
     "Detail": "sliders",
@@ -102,7 +104,15 @@
     "Pictures instead of words": "shapes",
     "Faction colours": "palette",
     "Power bar": "bolt",
+    "Faction logo": "medal",
+    "General icon": "star",
+    "Challenge medals": "medal",
+    "Skirmish medals": "medal",
     "Your picture in the emblem box": "crest",
+    "Your picture as USA": "picture",
+    "Your picture as China": "picture",
+    "Your picture as GLA": "picture",
+    "Logo with your picture": "corner",
     "Range rings": "rings",
     "Ring look": "palette",
     "Strike warnings": "alert",
@@ -117,9 +127,12 @@
     "Letter corner": "corner",
     "Zoom-out height": "zoom-out",
     "Guard orders": "shield",
+    "Escorts keep up": "speed",
+    "Promotion speed": "star",
     "Mission subtitles": "speech",
     "Objective list": "check",
     "Aim circles": "focus",
+    "Selected units": "shapes",
     "Tooltip cards": "tag",
     "Her comment on the card": "speech",
     "Tooltip card size": "resize",
@@ -145,6 +158,8 @@
     // First person: the other rows bring their own too (FIRST_PERSON)
     "All of it": "again"
   };
+
+  var PICTURE_SIDES = ["usa", "china", "gla"];
 
   function rowIcon(name, icon) {
     var ic = el("span", "ic rowic");
@@ -417,7 +432,14 @@
     list.appendChild(pickRow("Window", "Borderless fills the screen and lets you switch to other windows quickly.", "",
       buttons("Window", [["borderless", "Borderless"], ["window", "Window"], ["fullscreen", "Fullscreen"]], g.display_mode,
         function (v) { call("set_display_mode", v); })));
-    list.appendChild(pickRow("New renderer", "Vanguard\u2019s new way of drawing the game. Go back to Classic if something looks wrong.", "",
+    list.appendChild(pickRow("Max FPS", "The most pictures a second the game draws. Lower keeps the laptop cooler. Screen is your monitor\u2019s own rate.", "",
+      buttons("Max FPS", g.max_fps_choices.map(function (n) { return [n, n ? String(n) : "Screen"]; }), g.max_fps,
+        function (v) { call("set_max_fps", Number(v)); })));
+    list.appendChild(flipRow(g.cool_card.on, !g.cool_card.found, "Cool card", "Holds the graphics card at 1300 MHz while you play: a much cooler laptop. "
+      + "Windows asks for permission the first time only.", g.cool_card.found ? "" : "NVIDIA cards only", function (on) { call("set_cool_card", on); }));
+    var ran = g.renderer === "native" ? g.renderer_ran : ["", ""];
+    list.appendChild(pickRow("New renderer", "Vanguard\u2019s new way of drawing the game. Go back to Classic if something looks wrong."
+      + (ran[0] === "native" ? " Your last game ran on Native." : ran[0] ? " Your last game fell back to Classic: " + ran[1] + "." : ""), "",
       buttons("New renderer", [["classic", "Classic"], ["native", "Native"]], g.renderer, set("renderer"))));
     list.appendChild(pickRow("Smooth edges", "Smooths the jagged edges of units and buildings. Higher costs more FPS.", "",
       dropdown("Smooth edges", [[0, "Off"], [2, "2x"], [4, "4x"], [8, "8x"]], g.smooth, false, set("smooth"))));
@@ -636,6 +658,11 @@
         p.required ? "required" : p.missing ? "not in this copy" : "",
         function (on) { call("set_patch", p.file, on); }, PATCH_ICON));
     });
+    var fixes = $("engine-fixes");
+    fixes.innerHTML = "";
+    (state.engine_fixes || []).forEach(function (f) {
+      fixes.appendChild(flipRow(f.on, true, f.name, f.note, "required", function () {}, PATCH_ICON));
+    });
 
     var h = state.hud || { icons: false, bar: "old", picture: false };
     var hud = $("hud");
@@ -666,6 +693,40 @@
     showPath("picture-path", (state.paths || {}).picture);
     $("picture-choose").disabled = state.busy;
     $("picture-remove").disabled = state.busy || !h.picture;
+    PICTURE_SIDES.forEach(function (side) {
+      var own = (state.side_pictures || {})[side] || { on: false, path: "" };
+      $("picture-state-" + side).textContent = own.on ? "chosen" : h.picture ? "the one above" : "none";
+      showPath("picture-path-" + side, own.path);
+      $("picture-choose-" + side).disabled = state.busy;
+      $("picture-remove-" + side).disabled = state.busy || !own.on;
+    });
+    var lg = state.logo || { look: "default", place: "corner" };
+    var logos = $("logos");
+    logos.innerHTML = "";
+    logos.appendChild(withPicture(pickRow("Faction logo",
+      "The USA, China and GLA logo in the box at the right end of the bar, on the corner badge and beside your general\u2019s name. Default is the game\u2019s own.", "",
+      buttons("Faction logo", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], lg.look,
+        function (v) { call("set_logo_look", v); })), "Faction logo", "The two new sets: USA, China and GLA"));
+    logos.appendChild(withPicture(pickRow("General icon",
+      "Your general\u2019s badge at the right end of the money row, and on the score screen after a match. Default is the game\u2019s own.", "",
+      buttons("General icon", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.general_look || "default",
+        function (v) { call("set_general_look", v); })), "General icon", "The two new sets, four generals a side"));
+    logos.appendChild(withPicture(pickRow("Challenge medals",
+      "The generals\u2019 round medals on the map of the Generals Challenge menu. Default is the game\u2019s own.", "",
+      buttons("Challenge medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.medal_look || "default",
+        function (v) { call("set_medal_look", v); })), "Challenge medals", "Each medal: plain, under the mouse, picked"));
+    logos.appendChild(withPicture(pickRow("Skirmish medals",
+      "Twelve medals with bronze, silver and gold in the Skirmish menu, for superweapons fired, wins with each side, things built and things destroyed. They count in missions too. Default is the game\u2019s own Battle Honors.", "",
+      buttons("Skirmish medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.honor_look || "default",
+        function (v) { call("set_honor_look", v); })), "Skirmish medals", "The twelve medals: bronze, silver and gold"));
+    var anyPicture = h.picture || PICTURE_SIDES.some(function (s) { return ((state.side_pictures || {})[s] || {}).on; });
+    logos = $("picture-logo");
+    logos.innerHTML = "";
+    logos.appendChild(pickRow("Logo with your picture",
+      "Where the logo goes while your picture has its box: a small badge on the corner, or the big logo behind the picture. Behind shows only where the picture is see-through.",
+      anyPicture ? "" : "needs a picture",
+      buttons("Logo with your picture", [["corner", "Corner badge"], ["behind", "Behind the picture"], ["off", "No logo"]], lg.place,
+        function (v) { call("set_picture_logo", v); })));
 
     var rings = $("rings");
     rings.innerHTML = "";
@@ -681,6 +742,8 @@
       "The circle under the mouse while you aim Guard, a power or an area weapon moves, closes in and flashes on the click, and selected guards show the spot they hold. Off gives the game\u2019s plain circle.", "",
       function (on) { call("set_aim_circles", on); }), "Aim circles", "Six shots from a loaded game: gold is Guard, the other colours are powers"));
     var k = state.strikes || { on: true, seconds: 60, choices: [] };
+    rings = $("warnings");
+    rings.innerHTML = "";
     rings.appendChild(flipRow(k.on, false, "Strike warnings",
       "A box and a siren before an enemy superweapon is ready, and a red ring where an enemy power lands.", "",
       function (on) { call("set_strikes", "on", on); }));
@@ -710,15 +773,25 @@
     subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
       "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
       function (on) { call("set_objectives", on); }));
+    subs.appendChild(withPicture(pickRow("Selected units",
+      "The box at the bottom right when you select different kinds of units together. Every unit: a small picture for each one with its health, in pages; click keeps one, Ctrl+click its kind, Shift+click takes it out. Each kind: one picture a kind with its count. Off: the first unit only, as the game made it.", "",
+      buttons("Selected units", [["units", "Every unit"], ["kinds", "Each kind"], ["off", "Off"]], state.selection_box || "units",
+        function (v) { call("set_selection_box", v); })), "Selected units", "Every unit, and each kind"));
+    subs = $("cards");
+    subs.innerHTML = "";
     subs.appendChild(withPicture(flipRow(state.tooltip_card !== false, false, "Tooltip cards",
       "The tooltip of a unit or a building you can build is a card: bars for armour, attack, range and speed (each against the best of the open build menu, the best one wears a crown), and GND / AIR badges for what it can hit. Off gives the lines of text.", "",
       function (on) { call("set_tooltip_card", on); }), "Tooltip cards", "A drawing on a screenshot, with sample numbers"));
+    subs = $("card-girl");
+    subs.innerHTML = "";
     subs.appendChild(flipRow(state.tooltip_girl !== false, false, "Her comment on the card",
       "Your faction girl says one line about the unit at the foot of its tooltip card, with her explaining face: what it is best at among the buttons shown, and what it cannot hit. Needs Tooltip cards and the faction girls on.", "",
       function (on) { call("set_tooltip_girl", on); }));
     drawEffects();
     drawPerson();
     var sv = state.salvage || { on: false, cost: 4000, seconds: 60 };
+    subs = $("salvage");
+    subs.innerHTML = "";
     subs.appendChild(flipRow(sv.on === true, false, "Full Salvage upgrade",
       "A new upgrade on the GLA Black Market ($" + sv.cost + ", " + sv.seconds + " s): every vehicle that can use salvage gets its full salvage level at once, and so do the ones you build or capture later. For matches against the computer.", "",
       function (on) { call("set_salvage", on); }));
@@ -758,6 +831,26 @@
       btn.disabled = state.busy;
       btn.addEventListener("click", function () { call("set_guard", c[0]); });
       guard.appendChild(btn);
+    });
+    var escort = $("escort");
+    escort.innerHTML = "";
+    escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
+      "Units you order to guard a moving unit drive beside it, at its speed, and still fight what comes near. Off: they drive to where it was, stop, and set off again. Not for jets, and not in LAN or online matches.", "",
+      function (on) { call("set_escort", on); }));
+    var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
+    var promo = $("promotion-speed");
+    promo.innerHTML = "";
+    rowHead(promo, "Promotion speed");
+    ps.choices.forEach(function (c) {
+      var btn = el("button", "", c === 100 ? "Normal" : c + "%");
+      btn.type = "button";
+      btn.title = c === 100 ? "General's points as the mod gives them."
+        : "Your kills and special abilities give " + c + "% of the general's points. The computer's stay normal, a mission's highest rank stays, and LAN or online matches stay normal.";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", ps.speed === c ? "true" : "false");
+      btn.disabled = state.busy;
+      btn.addEventListener("click", function () { call("set_promotion_speed", c); });
+      promo.appendChild(btn);
     });
     var st = state.steps || { now: 60, have: [60] };
     var steps = $("sim-steps");
@@ -885,7 +978,7 @@
     first.appendChild(el("b", "", state.mod));
     if (state.is_chaos) first.appendChild(document.createTextNode(" with " + addonsOn + (addonsOn === 1 ? " add-on" : " add-ons")));
     var screen = g ? ({ borderless: "Borderless", window: "Window", fullscreen: "Fullscreen" }[g.display_mode] || "Borderless")
-      + ", " + (g.size ? g.size[0] + " x " + g.size[1] : "the monitor\u2019s own size") + ". " : "";
+      + ", " + (g.size ? g.size[0] + " x " + g.size[1] : "the monitor\u2019s own size") + (g.max_fps ? ", " + g.max_fps + " FPS" : "") + ". " : "";
     second.textContent = why || screen + (state.is_chaos ? "Everything is built." : "Ready.");
     hint.appendChild(first);
     hint.appendChild(second);
@@ -1112,8 +1205,12 @@
     });
   }
 
-  // ---- the Keys page: what the game wrote at its last start; nothing here changes anything
+  // ---- the Keys page: the game's own list with the user's changes in it. Locked until "Edit keys" is pressed; what is
+  // changed then stays on the page (keyEdit) until Save sends it all at once.
   var keysDrawn = null;
+  var keyEdit = null;                  // null: locked. { keys: {id: {key, mods, caps}}, buttons: {id: letter, "none" or null}, open, busy }
+  var keyRows = {};                    // id -> the row as Python sent it
+  var keyMenus = null, keyMenusFor = null, menuSide = "", menuSet = "";
   // One small drawing per group (our own fixed table, never text from the file; 24 x 24, one line weight).
   var KEY_ICONS = {
     "Camera": '<path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>',
@@ -1126,19 +1223,386 @@
     "Speed and replay": '<path d="M13 19l9-7-9-7v14zM2 19l9-7-9-7v14z"/>',
     "Vanguard extras": '<path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>',
     "Our build": '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+    "No key yet": '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="4 3"/>',
     "Other": '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
   };
+
+  // Which key was pressed, by its place on the keyboard: the game reads the same places.
+  var KEY_CODES = { NumpadDecimal: "KPDEL", NumpadMultiply: "KPSTAR", NumpadSubtract: "KPMINUS", NumpadAdd: "KPPLUS", NumpadEnter: "KPENTER",
+    NumpadDivide: "KPSLASH", Backspace: "BACKSPACE", Enter: "ENTER", Space: "SPACE", Tab: "TAB", Minus: "MINUS", Equal: "EQUAL",
+    BracketLeft: "LBRACKET", BracketRight: "RBRACKET", Semicolon: "SEMICOLON", Quote: "APOSTROPHE", Backquote: "TICK", Backslash: "BACKSLASH",
+    Comma: "COMMA", Period: "PERIOD", Slash: "SLASH", ArrowUp: "UP", ArrowDown: "DOWN", ArrowLeft: "LEFT", ArrowRight: "RIGHT", Home: "HOME",
+    End: "END", PageUp: "PGUP", PageDown: "PGDN", Insert: "INS", Delete: "DEL" };
+  var KEY_MODS = ["NONE", "CTRL", "ALT", "CTRL_ALT", "SHIFT", "SHIFT_CTRL", "SHIFT_ALT", "SHIFT_ALT_CTRL"];      // Ctrl 1, Alt 2, Shift 4
+
+  function gameKey(e) {
+    var m = /^(?:Key([A-Z])|Digit(\d)|(F(?:[1-9]|1[0-2]))|Numpad(\d))$/.exec(e.code || "");
+    var name = m ? m[1] || m[2] || m[3] || "KP" + m[4] : KEY_CODES[e.code];
+    return name ? "KEY_" + name : "";
+  }
+
+  function heldWords(e) {
+    return [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean);
+  }
 
   function modWord(path) {
     var last = String(path || "").replace(/[\\\/]+$/, "").split(/[\\\/]/).pop();
     return last || (state ? state.zero_hour : "Zero Hour");
   }
 
+  function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  function keyChanges() { return keyEdit ? Object.keys(keyEdit.keys).length + Object.keys(keyEdit.buttons).length : 0; }
+
+  function keyChord(id) {              // the key an action has now, unsaved changes included
+    var e = keyEdit && has(keyEdit.keys, id) ? keyEdit.keys[id] : undefined, r = keyRows[id];
+    if (e) return { key: e.key, mods: e.mods, caps: e.caps };
+    return { key: r.chord[0], mods: r.chord[1], caps: r.keys };
+  }
+
+  function setKey(id, chord) {
+    var r = keyRows[id];
+    if (r.chord[0] === chord.key && r.chord[1] === chord.mods) delete keyEdit.keys[id];
+    else keyEdit.keys[id] = chord;
+  }
+
+  // One change taken back. The other half of a swap goes back with it, or two actions would sit on one key.
+  function undoKey(id) {
+    var r = keyRows[id];
+    delete keyEdit.keys[id];
+    Object.keys(keyEdit.keys).forEach(function (o) {
+      var e = keyEdit.keys[o];
+      if (r.chord[0] !== "KEY_NONE" && e.key === r.chord[0] && e.mods === r.chord[1]) undoKey(o);
+    });
+  }
+
+  function keyEditsToSend() {
+    var out = { keys: {}, buttons: Object.assign({}, keyEdit.buttons) };
+    Object.keys(keyEdit.keys).forEach(function (id) {
+      var e = keyEdit.keys[id];
+      out.keys[id] = { key: e.key, mods: e.mods };
+    });
+    return out;
+  }
+
+  function ask(name, args, done) {     // a question to Python that is not the state
+    if (sample) { setTimeout(function () { done(window.sampleKeys(name, args, keyRows, keyChord)); }, 0); return; }
+    if (!api() || !api()[name]) { done(null); return; }
+    api()[name].apply(null, args).then(done, function () { done(null); });
+  }
+
+  // The menus are asked for when the page opens, and again when the mod or the saved letters are others.
+  function askKeyMenus() {
+    var k = state && state.keys, mark = k && k.found && JSON.stringify([state.mod, k.on, k.letters]);
+    if (!mark || page !== "keys" || keyMenusFor === mark) return;
+    if (keyMenus && keyMenus.mod !== state.mod) {
+      keyMenus = null;
+      if (keyEdit) keyEdit.buttons = {};                          // another mod has other buttons and pictures
+      Object.keys(pics).forEach(function (p) { if (p.indexOf("button_picture|") === 0) delete pics[p]; });
+    }
+    keyMenusFor = mark;
+    ask("key_menus", [], function (got) {
+      if (keyMenusFor !== mark) return;
+      if (!got) { keyMenusFor = null; return; }
+      keyMenus = got;
+      redrawKeys();
+    });
+  }
+
+  function openKey(what) {
+    keyEdit.open = what;
+    redrawKeys();
+  }
+
+  function pressed(e) {
+    var open = keyEdit && keyEdit.open;
+    if (!open || page !== "keys" || keyEdit.busy) return;
+    // an answer with buttons is on the page: Tab, Enter and Space work them; every other key is a new try
+    if (open.said && !e.ctrlKey && !e.altKey && ["Tab", "Enter", "Space"].indexOf(e.code) >= 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.repeat) return;
+    if (e.code === "Escape") { openKey(null); return; }
+    if (open.button) {
+      if (e.code === "Backspace" || e.code === "Delete") setLetter(open.button, "");
+      else if (/^Key[A-Z]$/.test(e.code) && !e.ctrlKey && !e.altKey) setLetter(open.button, e.code.slice(3).toLowerCase());
+      else { open.said = { error: "A button takes one letter, A to Z. Backspace takes its letter away." }; redrawKeys(); }
+      return;
+    }
+    if (/^(Control|Alt|Shift|Meta|OS)/.test(e.code)) {
+      open.said = null;
+      open.caps = heldWords(e);
+      redrawKeys();
+      return;
+    }
+    var key = gameKey(e), mods = KEY_MODS[(e.ctrlKey ? 1 : 0) + (e.altKey ? 2 : 0) + (e.shiftKey ? 4 : 0)];
+    if (!key) { open.said = { error: "The game cannot use that key." }; redrawKeys(); return; }
+    tryKey(open, key, mods);
+  }
+
+  function tryKey(open, key, mods) {
+    ask("try_key", [keyEditsToSend(), open.id, key, mods], function (got) {
+      if (!keyEdit || keyEdit.open !== open) return;              // cancelled meanwhile
+      got = got || { error: "Field Desk could not check that key. Try again." };
+      open.caps = got.caps || [];
+      open.key = key;
+      open.mods = mods;
+      if (got.error || got.clash) { open.said = got; redrawKeys(); return; }
+      setKey(open.id, { key: key, mods: mods, caps: open.caps });
+      openKey(null);
+    });
+  }
+
+  function released(e) {
+    var open = keyEdit && keyEdit.open;
+    if (!open || open.button || open.said || page !== "keys" || !/^(Control|Alt|Shift)/.test(e.code)) return;
+    e.preventDefault();
+    open.caps = heldWords(e);
+    redrawKeys();
+  }
+
+  function takeKey(open, how) {        // the two answers to "another action has it"
+    var other = open.said.clash.id, mine = keyChord(open.id);
+    if (how === "swap") setKey(other, mine);
+    else setKey(other, { key: "KEY_NONE", mods: "NONE", caps: [] });
+    setKey(open.id, { key: open.key, mods: open.mods, caps: open.caps });
+    openKey(null);
+  }
+
+  function saveKeys() {
+    keyEdit.open = null;
+    keyEdit.busy = true;
+    redrawKeys();
+    var done = function (next) {
+      if (keyEdit) keyEdit.busy = false;
+      if (next && !next.message) keyEdit = null;                  // refused: the changes stay on the page
+      keysDrawn = null;
+      if (next) draw(next); else drawKeys();
+    };
+    if (sample) { done(window.sampleCall("save_keys", [keyEditsToSend(), keyRows])); return; }
+    api().save_keys(keyEditsToSend()).then(done, function (err) {
+      $("message").hidden = false;
+      $("message-text").textContent = "Field Desk hit an error: " + (err && err.message ? err.message : err);
+      done(null);
+    });
+  }
+
+  function editPressed() {             // one button: Edit keys, then Cancel, and Save as soon as something changed
+    if (!keyEdit) { keyEdit = { keys: {}, buttons: {}, open: null, busy: false }; redrawKeys(); }
+    else if (keyChanges()) saveKeys();
+    else { keyEdit = null; redrawKeys(); }
+  }
+
+  function redrawKeys() {
+    keysDrawn = null;
+    drawKeys();
+  }
+
+  function small(words, onclick, cls) {
+    var b = el("button", "mk" + (cls ? " " + cls : ""), words);
+    b.type = "button";
+    b.disabled = !!(keyEdit && keyEdit.busy);
+    b.addEventListener("click", onclick);
+    return b;
+  }
+
+  function capsInto(box, keys, cls) {
+    keys.forEach(function (c, i) {
+      if (i) box.appendChild(el("span", "plus", "+"));
+      box.appendChild(el("kbd", cls || "", c));
+    });
+    if (!keys.length) box.appendChild(el("span", "nokey", "No key"));
+  }
+
+  function drawKeyBar(k, found) {
+    var n = keyChanges(), b = $("keys-edit"), sw = $("keys-on");
+    $("keys-bar").hidden = !found;
+    if (!found) return;
+    b.className = "quiet" + (n ? " save" : "");
+    b.disabled = !!(keyEdit && keyEdit.busy) || (!keyEdit && state.busy);
+    b.querySelector(".label").textContent = !keyEdit ? "Edit keys" : keyEdit.busy ? "Saving" : n ? "Save" : "Cancel";
+    window.setIcon(b.querySelector(".ic"), !keyEdit ? "pencil" : n ? "save" : "cross");
+    $("keys-undo").hidden = !n;
+    $("keys-undo").disabled = !!(keyEdit && keyEdit.busy);
+    sw.innerHTML = "";
+    sw.appendChild(lever(k.on, !!keyEdit || !k.changes, "Use my keys", function (on) { call("use_my_keys", on); }));
+    sw.appendChild(el("b", "", "Use my keys"));
+    var words = keyEdit ? (n ? n + (n === 1 ? " change" : " changes") + " not saved yet" : "Click Change on a row, or a button's picture, then press the new key")
+      : !k.changes ? "You have not changed a key yet"
+      : !k.on ? "Off: the game uses its normal keys. Your " + k.changes + (k.changes === 1 ? " change is" : " changes are") + " kept"
+      : k.changes + (k.changes === 1 ? " change" : " changes") + (k.waiting ? ", from the game's next start" : ", in the game");
+    sw.appendChild(el("span", "words" + (n ? " due" : ""), words));
+  }
+
+  // ---- the build buttons: one menu at a time, as it stands on the game's bar
+  function letterOf(id) {              // the letter a button has now, unsaved changes included ("" for none)
+    var info = keyMenus.buttons[id], e = keyEdit && has(keyEdit.buttons, id) ? keyEdit.buttons[id] : undefined;
+    return e === undefined ? info.now : e === null ? info.was : e === "none" ? "" : e;
+  }
+
+  function putLetter(id, letter) {
+    var info = keyMenus.buttons[id];
+    if (letter === info.now) delete keyEdit.buttons[id];
+    else keyEdit.buttons[id] = letter === info.was ? null : letter || "none";
+  }
+
+  function setLetter(id, letter) {
+    putLetter(id, letter);
+    openKey(null);
+  }
+
+  function menuClashes(m) {            // letter -> the buttons that want it, first come first served
+    var by = {}, out = {};
+    m.buttons.forEach(function (b) { var l = letterOf(b); if (l) (by[l] = by[l] || []).push(b); });
+    Object.keys(by).forEach(function (l) { if (by[l].length > 1) out[l] = by[l]; });
+    return out;
+  }
+
+  function fixLetters(menu) {
+    var now = {};
+    Object.keys(keyMenus.buttons).forEach(function (b) { now[b] = letterOf(b); });
+    ask("fix_letters", [now, menu], function (got) {
+      if (!keyEdit || !got) return;
+      Object.keys(got).forEach(function (b) { putLetter(b, got[b]); });
+      redrawKeys();
+    });
+  }
+
+  function pickMenu() {                // a menu to start with: a builder with a clash, else the first with one
+    var bad = keyMenus.menus.filter(function (m) { return Object.keys(menuClashes(m)).length; });
+    var m = bad.filter(function (x) { return /dozer|worker/i.test(x.name); })[0] || bad[0] || keyMenus.menus[0];
+    menuSide = m.side;
+    menuSet = m.set;
+  }
+
+  function drawKeyMenus(found) {
+    var box = $("keys-menu"), menus = keyMenus && keyMenus.menus;
+    box.innerHTML = "";
+    box.hidden = !found || (keyMenus && !menus.length);
+    if (box.hidden) return;
+    var head = el("h3"), icon = el("span", "ic");
+    icon.setAttribute("data-size", "18");
+    window.setIcon(icon, "hammer");
+    head.appendChild(icon);
+    head.appendChild(el("span", "", "Build buttons"));
+    box.appendChild(head);
+    if (!menus) { box.appendChild(el("p", "", "Reading the button menus of " + state.mod + "\u2026")); return; }
+    var here = menus.filter(function (m) { return m.side === menuSide; });
+    if (!here.length) { pickMenu(); here = menus.filter(function (m) { return m.side === menuSide; }); }
+    var menu = here.filter(function (m) { return m.set === menuSet; })[0] || here[0];
+    menuSet = menu.set;
+    var sides = [], bad = 0;
+    menus.forEach(function (m) {
+      m.bad = Object.keys(menuClashes(m)).length;
+      if (m.bad) bad++;
+      if (sides.indexOf(m.side) < 0) sides.push(m.side);
+    });
+    function pick(label, options, value, onchange) {
+      var s = el("select");
+      s.setAttribute("aria-label", label);
+      options.forEach(function (o) { var e = el("option", "", o[1]); e.value = o[0]; e.selected = o[0] === value; s.appendChild(e); });
+      s.addEventListener("change", function () { onchange(s.value); if (keyEdit) keyEdit.open = null; redrawKeys(); });
+      head.appendChild(s);
+    }
+    pick("General", sides.map(function (s) { return [s, s]; }), menuSide, function (v) { menuSide = v; menuSet = ""; });
+    pick("Unit or building", here.map(function (m) { return [m.set, m.name + (m.bad ? "  (!)" : "")]; }), menuSet, function (v) { menuSet = v; });
+    var clash = menuClashes(menu), late = {}, wanted = {};
+    Object.keys(clash).forEach(function (l) { clash[l].forEach(function (b, i) { wanted[b] = 1; if (i) late[b] = 1; }); });
+    if (keyEdit && menu.bad) head.appendChild(small("Fix it for me", function () { fixLetters(menu.set); }, "strong"));
+    var grid = el("div", "g");
+    menu.buttons.forEach(function (id) {
+      var info = keyMenus.buttons[id], letter = letterOf(id), open = keyEdit && keyEdit.open && keyEdit.open.button === id;
+      var moved = keyEdit && has(keyEdit.buttons, id);
+      var b = el(keyEdit ? "button" : "div", "b" + (wanted[id] ? " bad" : "") + (open ? " ed" : "") + (moved ? " new" : ""));
+      var pic = el("span", "pic");
+      pic._ask = ["button_picture", id];
+      if ("button_picture|0|" + id in pics) loadLazy(pic); else if (lazy) lazy.observe(pic); else loadLazy(pic);
+      pic.appendChild(el("kbd", letter && !late[id] ? "" : "none", open ? "?" : letter ? letter.toUpperCase() : "\u2013"));
+      b.appendChild(pic);
+      b.appendChild(el("span", "nm", info.name));
+      if (letter !== info.was) b.appendChild(el("small", "", info.was ? "normally " + info.was.toUpperCase() : "normally no letter"));
+      if (keyEdit) {
+        b.type = "button";
+        b.disabled = keyEdit.busy;
+        b.setAttribute("aria-label", info.name + ", " + (letter ? "letter " + letter.toUpperCase() : "no letter") + ". Change it");
+        b.addEventListener("click", function () { openKey(open ? null : { button: id }); });
+      }
+      grid.appendChild(b);
+    });
+    box.appendChild(grid);
+    var foot = el("p"), open = keyEdit && keyEdit.open && keyEdit.open.button;
+    if (open && menu.buttons.indexOf(open) >= 0) {
+      foot.appendChild(el("b", "", "Press a letter for " + keyMenus.buttons[open].name + ". "));
+      foot.appendChild(document.createTextNode(keyEdit.open.said ? keyEdit.open.said.error + " " : "Backspace: no letter. Esc: leave it. "));
+      if (letterOf(open) !== keyMenus.buttons[open].was)
+        foot.appendChild(small("Back to normal", function () { setLetter(open, keyMenus.buttons[open].was); }));
+    } else if (menu.bad) {
+      foot.className = "due";
+      foot.textContent = Object.keys(clash).map(function (l) {
+        var names = clash[l].map(function (b) { return keyMenus.buttons[b].name; });
+        return names.length + " buttons want " + l.toUpperCase() + ": " + names[0] + " has it, " + names.slice(1).join(" and ") + (names.length > 2 ? " get" : " gets") + " no key.";
+      }).join(" ");
+    } else foot.textContent = "Every button here has a key of its own" + (menu.buttons.every(letterOf) ? "." : ", or none.");
+    box.appendChild(foot);
+    if (bad) {
+      var all = el("p", "all", (bad === 1 ? "1 menu of " : bad + " of the ") + menus.length + " menus in this mod " + (bad === 1 ? "has" : "have") + " two buttons on one letter (marked with !). ");
+      if (keyEdit) all.appendChild(small("Fix all of them", function () { fixLetters(null); }));
+      box.appendChild(all);
+    }
+  }
+
+  function keyRow(r, section) {
+    var li = el("li"), box = el("span", "caps"), what = el("span", "what"), end = el("span", "end");
+    var id = r.id, open = keyEdit && id && keyEdit.open && keyEdit.open.id === id ? keyEdit.open : null;
+    var moved = keyEdit && id && has(keyEdit.keys, id), now = id ? keyChord(id).caps : r.keys;
+    if (r.hold) box.appendChild(el("span", "hold", "Hold"));
+    if (open) box.appendChild(el("span", "waitkey", open.caps && open.caps.length ? open.caps.join(" + ") + (open.said ? "" : " + \u2026") : "Press the new key"));
+    else capsInto(box, now, moved ? "new" : "");
+    what.appendChild(el("span", "name", r.name));
+    if (r.yours && !moved) what.appendChild(el("span", "tag", "changed by you"));
+    if (moved) what.appendChild(el("span", "tag due", "not saved yet"));
+    if (r.description) what.appendChild(el("small", "", r.description));
+    var before = moved ? r.keys : r.was;
+    if (before && !open) what.appendChild(el("small", "", (moved ? "was " : "normally ") + (before.join(" + ") || "no key")));
+    if (open) {
+      li.className = "ed";
+      var acts = el("div", "acts"), said = open.said;
+      if (said) {
+        var c = said.clash;
+        what.appendChild(el("span", "said", said.error || open.caps.join(" + ") + " is already " + c.name + "."
+          + (c.swap ? "" : c.why && !c.clear ? " It cannot take " + (keyChord(id).caps.join(" + ") || "nothing") + " in return: " + c.why : "")));
+        if (c && c.swap) acts.appendChild(small("Swap the two", function () { takeKey(open, "swap"); }, "go"));
+        if (c && c.clear) acts.appendChild(small("Take it, " + c.name + " gets no key", function () { takeKey(open, "clear"); }));
+        what.appendChild(el("small", "", "Or press other keys."));
+      }
+      if (r.was && r.wasChord) acts.appendChild(small("Back to " + (r.was.join(" + ") || "no key"), function () { tryKey(open, r.wasChord[0], r.wasChord[1]); }));
+      if (r.clear && now.length) acts.appendChild(small("No key", function () { setKey(id, { key: "KEY_NONE", mods: "NONE", caps: [] }); openKey(null); }));
+      acts.appendChild(small("Leave it", function () { openKey(null); }));
+      what.appendChild(acts);
+    } else if (keyEdit && id) {
+      if (moved) end.appendChild(small("Undo", function () { undoKey(id); keyEdit.open = null; redrawKeys(); }));
+      var b = small("Change", function () { openKey({ id: id, caps: [], said: null }); });
+      b.setAttribute("aria-label", "Change the key of " + r.name);
+      end.appendChild(b);
+    } else if (keyEdit) {
+      end.appendChild(el("span", "fixed", "Fixed"));
+      end.title = r.fixed;
+    }
+    li.setAttribute("data-find", ((r.hold ? "hold " : "") + now.join(" + ") + " " + r.name + " " + r.description + " " + section
+      + (r.yours ? " changed by you" : "") + (moved ? " not saved yet" : "")).toLowerCase());
+    li.appendChild(box);
+    li.appendChild(what);
+    if (end.childNodes.length) li.appendChild(end);
+    return li;
+  }
+
   function drawKeys() {
-    var k = state && state.keys, mark = JSON.stringify([k, state && state.mod]);
+    var k = state && state.keys, mark = JSON.stringify([k, state && state.mod, state && state.busy]);
+    askKeyMenus();
     if (mark === keysDrawn) return;                        // a redraw would lose the place and the search text
     keysDrawn = mark;
     var list = $("keys-list"), lead = $("keys-lead");
+    var focused = document.activeElement && list.contains(document.activeElement);
     list.innerHTML = "";
     var found = !!(k && k.found);
     $("keys-find").hidden = !found;
@@ -1148,9 +1612,18 @@
     else if (!k.same_mod) lead.textContent = "This list is from " + modWord(k.mod) + ". Start the game with "
       + state.mod + " to refresh it.";
     else lead.textContent = "Keys of " + modWord(k.mod) + ", as the game had them at its last start ("
-      + new Date(k.when * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) + ").";
+      + new Date(k.when * 1000).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) + ")"
+      + (k.waiting ? ", with your changes." : ".");
     lead.className = found && !k.same_mod ? "stale" : "";
-    (found ? k.sections : []).forEach(function (s) {
+    keyRows = {};
+    var sections = found ? k.sections.slice() : [];
+    if (keyEdit && found && k.free.length) sections.push({ title: "No key yet", rows: k.free });
+    sections.forEach(function (s) { s.rows.forEach(function (r) { if (r.id) keyRows[r.id] = r; }); });
+    drawKeyBar(k, found);
+    drawKeyMenus(found);
+    // two columns filled by height: a row that opens moves only what is under it
+    var cols = [el("div", "col"), el("div", "col")], tall = [0, 0];
+    sections.forEach(function (s) {
       var box = el("section", "keysec"), ul = el("ul");
       var head = el("h3"), icon = el("span", "icon");
       icon.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
@@ -1159,30 +1632,20 @@
       head.appendChild(el("span", "", s.title));
       head.appendChild(el("span", "n", String(s.rows.length)));
       box.appendChild(head);
-      s.rows.forEach(function (r) {
-        var li = el("li"), caps = el("span", "caps"), what = el("span", "what");
-        if (r.hold) caps.appendChild(el("span", "hold", "Hold"));
-        r.keys.forEach(function (c, i) {
-          if (i) caps.appendChild(el("span", "plus", "+"));
-          caps.appendChild(el("kbd", "", c));
-        });
-        what.appendChild(el("span", "name", r.name));
-        if (r.yours) what.appendChild(el("span", "tag", "changed by you"));
-        if (r.description) what.appendChild(el("small", "", r.description));
-        li.setAttribute("data-find", ((r.hold ? "hold " : "") + r.keys.join(" + ") + " " + r.name + " " + r.description
-          + " " + s.title + (r.yours ? " changed by you" : "")).toLowerCase());
-        li.appendChild(caps);
-        li.appendChild(what);
-        ul.appendChild(li);
-      });
+      s.rows.forEach(function (r) { ul.appendChild(keyRow(r, s.title)); });
       box.appendChild(ul);
-      list.appendChild(box);
+      var at = tall[0] <= tall[1] ? 0 : 1;
+      tall[at] += 64 + s.rows.reduce(function (sum, r) { return sum + (r.description ? 68 : 48); }, 0);
+      cols[at].appendChild(box);
     });
-    var free = found ? k.unbound : [];
+    if (found) cols.forEach(function (c) { list.appendChild(c); });
+    var free = found && !keyEdit ? k.free : [];
     $("keys-unbound").hidden = !free.length;
     $("keys-unbound-head").textContent = free.length + (free.length === 1 ? " action has no key" : " actions have no key");
-    $("keys-unbound-names").textContent = free.join(", ");
+    $("keys-unbound-names").textContent = free.map(function (f) { return f.name; }).join(", ");
     filterKeys();
+    var next = list.querySelector("li.ed .acts button");
+    if (focused && next) next.focus({ preventScroll: true });
   }
 
   function filterKeys() {
@@ -1197,7 +1660,8 @@
       });
       box.hidden = !any;
     });
-    var found = !!(k && k.found), free = found ? k.unbound.length : 0;
+    var found = !!(k && k.found), free = found && !keyEdit ? k.free.length : 0;
+    $("keys-menu").classList.toggle("away", words.length > 0);
     $("keys-count").textContent = !found ? "" : shown + (shown === 1 ? " key shown" : " keys shown")
       + (free ? ", " + free + (free === 1 ? " action has no key" : " actions have no key") : "") + ".";
     $("keys-nomatch").hidden = !(found && words.length && !shown);
@@ -1577,6 +2041,70 @@
       if (s === section) $("section-" + s).setAttribute("aria-current", "true");
       else $("section-" + s).removeAttribute("aria-current");
     });
+    markFound();
+  }
+
+  // ---- Settings, Find a setting: the rows are read from the page itself, so a new row is found without a line here
+  var SECTIONS = ["graphics", "sound", "controls", "screen", "effects", "person", "patches", "storage"];
+  var found = null;                   // { section, name, until }: the row to blink; a draw rebuilds the rows, so it is kept by name
+
+  function settingRows() {
+    var rows = [];
+    SECTIONS.forEach(function (s) {
+      var root = $("settings-" + s), group = "";
+      var title = (root.querySelector(".title h2") || {}).textContent || "";
+      Array.prototype.forEach.call(root.querySelectorAll("h3.part, .switches > li, .choice, .picture, .storage > li"), function (n) {
+        if (n.matches("h3.part, li.head")) { group = n.textContent; return; }
+        var gone = n.closest("[hidden]"), name = n.querySelector(".name");
+        if ((gone && gone !== root) || !name || n.parentNode.closest(".switches > li, .choice, .picture")) return;
+        var note = n.querySelector(".note");
+        rows.push({ section: s, node: n, name: name.textContent, where: title + (group ? ", " + group : ""),
+          words: (name.textContent + " " + (note ? note.textContent : "") + " " + group + " " + title).toLowerCase() });
+      });
+    });
+    return rows;
+  }
+
+  function markFound() {
+    if (!found) return;
+    if (Date.now() > found.until || page !== "settings") {
+      Array.prototype.forEach.call(document.querySelectorAll(".sheet .found"), function (n) { n.classList.remove("found"); });
+      found = null;
+      return;
+    }
+    var row = settingRows().filter(function (r) { return r.section === found.section && r.name === found.name; })[0];
+    if (row && !row.node.classList.contains("found")) row.node.classList.add("found");
+    return row;
+  }
+
+  function goToSetting(row) {
+    section = row.section;
+    found = { section: row.section, name: row.name, until: Date.now() + 2200 };
+    showPage();
+    if (section === "storage") askStorage();
+    var hit = markFound();
+    if (hit) hit.node.scrollIntoView({ block: "center" });
+    setTimeout(markFound, 2300);
+  }
+
+  function drawSettingHits() {
+    var words = $("settings-search").value.toLowerCase().split(/\s+/).filter(Boolean), list = $("settings-hits");
+    list.innerHTML = "";
+    var hits = !words.length ? [] : settingRows().filter(function (r) {
+      return words.every(function (w) { return r.words.indexOf(w) >= 0; });
+    });
+    var inName = function (r) { return words.every(function (w) { return r.name.toLowerCase().indexOf(w) >= 0; }) ? 0 : 1; };
+    hits.sort(function (a, b) { return inName(a) - inName(b); });
+    hits.slice(0, 12).forEach(function (r) {
+      var li = el("li"), btn = el("button", "", r.name);
+      btn.type = "button";
+      btn.appendChild(el("small", "", r.where));
+      btn.addEventListener("click", function () { goToSetting(r); });
+      li.appendChild(btn);
+      list.appendChild(li);
+    });
+    list.hidden = !hits.length;
+    $("settings-nohit").hidden = !words.length || !!hits.length;
   }
 
   // ---- Settings, Disk space: asked for when the section opens (counting 200 map folders is not for every state)
@@ -1656,6 +2184,10 @@
   $("open-maps").addEventListener("click", function () { call("open_folder", "maps"); });
   $("picture-choose").addEventListener("click", function () { call("choose_picture"); });
   $("picture-remove").addEventListener("click", function () { call("remove_picture"); });
+  PICTURE_SIDES.forEach(function (side) {
+    $("picture-choose-" + side).addEventListener("click", function () { call("choose_picture", side); });
+    $("picture-remove-" + side).addEventListener("click", function () { call("remove_picture", side); });
+  });
   $("font-folder").addEventListener("click", function () { call("choose_font_folder"); });
   $("girls-folder").addEventListener("click", function () { call("choose_girls_folder"); });
   $("page-mods").addEventListener("click", function () { page = "mods"; showPage(); });
@@ -1695,6 +2227,11 @@
   $("saves-search").addEventListener("input", filterSaves);
   $("open-saves").addEventListener("click", function () { call("open_folder", "saves"); });
   $("keys-search").addEventListener("input", filterKeys);
+  $("keys-edit").addEventListener("click", editPressed);
+  $("keys-undo").addEventListener("click", function () { keyEdit.keys = {}; keyEdit.buttons = {}; keyEdit.open = null; redrawKeys(); });
+  window.addEventListener("keydown", pressed, true);           // before the page's own shortcuts
+  window.addEventListener("keyup", released, true);
+  $("keys-search").addEventListener("focus", function () { if (keyEdit && keyEdit.open) openKey(null); });
   $("page-settings").addEventListener("click", function () {
     page = page === "settings" ? "mods" : "settings";
     showPage();
@@ -1712,6 +2249,23 @@
       if (s === "person") call("state");
     });
   });
+  $("settings-search").addEventListener("input", drawSettingHits);
+  $("settings-search").addEventListener("keydown", function (e) {
+    var first = document.querySelector("#settings-hits button");
+    if (e.key === "Enter" && first) first.click();
+    if (e.key === "ArrowDown" && first) { e.preventDefault(); first.focus(); }
+    if (e.key === "Escape") { $("settings-search").value = ""; drawSettingHits(); }
+  });
+  $("settings-hits").addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    var all = Array.prototype.slice.call(document.querySelectorAll("#settings-hits button")), at = all.indexOf(document.activeElement);
+    e.preventDefault();
+    if (e.key === "ArrowUp" && at <= 0) $("settings-search").focus();
+    else (all[at + (e.key === "ArrowDown" ? 1 : -1)] || all[at]).focus();
+  });
+  window.addEventListener("keydown", function (e) {
+    if (e.ctrlKey && e.key.toLowerCase() === "f" && page === "settings") { e.preventDefault(); $("settings-search").focus(); $("settings-search").select(); }
+  });
   // the game's own First Person page writes the same lines: a game started some other way may have changed them
   window.addEventListener("focus", function () { if (page === "settings" && section === "person" && !sliding) call("state"); });
   // the rows of Game screen that stand in index.html
@@ -1724,6 +2278,14 @@
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|sound|controls|screen|effects|person|patches|storage)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
+    if (/sfind=/.test(location.search)) window.addEventListener("load", function () {          // ?sfind=zoom[&sgo=1]: the settings search
+      setTimeout(function () {
+        $("settings-search").value = decodeURIComponent(location.search.match(/sfind=([^&]+)/)[1]);
+        drawSettingHits();
+        var first = document.querySelector("#settings-hits button");
+        if (/sgo=1/.test(location.search) && first) first.click();
+      }, 120);
+    });
     if (page === "settings" && section === "storage") window.addEventListener("load", function () { setTimeout(askStorage, 50); });
     if (/go=map/.test(location.search)) window.addEventListener("load", function () {          // ?go=map: the first save's map link
       setTimeout(function () { var l = document.querySelector("#saves-list .maplink"); if (l) l.click(); }, 80);

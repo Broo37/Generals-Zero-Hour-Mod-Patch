@@ -57,6 +57,7 @@
       { file: "!!GXEmblemHD.big", label: "HD faction emblems (upscaled, original colours)", on: true, required: false, missing: false },
       { file: "500_900_CommunityPatch_CoreINI.big", label: "Community patch: the plain game's unit and building rules, with its fixes", on: true, required: true, missing: false }
     ],
+    engine_fixes: [{ key: "PassengersOffGrid", name: "Passengers stay out of the collision grid", note: "A change of the map border no longer puts every passenger back in. It made GLA07 and GLA08 lag once Heroic Comanches flew.", on: true, required: true }, { key: "AiDozerSearchOnce", name: "The enemy looks for a dozer once, not once per lost building", note: "A computer player with a wrecked base and no dozer searched every unit and every unit type again for each building it wanted back, every 2 seconds. A small hitch on a steady beat.", on: true, required: true }],
     hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,
     ring_look: { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: true },
@@ -67,9 +68,15 @@
     aim_circles: true,
     tooltip_card: true,
     tooltip_girl: true,
+    selection_box: "units",
     paths: { picture: "D:\\Pictures\\me.png", girls: "D:\\Pictures\\faction girls", font: "C:\\Users\\you\\Fonts" },
     card_size: { size: "compact", choices: ["large", "tight", "compact", "small"] },
-    setting_pictures: ["aim circles", "tooltip cards"],
+    logo: { look: "metal", place: "corner" },
+    general_look: "metal",
+    medal_look: "metal",
+    honor_look: "metal",
+    side_pictures: { usa: { on: true, path: "D:\\Pictures\\general-usa.png" }, china: { on: false, path: "" }, gla: { on: false, path: "" } },
+    setting_pictures: ["aim circles", "challenge medals", "faction logo", "general icon", "selected units", "skirmish medals", "tooltip cards"],
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
@@ -87,6 +94,7 @@
       {"part": "Wind and ground", "key": "HelicopterDust", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "follow", "name": "Helicopter dust", "note": "Low helicopters blow dust, or spray over water.", "cost": ""},
       {"part": "Wind and ground", "key": "WaterWakes", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "waves", "name": "Boat wakes", "note": "Boats leave wakes, and things that fall in the water splash.", "cost": ""},
       {"part": "Fog and weather", "key": "SmoothFog", "value": 2, "choices": [[0, "Off"], [1, "A little"], [2, "Medium"], [3, "Soft"]], "flip": false, "icon": "fog", "name": "Round fog edge", "note": "The edge of the fog of war is a soft curve instead of square steps.", "cost": ""},
+      {"part": "Fog and weather", "key": "ToxinFog", "value": 0, "choices": [[0, "Off"], [1, "Fast"], [2, "Fine"]], "flip": false, "icon": "cloud", "name": "3D toxin fog", "note": "Toxin and anthrax on the ground are rolling clouds. Works with the Native renderer only.", "cost": "Costs some FPS"},
       {"part": "Fog and weather", "key": "BetterSnow", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "star", "name": "Better snow", "note": "Deeper, softer snowfall on maps where it snows.", "cost": "Costs the most FPS"},
       {"part": "Fog and weather", "key": "Rain", "value": 0, "choices": [[0, "Off"], [1, "Some maps"], [2, "Every map"]], "flip": false, "icon": "drop", "name": "Rain", "note": "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", "cost": ""}
     ],
@@ -111,6 +119,8 @@
       {"part": "Tanks and cars", "key": "DriveTanksBehind", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "camera", "name": "Start behind it", "note": "You begin behind the tank, not in the commander's seat. The wheel changes it any time."},
       {"part": "Tanks and cars", "key": "DriveTanksLook", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "mouse", "name": "Mouse steers", "note": "W drives where you look, the tank turns there by itself. Off: A and D turn it."}
     ],
+    escort: true,
+    promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
@@ -123,7 +133,7 @@
       size: want === "fullscreen" ? [1234, 777] : [2560, 1600],
       sizes: [[800, 600], [1024, 768], [1234, 777], [1280, 720], [1920, 1080], [1920, 1200], [2560, 1440], [2560, 1600]],
       display_mode: want === "fullscreen" ? "fullscreen" : "borderless", display_modes: ["borderless", "window", "fullscreen"],
-      fullscreen_ok: want !== "fullscreen",
+      fullscreen_ok: want !== "fullscreen", max_fps: 0, max_fps_choices: [0, 120, 90], cool_card: { on: true, found: true },
       renderer: "native", smooth: 2, detail: "Custom", particles: 2500, textures: 0,
       shadows3d: false, shadows_flat: true, clouds: true, ground_light: true, soft_shore: true, trees: true, animations: true,
       heat: true, auto_particles: true, outlines: true,
@@ -136,7 +146,7 @@
                  sharpness: [0, 20, 40, 60, 80, 100] },
       upscaler: want === "upscaled" ? "fsr1" : "off", upscaler_asked: "", upscale_level: want === "upscaled" ? "balanced" : "custom",
       upscale_percent: want === "upscaled" ? 59 : 67, sharpness: 20, shadow_map: false, leaf_edges: true,
-      route: "dxvk vulkan-ok"
+      renderer_ran: ["native", ""], route: "dxvk vulkan-ok"
     },
     message: want === "refused" ? "Close the game first." : ""
   };
@@ -239,9 +249,30 @@
       { title: "Vanguard extras", rows: [kr(["Ctrl", "A"], "Select all units"), kr(["Ctrl", "I"], "Select all infantry")] },
       { title: "Our build", rows: [kr(["Caps Lock"], "Range rings", { hold: true, description: "Shows the range of all your defenses." })] }
     ],
-    unbound: ["Select the hero", "Select Previous Worker", "Chat with players"]
+    free: [kr([], "Select the hero"), kr([], "Previous worker"), kr([], "Chat with players")], on: true, changes: 0, letters: {}, waiting: false
   };
-  if (!state.keys.found) { state.keys.sections = []; state.keys.unbound = []; state.keys.shown = 0; }
+  if (!state.keys.found) { state.keys.sections = []; state.keys.free = []; state.keys.shown = 0; }
+  function eachKey(f) { state.keys.sections.forEach(function (s) { s.rows.forEach(f); }); state.keys.free.forEach(f); }
+  eachKey(function (r) {                                    // as chaos_desk_keys.page adds it to each row
+    var set = r.keys.some(function (c) { return /\d-/.test(c); }) || r.keys.join() === "Caps Lock" || (r.hold && /^(Ctrl|Alt|Shift)$/.test(r.keys.join()));
+    r.id = set ? "" : r.name.replace(/\W+/g, "_").toUpperCase();
+    r.fixed = set ? "The number row and F1-F8 stay together." : "";
+    r.chord = r.wasChord = r.keys.length ? [r.keys.join("+"), "NONE"] : ["KEY_NONE", "NONE"];
+    r.clear = !set && r.keys.length > 0;
+    r.was = null;
+  });
+  // The questions of the Keys page that are not the state: the same answers in shape, much simpler rules.
+  var sampleButtons = { A: { name: "War Factory", now: "a", was: "a" }, B: { name: "Barracks", now: "b", was: "b" }, N: { name: "Industrial Plant", now: "n", was: "n" },
+    D: { name: "Base Defenses", now: "n", was: "n" }, L: { name: "Clear Mines", now: "l", was: "l" } };
+  window.sampleKeys = function (name, args, rows, chord) {
+    if (name === "key_menus") return { mod: state.mod, menus: [{ set: "S1", name: "Construction Dozer", side: "Tank General", building: false, buttons: ["A", "B", "N", "D", "L"] },
+      { set: "S2", name: "Barracks", side: "Infantry General", building: true, buttons: ["A", "L"] }], buttons: JSON.parse(JSON.stringify(sampleButtons)) };
+    if (name === "fix_letters") return args[0].D === args[0].N ? { D: "d" } : {};
+    var word = args[2].slice(4), bare = { KPPLUS: "Numpad +" }[word] || word.replace(/^KP(\d)$/, "Numpad $1");
+    var caps = ["CTRL", "ALT", "SHIFT"].filter(function (m) { return args[3].indexOf(m) >= 0; }).map(function (m) { return m[0] + m.slice(1).toLowerCase(); }).concat([bare]);
+    var other = Object.keys(rows).filter(function (id) { return id !== args[1] && chord(id).caps.join() === caps.join(); })[0];
+    return other ? { caps: caps, clash: { id: other, name: rows[other].name, swap: chord(args[1]).caps.length > 0, clear: rows[other].clear, why: "" } } : { caps: caps };
+  };
 
   window.sampleCall = function (name, args) {
     if (name === "toggle_addon") {
@@ -252,7 +283,12 @@
     if (name === "pick_mod") { state.mod = args[0]; state.is_chaos = args[0] === "Shockwave Chaos"; }
     if (name === "dismiss") state.message = "";
     if (name === "set_hud") { if (args[0] === "icons") state.hud.icons = args[1]; else if (args[0] === "theme") state.hud.theme = args[1]; else state.hud.bar = args[1]; }
-    if (name === "choose_picture") state.hud.picture = true;
+    if (name === "choose_picture") { if (args[0]) state.side_pictures[args[0]] = { on: true, path: "D:\\Pictures\\general-" + args[0] + ".png" }; else state.hud.picture = true; }
+    if (name === "set_logo_look") state.logo.look = args[0];
+    if (name === "set_general_look") state.general_look = args[0];
+    if (name === "set_medal_look") state.medal_look = args[0];
+    if (name === "set_honor_look") state.honor_look = args[0];
+    if (name === "set_picture_logo") state.logo.place = args[0];
     if (name === "set_rings") state.rings = args[0];
     if (name === "set_ring_look") state.ring_look.look = args[0];
     if (name === "set_girls") state.girls.on = args[0];
@@ -261,9 +297,11 @@
     if (name === "set_girl_voices") state.girls.voices = args[0];
     if (name === "set_steps") state.steps.now = args[0];
     if (name === "set_guard") state.guard.mode = args[0];
+    if (name === "set_escort") state.escort = args[0];
+    if (name === "set_promotion_speed") state.promotion.speed = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
-    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
+    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
     if (name === "set_first_person") state.first_person.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
     if (name === "reset_first_person") state.first_person.forEach(function (r) { r.value = r.usual; });
     if (name === "set_first_person" || name === "reset_first_person") {      // as cd.first_person counts them
@@ -277,16 +315,32 @@
     if (name === "set_aim_circles") state.aim_circles = args[0];
     if (name === "set_tooltip_card") state.tooltip_card = args[0];
     if (name === "set_tooltip_girl") state.tooltip_girl = args[0];
+    if (name === "set_selection_box") state.selection_box = args[0];
     if (name === "set_card_size") state.card_size.size = args[0];
     if (name === "set_salvage") state.salvage.on = args[0];
     if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
     if (name === "set_names") state.names[args[0]] = args[1];
+    if (name === "use_my_keys") state.keys.on = args[0];
+    if (name === "save_keys") {
+      eachKey(function (r) {
+        var e = args[0].keys[r.id];
+        if (!e) return;
+        r.was = r.was || r.keys;
+        r.keys = e.key === "KEY_NONE" ? [] : ["CTRL", "ALT", "SHIFT"].filter(function (m) { return e.mods.indexOf(m) >= 0; }).map(function (m) { return m[0] + m.slice(1).toLowerCase(); }).concat([e.key.replace("KEY_", "").replace("NONE", "").split("+").pop()]);
+        r.chord = [e.key, e.mods];
+        r.yours = true;
+        state.keys.changes++;
+      });
+      Object.keys(args[0].buttons).forEach(function (b) { sampleButtons[b].now = args[0].buttons[b] || sampleButtons[b].was; state.keys.letters[b] = sampleButtons[b].now; state.keys.changes++; });
+      state.keys = JSON.parse(JSON.stringify(state.keys));
+      state.keys.waiting = true;
+    }
     if (name === "set_strikes") state.strikes[args[0]] = args[1];
     if (name === "set_hotkeys") state.hotkeys[args[0]] = args[1];
     if (name === "set_recorder") state.recorder = args[0];
     if (name === "set_zoom") state.zoom.height = args[0];
     if (name === "set_font") { state.font.name = args[0]; state.font.file = args[0] ? "D:\\Fonts\\" + args[0] : ""; }
-    if (name === "remove_picture") state.hud.picture = false;
+    if (name === "remove_picture") { if (args[0]) state.side_pictures[args[0]] = { on: false, path: "" }; else state.hud.picture = false; }
     if (name === "set_graphics") {
       state.graphics[args[0]] = args[1];
       if (args[0] === "upscaler" && args[1] !== "off" && state.graphics.upscale_level === "custom") state.graphics.upscale_level = "quality";
@@ -299,6 +353,8 @@
     if (name === "remove_shot") { state.shots.rows = state.shots.rows.filter(function (r) { return r.file !== args[0]; }); state.shots.count = state.shots.rows.length; }
     if (name === "set_option") state.options[args[0]] = args[1];
     if (name === "set_display_mode") state.graphics.display_mode = args[0];
+    if (name === "set_cool_card") state.graphics.cool_card.on = args[0];
+    if (name === "set_max_fps") state.graphics.max_fps = args[0];
     return state;
   };
 })();

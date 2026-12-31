@@ -14,6 +14,7 @@ tools/chaos_desk_app/app.py shows the page and forwards its clicks to these func
 Nothing here changes a file while the game runs.
 """
 import json
+import math
 import os
 import re
 import subprocess
@@ -47,13 +48,22 @@ class DeskError(Exception):
 # ---------------------------------------------------------------- settings
 
 DISPLAY_MODES = ("borderless", "window", "fullscreen")
+SIDES = ("usa", "china", "gla")
 DISPLAY_FLAGS = {"borderless": [], "window": ["-win"], "fullscreen": ["-fullscreen"]}     # W3DDisplay.cpp
+MAX_FPS = (0, 120, 90)          # 0: no flag, the game stops at the monitor's own rate (its Common/FpsLimitPolicy.h)
 BAD_FULLSCREEN = "Pick a screen size your monitor has."
 
 
 def _defaults():
     return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
-            "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None}
+            "display_mode": "borderless", "max_fps": 0, "cool_card": False,
+            "guides_dir": None, "girls_folder": None, "picture_file": None,
+            "side_picture_files": {}, "keys": {}}
+
+
+def fps_cap(value):
+    """One of MAX_FPS; anything else is 0, the monitor's own rate."""
+    return value if type(value) is int and value in MAX_FPS else 0
 
 
 def _names(value):
@@ -82,11 +92,18 @@ def load_settings(path=SETTINGS):
         out["recorder"] = data["recorder"]              # the flight recorder switch; on unless switched off
     if isinstance(data.get("display_mode"), str) and data["display_mode"] in DISPLAY_MODES:
         out["display_mode"] = data["display_mode"]      # the Window row: a flag on the Play command, not a file key
+    out["cool_card"] = data.get("cool_card") is True    # hold the graphics card back while the game runs (cool_card.py)
+    out["max_fps"] = fps_cap(data.get("max_fps"))       # the Max FPS row: a flag on the Play command too
     if isinstance(data.get("guides_dir"), str) and data["guides_dir"]:
         out["guides_dir"] = data["guides_dir"]          # where the Maps page looks for the user's mission notes
     for key in ("girls_folder", "picture_file"):        # where the girls' pictures / the emblem picture were taken from
         if isinstance(data.get(key), str) and data[key]:
             out[key] = data[key]
+    if isinstance(data.get("keys"), dict):
+        out["keys"] = data["keys"]                    # the user's own keys (chaos_desk_keys.clean_store checks them)
+    sides = data.get("side_picture_files")              # the same for the picture of one side
+    if isinstance(sides, dict):
+        out["side_picture_files"] = {s: sides[s] for s in SIDES if isinstance(sides.get(s), str) and sides[s]}
     return out
 
 
@@ -95,7 +112,8 @@ def save_settings(settings, path=SETTINGS):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
-                                                    "display_mode", "guides_dir", "girls_folder", "picture_file")},
+                                                    "display_mode", "max_fps", "cool_card", "guides_dir", "girls_folder", "picture_file",
+                                                    "side_picture_files", "keys")},
                   f, indent=2)
     os.replace(tmp, path)
 
@@ -336,6 +354,11 @@ def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=
 # (the repository is public): a row whose file is not on this PC simply has no picture.
 SETTING_PICTURES = {     # the row's name, lower case -> a file in the repository
     "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
+    "faction logo": "previews/field-desk-logo-looks.png",
+    "general icon": "previews/field-desk-general-icons.png",
+    "selected units": "previews/vanguard-hud-9-pick-units.png",
+    "challenge medals": "previews/field-desk-challenge-medals.png",
+    "skirmish medals": "previews/field-desk-skirmish-medals.png",
     "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
 }
 
@@ -505,6 +528,34 @@ def list_patches(patch_dir=PATCH_DIR):
     return out
 
 
+# Fixes of engine bugs in our own build. Each has a GXHud.ini line (1 = fixed) that the hidden tests switch for an
+# off / on proof; the user's game always runs fixed (user, 2026-12-30: "make it required and cant be turn off").
+ENGINE_FIXES = (
+    ("PassengersOffGrid", "Passengers stay out of the collision grid",
+     "A change of the map border no longer puts every passenger back in. It made GLA07 and GLA08 lag once "
+     "Heroic Comanches flew."),
+    ("AiDozerSearchOnce", "The enemy looks for a dozer once, not once per lost building",
+     "A computer player with a wrecked base and no dozer searched every unit and every unit type again for each "
+     "building it wanted back, every 2 seconds. A small hitch on a steady beat."),
+)
+
+
+def engine_fixes():
+    """The rows of the engine fixes: always on, never to switch."""
+    return [{"key": key, "name": name, "note": note, "on": True, "required": True} for key, name, note in ENGINE_FIXES]
+
+
+def keep_engine_fixes(user_dir):
+    """Before the game starts: a fix somebody switched off in GXHud.ini is on again. A file without the line stays
+    as it is, the build's own default is on."""
+    if not user_dir or not os.path.isfile(os.path.join(user_dir, HUD_FILE)):
+        return
+    lines = _hud_lines(user_dir)
+    off = [(key, "1") for key, _, _ in ENGINE_FIXES if key.lower() in lines and _number(lines[key.lower()]) != 1]
+    if off:
+        _hud_write_all(user_dir, off)
+
+
 def set_patch(file, on, patch_dir=PATCH_DIR, running=None):
     """Switch one optional patch archive of our copy: name.big <-> name.big.off."""
     patch = next((p for p in list_patches(patch_dir) if p["file"] == file), None)
@@ -529,6 +580,8 @@ def set_patch(file, on, patch_dir=PATCH_DIR, running=None):
 
 HUD_FILE = "GXHud.ini"                              # in the game's own settings folder, beside Maps
 HUD_PICTURE = os.path.join("Textures", "GXOwnPicture.tga")
+SIDE_PICTURE = os.path.join("Textures", "GXOwnPicture_{}.tga")      # shown only while playing that side
+SIDE_PICTURE_KEYS = {"usa": "PlayerPictureUSA", "china": "PlayerPictureChina", "gla": "PlayerPictureGLA"}
 HUD_BARS = ("old", "usage", "off")                  # PlayerPowerBar = 0 / 1 / 2
 HUD_SIDE = 512                                      # the picture is stretched over a square; the game crops it back
 NO_USER_DIR = "The game's settings folder was not found."
@@ -635,9 +688,38 @@ def set_hud(user_dir, what, value, running=None):
     _hud_write(user_dir, key, text)
 
 
-def set_picture(user_dir, source, running=None):
+def _picture_place(side):
+    """(file under the settings folder, line of GXHud.ini) of the picture for every side (None) or for one of SIDES."""
+    if side is None:
+        return HUD_PICTURE, "PlayerPicture"
+    if side not in SIDE_PICTURE_KEYS:
+        raise DeskError(f"A picture can be for: {', '.join(SIDES)}.")
+    return SIDE_PICTURE.format(side), SIDE_PICTURE_KEYS[side]
+
+
+def side_pictures(user_dir):
+    """{side: whether it has a picture of its own}; a side without one shows the picture for every side."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+    return {s: _number(lines.get(SIDE_PICTURE_KEYS[s].lower())) > 0
+            and os.path.isfile(os.path.join(user_dir, SIDE_PICTURE.format(s))) for s in SIDES}
+
+
+def _write_tga(target, picture):
+    """An RGBA picture as the game's 32-bit TGA (bottom row first), whole or not at all."""
+    width, height = picture.size
+    header = bytes([0, 0, 2]) + bytes(9) + width.to_bytes(2, "little") + height.to_bytes(2, "little") + bytes([32, 8])
+    rows = [picture.crop((0, y, width, y + 1)).tobytes("raw", "BGRA") for y in range(height - 1, -1, -1)]
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with open(target + ".new", "wb") as f:
+        f.write(header + b"".join(rows))
+    os.replace(target + ".new", target)
+
+
+def set_picture(user_dir, source, running=None, side=None):
     """Put the user's picture where our build looks for it: a 512x512 32-bit TGA (bottom row first), the picture
-    stretched over it, and its real shape (width over height, times 1000) in GXHud.ini so the game can crop it back."""
+    stretched over it, and its real shape (width over height, times 1000) in GXHud.ini so the game can crop it back.
+    `side`: only while playing that side; None: for every side without one of its own."""
+    file, key = _picture_place(side)
     _hud_gate(user_dir, running)
     from PIL import Image
     try:
@@ -650,18 +732,238 @@ def set_picture(user_dir, source, running=None):
     if width < 16 or height < 16:
         raise DeskError("That picture is too small.")
     square = picture.resize((HUD_SIDE, HUD_SIDE), Image.LANCZOS)
-    header = (bytes([0, 0, 2]) + bytes(9) + HUD_SIDE.to_bytes(2, "little") + HUD_SIDE.to_bytes(2, "little")
-              + bytes([32, 8]))
-    rows = [square.crop((0, y, HUD_SIDE, y + 1)).tobytes("raw", "BGRA") for y in range(HUD_SIDE - 1, -1, -1)]
-    target = os.path.join(user_dir, HUD_PICTURE)
     try:
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        with open(target + ".new", "wb") as f:
-            f.write(header + b"".join(rows))
-        os.replace(target + ".new", target)
+        _write_tga(os.path.join(user_dir, file), square)
     except OSError as e:
         raise DeskError(f"Could not save the picture: {e}") from e
-    _hud_write(user_dir, "PlayerPicture", str(min(max(round(1000 * width / height), 1), 100000)))
+    _hud_write(user_dir, key, str(min(max(round(1000 * width / height), 1), 100000)))
+
+
+# ---------------------------------------------------------------- the faction logo (our build: ImageCollection::gxLogoLook)
+
+LOGO_LOOKS = ("default", "flat", "metal")           # PlayerLogoLook 0 / 1 / 2; 0 = the logos the game came with
+LOGO_PICTURE = os.path.join(REPO, "tools", "pictures", "faction_logo_{}_{}.png")        # look, side: our own drawings
+LOGO_FILE = os.path.join("Textures", "GXLogo_{}.tga")                # the big one: 512 square, stretched over the box
+LOGO_SMALL_FILE = os.path.join("Textures", "GXLogoSmall_{}.tga")     # badge and crest: 96 pixels inside a 128 square
+LOGO_BOX = (229, 184)                               # the box at the right of the bar, in ControlBar.wnd's 1920 x 1080
+LOGO_FILL = 0.94                                    # how much of the box's height the big logo takes
+LOGO_SMALL = (96, 128)                              # the game shrinks a picture without smoothing: a bigger one is jagged
+PICTURE_LOGOS = ("off", "corner", "behind")         # PlayerPictureLogo 0 / 1 / 2; the game's own is corner
+
+
+def logo_settings(user_dir):
+    """{"look": one of LOGO_LOOKS, "place": one of PICTURE_LOGOS} as the game reads them."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+    look, place = _number(lines.get("playerlogolook")), lines.get("playerpicturelogo")
+    place = _number(place) if place is not None else 1
+    return {"look": LOGO_LOOKS[look] if 0 <= look < len(LOGO_LOOKS) else LOGO_LOOKS[0],
+            "place": PICTURE_LOGOS[place] if 0 <= place < len(PICTURE_LOGOS) else "corner"}
+
+
+def _logo_pictures(look, side, screen):
+    """(big, small) of one logo. The game stretches the big one over LOGO_BOX, itself stretched over the screen: the
+    logo is squeezed by the same amount first, so it comes out in its own shape on `screen`."""
+    from PIL import Image
+    with Image.open(LOGO_PICTURE.format(look, side)) as opened:
+        logo = opened.convert("RGBA")
+    wide, high = LOGO_BOX[0] * screen[0] / 1920, LOGO_BOX[1] * screen[1] / 1080
+    tall = min(round(HUD_SIDE * LOGO_FILL), round(HUD_SIDE * LOGO_FILL * wide / high))
+    big = Image.new("RGBA", (HUD_SIDE, HUD_SIDE), (0, 0, 0, 0))
+    size = (round(tall * high / wide), tall)
+    big.paste(logo.resize(size, Image.LANCZOS), ((HUD_SIDE - size[0]) // 2, (HUD_SIDE - size[1]) // 2))
+    inner, outer = LOGO_SMALL
+    small = Image.new("RGBA", (outer, outer), (0, 0, 0, 0))
+    small.paste(logo.resize((inner, inner), Image.LANCZOS), ((outer - inner) // 2,) * 2)
+    return big, small
+
+
+def set_logo_look(user_dir, look, running=None):
+    """The faction logos of the bar: the game's own, or one of our two sets, put in the user's Textures folder."""
+    if look not in LOGO_LOOKS:
+        raise DeskError(f"The faction logo can be: {', '.join(LOGO_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != LOGO_LOOKS[0]:
+        screen = _size_in(_hud_lines(user_dir, OPTIONS_FILE).get("resolution")) or (1920, 1080)
+        try:
+            for side in SIDES:
+                big, small = _logo_pictures(look, side, screen)
+                _write_tga(os.path.join(user_dir, LOGO_FILE.format(side)), big)
+                _write_tga(os.path.join(user_dir, LOGO_SMALL_FILE.format(side)), small)
+        except OSError as e:
+            raise DeskError(f"Could not save the logos: {e}") from e
+    _hud_write(user_dir, "PlayerLogoLook", str(LOGO_LOOKS.index(look)))
+
+
+# ------------------------------------------------ the generals' icons (our build: PlayerGeneralLook, the same function)
+
+GENERALS = ("airforce", "laser", "superweapon", "armor", "tank", "infantry", "nuke", "special",
+            "toxin", "demolition", "stealth", "salvage")
+GENERAL_PICTURE = os.path.join(REPO, "tools", "pictures", "general_icon_{}_{}.png")     # look, general: our own drawings
+GENERAL_FILE = os.path.join("Textures", "GXGeneral_{}.tga")          # a general, or a side (plain USA, China, GLA)
+GENERAL_ICON = (48, 64)                             # 48 pixels inside a 64 square: the bar shows it 24 to 48 high
+
+
+def general_look(user_dir):
+    """Which generals' icons the game shows: one of LOGO_LOOKS."""
+    look = _number((_hud_lines(user_dir) if user_dir else {}).get("playergenerallook"))
+    return LOGO_LOOKS[look] if 0 <= look < len(LOGO_LOOKS) else LOGO_LOOKS[0]
+
+
+def set_general_look(user_dir, look, running=None):
+    """The badge beside the general's name (also the score screen's): the game's own, or one of our two sets. A plain
+    side has no general: its badge is our faction logo."""
+    from PIL import Image
+    if look not in LOGO_LOOKS:
+        raise DeskError(f"The general icon can be: {', '.join(LOGO_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != LOGO_LOOKS[0]:
+        inner, outer = GENERAL_ICON
+        sources = {**{g: GENERAL_PICTURE for g in GENERALS}, **{s: LOGO_PICTURE for s in SIDES}}
+        try:
+            for name, picture in sources.items():
+                with Image.open(picture.format(look, name)) as opened:
+                    icon = opened.convert("RGBA").resize((inner, inner), Image.LANCZOS)
+                square = Image.new("RGBA", (outer, outer), (0, 0, 0, 0))
+                square.paste(icon, ((outer - inner) // 2,) * 2)
+                _write_tga(os.path.join(user_dir, GENERAL_FILE.format(name)), square)
+        except OSError as e:
+            raise DeskError(f"Could not save the icons: {e}") from e
+    _hud_write(user_dir, "PlayerGeneralLook", str(LOGO_LOOKS.index(look)))
+
+
+# ------------------------------------- the generals' medals in the Generals Challenge menu (our build: PlayerMedalLook)
+
+MEDAL_FILE = os.path.join("Textures", "GXMedal_{}{}.tga")            # a general, a state
+MEDAL_STATES = {"": (None, 1.0), "_over": ((255, 255, 255, 13, 6, 1.1), 1.15),       # glow (color, reach, blur, strength),
+                "_picked": ((40, 150, 255, 23, 6, 2.2), 1.1)}                        # brightness; the menu's map is gold
+MEDAL = (96, 128)                                   # 96 pixels inside a 128 square, as LOGO_SMALL
+MEDAL_FILL = 0.82                                   # the icon's part of the medal: the rest is room for the glow
+
+
+def medal_look(user_dir):
+    """Which medals the Generals Challenge menu shows: one of LOGO_LOOKS."""
+    look = _number((_hud_lines(user_dir) if user_dir else {}).get("playermedallook"))
+    return LOGO_LOOKS[look] if 0 <= look < len(LOGO_LOOKS) else LOGO_LOOKS[0]
+
+
+def _medals(look, general):
+    """{state: picture} of one general: the general icon with a dark edge, for the mouse a white glow, picked a blue one."""
+    from PIL import Image, ImageEnhance, ImageFilter
+    inner, outer = MEDAL
+    side = inner * 3                                # drawn larger, then shrunk: a smooth glow
+    with Image.open(GENERAL_PICTURE.format(look, general)) as opened:
+        icon = opened.convert("RGBA").resize((round(side * MEDAL_FILL),) * 2, Image.LANCZOS)
+    clear = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    plain = clear.copy()
+    plain.paste(icon, ((side - icon.width) // 2,) * 2)
+    shape = plain.getchannel("A")
+
+    def around(color, grow, blur, strength):
+        ring = shape.filter(ImageFilter.MaxFilter(grow)).filter(ImageFilter.GaussianBlur(blur))
+        layer = Image.new("RGBA", (side, side), color + (0,))
+        layer.putalpha(ring.point(lambda v: min(255, round(v * strength))))
+        return layer
+
+    out = {}
+    for state, (glow, light) in MEDAL_STATES.items():
+        medal = clear.copy()
+        if glow:
+            medal = Image.alpha_composite(medal, around(glow[:3], *glow[3:]))
+        medal = Image.alpha_composite(medal, around((0, 0, 0), 5, 2, 0.8))
+        front = ImageEnhance.Brightness(plain.convert("RGB")).enhance(light).convert("RGBA")
+        front.putalpha(shape)
+        medal = Image.alpha_composite(medal, front).resize((inner, inner), Image.LANCZOS)
+        square = Image.new("RGBA", (outer, outer), (0, 0, 0, 0))
+        square.paste(medal, ((outer - inner) // 2,) * 2)
+        out[state] = square
+    return out
+
+
+def set_medal_look(user_dir, look, running=None):
+    """The round medals of the Generals Challenge menu: the game's own, or our general icons, flat or metal."""
+    if look not in LOGO_LOOKS:
+        raise DeskError(f"The Challenge medals can be: {', '.join(LOGO_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != LOGO_LOOKS[0]:
+        try:
+            for general in GENERALS:
+                for state, picture in _medals(look, general).items():
+                    _write_tga(os.path.join(user_dir, MEDAL_FILE.format(general, state)), picture)
+        except OSError as e:
+            raise DeskError(f"Could not save the medals: {e}") from e
+    _hud_write(user_dir, "PlayerMedalLook", str(LOGO_LOOKS.index(look)))
+
+
+# ------------------------------------------- our own medals in the Skirmish menu (our build: PlayerHonorLook, GXHonors.h)
+
+HONORS = {"Particle": "usa", "Nuke": "china", "Scud": "gla", "WinUSA": "usa", "WinChina": "china", "WinGLA": "gla",
+          "Generals": None, "Defenses": None, "Vehicles": None, "Aircraft": None, "Units": None, "Buildings": None}
+HONOR_STEPS = ("bronze", "silver", "gold")
+HONOR_FIELDS = {"usa": (38, 62, 140), "china": (140, 22, 26), "gla": (44, 84, 34), None: (44, 50, 64)}     # behind the symbol
+HONOR_SYMBOL = os.path.join(REPO, "tools", "pictures", "honor_{}_{}.png")               # look, medal: our own drawings
+HONOR_RIM = os.path.join(REPO, "tools", "pictures", "honor_rim_{}_{}.png")              # look, step
+HONOR_FILE = os.path.join("Textures", "GXHonor_{}_{}.tga")                              # a medal, a step
+HONOR = (224, 256)                                  # 224 pixels inside a 256 square
+HONOR_HOLE = 0.71                                   # the rim's hole, as a part of its picture's width
+HONOR_SYMBOL_PART = 0.94                            # the symbol's part of the hole, measured round
+
+
+def honor_look(user_dir):
+    """Which badges the Skirmish menu shows: one of LOGO_LOOKS, default = the game's own Battle Honors."""
+    look = _number((_hud_lines(user_dir) if user_dir else {}).get("playerhonorlook"))
+    return LOGO_LOOKS[look] if 0 <= look < len(LOGO_LOOKS) else LOGO_LOOKS[0]
+
+
+def _honors(look, medal):
+    """{step: picture} of one medal: a coloured field, its symbol (a win wears the faction logo), the step's rim."""
+    from PIL import Image, ImageDraw
+    inner, outer = HONOR
+    side = inner * 2                                # drawn larger, then shrunk: smooth edges
+    family = HONORS[medal]
+    source = LOGO_PICTURE.format(look, family) if medal.startswith("Win") else HONOR_SYMBOL.format(look, medal.lower())
+    with Image.open(source) as opened:
+        symbol = opened.convert("RGBA")
+    # the symbol fills the round hole: its farthest corner, not its square, goes near the edge
+    solid = symbol.getchannel("A").resize((64, 64), Image.LANCZOS)
+    reach = max(math.hypot(abs(x - 31.5) + 0.5, abs(y - 31.5) + 0.5)
+                for y in range(64) for x in range(64) if solid.getpixel((x, y)) > 60) / 32
+    symbol = symbol.resize((round(side * HONOR_HOLE * HONOR_SYMBOL_PART / reach),) * 2, Image.LANCZOS)
+    field = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    reach = round(side * (HONOR_HOLE / 2 + 0.03))   # a little under the rim
+    ImageDraw.Draw(field).ellipse((side // 2 - reach, side // 2 - reach, side // 2 + reach, side // 2 + reach),
+                                  fill=HONOR_FIELDS[family] + (255,))
+    field.alpha_composite(symbol, ((side - symbol.width) // 2,) * 2)
+    out = {}
+    for step in HONOR_STEPS:
+        with Image.open(HONOR_RIM.format(look, step)) as opened:
+            rim = opened.convert("RGBA").resize((side, side), Image.LANCZOS)
+        square = Image.new("RGBA", (outer, outer), (0, 0, 0, 0))
+        square.paste(Image.alpha_composite(field, rim).resize((inner, inner), Image.LANCZOS), ((outer - inner) // 2,) * 2)
+        out[step] = square
+    return out
+
+
+def set_honor_look(user_dir, look, running=None):
+    """The badges of the Skirmish menu: the game's own Battle Honors, or our medals with smaller steps, flat or metal."""
+    if look not in LOGO_LOOKS:
+        raise DeskError(f"The Skirmish medals can be: {', '.join(LOGO_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != LOGO_LOOKS[0]:
+        try:
+            for medal in HONORS:
+                for step, picture in _honors(look, medal).items():
+                    _write_tga(os.path.join(user_dir, HONOR_FILE.format(medal, step)), picture)
+        except OSError as e:
+            raise DeskError(f"Could not save the medals: {e}") from e
+    _hud_write(user_dir, "PlayerHonorLook", str(LOGO_LOOKS.index(look)))
+
+
+def set_picture_logo(user_dir, place, running=None):
+    """Where the logo goes while the user's own picture has its box: nowhere, on the corner, or behind the picture."""
+    if place not in PICTURE_LOGOS:
+        raise DeskError(f"The logo beside your picture can be: {', '.join(PICTURE_LOGOS)}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PlayerPictureLogo", str(PICTURE_LOGOS.index(place)))
 
 
 # ---------------------------------------------------------------- faction girls (our build reads GXGirl.ini)
@@ -797,16 +1099,18 @@ def import_girls(user_dir, folder, running=None):
     return {"copied": copied, "skipped": skipped}
 
 
-def clear_picture(user_dir, running=None):
-    """Back to the faction emblem: the picture file goes, the line says none."""
+def clear_picture(user_dir, running=None, side=None):
+    """Back to the faction emblem (one side: back to the picture for every side): the picture file goes, the line
+    says none."""
+    file, key = _picture_place(side)
     _hud_gate(user_dir, running)
     try:
-        os.remove(os.path.join(user_dir, HUD_PICTURE))
+        os.remove(os.path.join(user_dir, file))
     except FileNotFoundError:
         pass
     except OSError as e:
         raise DeskError(f"Could not remove the picture: {e}") from e
-    _hud_write(user_dir, "PlayerPicture", "0")
+    _hud_write(user_dir, key, "0")
 
 # ---------------------------------------------------------------- range rings and the game's font (our build)
 
@@ -868,6 +1172,38 @@ def set_guard(user_dir, mode, running=None):
         raise DeskError(f"Guard orders can be: {', '.join(GUARD_MODES)}.")
     _hud_gate(user_dir, running)
     _hud_write_all(user_dir, [("GuardNoChase", 0 if mode == "plain" else 1), ("GuardHoldGround", 1 if mode == "hold" else 0)])
+
+
+def escort_on(user_dir):
+    """Guards that keep up with a moving unit: "GuardEscort" in GXHud.ini, on unless the line is there and is not a
+    number other than 0 (the game: Common/GXEscort.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("guardescort")
+    return True if value is None else _number(value) != 0
+
+
+def set_escort(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "GuardEscort", 1 if on else 0)
+
+
+PROMOTION_SPEEDS = (50, 100, 150, 200, 300, 500)    # percent; the game takes any number from 50 to 500
+
+
+def promotion_speed(user_dir):
+    """{"speed", "choices"}: how fast a person earns general's points, from "PromotionSpeed" in GXHud.ini, kept inside
+    what the game allows (the game: Common/GXPromotionSpeed.h). A number written by hand is one more choice."""
+    asked = _number(_hud_lines(user_dir).get("promotionspeed")) if user_dir else 0
+    speed = min(max(asked, PROMOTION_SPEEDS[0]), PROMOTION_SPEEDS[-1]) if asked > 0 else 100
+    return {"speed": speed, "choices": sorted(set(PROMOTION_SPEEDS) | {speed})}
+
+
+def set_promotion_speed(user_dir, speed, running=None):
+    if speed not in PROMOTION_SPEEDS:
+        raise DeskError("The promotion speed can be: " + ", ".join(f"{s}%" for s in PROMOTION_SPEEDS) + ".")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PromotionSpeed", speed)
 
 
 def subtitles_on(user_dir):
@@ -949,6 +1285,28 @@ def set_card_size(user_dir, size, running=None):
     _hud_write(user_dir, "TooltipCardSize", CARD_SIZES.index(size))
 
 
+SELECTION_BOXES = ("off", "kinds", "units")          # PickTypes 0 / 1 / 2 (the game: GXHudPicks.inl drawPickKinds)
+SELECTION_USUAL = "units"                            # the game's own, without the line
+
+
+def selection_box(user_dir):
+    """What the unit box at the bottom right shows while several kinds of units are selected: "PickTypes" in GXHud.ini,
+    0 the first unit as the game does it, 1 a picture a kind, 2 a small picture a unit with pages."""
+    if not user_dir:
+        return SELECTION_USUAL
+    value = _hud_lines(user_dir).get("picktypes")
+    if value is None:
+        return SELECTION_USUAL
+    return SELECTION_BOXES[min(max(_number(value), 0), len(SELECTION_BOXES) - 1)]
+
+
+def set_selection_box(user_dir, look, running=None):
+    if look not in SELECTION_BOXES:
+        raise DeskError(f"The selection box can be: {', '.join(SELECTION_BOXES)}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PickTypes", SELECTION_BOXES.index(look))
+
+
 def tooltip_girl_on(user_dir):
     """The faction girl's line about the unit at the foot of the tooltip card: "TooltipGirl" in GXHud.ini, on unless
     the line is there and is not a number other than 0 (the game: GameClient/GXTooltipDraw.h girlSetting)."""
@@ -988,6 +1346,8 @@ BATTLE_LOOKS = (
     ("Wind and ground", "WaterWakes", 1, OFF_ON, "waves", "Boat wakes", "Boats leave wakes, and things that fall in the water splash.", ""),
     ("Fog and weather", "SmoothFog", 2, ((0, "Off"), (1, "A little"), (2, "Medium"), (3, "Soft")), "fog",
      "Round fog edge", "The edge of the fog of war is a soft curve instead of square steps.", ""),
+    ("Fog and weather", "ToxinFog", 0, ((0, "Off"), (1, "Fast"), (2, "Fine")), "cloud",
+     "3D toxin fog", "Toxin and anthrax on the ground are rolling clouds. Works with the Native renderer only.", COSTS_SOME),
     ("Fog and weather", "BetterSnow", 1, OFF_ON, "star", "Better snow", "Deeper, softer snowfall on maps where it snows.", COSTS_MOST),
     ("Fog and weather", "Rain", 0, ((0, "Off"), (1, "Some maps"), (2, "Every map")), "drop",
      "Rain", "Rain on maps without snow. Some maps: picked by the map\u2019s name, always the same ones.", ""),
@@ -1309,6 +1669,7 @@ def graphics_settings(user_dir, modes=()):
     leaf = extras.get("gxalphatocoverage")
     out["leaf_edges"] = True if leaf is None else leaf.strip().lower() in ("yes", "on", "1")
     out["choices"].update(upscaler=list(UPSCALERS), upscale_level=list(UPSCALE_LEVELS), sharpness=list(SHARPNESS))
+    out["renderer_ran"] = renderer_ran(user_dir) if user_dir else ["", ""]
     out["route"] = ""
     if user_dir:
         try:
@@ -1539,6 +1900,9 @@ KEY_PLAIN_NAMES = {
     "STEP_FRAME": "Step one frame", "STEP_FRAME_ALT": "Step one frame (other key)",
     "TOGGLE_PAUSE_ALT": "Pause (other key)",
 }
+# The mod calls all four "Next Object" / "Previous Object".
+KEY_OUR_NAMES = {"SELECT_NEXT_UNIT": "Next unit", "SELECT_PREV_UNIT": "Previous unit",
+                 "SELECT_NEXT_WORKER": "Next worker", "SELECT_PREV_WORKER": "Previous worker"}
 KEY_WORDS = {
     "TICK": "`", "ESC": "Esc", "BACKSPACE": "Backspace", "DEL": "Delete", "INS": "Insert", "ENTER": "Enter",
     "TAB": "Tab", "SPACE": "Space", "CAPSLOCK": "Caps Lock", "COMMA": ",", "PERIOD": ".", "SLASH": "/",
@@ -1610,7 +1974,7 @@ def _mod_caps(mods):
 
 
 def _key_name(row, action):
-    return row["name"] or KEY_PLAIN_NAMES.get(action) or action.replace("_", " ").capitalize()
+    return KEY_OUR_NAMES.get(action) or row["name"] or KEY_PLAIN_NAMES.get(action) or action.replace("_", " ").capitalize()
 
 
 def _key_section(row, action):
@@ -2355,16 +2719,17 @@ def saves_page(user_dir, plays=()):
     return {"found": True, "rows": rows}
 
 
-def keys_page(user_dir, picked_mod, run_dir=RUN_DIR):
+def keys_page(user_dir, picked_mod, run_dir=RUN_DIR, got=None, yours=None):
     """What the Keys page shows: sections of rows (runs and hold pairs folded), the names of actions without a key,
-    and whether the list is there, is from the picked mod, and can be written by the staged game build at all."""
+    and whether the list is there, is from the picked mod, and can be written by the staged game build at all.
+    got and yours: the list and the changed actions, when the caller has put the user's own keys in already."""
     import re
-    got = read_key_list(user_dir)
+    got = got or read_key_list(user_dir)
     last = os.path.basename(got["mod"].replace("\\", "/").rstrip("/")).lower()
     page = {"can": build_has(KEYS_MARK, run_dir), "found": got["found"], "mod": got["mod"], "when": got["when"],
             "same_mod": got["found"] and (last == (picked_mod or "").lower() if last else picked_mod == ZERO_HOUR),
             "sections": [], "unbound": [], "shown": 0}
-    yours = user_key_actions(user_dir)
+    yours = user_key_actions(user_dir) if yours is None else yours
     rows = [r for r in got["rows"] if not r["action"].upper().startswith(KEY_HIDDEN)]
     begun = {r["action"].upper()[6:] for r in rows if r["action"].upper().startswith("BEGIN_")}
 
@@ -2423,7 +2788,8 @@ def keys_page(user_dir, picked_mod, run_dir=RUN_DIR):
             key, name, description = first["word"], _key_name(row, first["action"]), row["description"]
         caps = first["mods"] + ([key] if key else [])
         by_section.setdefault(_key_section(row, first["action"]), []).append(
-            {"keys": caps, "hold": first["hold"], "name": name, "description": description, "yours": first["yours"]})
+            {"keys": caps, "hold": first["hold"], "name": name, "description": description, "yours": first["yours"],
+             "ids": [o["row"]["action"].upper() if o["row"]["source"] == "map" else o["row"]["action"] for o in run]})
         page["shown"] += 1
     page["sections"] = [{"title": t, "rows": by_section[t]} for t in KEY_SECTIONS if t in by_section]
     return page
@@ -2566,7 +2932,8 @@ def fullscreen_ok(size, modes):
     return (int(size[0]), int(size[1])) in {(int(w), int(h)) for w, h in modes}
 
 
-def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False, display_mode="borderless"):
+def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False, display_mode="borderless",
+                 max_fps=0):
     """How to start our build with this mod folder (None: plain Zero Hour), the way Vanguard's launcher starts its own:
     the Zero Hour folder as the working folder, the mod by its full path."""
     exe = os.path.join(run_dir, EXE)
@@ -2578,10 +2945,47 @@ def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False
         raise DeskError(f"The mod folder {mod_path} is gone.")
     args = [exe] + (["-mod", mod_path] if mod_path is not None else []) + ["-useCwd"]
     args += DISPLAY_FLAGS.get(display_mode if isinstance(display_mode, str) else "", [])
+    cap = fps_cap(max_fps)
+    args += ["-fps", str(cap)] if cap else []
     env = {"CNC_GENERALS_ZH_PATH": game_dir + "\\"}
     if recorder:
         env.update(RECORDER_ENV)
     return {"args": args, "cwd": game_dir, "env": env}
+
+
+DXVK_FILE = "vanguard-dxvk.conf"
+DXVK_TEXT = """# Written by Field Desk for Generals Vanguard on the Native renderer, so that it does not read the dxvk.conf of the old
+# game in the Zero Hour folder: Native does not start with a DXVK option it does not know (d3d9.textureMemory).
+dxvk.logLevel = info
+"""
+
+
+def dxvk_env(user_dir, folder):
+    """What the game is started with on Native: DXVK's settings from our own file in `folder` instead of the working
+    folder's dxvk.conf. That one holds a crash fix of the old 32-bit game, which the 64-bit Vanguard does not need.
+    {} on Classic, and when the file cannot be written (the game then falls back to Classic by itself)."""
+    if _hud_lines(user_dir, OPTIONS_FILE).get("gxrenderer", "").strip().lower() != "native":
+        return {}
+    path = os.path.join(folder, DXVK_FILE)
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with open(path, "w", encoding="ascii", newline="\n") as f:
+            f.write(DXVK_TEXT)
+    except OSError:
+        return {}
+    return {"DXVK_CONFIG_FILE": path}
+
+
+def renderer_ran(user_dir):
+    """What the last game with New renderer on Native really ran on, from its log: ["native", ""], ["classic", why] or
+    ["", ""] (it was not asked for, or there is no log)."""
+    try:
+        with open(os.path.join(user_dir, GAME_LOG), "rb") as f:
+            head = f.read(1 << 18).decode("latin-1")            # the line is written while the game starts
+    except OSError:
+        return ["", ""]
+    hit = re.search(r'\[GXNATIVE\] session=(native|classic)(?: reason=(?:"([^"]*)"|(\S+)))?', head)
+    return [hit[1], hit[2] or hit[3] or ""] if hit else ["", ""]
 
 
 STEPS = (60, 30)                                    # simulation steps a second: ours, and the original game's

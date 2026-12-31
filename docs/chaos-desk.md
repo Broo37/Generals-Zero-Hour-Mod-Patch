@@ -180,6 +180,8 @@ under "From Vanguard", above the patches. Look: `previews/field-desk-graphics.pn
 |---|---|---|
 | Screen | Screen size (dropdown: the monitor's sizes, 800 x 600 or larger, plus the current one) | `Resolution = W H` |
 | | Window: Borderless / Window / Fullscreen | not a file key: `display_mode` in Field Desk's `settings.json`; Play adds nothing / `-win` / `-fullscreen` |
+| | Max FPS: Screen / 120 / 90 | not a file key: `max_fps` in `settings.json`; Play adds nothing / `-fps 120` / `-fps 90` |
+| | Cool card: off / on | not a file key: `cool_card` in `settings.json`; Play starts the scheduled task "Field Desk cool card" (`tools/cool_card.py`: 1300 MHz until the game is over; Windows asks for permission once, when it is switched on). To remove the task: `schtasks /delete /tn "Field Desk cool card"` as administrator |
 | | New renderer: Classic / Native | `GXRenderer = classic` / `native` |
 | | Smooth edges: Off / 2x / 4x / 8x | `AntiAliasing = 0` / `2` / `4` / `8` |
 | Detail | Detail: Low / Medium / High / Very high / Custom | `StaticGameLOD` |
@@ -227,6 +229,11 @@ after Water and ground, for the settings Vanguard keeps in a second file, `GXGra
 
 - Switching the upscaler on while the level is the game's hidden default (`custom` with `GXRenderScale`) first
   writes `GXUpscaleQuality = quality`. A `custom` already in the file shows as "Custom (NN %)" until a level is picked.
+- **Native really runs (2026-12-29):** the game starts in the old Zero Hour folder, whose `dxvk.conf` holds
+  `d3d9.textureMemory = 0` (a crash fix for the old 32-bit game). Native refuses an option it does not know and fell back to
+  Classic without a word. On Native, Play now gives the game its own file (`DXVK_CONFIG_FILE`, next to `settings.json`); the
+  old game's file is not touched, and Classic starts as before. The row says what the last game really ran on (`renderer_ran`,
+  from the game's log).
 - Level and sharpness are greyed while the upscaler is Off; Sun shadow map while New renderer is Classic; Smooth leaf
   edges while New renderer is Classic or Smooth edges is Off.
 - An upscaler this build cannot run (`dlss`, `fsr3`, ...) shows as "Off (this build cannot run dlss)".
@@ -323,8 +330,8 @@ User check: press Build (or Build again) and watch the step text and bar move; S
 
 ## Keys page (2026-12-24)
 
-A second page in the top bar, **Keys**, lists the keys and key combinations the game really has. It only shows:
-no control on it changes anything, so it also opens while the game runs. To change a key, use Vanguard's launcher.
+A second page in the top bar, **Keys**, lists the keys and key combinations the game really has. It is locked until
+**Edit keys** is pressed (see "Change keys" below), so it also opens while the game runs.
 
 - **Where the list comes from:** our game build writes its final key table to `<user data>\GXKeyList.txt` at every
   start (fork branch `key-list`). Field Desk reads that file (`chaos_desk.read_key_list`, `keys_page`). Contract:
@@ -352,6 +359,44 @@ User checks (Keys page):
 3. Type "group" in the search box: only the four group rows stay.
 4. Pick Zero Hour in Library, open Keys: it says the list is from Shockwave Chaos.
 5. With the game running, the Keys page still opens and shows the list.
+
+### Change keys (2026-12-28, branch `field-desk-keys`)
+
+Asked by the user: "locked first; if I want to edit, I must press a button to edit; the button will be a save button if
+there is an edit, if not a cancel button". No new game build is needed: the game reads both key files at every start.
+
+- **One button:** Edit keys -> Cancel (nothing changed) -> Save (as soon as something changed). **Undo all** and an Undo
+  on each row take changes back; the button is Cancel again when none is left. Nothing is written before Save. A refused
+  Save ("Close the game first.") keeps the changes on the page.
+- **A key:** Change on its row, press the new key. The page checks it at once: free, taken (Swap the two / Take it, the
+  other gets no key), or not possible, with the reason. "Back to X" gives the normal key.
+- **A build button's letter:** the Build buttons box shows one menu of the picked mod at a time, with the game's
+  pictures. Click a picture, press a letter; Backspace takes the letter away. Two buttons on one letter are amber: the
+  game gives the letter to the first only. **Fix it for me** gives the others a free letter (their own name's letters
+  first, letters that do something alone such as S last); **Fix all of them** does it for every menu of the mod (96 of
+  826 in Chaos 49 with our add-ons, 0 left after it). A letter belongs to the button, so it changes in every menu that has it.
+- **Use my keys** (the on/off switch): off takes our lines out of the game's files, the changes are kept for later.
+- **Fixed on purpose:** Ctrl/Alt/Shift alone, the number row (groups) and F1-F8 (saved views), Esc, the two "a step" camera turns, Caps Lock (range
+  rings). Vanguard's added keys (Guard Close, Load up ...) need Ctrl, Alt or Shift: the game does not take them alone.
+
+Code: `tools/chaos_desk_keys.py` (rules, clashes, the two files), `tools/chaos_desk_menus.py` (the mod's menus, letters,
+pictures; kept in `%LOCALAPPDATA%\ChaosDesk\menus`), `ui/app.js` from "the Keys page". What it rests on:
+
+- `GXUserKeys.ini`: a `CommandMap` block merges into the action's record, so only `Key` and `Modifiers` are written; the
+  last block wins. **An unknown action name there stops the game from starting**, so a name is written only when the
+  staged exe holds it as a whole word, and the file is replaced in one step.
+- `CommandButtonHotKeys.ini`: `<button> = <letter>` or `none`; `GXGuardCloseKey = CTRL+KEY_G` and its kind; the idle
+  worker goes there as `GXIdleWorkerKey` because that line beats every CommandMap block.
+- Ours is a marked section at the end of each file; every other line stays (Vanguard's launcher writes both files). Play
+  puts the section back when another program dropped it.
+- Actions the engine fills in itself (FPS, time scale, pause, screenshots, idle worker ...) cannot be left without a key.
+
+User checks (Change keys):
+
+6. Keys -> Edit keys: the button says Cancel; change Scatter to Ctrl+D: it says Save. Undo: Cancel again.
+7. Save, start a match: Ctrl+D scatters the selected units, X does nothing.
+8. Build buttons -> your general -> Construction Dozer -> Fix it for me -> Save: in the game the amber button now has a key.
+9. Use my keys off: the normal keys are back in the next match. On: yours again.
 
 ## Button icons and colours (2026-12-24)
 
@@ -450,6 +495,8 @@ large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 
 
 **Tooltip card size** (Game screen, a choice under the switches; asked 2026-12-28: "it is too big on my screen", "can be chosen in field desk so the largest one still can be chosen later"): Large, Tight, Compact or Small, written as `TooltipCardSize = 0` to `3` in GXHud.ini (`card_size` / `set_card_size`; the game: fork branch `tooltip-tight`, GameClient/GXTooltipCard.h `sizeOf`). Large is the first card. Tight is as wide with the same letters and less room: a thinner header with GND / AIR in it, closer rows, the description as one paragraph, a smaller picture of the girl. Compact is also narrower (80%) with the bars in pairs. Small has smaller letters too (66% wide). Without the line the game takes Compact, and so does Field Desk for a line the game cannot read. GND / AIR are pictures alone in every size, as on the unit's button. The choice is locked while Tooltip cards is off. A build from before `tooltip-tight` ignores the line. Seen in a loaded save on the hidden desktop, all four sizes (previews/vanguard-tooltip-tight-3-ingame.png, not in git); not seen by the user. Checks: S1 each size looks as its name says and nothing is cut off; S2 another tooltip (an upgrade, a power) keeps its full width after a card was shown; S3 Large is the card as it was, but for the GND / AIR pictures.
+
+**Selected units** (Game screen, under Objective list; asked 2026-12-29: "if too many kind we cannot choose the hidden one, maybe we can make it like starcraft"): the box at the bottom right while units of several kinds are selected. Every unit (`PickTypes = 2` in GXHud.ini, also without the line): a small picture for each unit with a health bar, tanks first, then aircraft, then soldiers, up to 36 a page on a 1440p screen, page numbers at the left, the mouse wheel turns them; click keeps that unit, Ctrl+click its kind, Shift+click takes it out, Ctrl+Shift+click its kind out. Each kind (`1`): one picture a kind with its count, with pages from ten kinds on. Off (`0`): the first unit only. Needs a build with fork branch `pick-units`; an older one reads 2 as 1.
 **Paths on the rows that take one** (asked 2026-12-28: "can you show the path on option who need path"): Your picture in the emblem box, Her pictures, Font for the whole game (Game screen) and the notes folder (Maps) show the file or folder under the row, the whole path. Field Desk keeps where the emblem picture and the girls' pictures were taken from (settings picture_file, girls_folder; state paths); for ones set before it kept that, the row shows the game's own copy (Textures\GXOwnPicture.tga, the Textures folder). No path while nothing is chosen. Check: P1 choose a picture, a girls folder and a font folder: each row shows the place you picked, and still does after a restart.
 
 **Objective list** (Game screen; asked 2026-12-25, preview previews/vanguard-objectives-1.png picked 2026-12-26): a mission tells its objectives, hints and radio messages only as captions that are gone after a few seconds. The game now keeps them for the match in a list on the left: a tab "OBJECTIVES" (shown once the mission has told something, with a yellow dot when something new came in) that opens by a click or Alt+O (GXPlayObjectivesKey in CommandButtonHotKeys.ini) into three parts, Mission, Transmissions and Hints, newest first, each line with the match time it was told, and the side's girl with a line of her own on top (when the girls are on). Read only. The switch writes Objectives in GXHud.ini (on unless 0). Three things the game does not know are worked out, and can be wrong: *kind* comes from the words before the caption's colon (objective/goal, hint/tip, everything else is a transmission); *done* is ticked by a caption that says "complete" (the objective with the same words, else the oldest open one), by a newer main objective (the ones before it), and by winning; *where* is the place the map pointed at (a radar ping or a camera move of a script) at most 8 seconds before the caption or 5 after it: only such a line has its time in blue and can be clicked (the camera goes there and the radar pings). Not shown during a film; not kept in a saved game (a loaded game starts with an empty list); at most 24 lines, radio messages are forgotten first. Needs try-all d9e8150 or newer. In-game checks, all open: O1 a mission's first caption: the tab appears with the yellow dot; O2 click the tab and Alt+O: opens and folds, clicks on it select nothing behind it; O3 the lines are sorted into the right parts; O4 a line with a blue time: click, the camera goes to a place that fits; O5 a second main objective ticks the first; O6 switch off: no tab.
@@ -463,6 +510,17 @@ large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 **Mission subtitles** (Game screen): what the voices in a mission say, written at the bottom of the screen in our Vanguard build. The game's text file already holds the words of 902 mission lines (and of the Generals Challenge taunts); the English ones carry a mark that tells the retail game to hide them, and the switch shows them anyway: white on a dark strip above the command bar, up to three lines at once, each for as long as it takes to read. Only speech a map plays through its scripts and that has words in the text file: in udr's Chaos missions that is nearly every line of missions 8 to 12 and almost none of missions 1 to 7 (their voice files have no written words anywhere in the game; 3033 of 6845 speech uses over all mission maps). Screen only, nothing of the match changes. Written as Subtitles in GXHud.ini, read at each match's start; the game's diary says `[GXSUB] subtitles 1`. In-game checks, all open: T1 switch on, China08 Chaos Tank (or any mission 8 to 12): the intro's voice has its words on the screen, in step with the voice; T2 a long line wraps and stays long enough to read; T3 the words do not sit on the command bar, the side bar or the map's own yellow captions; T4 switch off: no words. **EVA's words too** (asked 2026-12-25): a second switch under it, usable only with Mission subtitles on, writes SubtitlesEva in GXHud.ini. EVA's everyday calls then show as well, in every kind of match: 96 of Chaos's 106 EVA sounds have words in the game's text (not the Chaos level-up calls and the soldier voices that stand in for EVA). The same words still on the screen stay longer instead of showing twice. Needs try-all b3ee8eb or newer. Checks: T5 both on, skirmish: "Unit lost" and "Low power" show as text when EVA says them; T6 EVA's switch off: mission lines only.
 
 **Guard orders** (Game screen): how your own units guard in our Vanguard build, three choices. *As the mod made it*: the Guard button chases, as always. *Never chase*: the Guard button gives the Guard Close order (the game's guard without pursuit), on every unit, also the many that have no Guard Close button. *Never chase, never move*: as before, and a guarding unit stays on its spot, fires at what its biggest gun reaches from where it stands and lets everything else be (the game's own guard area is 1.8 times the unit's sight, not its gun range). The last one changes game rules, so the game never applies it in a LAN or online match; a unit that must touch its target is left out. Written as GuardNoChase and GuardHoldGround in GXHud.ini, read when the game starts. Apart from the row, Ctrl+G (GXGuardCloseKey in CommandButtonHotKeys.ini) arms Guard Close for any selection that can guard. In-game checks, all open: K1 Ctrl+G then a click on a unit without the button: it guards and does not chase; K2 Never chase: the plain Guard button behaves the same; K3 Never chase, never move: an artillery unit on guard fires at an enemy inside its gun range and outside its sight, and a tank on guard does not drive to an enemy it sees but cannot reach; K4 back on As the mod made it: Guard chases again.
+
+**Escorts keep up** (Game screen; asked 2026-12-30, idea from Zero Hour Unbound): units you order to guard a moving unit
+drive beside it, at its speed, and still stop for an enemy in their guard area. Off: they drive to where it was, stop, and
+set off again, as the game always did. `GuardEscort = 1 / 0` in `GXHud.ini`, on without the line. Your units only; not for
+jets, not for guards of a building, not in LAN or online matches. Units set to never move (Guard orders) still go along
+with a unit that drives away, as they did before. Needs a game build with the fork branch `escort-guard` in it.
+
+**Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
+300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
+computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.
+Needs a game build with the fork branch `promotion-speed` in it.
 
 **Simulation steps** (Game screen): 60 a second (our build's usual, smoother) or 30 (the original game's, lighter
 in big fights). It is a compile-time setting, so the choice is between two exes of one commit: `stage.ps1 -Build
@@ -789,3 +847,48 @@ the right; (3) other pages unchanged.
 **Restart** (bottom bar; asked 2026-12-26): closes Field Desk and opens it again, so it reads its own code and the game's settings files anew. The button starts a second copy with `--restart`; that copy asks the open window to close (as its close button does), waits until it is gone and opens. The same from outside, for Claude after a code change: `tools\chaos_desk_app\restart.ps1`. It does nothing while the game runs (the window is hidden then and comes back by itself), and the button is off while a build runs. Check, open: R1 press Restart: the window closes and a new one opens within a few seconds, on the Mods page.
 
 **Ring look** (Settings, under Range rings; asked 2026-12-26 through the vgd-mod-meetings chat): Classic / Lite / Busy, one line `Look = ...` in `GXRings.ini` beside `Rings` and `Dashes` (the other lines stay). It needs a game build with fork branch `ring-looks`; older builds ignore the line. Lite and Busy are drawn from `GXRingLooks.txt` and `Textures\GXRing_*.tga` in the user folder (made by `build_vanguard_ring_looks.py` on branch vanguard-ring-looks); without them the row says so and the game draws Classic. Checks, open: K1 pick Busy, play USA: your own rings have the USA look, an enemy's ring is the plain line. K2 Classic again: as before.
+
+## Faction logo and your picture (asked 2026-12-28)
+
+Settings, Game screen, a group of its own. All of it shows from the next start of the game; no Build is needed.
+
+- **Faction logo**: Default (the logos the game came with) / New, flat / New, metal. A new set is written to the user's
+  `Textures` folder (`GXLogo_<side>.tga`, `GXLogoSmall_<side>.tga`) and `PlayerLogoLook = 0 / 1 / 2` to `GXHud.ini`. The
+  drawings are ours: `tools/pictures/faction_logo_<look>_<side>.png`. The big one is shaped for the screen size in
+  `Options.ini` when the look is chosen: after a change of screen size, choose the look again. This replaces the add-on
+  "Chaos Faction Logos" (branch `faction-logos`); leave that one off, or Default shows its logos.
+- **General icon** (asked 2026-12-29): the badge at the right end of the money row above the bottom bar, also on the score screen: Default / New, flat /
+  New, metal. `PlayerGeneralLook = 0 / 1 / 2`, files `GXGeneral_<general>.tga` (48 pixels inside a 64 square) from
+  `tools/pictures/general_icon_<look>_<general>.png`, our own drawings of the twelve generals' symbols; a plain side
+  wears our faction logo. Needs a game build with the fork branch `general-icons` in it.
+- **Challenge medals** (asked 2026-12-29): the twelve round medals on the map of the Generals Challenge menu: Default /
+  New, flat / New, metal. `PlayerMedalLook = 0 / 1 / 2`, files `GXMedal_<general>.tga`, `..._over.tga` (under the mouse)
+  and `..._picked.tga` (96 pixels inside a 128 square), made from the general icons above, with a white or a blue glow
+  (the menu's map is gold: a gold one is lost on it).
+  The game's own medals are 40 pixels on every screen; the new ones fill the menu's own place for them, which grows with
+  the screen. Needs a game build with the fork branch `general-medals` in it.
+- **Skirmish medals** (asked 2026-12-29: the game's own Battle Honors ask for 100 to 10,000 wins, and a mission started from
+  the Skirmish menu counts for none of them, since the game takes a lobby with only you in it for a practice match):
+  Default / New, flat / New, metal. `PlayerHonorLook = 0 / 1 / 2`. Twelve medals with a bronze, a silver and a gold step:
+
+  | Medal | For | Bronze / silver / gold |
+  |---|---|---|
+  | Eye in the Sky, Red Button, Storm Bringer | American, Chinese, GLA superweapons fired | 1 / 5 / 15 |
+  | Pride of the USA, of China, of the GLA | Wins as any general of that side | 1 / 5 / 10 |
+  | Every General | Wins with different generals | 3 / 7 / 12 |
+  | Fortress | Base defenses built | 10 / 50 / 100 |
+  | Tank Factory | Tanks and other vehicles built | 50 / 200 / 500 |
+  | Air Wing | Aircraft built | 20 / 100 / 250 |
+  | Tank Hunter | Enemy units destroyed | 500 / 2000 / 5000 |
+  | Base Breaker | Enemy buildings destroyed | 20 / 100 / 250 |
+
+  Everything but the wins counts in a lost match too. The counts are in `GXHonors.ini` beside `GXHud.ini` and only run
+  while the row is not on Default; the wins and losses at the left of the badges are then ours too (they start from the
+  game's own). `SkirmishStats.ini`, the game's file, is never written. Pictures: `GXHonor_<medal>_<step>.tga` (224 pixels
+  inside a 256 square), put together from `tools/pictures/honor_<look>_<medal>.png`, the faction logos and the three rims
+  `honor_rim_<look>_<step>.png`, our own drawings. Needs a game build with the fork branch `skirmish-honors` in it.
+- **Your picture in the emblem box** is the picture for every side; **Your picture as USA / China / GLA** shows only while
+  playing that side (`PlayerPictureUSA` and so on, `GXOwnPicture_<side>.tga`).
+- **Logo with your picture**: Corner badge (`PlayerPictureLogo = 1`, the game's own) / Behind the picture (`2`) / No logo
+  (`0`). Behind shows only where the picture is see-through.
+- Needs a game build with the fork branch `logo-look` in it; an older one ignores the lines.
