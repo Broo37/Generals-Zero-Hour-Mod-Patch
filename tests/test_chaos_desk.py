@@ -2332,6 +2332,22 @@ class EscortAndPromotionTests(unittest.TestCase):
         with self.assertRaises(cd.DeskError):
             cd.set_battle_look(self.user, "WrecksStay", 1, running=self.closed)
 
+    def test_the_automatic_saves_are_every_five_minutes_and_write_their_line(self):
+        for user in (self.user, ""):
+            self.assertEqual(cd.auto_save(user), {"minutes": 5, "choices": [0, 3, 5, 10]})
+        for minutes in cd.AUTO_SAVE_MINUTES:
+            cd.set_auto_save(self.user, minutes, running=self.closed)
+            self.assertEqual((self.text(), cd.auto_save(self.user)["minutes"]), (f"AutoSaveMinutes = {minutes}\r\n", minutes))
+        for written, minutes in (("-2", 0), ("900", 60), ("often", 5), ("7", 7)):       # as the game reads them
+            self.write(f"AutoSaveMinutes = {written}\n")
+            self.assertEqual(cd.auto_save(self.user)["minutes"], minutes, written)
+        self.assertEqual(cd.auto_save(self.user)["choices"], [0, 3, 5, 7, 10])
+        with self.assertRaises(cd.DeskError):
+            cd.set_auto_save(self.user, 5, running=lambda: True)
+        for wrong in (7, "5", True, None):
+            with self.assertRaises(cd.DeskError):
+                cd.set_auto_save(self.user, wrong, running=self.closed)
+
     def test_each_speed_is_written_and_read_back(self):
         for speed in cd.PROMOTION_SPEEDS:
             cd.set_promotion_speed(self.user, speed, running=self.closed)

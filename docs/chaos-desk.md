@@ -515,6 +515,13 @@ sounds off, and stops where the map gives the controls back. "Space: skip" stand
 the scene still runs, so nothing of the mission is missing. Not in replays, LAN or online matches; full screen films still end
 with Esc. `SceneSkip = 1 / 0` in `GXHud.ini`, on without the line. Needs a game build with the fork branch `scene-skip` in it.
 
+**Automatic saves** (Game screen, under Missions; 2026-12-31): the game saves itself every 3, 5 or 10 minutes of play, in
+missions and in skirmishes against the computer. Three files of their own, `AutoSave1.sav` to `AutoSave3.sav`, the oldest is
+written over; the player's own saves are never touched. They stand in the game's Load list and on the Saves page as
+"Auto-save 45:12, <map>". Not during a scene, with a menu open, after the end, or in replays, LAN or online matches.
+`AutoSaveMinutes = 5` in `GXHud.ini`, by hand 0 (off) to 60, 5 without the line. Needs a game build with the fork branch
+`auto-save` in it.
+
 **Guard orders** (Game screen): how your own units guard in our Vanguard build, three choices. *As the mod made it*: the Guard button chases, as always. *Never chase*: the Guard button gives the Guard Close order (the game's guard without pursuit), on every unit, also the many that have no Guard Close button. *Never chase, never move*: as before, and a guarding unit stays on its spot, fires at what its biggest gun reaches from where it stands and lets everything else be (the game's own guard area is 1.8 times the unit's sight, not its gun range). The last one changes game rules, so the game never applies it in a LAN or online match; a unit that must touch its target is left out. Written as GuardNoChase and GuardHoldGround in GXHud.ini, read when the game starts. Apart from the row, Ctrl+G (GXGuardCloseKey in CommandButtonHotKeys.ini) arms Guard Close for any selection that can guard. In-game checks, all open: K1 Ctrl+G then a click on a unit without the button: it guards and does not chase; K2 Never chase: the plain Guard button behaves the same; K3 Never chase, never move: an artillery unit on guard fires at an enemy inside its gun range and outside its sight, and a tank on guard does not drive to an enemy it sees but cannot reach; K4 back on As the mod made it: Guard chases again.
 
 **Escorts keep up** (Game screen; asked 2026-12-30, idea from Zero Hour Unbound): units you order to guard a moving unit
