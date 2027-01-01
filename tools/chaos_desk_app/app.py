@@ -186,6 +186,7 @@ class Api:
             "rebuild_lost": cd.rebuild_lost_on(self._user_dir),
             "promotion": cd.promotion_speed(self._user_dir),
             "auto_save": cd.auto_save(self._user_dir),
+            "quick_save": cd.quick_save_on(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
             "aim_circles": cd.aim_circles_on(self._user_dir),
@@ -499,6 +500,9 @@ class Api:
 
     def set_auto_save(self, minutes):
         return self._do(lambda: cd.set_auto_save(self._user_dir, minutes, running=self._running))
+
+    def set_quick_save(self, on):
+        return self._do(lambda: cd.set_quick_save(self._user_dir, bool(on), running=self._running))
 
     def set_subtitles(self, on):
         return self._do(lambda: cd.set_subtitles(self._user_dir, bool(on), running=self._running))

@@ -524,6 +524,15 @@ written over; the player's own saves are never touched. They stand in the game's
 `AutoSaveMinutes = 5` in `GXHud.ini`, by hand 0 (off) to 60, 5 without the line. Needs a game build with the fork branch
 `auto-save` in it.
 
+**Quick save and quick load** (Game screen, under Automatic saves; asked 2027-01-01): Ctrl+S saves the match at once,
+without the menu; Ctrl+L goes back to that save. The first Ctrl+L only asks ("press again"), a second one within 4 seconds
+loads. One file of its own, `QuickSave.sav`, shown in the Load list as "Quick save 45:12, <map>"; the player's own saves are
+never touched. Saving works in the moments the automatic save may save; going back also works while paused and after a lost
+match. Not in replays, LAN or online matches. `QuickSave = 1 / 0` in `GXHud.ini`, on without the line; the keys are
+`GXQuickSaveKey` and `GXQuickLoadKey` on the Keys page, and a key a mod already uses keeps it. Needs a game build with the
+fork branch `quick-save` in it. In-game checks, open: Q1 Ctrl+S in a mission shows "Quick save" with the time; Q2 Ctrl+L
+twice goes back to that moment; Q3 one Ctrl+L alone changes nothing; Q4 the quick save stands in the Load list.
+
 **Guard orders** (Game screen): how your own units guard in our Vanguard build, three choices. *As the mod made it*: the Guard button chases, as always. *Never chase*: the Guard button gives the Guard Close order (the game's guard without pursuit), on every unit, also the many that have no Guard Close button. *Never chase, never move*: as before, and a guarding unit stays on its spot, fires at what its biggest gun reaches from where it stands and lets everything else be (the game's own guard area is 1.8 times the unit's sight, not its gun range). The last one changes game rules, so the game never applies it in a LAN or online match; a unit that must touch its target is left out. Written as GuardNoChase and GuardHoldGround in GXHud.ini, read when the game starts. Apart from the row, Ctrl+G (GXGuardCloseKey in CommandButtonHotKeys.ini) arms Guard Close for any selection that can guard. In-game checks, all open: K1 Ctrl+G then a click on a unit without the button: it guards and does not chase; K2 Never chase: the plain Guard button behaves the same; K3 Never chase, never move: an artillery unit on guard fires at an enemy inside its gun range and outside its sight, and a tank on guard does not drive to an enemy it sees but cannot reach; K4 back on As the mod made it: Guard chases again.
 
 **Escorts keep up** (Game screen; asked 2026-12-30, idea from Zero Hour Unbound): units you order to guard a moving unit
