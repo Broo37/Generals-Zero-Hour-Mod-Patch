@@ -1719,6 +1719,13 @@ class RingsAndFontTests(unittest.TestCase):
         self.assertEqual((len(names), os.path.basename(last)), (3, names[-1]))
         self.assertEqual(cd.keep_log(os.path.join(self.user, "none")), "")
 
+    def test_keep_log_joins_the_parts_of_a_long_match_in_order(self):
+        for name, data in (("generals-stderr-start.log", b"launch\n"), ("generals-stderr-mid.log", b"[GXREC] middle\n"),
+                           (cd.GAME_LOG, b"newest\n")):
+            with open(os.path.join(self.user, name), "wb") as f:
+                f.write(data)
+        with open(cd.keep_log(self.user), "rb") as f:                   # the recorder lines may sit in an older part
+            self.assertEqual(f.read(), b"launch\n[GXREC] middle\nnewest\n")
     def test_zoom_height_changes_only_its_line_of_the_options(self):
         self.assertEqual(cd.zoom_height(self.user), 310)                # no file: Vanguard's own
         own = b"UseShadowVolumes = no\r\nMaxCameraHeight = 450\r\nGXDisplayMode = borderless\r\n"
