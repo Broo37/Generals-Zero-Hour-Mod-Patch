@@ -19,12 +19,11 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tools import bigfile  # noqa: E402
+from tools import bigfile, vanguard_mod  # noqa: E402
 
 GAME_DIR = r"C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
 CHAOS_DIR = os.path.join(GAME_DIR, "GLM", "Shockwave Chaos Mod", "49")
-VANGUARD_BAR = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "GeneralsVanguard", "GeneralsXPatch",
-                            "340_ControlBarProZH.big")
+VANGUARD_BAR = os.path.join(vanguard_mod.OVERLAY_DIR, "340_ControlBarProZH.big")
 OUT = os.path.join("dist", "!!!!!ChaosVanguardBar.gib")
 
 SCHEME = "Data\\INI\\ControlBarScheme.ini"
