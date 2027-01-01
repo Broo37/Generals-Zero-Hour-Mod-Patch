@@ -564,7 +564,7 @@ you, not in LAN or online matches. Needs a game build with the fork branch `fair
 mission's defenders are not too passive.
 
 **Rebuild what I lost** (Game screen; asked 2027-01-01): a building you lose leaves a see-through picture of itself with its
-price. Ctrl+R sends free builders to put everything back, power first, then what makes builders, then defences; Ctrl+R again
+price. Ctrl+R sends free builders to put everything back: power first when it is low, then command centers, then defences; Ctrl+R again
 stops. Right click a price to forget that one. Nothing is sent where an enemy stands or where it was just lost.
 `RebuildLost = 1 / 0` in `GXHud.ini`, on without the line; the key is `GXRebuildKey` on the Keys page. Not in LAN or online
 matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.

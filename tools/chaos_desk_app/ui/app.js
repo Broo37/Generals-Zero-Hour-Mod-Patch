@@ -888,7 +888,7 @@
     var rebuild = $("rebuild-lost");
     rebuild.innerHTML = "";
     rebuild.appendChild(flipRow(state.rebuild_lost !== false, false, "Rebuild what I lost",
-      "A building you lose leaves a see-through picture with its price. Ctrl+R sends free builders to put them all back, power first; Ctrl+R again stops. Right click a price to forget that building. Off: a lost building is just gone. Not in LAN or online matches.", "",
+      "A building you lose leaves a see-through picture with its price. Ctrl+R sends free builders to put them all back, power first when it is low; Ctrl+R again stops. Right click a price to forget that building. Off: a lost building is just gone. Not in LAN or online matches.", "",
       function (on) { call("set_rebuild_lost", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
