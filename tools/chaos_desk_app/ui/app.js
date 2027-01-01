@@ -140,6 +140,7 @@
     "Rebuild what I lost": "wrench",
     "Promotion speed": "star",
     "Capture bar": "flag",
+    "News feed": "bell",
     "What is on a map": "map",
     "Online play": "globe",
     "Mission subtitles": "speech",
@@ -947,6 +948,9 @@
     captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
       "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
       function (on) { call("set_capture_bar", on); }));
+    captureBar.appendChild(flipRow(state.news_feed !== false, false, "News feed",
+      "Every line the game tells you becomes a row with a colour and a mark at the left: red danger, amber warning, green good news, blue news. A repeat counts up (x3), and a row with a place takes a click: the camera goes there. The newest danger is a banner at the top. The NEWS tab opens the last 16 lines. Off: the plain white lines.", "",
+      function (on) { call("set_news_feed", on); }));
     captureBar.appendChild(flipRow(state.map_counts !== false, false, "What is on a map",
       "A map\u2019s picture in the game\u2019s menus says how many supply places and tech buildings the map has, beside the small marks the game already puts on it.", "",
       function (on) { call("set_map_counts", on); }));

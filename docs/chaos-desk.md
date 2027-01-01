@@ -571,6 +571,17 @@ stops. Right click a price to forget that one. Nothing is sent where an enemy st
 `RebuildLost = 1 / 0` in `GXHud.ini`, on without the line; the key is `GXRebuildKey` on the Keys page. Not in LAN or online
 matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
 
+**News feed** (Game screen, under Capture bar; asked 2027-01-02, the user picked look C of `previews\vanguard-news-feed-mock-1.png`
+and kept the girl's cards): every line the game tells the player (they all pass `InGameUI::addMessageText`) becomes a slim
+row at the left under the objectives tab: a kind by its words (danger red, warning amber, good news green, news blue, a
+coloured line is chat), a headline when the line has one ("Rally point removed: War Factory"), a count when it repeats. A
+radar ping of the same moment gives the row its place: a click moves the camera there, and the newest such row says SPACE
+(the game's own key for the last alert). The newest danger is a banner at the top centre. The NEWS tab opens the last 16
+lines with their match time. Lines the girl tells with a card of her own (low power, no money) are left to her.
+`NewsFeed = 1 / 0` in `GXHud.ini`, on without the line; off = the plain white lines. Needs a game build with the fork
+branch `news-feed` in it. In-game checks, open: N1 an attack on your base shows the red banner, and a click on it goes
+there; N2 chat and mission lines still arrive; N3 the NEWS tab lists what you missed.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.

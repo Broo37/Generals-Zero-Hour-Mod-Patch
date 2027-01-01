@@ -1264,6 +1264,20 @@ def set_scene_skip(user_dir, on, running=None):
     _hud_write(user_dir, "SceneSkip", 1 if on else 0)
 
 
+def news_feed_on(user_dir):
+    """Every line the game tells you as a row with a colour and a mark, the newest danger as a banner: "NewsFeed" in
+    GXHud.ini, on unless the line is there and is not a number other than 0 (the game: GameClient/GXNewsFeed.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("newsfeed")
+    return True if value is None else _number(value) != 0
+
+
+def set_news_feed(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "NewsFeed", 1 if on else 0)
+
+
 def capture_bar_on(user_dir):
     """The bar with the time left on a building that is being captured: "CaptureBar" in GXHud.ini, on unless the line is
     there and is not a number other than 0 (the game: GameClient/GXCaptureBar.h)."""
