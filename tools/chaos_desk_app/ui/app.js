@@ -756,10 +756,42 @@
       "Rings when you select a defense or place one. Holding Caps Lock shows all your defenses either way.", "",
       function (on) { call("set_rings", on); }));
     var rl = state.ring_look || { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: false };
-    rings.appendChild(pickRow("Ring look",
-      "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. Enemy rings and strike rings stay Classic."
-        + (rl.ready ? "" : " The pictures for Lite and Busy are not in your game folder yet, so the game draws Classic."), "",
-      buttons("Ring look", rl.choices.map(function (c) { return [c, c]; }), rl.look, function (v) { call("set_ring_look", v); })));
+    var ringRow = pickRow("Ring look",
+      "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. A to I are the nine tactical looks. Point at a look to see its picture. Enemy rings and strike rings stay Classic."
+        + (rl.ready ? "" : " The pictures for the looks are not in your game folder yet, so the game draws Classic."), "",
+      buttons("Ring look", rl.choices.map(function (c) { return [c, (rl.names || {})[c] || c]; }), rl.look, function (v) { call("set_ring_look", v); }));
+    ringRow.classList.add("many");
+    var lookKey = function (c) { return "ring look: " + c.toLowerCase(); };
+    var hasLook = function (c) { return (state.setting_pictures || []).indexOf(lookKey(c)) >= 0; };
+    if (rl.choices.some(hasLook)) {                    // a picture of the look: yours, or the one under the mouse
+      var lookView = el("span", "lookview"), lookShot = el("button", "shot"), lookCap = el("span", "cap"), lookShown = null;
+      lookShot.type = "button";
+      lookShot.title = "See the picture";
+      var showLook = function (c) {
+        var nm = (rl.names || {})[c] || c;
+        lookShown = c;
+        lookShot.style.backgroundImage = "";
+        lookShot.classList.remove("got");
+        lookShot.disabled = !hasLook(c);
+        lookShot.setAttribute("aria-label", "Picture of the ring look " + nm);
+        lookCap.textContent = nm + (c === rl.look ? " (your look)" : "") + (hasLook(c) ? "" : ": no picture of it yet");
+        if (hasLook(c)) askPicture("setting_picture", lookKey(c), true, function (uri) {
+          if (lookShown === c && uri) { lookShot.style.backgroundImage = "url(" + JSON.stringify(uri) + ")"; lookShot.classList.add("got"); }
+        });
+      };
+      lookShot.addEventListener("click", function () { openPicture("Ring look: " + ((rl.names || {})[lookShown] || lookShown), "", "setting_picture", lookKey(lookShown)); });
+      var lookBox = ringRow.querySelector(".choice");
+      [].forEach.call(lookBox.children, function (btn, i) {
+        btn.addEventListener("mouseenter", function () { showLook(rl.choices[i]); });
+        btn.addEventListener("focus", function () { showLook(rl.choices[i]); });
+      });
+      lookBox.addEventListener("mouseleave", function () { showLook(rl.look); });
+      lookView.appendChild(lookShot);
+      lookView.appendChild(lookCap);
+      ringRow.querySelector(".ctl").appendChild(lookView);
+      showLook(rl.look);
+    }
+    rings.appendChild(ringRow);
     rings.appendChild(withPicture(flipRow(state.aim_circles !== false, false, "Aim circles",
       "The circle under the mouse while you aim Guard, a power or an area weapon moves, closes in and flashes on the click, and selected guards show the spot they hold. Off gives the game\u2019s plain circle.", "",
       function (on) { call("set_aim_circles", on); }), "Aim circles", "Six shots from a loaded game: gold is Guard, the other colours are powers"));
