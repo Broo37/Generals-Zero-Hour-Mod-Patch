@@ -546,7 +546,8 @@
     if (b.commit) {
       $("build").appendChild(document.createTextNode("Our build "));
       $("build").appendChild(el("b", "", b.commit.slice(0, 7)));
-      if (b.ref) $("build").appendChild(document.createTextNode(" from " + b.ref));
+      if (b.ref) $("build").appendChild(el("span", "from", " from " + b.ref));   // left out in a window with no room for it
+      $("build").title = "Our build " + b.commit.slice(0, 7) + (b.ref ? " from " + b.ref : "");
     } else {
       $("build").textContent = "Our build is not staged";
     }
