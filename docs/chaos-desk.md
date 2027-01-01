@@ -571,6 +571,15 @@ stops. Right click a price to forget that one. Nothing is sent where an enemy st
 `RebuildLost = 1 / 0` in `GXHud.ini`, on without the line; the key is `GXRebuildKey` on the Keys page. Not in LAN or online
 matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
 
+**Orders in a row** (Game screen; asked 2027-01-01, from a Reddit wish list): an order given with Shift held waits until the
+units are done with the one before: move, attack move, attack, force attack, guard, go in, repair, heal, supplies, a dozer's
+repairs and half built sites, up to 12 for each unit. A group goes on together; on a plain move the ones that are stuck are
+waited for 5 seconds. A guard has no end, so an order after it takes the units off guard. An order whose target is gone is
+left out. An order without Shift, or Stop, ends the list. Numbers and lines on the ground show the list of what is selected.
+Shift + right click on your own transport or depot works with the alternate mouse only: with the classic mouse that click adds
+to the selection. `OrderQueue = 1 / 0` in `GXHud.ini`, on without the line. Not kept in a save. Not in LAN or online matches.
+Needs a game build with the fork branch `order-queue` in it.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.

@@ -1,4 +1,7 @@
 [
+ {"id": "order-queue", "day": "2027-01-02", "title": "Orders in a row", "setting": "Orders in a row",
+  "try": "Select some tanks, hold Shift, click a spot, then an enemy, then use Guard on a third spot.",
+  "right": "Numbers 1, 2, 3 show on the ground and the tanks do them in that order. A click without Shift ends the list."},
  {
   "id": "big-blasts",
   "day": "2027-01-01",
