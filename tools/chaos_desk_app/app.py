@@ -177,6 +177,7 @@ class Api:
             "escort": cd.escort_on(self._user_dir),
             "scene_skip": cd.scene_skip_on(self._user_dir),
             "capture_bar": cd.capture_bar_on(self._user_dir),
+            "rally_remove": cd.rally_remove_on(self._user_dir),
             "map_counts": cd.map_counts_on(self._user_dir),
             "online_play": cd.online_play_on(self._user_dir),
             "official_launcher": os.path.isfile(self._official),
@@ -478,6 +479,9 @@ class Api:
 
     def set_capture_bar(self, on):
         return self._do(lambda: cd.set_capture_bar(self._user_dir, bool(on), running=self._running))
+
+    def set_rally_remove(self, on):
+        return self._do(lambda: cd.set_rally_remove(self._user_dir, bool(on), running=self._running))
 
     def set_online_play(self, on):
         return self._do(lambda: cd.set_online_play(self._user_dir, bool(on), running=self._running))
