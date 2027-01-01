@@ -1827,6 +1827,11 @@ class RingsAndFontTests(unittest.TestCase):
         with self.assertRaises(cd.DeskError):
             cd.set_ring_look(self.user, "D Scope Lock", running=lambda: False)     # the shown name is not the game's word
 
+    def test_every_ring_look_has_a_place_for_its_preview_picture(self):
+        for look in cd.RING_LOOKS:
+            self.assertEqual(cd.SETTING_PICTURES[f"ring look: {look.lower()}"], f"previews/ring-look/{look.lower()}.jpg")
+        self.assertEqual(cd.setting_picture_file("Ring look: Radar", repo=self.user), "")      # not on this PC: no picture
+
     def test_ring_look_is_ready_with_its_layer_list_and_pictures(self):
         self.assertFalse(cd.ring_look(self.user)["ready"])
         open(os.path.join(self.user, "GXRingLooks.txt"), "w").close()

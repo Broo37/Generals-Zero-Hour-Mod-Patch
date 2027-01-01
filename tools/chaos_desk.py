@@ -1190,6 +1190,8 @@ RING_LOOK_NAMES = {                                 # the nine tactical looks (f
     "dash-glow": "E Dash Glow", "spokes": "F Spokes", "zone": "G Zone", "soft-zone": "H Soft Zone", "radar": "I Radar",
 }
 RING_LOOKS = ("Classic", "Lite", "Busy") + tuple(RING_LOOK_NAMES)   # "Look = ..." in GXRings.ini; no line = Classic (fork: ring-looks)
+# One preview picture per look ("ring look: <value>", beside the other Settings pictures): game pictures, so not in git.
+SETTING_PICTURES.update({f"ring look: {c.lower()}": f"previews/ring-look/{c.lower()}.jpg" for c in RING_LOOKS})
 RING_LOOK_FILES = ("GXRingLooks.txt", os.path.join("Textures", "GXRing_*.tga"))   # what Lite and Busy are drawn from
 
 
