@@ -8,13 +8,14 @@ build, now named Comrade and Conquest. Any Claude account may pick work from her
 
 | | |
 |---|---|
-| Installed game | read `C:\dev\GeneralsX-run\BUILD.txt`, it moves often. On 2027-01-01: fork `map-counts-join` **e6f40fd**, which contains 3e6805d and so everything marked "installed" below |
+| Installed game | read `C:\dev\GeneralsX-run\BUILD.txt`, it moves often. On 2027-01-01 in the evening: fork `hitch-diary-join` **e2d76b2**, which contains 3e6805d and so everything marked "installed" below |
 | **Who installs** | **only the chat `vanguard-mod-manager`** (user's rule, 2027-01-01). Every other chat builds, tests and hands over |
 | Next installed build | must contain the commit in `BUILD.txt`, or features get lost |
 | This chat's last build pair, 3e6805d (`C:\dev\gx-artifacts`) | `53011328263-fair60` (exe `5D366BD8`), `53011347879-fair30` (exe `13D9F507`) |
 | Backup of the build before that pair | `C:\dev\gx-artifacts\staged-before-53011328263` |
 | Field Desk | branch `vanguard-mods-list` 98ce2f0, local, 39 commits ahead of `main`, not pushed |
-| Waiting for | the user's own matches. Nothing of this chat is half built |
+| Built, not installed | **big 3D explosions** (row 13): 538eb2fb, runs 53162344156 (60, exe `14471B6D`) and 53162348508 (30, exe `80003121`), `SWEEP OK` with the switch in it. Branched from e2d76b2 |
+| Waiting for | the user's word on row 13, and the user's own matches |
 
 ## What was built
 
@@ -35,6 +36,7 @@ installed after that has been in a match of the user yet.
 | 10 | Fair eyes: enemy units pick only targets their own side can see | `FairEyes`, off without the line; the user has it on | `fair-eyes` 3e6805d | installed, seen |
 | 11 | GLA06: the win no longer waits for 15 hidden Demo Traps | none, three lines in `map.ini` | repo branch `gla06-win` 732c976 | installed in both Maps folders, seen; **not merged** |
 | 12 | Flamethrower jet | `FlameJet` | `flame-jet` fc1c078, Field Desk `flame-jet-desk` dc212b3 | **parked: the user said no.** Do not offer it again |
+| 13 | Big 3D explosions: fuel air bomb and MOAB are one rolling cloud of fire, dust and smoke. Native renderer only | `BigBlasts`, **off** without the line | `big-blasts` 538eb2fb, Field Desk `big-blasts-desk` | seen; **not installed**, waits for the user |
 
 Where each Field Desk row is described: [chaos-desk.md](chaos-desk.md), on `vanguard-mods-list` for the newest ones.
 
@@ -53,6 +55,7 @@ Rounds one and two have their own checks: B1 to B12 and B13 to B20 in their file
 | CC7 Toxin fog | Alt+Tab, then a second match, fields on water | Still right |
 | CC8 GLA06 | Destroy the enemy's main base | The win banner comes although traps are left in the west corner |
 | CC9 Keys page | Edit keys, change Scatter to Ctrl+D, Save, play | Ctrl+D scatters, X does nothing (checks 6 to 9 in chaos-desk.md) |
+| CC10 Big explosions (after installing) | Renderer = Native, switch on, drop a fuel air bomb and a MOAB, some on a hill or over water | One cloud without stripes or green gas in it, no stutter, units readable afterwards |
 
 If one fails: the switch in Field Desk turns it off. Write the mission and the minute here.
 
@@ -62,8 +65,8 @@ Nobody has started these. The user decides which one comes next.
 
 | Idea | What is known | Size |
 |---|---|---|
-| **New big explosions** (Remastered 1.1.0, 2026-12-30): fuel air bomb, neutron shell, EMP, bomb trucks, Aurora, black napalm, SCUD Storm | New since our last look, not offered to the user yet. Remastered draws much of it as 3D clouds in Direct3D 11 shaders. Our toxin fog already did that kind of rewrite for Native, so Native only. Only the list of changed files was read, nothing was tried | large |
-| **3D nuke cloud** | Same technique as the toxin fog. Native only | large |
+| **More big explosions** (Remastered 1.1.0): neutron shell, EMP, bomb trucks, Aurora and the other fuel air weapons, black napalm, SCUD Storm | The fuel air bomb and the MOAB are row 13; the way is open now: a new kind of cloud beside `gx_fog_blast.frag`, and Chaos's effect names in `W3DRemasterFuelAirMath.h`. Remastered itself switches these off for a mod with its own effects, so each one must be matched to Chaos by hand | medium each |
+| **3D nuke cloud** | Same technique as row 13. Chaos has its own nukes (`FX_Nuke`, `FX_ChappoNuke`, `FX_MegaChappoNuke`) with their own timing. Native only | large |
 | **Mission difficulty row** (Easy / Medium / Hard) | Missions from the Skirmish menu always start on Medium: `SkirmishGameOptionsMenu.cpp`, `reallyDoStart` sets `DIFFICULTY_NORMAL`. Of 36 missions looked at, 15 have big differences between the levels, 16 small ones, 5 none (China02, 04, 07, USA02, 05). Shown to the user, who picked Fair eyes first: do not push it | small |
 | **Mark strike targets by hand**, and a screen button for the strike plan key K | Named as follow-ups of the strike plan, nothing worked out | unknown |
 | **Grass, new water, day and night** | Remastered ties them to its own renderer. Vanguard has water options of its own: try those first | large |
@@ -104,6 +107,8 @@ Looked at and dropped:
 | Native renderer | It does not start with `d3d9.textureMemory` in `dxvk.conf`. Field Desk works around it; leave the old game's file alone |
 | Native renderer | Slower than Classic by itself: 13 % and 28 % in two runs |
 | Fire in Chaos | Its fire pictures are grey, so our code adds the orange. The particle limit is always full in a big base |
+| Fuel air bomb in Chaos | In a real drop the gas's own ignite and explode effects are never shown, only the parachute's `FX_FuelAirBombExplosion`. Our bomb runs on its own clock from there (1.1 s) |
+| Hidden test | A bomb put on the map by hand shows no effects at all. Call the bomber instead (`drop` in the step player of `big-blasts-probe`) |
 | Measuring FPS | Separate runs of one scene differ too much. Freeze the battle and switch the effect within one run |
 | Win conditions | A Demo Trap or a sentry gun can count as a building and hold up a mission's win |
 | `GXUserKeys.ini` | An unknown action name in it stops the game from starting |
@@ -116,6 +121,7 @@ Fork `Broo37/GeneralsVanguard`, on this PC `C:\dev\gx`. Rule tests are in `tests
 |---|---|
 | Battlefield looks | `GXBattlefieldLooks.h` (all switches), `W3DRemaster*.cpp` |
 | Toxin fog | `W3DRemasterGasFog.cpp` (where the fog goes), `GXRender\Device\GxNativeFog.cpp` and `shaders\gx_fog_*` (drawing) |
+| Big explosions | `W3DRemasterBigBlast.cpp` (which bomb, which old particles give way), `W3DRemasterFuelAirMath.h` (its life), `shaders\gx_fog_blast.frag` (drawing) |
 | Favourite maps | `GXFavouriteMaps.h`, `SkirmishMapSelectMenu.cpp` |
 | Skidding planes | `GXPlaneSkid.h`, `JetSlowDeathBehavior.cpp` |
 | Automatic saves | `GXAutoSave.h`, `GXAutoSave.inl`, `XferSave.cpp` |
@@ -126,11 +132,11 @@ Log lines to look for: `[GXLOOKS]`, `[GXFAIR]`, `[GXNATIVE]`.
 
 ## Watching Remastered
 
-Last looked: 2027-01-01, source at `44102cf` (2026-12-30), game 1.1.0 (2026-12-31). Taken so far: rounds one and two from
-`4e8db2b`, the parked flamethrower from `4793112`. To see what is new, without downloading anything:
+Last looked: 2027-01-01, source at `ce08826` (2027-01-01), game 1.1.0 (2026-12-31). Taken so far: rounds one and two from
+`4e8db2b`, the parked flamethrower from `4793112`, the fuel air bomb from `ce08826`. To see what is new, without downloading anything:
 
 ```powershell
-gh api "repos/DoMiNaToRuk2/ZeroHourRemastered-Engine/compare/44102cf...main" --jq '.commits[].commit.message | split("\n")[0]'
+gh api "repos/DoMiNaToRuk2/ZeroHourRemastered-Engine/compare/ce08826...main" --jq '.commits[].commit.message | split("\n")[0]'
 ```
 
 Source: [ZeroHourRemastered-Engine](https://github.com/DoMiNaToRuk2/ZeroHourRemastered-Engine) by DoMiNaToR and the 0 Hour Remastered
@@ -140,4 +146,4 @@ contributors, GPL-3.0 with EA's terms. Keep the notices in the `W3DRemaster*` an
 
 - Merge `gla06-win` into `main` after the full test suite, then push.
 - Push `vanguard-mods-list`. It carries other chats' rows too.
-- Remove this chat's `-probe` branches and its merged worktrees.
+- Remove this chat's `-probe` branches, `big-blasts-shaders` (it only compiles shaders) and its merged worktrees.
