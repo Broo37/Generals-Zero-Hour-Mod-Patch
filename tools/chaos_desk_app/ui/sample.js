@@ -68,6 +68,7 @@
     tooltip_card: true,
     tooltip_girl: true,
     selection_box: "units",
+    build_tabs: "symbols",
     paths: { picture: "D:\\Pictures\\me.png", girls: "D:\\Pictures\\faction girls", font: "C:\\Users\\you\\Fonts" },
     card_size: { size: "compact", choices: ["large", "tight", "compact", "small"] },
     logo: { look: "metal", place: "corner" },
@@ -77,7 +78,7 @@
     portrait_look: "hd",
     both_generals: true,
     side_pictures: { usa: { on: true, path: "D:\\Pictures\\general-usa.png" }, china: { on: false, path: "" }, gla: { on: false, path: "" } },
-    setting_pictures: ["aim circles", "both generals at the end", "challenge medals", "faction logo", "general icon", "general portrait", "selected units", "skirmish medals", "tooltip cards"],
+    setting_pictures: ["aim circles", "both generals at the end", "build tabs", "challenge medals", "faction logo", "general icon", "general portrait", "selected units", "skirmish medals", "tooltip cards"],
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
@@ -336,6 +337,7 @@
     if (name === "set_aim_circles") state.aim_circles = args[0];
     if (name === "set_tooltip_card") state.tooltip_card = args[0];
     if (name === "set_tooltip_girl") state.tooltip_girl = args[0];
+    if (name === "set_build_tabs") state.build_tabs = args[0];
     if (name === "set_selection_box") state.selection_box = args[0];
     if (name === "set_card_size") state.card_size.size = args[0];
     if (name === "set_salvage") state.salvage.on = args[0];

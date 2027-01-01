@@ -357,6 +357,7 @@ def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=
 # (the repository is public): a row whose file is not on this PC simply has no picture.
 SETTING_PICTURES = {     # the row's name, lower case -> a file in the repository
     "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
+    "build tabs": "previews/vanguard-hud-10-tab-symbols.png",
     "faction logo": "previews/field-desk-logo-looks.png",
     "general icon": "previews/field-desk-general-icons.png",
     "selected units": "previews/vanguard-hud-9-pick-units.png",
@@ -1452,6 +1453,26 @@ def set_selection_box(user_dir, look, running=None):
         raise DeskError(f"The selection box can be: {', '.join(SELECTION_BOXES)}.")
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "PickTypes", SELECTION_BOXES.index(look))
+
+
+BUILD_TABS = ("words", "symbols")                    # BuildTabs 1, and every other number (the game: GXBuildTabs.inl drawBuildTabs)
+BUILD_TABS_USUAL = "symbols"                         # the game's own, without the line
+
+
+def build_tabs(user_dir):
+    """What stands on the four tabs over the commands (buildings, soldiers, vehicles, aircraft): "BuildTabs" in
+    GXHud.ini, 1 words, else symbols. The tabs themselves are always there."""
+    if not user_dir:
+        return BUILD_TABS_USUAL
+    value = _hud_lines(user_dir).get("buildtabs")
+    return "words" if value is not None and _number(value) == 1 else BUILD_TABS_USUAL
+
+
+def set_build_tabs(user_dir, look, running=None):
+    if look not in BUILD_TABS:
+        raise DeskError(f"The build tabs can be: {', '.join(BUILD_TABS)}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "BuildTabs", BUILD_TABS.index(look) + 1)
 
 
 def tooltip_girl_on(user_dir):

@@ -289,7 +289,7 @@ class ApiTests(unittest.TestCase):
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots",
                                   "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_auto_save", "set_battle_look",
-                                  "set_both_generals", "set_capture_bar", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_fair_eyes",
+                                  "set_both_generals", "set_build_tabs", "set_capture_bar", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_fair_eyes",
                                   "set_first_person", "set_font", "set_general_look", "set_girl_news", "set_girl_tips", "set_girl_voices",
                                   "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud",
                                   "set_logo_look", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_online_play", "set_option", "set_patch",
@@ -852,6 +852,8 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.set_tooltip_card(True)["tooltip_card"], True)
         self.assertEqual(api.state()["card_size"], {"size": "compact", "choices": ["large", "tight", "compact", "small"]})
         self.assertEqual(api.set_card_size("large")["card_size"]["size"], "large")
+        self.assertEqual(api.state()["build_tabs"], "symbols")
+        self.assertEqual(api.set_build_tabs("words")["build_tabs"], "words")
         self.assertEqual(api.state()["selection_box"], "units")
         self.assertEqual(api.set_selection_box("kinds")["selection_box"], "kinds")
         self.assertIs(api.state()["tooltip_girl"], True)
