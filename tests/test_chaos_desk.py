@@ -2357,7 +2357,7 @@ class EscortAndPromotionTests(unittest.TestCase):
         self.assertIs(cd.map_counts_on(self.user), True)
 
     def test_the_lines_on_the_map_are_on_and_write_their_own_line(self):
-        usual = {"air_look": "scope", "air_looks": ["ring", "scope", "brackets", "arrow"], "builders": True, "orders": True, "air": "selected", "air_choices": ["off", "selected", "all"]}
+        usual = {"air_look": "arrow", "air_looks": ["ring", "scope", "brackets", "arrow"], "builders": True, "orders": True, "air": "selected", "air_choices": ["off", "selected", "all"]}
         self.assertEqual((cd.unit_lines(""), cd.unit_lines(self.user)), (usual, usual))
         for part, value, line in (("builders", False, "BuilderLines = 0"), ("orders", False, "OrderLines = 0"),
                                   ("air", "off", "AirLines = 0"), ("air", "all", "AirLines = 2"), ("air", "selected", "AirLines = 1"),
@@ -2373,7 +2373,7 @@ class EscortAndPromotionTests(unittest.TestCase):
             cd.set_unit_line(self.user, "orders", True, running=lambda: True)
         with open(os.path.join(self.user, "GXHud.ini"), "w", newline="") as f:
             f.write("AirLines = 7\r\nAirLineLook = 7\r\n")
-        self.assertEqual((cd.unit_lines(self.user)["air"], cd.unit_lines(self.user)["air_look"]), ("all", "scope"))     # as the game reads it
+        self.assertEqual((cd.unit_lines(self.user)["air"], cd.unit_lines(self.user)["air_look"]), ("all", "arrow"))     # as the game reads it
 
     def test_the_capture_bar_switch_is_on_and_writes_its_line(self):
         self.assertIs(cd.capture_bar_on(""), True)

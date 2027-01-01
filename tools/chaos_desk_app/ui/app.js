@@ -812,9 +812,9 @@
       buttons("Aircraft lines", [["off", "Off"], ["selected", "Selected"], ["all", "All"]], ul.air || "selected",
         function (v) { call("set_unit_line", "air", v); })), "Aircraft lines", "From a loaded game"));
     rings.appendChild(withPicture(pickRow("Aircraft mark",
-      "The shape on the ground under an aircraft. Scope: a broken ring that turns slowly, with a cross. Brackets: a locked square. Arrow: points where the aircraft is heading. Ring: a plain circle. All but Ring have a height scale on the line.", "",
-      buttons("Aircraft mark", [["scope", "Scope"], ["brackets", "Brackets"], ["arrow", "Arrow"], ["ring", "Ring"]], ul.air_look || "scope",
-        function (v) { call("set_unit_line", "air_look", v); }), ul.air === "off"), "Aircraft mark", "Scope, brackets, arrow and ring, from a loaded game"));
+      "The shape on the ground under an aircraft. Arrow: points where the aircraft is heading. Scope: a broken ring that turns slowly, with a cross. Brackets: a locked square. Ring: a plain circle. All but Ring have a height scale on the line.", "",
+      buttons("Aircraft mark", [["arrow", "Arrow"], ["scope", "Scope"], ["brackets", "Brackets"], ["ring", "Ring"]], ul.air_look || "arrow",
+        function (v) { call("set_unit_line", "air_look", v); }), ul.air === "off"), "Aircraft mark", "Arrow, scope, brackets and ring, from a loaded game"));
     rings.appendChild(withPicture(flipRow(ul.orders !== false, false, "Order lines",
       "Dashes along the ground from your selected units to where they go. Green is move, orange attack-move, red attack, gold guard, blue get in, dock or repair.", "",
       function (on) { call("set_unit_line", "orders", on); }), "Order lines", "From a loaded game"));

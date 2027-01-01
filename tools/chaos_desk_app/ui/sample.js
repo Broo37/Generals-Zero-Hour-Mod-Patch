@@ -65,7 +65,7 @@
     subtitles: true,
     subtitles_eva: true,
     aim_circles: true,
-    unit_lines: { air_look: "scope", air_looks: ["ring", "scope", "brackets", "arrow"], builders: true, air: "selected", orders: true, air_choices: ["off", "selected", "all"] },
+    unit_lines: { air_look: "arrow", air_looks: ["ring", "scope", "brackets", "arrow"], builders: true, air: "selected", orders: true, air_choices: ["off", "selected", "all"] },
     tooltip_card: true,
     tooltip_girl: true,
     selection_box: "units",

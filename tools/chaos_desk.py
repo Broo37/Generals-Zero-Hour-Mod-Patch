@@ -1297,7 +1297,7 @@ def set_map_counts(user_dir, on, running=None):
 
 
 AIR_LINES = ("off", "selected", "all")               # AirLines 0 / 1 / 2 (the game: GameClient/GXUnitLines.h)
-AIR_LINE_LOOKS = ("ring", "scope", "brackets", "arrow")    # AirLineLook 0 to 3, any other number is the scope
+AIR_LINE_LOOKS = ("ring", "scope", "brackets", "arrow")    # AirLineLook 0 to 3, any other number is the arrow
 UNIT_LINES = {"builders": "BuilderLines", "air": "AirLines", "air_look": "AirLineLook", "orders": "OrderLines"}
 
 
@@ -1311,8 +1311,8 @@ def unit_lines(user_dir):
     def number(part):
         value = lines.get(UNIT_LINES[part].lower())
         return 1 if value is None else _number(value)
-    look = number("air_look")
-    return {"air_look": AIR_LINE_LOOKS[look if 0 <= look < len(AIR_LINE_LOOKS) else 1], "air_looks": list(AIR_LINE_LOOKS),
+    look = _number(lines.get("airlinelook", "3"))
+    return {"air_look": AIR_LINE_LOOKS[look if 0 <= look < len(AIR_LINE_LOOKS) else 3], "air_looks": list(AIR_LINE_LOOKS),
             "builders": number("builders") != 0, "orders": number("orders") != 0,
             "air": AIR_LINES[min(max(number("air"), 0), len(AIR_LINES) - 1)], "air_choices": list(AIR_LINES)}
 
