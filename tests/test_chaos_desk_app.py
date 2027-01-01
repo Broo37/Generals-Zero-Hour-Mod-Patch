@@ -286,7 +286,7 @@ class ApiTests(unittest.TestCase):
         public = sorted(n for n in dir(self.api()) if not n.startswith("_"))
         self.assertEqual(public, ["addon_picture", "apply", "backup", "button_picture", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss", "fix_letters", "key_menus",
-                                  "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
+                                  "map_picture", "mod_picture", "note_use", "open_folder", "open_guide", "open_map",
                                   "open_settings", "open_shot", "pick_mod", "play", "problem_report", "remove_picture", "remove_shot", "remove_shots", "report_to_claude",
                                   "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_auto_save", "set_battle_look",
                                   "set_both_generals", "set_build_tabs", "set_capture_bar", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_fair_eyes",
@@ -297,6 +297,20 @@ class ApiTests(unittest.TestCase):
                                   "set_salvage", "set_scene_skip", "set_selection_box", "set_steps", "set_strikes", "set_subtitles",
                                   "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
+
+    def test_what_you_use_is_counted_beside_the_settings(self):
+        api = self.api()
+        self.assertEqual(api.state()["usage"], {"since": 0, "rows": {}, "sections": {}, "searches": []})
+        for kind, name in (("change", "Music"), ("section", "Sound"), ("search", "Zoom"), ("found", "Music"), ("junk", "Music"), (None, None)):
+            self.assertIsNone(api.note_use(kind, name))
+        u = self.api().state()["usage"]                                      # a new window has them too
+        self.assertEqual((u["rows"]["Music"]["changed"], u["rows"]["Music"]["found"], u["sections"], u["searches"][0]["words"]),
+                         (1, 1, {"Sound": 1}, "zoom"))
+        self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(self.settings), "usage.json")))
+        with mock.patch.object(cd, "_write_list", side_effect=OSError("disk full")):
+            self.assertIsNone(api.note_use("change", "Music"))               # never raises into the page
+        with mock.patch.object(api, "_read_state", side_effect=OSError("no folder")):
+            self.assertEqual(api.state()["usage"], u)                        # the short answer has the key too
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
         s = self.api().state()
@@ -1285,6 +1299,23 @@ class RowIconTests(unittest.TestCase):
         self.assertEqual(len(rows), len({name for name, _ in rows}))
         others = re.search(r'var PATCH_ICON = "([\w-]+)", NO_ICON = "([\w-]+)";', app).groups()
         self.assertEqual(sorted(({icon for _, icon in rows} | set(others)) - drawn), [])
+
+    def test_every_folded_row_is_a_row(self):
+        """SET_ONCE, the rows behind a "More" line: a name that is not in ROW_ICONS would fold nothing."""
+        app = self.ui("app.js")
+        known = set(re.findall(r'^    "([^"]+)": "', re.search(r"var ROW_ICONS = \{(.*?)\n  \};", app, re.S).group(1), re.M))
+        table = re.search(r"var SET_ONCE = \[(.*?)\n  \];", app, re.S).group(1)
+        rows = re.findall(r'^    "([^"]+)",?$', table, re.M)
+        self.assertEqual(len(rows), len([r for r in table.splitlines() if r.strip()]))
+        self.assertGreater(len(rows), 10)
+        self.assertEqual((len(rows), sorted(set(rows) - known)), (len(set(rows)), []))
+
+    def test_every_settings_page_has_its_button_and_its_box(self):
+        app, page = self.ui("app.js"), self.ui("index.html")
+        sections = re.findall(r'"(\w+)"', re.search(r"var SECTIONS = \[(.*?)\];", app, re.S).group(1))
+        self.assertEqual(re.findall(r'id="section-(\w+)"', page), sections)                  # the side menu's order
+        self.assertEqual([s for s in sections if f'<div id="settings-{s}">' not in page], [])
+        self.assertIn("screen", sections)                                    # the old page's id still opens one
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@
   "day": "2027-01-01",
   "title": "Big 3D explosions",
   "setting": "",
-  "try": "Settings, Battle effects: switch on Big 3D explosions, with Renderer on Native. Drop a fuel air bomb or a MOAB.",
+  "try": "Comes with the next build of the game. Then: Settings, Battle effects: switch on Big 3D explosions, with Renderer on Native. Drop a fuel air bomb or a MOAB.",
   "right": "One rolling cloud of fire that turns into black smoke over burning ground. No stutter as it goes off."
  },
  {"id": "long-diary", "day": "2027-01-01", "title": "The diary covers a whole long match", "setting": "",

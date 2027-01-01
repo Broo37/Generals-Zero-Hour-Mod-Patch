@@ -255,6 +255,14 @@
       { id: "promotion-speed", title: "Promotion speed", setting: "Promotion speed", state: "good", note: "", when: 1798600000,
         try: "Set Promotion speed to 200% and start a new match.",
         right: "The gold ring fills twice as fast." }] }] };
+  state.usage = /usage=none/.test(location.search) ? { since: 0, rows: {}, sections: {}, searches: [] } : { since: 1796200000, rows: {
+    "Zoom-out height": { changed: 9, found: 2, last: 1798700000 }, "Ring look": { changed: 14, found: 1, last: 1798750000 },
+    "Max FPS": { changed: 5, found: 0, last: 1798100000 }, "Tooltip card size": { changed: 2, found: 1, last: 1796300000 },
+    "Font for the whole game": { changed: 3, found: 0, last: 1797000000 }, "New renderer": { changed: 4, found: 0, last: 1798500000 },
+    "Faction girls": { changed: 1, found: 0, last: 1797500000 }, "Scroll speed": { changed: 2, found: 3, last: 1798000000 },
+    "Strike warnings": { changed: 0, found: 1, last: 0 }, "Wrecks stay": { changed: 3, found: 0, last: 1798600000 } },
+    sections: { "Graphics": 6, "Rings and warnings": 11, "Battle effects": 4 },
+    searches: [{ words: "zoom", at: 1796900000 }, { words: "scroll", at: 1797900000 }, { words: "card size", at: 1796290000 }] };
   state.replays = { found: true, rows: [
     { file: "00000000.rep", folder: "Replays", when: 1798150000, seconds: 2710, map: "USA11 Chaos Laser - Soft", players: ["ME"], computers: ["Hard", "Hard", "Brutal"], bytes: 9400000, last: true, read: true },
     { file: "20261224_124235.rep", folder: "ArchivedReplays", when: 1798090875, seconds: 80, map: "CrownFlat32ZHv1", players: ["ME"], computers: ["Easy"], bytes: 927831, last: false, read: true },
@@ -318,6 +326,16 @@
   };
 
   window.sampleCall = function (name, args) {
+    if (name === "note_use") {                               // as cd.note_use counts
+      var use = state.usage, at = Math.round(Date.now() / 1000);
+      use.since = use.since || at;
+      if (args[0] === "search") use.searches.push({ words: args[1], at: at });
+      else if (args[0] === "section") use.sections[args[1]] = (use.sections[args[1]] || 0) + 1;
+      else {
+        var used = use.rows[args[1]] = use.rows[args[1]] || { changed: 0, found: 0, last: 0 };
+        if (args[0] === "change") { used.changed++; used.last = at; } else used.found++;
+      }
+    }
     if (name === "toggle_addon") {
       var group = ""; state.addons.forEach(function (a) { if (a.name === args[0]) group = a.group; });
       state.addons.forEach(function (a) { if (a.name === args[0]) a.on = args[1]; else if (args[1] && group && a.group === group) a.on = false; });
