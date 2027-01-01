@@ -39,7 +39,8 @@ ENGINE_DEFAULTS = frozenset((
 IDLE = "SELECT_NEXT_IDLE_WORKER"                    # written as GXIdleWorkerKey: that line beats every CommandMap block
 # Vanguard's added keys want Ctrl, Alt or Shift; these two take one of BARE alone as well (gxLoadGeneralKeys).
 GENERAL_KEYS = frozenset(("GXSelectInfantryKey", "GXSelectAllKey", "GXCameraResetKey", "GXGuardCloseKey", "GXLoadUpKey",
-                          "GXPhotoModeKey", "GXIdleAircraftKey", "GXUnitEyesKey", "GXStrikePlanKey", "GXFriendsKey"))
+                          "GXPhotoModeKey", "GXIdleAircraftKey", "GXUnitEyesKey", "GXStrikePlanKey", "GXRebuildKey",
+                          "GXFriendsKey"))
 BARE_OK = frozenset(("GXCameraResetKey", "GXStrikePlanKey"))
 BARE = frozenset("KEY_" + k for k in ("HOME", "END", "PGUP", "PGDN", "INS", "DEL"))
 FRIENDS = "GXFriendsKey"                            # one key alone, never with Ctrl, Alt or Shift

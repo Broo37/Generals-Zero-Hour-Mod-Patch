@@ -76,8 +76,14 @@ class Api:
         self._settings = cd.load_settings(settings_path)
         self._plays_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PLAYS))
         self._pictures_dir = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PICTURE_DIR))
+        self._portrait_dir = os.path.join(os.path.dirname(settings_path), "portraits")
         self._done_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.DONE))
+        self._news_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.NEWS_TICKS))
         self._backup_note = ""                      # what the last backup of this run did
+        self._report_note = ""                      # the last problem report of this run
+        self._claude = {"state": "idle", "answer": "", "note": "", "folder": ""}   # Report to Claude: idle, busy, done, failed
+        self._claude_ask = cd.claude_ask
+        self._claude_start = lambda work: threading.Thread(target=work, daemon=True).start()
         self._menus_dir = os.path.join(os.path.dirname(settings_path), "menus")
         self._menus_kept = (None, {}, {})
         self._menus_lock = threading.Lock()         # reading a mod's menus takes seconds: once is enough
@@ -112,8 +118,8 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [], "engine_fixes": cd.engine_fixes(),
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
-                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
+                    "rings": True, "ring_look": cd.ring_look(""), "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "build_tabs": cd.BUILD_TABS_USUAL, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "news": cd.news_page([], {}), "report": {"note": ""}, "claude": {"state": "idle", "answer": "", "note": "", "folder": "", "ready": False}, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
 
     def _read_state(self):
         mods = self._mods()
@@ -161,20 +167,32 @@ class Api:
             "logo": dict(cd.logo_settings(self._user_dir), looks=list(cd.LOGO_LOOKS), places=list(cd.PICTURE_LOGOS)),
             "general_look": cd.general_look(self._user_dir),
             "medal_look": cd.medal_look(self._user_dir),
+            "portrait_look": cd.portrait_look(self._user_dir),
+            "both_generals": cd.both_generals_on(self._user_dir),
             "honor_look": cd.honor_look(self._user_dir),
             "side_pictures": self._side_pictures(),
             "rings": cd.rings_on(self._user_dir),
             "ring_look": cd.ring_look(self._user_dir),
             "guard": {"mode": cd.guard_mode(self._user_dir), "choices": list(cd.GUARD_MODES)},
             "escort": cd.escort_on(self._user_dir),
+            "scene_skip": cd.scene_skip_on(self._user_dir),
+            "capture_bar": cd.capture_bar_on(self._user_dir),
+            "map_counts": cd.map_counts_on(self._user_dir),
+            "online_play": cd.online_play_on(self._user_dir),
+            "official_launcher": os.path.isfile(self._official),
+
+            "groups_all_fire": cd.groups_all_fire(self._user_dir),
+            "fair_eyes": cd.fair_eyes_on(self._user_dir),
+            "rebuild_lost": cd.rebuild_lost_on(self._user_dir),
             "promotion": cd.promotion_speed(self._user_dir),
+            "auto_save": cd.auto_save(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
-            "objectives": cd.objectives_on(self._user_dir),
             "aim_circles": cd.aim_circles_on(self._user_dir),
             "tooltip_card": cd.tooltip_card_on(self._user_dir),
             "tooltip_girl": cd.tooltip_girl_on(self._user_dir),
             "selection_box": cd.selection_box(self._user_dir),
+            "build_tabs": cd.build_tabs(self._user_dir),
             "card_size": {"size": cd.card_size(self._user_dir), "choices": list(cd.CARD_SIZES)},
             "setting_pictures": cd.setting_pictures(),
             "looks": cd.battle_looks(self._user_dir),
@@ -195,6 +213,9 @@ class Api:
             "backups": dict(cd.backups(self._user_dir), note=self._backup_note) if self._user_dir else None,
             "played": cd.play_time(cd.load_sessions(self._plays_path)),
             "replays": cd.replays_page(self._user_dir, [r["folder"] for g in maps["groups"] for r in g["rows"]]),
+            "news": cd.news_page(cd.load_news(), cd.load_news_ticks(self._news_path)),
+            "report": {"note": self._report_note},
+            "claude": dict(self._claude, ready=bool(cd.claude_exe())),
             "options": cd.option_settings(self._user_dir) if self._user_dir and os.path.isdir(self._user_dir) else None,
             "message": self._message,
         }
@@ -452,8 +473,32 @@ class Api:
     def set_escort(self, on):
         return self._do(lambda: cd.set_escort(self._user_dir, bool(on), running=self._running))
 
+    def set_map_counts(self, on):
+        return self._do(lambda: cd.set_map_counts(self._user_dir, bool(on), running=self._running))
+
+    def set_capture_bar(self, on):
+        return self._do(lambda: cd.set_capture_bar(self._user_dir, bool(on), running=self._running))
+
+    def set_online_play(self, on):
+        return self._do(lambda: cd.set_online_play(self._user_dir, bool(on), running=self._running))
+
+    def set_scene_skip(self, on):
+        return self._do(lambda: cd.set_scene_skip(self._user_dir, bool(on), running=self._running))
+
+    def set_groups_all_fire(self, on):
+        return self._do(lambda: cd.set_groups_all_fire(self._user_dir, bool(on), running=self._running))
+
+    def set_fair_eyes(self, on):
+        return self._do(lambda: cd.set_fair_eyes(self._user_dir, bool(on), running=self._running))
+
+    def set_rebuild_lost(self, on):
+        return self._do(lambda: cd.set_rebuild_lost(self._user_dir, bool(on), running=self._running))
+
     def set_promotion_speed(self, speed):
         return self._do(lambda: cd.set_promotion_speed(self._user_dir, speed, running=self._running))
+
+    def set_auto_save(self, minutes):
+        return self._do(lambda: cd.set_auto_save(self._user_dir, minutes, running=self._running))
 
     def set_subtitles(self, on):
         return self._do(lambda: cd.set_subtitles(self._user_dir, bool(on), running=self._running))
@@ -461,14 +506,14 @@ class Api:
     def set_subtitles_eva(self, on):
         return self._do(lambda: cd.set_subtitles_eva(self._user_dir, bool(on), running=self._running))
 
-    def set_objectives(self, on):
-        return self._do(lambda: cd.set_objectives(self._user_dir, bool(on), running=self._running))
-
     def set_aim_circles(self, on):
         return self._do(lambda: cd.set_aim_circles(self._user_dir, bool(on), running=self._running))
 
     def set_tooltip_card(self, on):
         return self._do(lambda: cd.set_tooltip_card(self._user_dir, bool(on), running=self._running))
+
+    def set_build_tabs(self, look):
+        return self._do(lambda: cd.set_build_tabs(self._user_dir, look, running=self._running))
 
     def set_selection_box(self, look):
         return self._do(lambda: cd.set_selection_box(self._user_dir, look, running=self._running))
@@ -580,6 +625,12 @@ class Api:
 
     def set_medal_look(self, look):
         return self._do(lambda: cd.set_medal_look(self._user_dir, look, running=self._running))
+
+    def set_portrait_look(self, look):
+        return self._do(lambda: cd.set_portrait_look(self._user_dir, look, running=self._running, source_dir=self._portrait_dir))
+
+    def set_both_generals(self, on):
+        return self._do(lambda: cd.set_both_generals(self._user_dir, bool(on), running=self._running))
 
     def set_honor_look(self, look):
         return self._do(lambda: cd.set_honor_look(self._user_dir, look, running=self._running))
@@ -813,11 +864,46 @@ class Api:
             cd.set_done(name, on, self._done_path)
         return self._do(action)
 
+    def set_news_tick(self, ident, state, note=""):
+        """What's new: the user's word on one thing ("good", "problem" with a note, "" = not tried)."""
+        return self._do(lambda: cd.set_news_tick(ident, state, note, self._news_path))
+
     def backup(self):
         """Copy the saves and the settings files into a new dated folder beside the game's user folder."""
         def action():
             made = cd.backup_user(self._user_dir)
             self._backup_note = f"{made['files']} files copied to {os.path.basename(made['folder'])}"
+        return self._do(action)
+
+    def problem_report(self):
+        """Pack the diary, the crash note, the settings, BUILD.txt and the newest save into one zip, then show it."""
+        def action():
+            made = cd.problem_report(self._user_dir, self._run_dir, self._settings_path)
+            self._report_note = f"{os.path.basename(made['file'])}, {made['files']} files, {max(1, round(made['bytes'] / 1024))} KB"
+            if self._opener:
+                self._opener(os.path.dirname(made["file"]))
+        return self._do(action)
+
+    def report_to_claude(self, words):
+        """Pack a report with the user's words, then let one read-only Claude run read it. The answer comes later:
+        the page asks for the state until "claude" is done or failed."""
+        def action():
+            if self._claude["state"] == "busy":
+                raise cd.DeskError("Claude is still reading the last report.")
+            case = cd.claude_case(self._user_dir, self._run_dir, words, self._settings_path)
+            folder, name = case["folder"], os.path.basename(case["folder"])
+            self._claude = {"state": "busy", "answer": "", "note": name, "folder": folder}
+
+            def work():
+                try:
+                    got = self._claude_ask(folder, words)
+                    cost = f", about ${got['cost']:.2f} of your Claude plan" if got.get("cost") else ""
+                    self._claude = {"state": "done", "answer": got["answer"], "note": name + cost, "folder": folder}
+                except cd.DeskError as e:
+                    self._claude = {"state": "failed", "answer": str(e), "note": name, "folder": folder}
+                except Exception as e:               # noqa: BLE001 - the page must get an end, whatever went wrong
+                    self._claude = {"state": "failed", "answer": f"Claude could not be asked: {e}", "note": name, "folder": folder}
+            self._claude_start(work)
         return self._do(action)
 
     def remove_shots(self, names):
@@ -851,6 +937,7 @@ class Api:
                       else os.path.join(self._user_dir, cd.SHOTS_DIR) if kind == "shots"
                       else os.path.join(self._user_dir, cd.REPLAY_DIRS[1]) if kind == "replays"
                       else cd.backups_dir(self._user_dir) if kind == "backups" and self._user_dir
+                      else self._claude["folder"] if kind == "claude"
                       else os.path.join(os.path.dirname(self._mods_dir), "Maps"))
             if not folder or not os.path.isdir(folder):
                 raise cd.DeskError("That folder is not there.")

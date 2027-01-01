@@ -16,6 +16,7 @@
     <button type="button" id="page-saves" aria-pressed="false"><span class="ic" data-icon="save"></span>Saves</button>
     <button type="button" id="page-shots" aria-pressed="false"><span class="ic" data-icon="camera"></span>Screenshots</button>
     <button type="button" id="page-replays" aria-pressed="false"><span class="ic" data-icon="film"></span>Replays</button>
+    <button type="button" id="page-news" aria-pressed="false"><span class="ic" data-icon="star"></span>What&#8217;s new<span class="chip" id="news-chip" hidden title="Not tried yet"></span></button>
   </nav>
   <p class="build" id="build"></p>
   <button type="button" class="gear" id="page-settings" aria-pressed="false" aria-label="Settings" title="Settings">
@@ -158,6 +159,20 @@
   </p>
  </div>
 
+ <div class="keys news" id="news-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>What&#8217;s new</h2>
+      <p id="news-lead"></p>
+    </div>
+    <div class="find">
+      <button type="button" class="quiet" id="news-open-only" aria-pressed="false"><span class="ic" data-icon="eye"></span><span class="label">Show not tried only</span></button>
+    </div>
+  </div>
+  <div id="news-list"></div>
+  <p class="keysnote">Your ticks and notes stay on this PC, beside Field Desk&#8217;s settings. Nothing here changes the game.</p>
+ </div>
+
  <div class="keys saves replays" id="replays-page" hidden>
   <div class="keyshead">
     <div class="title">
@@ -290,15 +305,23 @@
 
     <h3 class="part">Missions</h3>
     <ul class="switches" id="subtitles"></ul>
+    <ul class="switches" id="scene-skip"></ul>
 
     <h3 class="part">Camera, orders and upgrades</h3>
     <div class="choice" id="zoom-height" role="radiogroup" aria-label="Zoom-out height"></div>
+    <div class="choice" id="closest-zoom" role="radiogroup" aria-label="Closest zoom"></div>
+    <div class="choice" id="ground-far" role="radiogroup" aria-label="Ground drawn farther"></div>
     <div class="choice" id="guard-mode" role="radiogroup" aria-label="Guard orders"></div>
     <ul class="switches" id="escort"></ul>
+    <ul class="switches" id="capture-bar"></ul>
+    <ul class="switches" id="groups-all-fire"></ul>
+    <ul class="switches" id="fair-eyes"></ul>
+    <ul class="switches" id="rebuild-lost"></ul>
     <div class="choice" id="promotion-speed" role="radiogroup" aria-label="Promotion speed"></div>
     <ul class="switches" id="salvage"></ul>
 
     <h3 class="part">The whole game</h3>
+    <ul class="switches" id="online-play"></ul>
     <div class="picture font">
       <span class="name">Font for the whole game</span>
       <span class="tag" id="font-state"></span>

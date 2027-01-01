@@ -6,6 +6,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var state = null;
   var timer = null;
+  var claudeWords = "";                              // what is typed for Report to Claude, kept over a redraw
   var sample = /[?&]state=/.test(location.search);
 
   function el(tag, cls, text) {
@@ -108,6 +109,8 @@
     "General icon": "star",
     "Challenge medals": "medal",
     "Skirmish medals": "medal",
+    "General portrait": "aide",
+    "Both generals at the end": "swords",
     "Your picture in the emblem box": "crest",
     "Your picture as USA": "picture",
     "Your picture as China": "picture",
@@ -126,13 +129,25 @@
     "Shortcut letter on buttons": "keycap",
     "Letter corner": "corner",
     "Zoom-out height": "zoom-out",
+    "Closest zoom": "zoom-in",
+    "Ground drawn farther": "mountain",
+    "Zoom-out limit while scrolling": "zoom-out",
+    "Battle in the main menu": "burst",
     "Guard orders": "shield",
     "Escorts keep up": "speed",
+    "Groups all fire": "tank",
+    "Fair eyes": "eye",
+    "Rebuild what I lost": "wrench",
     "Promotion speed": "star",
+    "Capture bar": "flag",
+    "What is on a map": "map",
+    "Online play": "globe",
     "Mission subtitles": "speech",
-    "Objective list": "check",
+    "Skip scenes with Space": "film",
+    "Automatic saves": "save",
     "Aim circles": "focus",
     "Selected units": "shapes",
+    "Build tabs": "wrench",
     "Tooltip cards": "tag",
     "Her comment on the card": "speech",
     "Tooltip card size": "resize",
@@ -140,6 +155,8 @@
     "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
+    "Report a problem": "alert",
+    "Report to Claude": "speech",
     "Font for the whole game": "type",
     "Names on buttons": "tag",
     "Badges on buttons": "medal",
@@ -320,6 +337,7 @@
     level(sound, "sounds", "Sound effects", "Clicks, alarms and other sounds that do not come from a place on the map.", "");
     level(sound, "sounds3d", "Battle sounds", "Guns, engines and explosions on the map.", "");
     level(sound, "voices", "Voices", "Unit replies and the announcer.", "");
+    level(sound, "menu_battle", "Battle in the main menu", "How loud the battle behind the main menu is, on top of Battle sounds. The menu\u2019s music and clicks stay.", "%");
     level(sound, "money", "Money sound", "The ticking when money comes in or goes out. 0 is silent.", "");
 
     controls.appendChild(headRow("Mouse"));
@@ -329,6 +347,7 @@
     flip("keep_mouse", "Keep the mouse inside the game", "During a match the pointer cannot leave the game\u2019s screen.");
     controls.appendChild(headRow("Scrolling"));
     level(controls, "scroll", "Scroll speed", "How fast the camera moves with the arrow keys and at the screen edge.", "%");
+    flip("scroll_limit", "Zoom-out limit while scrolling", "Over low ground the camera comes down at once, so it is never higher than your zoom-out height. Off: it stays level and comes down when you stop scrolling.");
     flip("edge_scroll", "Scroll at the screen edge", "The camera moves when the pointer touches the edge of the screen.");
     flip("anchor", "Show the scroll anchor", "A mark where a right-button drag started.");
     flip("anchor_moves", "Anchor follows the mouse", "The mark moves along while you drag.");
@@ -715,6 +734,13 @@
       "The generals\u2019 round medals on the map of the Generals Challenge menu. Default is the game\u2019s own.", "",
       buttons("Challenge medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.medal_look || "default",
         function (v) { call("set_medal_look", v); })), "Challenge medals", "Each medal: plain, under the mouse, picked"));
+    logos.appendChild(withPicture(pickRow("General portrait",
+      "The generals\u2019 photos on the loading screen, in the Generals Challenge menu, on its versus screen and after a win or a loss. Default is the game\u2019s own.", "",
+      buttons("General portrait", [["default", "Default"], ["hd", "HD photo"], ["anime", "Anime"]], state.portrait_look || "default",
+        function (v) { call("set_portrait_look", v); })), "General portrait", "Default, HD photo and anime"));
+    logos.appendChild(withPicture(flipRow(state.both_generals === true, false, "Both generals at the end",
+      "After a Generals Challenge match your own general stands beside the enemy on the win and lose screen, the winner in a gold frame. Off: the enemy alone, as the game made it.", "",
+      function (on) { call("set_both_generals", on); }), "Both generals at the end", "After a win and after a loss"));
     logos.appendChild(withPicture(pickRow("Skirmish medals",
       "Twelve medals with bronze, silver and gold in the Skirmish menu, for superweapons fired, wins with each side, things built and things destroyed. They count in missions too. Default is the game\u2019s own Battle Honors.", "",
       buttons("Skirmish medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.honor_look || "default",
@@ -734,10 +760,42 @@
       "Rings when you select a defense or place one. Holding Caps Lock shows all your defenses either way.", "",
       function (on) { call("set_rings", on); }));
     var rl = state.ring_look || { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: false };
-    rings.appendChild(pickRow("Ring look",
-      "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. Enemy rings and strike rings stay Classic."
-        + (rl.ready ? "" : " The pictures for Lite and Busy are not in your game folder yet, so the game draws Classic."), "",
-      buttons("Ring look", rl.choices.map(function (c) { return [c, c]; }), rl.look, function (v) { call("set_ring_look", v); })));
+    var ringRow = pickRow("Ring look",
+      "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. A to I are the nine tactical looks. Point at a look to see its picture. Enemy rings and strike rings stay Classic."
+        + (rl.ready ? "" : " The pictures for the looks are not in your game folder yet, so the game draws Classic."), "",
+      buttons("Ring look", rl.choices.map(function (c) { return [c, (rl.names || {})[c] || c]; }), rl.look, function (v) { call("set_ring_look", v); }));
+    ringRow.classList.add("many");
+    var lookKey = function (c) { return "ring look: " + c.toLowerCase(); };
+    var hasLook = function (c) { return (state.setting_pictures || []).indexOf(lookKey(c)) >= 0; };
+    if (rl.choices.some(hasLook)) {                    // a picture of the look: yours, or the one under the mouse
+      var lookView = el("span", "lookview"), lookShot = el("button", "shot"), lookCap = el("span", "cap"), lookShown = null;
+      lookShot.type = "button";
+      lookShot.title = "See the picture";
+      var showLook = function (c) {
+        var nm = (rl.names || {})[c] || c;
+        lookShown = c;
+        lookShot.style.backgroundImage = "";
+        lookShot.classList.remove("got");
+        lookShot.disabled = !hasLook(c);
+        lookShot.setAttribute("aria-label", "Picture of the ring look " + nm);
+        lookCap.textContent = nm + (c === rl.look ? " (your look)" : "") + (hasLook(c) ? "" : ": no picture of it yet");
+        if (hasLook(c)) askPicture("setting_picture", lookKey(c), true, function (uri) {
+          if (lookShown === c && uri) { lookShot.style.backgroundImage = "url(" + JSON.stringify(uri) + ")"; lookShot.classList.add("got"); }
+        });
+      };
+      lookShot.addEventListener("click", function () { openPicture("Ring look: " + ((rl.names || {})[lookShown] || lookShown), "", "setting_picture", lookKey(lookShown)); });
+      var lookBox = ringRow.querySelector(".choice");
+      [].forEach.call(lookBox.children, function (btn, i) {
+        btn.addEventListener("mouseenter", function () { showLook(rl.choices[i]); });
+        btn.addEventListener("focus", function () { showLook(rl.choices[i]); });
+      });
+      lookBox.addEventListener("mouseleave", function () { showLook(rl.look); });
+      lookView.appendChild(lookShot);
+      lookView.appendChild(lookCap);
+      ringRow.querySelector(".ctl").appendChild(lookView);
+      showLook(rl.look);
+    }
+    rings.appendChild(ringRow);
     rings.appendChild(withPicture(flipRow(state.aim_circles !== false, false, "Aim circles",
       "The circle under the mouse while you aim Guard, a power or an area weapon moves, closes in and flashes on the click, and selected guards show the spot they hold. Off gives the game\u2019s plain circle.", "",
       function (on) { call("set_aim_circles", on); }), "Aim circles", "Six shots from a loaded game: gold is Guard, the other colours are powers"));
@@ -770,9 +828,10 @@
     subs.appendChild(flipRow(state.subtitles === true && state.subtitles_eva === true, state.subtitles !== true, "EVA\u2019s words too",
       "Her everyday calls as well: unit lost, low power, building under attack. In every match, not only missions.", "",
       function (on) { call("set_subtitles_eva", on); }));
-    subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
-      "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
-      function (on) { call("set_objectives", on); }));
+    subs.appendChild(withPicture(pickRow("Build tabs",
+      "The four tabs over the commands: buildings, soldiers, vehicles and aircraft from anywhere, without selecting the factory or the builder. The gold number is how many are being made.", "",
+      buttons("Build tabs", [["symbols", "Symbols"], ["words", "Words"]], state.build_tabs || "symbols",
+        function (v) { call("set_build_tabs", v); })), "Build tabs", "With symbols, and with words"));
     subs.appendChild(withPicture(pickRow("Selected units",
       "The box at the bottom right when you select different kinds of units together. Every unit: a small picture for each one with its health, in pages; click keeps one, Ctrl+click its kind, Shift+click takes it out. Each kind: one picture a kind with its count. Off: the first unit only, as the game made it.", "",
       buttons("Selected units", [["units", "Every unit"], ["kinds", "Each kind"], ["off", "Off"]], state.selection_box || "units",
@@ -832,11 +891,49 @@
       btn.addEventListener("click", function () { call("set_guard", c[0]); });
       guard.appendChild(btn);
     });
+    var sceneSkip = $("scene-skip");
+    sceneSkip.innerHTML = "";
+    sceneSkip.appendChild(flipRow(state.scene_skip !== false, false, "Skip scenes with Space",
+      "While a mission plays a scene with the black bars, press Space: it runs to its end in a few seconds and you get the controls back. Nothing of the mission is left out. Films still end with Esc.", "",
+      function (on) { call("set_scene_skip", on); }));
+    var au = state.auto_save || { minutes: 5, choices: [0, 3, 5, 10] };
+    sceneSkip.appendChild(pickRow("Automatic saves",
+      "The game saves itself while you play, so after a loss or a crash you go back a few minutes. It keeps the last three, called Auto-save in the Load list, and never touches your own saves. Not in LAN or online matches.", "",
+      buttons("Automatic saves", au.choices.map(function (c) { return [c, c === 0 ? "Off" : c + " min"]; }), au.minutes,
+        function (v) { call("set_auto_save", v); })));
     var escort = $("escort");
     escort.innerHTML = "";
     escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
       "Units you order to guard a moving unit drive beside it, at its speed, and still fight what comes near. Off: they drive to where it was, stop, and set off again. Not for jets, and not in LAN or online matches.", "",
       function (on) { call("set_escort", on); }));
+    var captureBar = $("capture-bar");
+    captureBar.innerHTML = "";
+    captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
+      "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
+      function (on) { call("set_capture_bar", on); }));
+    captureBar.appendChild(flipRow(state.map_counts !== false, false, "What is on a map",
+      "A map\u2019s picture in the game\u2019s menus says how many supply places and tech buildings the map has, beside the small marks the game already puts on it.", "",
+      function (on) { call("set_map_counts", on); }));
+    var online = $("online-play");
+    online.innerHTML = "";
+    online.appendChild(flipRow(state.online_play === true, false, "Online play",
+      "Off: the game stays away from Vanguard\u2019s servers (no sign-in, no relay, no Discord status) and the Online button is grey. Matches in your own network are left alone. On: as Vanguard has it.", "",
+      function (on) { call("set_online_play", on); }));
+    var allFire = $("groups-all-fire");
+    allFire.innerHTML = "";
+    allFire.appendChild(flipRow(state.groups_all_fire !== false, false, "Groups all fire",
+      "Tanks and other vehicles you send to attack each find their own spot in range, so the back of a big group fires too. A target that drives is chased as before. Off: they stop behind the front row, as the game always did. Not in LAN or online matches.", "",
+      function (on) { call("set_groups_all_fire", on); }));
+    var fairEyes = $("fair-eyes");
+    fairEyes.innerHTML = "";
+    fairEyes.appendChild(flipRow(state.fair_eyes === true, false, "Fair eyes",
+      "Enemy units only pick targets their own side can see, as yours do. They still fight back at whoever hits them, and a mission's own attack waves still come. Off: they pick targets through the fog, as the game always did. Not in LAN or online matches.", "",
+      function (on) { call("set_fair_eyes", on); }));
+    var rebuild = $("rebuild-lost");
+    rebuild.innerHTML = "";
+    rebuild.appendChild(flipRow(state.rebuild_lost !== false, false, "Rebuild what I lost",
+      "A building you lose leaves a see-through picture with its price. Ctrl+R sends free builders to put them all back, power first when it is low; Ctrl+R again stops. Right click a price to forget that building. Off: a lost building is just gone. Not in LAN or online matches.", "",
+      function (on) { call("set_rebuild_lost", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";
@@ -896,6 +993,46 @@
     rec.appendChild(flipRow(state.recorder !== false, false, "Flight recorder",
       "The game keeps a diary while you play: what the new features did, pictures of them, and frame timing. Your screenshot key leaves a mark in it.", "",
       function (on) { call("set_recorder", on); }));
+    var pack = el("button", "quiet out"), packIcon = el("span", "ic");
+    pack.type = "button";
+    pack.disabled = !!state.busy;
+    window.setIcon(packIcon, "box");
+    pack.appendChild(packIcon);
+    pack.appendChild(el("span", "label", "Pack a report"));
+    pack.addEventListener("click", function () { call("problem_report"); });
+    rec.appendChild(pickRow("Report a problem",
+      "Something went wrong in a match? One click packs the game\u2019s diary, the last crash note, your settings, the build name and your newest save into one zip file, and opens its folder. It stays on this PC: nothing is sent anywhere.",
+      state.report && state.report.note ? "Made " + state.report.note : "", pack, false));
+    var cl = state.claude || { state: "idle", answer: "", note: "", folder: "", ready: false };
+    var clBox = el("span", "claude"), clWords = el("textarea"), clSend = el("button", "quiet");
+    clWords.rows = 3;
+    clWords.maxLength = 2000;
+    clWords.placeholder = "What happened? For example: the game froze when I loaded my save on Twilight Flame.";
+    clWords.setAttribute("aria-label", "What happened");
+    clWords.value = claudeWords;
+    clWords.disabled = state.busy || cl.state === "busy" || !cl.ready;
+    clWords.addEventListener("input", function () { claudeWords = clWords.value; clSend.disabled = !claudeWords.trim(); });
+    clSend.type = "button";
+    clSend.appendChild(el("span", "label", cl.state === "busy" ? "Claude is reading\u2026" : "Report to Claude"));
+    clSend.disabled = clWords.disabled || !claudeWords.trim();
+    clSend.addEventListener("click", function () { call("report_to_claude", claudeWords); });
+    clBox.appendChild(clWords);
+    clBox.appendChild(clSend);
+    if (cl.state === "busy") clBox.appendChild(el("span", "wait", "Claude is reading the report. This takes a minute or two; you can keep using Field Desk."));
+    if (cl.state === "done" || cl.state === "failed") {
+      clBox.appendChild(el("div", "answer" + (cl.state === "failed" ? " bad" : ""), cl.answer));
+      var clOpen = el("button", "quiet");
+      clOpen.type = "button";
+      clOpen.appendChild(el("span", "label", "Open the report folder"));
+      clOpen.addEventListener("click", function () { call("open_folder", "claude"); });
+      clBox.appendChild(clOpen);
+    }
+    var clRow = pickRow("Report to Claude",
+      "Type what went wrong and Claude reads the report for you: the game\u2019s diary, the crash note, your settings, the newest save\u2019s name and your newest screenshots. The answer shows here and is kept in the report folder, so a modding chat can read it too. Claude can only read that folder. It uses a little of your Claude plan."
+        + (cl.ready ? "" : " Claude Code was not found on this PC."),
+      cl.note && cl.state !== "idle" ? cl.note : "", clBox, false);
+    clRow.classList.add("many");
+    rec.appendChild(clRow);
     var corner = $("hotkey-corner");
     corner.innerHTML = "";
     rowHead(corner, "Letter corner");
@@ -921,6 +1058,24 @@
       btn.disabled = state.busy;
       btn.addEventListener("click", function () { call("set_zoom", h); });
       zoom.appendChild(btn);
+    });
+    [["closest", "closest-zoom", "Closest zoom", "", "How close the camera may come to the ground. Lower is closer."],
+      ["ground_far", "ground-far", "Ground drawn farther", "%", "Only for when you see the ground end in black at the edge of the view. More ground costs FPS."]].forEach(function (r) {
+      var o = state.options, box = $(r[1]), steps = o && o.steps[r[0]];
+      box.innerHTML = "";
+      box.hidden = !steps;
+      if (!steps) return;
+      rowHead(box, r[2], steps.choices.indexOf(o[r[0]]) < 0 ? " (now " + o[r[0]] + r[3] + ")" : "");
+      steps.choices.forEach(function (c) {
+        var btn = el("button", "", c + r[3] + (c === steps.usual ? " (normal)" : ""));
+        btn.type = "button";
+        btn.title = r[4];
+        btn.setAttribute("role", "radio");
+        btn.setAttribute("aria-checked", o[r[0]] === c ? "true" : "false");
+        btn.disabled = state.busy;
+        btn.addEventListener("click", function () { call("set_option", r[0], c); });
+        box.appendChild(btn);
+      });
     });
     var f = state.font || { file: "", name: "", folder: "", fonts: [] };
     $("font-state").textContent = f.name || "game default";
@@ -984,12 +1139,14 @@
     hint.appendChild(second);
     $("play").disabled = state.busy || !b.commit || (state.is_chaos && state.pending) || badSize;
     $("settings").disabled = state.busy;
+    $("settings").hidden = state.official_launcher === false;     // our own game needs it no more; the button goes with it
     $("restart").disabled = state.busy;
 
     showPage();
 
     clearTimeout(timer);
     if (state.busy) timer = setTimeout(function () { call("state"); }, 500);
+    else if (state.claude && state.claude.state === "busy") timer = setTimeout(function () { call("state"); }, 2000);
   }
 
   // Which page and which settings section is open. Kept here, not in the state: every draw calls showPage again.
@@ -1929,6 +2086,117 @@
     });
   }
 
+  // ---- the What's new page: what came with the newest builds, each with its check; the ticks are the user's own
+  var newsDrawn = null, newsOpenOnly = false, newsNoteOpen = "";
+
+  function longDay(ymd) {
+    var p = ymd.split("-");
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  }
+
+  function newsMark(cls, icon, words, on, click) {
+    var b = el("button", "mark " + cls), ic = el("span", "ic");
+    b.type = "button";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    ic.setAttribute("data-size", "15");
+    window.setIcon(ic, icon);
+    b.appendChild(ic);
+    b.appendChild(el("span", "label", words));
+    b.addEventListener("click", click);
+    return b;
+  }
+
+  function newsWords(label, text) {
+    var p = el("p", "words");
+    p.appendChild(el("b", "", label));
+    p.appendChild(el("span", "", text));
+    return p;
+  }
+
+  function showSettingOf(name) {
+    page = "settings";
+    showPage();
+    var row = settingRows().filter(function (r) { return r.name === name; })[0];
+    if (row) goToSetting(row);
+  }
+
+  function drawNews() {
+    var p = state && state.news, chip = $("news-chip");
+    chip.hidden = !(p && p.open);
+    chip.textContent = p ? String(p.open) : "";
+    var typing = document.activeElement && document.activeElement.classList.contains("newsnote");
+    var mark = JSON.stringify(p) + newsOpenOnly + newsNoteOpen;
+    if (mark === newsDrawn || typing) return;
+    newsDrawn = mark;
+    var list = $("news-list");
+    list.innerHTML = "";
+    $("news-open-only").setAttribute("aria-pressed", newsOpenOnly ? "true" : "false");
+    $("news-open-only").hidden = !(p && p.count);
+    $("news-lead").textContent = !p || !p.count ? "Nothing new is listed."
+      : p.count + " things came with the newest builds. " + (p.open ? p.open + " not tried yet" : "You tried them all")
+        + (p.good ? ", " + p.good + (p.good === 1 ? " works" : " work") : "")
+        + (p.problem ? ", " + p.problem + (p.problem === 1 ? " has a problem" : " have a problem") : "") + ".";
+    (p ? p.groups : []).forEach(function (g) {
+      var rows = g.rows.filter(function (r) { return !newsOpenOnly || !r.state; });
+      if (!rows.length) return;
+      var box = el("section", "newsday"), head = el("h3"), ul = el("ul", "newslist");
+      var open = g.rows.filter(function (r) { return !r.state; }).length;
+      head.appendChild(el("span", "", "In your game since " + longDay(g.day)));
+      head.appendChild(el("span", "n", open ? open + " not tried" : "all tried"));
+      box.appendChild(head);
+      rows.forEach(function (r) {
+        var li = el("li", r.state || ""), top = el("div", "newstop"), marks = el("div", "marks");
+        top.appendChild(el("span", "name", r.title));
+        if (r.setting) {
+          var go = el("button", "goto", "Show its switch");
+          go.type = "button";
+          go.addEventListener("click", function () { showSettingOf(r.setting); });
+          top.appendChild(go);
+        }
+        li.appendChild(top);
+        marks.appendChild(newsMark("good", "check", "Works", r.state === "good", function () {
+          newsNoteOpen = "";
+          call("set_news_tick", r.id, r.state === "good" ? "" : "good", "");
+        }));
+        marks.appendChild(newsMark("problem", "alert", "Problem", r.state === "problem", function () {
+          newsNoteOpen = r.state === "problem" ? "" : r.id;
+          call("set_news_tick", r.id, r.state === "problem" ? "" : "problem", "");
+        }));
+        li.appendChild(marks);
+        if (r.try) li.appendChild(newsWords("Try", r.try));
+        if (r.right) li.appendChild(newsWords("Right when", r.right));
+        if (r.state === "problem") {
+          var line = el("div", "noterow");
+          if (newsNoteOpen === r.id || !r.note) {
+            var box2 = el("input", "newsnote"), keep = el("button", "quiet", "Keep note");
+            box2.type = "text";
+            box2.maxLength = 300;
+            box2.value = r.note;
+            box2.placeholder = "What went wrong? Which mission, which minute?";
+            box2.setAttribute("aria-label", "What went wrong with " + r.title);
+            keep.type = "button";
+            var send = function () { newsNoteOpen = ""; box2.blur(); call("set_news_tick", r.id, "problem", box2.value); };
+            keep.addEventListener("click", send);
+            box2.addEventListener("keydown", function (e) { if (e.key === "Enter") send(); });
+            line.appendChild(box2);
+            line.appendChild(keep);
+          } else {
+            var change = el("button", "goto", "Change note");
+            change.type = "button";
+            change.addEventListener("click", function () { newsNoteOpen = r.id; drawNews(); });
+            line.appendChild(el("span", "said", "\u201C" + r.note + "\u201D"));
+            line.appendChild(change);
+          }
+          li.appendChild(line);
+        }
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      list.appendChild(box);
+    });
+    if (p && p.count && !list.firstChild) list.appendChild(el("p", "newsdone", "Nothing left to try. Well played."));
+  }
+
   // ---- the Screenshots page: the game's screenshots by day; nothing here changes anything
   var shotsDrawn = null, picking = false, picked = {};
 
@@ -2006,6 +2274,9 @@
 
   function showPage() {
     drawBackup();
+    drawNews();
+    $("news-page").hidden = page !== "news";
+    $("page-news").setAttribute("aria-pressed", page === "news" ? "true" : "false");
     drawReplays();
     $("replays-page").hidden = page !== "replays";
     $("page-replays").setAttribute("aria-pressed", page === "replays" ? "true" : "false");
@@ -2213,6 +2484,8 @@
   $("open-backups").addEventListener("click", function () { call("open_folder", "backups"); });
   $("page-replays").addEventListener("click", function () { page = "replays"; showPage(); call("state"); });
   $("open-replays").addEventListener("click", function () { call("open_folder", "replays"); });
+  $("page-news").addEventListener("click", function () { page = "news"; showPage(); call("state"); });
+  $("news-open-only").addEventListener("click", function () { newsOpenOnly = !newsOpenOnly; drawNews(); });
   $("viewer-open").addEventListener("click", function () { if (viewerOpens) viewerOpens(); });
   $("viewer-bin").addEventListener("click", function () {
     if (!viewerBins) return;
@@ -2274,7 +2547,7 @@
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
-    if (["mods", "settings", "keys", "saves", "maps", "shots", "replays"].indexOf(page) < 0) page = "mods";
+    if (["mods", "settings", "keys", "saves", "maps", "shots", "replays", "news"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|sound|controls|screen|effects|person|patches|storage)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";

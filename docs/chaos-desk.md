@@ -496,6 +496,8 @@ large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 
 **Tooltip card size** (Game screen, a choice under the switches; asked 2026-12-28: "it is too big on my screen", "can be chosen in field desk so the largest one still can be chosen later"): Large, Tight, Compact or Small, written as `TooltipCardSize = 0` to `3` in GXHud.ini (`card_size` / `set_card_size`; the game: fork branch `tooltip-tight`, GameClient/GXTooltipCard.h `sizeOf`). Large is the first card. Tight is as wide with the same letters and less room: a thinner header with GND / AIR in it, closer rows, the description as one paragraph, a smaller picture of the girl. Compact is also narrower (80%) with the bars in pairs. Small has smaller letters too (66% wide). Without the line the game takes Compact, and so does Field Desk for a line the game cannot read. GND / AIR are pictures alone in every size, as on the unit's button. The choice is locked while Tooltip cards is off. A build from before `tooltip-tight` ignores the line. Seen in a loaded save on the hidden desktop, all four sizes (previews/vanguard-tooltip-tight-3-ingame.png, not in git); not seen by the user. Checks: S1 each size looks as its name says and nothing is cut off; S2 another tooltip (an upgrade, a power) keeps its full width after a card was shown; S3 Large is the card as it was, but for the GND / AIR pictures.
 
+**Build tabs** (Game screen, above Selected units; asked 2026-12-29: "can you change tab building, ground units, flying units into symbol"): Symbols (`BuildTabs = 2` in GXHud.ini, also without the line): a house, a soldier, a tank, a jet, and in gold how many are being made; the name shows under the mouse. Words (`1`): the first look. No Off: the tabs are always there since 2026-12-31. Needs a build with fork branch `spark-tabs`; an older one always shows words.
+
 **Selected units** (Game screen, under Objective list; asked 2026-12-29: "if too many kind we cannot choose the hidden one, maybe we can make it like starcraft"): the box at the bottom right while units of several kinds are selected. Every unit (`PickTypes = 2` in GXHud.ini, also without the line): a small picture for each unit with a health bar, tanks first, then aircraft, then soldiers, up to 36 a page on a 1440p screen, page numbers at the left, the mouse wheel turns them; click keeps that unit, Ctrl+click its kind, Shift+click takes it out, Ctrl+Shift+click its kind out. Each kind (`1`): one picture a kind with its count, with pages from ten kinds on. Off (`0`): the first unit only. Needs a build with fork branch `pick-units`; an older one reads 2 as 1.
 **Paths on the rows that take one** (asked 2026-12-28: "can you show the path on option who need path"): Your picture in the emblem box, Her pictures, Font for the whole game (Game screen) and the notes folder (Maps) show the file or folder under the row, the whole path. Field Desk keeps where the emblem picture and the girls' pictures were taken from (settings picture_file, girls_folder; state paths); for ones set before it kept that, the row shows the game's own copy (Textures\GXOwnPicture.tga, the Textures folder). No path while nothing is chosen. Check: P1 choose a picture, a girls folder and a font folder: each row shows the place you picked, and still does after a restart.
 
@@ -509,6 +511,19 @@ large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 
 **Mission subtitles** (Game screen): what the voices in a mission say, written at the bottom of the screen in our Vanguard build. The game's text file already holds the words of 902 mission lines (and of the Generals Challenge taunts); the English ones carry a mark that tells the retail game to hide them, and the switch shows them anyway: white on a dark strip above the command bar, up to three lines at once, each for as long as it takes to read. Only speech a map plays through its scripts and that has words in the text file: in udr's Chaos missions that is nearly every line of missions 8 to 12 and almost none of missions 1 to 7 (their voice files have no written words anywhere in the game; 3033 of 6845 speech uses over all mission maps). Screen only, nothing of the match changes. Written as Subtitles in GXHud.ini, read at each match's start; the game's diary says `[GXSUB] subtitles 1`. In-game checks, all open: T1 switch on, China08 Chaos Tank (or any mission 8 to 12): the intro's voice has its words on the screen, in step with the voice; T2 a long line wraps and stays long enough to read; T3 the words do not sit on the command bar, the side bar or the map's own yellow captions; T4 switch off: no words. **EVA's words too** (asked 2026-12-25): a second switch under it, usable only with Mission subtitles on, writes SubtitlesEva in GXHud.ini. EVA's everyday calls then show as well, in every kind of match: 96 of Chaos's 106 EVA sounds have words in the game's text (not the Chaos level-up calls and the soldier voices that stand in for EVA). The same words still on the screen stay longer instead of showing twice. Needs try-all b3ee8eb or newer. Checks: T5 both on, skirmish: "Unit lost" and "Low power" show as text when EVA says them; T6 EVA's switch off: mission lines only.
 
+**Skip scenes with Space** (Game screen, under Missions; asked 2026-12-30, idea from Zero Hour Reforged): while a mission
+plays a scene with its own units and the black bars, Space runs it to its end at up to 20 times the speed, with voices and
+sounds off, and stops where the map gives the controls back. "Space: skip" stands in the corner meanwhile. Every script of
+the scene still runs, so nothing of the mission is missing. Not in replays, LAN or online matches; full screen films still end
+with Esc. `SceneSkip = 1 / 0` in `GXHud.ini`, on without the line. Needs a game build with the fork branch `scene-skip` in it.
+
+**Automatic saves** (Game screen, under Missions; 2026-12-31): the game saves itself every 3, 5 or 10 minutes of play, in
+missions and in skirmishes against the computer. Three files of their own, `AutoSave1.sav` to `AutoSave3.sav`, the oldest is
+written over; the player's own saves are never touched. They stand in the game's Load list and on the Saves page as
+"Auto-save 45:12, <map>". Not during a scene, with a menu open, after the end, or in replays, LAN or online matches.
+`AutoSaveMinutes = 5` in `GXHud.ini`, by hand 0 (off) to 60, 5 without the line. Needs a game build with the fork branch
+`auto-save` in it.
+
 **Guard orders** (Game screen): how your own units guard in our Vanguard build, three choices. *As the mod made it*: the Guard button chases, as always. *Never chase*: the Guard button gives the Guard Close order (the game's guard without pursuit), on every unit, also the many that have no Guard Close button. *Never chase, never move*: as before, and a guarding unit stays on its spot, fires at what its biggest gun reaches from where it stands and lets everything else be (the game's own guard area is 1.8 times the unit's sight, not its gun range). The last one changes game rules, so the game never applies it in a LAN or online match; a unit that must touch its target is left out. Written as GuardNoChase and GuardHoldGround in GXHud.ini, read when the game starts. Apart from the row, Ctrl+G (GXGuardCloseKey in CommandButtonHotKeys.ini) arms Guard Close for any selection that can guard. In-game checks, all open: K1 Ctrl+G then a click on a unit without the button: it guards and does not chase; K2 Never chase: the plain Guard button behaves the same; K3 Never chase, never move: an artillery unit on guard fires at an enemy inside its gun range and outside its sight, and a tank on guard does not drive to an enemy it sees but cannot reach; K4 back on As the mod made it: Guard chases again.
 
 **Escorts keep up** (Game screen; asked 2026-12-30, idea from Zero Hour Unbound): units you order to guard a moving unit
@@ -517,10 +532,52 @@ set off again, as the game always did. `GuardEscort = 1 / 0` in `GXHud.ini`, on 
 jets, not for guards of a building, not in LAN or online matches. Units set to never move (Guard orders) still go along
 with a unit that drives away, as they did before. Needs a game build with the fork branch `escort-guard` in it.
 
+**Online play** (Game screen, The whole game; asked 2026-12-31, "our own exe without the original owner"): off without the line.
+Off: the game asks Vanguard's servers for nothing (sign-in, relay, relay list, Discord status) and the Online button on the main
+menu is grey; a match in the local network should still work (not tried). `OnlinePlay = 1` in `GXHud.ini`: as Vanguard has it. Needs a game build
+with the fork branch `comrade-and-conquest` in it (that build is also called Comrade and Conquest in its menu line, window and
+file details). The button "Vanguard's launcher" shows only while that launcher is installed. The files the game keeps beside its
+exe and the patch archives the mod folder is built against come from our own copy, `C:\dev\comrade-base`.
+
+**The last settings of Vanguard's launcher** (asked 2026-12-31, so that launcher is not needed any more). Game screen, Camera:
+*Closest zoom* (`MinCameraHeight`, 50 to 200, 100 is normal) and *Ground drawn farther* (`TerrainDrawDistanceScale`, 100% to
+200%, 105% is normal; costs FPS), both in `Options.ini`, which wins over `SagePatch.ini`. Controls: *Zoom-out limit while
+scrolling* (`EnforceMaxCameraHeight`). Sound: *Battle in the main menu* (`ShellMapSoundVolumeScale`). Those two exist only in
+`SagePatch.ini`, where one line of the GameData block is changed. That file's `KeyboardScrollSpeedFactor` does nothing: the game
+puts `ScrollFactor` of `Options.ini` over it, and that is the row *Scroll speed*.
+
+**Capture bar** (Game screen; asked 2026-12-31, idea from Zero Hour Reforged): a building that is being captured shows a bar
+with the time left, like the one on a building that is being put up, filled with the capturer's colour. For your captures and
+for captures of your buildings; there the edge blinks red. `CaptureBar = 1 / 0` in `GXHud.ini`, on without the line. Needs a
+game build with the fork branch `capture-bar` in it. **Wrecks stay** (Battle effects, same day and source): Off, 50, 150 or
+300 burnt out vehicles and aircraft stay for the match, then the oldest sinks. `WrecksStay = 150`, by hand 0 to 500; not in
+LAN or online matches. Needs the fork branch `wrecks-stay`.
+
+**Groups all fire** (Game screen; asked 2026-12-30, idea from Zero Hour Unbound): each vehicle you send to attack finds its
+own free spot in range, at the outer edge of it, so the back of a big group fires too. A target that drives is chased as before. Off: it stops behind the front row,
+as the game always did. `GroupsAllFire = 1 / 0` in `GXHud.ini`, on without the line. Your vehicles only (infantry already
+fires from the back), not in LAN or online matches. Needs a game build with the fork branch `all-fire` in it.
+
+**Fair eyes** (Game screen; asked 2027-01-01): enemy units pick only targets that their own side can see, as your units do.
+Without it the game asks the fog only for people, so the computer's idle units, turrets, attack-moves and guards take
+targets they cannot see. A unit may still go after whoever hit it in the last ten seconds. A mission's own orders (attack
+this, hunt) are not touched. `FairEyes = 1 / 0` in `GXHud.ini`, OFF without the line. Only for computer players at war with
+you, not in LAN or online matches. Needs a game build with the fork branch `fair-eyes` in it. In-game check, open: a
+mission's defenders are not too passive.
+
+**Rebuild what I lost** (Game screen; asked 2027-01-01): a building you lose leaves a see-through picture of itself with its
+price. Ctrl+R sends free builders to put everything back: power first when it is low, then command centers, then defences; Ctrl+R again
+stops. Right click a price to forget that one. Nothing is sent where an enemy stands or where it was just lost.
+`RebuildLost = 1 / 0` in `GXHud.ini`, on without the line; the key is `GXRebuildKey` on the Keys page. Not in LAN or online
+matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.
 Needs a game build with the fork branch `promotion-speed` in it.
+
+**Favourite maps have no row** (user, 2026-12-31): the star in the game's map lists is always there. The stars are kept in
+`FavouriteMaps.txt` beside `GXHud.ini`. Build a36c236 still needs its line `FavouriteMaps = 1` there; later builds do not.
 
 **Simulation steps** (Game screen): 60 a second (our build's usual, smoother) or 30 (the original game's, lighter
 in big fights). It is a compile-time setting, so the choice is between two exes of one commit: `stage.ps1 -Build
@@ -818,6 +875,8 @@ off and on are a line of buttons: Camera shake, Round fog edge, Rain. All of the
 - The cost is in words, not percent. The same scene ran at 103 to 134 FPS from run to run, and lower while other work ran on
   the PC. What the runs agreed on: Better snow costs the most (snow maps only), then Turrets fly off and Wind; the rest is
   small; all of them together about a fifth of the frame rate in a staged big fight.
+- **Skidding planes** (`PlaneSkid`, fork branch `plane-skid`, 2026-12-31): on without its line, as its neighbours. An older game
+  build does not know the line. The rules are in `GXPlaneSkid.h` in the fork.
 - "Soft fog of war" on the Graphics page is Vanguard's own (the fog fades in time); "Round fog edge" here is the fog's shape.
 
 Needs a game build with those branches; an older one does not know the lines and ignores them.
@@ -867,6 +926,22 @@ Settings, Game screen, a group of its own. All of it shows from the next start o
   (the menu's map is gold: a gold one is lost on it).
   The game's own medals are 40 pixels on every screen; the new ones fill the menu's own place for them, which grows with
   the screen. Needs a game build with the fork branch `general-medals` in it.
+- **General portrait** (asked 2026-12-30): Default / HD photo / Anime. `PlayerPortraitLook = 0 / 1 / 2`. The twelve
+  generals on the match loading screen, in the Generals Challenge menu, on its versus screen (still pictures and a
+  "VS" of our own, `GXPortrait_versus.tga`: the game's are movies, and the 64-bit Windows build has no player for them, so
+  on Default that screen stays empty) and after a win or a loss there. Files `GXPortrait_<general>.tga`, `..._lost.tga`,
+  `..._won.tga` (1024 square) and `..._small.tga` (512, for the menu). The mod gives Armor and Salvage their front picture for
+  a loss and a win too; ours have a pose for each, which the game finds by the front picture's name. The game's own are 331 pixels wide and get stretched with the screen, so faces are 16 to 30% too wide on
+  a 16:10 one; ours keep their shape and leave out a strip at the bottom instead. The two sets are remakes of the game's
+  own photos: they are on the player's PC in `%LOCALAPPDATA%\ChaosDesk\portraits\<hd|anime>\` with `preview.jpg` for the
+  row, never in this public repository; without them the row says so and changes nothing. Needs a game build with the
+  fork branch `general-portraits` in it.
+- **Both generals at the end** (asked 2026-12-31): off / on. `PlayerBothGenerals = 0 / 1`. The win and loss screen of the
+  Generals Challenge shows the enemy alone; on, the player's own general stands at the left of the enemy, each in the
+  pose of the one who won or lost and turned to look at the other, the winner in a gold frame, the loser a little darker, the names
+  below. Works with every choice of General portrait. In Chaos nobody fights against Ironside or Deathstrike, so this is
+  the only place where their win and loss poses show. Its picture is `both.jpg` beside `preview.jpg`. Needs a game build
+  with the fork branch `both-generals` in it.
 - **Skirmish medals** (asked 2026-12-29: the game's own Battle Honors ask for 100 to 10,000 wins, and a mission started from
   the Skirmish menu counts for none of them, since the game takes a lobby with only you in it for a practice match):
   Default / New, flat / New, metal. `PlayerHonorLook = 0 / 1 / 2`. Twelve medals with a bronze, a silver and a gold step:
@@ -892,3 +967,30 @@ Settings, Game screen, a group of its own. All of it shows from the next start o
 - **Logo with your picture**: Corner badge (`PlayerPictureLogo = 1`, the game's own) / Behind the picture (`2`) / No logo
   (`0`). Behind shows only where the picture is see-through.
 - Needs a game build with the fork branch `logo-look` in it; an older one ignores the lines.
+
+## What's new page
+
+Nav button "What's new": the things that came with the newest builds, newest day first, each with what to try and when it
+is right. The user ticks Works or Problem (with a note); the ticks stay in `news_ticks.json` beside the settings. "Show its
+switch" goes to the row on the Settings page. The number on the nav button is what is not tried yet.
+
+The list is `tools/chaos_desk_app/whats_new.json`: one row a thing (`id`, `day`, `title`, `try`, `right`, `setting` = the
+exact name of a Settings row, or empty). **A chat that stages a build adds its rows at the top.** Never reuse or rename an
+id: the user's ticks hang on it. Look: `previews/field-desk-whats-new.png` (sample data).
+## Report a problem
+
+Settings, Game screen, under Flight recorder: "Pack a report" writes `ProblemReports\problem-<date>-<time>.zip` in the game's
+user folder and opens that folder. Inside: `generals-stderr.log` and its `-prev` (of a diary over 32 MB only the end),
+`ReleaseCrashInfo*.txt`, every `.ini` and `GX*.txt` of the user folder, `BUILD.txt`, the newest save, Field Desk's
+`settings.json` and a `report.txt` that lists them. It only reads the game's files and sends nothing anywhere; it also
+works while the game runs. Look: `previews/field-desk-report-a-problem.png` (sample data).
+
+## Report to Claude
+
+Settings > Game screen > Report to Claude. The user types what went wrong; Field Desk packs a problem report
+(`cd.problem_report`) and lays it out as plain files in a folder beside the zip (`cd.claude_case`): the zip's files,
+`words.txt`, `diary-tail.txt` (the last 400 lines of the diary), `pc.txt` and the three newest screenshots. Then one
+Claude Code run starts in that folder (`cd.claude_ask`: `claude -p`, model sonnet, allowed tools Read, Grep and Glob
+only, 10 minutes at most) and its answer is shown in the row and kept as `answer.md` in the folder. The run uses the
+account Field Desk was started with and a little of its plan (a first real run: 31 seconds, about $0.45). Nothing is
+sent anywhere else. A modding chat can be pointed at the folder: `answer.md` has a "For the modding chat" part.

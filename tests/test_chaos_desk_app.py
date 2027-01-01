@@ -287,9 +287,15 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "backup", "button_picture", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss", "fix_letters", "key_menus",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots", "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_battle_look", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_first_person", "set_font", "set_general_look",
-                                  "set_girl_news", "set_girl_tips", "set_girl_voices", "set_girls", "set_graphics", "set_guard", "set_honor_look", "set_hotkeys", "set_hud", "set_logo_look", "set_map_done", "set_max_fps", "set_medal_look",
-                                  "set_names", "set_objectives", "set_option", "set_patch", "set_picture_logo", "set_promotion_speed", "set_recorder", "set_ring_look", "set_rings", "set_salvage", "set_selection_box", "set_steps", "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
+                                  "open_settings", "open_shot", "pick_mod", "play", "problem_report", "remove_picture", "remove_shot", "remove_shots", "report_to_claude",
+                                  "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_auto_save", "set_battle_look",
+                                  "set_both_generals", "set_build_tabs", "set_capture_bar", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_fair_eyes",
+                                  "set_first_person", "set_font", "set_general_look", "set_girl_news", "set_girl_tips", "set_girl_voices",
+                                  "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud",
+                                  "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick", "set_online_play", "set_option", "set_patch",
+                                  "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_rebuild_lost", "set_recorder", "set_ring_look", "set_rings",
+                                  "set_salvage", "set_scene_skip", "set_selection_box", "set_steps", "set_strikes", "set_subtitles",
+                                  "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -659,6 +665,33 @@ class ApiTests(unittest.TestCase):
         s = api.set_medal_look("flat")
         self.assertEqual((s["medal_look"], s["message"]), ("metal", cd.CLOSE_FIRST))
 
+    def test_general_portrait_row(self):
+        from PIL import Image
+        api = self.api()
+        self.assertEqual(api.state()["portrait_look"], "default")
+        s = api.set_portrait_look("anime")                       # the sets are not in the repository
+        self.assertEqual(s["portrait_look"], "default")
+        self.assertIn("not on this PC", s["message"])
+        folder = os.path.join(os.path.dirname(self.settings), "portraits", "anime")
+        os.makedirs(folder)
+        for general in cd.GENERALS:
+            for pose in ("", "_lost", "_won"):
+                Image.new("RGB", (16, 16), "gray").save(os.path.join(folder, f"{general}{pose}.jpg"))
+        s = api.set_portrait_look("anime")
+        self.assertEqual((s["portrait_look"], s["general_look"], s["message"]), ("anime", "default", ""))
+        self.is_running = True
+        s = api.set_portrait_look("default")
+        self.assertEqual((s["portrait_look"], s["message"]), ("anime", cd.CLOSE_FIRST))
+
+    def test_both_generals_row(self):
+        api = self.api()
+        self.assertIs(api.state()["both_generals"], False)
+        s = api.set_both_generals(True)
+        self.assertEqual((s["both_generals"], s["portrait_look"], s["message"]), (True, "default", ""))
+        self.is_running = True
+        s = api.set_both_generals(False)
+        self.assertEqual((s["both_generals"], s["message"]), (True, cd.CLOSE_FIRST))
+
     def test_skirmish_medals_row(self):
         api = self.api()
         self.assertEqual(api.state()["honor_look"], "default")
@@ -788,16 +821,31 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.set_guard("plain")["guard"]["mode"], "plain")
         self.assertIs(api.state()["escort"], True)
         self.assertIs(api.set_escort(False)["escort"], False)
+        self.assertIs(api.state()["capture_bar"], True)
+        self.assertIs(api.set_capture_bar(False)["capture_bar"], False)
+        self.assertIs(api.state()["map_counts"], True)
+        self.assertIs(api.set_map_counts(False)["map_counts"], False)
+        self.assertIs(api.state()["online_play"], False)
+        self.assertIs(api.set_online_play(True)["online_play"], True)
+        self.assertIs(api.state()["scene_skip"], True)
+        self.assertIs(api.set_scene_skip(False)["scene_skip"], False)
+
+        self.assertIs(api.state()["groups_all_fire"], True)
+        self.assertIs(api.set_groups_all_fire(False)["groups_all_fire"], False)
+        self.assertIs(api.state()["fair_eyes"], False)
+        self.assertIs(api.set_fair_eyes(True)["fair_eyes"], True)
+        self.assertIs(api.state()["rebuild_lost"], True)
+        self.assertIs(api.set_rebuild_lost(False)["rebuild_lost"], False)
         self.assertEqual(api.state()["promotion"]["speed"], 100)
         self.assertEqual(api.set_promotion_speed(200)["promotion"]["speed"], 200)
+        self.assertEqual(api.state()["auto_save"]["minutes"], 5)
+        self.assertEqual(api.set_auto_save(0)["auto_save"]["minutes"], 0)
         self.assertIs(api.state()["subtitles"], False)
         self.assertIs(api.set_subtitles(True)["subtitles"], True)
         self.assertIs(api.set_subtitles(False)["subtitles"], False)
         self.assertIs(api.state()["subtitles_eva"], False)
         self.assertIs(api.set_subtitles_eva(True)["subtitles_eva"], True)
-        self.assertIs(api.state()["objectives"], True)
-        self.assertIs(api.set_objectives(False)["objectives"], False)
-        self.assertIs(api.set_objectives(True)["objectives"], True)
+        self.assertNotIn("objectives", api.state())                     # retired: the game always shows the list
         self.assertIs(api.state()["aim_circles"], True)
         self.assertIs(api.set_aim_circles(False)["aim_circles"], False)
         self.assertIs(api.set_aim_circles(True)["aim_circles"], True)
@@ -806,6 +854,8 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.set_tooltip_card(True)["tooltip_card"], True)
         self.assertEqual(api.state()["card_size"], {"size": "compact", "choices": ["large", "tight", "compact", "small"]})
         self.assertEqual(api.set_card_size("large")["card_size"]["size"], "large")
+        self.assertEqual(api.state()["build_tabs"], "symbols")
+        self.assertEqual(api.set_build_tabs("words")["build_tabs"], "words")
         self.assertEqual(api.state()["selection_box"], "units")
         self.assertEqual(api.set_selection_box("kinds")["selection_box"], "kinds")
         self.assertIs(api.state()["tooltip_girl"], True)
@@ -855,10 +905,10 @@ class ApiTests(unittest.TestCase):
 
     def test_ring_look_choice(self):
         api = self.api()
-        self.assertEqual(api.state()["ring_look"], {"look": "Classic", "choices": ["Classic", "Lite", "Busy"], "ready": False})
+        self.assertEqual(api.state()["ring_look"], {"look": "Classic", "choices": ["Classic", "Lite", "Busy", "hud-glow", "bar-scope", "scope-ruler", "scope-lock", "dash-glow", "spokes", "zone", "soft-zone", "radar"], "names": {c: cd.RING_LOOK_NAMES.get(c, c) for c in cd.RING_LOOKS}, "ready": False})
         s = api.set_ring_look("Busy")
         self.assertEqual((s["ring_look"]["look"], s["message"]), ("Busy", ""))
-        self.assertEqual(api.set_ring_look("Neon")["message"], "The ring look can be: Classic, Lite, Busy.")
+        self.assertEqual(api.set_ring_look("Neon")["message"], "The ring look can be: Classic, Lite, Busy, A HUD Glow, B Bar Scope, C Scope Ruler, D Scope Lock, E Dash Glow, F Spokes, G Zone, H Soft Zone, I Radar.")
         self.is_running = True
         s = api.set_ring_look("Lite")
         self.assertEqual((s["ring_look"]["look"], s["message"]), ("Busy", cd.CLOSE_FIRST))
@@ -890,7 +940,9 @@ class ApiTests(unittest.TestCase):
         api = self.api()
         self.assertEqual(api.open_settings()["message"], "")
         self.assertEqual(self.started[0][0], [self.official])
+        self.assertIs(api.state()["official_launcher"], True)
         os.remove(self.official)
+        self.assertIs(api.state()["official_launcher"], False)
         self.assertEqual(api.open_settings()["message"], "Vanguard's own launcher is not installed here.")
 
     def test_restart_starts_the_copy_that_takes_this_ones_place(self):
@@ -1011,6 +1063,57 @@ class ApiTests(unittest.TestCase):
             raise cd.DeskError("Windows did not move the picture to the Recycle Bin.")
         s = self.api(recycler=refuses).remove_shot("sshot_2.jpg")
         self.assertEqual((s["message"], s["shots"]["count"]), ("Windows did not move the picture to the Recycle Bin.", 1))
+
+    def test_whats_new_keeps_a_tick_beside_the_settings(self):
+        api = self.api()
+        first = api.state()["news"]["groups"][0]["rows"][0]["id"]
+        s = api.set_news_tick(first, "problem", "looks wrong")
+        self.assertEqual((s["news"]["problem"], s["message"]), (1, ""))
+        row = self.api().state()["news"]["groups"][0]["rows"][0]
+        self.assertEqual((row["state"], row["note"]), ("problem", "looks wrong"))
+        self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(self.settings), "news_ticks.json")))
+        self.assertEqual(api.set_news_tick(first, "")["news"]["problem"], 0)
+        self.assertEqual(api.set_news_tick(first, "maybe")["message"], "That is not a thing to tick.")
+    def test_problem_report_packs_a_zip_and_opens_its_folder(self):
+        docs = os.path.dirname(self.maps)
+        self.put(os.path.join(docs, "generals-stderr.log"))
+        self.put(os.path.join(self.run, "BUILD.txt"))
+        opened = []
+        api = self.api(opener=opened.append)
+        self.assertEqual(api.state()["report"], {"note": ""})
+        s = api.problem_report()
+        folder = os.path.join(docs, cd.REPORT_DIR)
+        self.assertEqual((s["message"], opened), ("", [folder]))
+        self.assertEqual(len(os.listdir(folder)), 1)
+        self.assertRegex(s["report"]["note"], r"^problem-\d{4}-\d\d-\d\d-\d{6}\.zip, \d files, \d+ KB$")
+
+    def test_report_to_claude_packs_asks_and_shows_the_answer(self):
+        docs = os.path.dirname(self.maps)
+        self.put(os.path.join(docs, "generals-stderr.log"))
+        api = self.api(opener=lambda f: None)
+        self.assertEqual(api.state()["claude"]["state"], "idle")
+        self.assertIn("Type what happened", api.report_to_claude("  ")["message"])
+        asked, later = [], []
+        api._claude_ask = lambda folder, words: asked.append((folder, words)) or {"answer": "What I found\nA crash.", "cost": 0.2104, "file": ""}
+        api._claude_start = later.append
+        s = api.report_to_claude("it froze")
+        self.assertEqual((s["message"], s["claude"]["state"], asked), ("", "busy", []))
+        self.assertIn("still reading", api.report_to_claude("again")["message"])
+        later[0]()
+        c = api.state()["claude"]
+        self.assertEqual((c["state"], c["answer"], asked[0][1]), ("done", "What I found\nA crash.", "it froze"))
+        self.assertRegex(c["note"], r"^problem-\d{4}-\d\d-\d\d-\d{6}, about \$0\.21 of your Claude plan$")
+        self.assertTrue(os.path.isfile(os.path.join(c["folder"], "words.txt")))
+
+        def fails(folder, words):
+            raise cd.DeskError("Claude did not answer in 10 minutes.")
+        api._claude_ask, api._claude_start = fails, lambda work: work()
+        c = api.report_to_claude("again")["claude"]
+        self.assertEqual((c["state"], c["answer"]), ("failed", "Claude did not answer in 10 minutes."))
+
+    def test_problem_report_with_nothing_to_pack_says_so(self):
+        s = self.api(opener=lambda f: None).problem_report()
+        self.assertIn("nothing to pack", s["message"])
 
     def test_ticks_backup_and_several_screenshots(self):
         docs = os.path.dirname(self.maps)
