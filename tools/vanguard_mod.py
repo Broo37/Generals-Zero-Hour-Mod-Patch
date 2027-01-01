@@ -40,7 +40,16 @@ YAML = os.path.join(GAME_DIR, ".GenLauncherFolder", "GenLauncherCfg.yaml")
 MOD_NAME = "Shockwave Chaos"
 PREFIX = re.compile(r"^V\d{3}_", re.IGNORECASE)  # names this builder writes; only these are ever removed
 MANIFEST = "Chaos for Vanguard.txt"
-OVERLAY_DIR = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "GeneralsVanguard", "GeneralsXPatch")
+OWN_BASE = r"C:\dev\comrade-base"  # our own copy of what Vanguard keeps beside its exe (tools\vanguard_exe\stage.ps1)
+
+
+def overlay_dir_of(own=OWN_BASE, local=os.environ.get("LOCALAPPDATA", "")):
+    """The patch archives the game mounts: our own copy, or the installed Vanguard's where there is no copy."""
+    ours = os.path.join(own, "GeneralsXPatch")
+    return ours if os.path.isdir(ours) else os.path.join(local, "Programs", "GeneralsVanguard", "GeneralsXPatch")
+
+
+OVERLAY_DIR = overlay_dir_of()
 PATCH_ARCHIVE = re.compile(r"^500_.*\.big$", re.IGNORECASE)  # the community patch's rules; '!' and '340_' are art/UI
 FIXES_ARCHIVE = "VanguardFixes"  # numbered after every other archive, so it wins
 OBJECT_DIR = "data\\ini\\object\\"

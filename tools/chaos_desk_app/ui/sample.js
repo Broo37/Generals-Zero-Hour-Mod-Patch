@@ -57,13 +57,13 @@
       { file: "!!GXEmblemHD.big", label: "HD faction emblems (upscaled, original colours)", on: true, required: false, missing: false },
       { file: "500_900_CommunityPatch_CoreINI.big", label: "Community patch: the plain game's unit and building rules, with its fixes", on: true, required: true, missing: false }
     ],
+    engine_fixes: [{ key: "PassengersOffGrid", name: "Passengers stay out of the collision grid", note: "A change of the map border no longer puts every passenger back in. It made GLA07 and GLA08 lag once Heroic Comanches flew.", on: true, required: true }, { key: "AiDozerSearchOnce", name: "The enemy looks for a dozer once, not once per lost building", note: "A computer player with a wrecked base and no dozer searched every unit and every unit type again for each building it wanted back, every 2 seconds. A small hitch on a steady beat.", on: true, required: true }],
     hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,
     ring_look: { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: true },
     guard: { mode: "hold", choices: ["plain", "close", "hold"] },
     subtitles: true,
     subtitles_eva: true,
-    objectives: true,
     aim_circles: true,
     tooltip_card: true,
     tooltip_girl: true,
@@ -75,8 +75,10 @@
     general_look: "metal",
     medal_look: "metal",
     honor_look: "metal",
+    portrait_look: "hd",
+    both_generals: true,
     side_pictures: { usa: { on: true, path: "D:\\Pictures\\general-usa.png" }, china: { on: false, path: "" }, gla: { on: false, path: "" } },
-    setting_pictures: ["aim circles", "build tabs", "challenge medals", "faction logo", "general icon", "selected units", "skirmish medals", "tooltip cards"],
+    setting_pictures: ["aim circles", "both generals at the end", "build tabs", "challenge medals", "faction logo", "general icon", "general portrait", "selected units", "skirmish medals", "tooltip cards"],
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
@@ -85,7 +87,9 @@
       {"part": "Blasts", "key": "GlowTracers", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "speed", "name": "Glowing bullets", "note": "Tracer bullets are streaks of light.", "cost": ""},
       {"part": "Blasts", "key": "CameraShakeStrength", "value": 100, "choices": [[0, "None"], [50, "Less"], [100, "Normal"], [200, "Strong"]], "flip": false, "icon": "pulse", "name": "Camera shake", "note": "How much the screen shakes from a blast near where you look.", "cost": ""},
       {"part": "Wrecks and bodies", "key": "TankDeaths", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "wrench", "name": "Turrets fly off", "note": "A tank that blows up throws its turret.", "cost": "Costs some FPS"},
+      {"part": "Wrecks and bodies", "key": "PlaneSkid", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "plane", "name": "Skidding planes", "note": "A plane that is shot down slides over the ground with dust and sparks before it breaks up. It hurts nothing on its way. Not in LAN or online matches.", "cost": ""},
       {"part": "Wrecks and bodies", "key": "BurningWrecks", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Burning wrecks", "note": "Wrecks burn and glow before they go dark.", "cost": ""},
+      {"part": "Wrecks and bodies", "key": "WrecksStay", "value": 150, "choices": [[0, "Off"], [50, "50"], [150, "150"], [300, "300"]], "flip": false, "icon": "tank", "name": "Wrecks stay", "note": "How many burnt out wrecks lie on the battlefield for the whole match; then the oldest sinks away. A building you put on one clears it. Not in LAN or online matches.", "cost": ""},
       {"part": "Wrecks and bodies", "key": "Ragdolls", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "aide", "name": "Limp bodies", "note": "Shot and blasted infantry fall limp instead of all falling the same way.", "cost": ""},
       {"part": "Wind and ground", "key": "Wind", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "wind", "name": "Wind", "note": "Trees sway in gusts and smoke drifts, all one way on a map.", "cost": "Costs some FPS"},
       {"part": "Wind and ground", "key": "BlowingSand", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "cloud", "name": "Blowing sand and snow", "note": "Streaks over the ground on desert and snow maps. Needs Wind.", "cost": ""},
@@ -119,6 +123,15 @@
       {"part": "Tanks and cars", "key": "DriveTanksBehind", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "camera", "name": "Start behind it", "note": "You begin behind the tank, not in the commander's seat. The wheel changes it any time."},
       {"part": "Tanks and cars", "key": "DriveTanksLook", "value": 0, "usual": 0, "range": [0, 1], "flip": true, "unit": "%", "counts": true, "icon": "mouse", "name": "Mouse steers", "note": "W drives where you look, the tank turns there by itself. Off: A and D turn it."}
     ],
+    escort: true,
+    scene_skip: true,
+    capture_bar: true,
+    online_play: false,
+    official_launcher: true,
+    groups_all_fire: true,
+    fair_eyes: false,
+    auto_save: { minutes: 5, choices: [0, 3, 5, 10] },
+    promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
@@ -131,7 +144,7 @@
       size: want === "fullscreen" ? [1234, 777] : [2560, 1600],
       sizes: [[800, 600], [1024, 768], [1234, 777], [1280, 720], [1920, 1080], [1920, 1200], [2560, 1440], [2560, 1600]],
       display_mode: want === "fullscreen" ? "fullscreen" : "borderless", display_modes: ["borderless", "window", "fullscreen"],
-      fullscreen_ok: want !== "fullscreen",
+      fullscreen_ok: want !== "fullscreen", max_fps: 0, max_fps_choices: [0, 120, 90], cool_card: { on: true, found: true },
       renderer: "native", smooth: 2, detail: "Custom", particles: 2500, textures: 0,
       shadows3d: false, shadows_flat: true, clouds: true, ground_light: true, soft_shore: true, trees: true, animations: true,
       heat: true, auto_particles: true, outlines: true,
@@ -195,9 +208,11 @@
              mset("USA", "Air Force", 11), mset("GLA", "Toxin", 12), mset("GLA", "Stealth", 12, "Ver2"),
              { title: "Other missions", side: "Missions", rows: [mrow("[Mission] Avis Interitus", "Avis Interitus"), mrow("[Coop] North-Korea Conflict", "North-Korea Conflict", "Co-op"), mrow("Battle for Arthandir - Mission 1", "Battle for Arthandir - Mission 1")] },
              { title: "Skirmish and other maps", side: "Other", rows: [mrow("TwinRidgesZHv2", "TwinRidgesZHv2"), mrow("Quarry8ZHv1", "Quarry8ZHv1"), mrow("Crown32ZHv1", "Crown32ZHv1"), mrow("Desert Gauntlet v2", "Desert Gauntlet v2"), mrow("LastStand32ZHv1", "LastStand32ZHv1")] }] };
-  state.options = { ranges: { music: [0, 100], sounds: [0, 100], sounds3d: [0, 100], voices: [0, 100], money: [0, 100], scroll: [5, 200], shot_quality: [50, 95] },
+  state.options = { ranges: { music: [0, 100], sounds: [0, 100], sounds3d: [0, 100], voices: [0, 100], money: [0, 100], scroll: [5, 200], shot_quality: [50, 95], menu_battle: [0, 100] },
     sizes: [0, 5, 8, 12, 16], music: 70, sounds: 63, sounds3d: 70, voices: 70, money: 0, scroll: 100, shot_quality: 80,
     right_click: true, right_drag: true, double_click: false, retaliate: false, edge_scroll: true, keep_mouse: true,
+    closest: 100, ground_far: 105, scroll_limit: false, menu_battle: 50,
+    steps: { closest: { choices: [50, 75, 100, 150, 200], usual: 100 }, ground_far: { choices: [100, 105, 125, 150, 200], usual: 105 } },
     anchor: false, anchor_moves: true, money_rate: false, keep_replays: true, fps: 5, clock: 0, timer: 5 };
   state.shots = /shots=none/.test(location.search) ? { found: true, count: 0, bytes: 0, rows: [] } : { found: true, count: 14, bytes: 14 * 6200000, rows: [] };
   for (var si = 0; si < 14; si++) state.shots.rows.push({ file: "sshot_202612" + (25 - (si > 4 ? 1 : 0) - (si > 10 ? 1 : 0)) + "_09" + (59 - si * 3) + "14_" + (100 + si) + (si % 3 ? ".jpg" : ".png"),
@@ -286,6 +301,8 @@
     if (name === "set_general_look") state.general_look = args[0];
     if (name === "set_medal_look") state.medal_look = args[0];
     if (name === "set_honor_look") state.honor_look = args[0];
+    if (name === "set_portrait_look") state.portrait_look = args[0];
+    if (name === "set_both_generals") state.both_generals = args[0];
     if (name === "set_picture_logo") state.logo.place = args[0];
     if (name === "set_rings") state.rings = args[0];
     if (name === "set_ring_look") state.ring_look.look = args[0];
@@ -295,6 +312,14 @@
     if (name === "set_girl_voices") state.girls.voices = args[0];
     if (name === "set_steps") state.steps.now = args[0];
     if (name === "set_guard") state.guard.mode = args[0];
+    if (name === "set_escort") state.escort = args[0];
+    if (name === "set_scene_skip") state.scene_skip = args[0];
+    if (name === "set_capture_bar") state.capture_bar = args[0];
+    if (name === "set_online_play") state.online_play = args[0];
+    if (name === "set_groups_all_fire") state.groups_all_fire = args[0];
+    if (name === "set_fair_eyes") state.fair_eyes = args[0];
+    if (name === "set_promotion_speed") state.promotion.speed = args[0];
+    if (name === "set_auto_save") state.auto_save.minutes = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
     if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
@@ -307,7 +332,6 @@
       state.first_person.forEach(function (r) { r.counts = r.key === "UnitEyes" || (pv.UnitEyes !== 0 && (!needs[r.key] || pv[needs[r.key]] !== 0)); });
     }
     if (name === "set_subtitles_eva") state.subtitles_eva = args[0];
-    if (name === "set_objectives") state.objectives = args[0];
     if (name === "set_aim_circles") state.aim_circles = args[0];
     if (name === "set_tooltip_card") state.tooltip_card = args[0];
     if (name === "set_tooltip_girl") state.tooltip_girl = args[0];
@@ -350,6 +374,8 @@
     if (name === "remove_shot") { state.shots.rows = state.shots.rows.filter(function (r) { return r.file !== args[0]; }); state.shots.count = state.shots.rows.length; }
     if (name === "set_option") state.options[args[0]] = args[1];
     if (name === "set_display_mode") state.graphics.display_mode = args[0];
+    if (name === "set_cool_card") state.graphics.cool_card.on = args[0];
+    if (name === "set_max_fps") state.graphics.max_fps = args[0];
     return state;
   };
 })();

@@ -49,6 +49,8 @@
     // Graphics
     "Screen size": "resize",
     "Window": "window",
+    "Max FPS": "gauge",
+    "Cool card": "snow",
     "New renderer": "chip",
     "Smooth edges": "curve",
     "Detail": "sliders",
@@ -106,6 +108,8 @@
     "General icon": "star",
     "Challenge medals": "medal",
     "Skirmish medals": "medal",
+    "General portrait": "aide",
+    "Both generals at the end": "swords",
     "Your picture in the emblem box": "crest",
     "Your picture as USA": "picture",
     "Your picture as China": "picture",
@@ -124,9 +128,20 @@
     "Shortcut letter on buttons": "keycap",
     "Letter corner": "corner",
     "Zoom-out height": "zoom-out",
+    "Closest zoom": "zoom-in",
+    "Ground drawn farther": "mountain",
+    "Zoom-out limit while scrolling": "zoom-out",
+    "Battle in the main menu": "burst",
     "Guard orders": "shield",
+    "Escorts keep up": "speed",
+    "Groups all fire": "tank",
+    "Fair eyes": "eye",
+    "Promotion speed": "star",
+    "Capture bar": "flag",
+    "Online play": "globe",
     "Mission subtitles": "speech",
-    "Objective list": "check",
+    "Skip scenes with Space": "film",
+    "Automatic saves": "save",
     "Aim circles": "focus",
     "Selected units": "shapes",
     "Build tabs": "wrench",
@@ -317,6 +332,7 @@
     level(sound, "sounds", "Sound effects", "Clicks, alarms and other sounds that do not come from a place on the map.", "");
     level(sound, "sounds3d", "Battle sounds", "Guns, engines and explosions on the map.", "");
     level(sound, "voices", "Voices", "Unit replies and the announcer.", "");
+    level(sound, "menu_battle", "Battle in the main menu", "How loud the battle behind the main menu is, on top of Battle sounds. The menu\u2019s music and clicks stay.", "%");
     level(sound, "money", "Money sound", "The ticking when money comes in or goes out. 0 is silent.", "");
 
     controls.appendChild(headRow("Mouse"));
@@ -326,6 +342,7 @@
     flip("keep_mouse", "Keep the mouse inside the game", "During a match the pointer cannot leave the game\u2019s screen.");
     controls.appendChild(headRow("Scrolling"));
     level(controls, "scroll", "Scroll speed", "How fast the camera moves with the arrow keys and at the screen edge.", "%");
+    flip("scroll_limit", "Zoom-out limit while scrolling", "Over low ground the camera comes down at once, so it is never higher than your zoom-out height. Off: it stays level and comes down when you stop scrolling.");
     flip("edge_scroll", "Scroll at the screen edge", "The camera moves when the pointer touches the edge of the screen.");
     flip("anchor", "Show the scroll anchor", "A mark where a right-button drag started.");
     flip("anchor_moves", "Anchor follows the mouse", "The mark moves along while you drag.");
@@ -429,6 +446,11 @@
     list.appendChild(pickRow("Window", "Borderless fills the screen and lets you switch to other windows quickly.", "",
       buttons("Window", [["borderless", "Borderless"], ["window", "Window"], ["fullscreen", "Fullscreen"]], g.display_mode,
         function (v) { call("set_display_mode", v); })));
+    list.appendChild(pickRow("Max FPS", "The most pictures a second the game draws. Lower keeps the laptop cooler. Screen is your monitor\u2019s own rate.", "",
+      buttons("Max FPS", g.max_fps_choices.map(function (n) { return [n, n ? String(n) : "Screen"]; }), g.max_fps,
+        function (v) { call("set_max_fps", Number(v)); })));
+    list.appendChild(flipRow(g.cool_card.on, !g.cool_card.found, "Cool card", "Holds the graphics card at 1300 MHz while you play: a much cooler laptop. "
+      + "Windows asks for permission the first time only.", g.cool_card.found ? "" : "NVIDIA cards only", function (on) { call("set_cool_card", on); }));
     var ran = g.renderer === "native" ? g.renderer_ran : ["", ""];
     list.appendChild(pickRow("New renderer", "Vanguard\u2019s new way of drawing the game. Go back to Classic if something looks wrong."
       + (ran[0] === "native" ? " Your last game ran on Native." : ran[0] ? " Your last game fell back to Classic: " + ran[1] + "." : ""), "",
@@ -650,6 +672,11 @@
         p.required ? "required" : p.missing ? "not in this copy" : "",
         function (on) { call("set_patch", p.file, on); }, PATCH_ICON));
     });
+    var fixes = $("engine-fixes");
+    fixes.innerHTML = "";
+    (state.engine_fixes || []).forEach(function (f) {
+      fixes.appendChild(flipRow(f.on, true, f.name, f.note, "required", function () {}, PATCH_ICON));
+    });
 
     var h = state.hud || { icons: false, bar: "old", picture: false };
     var hud = $("hud");
@@ -702,6 +729,13 @@
       "The generals\u2019 round medals on the map of the Generals Challenge menu. Default is the game\u2019s own.", "",
       buttons("Challenge medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.medal_look || "default",
         function (v) { call("set_medal_look", v); })), "Challenge medals", "Each medal: plain, under the mouse, picked"));
+    logos.appendChild(withPicture(pickRow("General portrait",
+      "The generals\u2019 photos on the loading screen, in the Generals Challenge menu, on its versus screen and after a win or a loss. Default is the game\u2019s own.", "",
+      buttons("General portrait", [["default", "Default"], ["hd", "HD photo"], ["anime", "Anime"]], state.portrait_look || "default",
+        function (v) { call("set_portrait_look", v); })), "General portrait", "Default, HD photo and anime"));
+    logos.appendChild(withPicture(flipRow(state.both_generals === true, false, "Both generals at the end",
+      "After a Generals Challenge match your own general stands beside the enemy on the win and lose screen, the winner in a gold frame. Off: the enemy alone, as the game made it.", "",
+      function (on) { call("set_both_generals", on); }), "Both generals at the end", "After a win and after a loss"));
     logos.appendChild(withPicture(pickRow("Skirmish medals",
       "Twelve medals with bronze, silver and gold in the Skirmish menu, for superweapons fired, wins with each side, things built and things destroyed. They count in missions too. Default is the game\u2019s own Battle Honors.", "",
       buttons("Skirmish medals", [["default", "Default"], ["flat", "New, flat"], ["metal", "New, metal"]], state.honor_look || "default",
@@ -757,12 +791,9 @@
     subs.appendChild(flipRow(state.subtitles === true && state.subtitles_eva === true, state.subtitles !== true, "EVA\u2019s words too",
       "Her everyday calls as well: unit lost, low power, building under attack. In every match, not only missions.", "",
       function (on) { call("set_subtitles_eva", on); }));
-    subs.appendChild(flipRow(state.objectives !== false, false, "Objective list",
-      "A mission\u2019s objectives, radio messages and hints stay in a list on the left. Click its tab or press Alt+O; click a line to see the place.", "",
-      function (on) { call("set_objectives", on); }));
     subs.appendChild(withPicture(pickRow("Build tabs",
-      "The four tabs over the commands: buildings, soldiers, vehicles and aircraft from anywhere, without selecting the factory or the builder. The gold number is how many are being made. Off: no tabs.", "",
-      buttons("Build tabs", [["symbols", "Symbols"], ["words", "Words"], ["off", "Off"]], state.build_tabs || "symbols",
+      "The four tabs over the commands: buildings, soldiers, vehicles and aircraft from anywhere, without selecting the factory or the builder. The gold number is how many are being made.", "",
+      buttons("Build tabs", [["symbols", "Symbols"], ["words", "Words"]], state.build_tabs || "symbols",
         function (v) { call("set_build_tabs", v); })), "Build tabs", "With symbols, and with words"));
     subs.appendChild(withPicture(pickRow("Selected units",
       "The box at the bottom right when you select different kinds of units together. Every unit: a small picture for each one with its health, in pages; click keeps one, Ctrl+click its kind, Shift+click takes it out. Each kind: one picture a kind with its count. Off: the first unit only, as the game made it.", "",
@@ -822,6 +853,56 @@
       btn.disabled = state.busy;
       btn.addEventListener("click", function () { call("set_guard", c[0]); });
       guard.appendChild(btn);
+    });
+    var sceneSkip = $("scene-skip");
+    sceneSkip.innerHTML = "";
+    sceneSkip.appendChild(flipRow(state.scene_skip !== false, false, "Skip scenes with Space",
+      "While a mission plays a scene with the black bars, press Space: it runs to its end in a few seconds and you get the controls back. Nothing of the mission is left out. Films still end with Esc.", "",
+      function (on) { call("set_scene_skip", on); }));
+    var au = state.auto_save || { minutes: 5, choices: [0, 3, 5, 10] };
+    sceneSkip.appendChild(pickRow("Automatic saves",
+      "The game saves itself while you play, so after a loss or a crash you go back a few minutes. It keeps the last three, called Auto-save in the Load list, and never touches your own saves. Not in LAN or online matches.", "",
+      buttons("Automatic saves", au.choices.map(function (c) { return [c, c === 0 ? "Off" : c + " min"]; }), au.minutes,
+        function (v) { call("set_auto_save", v); })));
+    var escort = $("escort");
+    escort.innerHTML = "";
+    escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
+      "Units you order to guard a moving unit drive beside it, at its speed, and still fight what comes near. Off: they drive to where it was, stop, and set off again. Not for jets, and not in LAN or online matches.", "",
+      function (on) { call("set_escort", on); }));
+    var captureBar = $("capture-bar");
+    captureBar.innerHTML = "";
+    captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
+      "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
+      function (on) { call("set_capture_bar", on); }));
+    var online = $("online-play");
+    online.innerHTML = "";
+    online.appendChild(flipRow(state.online_play === true, false, "Online play",
+      "Off: the game stays away from Vanguard\u2019s servers (no sign-in, no relay, no Discord status) and the Online button is grey. Matches in your own network are left alone. On: as Vanguard has it.", "",
+      function (on) { call("set_online_play", on); }));
+    var allFire = $("groups-all-fire");
+    allFire.innerHTML = "";
+    allFire.appendChild(flipRow(state.groups_all_fire !== false, false, "Groups all fire",
+      "Tanks and other vehicles you send to attack each find their own spot in range, so the back of a big group fires too. A target that drives is chased as before. Off: they stop behind the front row, as the game always did. Not in LAN or online matches.", "",
+      function (on) { call("set_groups_all_fire", on); }));
+    var fairEyes = $("fair-eyes");
+    fairEyes.innerHTML = "";
+    fairEyes.appendChild(flipRow(state.fair_eyes === true, false, "Fair eyes",
+      "Enemy units only pick targets their own side can see, as yours do. They still fight back at whoever hits them, and a mission's own attack waves still come. Off: they pick targets through the fog, as the game always did. Not in LAN or online matches.", "",
+      function (on) { call("set_fair_eyes", on); }));
+    var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
+    var promo = $("promotion-speed");
+    promo.innerHTML = "";
+    rowHead(promo, "Promotion speed");
+    ps.choices.forEach(function (c) {
+      var btn = el("button", "", c === 100 ? "Normal" : c + "%");
+      btn.type = "button";
+      btn.title = c === 100 ? "General's points as the mod gives them."
+        : "Your kills and special abilities give " + c + "% of the general's points. The computer's stay normal, a mission's highest rank stays, and LAN or online matches stay normal.";
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", ps.speed === c ? "true" : "false");
+      btn.disabled = state.busy;
+      btn.addEventListener("click", function () { call("set_promotion_speed", c); });
+      promo.appendChild(btn);
     });
     var st = state.steps || { now: 60, have: [60] };
     var steps = $("sim-steps");
@@ -893,6 +974,24 @@
       btn.addEventListener("click", function () { call("set_zoom", h); });
       zoom.appendChild(btn);
     });
+    [["closest", "closest-zoom", "Closest zoom", "", "How close the camera may come to the ground. Lower is closer."],
+      ["ground_far", "ground-far", "Ground drawn farther", "%", "Only for when you see the ground end in black at the edge of the view. More ground costs FPS."]].forEach(function (r) {
+      var o = state.options, box = $(r[1]), steps = o && o.steps[r[0]];
+      box.innerHTML = "";
+      box.hidden = !steps;
+      if (!steps) return;
+      rowHead(box, r[2], steps.choices.indexOf(o[r[0]]) < 0 ? " (now " + o[r[0]] + r[3] + ")" : "");
+      steps.choices.forEach(function (c) {
+        var btn = el("button", "", c + r[3] + (c === steps.usual ? " (normal)" : ""));
+        btn.type = "button";
+        btn.title = r[4];
+        btn.setAttribute("role", "radio");
+        btn.setAttribute("aria-checked", o[r[0]] === c ? "true" : "false");
+        btn.disabled = state.busy;
+        btn.addEventListener("click", function () { call("set_option", r[0], c); });
+        box.appendChild(btn);
+      });
+    });
     var f = state.font || { file: "", name: "", folder: "", fonts: [] };
     $("font-state").textContent = f.name || "game default";
     $("font-folder").disabled = state.busy;
@@ -949,12 +1048,13 @@
     first.appendChild(el("b", "", state.mod));
     if (state.is_chaos) first.appendChild(document.createTextNode(" with " + addonsOn + (addonsOn === 1 ? " add-on" : " add-ons")));
     var screen = g ? ({ borderless: "Borderless", window: "Window", fullscreen: "Fullscreen" }[g.display_mode] || "Borderless")
-      + ", " + (g.size ? g.size[0] + " x " + g.size[1] : "the monitor\u2019s own size") + ". " : "";
+      + ", " + (g.size ? g.size[0] + " x " + g.size[1] : "the monitor\u2019s own size") + (g.max_fps ? ", " + g.max_fps + " FPS" : "") + ". " : "";
     second.textContent = why || screen + (state.is_chaos ? "Everything is built." : "Ready.");
     hint.appendChild(first);
     hint.appendChild(second);
     $("play").disabled = state.busy || !b.commit || (state.is_chaos && state.pending) || badSize;
     $("settings").disabled = state.busy;
+    $("settings").hidden = state.official_launcher === false;     // our own game needs it no more; the button goes with it
     $("restart").disabled = state.busy;
 
     showPage();

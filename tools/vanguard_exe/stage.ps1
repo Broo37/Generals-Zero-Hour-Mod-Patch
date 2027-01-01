@@ -2,19 +2,20 @@ param(
     [Parameter(Mandatory = $true)][string]$Build,
     [string]$Build30 = "",
     [string]$Run = "C:\dev\GeneralsX-run",
-    [string]$ShortcutName = "Vanguard (side-bar fix)",
+    [string]$Base = "C:\dev\comrade-base",
+    [string]$ShortcutName = "Comrade and Conquest",
     [switch]$NoShortcut
 )
-# Puts our own build of Generals Vanguard in its own folder, with everything the installed Vanguard keeps beside its exe
-# (DXVK, the HD and community patch archives, cursors, fonts), and makes a desktop shortcut that starts it with
-# Shockwave Chaos the way Vanguard's launcher does. The installed Vanguard is only read, never changed.
+# Puts our own game, Comrade and Conquest (a modified Generals Vanguard), in its own folder, with everything it needs beside
+# its exe (DXVK, the HD and community patch archives, cursors, fonts), and makes a desktop shortcut that starts it with
+# Shockwave Chaos. Those files come from our own copy, -Base (made once from the installed Vanguard 0.9.96, plus the Rajdhani font); the
+# installed Vanguard is not needed.
 #   -Build  the downloaded GitHub artifact folder: generalszh.exe, zlib1.dll, OpenAL32.dll, BUILD.txt
 #   powershell -File tools\vanguard_exe\stage.ps1 -Build C:\dev\gx-artifacts\<run id>\generalszh-win64
 #   -Build30  optional: the same commit built with 30 simulation steps a second (workflow input steps=30). Both
 #             exes are then kept in <Run>\steps\60 and \30 and Field Desk can switch between them; the 60 one is
 #             the game after staging. Without it <Run>\steps is removed, so an older pair can never be picked.
 $ErrorActionPreference = "Stop"
-$installed = "$env:LOCALAPPDATA\Programs\GeneralsVanguard"
 $zh  = "C:\Program Files\EA Games\Command and Conquer Generals Zero Hour\Command and Conquer Generals Zero Hour"
 $mod = "$env:USERPROFILE\Documents\GeneralsX\GeneralsZH\Mods\Shockwave Chaos"
 
@@ -22,7 +23,7 @@ $mod = "$env:USERPROFILE\Documents\GeneralsX\GeneralsZH\Mods\Shockwave Chaos"
 foreach ($f in "generalszh.exe", "zlib1.dll", "OpenAL32.dll", "BUILD.txt") {
     if (-not (Test-Path -LiteralPath "$Build\$f")) { throw "no $f in $Build - nothing staged" }
 }
-foreach ($f in "$installed\d3d8.dll", "$installed\d3d9.dll", "$installed\GeneralsXPatch", "$zh\Data", $mod) {
+foreach ($f in "$Base\d3d8.dll", "$Base\d3d9.dll", "$Base\GeneralsXPatch", "$Base\fonts\Rajdhani-Bold.ttf", "$zh\Data", $mod) {
     if (-not (Test-Path -LiteralPath $f)) { throw "no $f - nothing staged" }
 }
 $said = (Select-String -LiteralPath "$Build\BUILD.txt" -Pattern '^sha256 : (\w{64})').Matches.Groups[1].Value
@@ -53,7 +54,7 @@ New-Item -ItemType Directory -Force $Run | Out-Null
 # offer an exe of another build
 if (Test-Path -LiteralPath "$Run\steps") { Remove-Item -LiteralPath "$Run\steps" -Recurse -Force -Confirm:$false }
 # Chaos Desk switches Vanguard's optional patch archives of THIS copy (name.big <-> name.big.off). The mirror below
-# would put them back the way the installed game has them, so remember which were on and off here.
+# would put them back the way the base has them, so remember which were on and off here.
 $patchDir = "$Run\GeneralsXPatch"
 $wasOn = @{}
 if (Test-Path -LiteralPath $patchDir) {
@@ -63,11 +64,11 @@ if (Test-Path -LiteralPath $patchDir) {
     }
 }
 foreach ($d in "Data", "fonts", "GeneralsXPatch") {
-    # /MIR: a file Vanguard dropped in an update must not stay behind here
-    robocopy "$installed\$d" "$Run\$d" /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+    # /MIR: a file dropped from the base must not stay behind here
+    robocopy "$Base\$d" "$Run\$d" /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "copying $d failed (robocopy $LASTEXITCODE)" }
 }
-# only archives optional.txt names (file|label|default) are ever switched; required ones stay as installed
+# only archives optional.txt names (file|label|default) are ever switched; required ones stay as they are in the base
 if ($wasOn.Count -and (Test-Path -LiteralPath "$patchDir\optional.txt")) {
     foreach ($line in Get-Content -LiteralPath "$patchDir\optional.txt" -Encoding UTF8) {
         $name = ($line -split '\|')[0].Trim().TrimStart([char]0xFEFF)
@@ -81,7 +82,7 @@ if ($wasOn.Count -and (Test-Path -LiteralPath "$patchDir\optional.txt")) {
     }
 }
 foreach ($f in "d3d8.dll", "d3d9.dll", "dxvk.conf", "alsoft.ini", "LICENSE.md", "THIRD_PARTY_NOTICES.txt") {
-    Copy-Item -LiteralPath "$installed\$f" $Run -Force
+    Copy-Item -LiteralPath "$Base\$f" $Run -Force
 }
 foreach ($f in "generalszh.exe", "zlib1.dll", "OpenAL32.dll", "BUILD.txt") {
     Copy-Item -LiteralPath "$Build\$f" $Run -Force
@@ -116,13 +117,13 @@ call "$Run\play-chaos.cmd" %*
 "@ | Set-Content -LiteralPath "$Run\play-chaos-record.cmd" -Encoding ASCII
 
 if (-not $NoShortcut) {
-  foreach ($s in @($ShortcutName, "play-chaos.cmd"), @("Vanguard (record hiccup)", "play-chaos-record.cmd")) {
+  foreach ($s in @($ShortcutName, "play-chaos.cmd"), @("$ShortcutName (record hiccup)", "play-chaos-record.cmd")) {
     $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\$($s[0]).lnk")
     $lnk.TargetPath = "$Run\$($s[1])"
     $lnk.WorkingDirectory = $Run
     $lnk.IconLocation = "$Run\generalszh.exe,0"
     $lnk.WindowStyle = 7
-    $lnk.Description = "Generals Vanguard, our own offline build, with Shockwave Chaos"
+    $lnk.Description = "Comrade and Conquest, our own build of Generals Vanguard, with Shockwave Chaos"
     $lnk.Save()
   }
 }

@@ -60,13 +60,13 @@ class Folders(unittest.TestCase):
 class SettingsTests(Folders):
     def test_defaults_when_there_is_no_file(self):
         self.assertEqual(cd.load_settings(self.path("none", "settings.json")),
-                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
+                         {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "cool_card": False, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
 
     def test_round_trip(self):
         path = self.path("ChaosDesk", "settings.json")
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": ["A"]}, path)
         self.assertEqual(cd.load_settings(path),
-                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
+                         {"mod": "Zero Hour", "addons": ["A"], "applied": ["A"], "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "cool_card": False, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
         cd.save_settings({"mod": "Zero Hour", "addons": ["A"], "applied": [], "applying": ["A"]}, path)
         self.assertEqual(cd.load_settings(path)["applying"], ["A"])
 
@@ -78,8 +78,26 @@ class SettingsTests(Folders):
         self.assertEqual(cd.load_settings(path)["addons"], None)
         with open(path, "w") as f:
             json.dump({"mod": 5, "addons": "x", "applied": [1], "extra": True}, f)
-        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
+        self.assertEqual(cd.load_settings(path), {"mod": "Shockwave Chaos", "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True, "display_mode": "borderless", "max_fps": 0, "cool_card": False, "guides_dir": None, "girls_folder": None, "picture_file": None, "side_picture_files": {}, "keys": {}})
 
+
+    def test_cool_card_in_the_settings(self):
+        path = self.path("ChaosDesk", "settings.json")
+        for junk in ("yes", 1, None, []):
+            self.write("ChaosDesk\\settings.json", json.dumps({"cool_card": junk}).encode())
+            self.assertIs(cd.load_settings(path)["cool_card"], False)
+        cd.save_settings({"mod": "Zero Hour", "cool_card": True}, path)
+        self.assertIs(cd.load_settings(path)["cool_card"], True)
+
+    def test_max_fps_in_the_settings(self):
+        path = self.path("ChaosDesk", "settings.json")
+        self.assertEqual(cd.load_settings(path)["max_fps"], 0)
+        for junk in ("120", 121, -1, None, True, False, 120.0, [120]):
+            self.write("ChaosDesk\\settings.json", json.dumps({"max_fps": junk}).encode())
+            self.assertIs(type(cd.load_settings(path)["max_fps"]), int)
+            self.assertEqual(cd.load_settings(path)["max_fps"], 0, junk)
+        cd.save_settings({"mod": "Zero Hour", "max_fps": 120}, path)
+        self.assertEqual(cd.load_settings(path)["max_fps"], 120)
 
     def test_display_mode_in_the_settings(self):
         self.assertEqual(cd.load_settings(self.path("ChaosDesk", "settings.json"))["display_mode"], "borderless")
@@ -393,6 +411,14 @@ class PlayTests(Folders):
         for mode, flags in (("borderless", []), ("window", ["-win"]), ("fullscreen", ["-fullscreen"]), ("junk", [])):
             args = cd.play_command(self.mod, self.run, self.game, display_mode=mode)["args"]
             self.assertEqual(args, [self.exe, "-mod", self.mod, "-useCwd"] + flags)
+
+    def test_play_command_max_fps(self):
+        usual = [self.exe, "-mod", self.mod, "-useCwd"]
+        for cap, flags in ((0, []), (120, ["-fps", "120"]), (90, ["-fps", "90"]), (7, []), ("120", []), (None, []), (True, [])):
+            self.assertEqual(cd.play_command(self.mod, self.run, self.game, max_fps=cap)["args"], usual + flags)
+        self.assertEqual(cd.play_command(self.mod, self.run, self.game)["args"], usual)      # as it was
+        self.assertEqual(cd.play_command(self.mod, self.run, self.game, display_mode="window", max_fps=90)["args"],
+                         usual + ["-win", "-fps", "90"])
 
     def test_monitor_modes(self):
         listed = [(800, 600), (1920, 1080), (1920, 1080)]
@@ -776,6 +802,64 @@ class OptionTests(Folders):
         self.assertEqual((o["music"], o["sounds"], o["voices"], o["scroll"], o["sounds3d"]), (70, 63, 100, None, None))
         self.assertEqual((o["right_click"], o["retaliate"], o["edge_scroll"], o["keep_mouse"]), (True, False, True, False))
         self.assertEqual((o["fps"], o["clock"], o["timer"], o["shot_quality"]), (5, 0, 0, 50))
+
+    SAGE = ("; written by the launcher\n; TerrainDrawDistanceScale = 1.9\nGameData\n  MaxCameraHeight = 310.0\n  MinCameraHeight = 90.0 ; near\n"
+            "  EnforceMaxCameraHeight = No\n  TerrainDrawDistanceScale = 1.1\n  ShellMapSoundVolumeScale = 30%\nEnd\n; below\n")
+
+    def sage(self, text=None):
+        if text is not None:
+            self.write(os.path.join("user", "SagePatch.ini"), text.encode("latin-1"))
+        with open(self.path("user", "SagePatch.ini"), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_the_rows_only_vanguards_launcher_had(self):
+        rows = lambda: tuple(cd.option_settings(self.path("user"))[w] for w in ("closest", "ground_far", "scroll_limit", "menu_battle"))
+        self.assertEqual(rows(), (100, 105, False, 50))                         # no file: what the game writes itself
+        self.sage(self.SAGE)
+        self.assertEqual(rows(), (90, 110, False, 30))
+        self.options("MinCameraHeight = 75\nTerrainDrawDistanceScale = 1.50\n")  # Options.ini wins over SagePatch.ini
+        self.assertEqual(rows()[:2], (75, 150))
+        self.options("MinCameraHeight = 5\nTerrainDrawDistanceScale = 105\n")    # pinned to 50; a percent there is skipped
+        self.assertEqual(rows()[:2], (50, 110))
+        self.options("MinCameraHeight = junk\n")
+        self.sage("GameData\n  TerrainDrawDistanceScale = junk\n  ShellMapSoundVolumeScale = 250%\n  EnforceMaxCameraHeight = Yes\nEnd\n")
+        self.assertEqual(rows(), (100, 105, True, 100))
+
+    def test_writing_them_changes_one_line_each(self):
+        closed = lambda: False
+        user = self.path("user")
+        self.options("Gamma = 50\n")
+        self.sage(self.SAGE)
+        cd.set_option(user, "closest", 50, running=closed)
+        cd.set_option(user, "ground_far", 125, running=closed)
+        self.assertEqual(self.lines(), "Gamma = 50\r\nMinCameraHeight = 50\r\nTerrainDrawDistanceScale = 1.25\r\n")
+        self.assertEqual(self.sage(), self.SAGE)
+        cd.set_option(user, "scroll_limit", True, running=closed)
+        cd.set_option(user, "menu_battle", 0, running=closed)
+        self.assertEqual(self.sage(), self.SAGE.replace("Height = No", "Height = Yes").replace("= 30%", "= 0%"))
+        o = cd.option_settings(user)
+        self.assertEqual((o["closest"], o["ground_far"], o["scroll_limit"], o["menu_battle"]), (50, 125, True, 0))
+        for what, bad in (("closest", 60), ("ground_far", 300), ("ground_far", True), ("scroll_limit", 1), ("menu_battle", 101), ("menu_battle", True)):
+            with self.assertRaises(cd.DeskError):
+                cd.set_option(user, what, bad, running=closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_option(user, "menu_battle", 10, running=lambda: True)
+        self.assertEqual(cd.option_settings(user)["menu_battle"], 0)
+
+    def test_a_line_that_is_missing_goes_inside_the_block_and_a_missing_file_is_made(self):
+        closed = lambda: False
+        user = self.path("user")
+        os.makedirs(user, exist_ok=True)
+        cd.set_option(user, "menu_battle", 20, running=closed)
+        text = self.sage()
+        self.assertTrue(text.startswith("GameData\r\n") and text.endswith("  ShellMapSoundVolumeScale = 20%\r\nEnd\r\n"), text)
+        self.sage("GameData\r\n  MaxCameraHeight = 310.0\r\nEnd\r\n; mine\r\n")
+        cd.set_option(user, "scroll_limit", True, running=closed)
+        self.assertEqual(self.sage(), "GameData\r\n  MaxCameraHeight = 310.0\r\n  EnforceMaxCameraHeight = Yes\r\nEnd\r\n; mine\r\n")
+        self.sage("nothing here\r\n")
+        with self.assertRaises(cd.DeskError):
+            cd.set_option(user, "scroll_limit", True, running=closed)
+        self.assertEqual(self.sage(), "nothing here\r\n")
 
     def test_a_pair_reads_each_key_with_its_own_default(self):
         self.options("ScreenEdgeScrollEnabledInWindowedApp = no\n")              # fullscreen absent: the game's default is on
@@ -1435,6 +1519,68 @@ class HudTests(unittest.TestCase):
             cd.set_medal_look(self.user, "flat", running=lambda: True)
         self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
 
+    def portraits(self, look):
+        """A set of portraits on this PC: every file in its own grey."""
+        from PIL import Image
+        folder = os.path.join(self.user, "sets")
+        os.makedirs(os.path.join(folder, look))
+        names = [f"{g}{pose}" for g in cd.GENERALS for pose in ("", "_lost", "_won")]
+        for i, name in enumerate(names):
+            Image.new("RGB", (300, 300), (3 * i + 40,) * 3).save(os.path.join(folder, look, name + ".jpg"), quality=100)
+        return folder
+
+    def test_portrait_looks(self):
+        self.assertEqual((cd.portrait_look(None), cd.portrait_look(self.user)), ("default", "default"))
+        folder = self.portraits("hd")
+        cd.set_portrait_look(self.user, "hd", running=lambda: False, source_dir=folder)
+        self.assertEqual((self.read(), cd.portrait_look(self.user)), ("PlayerPortraitLook = 1\r\n", "hd"))
+        made = sorted(n for n in os.listdir(os.path.join(self.user, "Textures")) if n.startswith("GXPortrait_"))
+        versus = made.pop(made.index("GXPortrait_versus.tga"))   # gxPortraitVersus: 512 square, see-through around it
+        with open(os.path.join(self.user, "Textures", versus), "rb") as f:
+            tga = f.read()
+        self.assertEqual((tga[12:17], len(tga), tga[18 + 3]), (bytes([0, 2, 0, 2, 32]), 18 + 512 * 512 * 4, 0))
+        self.assertEqual(len(made), 48)                          # gxLogoLook asks for 44 of these,
+        for name in ("armor_lost", "armor_won", "salvage_lost", "salvage_won"):      # gxPortraitFor for the last four
+            self.assertIn(f"GXPortrait_{name}.tga", made)
+        middle = {}
+        for name in made:
+            with open(os.path.join(self.user, "Textures", name), "rb") as f:
+                tga = f.read()
+            side = 512 if name.endswith("_small.tga") else 1024
+            self.assertEqual((int.from_bytes(tga[12:14], "little"), int.from_bytes(tga[14:16], "little"), tga[16], len(tga)),
+                             (side, side, 32, 18 + side * side * 4))
+            middle[name] = tga[18 + side * side * 2]
+            self.assertEqual(tga[18 + side * side * 2 + 3], 255)
+        self.assertEqual(middle["GXPortrait_nuke.tga"], middle["GXPortrait_nuke_small.tga"])
+        self.assertEqual(len({v for k, v in middle.items() if "_small" not in k}), 36)     # no general has another's picture
+        cd.set_portrait_look(self.user, "default", running=lambda: False)
+        self.assertEqual((self.read(), cd.portrait_look(self.user)), ("PlayerPortraitLook = 0\r\n", "default"))
+        with self.assertRaises(cd.DeskError):
+            cd.set_portrait_look(self.user, "metal", running=lambda: False, source_dir=folder)
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_portrait_look(self.user, "hd", running=lambda: True, source_dir=folder)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_both_generals_at_the_end(self):
+        self.assertEqual((cd.both_generals_on(None), cd.both_generals_on(self.user)), (False, False))    # the game's own: the enemy alone
+        cd.set_both_generals(self.user, True, running=lambda: False)
+        self.assertEqual((self.read(), cd.both_generals_on(self.user)), ("PlayerBothGenerals = 1\r\n", True))
+        cd.set_both_generals(self.user, False, running=lambda: False)
+        self.assertEqual((self.read(), cd.both_generals_on(self.user)), ("PlayerBothGenerals = 0\r\n", False))
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_both_generals(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_half_a_portrait_set_changes_nothing(self):
+        folder = self.portraits("anime")
+        os.remove(os.path.join(folder, "anime", "tank_won.jpg"))
+        for look in ("anime", "hd"):                             # one file missing, the whole set missing
+            with self.assertRaises(cd.DeskError) as e:
+                cd.set_portrait_look(self.user, look, running=lambda: False, source_dir=folder)
+            self.assertIn("not on this PC: " + ("tank_won.jpg" if look == "anime" else "airforce.jpg"), str(e.exception))
+        self.assertEqual(cd.portrait_look(self.user), "default")
+        self.assertFalse(os.path.isdir(os.path.join(self.user, "Textures")))
+
     def test_honor_looks(self):
         self.assertEqual((cd.honor_look(None), cd.honor_look(self.user)), ("default", "default"))
         for look, number in (("flat", 1), ("metal", 2)):
@@ -1489,6 +1635,31 @@ class HudThemeTests(unittest.TestCase):
             with self.assertRaises(cd.DeskError) as e:
                 cd.set_hud(user, "theme", True, running=lambda: True)
             self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+
+class EngineFixTests(unittest.TestCase):
+    def test_the_fix_is_listed_as_on_and_required(self):
+        rows = cd.engine_fixes()
+        self.assertEqual([r["key"] for r in rows], ["PassengersOffGrid", "AiDozerSearchOnce"])
+        self.assertTrue(all(r["on"] and r["required"] and r["name"] and r["note"] for r in rows))
+
+    def test_a_fix_switched_off_by_hand_is_switched_on_again(self):
+        with tempfile.TemporaryDirectory() as user:
+            with open(os.path.join(user, cd.HUD_FILE), "w", newline="") as f:
+                f.write("PlayerHudIcons = 1\r\nPassengersOffGrid = 0\r\n")
+            cd.keep_engine_fixes(user)
+            with open(os.path.join(user, cd.HUD_FILE), newline="") as f:
+                self.assertEqual(f.read(), "PlayerHudIcons = 1\r\nPassengersOffGrid = 1\r\n")
+
+    def test_a_file_without_the_line_is_left_as_it_is(self):
+        with tempfile.TemporaryDirectory() as user:
+            with open(os.path.join(user, cd.HUD_FILE), "w", newline="") as f:
+                f.write("PlayerHudIcons = 1\r\n")
+            cd.keep_engine_fixes(user)
+            with open(os.path.join(user, cd.HUD_FILE), newline="") as f:
+                self.assertEqual(f.read(), "PlayerHudIcons = 1\r\n")
+            cd.keep_engine_fixes(os.path.join(user, "none"))        # no folder, no error
+            cd.keep_engine_fixes("")
 
 
 class RingsAndFontTests(unittest.TestCase):
@@ -1737,21 +1908,9 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual(self.text(), "HudScale = 120\r\nGuardNoChase = 1\r\nSubtitles = 0\r\n")
         self.assertFalse(cd.subtitles_on(self.user))
 
-    def test_the_objective_list_is_on_until_the_file_says_0(self):
-        self.assertTrue(cd.objectives_on(self.user))                    # no file: the game shows it
-        self.assertTrue(cd.objectives_on(""))
-        self.write("Subtitles = 1\r\n")
-        self.assertTrue(cd.objectives_on(self.user))
-        cd.set_objectives(self.user, False, running=self.closed)
-        self.assertEqual(self.text(), "Subtitles = 1\r\nObjectives = 0\r\n")
-        self.assertFalse(cd.objectives_on(self.user))
-        cd.set_objectives(self.user, True, running=self.closed)
-        self.assertEqual(self.text(), "Subtitles = 1\r\nObjectives = 1\r\n")
-        self.assertTrue(cd.objectives_on(self.user))
-        self.write("Objectives = banana\r\n")                         # not a number: the game reads 0
-        self.assertFalse(cd.objectives_on(self.user))
-        with self.assertRaises(cd.DeskError):
-            cd.set_objectives(self.user, False, running=lambda: True)
+    def test_the_objective_list_has_no_switch_any_more(self):
+        self.assertFalse(hasattr(cd, "set_objectives"))                 # retired 2026-12-31: the game always shows it
+        self.assertFalse(hasattr(cd, "objectives_on"))
 
     def test_aim_circles_are_on_until_the_file_says_0(self):
         self.assertTrue(cd.aim_circles_on(self.user))                   # no file: the game draws them
@@ -1802,18 +1961,18 @@ class SubtitleTests(unittest.TestCase):
                 f.write(line + "\r\n")
             self.assertEqual(cd.card_size(self.user), "compact", line)
 
-    def test_the_build_tabs_have_symbols_words_or_are_off(self):
+    def test_the_build_tabs_have_symbols_or_words(self):
         self.assertEqual((cd.build_tabs(self.user), cd.build_tabs("")), ("symbols", "symbols"))
-        for look, number in (("off", 0), ("words", 1), ("symbols", 2)):
+        for look, number in (("words", 1), ("symbols", 2)):
             cd.set_build_tabs(self.user, look, running=self.closed)
             self.assertEqual((self.text(), cd.build_tabs(self.user)), (f"BuildTabs = {number}\r\n", look))
         with open(os.path.join(self.user, "GXHud.ini"), "w", newline="") as f:
-            f.write("BuildTabs = 7\r\n")
+            f.write("BuildTabs = 0\r\n")
         self.assertEqual(cd.build_tabs(self.user), "symbols")       # as the game reads it
         with self.assertRaises(cd.DeskError):
             cd.set_build_tabs(self.user, "pictures", running=self.closed)
         with self.assertRaises(cd.DeskError):
-            cd.set_build_tabs(self.user, "off", running=lambda: True)
+            cd.set_build_tabs(self.user, "words", running=lambda: True)
 
     def test_the_selection_box_has_three_looks_and_a_picture_a_unit_without_a_line(self):
         self.assertEqual((cd.selection_box(self.user), cd.selection_box("")), ("units", "units"))
@@ -2120,6 +2279,193 @@ class GuardTests(unittest.TestCase):
         with self.assertRaises(cd.DeskError):
             cd.set_guard(self.user, "always", running=self.closed)
         self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
+
+
+class EscortAndPromotionTests(unittest.TestCase):
+    """The rows Escorts keep up and Promotion speed: a line each in the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.closed = lambda: False
+
+    def write(self, text):
+        with open(os.path.join(self.user, cd.HUD_FILE), "w", encoding="latin-1", newline="") as f:
+            f.write(text)
+
+    def text(self):
+        with open(os.path.join(self.user, cd.HUD_FILE), encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_nothing_set_is_escorts_on_and_normal_speed(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.escort_on(user), True)
+            self.assertEqual(cd.promotion_speed(user), {"speed": 100, "choices": [50, 100, 150, 200, 300, 500]})
+
+    def test_the_escort_switch_writes_its_line_and_leaves_the_others(self):
+        self.write("GuardNoChase = 1\r\n")
+        cd.set_escort(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "GuardNoChase = 1\r\nGuardEscort = 0\r\n")
+        self.assertIs(cd.escort_on(self.user), False)
+        cd.set_escort(self.user, True, running=self.closed)
+        self.assertEqual(self.text(), "GuardNoChase = 1\r\nGuardEscort = 1\r\n")
+        self.assertIs(cd.escort_on(self.user), True)
+
+    def test_the_scene_switch_is_on_writes_its_line_and_waits_for_the_game(self):
+        self.assertIs(cd.scene_skip_on(""), True)
+        self.assertIs(cd.scene_skip_on(self.user), True)
+        with self.assertRaises(cd.DeskError):
+            cd.set_scene_skip(self.user, False, running=lambda: True)
+        self.write("Subtitles = 1\r\n")
+        cd.set_scene_skip(self.user, False, running=self.closed)
+        self.assertEqual(self.text(), "Subtitles = 1\r\nSceneSkip = 0\r\n")
+        self.assertIs(cd.scene_skip_on(self.user), False)
+        cd.set_scene_skip(self.user, True, running=self.closed)
+        self.assertIs(cd.scene_skip_on(self.user), True)
+
+    def test_the_capture_bar_switch_is_on_and_writes_its_line(self):
+        self.assertIs(cd.capture_bar_on(""), True)
+        self.assertIs(cd.capture_bar_on(self.user), True)
+        with self.assertRaises(cd.DeskError):
+            cd.set_capture_bar(self.user, False, running=lambda: True)
+        cd.set_capture_bar(self.user, False, running=self.closed)
+        self.assertEqual((self.text(), cd.capture_bar_on(self.user)), ("CaptureBar = 0\r\n", False))
+        cd.set_capture_bar(self.user, True, running=self.closed)
+        self.assertIs(cd.capture_bar_on(self.user), True)
+
+    def test_online_play_is_off_until_switched_on(self):
+        self.assertIs(cd.online_play_on(""), False)
+        self.assertIs(cd.online_play_on(self.user), False)
+        with self.assertRaises(cd.DeskError):
+            cd.set_online_play(self.user, True, running=lambda: True)
+        cd.set_online_play(self.user, True, running=self.closed)
+        self.assertEqual((self.text(), cd.online_play_on(self.user)), ("OnlinePlay = 1\r\n", True))
+        cd.set_online_play(self.user, False, running=self.closed)
+        self.assertEqual((self.text(), cd.online_play_on(self.user)), ("OnlinePlay = 0\r\n", False))
+        self.write("OnlinePlay = maybe\r\n")
+        self.assertIs(cd.online_play_on(self.user), False)
+
+    def test_how_many_wrecks_stay_is_one_of_four_and_a_number_by_hand_shows_as_the_nearest(self):
+        stay = lambda: next(r["value"] for r in cd.battle_looks(self.user) if r["key"] == "WrecksStay")
+        self.assertEqual(stay(), 150)
+        for many in (0, 50, 150, 300):
+            cd.set_battle_look(self.user, "WrecksStay", many, running=self.closed)
+            self.assertEqual((self.text(), stay()), (f"WrecksStay = {many}\r\n", many))
+        self.write("WrecksStay = 500\r\n")
+        self.assertEqual(stay(), 300)
+        with self.assertRaises(cd.DeskError):
+            cd.set_battle_look(self.user, "WrecksStay", 1, running=self.closed)
+
+    def test_the_automatic_saves_are_every_five_minutes_and_write_their_line(self):
+        for user in (self.user, ""):
+            self.assertEqual(cd.auto_save(user), {"minutes": 5, "choices": [0, 3, 5, 10]})
+        for minutes in cd.AUTO_SAVE_MINUTES:
+            cd.set_auto_save(self.user, minutes, running=self.closed)
+            self.assertEqual((self.text(), cd.auto_save(self.user)["minutes"]), (f"AutoSaveMinutes = {minutes}\r\n", minutes))
+        for written, minutes in (("-2", 0), ("900", 60), ("often", 5), ("7", 7)):       # as the game reads them
+            self.write(f"AutoSaveMinutes = {written}\n")
+            self.assertEqual(cd.auto_save(self.user)["minutes"], minutes, written)
+        self.assertEqual(cd.auto_save(self.user)["choices"], [0, 3, 5, 7, 10])
+        with self.assertRaises(cd.DeskError):
+            cd.set_auto_save(self.user, 5, running=lambda: True)
+        for wrong in (7, "5", True, None):
+            with self.assertRaises(cd.DeskError):
+                cd.set_auto_save(self.user, wrong, running=self.closed)
+
+    def test_each_speed_is_written_and_read_back(self):
+        for speed in cd.PROMOTION_SPEEDS:
+            cd.set_promotion_speed(self.user, speed, running=self.closed)
+            self.assertEqual(self.text(), f"PromotionSpeed = {speed}\r\n")
+            self.assertEqual(cd.promotion_speed(self.user)["speed"], speed)
+
+    def test_a_hand_made_speed_reads_as_the_game_reads_it(self):
+        for written, speed in (("0", 100), ("-5", 100), ("10", 50), ("9000", 500), ("fast", 100)):
+            self.write(f"PromotionSpeed = {written}\n")
+            self.assertEqual(cd.promotion_speed(self.user)["speed"], speed, written)
+        self.write("PromotionSpeed = 125\n")
+        self.assertEqual(cd.promotion_speed(self.user), {"speed": 125, "choices": [50, 100, 125, 150, 200, 300, 500]})
+
+    def test_nothing_changes_while_the_game_runs_or_for_a_wrong_speed(self):
+        for change in (lambda: cd.set_escort(self.user, False, running=lambda: True),
+                       lambda: cd.set_promotion_speed(self.user, 200, running=lambda: True)):
+            with self.assertRaises(cd.DeskError) as e:
+                change()
+            self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        for wrong in (125, 0, "200", None):
+            with self.assertRaises(cd.DeskError):
+                cd.set_promotion_speed(self.user, wrong, running=self.closed)
+        self.assertFalse(os.path.exists(os.path.join(self.user, cd.HUD_FILE)))
+
+
+class GroupsAllFireTests(unittest.TestCase):
+    """The row Groups all fire: one line in the game's GXHud.ini."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def text(self):
+        with open(self.path, encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_on_without_the_line(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.groups_all_fire(user), True)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("GuardEscort = 1\r\n")
+        cd.set_groups_all_fire(self.user, False, running=lambda: False)
+        self.assertEqual(self.text(), "GuardEscort = 1\r\nGroupsAllFire = 0\r\n")
+        self.assertIs(cd.groups_all_fire(self.user), False)
+        cd.set_groups_all_fire(self.user, True, running=lambda: False)
+        self.assertEqual(self.text(), "GuardEscort = 1\r\nGroupsAllFire = 1\r\n")
+        self.assertIs(cd.groups_all_fire(self.user), True)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_groups_all_fire(self.user, False, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
+class FairEyesTests(unittest.TestCase):
+    """The row Fair eyes: one line in the game's GXHud.ini, off without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def text(self):
+        with open(self.path, encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_off_unless_the_line_has_a_number_other_than_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.fair_eyes_on(user), False)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"FairEyes = {written}\r\n")
+            self.assertIs(cd.fair_eyes_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("GroupsAllFire = 1\r\n")
+        for on in (True, False):
+            cd.set_fair_eyes(self.user, on, running=lambda: False)
+            self.assertEqual(self.text(), f"GroupsAllFire = 1\r\nFairEyes = {int(on)}\r\n")
+            self.assertIs(cd.fair_eyes_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_fair_eyes(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
 
 
 class StepsTests(unittest.TestCase):

@@ -627,6 +627,16 @@ def _real_fixes(addons=("Chaos Private Tweaks",)):
 
 
 @unittest.skipUnless(HAVE_CHAOS, "Chaos not installed")
+class OverlayDirTests(unittest.TestCase):
+    def test_our_own_copy_comes_first_and_the_installed_vanguard_after_it(self):
+        with tempfile.TemporaryDirectory() as r:
+            own, local = os.path.join(r, "base"), os.path.join(r, "local")
+            theirs = os.path.join(local, "Programs", "GeneralsVanguard", "GeneralsXPatch")
+            self.assertEqual(vm.overlay_dir_of(own, local), theirs)
+            os.makedirs(os.path.join(own, "GeneralsXPatch"))
+            self.assertEqual(vm.overlay_dir_of(own, local), os.path.join(own, "GeneralsXPatch"))
+
+
 class RealChaosTests(unittest.TestCase):
     def test_real_layout(self):
         paths = vm.chaos_archives(GAME_DIR, ["Chaos Private Tweaks"])

@@ -14,10 +14,11 @@ import time
 if __name__ == "__main__":      # started as a file: the repo is two folders up
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
-from tools import chaos_desk as cd, chaos_desk_keys as ck, chaos_desk_menus as cm, vanguard_mod as vm  # noqa: E402
+from tools import chaos_desk as cd, chaos_desk_keys as ck, chaos_desk_menus as cm, cool_card, vanguard_mod as vm  # noqa: E402
 
 UI = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "index.html")
 UNFINISHED = "The last build did not finish. Press Build first."
+NO_CARD = "Cool card needs an NVIDIA graphics card."
 NOT_BUILT = "Your add-on changes are not built yet. Press Build first."
 
 
@@ -42,7 +43,7 @@ class Api:
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
                  picker=None, folder_picker=None, modes=cd.monitor_modes, picture=cd.mod_picture, sleep=time.sleep,
-                 obsidian=cd.has_obsidian, recycler=cd.recycle):
+                 obsidian=cd.has_obsidian, recycler=cd.recycle, cool=cool_card):
         if mods_dir is None:
             try:
                 mods_dir = vm.vanguard_mods_dir()
@@ -61,6 +62,8 @@ class Api:
         self._picture = picture
         self._obsidian = obsidian
         self._recycler = recycler
+        self._cool = cool
+        self._cool_lock = threading.Lock()          # one permission question at a time
         self._picker = picker or self._ask_picture
         self._folder_picker = folder_picker or self._ask_folder
         self._user_dir = os.path.dirname(mods_dir) if mods_dir else ""      # GXHud.ini and Textures live beside Mods
@@ -73,6 +76,7 @@ class Api:
         self._settings = cd.load_settings(settings_path)
         self._plays_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PLAYS))
         self._pictures_dir = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.PICTURE_DIR))
+        self._portrait_dir = os.path.join(os.path.dirname(settings_path), "portraits")
         self._done_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.DONE))
         self._backup_note = ""                      # what the last backup of this run did
         self._menus_dir = os.path.join(os.path.dirname(settings_path), "menus")
@@ -107,7 +111,7 @@ class Api:
             return {"build": {}, "zero_hour": cd.ZERO_HOUR, "mods": [{"name": cd.ZERO_HOUR, "ours": False}],
                     "mod": self._settings["mod"], "is_chaos": False,
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
-                    "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [],
+                    "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [], "engine_fixes": cd.engine_fixes(),
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "ring_look": {"look": cd.RING_LOOKS[0], "choices": list(cd.RING_LOOKS), "ready": False}, "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "build_tabs": cd.BUILD_TABS_USUAL, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
@@ -153,18 +157,30 @@ class Api:
             "busy": self._busy,
             "log": log,
             "patches": cd.list_patches(os.path.join(self._run_dir, "GeneralsXPatch")),
+            "engine_fixes": cd.engine_fixes(),
             "hud": cd.hud_settings(self._user_dir),
             "logo": dict(cd.logo_settings(self._user_dir), looks=list(cd.LOGO_LOOKS), places=list(cd.PICTURE_LOGOS)),
             "general_look": cd.general_look(self._user_dir),
             "medal_look": cd.medal_look(self._user_dir),
+            "portrait_look": cd.portrait_look(self._user_dir),
+            "both_generals": cd.both_generals_on(self._user_dir),
             "honor_look": cd.honor_look(self._user_dir),
             "side_pictures": self._side_pictures(),
             "rings": cd.rings_on(self._user_dir),
             "ring_look": cd.ring_look(self._user_dir),
             "guard": {"mode": cd.guard_mode(self._user_dir), "choices": list(cd.GUARD_MODES)},
+            "escort": cd.escort_on(self._user_dir),
+            "scene_skip": cd.scene_skip_on(self._user_dir),
+            "capture_bar": cd.capture_bar_on(self._user_dir),
+            "online_play": cd.online_play_on(self._user_dir),
+            "official_launcher": os.path.isfile(self._official),
+
+            "groups_all_fire": cd.groups_all_fire(self._user_dir),
+            "fair_eyes": cd.fair_eyes_on(self._user_dir),
+            "promotion": cd.promotion_speed(self._user_dir),
+            "auto_save": cd.auto_save(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
-            "objectives": cd.objectives_on(self._user_dir),
             "aim_circles": cd.aim_circles_on(self._user_dir),
             "tooltip_card": cd.tooltip_card_on(self._user_dir),
             "tooltip_girl": cd.tooltip_girl_on(self._user_dir),
@@ -284,6 +300,8 @@ class Api:
     def _graphics_state(self):
         g = cd.graphics_settings(self._user_dir, self._modes)
         return dict(g, display_mode=self._settings.get("display_mode", cd.DISPLAY_MODES[0]),
+                    cool_card={"on": bool(self._settings.get("cool_card")) and self._cool.found(), "found": self._cool.found()},
+                    max_fps=cd.fps_cap(self._settings.get("max_fps")), max_fps_choices=list(cd.MAX_FPS),
                     display_modes=list(cd.DISPLAY_MODES), fullscreen_ok=cd.fullscreen_ok(g["size"], self._modes))
 
     def set_graphics(self, what, value):
@@ -297,6 +315,34 @@ class Api:
             if self._running():
                 raise cd.DeskError(cd.CLOSE_FIRST)
             self._settings["display_mode"] = mode
+            self._save()
+        return self._do(action)
+
+    def set_cool_card(self, on):
+        """Hold the graphics card back while the game runs. The first time Windows asks the user for permission."""
+        def action():
+            if self._running():
+                raise cd.DeskError(cd.CLOSE_FIRST)
+            if not self._cool_lock.acquire(blocking=False):
+                return                                      # the question is still on the screen
+            try:
+                if on and not self._cool.found():
+                    raise cd.DeskError(NO_CARD)
+                if on and not self._cool.ready():
+                    self._cool.setup()
+                self._settings["cool_card"] = bool(on)
+                self._save()
+            finally:
+                self._cool_lock.release()
+        return self._do(action)
+
+    def set_max_fps(self, cap):
+        def action():
+            if type(cap) is not int or cap not in cd.MAX_FPS:
+                raise cd.DeskError("That is not a Max FPS choice.")
+            if self._running():
+                raise cd.DeskError(cd.CLOSE_FIRST)
+            self._settings["max_fps"] = cap
             self._save()
         return self._do(action)
 
@@ -414,14 +460,35 @@ class Api:
     def set_guard(self, mode):
         return self._do(lambda: cd.set_guard(self._user_dir, mode, running=self._running))
 
+    def set_escort(self, on):
+        return self._do(lambda: cd.set_escort(self._user_dir, bool(on), running=self._running))
+
+    def set_capture_bar(self, on):
+        return self._do(lambda: cd.set_capture_bar(self._user_dir, bool(on), running=self._running))
+
+    def set_online_play(self, on):
+        return self._do(lambda: cd.set_online_play(self._user_dir, bool(on), running=self._running))
+
+    def set_scene_skip(self, on):
+        return self._do(lambda: cd.set_scene_skip(self._user_dir, bool(on), running=self._running))
+
+    def set_groups_all_fire(self, on):
+        return self._do(lambda: cd.set_groups_all_fire(self._user_dir, bool(on), running=self._running))
+
+    def set_fair_eyes(self, on):
+        return self._do(lambda: cd.set_fair_eyes(self._user_dir, bool(on), running=self._running))
+
+    def set_promotion_speed(self, speed):
+        return self._do(lambda: cd.set_promotion_speed(self._user_dir, speed, running=self._running))
+
+    def set_auto_save(self, minutes):
+        return self._do(lambda: cd.set_auto_save(self._user_dir, minutes, running=self._running))
+
     def set_subtitles(self, on):
         return self._do(lambda: cd.set_subtitles(self._user_dir, bool(on), running=self._running))
 
     def set_subtitles_eva(self, on):
         return self._do(lambda: cd.set_subtitles_eva(self._user_dir, bool(on), running=self._running))
-
-    def set_objectives(self, on):
-        return self._do(lambda: cd.set_objectives(self._user_dir, bool(on), running=self._running))
 
     def set_aim_circles(self, on):
         return self._do(lambda: cd.set_aim_circles(self._user_dir, bool(on), running=self._running))
@@ -543,6 +610,12 @@ class Api:
     def set_medal_look(self, look):
         return self._do(lambda: cd.set_medal_look(self._user_dir, look, running=self._running))
 
+    def set_portrait_look(self, look):
+        return self._do(lambda: cd.set_portrait_look(self._user_dir, look, running=self._running, source_dir=self._portrait_dir))
+
+    def set_both_generals(self, on):
+        return self._do(lambda: cd.set_both_generals(self._user_dir, bool(on), running=self._running))
+
     def set_honor_look(self, look):
         return self._do(lambda: cd.set_honor_look(self._user_dir, look, running=self._running))
 
@@ -649,16 +722,22 @@ class Api:
             mine = self._my_keys()
             if ck.count(mine):                          # another launcher may have written the key files since
                 ck.ensure(self._user_dir, mine, self._run_dir)
+            cd.keep_engine_fixes(self._user_dir)
             recorder = bool(self._settings.get("recorder", True))
             if recorder:
                 cd.keep_log(self._user_dir)             # the last session's diary, before the game replaces its log
             cmd = cd.play_command(self._mod_path(), self._run_dir, self._game_dir, recorder=recorder,
-                                  display_mode=mode)
+                                  display_mode=mode, max_fps=self._settings.get("max_fps"))
             cmd["env"].update(cd.dxvk_env(self._user_dir, os.path.dirname(self._settings_path)))
             try:
                 game = self._start(cmd["args"], cwd=cmd["cwd"], env={**os.environ, **cmd["env"]})
             except OSError as e:
                 raise cd.DeskError(f"The game did not start: {e}") from e
+            if self._settings.get("cool_card"):
+                try:
+                    self._cool.start()                      # it lets go of the card by itself when the game is over
+                except cd.DeskError as e:
+                    self._message = str(e)
             cd.note_play(self._settings["mod"], self._plays_path)      # for the Saves page: which mod a save is from
             self._step_aside(game)
         return self._do(action)

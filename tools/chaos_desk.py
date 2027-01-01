@@ -50,13 +50,20 @@ class DeskError(Exception):
 DISPLAY_MODES = ("borderless", "window", "fullscreen")
 SIDES = ("usa", "china", "gla")
 DISPLAY_FLAGS = {"borderless": [], "window": ["-win"], "fullscreen": ["-fullscreen"]}     # W3DDisplay.cpp
+MAX_FPS = (0, 120, 90)          # 0: no flag, the game stops at the monitor's own rate (its Common/FpsLimitPolicy.h)
 BAD_FULLSCREEN = "Pick a screen size your monitor has."
 
 
 def _defaults():
     return {"mod": vm.MOD_NAME, "addons": None, "applied": None, "applying": None, "font_folder": None, "recorder": True,
-            "display_mode": "borderless", "guides_dir": None, "girls_folder": None, "picture_file": None,
+            "display_mode": "borderless", "max_fps": 0, "cool_card": False,
+            "guides_dir": None, "girls_folder": None, "picture_file": None,
             "side_picture_files": {}, "keys": {}}
+
+
+def fps_cap(value):
+    """One of MAX_FPS; anything else is 0, the monitor's own rate."""
+    return value if type(value) is int and value in MAX_FPS else 0
 
 
 def _names(value):
@@ -85,6 +92,8 @@ def load_settings(path=SETTINGS):
         out["recorder"] = data["recorder"]              # the flight recorder switch; on unless switched off
     if isinstance(data.get("display_mode"), str) and data["display_mode"] in DISPLAY_MODES:
         out["display_mode"] = data["display_mode"]      # the Window row: a flag on the Play command, not a file key
+    out["cool_card"] = data.get("cool_card") is True    # hold the graphics card back while the game runs (cool_card.py)
+    out["max_fps"] = fps_cap(data.get("max_fps"))       # the Max FPS row: a flag on the Play command too
     if isinstance(data.get("guides_dir"), str) and data["guides_dir"]:
         out["guides_dir"] = data["guides_dir"]          # where the Maps page looks for the user's mission notes
     for key in ("girls_folder", "picture_file"):        # where the girls' pictures / the emblem picture were taken from
@@ -103,7 +112,7 @@ def save_settings(settings, path=SETTINGS):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({k: settings.get(k) for k in ("mod", "addons", "applied", "applying", "font_folder", "recorder",
-                                                    "display_mode", "guides_dir", "girls_folder", "picture_file",
+                                                    "display_mode", "max_fps", "cool_card", "guides_dir", "girls_folder", "picture_file",
                                                     "side_picture_files", "keys")},
                   f, indent=2)
     os.replace(tmp, path)
@@ -114,6 +123,9 @@ def save_settings(settings, path=SETTINGS):
 # The big picture of a mod on the page: the mod's own menu or loading picture. It is cut from the mod's archives into
 # a folder beside our settings and handed to the page as a data URI; no game picture is kept in the repository.
 PICTURE_DIR = os.path.join(os.path.dirname(SETTINGS), "pictures")
+# The generals' portraits, <look>/<general>[_lost|_won].jpg and preview.jpg: remakes of the game's own photos, so they stay
+# on this PC and out of the public repository.
+PORTRAIT_DIR = os.path.join(os.path.dirname(SETTINGS), "portraits")
 PICTURE_NAMES = ("mainmenubackdrop", "loadpageuserinterface", "titlescreenuserinterface")     # first that is found
 PICTURE_SHEET, PICTURE_CUT = (1024, 1024), (800, 600)     # the game keeps an 800 x 600 picture on a square sheet
 PICTURE_WIDEST = 1600
@@ -351,6 +363,8 @@ SETTING_PICTURES = {     # the row's name, lower case -> a file in the repositor
     "selected units": "previews/vanguard-hud-9-pick-units.png",
     "challenge medals": "previews/field-desk-challenge-medals.png",
     "skirmish medals": "previews/field-desk-skirmish-medals.png",
+    "general portrait": os.path.join(PORTRAIT_DIR, "preview.jpg"),       # not in the repository, see PORTRAIT_DIR
+    "both generals at the end": os.path.join(PORTRAIT_DIR, "both.jpg"),  # the same
     "tooltip cards": "previews/vanguard-tooltip-window-3-ingame.png",
 }
 
@@ -518,6 +532,34 @@ def list_patches(patch_dir=PATCH_DIR):
                         "required": required,
                         "missing": not on and not os.path.isfile(os.path.join(patch_dir, file + OFF))})
     return out
+
+
+# Fixes of engine bugs in our own build. Each has a GXHud.ini line (1 = fixed) that the hidden tests switch for an
+# off / on proof; the user's game always runs fixed (user, 2026-12-30: "make it required and cant be turn off").
+ENGINE_FIXES = (
+    ("PassengersOffGrid", "Passengers stay out of the collision grid",
+     "A change of the map border no longer puts every passenger back in. It made GLA07 and GLA08 lag once "
+     "Heroic Comanches flew."),
+    ("AiDozerSearchOnce", "The enemy looks for a dozer once, not once per lost building",
+     "A computer player with a wrecked base and no dozer searched every unit and every unit type again for each "
+     "building it wanted back, every 2 seconds. A small hitch on a steady beat."),
+)
+
+
+def engine_fixes():
+    """The rows of the engine fixes: always on, never to switch."""
+    return [{"key": key, "name": name, "note": note, "on": True, "required": True} for key, name, note in ENGINE_FIXES]
+
+
+def keep_engine_fixes(user_dir):
+    """Before the game starts: a fix somebody switched off in GXHud.ini is on again. A file without the line stays
+    as it is, the build's own default is on."""
+    if not user_dir or not os.path.isfile(os.path.join(user_dir, HUD_FILE)):
+        return
+    lines = _hud_lines(user_dir)
+    off = [(key, "1") for key, _, _ in ENGINE_FIXES if key.lower() in lines and _number(lines[key.lower()]) != 1]
+    if off:
+        _hud_write_all(user_dir, off)
 
 
 def set_patch(file, on, patch_dir=PATCH_DIR, running=None):
@@ -858,6 +900,55 @@ def set_medal_look(user_dir, look, running=None):
     _hud_write(user_dir, "PlayerMedalLook", str(LOGO_LOOKS.index(look)))
 
 
+# -------------------------------------------------------- the generals' portraits (our build: PlayerPortraitLook, GXPortrait.h)
+
+PORTRAIT_LOOKS = ("default", "hd", "anime")         # PlayerPortraitLook 0 / 1 / 2
+PORTRAIT_FILE = os.path.join("Textures", "GXPortrait_{}{}.tga")      # a general, a pose
+PORTRAIT_POSES = {"": ("", 1024), "_small": ("", 512), "_lost": ("_lost", 1024), "_won": ("_won", 1024)}  # source, side
+PORTRAIT_VERSUS = os.path.join(REPO, "tools", "pictures", "portrait_versus.png")        # "VS" between two: our own drawing
+
+
+def portrait_look(user_dir):
+    """Which generals' portraits the game shows: one of PORTRAIT_LOOKS."""
+    look = _number((_hud_lines(user_dir) if user_dir else {}).get("playerportraitlook"))
+    return PORTRAIT_LOOKS[look] if 0 <= look < len(PORTRAIT_LOOKS) else PORTRAIT_LOOKS[0]
+
+
+def set_portrait_look(user_dir, look, running=None, source_dir=None):
+    """The generals' portraits (loading screens, Challenge menu, win and loss): the game's own, or one of our two sets."""
+    from PIL import Image
+    if look not in PORTRAIT_LOOKS:
+        raise DeskError(f"The general portraits can be: {', '.join(PORTRAIT_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    if look != PORTRAIT_LOOKS[0]:
+        folder = os.path.join(source_dir or PORTRAIT_DIR, look)
+        wanted = [(g, pose, os.path.join(folder, f"{g}{source}.jpg"), side) for g in GENERALS
+                  for pose, (source, side) in PORTRAIT_POSES.items()]
+        missing = sorted({os.path.basename(path) for _, _, path, _ in wanted if not os.path.isfile(path)})
+        if missing:                                 # half a set would mix old and new generals
+            raise DeskError(f"These portraits are not on this PC: {', '.join(missing[:3])}{' ...' if missing[3:] else ''}")
+        try:
+            for general, pose, path, side in wanted:
+                with Image.open(path) as opened:
+                    picture = opened.convert("RGBA").resize((side, side), Image.LANCZOS)
+                _write_tga(os.path.join(user_dir, PORTRAIT_FILE.format(general, pose)), picture)
+            with Image.open(PORTRAIT_VERSUS) as opened:
+                _write_tga(os.path.join(user_dir, PORTRAIT_FILE.format("versus", "")), opened.convert("RGBA"))
+        except OSError as e:
+            raise DeskError(f"Could not save the portraits: {e}") from e
+    _hud_write(user_dir, "PlayerPortraitLook", str(PORTRAIT_LOOKS.index(look)))
+
+
+def both_generals_on(user_dir):
+    """The Challenge win and loss screen shows the player's general beside the other (our build: PlayerBothGenerals)."""
+    return _number((_hud_lines(user_dir) if user_dir else {}).get("playerbothgenerals")) != 0
+
+
+def set_both_generals(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PlayerBothGenerals", 1 if on else 0)
+
+
 # ------------------------------------------- our own medals in the Skirmish menu (our build: PlayerHonorLook, GXHonors.h)
 
 HONORS = {"Particle": "usa", "Nuke": "china", "Scud": "gla", "WinUSA": "usa", "WinChina": "china", "WinGLA": "gla",
@@ -1138,6 +1229,126 @@ def set_guard(user_dir, mode, running=None):
     _hud_write_all(user_dir, [("GuardNoChase", 0 if mode == "plain" else 1), ("GuardHoldGround", 1 if mode == "hold" else 0)])
 
 
+def escort_on(user_dir):
+    """Guards that keep up with a moving unit: "GuardEscort" in GXHud.ini, on unless the line is there and is not a
+    number other than 0 (the game: Common/GXEscort.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("guardescort")
+    return True if value is None else _number(value) != 0
+
+
+def set_escort(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "GuardEscort", 1 if on else 0)
+
+
+def scene_skip_on(user_dir):
+    """Space skips a scene a mission plays with its own units: "SceneSkip" in GXHud.ini, on unless the line is there and
+    is not a number other than 0 (the game: GameClient/GXSceneSkip.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("sceneskip")
+    return True if value is None else _number(value) != 0
+
+
+def set_scene_skip(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "SceneSkip", 1 if on else 0)
+
+
+def capture_bar_on(user_dir):
+    """The bar with the time left on a building that is being captured: "CaptureBar" in GXHud.ini, on unless the line is
+    there and is not a number other than 0 (the game: GameClient/GXCaptureBar.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("capturebar")
+    return True if value is None else _number(value) != 0
+
+
+def set_capture_bar(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "CaptureBar", 1 if on else 0)
+
+
+def online_play_on(user_dir):
+    """Online play over Vanguard's own servers: "OnlinePlay" in GXHud.ini, OFF unless the line is there with a number other
+    than 0 (the game: GameClient/GXOwnGame.h)."""
+    if not user_dir:
+        return False
+    value = _hud_lines(user_dir).get("onlineplay")
+    return value is not None and _number(value) != 0
+
+
+def set_online_play(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "OnlinePlay", 1 if on else 0)
+
+
+def groups_all_fire(user_dir):
+    """Every vehicle of an attacking group finds its own firing spot: "GroupsAllFire" in GXHud.ini, on unless the line
+    is there and is not a number other than 0 (the game: Common/GXAllFire.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("groupsallfire")
+    return True if value is None else _number(value) != 0
+
+
+def set_groups_all_fire(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "GroupsAllFire", 1 if on else 0)
+
+
+def fair_eyes_on(user_dir):
+    """Enemy units only pick targets their own side can see: "FairEyes" in GXHud.ini, OFF unless the line is there with a
+    number other than 0 (the game: Common/GXFairEyes.h)."""
+    if not user_dir:
+        return False
+    return _number(_hud_lines(user_dir).get("faireyes")) != 0
+
+
+def set_fair_eyes(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "FairEyes", 1 if on else 0)
+
+
+PROMOTION_SPEEDS = (50, 100, 150, 200, 300, 500)    # percent; the game takes any number from 50 to 500
+
+
+def promotion_speed(user_dir):
+    """{"speed", "choices"}: how fast a person earns general's points, from "PromotionSpeed" in GXHud.ini, kept inside
+    what the game allows (the game: Common/GXPromotionSpeed.h). A number written by hand is one more choice."""
+    asked = _number(_hud_lines(user_dir).get("promotionspeed")) if user_dir else 0
+    speed = min(max(asked, PROMOTION_SPEEDS[0]), PROMOTION_SPEEDS[-1]) if asked > 0 else 100
+    return {"speed": speed, "choices": sorted(set(PROMOTION_SPEEDS) | {speed})}
+
+
+def set_promotion_speed(user_dir, speed, running=None):
+    if speed not in PROMOTION_SPEEDS:
+        raise DeskError("The promotion speed can be: " + ", ".join(f"{s}%" for s in PROMOTION_SPEEDS) + ".")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "PromotionSpeed", speed)
+
+
+AUTO_SAVE_MINUTES = (0, 3, 5, 10)                   # 0 = off; the game takes any number up to 60
+
+
+def auto_save(user_dir):
+    """{"minutes", "choices"}: how often the game saves itself, from "AutoSaveMinutes" in GXHud.ini, 5 without the line
+    (the game: GameClient/GXAutoSave.h). A number written by hand is one more choice."""
+    value = _hud_lines(user_dir).get("autosaveminutes") if user_dir else None
+    number = re.match(r"\s*[+-]?\d+", value or "")          # as the game's strtol reads it
+    minutes = min(max(int(number.group()), 0), 60) if number else 5
+    return {"minutes": minutes, "choices": sorted(set(AUTO_SAVE_MINUTES) | {minutes})}
+
+
+def set_auto_save(user_dir, minutes, running=None):
+    if type(minutes) is not int or minutes not in AUTO_SAVE_MINUTES:
+        raise DeskError("The game can save itself every 3, 5 or 10 minutes, or not at all.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "AutoSaveMinutes", minutes)
+
+
 def subtitles_on(user_dir):
     """Mission subtitles of our Vanguard build: "Subtitles" in GXHud.ini, off unless it is a number other than 0
     (the game: Common/GXSubtitle.h)."""
@@ -1151,18 +1362,9 @@ def set_subtitles(user_dir, on, running=None):
     _hud_write(user_dir, "Subtitles", 1 if on else 0)
 
 
-def objectives_on(user_dir):
-    """The objective list of our Vanguard build: "Objectives" in GXHud.ini, on unless the line is there and is not a
-    number other than 0 (the game: GameClient/GXObjectives.h, read with gxHudSetting("Objectives", 1))."""
-    if not user_dir:
-        return True
-    value = _hud_lines(user_dir).get("objectives")
-    return True if value is None else _number(value) != 0
-
-
-def set_objectives(user_dir, on, running=None):
-    _hud_gate(user_dir, running)
-    _hud_write(user_dir, "Objectives", 1 if on else 0)
+# The objective list had a row here until 2026-12-31: the game always shows it now (fork retire-switches), like the
+# building bar, the queue strip, the build tabs and the promotion ring. Features the player has seen and kept lose
+# their switch; choices of pictures, looks, fonts and sizes keep theirs.
 
 
 def aim_circles_on(user_dir):
@@ -1239,26 +1441,24 @@ def set_selection_box(user_dir, look, running=None):
     _hud_write(user_dir, "PickTypes", SELECTION_BOXES.index(look))
 
 
-BUILD_TABS = ("off", "words", "symbols")             # BuildTabs 0 / 1 / 2 (the game: GXBuildTabs.inl drawBuildTabs)
+BUILD_TABS = ("words", "symbols")                    # BuildTabs 1, and every other number (the game: GXBuildTabs.inl drawBuildTabs)
 BUILD_TABS_USUAL = "symbols"                         # the game's own, without the line
 
 
 def build_tabs(user_dir):
-    """The four tabs over the commands that build from anywhere (buildings, soldiers, vehicles, aircraft): "BuildTabs" in
-    GXHud.ini, 0 no tabs, 1 with words on them, 2 with symbols."""
+    """What stands on the four tabs over the commands (buildings, soldiers, vehicles, aircraft): "BuildTabs" in
+    GXHud.ini, 1 words, else symbols. The tabs themselves are always there."""
     if not user_dir:
         return BUILD_TABS_USUAL
     value = _hud_lines(user_dir).get("buildtabs")
-    if value is None:
-        return BUILD_TABS_USUAL
-    return BUILD_TABS[min(max(_number(value), 0), len(BUILD_TABS) - 1)]
+    return "words" if value is not None and _number(value) == 1 else BUILD_TABS_USUAL
 
 
 def set_build_tabs(user_dir, look, running=None):
     if look not in BUILD_TABS:
         raise DeskError(f"The build tabs can be: {', '.join(BUILD_TABS)}.")
     _hud_gate(user_dir, running)
-    _hud_write(user_dir, "BuildTabs", BUILD_TABS.index(look))
+    _hud_write(user_dir, "BuildTabs", BUILD_TABS.index(look) + 1)
 
 
 def tooltip_girl_on(user_dir):
@@ -1290,7 +1490,10 @@ BATTLE_LOOKS = (
     ("Blasts", "CameraShakeStrength", 100, ((0, "None"), (50, "Less"), (100, "Normal"), (200, "Strong")), "pulse",
      "Camera shake", "How much the screen shakes from a blast near where you look.", ""),
     ("Wrecks and bodies", "TankDeaths", 1, OFF_ON, "wrench", "Turrets fly off", "A tank that blows up throws its turret.", COSTS_SOME),
+    ("Wrecks and bodies", "PlaneSkid", 1, OFF_ON, "plane", "Skidding planes", "A plane that is shot down slides over the ground with dust and sparks before it breaks up. It hurts nothing on its way. Not in LAN or online matches.", ""),
     ("Wrecks and bodies", "BurningWrecks", 1, OFF_ON, "burst", "Burning wrecks", "Wrecks burn and glow before they go dark.", ""),
+    ("Wrecks and bodies", "WrecksStay", 150, ((0, "Off"), (50, "50"), (150, "150"), (300, "300")), "tank",
+     "Wrecks stay", "How many burnt out wrecks lie on the battlefield for the whole match; then the oldest sinks away. A building you put on one clears it. Not in LAN or online matches.", ""),
     ("Wrecks and bodies", "Ragdolls", 1, OFF_ON, "aide", "Limp bodies", "Shot and blasted infantry fall limp instead of all falling the same way.", ""),
     ("Wind and ground", "Wind", 1, OFF_ON, "wind", "Wind", "Trees sway in gusts and smoke drifts, all one way on a map.", COSTS_SOME),
     ("Wind and ground", "BlowingSand", 1, OFF_ON, "cloud", "Blowing sand and snow", "Streaks over the ground on desert and snow maps. Needs Wind.", ""),
@@ -1692,6 +1895,76 @@ OPTION_SWITCHES = {              # what: ((key, the game's default when that key
 }
 OPTION_SIZES = {"fps": "RenderFpsFontSize", "clock": "SystemTimeFontSize", "timer": "GameTimeFontSize"}
 TEXT_SIZES = (0, 5, 8, 12, 16)                      # 0 hides the readout; 8 is the game's own
+# What only Vanguard's launcher could change until now. The closest zoom and the ground distance have a line in Options.ini
+# too, and that one wins (View::init). The other two are read from SagePatch.ini alone, a GameData block that the game
+# writes itself when the file is missing; its KeyboardScrollSpeedFactor does nothing, ScrollFactor above replaces it.
+OPTION_STEPS = {                 # what: (key, the choices, the game's own)
+    "closest": ("MinCameraHeight", (50, 75, 100, 150, 200), 100),
+    "ground_far": ("TerrainDrawDistanceScale", (100, 105, 125, 150, 200), 105),      # percent; the file has 1.05
+}
+SAGE_FILE = "SagePatch.ini"
+SAGE_USUAL = (("MaxCameraHeight", "310.0"), ("MinCameraHeight", "100.0"), ("EnforceMaxCameraHeight", "No"),
+              ("KeyboardScrollSpeedFactor", "1.0"), ("TerrainDrawDistanceScale", "1.05"), ("ShellMapSoundVolumeScale", "50%"))
+
+
+def _sage_block(lines):
+    """(first line after "GameData", the line of its "End"), or None: the only part of SagePatch.ini the game reads."""
+    words = [line.partition(";")[0].strip().lower() for line in lines]
+    if "gamedata" not in words:
+        return None
+    start = words.index("gamedata") + 1
+    return (start, words.index("end", start)) if "end" in words[start:] else None
+
+
+def _sage_values(user_dir):
+    """{key in lower case: value} of SagePatch.ini's block; what is not there is as the game writes it."""
+    out = {k.lower(): v for k, v in SAGE_USUAL}
+    try:
+        with open(os.path.join(user_dir, SAGE_FILE), encoding="latin-1") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return out
+    start, end = _sage_block(lines) or (0, 0)
+    for line in lines[start:end]:
+        key, sep, value = line.partition(";")[0].partition("=")
+        if sep:
+            out[key.strip().lower()] = value.strip()
+    return out
+
+
+def _sage_write(user_dir, key, value):
+    """One line inside SagePatch.ini's block; every other line stays. A missing file gets the game's own block."""
+    path = os.path.join(user_dir, SAGE_FILE)
+    with _WRITING:
+        try:
+            with open(path, encoding="latin-1", newline="") as f:
+                text = f.read()
+        except FileNotFoundError:
+            text = "\r\n".join(["GameData"] + [f"  {k} = {v}" for k, v in SAGE_USUAL] + ["End", ""])
+        except OSError as e:
+            raise DeskError(f"Could not read {SAGE_FILE}: {e}") from e
+        eol, lines = "\r\n" if "\r\n" in text else "\n", text.splitlines()
+        if _sage_block(lines) is None:
+            raise DeskError(f"{SAGE_FILE} has no GameData block. Delete the file: the game writes a new one.")
+        start, end = _sage_block(lines)
+        at = [i for i in range(start, end) if lines[i].partition(";")[0].partition("=")[0].strip().lower() == key.lower()]
+        for i in at:
+            lines[i] = f"  {key} = {value}"
+        if not at:
+            lines.insert(end, f"  {key} = {value}")
+        try:
+            with open(path + ".new", "w", encoding="latin-1", newline="") as f:
+                f.write(eol.join(lines) + eol)
+            os.replace(path + ".new", path)
+        except OSError as e:
+            raise DeskError(f"Could not write {SAGE_FILE}: {e}") from e
+
+
+def _float(text):
+    try:
+        return float(text)
+    except (TypeError, ValueError):
+        return float("nan")
 NOT_OPTION = "That is not a sound or controls choice."
 
 
@@ -1711,6 +1984,18 @@ def option_settings(user_dir):
     for what, key in OPTION_SIZES.items():
         n = _whole(lines.get(key.lower()))
         out[what] = 8 if n is None else max(n, 0)
+    sage = _sage_values(user_dir) if user_dir else {k.lower(): v for k, v in SAGE_USUAL}
+    height = _float(lines.get("mincameraheight", sage["mincameraheight"]))
+    out["closest"] = 100 if height != height else int(min(max(height, 50), 300))
+    far = _float(lines.get("terraindrawdistancescale"))
+    if not 1 <= far <= 2:                           # the game skips such a line and takes the other file's
+        far = _float(sage["terraindrawdistancescale"])
+    out["ground_far"] = 105 if far != far else int(round(far * 100))
+    out["steps"] = {w: {"choices": list(choices), "usual": usual} for w, (_, choices, usual) in OPTION_STEPS.items()}
+    out["scroll_limit"] = sage["enforcemaxcameraheight"].lower() in ("yes", "true", "1")
+    menu = _float(sage["shellmapsoundvolumescale"].rstrip("% "))
+    out["menu_battle"] = 100 if not 0 <= menu < 100 else int(round(menu))       # the game takes 0 up to below 100, else full
+    out["ranges"]["menu_battle"] = [0, 100]
     return out
 
 
@@ -1723,6 +2008,15 @@ def set_option(user_dir, what, value, running=None):
         writes = [(key, "yes" if value else "no") for key, _ in OPTION_SWITCHES[what]]
     elif what in OPTION_SIZES and whole and value in TEXT_SIZES:
         writes = [(OPTION_SIZES[what], str(value))]
+    elif what in OPTION_STEPS and whole and value in OPTION_STEPS[what][1]:
+        writes = [(OPTION_STEPS[what][0], f"{value / 100:.2f}" if what == "ground_far" else str(value))]
+    elif (what == "scroll_limit" and isinstance(value, bool)) or (what == "menu_battle" and whole and 0 <= value <= 100):
+        _hud_gate(user_dir, running)
+        if what == "scroll_limit":
+            _sage_write(user_dir, "EnforceMaxCameraHeight", "Yes" if value else "No")
+        else:
+            _sage_write(user_dir, "ShellMapSoundVolumeScale", f"{value}%")
+        return
     else:
         raise DeskError(NOT_OPTION)
     _hud_gate(user_dir, running)
@@ -2886,7 +3180,8 @@ def fullscreen_ok(size, modes):
     return (int(size[0]), int(size[1])) in {(int(w), int(h)) for w, h in modes}
 
 
-def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False, display_mode="borderless"):
+def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False, display_mode="borderless",
+                 max_fps=0):
     """How to start our build with this mod folder (None: plain Zero Hour), the way Vanguard's launcher starts its own:
     the Zero Hour folder as the working folder, the mod by its full path."""
     exe = os.path.join(run_dir, EXE)
@@ -2898,6 +3193,8 @@ def play_command(mod_path, run_dir=RUN_DIR, game_dir=vm.GAME_DIR, recorder=False
         raise DeskError(f"The mod folder {mod_path} is gone.")
     args = [exe] + (["-mod", mod_path] if mod_path is not None else []) + ["-useCwd"]
     args += DISPLAY_FLAGS.get(display_mode if isinstance(display_mode, str) else "", [])
+    cap = fps_cap(max_fps)
+    args += ["-fps", str(cap)] if cap else []
     env = {"CNC_GENERALS_ZH_PATH": game_dir + "\\"}
     if recorder:
         env.update(RECORDER_ENV)
