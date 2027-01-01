@@ -913,7 +913,7 @@
       "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
       function (on) { call("set_capture_bar", on); }));
     captureBar.appendChild(flipRow(state.rally_remove !== false, false, "Remove a rally point",
-      "Select a factory that has a rally point, hold Ctrl and give the order click on the factory itself: the rally point is gone and new units stop at the door again. With several factories selected, all lose theirs. Off: that click does nothing, as before. Not in LAN or online matches.", "",
+      "Select a factory that has a rally point and give the rally point click on its own flag: the rally point is gone and new units stop at the door again. A click beside the flag moves it as always. Off: a click on the flag just sets it there again. Not in LAN or online matches.", "",
       function (on) { call("set_rally_remove", on); }));
     captureBar.appendChild(flipRow(state.map_counts !== false, false, "What is on a map",
       "A map\u2019s picture in the game\u2019s menus says how many supply places and tech buildings the map has, beside the small marks the game already puts on it.", "",

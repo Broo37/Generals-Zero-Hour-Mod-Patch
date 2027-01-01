@@ -1279,7 +1279,7 @@ def set_capture_bar(user_dir, on, running=None):
 
 
 def rally_remove_on(user_dir):
-    """Ctrl + the order click on a selected building takes its rally point away: "RallyRemove" in GXHud.ini, on unless the
+    """The rally point click on a building's own flag takes its rally point away: "RallyRemove" in GXHud.ini, on unless the
     line is there and is not a number other than 0 (the game: Common/GXRallyRemove.h)."""
     if not user_dir:
         return True

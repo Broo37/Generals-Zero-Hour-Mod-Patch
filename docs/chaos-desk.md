@@ -547,11 +547,11 @@ scrolling* (`EnforceMaxCameraHeight`). Sound: *Battle in the main menu* (`ShellM
 puts `ScrollFactor` of `Options.ini` over it, and that is the row *Scroll speed*.
 
 **Remove a rally point** (Game screen, under Capture bar; asked 2027-01-01): retail can only move a rally point. Select a
-building that has one, hold Ctrl and give the order click (the button that sets a rally point) on the building itself: the
-point is gone and new units stop at the door again; with several buildings selected, all lose theirs. The line "Rally
-point removed: <building>" confirms it. `RallyRemove = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online
-matches. Needs a game build with the fork branch `rally-remove` in it. In-game checks, open: Y1 the flag goes after the
-click; Y2 the next unit stops at the door; Y3 a new rally point can be set afterwards.
+building that has one and give the rally point click on its own flag (within 14 map units, less than a tank's length): the
+point is gone and new units stop at the door again. A click beside the flag moves it as always. The line "Rally point
+removed: <building>" confirms it. `RallyRemove = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches.
+Needs a game build with the fork branch `rally-remove` in it. In-game checks, open: Y1 the flag goes after the click; Y2 the
+next unit stops at the door; Y3 a new rally point can be set afterwards.
 
 **Capture bar** (Game screen; asked 2026-12-31, idea from Zero Hour Reforged): a building that is being captured shows a bar
 with the time left, like the one on a building that is being put up, filled with the capturer's colour. For your captures and
