@@ -2079,6 +2079,16 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual(fog()["value"], 2)
         self.assertIn("Native", fog()["note"])
 
+    def test_the_big_explosions_stay_off_until_the_player_picks_them(self):
+        blasts = lambda: next(r for r in cd.battle_looks(self.user) if r["key"] == "BigBlasts")
+        self.assertEqual((blasts()["value"], blasts()["part"], blasts()["flip"]), (0, "Blasts", True))
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual(blasts()["value"], 0)
+        cd.set_battle_look(self.user, "BigBlasts", 1, running=self.closed)
+        self.assertEqual(blasts()["value"], 1)
+        self.assertIn("BigBlasts = 1", self.text())
+        self.assertIn("Native", blasts()["note"])
+
     def test_every_battle_effect_has_a_drawn_icon(self):
         ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")
         with open(ui, encoding="utf-8") as f:

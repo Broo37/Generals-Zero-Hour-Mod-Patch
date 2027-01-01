@@ -1,4 +1,12 @@
 [
+ {
+  "id": "big-blasts",
+  "day": "2027-01-01",
+  "title": "Big 3D explosions",
+  "setting": "",
+  "try": "Settings, Battle effects: switch on Big 3D explosions, with Renderer on Native. Drop a fuel air bomb or a MOAB.",
+  "right": "One rolling cloud of fire that turns into black smoke over burning ground. No stutter as it goes off."
+ },
  {"id": "long-diary", "day": "2027-01-01", "title": "The diary covers a whole long match", "setting": "",
   "try": "Play a match longer than an hour, then use Report to Claude or Pack a report.",
   "right": "The report also tells about the last part of the match, not only the first 50 minutes."},
