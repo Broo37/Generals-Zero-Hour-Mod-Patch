@@ -139,6 +139,7 @@
     "Rebuild what I lost": "wrench",
     "Promotion speed": "star",
     "Capture bar": "flag",
+    "What is on a map": "map",
     "Online play": "globe",
     "Mission subtitles": "speech",
     "Skip scenes with Space": "film",
@@ -908,6 +909,9 @@
     captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
       "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
       function (on) { call("set_capture_bar", on); }));
+    captureBar.appendChild(flipRow(state.map_counts !== false, false, "What is on a map",
+      "A map\u2019s picture in the game\u2019s menus says how many supply places and tech buildings the map has, beside the small marks the game already puts on it.", "",
+      function (on) { call("set_map_counts", on); }));
     var online = $("online-play");
     online.innerHTML = "";
     online.appendChild(flipRow(state.online_play === true, false, "Online play",

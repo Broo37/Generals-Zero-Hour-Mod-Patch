@@ -1278,6 +1278,20 @@ def set_capture_bar(user_dir, on, running=None):
     _hud_write(user_dir, "CaptureBar", 1 if on else 0)
 
 
+def map_counts_on(user_dir):
+    """The numbers of supply places and tech buildings on a map's picture in the menus: "MapCounts" in GXHud.ini, on
+    unless the line is there and is not a number other than 0 (the game: GameClient/GXMapCounts.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("mapcounts")
+    return True if value is None else _number(value) != 0
+
+
+def set_map_counts(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "MapCounts", 1 if on else 0)
+
+
 def online_play_on(user_dir):
     """Online play over Vanguard's own servers: "OnlinePlay" in GXHud.ini, OFF unless the line is there with a number other
     than 0 (the game: GameClient/GXOwnGame.h)."""
