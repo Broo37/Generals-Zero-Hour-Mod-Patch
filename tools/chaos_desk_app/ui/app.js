@@ -755,10 +755,12 @@
       "Rings when you select a defense or place one. Holding Caps Lock shows all your defenses either way.", "",
       function (on) { call("set_rings", on); }));
     var rl = state.ring_look || { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: false };
-    rings.appendChild(pickRow("Ring look",
-      "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. Enemy rings and strike rings stay Classic."
-        + (rl.ready ? "" : " The pictures for Lite and Busy are not in your game folder yet, so the game draws Classic."), "",
-      buttons("Ring look", rl.choices.map(function (c) { return [c, c]; }), rl.look, function (v) { call("set_ring_look", v); })));
+    var ringRow = pickRow("Ring look",
+      "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. A to I are the nine tactical looks; they need the ring looks build, an older game draws the old look for them. Enemy rings and strike rings stay Classic."
+        + (rl.ready ? "" : " The pictures for the looks are not in your game folder yet, so the game draws Classic."), "",
+      buttons("Ring look", rl.choices.map(function (c) { return [c, (rl.names || {})[c] || c]; }), rl.look, function (v) { call("set_ring_look", v); }));
+    ringRow.classList.add("many");
+    rings.appendChild(ringRow);
     rings.appendChild(withPicture(flipRow(state.aim_circles !== false, false, "Aim circles",
       "The circle under the mouse while you aim Guard, a power or an area weapon moves, closes in and flashes on the click, and selected guards show the spot they hold. Off gives the game\u2019s plain circle.", "",
       function (on) { call("set_aim_circles", on); }), "Aim circles", "Six shots from a loaded game: gold is Guard, the other colours are powers"));

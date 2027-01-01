@@ -362,6 +362,9 @@ button.mappic.got:hover { border-color: var(--slate); }
 .rowic { width: 48px; color: var(--dim); }                  /* the row's icon, in the strip on its left */
 .switches li.pick { align-items: center; }
 .switches li.pick .ctl { display: flex; align-items: center; gap: 12px; }
+/* a row with many choices: they go on their own line under the words */
+.switches li.many .note { grid-row: 2; }
+.switches li.many .ctl { grid-column: 2 / 4; grid-row: 3; padding-top: 8px; }
 .switches li.warn .note { color: var(--wait); }
 .switches li.warn select { border-color: var(--wait); }
 

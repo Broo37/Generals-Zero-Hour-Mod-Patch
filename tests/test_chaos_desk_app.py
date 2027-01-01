@@ -901,10 +901,10 @@ class ApiTests(unittest.TestCase):
 
     def test_ring_look_choice(self):
         api = self.api()
-        self.assertEqual(api.state()["ring_look"], {"look": "Classic", "choices": ["Classic", "Lite", "Busy"], "ready": False})
+        self.assertEqual(api.state()["ring_look"], {"look": "Classic", "choices": ["Classic", "Lite", "Busy", "hud-glow", "bar-scope", "scope-ruler", "scope-lock", "dash-glow", "spokes", "zone", "soft-zone", "radar"], "names": {c: cd.RING_LOOK_NAMES.get(c, c) for c in cd.RING_LOOKS}, "ready": False})
         s = api.set_ring_look("Busy")
         self.assertEqual((s["ring_look"]["look"], s["message"]), ("Busy", ""))
-        self.assertEqual(api.set_ring_look("Neon")["message"], "The ring look can be: Classic, Lite, Busy.")
+        self.assertEqual(api.set_ring_look("Neon")["message"], "The ring look can be: Classic, Lite, Busy, A HUD Glow, B Bar Scope, C Scope Ruler, D Scope Lock, E Dash Glow, F Spokes, G Zone, H Soft Zone, I Radar.")
         self.is_running = True
         s = api.set_ring_look("Lite")
         self.assertEqual((s["ring_look"]["look"], s["message"]), ("Busy", cd.CLOSE_FIRST))
