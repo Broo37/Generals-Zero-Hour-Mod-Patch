@@ -1,4 +1,11 @@
 [
+ {"id": "big-nukes",
+  "day": "2027-01-02",
+  "title": "Big 3D nukes",
+  "setting": "",
+  "try": "Comes with the next build of the game. Then: Settings, Battle effects: switch on Big 3D nukes, with Renderer on Native. Fire a Nuclear Missile and zoom out.",
+  "right": "A white flash, then one rolling mushroom on a stem over burning ground. The orange radiation haze gets strong as the smoke clears; keep units out before that too."
+ },
  {
   "id": "big-blasts",
   "day": "2027-01-01",

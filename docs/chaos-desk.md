@@ -882,6 +882,8 @@ off and on are a line of buttons: Camera shake, Round fog edge, Rain. All of the
   No cost in words: with the battle frozen it ran as fast as the old fire or faster (374 against 366 FPS, 340 against 254).
 - **Big 3D nukes** (`BigNukes`, fork branch `big-nukes`, 2027-01-02): OFF without its line, "All of them" leaves it off. The
   Nuclear Missile (also the mega and the cobalt one); Native renderer only. Nuke Cannons and nuclear deaths keep the classic look.
+  The radiation hurts as before, but its orange haze is faint until the smoke clears (12 to 17 s after the blast).
+  With the battle frozen 3.7 s after the blast: 359 FPS against 293 with the old look.
 - "Soft fog of war" on the Graphics page is Vanguard's own (the fog fades in time); "Round fog edge" here is the fog's shape.
 
 Needs a game build with those branches; an older one does not know the lines and ignores them.
