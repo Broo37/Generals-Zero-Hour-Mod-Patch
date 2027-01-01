@@ -2165,6 +2165,15 @@ class SubtitleTests(unittest.TestCase):
         self.assertIn("BigBlasts = 1", self.text())
         self.assertIn("Native", blasts()["note"])
 
+    def test_the_big_nukes_have_a_switch_of_their_own(self):
+        nukes = lambda: next(r for r in cd.battle_looks(self.user) if r["key"] == "BigNukes")
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual((nukes()["value"], nukes()["part"]), (0, "Blasts"))
+        cd.set_battle_look(self.user, "BigNukes", 1, running=self.closed)
+        self.assertEqual(nukes()["value"], 1)
+        self.assertEqual(next(r["value"] for r in cd.battle_looks(self.user) if r["key"] == "BigBlasts"), 0)
+        self.assertIn("Native", nukes()["note"])
+
     def test_every_battle_effect_has_a_drawn_icon(self):
         ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")
         with open(ui, encoding="utf-8") as f:
