@@ -938,7 +938,7 @@
     var shiftBuild = $("shift-build");
     shiftBuild.innerHTML = "";
     shiftBuild.appendChild(flipRow(state.shift_build !== false, false, "Build more with Shift",
-      "Hold Shift while you place a building to place several: you pay each one right away, and the same builder puts them up one after the other. On a unit's button Shift queues 5, Ctrl 20 and both together up to 100, as far as the money and the queue go. Off: only if you tick it in Pro Rules, on the Skirmish screen. Not in LAN or online matches.", "",
+      "Hold Shift while you place a building to place several: you pay each one right away, and the same builder puts them up one after the other. On a unit's button Shift queues 5 and Ctrl fills the whole queue (9), as far as the money goes. Off: only if you tick it in Pro Rules, on the Skirmish screen. Not in LAN or online matches.", "",
       function (on) { call("set_shift_build", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");

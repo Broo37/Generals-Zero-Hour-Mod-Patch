@@ -572,8 +572,9 @@ stops. Right click a price to forget that one. Nothing is sent where an enemy st
 matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
 
 **Build more with Shift** (Game screen; asked 2027-01-01): hold Shift while placing a building to place several; each is paid
-when it is placed and the same builder puts them up in that order. On a unit's build button (and its key) Shift queues 5,
-Ctrl 20, both up to 100, as far as money and queue go; a right click with the same keys takes them back out. An order you
+when it is placed and the same builder puts them up in that order; letting go of Shift ends the placing. On a unit's build
+button (and its key) Shift queues 5 and Ctrl fills the queue (the game asks for 20, a factory's queue holds 9), as far as the
+money goes; a right click with the same keys takes them back out. An order you
 give that builder by hand ends its list; the sites stay, paid. Both are two of Vanguard's Pro Rules, which only the
 Skirmish and lobby screens have; this row brings them to missions and the Challenge too, without the other rules.
 `ShiftBuild = 1 / 0` in `GXHud.ini`, on without the line. It is not kept in a save. Not in LAN or online matches. Needs a game
