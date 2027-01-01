@@ -1007,3 +1007,8 @@ lines without the small line, so it takes the room the old mark took. The window
 
 User checks: (1) the top left reads COMRADE AND CONQUEST, Field Desk under it; (2) make the window narrow: the name
 goes to two lines and the tabs stay on one line.
+
+Later the same day, the user: "add its logo too in field desk". The game's crest (our own drawing, the one in the
+exe's icon; `ui/crest.png`, 128 px) stands left of the name, 40 px, 32 px in a narrow window. So that the build's
+number stays whole beside it, the note loses " from <branch>" under 1480 px and "Our build" under 1340 px; the whole
+line is in its hint. User check: (3) the crest stands left of the name and the build number at the right is whole.

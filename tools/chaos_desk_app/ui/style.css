@@ -65,16 +65,21 @@ button:disabled { cursor: default; }
 
 /* ---- top bar */
 .top { grid-row: 1; display: flex; align-items: center; gap: 30px; padding: 0 24px; background: var(--bar); min-width: 0; }
-.mark { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }  /* the game's name, and under it this window's */
+.mark { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.mark img { flex: none; width: 40px; height: 40px; }   /* the game's crest (our own drawing) */
+.mark div { display: flex; flex-direction: column; gap: 2px; }  /* the game's name, and under it this window's */
 .mark .game { font-weight: 900; font-size: 15px; letter-spacing: .03em; line-height: 1.1; }
 .mark .desk { font-weight: 500; font-size: 11.5px; letter-spacing: .06em; line-height: 1.1; color: var(--dim); }
 .nav { display: flex; gap: 6px; flex: none; white-space: nowrap; }
-@media (max-width: 1480px) { .top { gap: 20px; } .build .from { display: none; } }   /* the build's number is what matters; its branch is in the hint */
+@media (max-width: 1480px) { .top { gap: 20px; } .build .from { display: none; } }
+@media (max-width: 1340px) { .build .lead { display: none; } }   /* the build's number is what matters; its branch is in the hint */
 @media (max-width: 1120px) {   /* a narrow window: the name on two lines, as wide as the old mark was */
   .top { gap: 18px; }
   .mark .game { font-size: 12.5px; }
   .mark .game span { display: block; }
   .mark .desk { display: none; }
+  .mark { gap: 8px; }
+  .mark img { width: 32px; height: 32px; }
 }
 .nav button {
   position: relative; display: inline-flex; align-items: center; gap: 8px; height: 56px; padding: 0 10px; background: none; border: 0;
