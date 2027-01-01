@@ -967,3 +967,13 @@ Settings, Game screen, a group of its own. All of it shows from the next start o
 - **Logo with your picture**: Corner badge (`PlayerPictureLogo = 1`, the game's own) / Behind the picture (`2`) / No logo
   (`0`). Behind shows only where the picture is see-through.
 - Needs a game build with the fork branch `logo-look` in it; an older one ignores the lines.
+
+## What's new page
+
+Nav button "What's new": the things that came with the newest builds, newest day first, each with what to try and when it
+is right. The user ticks Works or Problem (with a note); the ticks stay in `news_ticks.json` beside the settings. "Show its
+switch" goes to the row on the Settings page. The number on the nav button is what is not tried yet.
+
+The list is `tools/chaos_desk_app/whats_new.json`: one row a thing (`id`, `day`, `title`, `try`, `right`, `setting` = the
+exact name of a Settings row, or empty). **A chat that stages a build adds its rows at the top.** Never reuse or rename an
+id: the user's ticks hang on it. Look: `previews/field-desk-whats-new.png` (sample data).

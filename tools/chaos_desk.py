@@ -3351,3 +3351,70 @@ def build_info(run_dir=RUN_DIR):
     except OSError:
         pass
     return out
+
+
+# ---- What's new: the things that came with the newest builds, each with its check; the user ticks what was tried.
+# The list ships with Field Desk (whats_new.json, one row a thing: id, day, title, try, right, setting). The ticks are
+# the user's own and stay beside the settings.
+
+NEWS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chaos_desk_app", "whats_new.json")
+NEWS_TICKS = os.path.join(os.path.dirname(SETTINGS), "news_ticks.json")
+NEWS_STATES = ("good", "problem")
+NEWS_NOTE_MAX = 300
+_NEWS_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def load_news(path=NEWS_FILE):
+    """The readable rows of the list, in the file's order. A row needs id, day (YYYY-MM-DD) and title; a second row
+    with an id that was already there is left out."""
+    rows, seen = [], set()
+    for r in _read_list(path)[0]:
+        if not isinstance(r, dict):
+            continue
+        words = {k: r.get(k) if isinstance(r.get(k), str) else "" for k in ("id", "day", "title", "try", "right", "setting")}
+        if not words["id"] or not words["title"] or not _NEWS_DAY.match(words["day"]) or words["id"] in seen:
+            continue
+        seen.add(words["id"])
+        rows.append(words)
+    return rows
+
+
+def load_news_ticks(path=NEWS_TICKS):
+    """{id: {"state": "good" or "problem", "note", "when"}}; empty when there is no readable file."""
+    out = {}
+    for t in _read_list(path)[0]:
+        if isinstance(t, dict) and isinstance(t.get("id"), str) and t.get("state") in NEWS_STATES:
+            out[t["id"]] = {"state": t["state"], "note": t["note"] if isinstance(t.get("note"), str) else "",
+                            "when": t["when"] if isinstance(t.get("when"), int) else 0}
+    return out
+
+
+def set_news_tick(ident, state, note="", path=NEWS_TICKS, now=time.time):
+    """Keep the user's word on one thing: "good", "problem" (with a note) or "" to take the tick away."""
+    if not isinstance(ident, str) or not ident.strip() or not (state == "" or state in NEWS_STATES):
+        raise DeskError("That is not a thing to tick.")
+    note = note.strip()[:NEWS_NOTE_MAX] if isinstance(note, str) and state == "problem" else ""
+    with _WRITING:
+        readable = _read_list(path)[1]
+        ticks = load_news_ticks(path)
+        ticks.pop(ident, None)
+        if state:
+            ticks[ident] = {"state": state, "note": note, "when": int(now())}
+        try:
+            _write_list([dict(t, id=i) for i, t in sorted(ticks.items())], path, readable, indent=1)
+        except OSError as e:
+            raise DeskError(f"Could not keep the tick: {e}") from e
+
+
+def news_page(rows, ticks):
+    """{"count", "open", "good", "problem", "groups": [{"day", "rows": [row + state, note, when]}]}: newest day first,
+    the list's own order inside a day."""
+    days, tally = {}, {"good": 0, "problem": 0}
+    for r in rows:
+        t = ticks.get(r["id"]) or {"state": "", "note": "", "when": 0}
+        if t["state"]:
+            tally[t["state"]] += 1
+        days.setdefault(r["day"], []).append({"id": r["id"], "title": r["title"], "try": r["try"], "right": r["right"],
+                                              "setting": r["setting"], "state": t["state"], "note": t["note"], "when": t["when"]})
+    return {"count": len(rows), "open": len(rows) - tally["good"] - tally["problem"], "good": tally["good"],
+            "problem": tally["problem"], "groups": [{"day": d, "rows": days[d]} for d in sorted(days, reverse=True)]}
