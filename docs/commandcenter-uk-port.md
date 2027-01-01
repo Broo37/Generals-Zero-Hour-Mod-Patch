@@ -1,0 +1,145 @@
+# commandcenter-uk-port: what was built, what to test, what is next
+
+Last update: 2027-01-01, by the chat **commandcenter-uk-port** (claude-personal account), which keeps this file up to date.
+It started with borrowing from [Zero Hour Remastered](https://commandcenter.uk/) and went on with other ideas for our own
+build, now named Comrade and Conquest. Any Claude account may pick work from here: start with "Before you start".
+
+## Right now
+
+| | |
+|---|---|
+| Installed game | fork `fair-eyes` **3e6805d**, since 2027-01-01. Contains everything marked "installed" below |
+| **Next staged build** | **must contain 3e6805d**, or features get lost |
+| Build pair (`C:\dev\gx-artifacts`) | `53011328263-fair60` (exe `5D366BD8`), `53011347879-fair30` (exe `13D9F507`) |
+| Backup of the build before | `C:\dev\gx-artifacts\staged-before-53011328263` |
+| Field Desk | branch `vanguard-mods-list` 98ce2f0, local, 39 commits ahead of `main`, not pushed |
+| Waiting for | the user's own matches. Nothing of this chat is half built |
+
+Branches of other chats, looked at on 2027-01-01:
+
+- `ring-looks-nine` cad311c does **not** contain 3e6805d. Merge 3e6805d into it and build again before staging it.
+- `rebuild-lost` e99a83f does contain it.
+
+## What was built
+
+"Seen" means seen in a loaded save on the hidden desktop. The game's log was last written on 2026-12-30 at 00:25, so nothing
+installed after that has been in a match of the user yet.
+
+| # | What the player gets | Switch in `GXHud.ini` | Fork branch | State |
+|---|---|---|---|---|
+| 1 | Battlefield looks, round one: scars, wrecks, craters, shockwave rings, flying turrets, helicopter dust, wakes, rain, snow | one each, see [round one](vanguard-borrow-from-remastered.md) | `battlefield-looks` 0fa5812 | installed, seen |
+| 2 | Busier skirmish AI | `BusierEnemyAI`, **off** | same | installed, never tried |
+| 3 | Battlefield looks, round two: fire, camera shake, limp bodies, wind, tracers, round fog edge, ground dust | one each, see [round two](vanguard-borrow-from-remastered-2.md) | `battlefield-looks-2` 926131f | installed, seen |
+| 4 | Field Desk page "Battle effects" for 1 and 3 | none | Field Desk only | in use |
+| 5 | Field Desk Keys page: change keys and build letters, locked until Edit | none | Field Desk only | merged, seen |
+| 6 | 3D toxin fog, only on the Native renderer | `ToxinFog` 0 / 1 fast / 2 fine, off without the line; the user's is 1 | `toxin-fog-more` 6beff8b | installed, seen |
+| 7 | Favourite maps: a star in the game's map lists, starred maps first | none, always on (user's call) | `favourite-maps` 5f75e26 | installed, seen |
+| 8 | Shot-down planes skid over the ground | `PlaneSkid`, on | `plane-skid` d811995 | installed, seen |
+| 9 | Automatic saves, three files in turn | `AutoSaveMinutes`, 5; 0 = off | `auto-save` 64b70f0 | installed, seen |
+| 10 | Fair eyes: enemy units pick only targets their own side can see | `FairEyes`, off without the line; the user has it on | `fair-eyes` 3e6805d | installed, seen |
+| 11 | GLA06: the win no longer waits for 15 hidden Demo Traps | none, three lines in `map.ini` | repo branch `gla06-win` 732c976 | installed in both Maps folders, seen; **not merged** |
+| 12 | Flamethrower jet | `FlameJet` | `flame-jet` fc1c078, Field Desk `flame-jet-desk` dc212b3 | **parked: the user said no.** Do not offer it again |
+
+Where each Field Desk row is described: [chaos-desk.md](chaos-desk.md), on `vanguard-mods-list` for the newest ones.
+
+## What the user still has to test
+
+Rounds one and two have their own checks: B1 to B12 and B13 to B20 in their files. The rest:
+
+| Check | Do this | Right when |
+|---|---|---|
+| CC1 Fair eyes | A mission, sitting just outside an enemy base with long-range units | Enemies leave you alone until they see you or you hit them. Are defenders too passive? |
+| CC2 Automatic saves | Play longer than 5 minutes, also into a big battle | "Auto-save" at the top left, no hitch that bothers |
+| CC3 Automatic saves | Load one from the Load list | The same fight goes on |
+| CC4 Skidding planes | Shoot down jets; one over water if possible | They slide, leave dust and fire, then break up |
+| CC5 Favourite maps | Click stars, leave the list, open it again | Starred maps stand first. Also with words in the search box |
+| CC6 Toxin fog | A Toxin match with Renderer = Native | Fog on the ground, units readable, FPS fine |
+| CC7 Toxin fog | Alt+Tab, then a second match, fields on water | Still right |
+| CC8 GLA06 | Destroy the enemy's main base | The win banner comes although traps are left in the west corner |
+| CC9 Keys page | Edit keys, change Scatter to Ctrl+D, Save, play | Ctrl+D scatters, X does nothing (checks 6 to 9 in chaos-desk.md) |
+
+If one fails: the switch in Field Desk turns it off. Write the mission and the minute here.
+
+## Ideas that can be picked up
+
+Nobody has started these. The user decides which one comes next.
+
+| Idea | What is known | Size |
+|---|---|---|
+| **New big explosions** (Remastered 1.1.0, 2026-12-30): fuel air bomb, neutron shell, EMP, bomb trucks, Aurora, black napalm, SCUD Storm | New since our last look, not offered to the user yet. Remastered draws much of it as 3D clouds in Direct3D 11 shaders. Our toxin fog already did that kind of rewrite for Native, so Native only. Only the list of changed files was read, nothing was tried | large |
+| **3D nuke cloud** | Same technique as the toxin fog. Native only | large |
+| **Mission difficulty row** (Easy / Medium / Hard) | Missions from the Skirmish menu always start on Medium: `SkirmishGameOptionsMenu.cpp`, `reallyDoStart` sets `DIFFICULTY_NORMAL`. Of 36 missions looked at, 15 have big differences between the levels, 16 small ones, 5 none (China02, 04, 07, USA02, 05). Shown to the user, who picked Fair eyes first: do not push it | small |
+| **Mark strike targets by hand**, and a screen button for the strike plan key K | Named as follow-ups of the strike plan, nothing worked out | unknown |
+| **Grass, new water, day and night** | Remastered ties them to its own renderer. Vanguard has water options of its own: try those first | large |
+
+Looked at and dropped:
+
+| Idea | Why |
+|---|---|
+| Fewer freezes (loading things early) | It does not fit the lag that was measured |
+| Brutal AI, a smarter skirmish brain | Missions do not use the skirmish AI, they follow the map's scripts |
+| Taking over a replay | Missions record no replays. Automatic saves came instead |
+| Building debris, turning tank wheels | Need Remastered's art files |
+| Sentry Drone fix, map search, weapon-fire crash fix | Already in our build |
+
+## Before you start
+
+1. **The user's rule for every new idea:** its own branch, its own on/off row in Field Desk, and pictures to the user before
+   anything is installed. Installing, merging into `vanguard-mods-list` and pushing `main` each wait for the user's word.
+2. **Branch off the installed build.** Read `C:\dev\GeneralsX-run\BUILD.txt`, do not trust this file: other chats stage too.
+3. **Worktrees** only in `.claude\worktrees\` of the project, never beside it. Search with `rg`, never `grep`.
+4. **Never merge or stage a `-probe` branch.** It carries the step player for the hidden test.
+5. **Before staging:** builds with 60 and 30 steps of the same commit, both load a save, and the switch sweep passes (everything
+   off, then everything on). A new switch is a new line in the skill's `switches.txt`.
+6. **Hidden test:** skill `vanguard-hidden-test`. One run at a time, and only with 5 GB of memory commit free. If the game is
+   already running, wait: it is the user's match or another chat's test.
+7. **Never install Remastered on this PC.** Its source is read on GitHub only.
+8. **This repo is public:** no game pictures, no machine or personal names.
+
+## Learned the hard way
+
+| Topic | Fact |
+|---|---|
+| Fog of war | Never ask `getShroudedStatus` for a computer player: it takes the local player's fog pictures. `isAnyCellClearForPlayer` only reads |
+| Who hit me | The engine's last-damage note is overwritten by every self-repair. Fair eyes keeps its own (`gxGetLastHitter`) |
+| Saving | Code that calls `saveGame()` itself must also call `appendBuildTrailer()`, or the save is refused on load |
+| Native renderer | It does not start with `d3d9.textureMemory` in `dxvk.conf`. Field Desk works around it; leave the old game's file alone |
+| Native renderer | Slower than Classic by itself: 13 % and 28 % in two runs |
+| Fire in Chaos | Its fire pictures are grey, so our code adds the orange. The particle limit is always full in a big base |
+| Measuring FPS | Separate runs of one scene differ too much. Freeze the battle and switch the effect within one run |
+| Win conditions | A Demo Trap or a sentry gun can count as a building and hold up a mission's win |
+| `GXUserKeys.ini` | An unknown action name in it stops the game from starting |
+
+## Where the code is
+
+Fork `Broo37/GeneralsVanguard`, on this PC `C:\dev\gx`. Rule tests are in `tests\gx` and run before each GitHub build.
+
+| Feature | Start reading at |
+|---|---|
+| Battlefield looks | `GXBattlefieldLooks.h` (all switches), `W3DRemaster*.cpp` |
+| Toxin fog | `W3DRemasterGasFog.cpp` (where the fog goes), `GXRender\Device\GxNativeFog.cpp` and `shaders\gx_fog_*` (drawing) |
+| Favourite maps | `GXFavouriteMaps.h`, `SkirmishMapSelectMenu.cpp` |
+| Skidding planes | `GXPlaneSkid.h`, `JetSlowDeathBehavior.cpp` |
+| Automatic saves | `GXAutoSave.h`, `GXAutoSave.inl`, `XferSave.cpp` |
+| Fair eyes | `GXFairEyes.h`, `PartitionFilterGXSeen` in `PartitionManager.cpp`, `getNextMoodTarget` in `AIUpdate.cpp` |
+| GLA06 win | `tools/trap_win.py`, `build_gla06_win.py`, `docs/gla06-win-fix.md`, all on branch `gla06-win` |
+
+Log lines to look for: `[GXLOOKS]`, `[GXFAIR]`, `[GXNATIVE]`.
+
+## Watching Remastered
+
+Last looked: 2027-01-01, source at `44102cf` (2026-12-30), game 1.1.0 (2026-12-31). Taken so far: rounds one and two from
+`4e8db2b`, the parked flamethrower from `4793112`. To see what is new, without downloading anything:
+
+```powershell
+gh api "repos/DoMiNaToRuk2/ZeroHourRemastered-Engine/compare/44102cf...main" --jq '.commits[].commit.message | split("\n")[0]'
+```
+
+Source: [ZeroHourRemastered-Engine](https://github.com/DoMiNaToRuk2/ZeroHourRemastered-Engine) by DoMiNaToR and the 0 Hour Remastered
+contributors, GPL-3.0 with EA's terms. Keep the notices in the `W3DRemaster*` and `Remaster*` files.
+
+## Open housekeeping, on the user's word only
+
+- Merge `gla06-win` into `main` after the full test suite, then push.
+- Push `vanguard-mods-list`. It carries other chats' rows too.
+- Remove this chat's `-probe` branches and its merged worktrees.
