@@ -293,7 +293,7 @@ class ApiTests(unittest.TestCase):
                                   "set_first_person", "set_font", "set_general_look", "set_girl_news", "set_girl_tips", "set_girl_voices",
                                   "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud",
                                   "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick", "set_online_play", "set_option", "set_patch",
-                                  "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_rebuild_lost", "set_recorder", "set_ring_look", "set_rings",
+                                  "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_rebuild_lost", "set_recorder", "set_repeat_build", "set_ring_look", "set_rings",
                                   "set_salvage", "set_scene_skip", "set_selection_box", "set_steps", "set_strikes", "set_subtitles",
                                   "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
@@ -836,6 +836,8 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.set_fair_eyes(True)["fair_eyes"], True)
         self.assertIs(api.state()["rebuild_lost"], True)
         self.assertIs(api.set_rebuild_lost(False)["rebuild_lost"], False)
+        self.assertIs(api.state()["repeat_build"], True)
+        self.assertIs(api.set_repeat_build(False)["repeat_build"], False)
         self.assertEqual(api.state()["promotion"]["speed"], 100)
         self.assertEqual(api.set_promotion_speed(200)["promotion"]["speed"], 200)
         self.assertEqual(api.state()["auto_save"]["minutes"], 5)

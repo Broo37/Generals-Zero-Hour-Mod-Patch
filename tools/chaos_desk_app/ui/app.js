@@ -138,6 +138,7 @@
     "Groups all fire": "tank",
     "Fair eyes": "eye",
     "Rebuild what I lost": "wrench",
+    "Repeat production": "wrench",
     "Promotion speed": "star",
     "Capture bar": "flag",
     "What is on a map": "map",
@@ -934,6 +935,11 @@
     rebuild.appendChild(flipRow(state.rebuild_lost !== false, false, "Rebuild what I lost",
       "A building you lose leaves a see-through picture with its price. Ctrl+R sends free builders to put them all back, power first when it is low; Ctrl+R again stops. Right click a price to forget that building. Off: a lost building is just gone. Not in LAN or online matches.", "",
       function (on) { call("set_rebuild_lost", on); }));
+    var repeat = $("repeat-build");
+    repeat.innerHTML = "";
+    repeat.appendChild(flipRow(state.repeat_build !== false, false, "Repeat production",
+      "Alt + click a unit's build button and its factory keeps making that unit, one after the other, at the usual price. A green frame marks the button. Alt + click again, or take the unit out of the queue, and it stops. With no money it waits. Off: Alt + click is a plain click. Not in LAN or online matches; forgotten when a save is loaded.", "",
+      function (on) { call("set_repeat_build", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";

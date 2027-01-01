@@ -571,6 +571,14 @@ stops. Right click a price to forget that one. Nothing is sent where an enemy st
 `RebuildLost = 1 / 0` in `GXHud.ini`, on without the line; the key is `GXRebuildKey` on the Keys page. Not in LAN or online
 matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
 
+**Repeat production** (Game screen; asked 2027-01-01): Alt + click on a unit's build button, on the bar or in the build
+tabs, and its factory keeps making that unit: whenever none of it is left in the queue, one more is ordered at the usual
+price and time. A green frame and the word REPEAT mark the button. Alt + click again, or taking the unit out of the queue,
+stops it; with no money, a full queue or full parking places it waits. `RepeatBuild = 1 / 0` in `GXHud.ini`, on without the
+line. Not in LAN or online matches; forgotten when a save is loaded. Needs a game build with the fork branch `repeat-build`
+in it. In-game checks, open: R1 a War Factory keeps making a tank while money lasts; R2 it waits at $0 and goes on when
+money comes; R3 Alt + click again stops it and the unit in the making still comes out; R4 the same from a build tab.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.
