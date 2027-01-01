@@ -984,3 +984,13 @@ user folder and opens that folder. Inside: `generals-stderr.log` and its `-prev`
 `ReleaseCrashInfo*.txt`, every `.ini` and `GX*.txt` of the user folder, `BUILD.txt`, the newest save, Field Desk's
 `settings.json` and a `report.txt` that lists them. It only reads the game's files and sends nothing anywhere; it also
 works while the game runs. Look: `previews/field-desk-report-a-problem.png` (sample data).
+
+## Report to Claude
+
+Settings > Game screen > Report to Claude. The user types what went wrong; Field Desk packs a problem report
+(`cd.problem_report`) and lays it out as plain files in a folder beside the zip (`cd.claude_case`): the zip's files,
+`words.txt`, `diary-tail.txt` (the last 400 lines of the diary), `pc.txt` and the three newest screenshots. Then one
+Claude Code run starts in that folder (`cd.claude_ask`: `claude -p`, model sonnet, allowed tools Read, Grep and Glob
+only, 10 minutes at most) and its answer is shown in the row and kept as `answer.md` in the folder. The run uses the
+account Field Desk was started with and a little of its plan (a first real run: 31 seconds, about $0.45). Nothing is
+sent anywhere else. A modding chat can be pointed at the folder: `answer.md` has a "For the modding chat" part.

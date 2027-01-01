@@ -6,6 +6,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var state = null;
   var timer = null;
+  var claudeWords = "";                              // what is typed for Report to Claude, kept over a redraw
   var sample = /[?&]state=/.test(location.search);
 
   function el(tag, cls, text) {
@@ -155,6 +156,7 @@
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
     "Report a problem": "alert",
+    "Report to Claude": "speech",
     "Font for the whole game": "type",
     "Names on buttons": "tag",
     "Badges on buttons": "medal",
@@ -1001,6 +1003,36 @@
     rec.appendChild(pickRow("Report a problem",
       "Something went wrong in a match? One click packs the game\u2019s diary, the last crash note, your settings, the build name and your newest save into one zip file, and opens its folder. It stays on this PC: nothing is sent anywhere.",
       state.report && state.report.note ? "Made " + state.report.note : "", pack, false));
+    var cl = state.claude || { state: "idle", answer: "", note: "", folder: "", ready: false };
+    var clBox = el("span", "claude"), clWords = el("textarea"), clSend = el("button", "quiet");
+    clWords.rows = 3;
+    clWords.maxLength = 2000;
+    clWords.placeholder = "What happened? For example: the game froze when I loaded my save on Twilight Flame.";
+    clWords.setAttribute("aria-label", "What happened");
+    clWords.value = claudeWords;
+    clWords.disabled = state.busy || cl.state === "busy" || !cl.ready;
+    clWords.addEventListener("input", function () { claudeWords = clWords.value; clSend.disabled = !claudeWords.trim(); });
+    clSend.type = "button";
+    clSend.appendChild(el("span", "label", cl.state === "busy" ? "Claude is reading\u2026" : "Report to Claude"));
+    clSend.disabled = clWords.disabled || !claudeWords.trim();
+    clSend.addEventListener("click", function () { call("report_to_claude", claudeWords); });
+    clBox.appendChild(clWords);
+    clBox.appendChild(clSend);
+    if (cl.state === "busy") clBox.appendChild(el("span", "wait", "Claude is reading the report. This takes a minute or two; you can keep using Field Desk."));
+    if (cl.state === "done" || cl.state === "failed") {
+      clBox.appendChild(el("div", "answer" + (cl.state === "failed" ? " bad" : ""), cl.answer));
+      var clOpen = el("button", "quiet");
+      clOpen.type = "button";
+      clOpen.appendChild(el("span", "label", "Open the report folder"));
+      clOpen.addEventListener("click", function () { call("open_folder", "claude"); });
+      clBox.appendChild(clOpen);
+    }
+    var clRow = pickRow("Report to Claude",
+      "Type what went wrong and Claude reads the report for you: the game\u2019s diary, the crash note, your settings, the newest save\u2019s name and your newest screenshots. The answer shows here and is kept in the report folder, so a modding chat can read it too. Claude can only read that folder. It uses a little of your Claude plan."
+        + (cl.ready ? "" : " Claude Code was not found on this PC."),
+      cl.note && cl.state !== "idle" ? cl.note : "", clBox, false);
+    clRow.classList.add("many");
+    rec.appendChild(clRow);
     var corner = $("hotkey-corner");
     corner.innerHTML = "";
     rowHead(corner, "Letter corner");
@@ -1114,6 +1146,7 @@
 
     clearTimeout(timer);
     if (state.busy) timer = setTimeout(function () { call("state"); }, 500);
+    else if (state.claude && state.claude.state === "busy") timer = setTimeout(function () { call("state"); }, 2000);
   }
 
   // Which page and which settings section is open. Kept here, not in the state: every draw calls showPage again.

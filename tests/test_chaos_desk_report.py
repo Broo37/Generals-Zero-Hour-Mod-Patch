@@ -102,3 +102,72 @@ class ProblemReportTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class ReportToClaudeTests(ProblemReportTests):
+    def case(self, words="The game froze on loading."):
+        return cd.claude_case(self.user, self.run, words, self.settings, now=self.when)
+
+    def test_the_case_folder_holds_the_files_the_words_the_diary_end_and_screenshots(self):
+        self.put(os.path.join(self.user, cd.GAME_LOG), b"".join(b"line %d\n" % i for i in range(1000)))
+        os.makedirs(os.path.join(self.user, cd.SHOTS_DIR))
+        for i, name in enumerate(("a.jpg", "b.jpg", "c.png", "d.jpg", "e.bmp")):
+            self.put(os.path.join(self.user, cd.SHOTS_DIR, name), age=100 - i * 10)
+        case = self.case()
+        self.assertEqual(case["folder"] + ".zip", case["zip"])
+        self.assertTrue(os.path.isfile(case["zip"]))
+        here = lambda *n: os.path.join(case["folder"], *n)
+        with open(here("words.txt"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "The game froze on loading.\n")
+        with open(here("diary-tail.txt"), encoding="utf-8") as f:
+            tail = f.read().splitlines()
+        self.assertEqual((len(tail), tail[0], tail[-1]), (cd.CLAUDE_TAIL_LINES, "line 600", "line 999"))
+        self.assertEqual(sorted(os.listdir(here(cd.SHOTS_DIR))), ["b.jpg", "c.png", "d.jpg"])      # the newest three Claude can look at
+        self.assertTrue(os.path.isfile(here("report.txt")) and os.path.isfile(here("pc.txt")) and os.path.isfile(here(cd.GAME_LOG)))
+        self.assertEqual(case["files"], sum(len(fs) for _, _, fs in os.walk(case["folder"])))
+
+    def test_it_wants_words_and_not_too_many(self):
+        self.put(os.path.join(self.user, cd.GAME_LOG))
+        for words in ("", "   ", None, "x" * (cd.CLAUDE_WORDS_MAX + 1)):
+            with self.assertRaises(cd.DeskError):
+                self.case(words)
+        self.assertFalse(os.path.isdir(os.path.join(self.user, cd.REPORT_DIR)))                   # nothing was packed for a refusal
+
+    def test_the_prompt_carries_the_words_and_names_the_files(self):
+        prompt = cd.claude_prompt("  it froze at 41 minutes ")
+        for part in ("it froze at 41 minutes", "diary-tail.txt", "ReleaseCrashInfo.txt", "For the modding chat", "only read"):
+            self.assertIn(part, prompt)
+
+    def test_the_answer_is_the_last_result_of_what_claude_printed(self):
+        raw = 'Warning: something\n[{"type":"system","subtype":"init"},{"type":"result","is_error":false,"result":" Found it. ","total_cost_usd":0.31}]'
+        self.assertEqual(cd.claude_answer(raw), ("Found it.", 0.31))
+        self.assertEqual(cd.claude_answer('{"type":"result","is_error":false,"result":"One object."}'), ("One object.", None))
+        for bad in ("", "no json here", "[]", '[{"type":"result","is_error":true,"result":"limit reached"}]', '[{"type":"result","is_error":false,"result":""}]'):
+            with self.assertRaises(cd.DeskError):
+                cd.claude_answer(bad)
+
+    def test_asking_runs_claude_read_only_in_the_folder_and_keeps_the_answer(self):
+        import subprocess
+        self.put(os.path.join(self.user, cd.GAME_LOG))
+        folder, calls = self.case()["folder"], []
+
+        def run(args, **kw):
+            calls.append((args, kw))
+            return subprocess.CompletedProcess(args, 0, b'[{"type":"result","is_error":false,"result":"Most likely cause\\nMemory.","total_cost_usd":0.2}]')
+        got = cd.claude_ask(folder, "it froze", exe="claude.exe", run=run)
+        args, kw = calls[0]
+        self.assertEqual((args[0], args[1], kw["cwd"]), ("claude.exe", "-p", folder))
+        self.assertEqual(args[args.index("--allowedTools") + 1], "Read,Grep,Glob")
+        self.assertNotIn("--dangerously-skip-permissions", args)
+        self.assertEqual((got["answer"], got["cost"]), ("Most likely cause\nMemory.", 0.2))
+        with open(os.path.join(folder, cd.CLAUDE_ANSWER), encoding="utf-8") as f:
+            self.assertEqual(f.read(), "Most likely cause\nMemory.\n")
+
+    def test_asking_says_so_when_claude_is_missing_or_slow(self):
+        import subprocess
+
+        def slow(args, **kw):
+            raise subprocess.TimeoutExpired(args, kw["timeout"])
+        with self.assertRaisesRegex(cd.DeskError, "not on this PC"):
+            cd.claude_ask(self.tmp.name, "x", exe="")
+        with self.assertRaisesRegex(cd.DeskError, "did not answer in 10 minutes"):
+            cd.claude_ask(self.tmp.name, "x", exe="claude.exe", run=slow)

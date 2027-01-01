@@ -287,7 +287,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "backup", "button_picture", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss", "fix_letters", "key_menus",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "problem_report", "remove_picture", "remove_shot", "remove_shots",
+                                  "open_settings", "open_shot", "pick_mod", "play", "problem_report", "remove_picture", "remove_shot", "remove_shots", "report_to_claude",
                                   "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_auto_save", "set_battle_look",
                                   "set_both_generals", "set_build_tabs", "set_capture_bar", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_fair_eyes",
                                   "set_first_person", "set_font", "set_general_look", "set_girl_news", "set_girl_tips", "set_girl_voices",
@@ -1086,6 +1086,30 @@ class ApiTests(unittest.TestCase):
         self.assertEqual((s["message"], opened), ("", [folder]))
         self.assertEqual(len(os.listdir(folder)), 1)
         self.assertRegex(s["report"]["note"], r"^problem-\d{4}-\d\d-\d\d-\d{6}\.zip, \d files, \d+ KB$")
+
+    def test_report_to_claude_packs_asks_and_shows_the_answer(self):
+        docs = os.path.dirname(self.maps)
+        self.put(os.path.join(docs, "generals-stderr.log"))
+        api = self.api(opener=lambda f: None)
+        self.assertEqual(api.state()["claude"]["state"], "idle")
+        self.assertIn("Type what happened", api.report_to_claude("  ")["message"])
+        asked, later = [], []
+        api._claude_ask = lambda folder, words: asked.append((folder, words)) or {"answer": "What I found\nA crash.", "cost": 0.2104, "file": ""}
+        api._claude_start = later.append
+        s = api.report_to_claude("it froze")
+        self.assertEqual((s["message"], s["claude"]["state"], asked), ("", "busy", []))
+        self.assertIn("still reading", api.report_to_claude("again")["message"])
+        later[0]()
+        c = api.state()["claude"]
+        self.assertEqual((c["state"], c["answer"], asked[0][1]), ("done", "What I found\nA crash.", "it froze"))
+        self.assertRegex(c["note"], r"^problem-\d{4}-\d\d-\d\d-\d{6}, about \$0\.21 of your Claude plan$")
+        self.assertTrue(os.path.isfile(os.path.join(c["folder"], "words.txt")))
+
+        def fails(folder, words):
+            raise cd.DeskError("Claude did not answer in 10 minutes.")
+        api._claude_ask, api._claude_start = fails, lambda work: work()
+        c = api.report_to_claude("again")["claude"]
+        self.assertEqual((c["state"], c["answer"]), ("failed", "Claude did not answer in 10 minutes."))
 
     def test_problem_report_with_nothing_to_pack_says_so(self):
         s = self.api(opener=lambda f: None).problem_report()
