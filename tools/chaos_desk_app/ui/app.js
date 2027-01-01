@@ -138,6 +138,7 @@
     "Groups all fire": "tank",
     "Fair eyes": "eye",
     "Rebuild what I lost": "wrench",
+    "Build more with Shift": "hammer",
     "Promotion speed": "star",
     "Capture bar": "flag",
     "What is on a map": "map",
