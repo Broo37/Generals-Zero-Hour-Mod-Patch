@@ -295,7 +295,7 @@ class ApiTests(unittest.TestCase):
                                   "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick", "set_online_play", "set_option", "set_patch",
                                   "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_rebuild_lost", "set_recorder", "set_ring_look", "set_rings",
                                   "set_salvage", "set_scene_skip", "set_selection_box", "set_steps", "set_strikes", "set_subtitles",
-                                  "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
+                                  "set_subtitles_eva", "set_supply_warn", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
     def test_first_start_takes_genlaunchers_choice_as_applied(self):
@@ -882,6 +882,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.state()["salvage"], {"on": False, "cost": 4000, "seconds": 60})
         self.assertIs(api.set_salvage(True)["salvage"]["on"], True)
         self.assertIs(api.set_salvage(False)["salvage"]["on"], False)
+        self.assertIs(api.state()["supply_warn"], True)
+        self.assertIs(api.set_supply_warn(False)["supply_warn"], False)
         self.assertTrue(api.set_girl_voices(True)["girls"]["voices"])
         self.assertFalse(api.set_girl_voices(False)["girls"]["voices"])
         s = api.choose_girls_folder()

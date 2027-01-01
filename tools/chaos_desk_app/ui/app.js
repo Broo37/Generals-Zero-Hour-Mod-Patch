@@ -152,6 +152,7 @@
     "Her comment on the card": "speech",
     "Tooltip card size": "resize",
     "Full Salvage upgrade": "wrench",
+    "Low supply warning": "coin",
     "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
@@ -854,6 +855,9 @@
     subs.appendChild(flipRow(sv.on === true, false, "Full Salvage upgrade",
       "A new upgrade on the GLA Black Market ($" + sv.cost + ", " + sv.seconds + " s): every vehicle that can use salvage gets its full salvage level at once, and so do the ones you build or capture later. For matches against the computer.", "",
       function (on) { call("set_salvage", on); }));
+    subs.appendChild(flipRow(state.supply_warn !== false, false, "Low supply warning",
+      "A line and a radar ping when a supply pile next to one of your supply centres has $3,000 or less left, and again when it has run out. So you can move on before the money stops. It only watches; nothing in the match changes.", "",
+      function (on) { call("set_supply_warn", on); }));
     var cs = state.card_size || { size: "compact", choices: ["large", "tight", "compact", "small"] };
     var sizes = $("card-size");
     sizes.innerHTML = "";

@@ -1665,6 +1665,20 @@ SALVAGE_ART = os.path.join(REPO, "tools", "pictures", "gx_full_salvage.png")
 SALVAGE_SIDE, SALVAGE_SIZE = 256, (250, 200)
 
 
+def supply_warn_on(user_dir):
+    """A line and a radar ping when a supply pile at your supply centre runs low: "SupplyWarn" in GXHud.ini, on unless the
+    line is there and is not a number other than 0 (the game: GameClient/GXSupplyWarn.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("supplywarn")
+    return True if value is None else _number(value) != 0
+
+
+def set_supply_warn(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "SupplyWarn", 1 if on else 0)
+
+
 def salvage_state(user_dir):
     """The Full Salvage upgrade of our Vanguard build: a Black Market upgrade that gives every vehicle its full
     salvage level. "FullSalvageUpgrade" in GXHud.ini puts its button there (off unless a number other than 0);

@@ -136,6 +136,7 @@
     auto_save: { minutes: 5, choices: [0, 3, 5, 10] },
     promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
+    supply_warn: true,
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
     report: { note: "" },
@@ -370,6 +371,7 @@
     if (name === "set_selection_box") state.selection_box = args[0];
     if (name === "set_card_size") state.card_size.size = args[0];
     if (name === "set_salvage") state.salvage.on = args[0];
+    if (name === "set_supply_warn") state.supply_warn = args[0];
     if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
     if (name === "set_names") state.names[args[0]] = args[1];
     if (name === "use_my_keys") state.keys.on = args[0];
