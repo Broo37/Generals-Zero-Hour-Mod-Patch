@@ -1995,6 +1995,117 @@
     });
   }
 
+  // ---- the What's new page: what came with the newest builds, each with its check; the ticks are the user's own
+  var newsDrawn = null, newsOpenOnly = false, newsNoteOpen = "";
+
+  function longDay(ymd) {
+    var p = ymd.split("-");
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  }
+
+  function newsMark(cls, icon, words, on, click) {
+    var b = el("button", "mark " + cls), ic = el("span", "ic");
+    b.type = "button";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    ic.setAttribute("data-size", "15");
+    window.setIcon(ic, icon);
+    b.appendChild(ic);
+    b.appendChild(el("span", "label", words));
+    b.addEventListener("click", click);
+    return b;
+  }
+
+  function newsWords(label, text) {
+    var p = el("p", "words");
+    p.appendChild(el("b", "", label));
+    p.appendChild(el("span", "", text));
+    return p;
+  }
+
+  function showSettingOf(name) {
+    page = "settings";
+    showPage();
+    var row = settingRows().filter(function (r) { return r.name === name; })[0];
+    if (row) goToSetting(row);
+  }
+
+  function drawNews() {
+    var p = state && state.news, chip = $("news-chip");
+    chip.hidden = !(p && p.open);
+    chip.textContent = p ? String(p.open) : "";
+    var typing = document.activeElement && document.activeElement.classList.contains("newsnote");
+    var mark = JSON.stringify(p) + newsOpenOnly + newsNoteOpen;
+    if (mark === newsDrawn || typing) return;
+    newsDrawn = mark;
+    var list = $("news-list");
+    list.innerHTML = "";
+    $("news-open-only").setAttribute("aria-pressed", newsOpenOnly ? "true" : "false");
+    $("news-open-only").hidden = !(p && p.count);
+    $("news-lead").textContent = !p || !p.count ? "Nothing new is listed."
+      : p.count + " things came with the newest builds. " + (p.open ? p.open + " not tried yet" : "You tried them all")
+        + (p.good ? ", " + p.good + (p.good === 1 ? " works" : " work") : "")
+        + (p.problem ? ", " + p.problem + (p.problem === 1 ? " has a problem" : " have a problem") : "") + ".";
+    (p ? p.groups : []).forEach(function (g) {
+      var rows = g.rows.filter(function (r) { return !newsOpenOnly || !r.state; });
+      if (!rows.length) return;
+      var box = el("section", "newsday"), head = el("h3"), ul = el("ul", "newslist");
+      var open = g.rows.filter(function (r) { return !r.state; }).length;
+      head.appendChild(el("span", "", "In your game since " + longDay(g.day)));
+      head.appendChild(el("span", "n", open ? open + " not tried" : "all tried"));
+      box.appendChild(head);
+      rows.forEach(function (r) {
+        var li = el("li", r.state || ""), top = el("div", "newstop"), marks = el("div", "marks");
+        top.appendChild(el("span", "name", r.title));
+        if (r.setting) {
+          var go = el("button", "goto", "Show its switch");
+          go.type = "button";
+          go.addEventListener("click", function () { showSettingOf(r.setting); });
+          top.appendChild(go);
+        }
+        li.appendChild(top);
+        marks.appendChild(newsMark("good", "check", "Works", r.state === "good", function () {
+          newsNoteOpen = "";
+          call("set_news_tick", r.id, r.state === "good" ? "" : "good", "");
+        }));
+        marks.appendChild(newsMark("problem", "alert", "Problem", r.state === "problem", function () {
+          newsNoteOpen = r.state === "problem" ? "" : r.id;
+          call("set_news_tick", r.id, r.state === "problem" ? "" : "problem", "");
+        }));
+        li.appendChild(marks);
+        if (r.try) li.appendChild(newsWords("Try", r.try));
+        if (r.right) li.appendChild(newsWords("Right when", r.right));
+        if (r.state === "problem") {
+          var line = el("div", "noterow");
+          if (newsNoteOpen === r.id || !r.note) {
+            var box2 = el("input", "newsnote"), keep = el("button", "quiet", "Keep note");
+            box2.type = "text";
+            box2.maxLength = 300;
+            box2.value = r.note;
+            box2.placeholder = "What went wrong? Which mission, which minute?";
+            box2.setAttribute("aria-label", "What went wrong with " + r.title);
+            keep.type = "button";
+            var send = function () { newsNoteOpen = ""; box2.blur(); call("set_news_tick", r.id, "problem", box2.value); };
+            keep.addEventListener("click", send);
+            box2.addEventListener("keydown", function (e) { if (e.key === "Enter") send(); });
+            line.appendChild(box2);
+            line.appendChild(keep);
+          } else {
+            var change = el("button", "goto", "Change note");
+            change.type = "button";
+            change.addEventListener("click", function () { newsNoteOpen = r.id; drawNews(); });
+            line.appendChild(el("span", "said", "\u201C" + r.note + "\u201D"));
+            line.appendChild(change);
+          }
+          li.appendChild(line);
+        }
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      list.appendChild(box);
+    });
+    if (p && p.count && !list.firstChild) list.appendChild(el("p", "newsdone", "Nothing left to try. Well played."));
+  }
+
   // ---- the Screenshots page: the game's screenshots by day; nothing here changes anything
   var shotsDrawn = null, picking = false, picked = {};
 
@@ -2072,6 +2183,9 @@
 
   function showPage() {
     drawBackup();
+    drawNews();
+    $("news-page").hidden = page !== "news";
+    $("page-news").setAttribute("aria-pressed", page === "news" ? "true" : "false");
     drawReplays();
     $("replays-page").hidden = page !== "replays";
     $("page-replays").setAttribute("aria-pressed", page === "replays" ? "true" : "false");
@@ -2279,6 +2393,8 @@
   $("open-backups").addEventListener("click", function () { call("open_folder", "backups"); });
   $("page-replays").addEventListener("click", function () { page = "replays"; showPage(); call("state"); });
   $("open-replays").addEventListener("click", function () { call("open_folder", "replays"); });
+  $("page-news").addEventListener("click", function () { page = "news"; showPage(); call("state"); });
+  $("news-open-only").addEventListener("click", function () { newsOpenOnly = !newsOpenOnly; drawNews(); });
   $("viewer-open").addEventListener("click", function () { if (viewerOpens) viewerOpens(); });
   $("viewer-bin").addEventListener("click", function () {
     if (!viewerBins) return;
@@ -2340,7 +2456,7 @@
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
-    if (["mods", "settings", "keys", "saves", "maps", "shots", "replays"].indexOf(page) < 0) page = "mods";
+    if (["mods", "settings", "keys", "saves", "maps", "shots", "replays", "news"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|sound|controls|screen|effects|person|patches|storage)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";

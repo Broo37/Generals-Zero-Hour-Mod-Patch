@@ -292,7 +292,7 @@ class ApiTests(unittest.TestCase):
                                   "set_both_generals", "set_capture_bar", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_fair_eyes",
                                   "set_first_person", "set_font", "set_general_look", "set_girl_news", "set_girl_tips", "set_girl_voices",
                                   "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud",
-                                  "set_logo_look", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_online_play", "set_option", "set_patch",
+                                  "set_logo_look", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick", "set_online_play", "set_option", "set_patch",
                                   "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_recorder", "set_ring_look", "set_rings",
                                   "set_salvage", "set_scene_skip", "set_selection_box", "set_steps", "set_strikes", "set_subtitles",
                                   "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
@@ -1057,6 +1057,17 @@ class ApiTests(unittest.TestCase):
             raise cd.DeskError("Windows did not move the picture to the Recycle Bin.")
         s = self.api(recycler=refuses).remove_shot("sshot_2.jpg")
         self.assertEqual((s["message"], s["shots"]["count"]), ("Windows did not move the picture to the Recycle Bin.", 1))
+
+    def test_whats_new_keeps_a_tick_beside_the_settings(self):
+        api = self.api()
+        first = api.state()["news"]["groups"][0]["rows"][0]["id"]
+        s = api.set_news_tick(first, "problem", "looks wrong")
+        self.assertEqual((s["news"]["problem"], s["message"]), (1, ""))
+        row = self.api().state()["news"]["groups"][0]["rows"][0]
+        self.assertEqual((row["state"], row["note"]), ("problem", "looks wrong"))
+        self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(self.settings), "news_ticks.json")))
+        self.assertEqual(api.set_news_tick(first, "")["news"]["problem"], 0)
+        self.assertEqual(api.set_news_tick(first, "maybe")["message"], "That is not a thing to tick.")
 
     def test_ticks_backup_and_several_screenshots(self):
         docs = os.path.dirname(self.maps)
