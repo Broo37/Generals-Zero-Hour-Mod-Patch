@@ -81,6 +81,9 @@ class Api:
         self._news_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.NEWS_TICKS))
         self._backup_note = ""                      # what the last backup of this run did
         self._report_note = ""                      # the last problem report of this run
+        self._claude = {"state": "idle", "answer": "", "note": "", "folder": ""}   # Report to Claude: idle, busy, done, failed
+        self._claude_ask = cd.claude_ask
+        self._claude_start = lambda work: threading.Thread(target=work, daemon=True).start()
         self._menus_dir = os.path.join(os.path.dirname(settings_path), "menus")
         self._menus_kept = (None, {}, {})
         self._menus_lock = threading.Lock()         # reading a mod's menus takes seconds: once is enough
@@ -116,7 +119,7 @@ class Api:
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [], "engine_fixes": cd.engine_fixes(),
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "ring_look": cd.ring_look(""), "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "build_tabs": cd.BUILD_TABS_USUAL, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
-                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "news": cd.news_page([], {}), "report": {"note": ""}, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
+                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "news": cd.news_page([], {}), "report": {"note": ""}, "claude": {"state": "idle", "answer": "", "note": "", "folder": "", "ready": False}, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
 
     def _read_state(self):
         mods = self._mods()
@@ -212,6 +215,7 @@ class Api:
             "replays": cd.replays_page(self._user_dir, [r["folder"] for g in maps["groups"] for r in g["rows"]]),
             "news": cd.news_page(cd.load_news(), cd.load_news_ticks(self._news_path)),
             "report": {"note": self._report_note},
+            "claude": dict(self._claude, ready=bool(cd.claude_exe())),
             "options": cd.option_settings(self._user_dir) if self._user_dir and os.path.isdir(self._user_dir) else None,
             "message": self._message,
         }
@@ -880,6 +884,28 @@ class Api:
                 self._opener(os.path.dirname(made["file"]))
         return self._do(action)
 
+    def report_to_claude(self, words):
+        """Pack a report with the user's words, then let one read-only Claude run read it. The answer comes later:
+        the page asks for the state until "claude" is done or failed."""
+        def action():
+            if self._claude["state"] == "busy":
+                raise cd.DeskError("Claude is still reading the last report.")
+            case = cd.claude_case(self._user_dir, self._run_dir, words, self._settings_path)
+            folder, name = case["folder"], os.path.basename(case["folder"])
+            self._claude = {"state": "busy", "answer": "", "note": name, "folder": folder}
+
+            def work():
+                try:
+                    got = self._claude_ask(folder, words)
+                    cost = f", about ${got['cost']:.2f} of your Claude plan" if got.get("cost") else ""
+                    self._claude = {"state": "done", "answer": got["answer"], "note": name + cost, "folder": folder}
+                except cd.DeskError as e:
+                    self._claude = {"state": "failed", "answer": str(e), "note": name, "folder": folder}
+                except Exception as e:               # noqa: BLE001 - the page must get an end, whatever went wrong
+                    self._claude = {"state": "failed", "answer": f"Claude could not be asked: {e}", "note": name, "folder": folder}
+            self._claude_start(work)
+        return self._do(action)
+
     def remove_shots(self, names):
         """Several screenshots to the Recycle Bin."""
         return self._do(lambda: cd.remove_shots(self._user_dir, names, self._recycler))
@@ -911,6 +937,7 @@ class Api:
                       else os.path.join(self._user_dir, cd.SHOTS_DIR) if kind == "shots"
                       else os.path.join(self._user_dir, cd.REPLAY_DIRS[1]) if kind == "replays"
                       else cd.backups_dir(self._user_dir) if kind == "backups" and self._user_dir
+                      else self._claude["folder"] if kind == "claude"
                       else os.path.join(os.path.dirname(self._mods_dir), "Maps"))
             if not folder or not os.path.isdir(folder):
                 raise cd.DeskError("That folder is not there.")

@@ -368,6 +368,14 @@ button.mappic.got:hover { border-color: var(--slate); }
 .lookview { flex: 0 0 100%; display: flex; align-items: flex-end; gap: 12px; padding-top: 4px; }
 .switches li.pick .ctl .lookview .shot { width: 400px; height: 225px; }
 .lookview .cap { color: var(--dim); font-size: 13.5px; }
+.switches li.many .ctl .tag { order: 2; flex: 0 0 100%; }
+.switches li.pick .ctl .claude { flex: 0 0 100%; display: grid; gap: 8px; justify-items: start; max-width: 78ch; }
+.claude textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--ink); font: inherit; font-size: 14px; resize: vertical; }
+.claude textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.claude textarea:disabled { opacity: .55; }
+.claude .wait { color: var(--dim); font-size: 13.5px; }
+.claude .answer { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--blue); border-radius: 6px; background: var(--panel); color: var(--ink); font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.claude .answer.bad { border-left-color: var(--wait); }
 .switches li.warn .note { color: var(--wait); }
 .switches li.warn select { border-color: var(--wait); }
 

@@ -138,6 +138,8 @@
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
     report: { note: "" },
+    claude: { state: "done", ready: true, note: "problem-2027-01-01-153012, about $0.21 of your Claude plan", folder: "C:\\Users\\you\\Documents\\GeneralsX\\GeneralsZH\\ProblemReports\\problem-2027-01-01-153012",
+      answer: "What I found\nThe game stopped 41 minutes into a skirmish on Twilight Flame. The diary ends right after an automatic save started, and there is a crash note from the same second.\n\nMost likely cause\nThe automatic save ran while the game was out of memory: pc.txt shows 0.4 GB free with the page file, and the crash note names the save writer.\n\nWhat you can try now\nClose the browser before a long match. In Field Desk set Automatic saves to 10 minutes, so fewer saves are written.\n\nFor the modding chat\ndiary-tail.txt lines 371 to 398 ([GXREC] autosave begin, no end), ReleaseCrashInfo.txt line 3, pc.txt line 3." },
     zoom: { height: 450, choices: [310, 350, 400, 450, 500, 600] },
     steps: { now: 60, have: [60, 30] },
     hotkeys: { on: true, corner: "BottomLeft", corners: ["BottomLeft", "BottomRight", "TopLeft", "TopRight"] },
@@ -387,6 +389,7 @@
     if (name === "set_strikes") state.strikes[args[0]] = args[1];
     if (name === "set_hotkeys") state.hotkeys[args[0]] = args[1];
     if (name === "set_recorder") state.recorder = args[0];
+    if (name === "report_to_claude") state.claude = { state: "busy", ready: true, note: "problem-2027-01-01-153012", folder: "", answer: "" };
     if (name === "problem_report") state.report = { note: "problem-2027-01-01-120409.zip, 31 files, 2840 KB" };
     if (name === "set_zoom") state.zoom.height = args[0];
     if (name === "set_font") { state.font.name = args[0]; state.font.file = args[0] ? "D:\\Fonts\\" + args[0] : ""; }
