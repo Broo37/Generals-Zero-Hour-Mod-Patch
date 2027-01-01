@@ -934,6 +934,11 @@
     rebuild.appendChild(flipRow(state.rebuild_lost !== false, false, "Rebuild what I lost",
       "A building you lose leaves a see-through picture with its price. Ctrl+R sends free builders to put them all back, power first when it is low; Ctrl+R again stops. Right click a price to forget that building. Off: a lost building is just gone. Not in LAN or online matches.", "",
       function (on) { call("set_rebuild_lost", on); }));
+    var shiftBuild = $("shift-build");
+    shiftBuild.innerHTML = "";
+    shiftBuild.appendChild(flipRow(state.shift_build !== false, false, "Build more with Shift",
+      "Hold Shift while you place a building to place several: you pay each one right away, and the same builder puts them up one after the other. On a unit's button Shift queues 5, Ctrl 20 and both together up to 100, as far as the money and the queue go. Off: only if you tick it in Pro Rules, on the Skirmish screen. Not in LAN or online matches.", "",
+      function (on) { call("set_shift_build", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";

@@ -132,6 +132,7 @@
     groups_all_fire: true,
     fair_eyes: false,
     rebuild_lost: true,
+    shift_build: true,
     auto_save: { minutes: 5, choices: [0, 3, 5, 10] },
     promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
@@ -348,6 +349,7 @@
     if (name === "set_groups_all_fire") state.groups_all_fire = args[0];
     if (name === "set_fair_eyes") state.fair_eyes = args[0];
     if (name === "set_rebuild_lost") state.rebuild_lost = args[0];
+    if (name === "set_shift_build") state.shift_build = args[0];
     if (name === "set_promotion_speed") state.promotion.speed = args[0];
     if (name === "set_auto_save") state.auto_save.minutes = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];

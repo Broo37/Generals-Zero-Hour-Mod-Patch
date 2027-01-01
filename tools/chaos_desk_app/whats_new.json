@@ -1,4 +1,7 @@
 [
+ {"id": "shift-build", "day": "2027-01-01", "title": "Build more with Shift", "setting": "Build more with Shift",
+  "try": "In a mission, pick a building, hold Shift and place three of them. Then Shift+click a unit in a factory.",
+  "right": "One builder puts up all three, one after the other, and the factory gets five of the unit."},
  {"id": "long-diary", "day": "2027-01-01", "title": "The diary covers a whole long match", "setting": "",
   "try": "Play a match longer than an hour, then use Report to Claude or Pack a report.",
   "right": "The report also tells about the last part of the match, not only the first 50 minutes."},

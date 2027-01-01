@@ -571,6 +571,14 @@ stops. Right click a price to forget that one. Nothing is sent where an enemy st
 `RebuildLost = 1 / 0` in `GXHud.ini`, on without the line; the key is `GXRebuildKey` on the Keys page. Not in LAN or online
 matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
 
+**Build more with Shift** (Game screen; asked 2027-01-01): hold Shift while placing a building to place several; each is paid
+when it is placed and the same builder puts them up in that order. On a unit's build button (and its key) Shift queues 5,
+Ctrl 20, both up to 100, as far as money and queue go; a right click with the same keys takes them back out. An order you
+give that builder by hand ends its list; the sites stay, paid. Both are two of Vanguard's Pro Rules, which only the
+Skirmish and lobby screens have; this row brings them to missions and the Challenge too, without the other rules.
+`ShiftBuild = 1 / 0` in `GXHud.ini`, on without the line. It is not kept in a save. Not in LAN or online matches. Needs a game
+build with the fork branch `shift-orders` in it.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.
