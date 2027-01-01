@@ -72,6 +72,14 @@ class ProblemReportTests(unittest.TestCase):
         with zipfile.ZipFile(made["file"]) as z:
             self.assertIn("Huge.ini", z.read("report.txt").decode("utf-8"))
 
+    def test_packs_the_older_parts_of_a_long_match(self):
+        self.put(os.path.join(self.user, cd.GAME_LOG), b"newest\n")
+        self.put(os.path.join(self.user, "generals-stderr-start.log"), b"launch\n")
+        self.put(os.path.join(self.user, "generals-stderr-mid.log"), b"before\n")
+        names = self.names(self.make())
+        self.assertIn("generals-stderr-start.log", names)
+        self.assertIn("generals-stderr-mid.log", names)
+        self.assertIn("generals-stderr-mid.log", cd.claude_prompt("it lagged"))
     def test_nothing_to_pack_is_told(self):
         with self.assertRaises(cd.DeskError) as e:
             self.make()

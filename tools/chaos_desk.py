@@ -3435,7 +3435,9 @@ def news_page(rows, ticks):
 # ---- Report a problem: everything a bug hunt asks for in one zip file on this PC. Nothing is sent anywhere.
 
 REPORT_DIR = "ProblemReports"
-REPORT_LOGS = (GAME_LOG, "generals-stderr-prev.log", "ReleaseCrashInfo.txt", "ReleaseCrashInfoPrev.txt")
+# A match longer than the diary's size cap rolls it: -mid is the part before the newest, -start the launch and first part.
+REPORT_LOGS = (GAME_LOG, "generals-stderr-mid.log", "generals-stderr-start.log", "generals-stderr-prev.log",
+               "ReleaseCrashInfo.txt", "ReleaseCrashInfoPrev.txt")
 REPORT_LOG_MAX = 32 * 1024 * 1024                   # of a longer diary only the end is packed
 REPORT_FILE_MAX = 1024 * 1024                       # a settings file is small; anything larger is left out and named
 
@@ -3604,7 +3606,8 @@ def claude_prompt(words):
         "- diary-tail.txt: the last lines of the game's diary. Start here. Lines with [GXREC] are the flight recorder "
         "(what the game did, with times), [GXGFX] are graphics settings, [SAVELOAD] are saves.\n"
         "- generals-stderr.log: the whole diary, it can be very large: search it with Grep, do not read it whole. "
-        "generals-stderr-prev.log is the run before.\n"
+        "In a long match it holds only the newest part: generals-stderr-mid.log is the part before it and "
+        "generals-stderr-start.log the launch and the first part. generals-stderr-prev.log is the run before.\n"
         "- ReleaseCrashInfo.txt / ReleaseCrashInfoPrev.txt: the crash note, when the game crashed.\n"
         "- *.ini and GX*.txt: the settings of our build (GXHud.ini holds most on/off switches), Options.ini the game's own.\n"
         "- BUILD.txt: the installed build. FieldDesk/settings.json: the launcher's settings (mod, add-ons).\n"
