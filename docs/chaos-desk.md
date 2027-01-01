@@ -574,7 +574,9 @@ matches; the list is forgotten when a save is loaded. Needs a game build with th
 **Orders in a row** (Game screen; asked 2027-01-01, from a Reddit wish list): an order given with Shift held waits until the
 units are done with the one before: move, attack move, attack, force attack, guard, go in, repair, heal, supplies, a dozer's
 repairs and half built sites, up to 12 for each unit. A group goes on together; on a plain move the ones that are stuck are
-waited for 5 seconds. A guard has no end, so an order after it takes the units off guard. An order whose target is gone is
+waited for 5 seconds. A guard has no end: in the middle of a list the
+units go to its spot and then on. Jets land and reload between two targets. Number 1 is what the units do now. The Attack Move
+and Guard keys work with Shift held. An order whose target is gone is
 left out. An order without Shift, or Stop, ends the list. Numbers and lines on the ground show the list of what is selected.
 Shift + right click on your own transport or depot works with the alternate mouse only: with the classic mouse that click adds
 to the selection. `OrderQueue = 1 / 0` in `GXHud.ini`, on without the line. Not kept in a save. Not in LAN or online matches.
