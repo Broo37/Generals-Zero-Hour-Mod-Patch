@@ -153,6 +153,7 @@
     "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
+    "Report a problem": "alert",
     "Font for the whole game": "type",
     "Names on buttons": "tag",
     "Badges on buttons": "medal",
@@ -986,6 +987,16 @@
     rec.appendChild(flipRow(state.recorder !== false, false, "Flight recorder",
       "The game keeps a diary while you play: what the new features did, pictures of them, and frame timing. Your screenshot key leaves a mark in it.", "",
       function (on) { call("set_recorder", on); }));
+    var pack = el("button", "quiet out"), packIcon = el("span", "ic");
+    pack.type = "button";
+    pack.disabled = !!state.busy;
+    window.setIcon(packIcon, "box");
+    pack.appendChild(packIcon);
+    pack.appendChild(el("span", "label", "Pack a report"));
+    pack.addEventListener("click", function () { call("problem_report"); });
+    rec.appendChild(pickRow("Report a problem",
+      "Something went wrong in a match? One click packs the game\u2019s diary, the last crash note, your settings, the build name and your newest save into one zip file, and opens its folder. It stays on this PC: nothing is sent anywhere.",
+      state.report && state.report.note ? "Made " + state.report.note : "", pack, false));
     var corner = $("hotkey-corner");
     corner.innerHTML = "";
     rowHead(corner, "Letter corner");

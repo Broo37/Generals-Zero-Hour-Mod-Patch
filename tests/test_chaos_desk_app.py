@@ -287,7 +287,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(public, ["addon_picture", "apply", "backup", "button_picture", "choose_font_folder", "choose_girls_folder", "choose_guides_folder",
                                   "choose_picture", "dismiss", "fix_letters", "key_menus",
                                   "map_picture", "mod_picture", "open_folder", "open_guide", "open_map",
-                                  "open_settings", "open_shot", "pick_mod", "play", "remove_picture", "remove_shot", "remove_shots",
+                                  "open_settings", "open_shot", "pick_mod", "play", "problem_report", "remove_picture", "remove_shot", "remove_shots",
                                   "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_auto_save", "set_battle_look",
                                   "set_both_generals", "set_build_tabs", "set_capture_bar", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_fair_eyes",
                                   "set_first_person", "set_font", "set_general_look", "set_girl_news", "set_girl_tips", "set_girl_voices",
@@ -1072,6 +1072,22 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(self.settings), "news_ticks.json")))
         self.assertEqual(api.set_news_tick(first, "")["news"]["problem"], 0)
         self.assertEqual(api.set_news_tick(first, "maybe")["message"], "That is not a thing to tick.")
+    def test_problem_report_packs_a_zip_and_opens_its_folder(self):
+        docs = os.path.dirname(self.maps)
+        self.put(os.path.join(docs, "generals-stderr.log"))
+        self.put(os.path.join(self.run, "BUILD.txt"))
+        opened = []
+        api = self.api(opener=opened.append)
+        self.assertEqual(api.state()["report"], {"note": ""})
+        s = api.problem_report()
+        folder = os.path.join(docs, cd.REPORT_DIR)
+        self.assertEqual((s["message"], opened), ("", [folder]))
+        self.assertEqual(len(os.listdir(folder)), 1)
+        self.assertRegex(s["report"]["note"], r"^problem-\d{4}-\d\d-\d\d-\d{6}\.zip, \d files, \d+ KB$")
+
+    def test_problem_report_with_nothing_to_pack_says_so(self):
+        s = self.api(opener=lambda f: None).problem_report()
+        self.assertIn("nothing to pack", s["message"])
 
     def test_ticks_backup_and_several_screenshots(self):
         docs = os.path.dirname(self.maps)
