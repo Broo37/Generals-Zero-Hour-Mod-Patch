@@ -8,17 +8,13 @@ build, now named Comrade and Conquest. Any Claude account may pick work from her
 
 | | |
 |---|---|
-| Installed game | fork `fair-eyes` **3e6805d**, since 2027-01-01. Contains everything marked "installed" below |
-| **Next staged build** | **must contain 3e6805d**, or features get lost |
-| Build pair (`C:\dev\gx-artifacts`) | `53011328263-fair60` (exe `5D366BD8`), `53011347879-fair30` (exe `13D9F507`) |
-| Backup of the build before | `C:\dev\gx-artifacts\staged-before-53011328263` |
+| Installed game | read `C:\dev\GeneralsX-run\BUILD.txt`, it moves often. On 2027-01-01: fork `map-counts-join` **e6f40fd**, which contains 3e6805d and so everything marked "installed" below |
+| **Who installs** | **only the chat `vanguard-mod-manager`** (user's rule, 2027-01-01). Every other chat builds, tests and hands over |
+| Next installed build | must contain the commit in `BUILD.txt`, or features get lost |
+| This chat's last build pair, 3e6805d (`C:\dev\gx-artifacts`) | `53011328263-fair60` (exe `5D366BD8`), `53011347879-fair30` (exe `13D9F507`) |
+| Backup of the build before that pair | `C:\dev\gx-artifacts\staged-before-53011328263` |
 | Field Desk | branch `vanguard-mods-list` 98ce2f0, local, 39 commits ahead of `main`, not pushed |
 | Waiting for | the user's own matches. Nothing of this chat is half built |
-
-Branches of other chats, looked at on 2027-01-01:
-
-- `ring-looks-nine` cad311c does **not** contain 3e6805d. Merge 3e6805d into it and build again before staging it.
-- `rebuild-lost` e99a83f does contain it.
 
 ## What was built
 
@@ -86,11 +82,13 @@ Looked at and dropped:
 
 1. **The user's rule for every new idea:** its own branch, its own on/off row in Field Desk, and pictures to the user before
    anything is installed. Installing, merging into `vanguard-mods-list` and pushing `main` each wait for the user's word.
-2. **Branch off the installed build.** Read `C:\dev\GeneralsX-run\BUILD.txt`, do not trust this file: other chats stage too.
+2. **Branch off the installed build.** Read `C:\dev\GeneralsX-run\BUILD.txt`, do not trust this file: the installed build moves often.
 3. **Worktrees** only in `.claude\worktrees\` of the project, never beside it. Search with `rg`, never `grep`.
 4. **Never merge or stage a `-probe` branch.** It carries the step player for the hidden test.
-5. **Before staging:** builds with 60 and 30 steps of the same commit, both load a save, and the switch sweep passes (everything
-   off, then everything on). A new switch is a new line in the skill's `switches.txt`.
+5. **Do not install a game build yourself.** Make builds with 60 and 30 steps of the same commit, check that both load a save and
+   that the switch sweep says `SWEEP OK` (everything off, then everything on; a new switch is a new line in the skill's
+   `switches.txt`). Then send `vanguard-mod-manager`: branch and commit, the run ids of both builds, the `SWEEP OK` line, what is
+   new, and what the user said about installing. That chat not open? Tell the user. Add-ons and Field Desk are not part of this.
 6. **Hidden test:** skill `vanguard-hidden-test`. One run at a time, and only with 5 GB of memory commit free. If the game is
    already running, wait: it is the user's match or another chat's test.
 7. **Never install Remastered on this PC.** Its source is read on GitHub only.
