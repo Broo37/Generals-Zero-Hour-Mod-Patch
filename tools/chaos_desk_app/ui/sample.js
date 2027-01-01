@@ -81,6 +81,7 @@
     setting_pictures: ["aim circles", "both generals at the end", "build tabs", "challenge medals", "faction logo", "general icon", "general portrait", "selected units", "skirmish medals", "tooltip cards"].concat(["classic", "lite", "busy", "hud-glow", "bar-scope", "scope-ruler", "scope-lock", "dash-glow", "spokes", "zone", "soft-zone", "radar"].map(function (c) { return "ring look: " + c; })),
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
+      {"part": "Blasts", "key": "BigBlasts", "value": 0, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Big 3D explosions", "note": "Fuel air bombs and the MOAB are one rolling cloud of fire, dust and smoke. Works with the Native renderer only.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
       {"part": "Blasts", "key": "Craters", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "shadow-flat", "name": "Craters", "note": "Big blasts leave a dent in the ground. For the eye only: units drive over it as before.", "cost": ""},
       {"part": "Blasts", "key": "ShockwaveRings", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "rings", "name": "Shockwave rings", "note": "A ring of dust runs out from big blasts.", "cost": ""},
@@ -253,6 +254,14 @@
       { id: "promotion-speed", title: "Promotion speed", setting: "Promotion speed", state: "good", note: "", when: 1798600000,
         try: "Set Promotion speed to 200% and start a new match.",
         right: "The gold ring fills twice as fast." }] }] };
+  state.usage = /usage=none/.test(location.search) ? { since: 0, rows: {}, sections: {}, searches: [] } : { since: 1796200000, rows: {
+    "Zoom-out height": { changed: 9, found: 2, last: 1798700000 }, "Ring look": { changed: 14, found: 1, last: 1798750000 },
+    "Max FPS": { changed: 5, found: 0, last: 1798100000 }, "Tooltip card size": { changed: 2, found: 1, last: 1796300000 },
+    "Font for the whole game": { changed: 3, found: 0, last: 1797000000 }, "New renderer": { changed: 4, found: 0, last: 1798500000 },
+    "Faction girls": { changed: 1, found: 0, last: 1797500000 }, "Scroll speed": { changed: 2, found: 3, last: 1798000000 },
+    "Strike warnings": { changed: 0, found: 1, last: 0 }, "Wrecks stay": { changed: 3, found: 0, last: 1798600000 } },
+    sections: { "Graphics": 6, "Rings and warnings": 11, "Battle effects": 4 },
+    searches: [{ words: "zoom", at: 1796900000 }, { words: "scroll", at: 1797900000 }, { words: "card size", at: 1796290000 }] };
   state.replays = { found: true, rows: [
     { file: "00000000.rep", folder: "Replays", when: 1798150000, seconds: 2710, map: "USA11 Chaos Laser - Soft", players: ["ME"], computers: ["Hard", "Hard", "Brutal"], bytes: 9400000, last: true, read: true },
     { file: "20261224_124235.rep", folder: "ArchivedReplays", when: 1798090875, seconds: 80, map: "CrownFlat32ZHv1", players: ["ME"], computers: ["Easy"], bytes: 927831, last: false, read: true },
@@ -316,6 +325,16 @@
   };
 
   window.sampleCall = function (name, args) {
+    if (name === "note_use") {                               // as cd.note_use counts
+      var use = state.usage, at = Math.round(Date.now() / 1000);
+      use.since = use.since || at;
+      if (args[0] === "search") use.searches.push({ words: args[1], at: at });
+      else if (args[0] === "section") use.sections[args[1]] = (use.sections[args[1]] || 0) + 1;
+      else {
+        var used = use.rows[args[1]] = use.rows[args[1]] || { changed: 0, found: 0, last: 0 };
+        if (args[0] === "change") { used.changed++; used.last = at; } else used.found++;
+      }
+    }
     if (name === "toggle_addon") {
       var group = ""; state.addons.forEach(function (a) { if (a.name === args[0]) group = a.group; });
       state.addons.forEach(function (a) { if (a.name === args[0]) a.on = args[1]; else if (args[1] && group && a.group === group) a.on = false; });
@@ -352,7 +371,7 @@
     if (name === "set_auto_save") state.auto_save.minutes = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
-    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
+    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" || r.key === "BigBlasts" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
     if (name === "set_first_person") state.first_person.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
     if (name === "reset_first_person") state.first_person.forEach(function (r) { r.value = r.usual; });
     if (name === "set_first_person" || name === "reset_first_person") {      // as cd.first_person counts them

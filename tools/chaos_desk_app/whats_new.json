@@ -1,4 +1,18 @@
 [
+ {
+  "id": "big-blasts",
+  "day": "2027-01-01",
+  "title": "Big 3D explosions",
+  "setting": "",
+  "try": "Comes with the next build of the game. Then: Settings, Battle effects: switch on Big 3D explosions, with Renderer on Native. Drop a fuel air bomb or a MOAB.",
+  "right": "One rolling cloud of fire that turns into black smoke over burning ground. No stutter as it goes off."
+ },
+ {"id": "long-diary", "day": "2027-01-01", "title": "The diary covers a whole long match", "setting": "",
+  "try": "Play a match longer than an hour, then use Report to Claude or Pack a report.",
+  "right": "The report also tells about the last part of the match, not only the first 50 minutes."},
+ {"id": "ring-first-hitch", "day": "2027-01-01", "title": "Range rings: no stutter on the first ring", "setting": "",
+  "try": "Start or load a match and select a unit so its first range ring shows.",
+  "right": "No short stutter the first time a ring shows."},
  {"id": "report-to-claude", "day": "2027-01-01", "title": "Report to Claude", "setting": "Report to Claude",
   "try": "After something goes wrong, type what happened in Report to Claude and press the button.",
   "right": "In a minute or two an answer shows in the row: what was found, the likely cause and what to try. Does it fit what you saw?"},
