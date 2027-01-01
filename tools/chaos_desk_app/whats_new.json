@@ -1,4 +1,7 @@
 [
+ {"id": "report-to-claude", "day": "2027-01-01", "title": "Report to Claude", "setting": "Report to Claude",
+  "try": "After something goes wrong, type what happened in Report to Claude and press the button.",
+  "right": "In a minute or two an answer shows in the row: what was found, the likely cause and what to try. Does it fit what you saw?"},
  {"id": "map-counts", "day": "2027-01-01", "title": "What is on a map", "setting": "What is on a map",
   "try": "Open Skirmish and pick a few different maps.",
   "right": "The map's picture has a strip with the number of supply places and of tech buildings. Do the numbers fit the map?"},
