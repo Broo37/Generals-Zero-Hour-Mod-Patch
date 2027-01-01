@@ -1186,24 +1186,31 @@ def set_rings(user_dir, on, running=None):
     _hud_write(user_dir, "Rings", "On" if on else "Off", RINGS_FILE, "ascii")
 
 
-RING_LOOKS = ("Classic", "Lite", "Busy")            # "Look = ..." in GXRings.ini; no line = Classic (fork: ring-looks)
+RING_LOOK_NAMES = {                                 # the nine tactical looks (fork: ring-looks-nine): value written -> name shown
+    "hud-glow": "A HUD Glow", "bar-scope": "B Bar Scope", "scope-ruler": "C Scope Ruler", "scope-lock": "D Scope Lock",
+    "dash-glow": "E Dash Glow", "spokes": "F Spokes", "zone": "G Zone", "soft-zone": "H Soft Zone", "radar": "I Radar",
+}
+RING_LOOKS = ("Classic", "Lite", "Busy") + tuple(RING_LOOK_NAMES)   # "Look = ..." in GXRings.ini; no line = Classic (fork: ring-looks)
+# One preview picture per look ("ring look: <value>", beside the other Settings pictures): game pictures, so not in git.
+SETTING_PICTURES.update({f"ring look: {c.lower()}": f"previews/ring-look/{c.lower()}.jpg" for c in RING_LOOKS})
 RING_LOOK_FILES = ("GXRingLooks.txt", os.path.join("Textures", "GXRing_*.tga"))   # what Lite and Busy are drawn from
 
 
 def ring_look(user_dir):
-    """{"look", "choices", "ready"}: how your own range rings are drawn. Without the look's pictures in the user
-    folder ("ready" False) the game draws Classic whatever the line says."""
+    """{"look", "choices", "names", "ready"}: how your own range rings are drawn. "names" gives the shown name of
+    each choice. Without the look's pictures in the user folder ("ready" False) the game draws Classic whatever the
+    line says; a build older than ring-looks-nine draws the old look for one of the nine new names."""
     import glob
     word = _hud_lines(user_dir, RINGS_FILE).get("look", "").strip().lower() if user_dir else ""
     look = next((c for c in RING_LOOKS if c.lower() == word), RING_LOOKS[0])
     ready = bool(user_dir) and os.path.isfile(os.path.join(user_dir, RING_LOOK_FILES[0])) \
         and bool(glob.glob(os.path.join(glob.escape(user_dir), RING_LOOK_FILES[1])))
-    return {"look": look, "choices": list(RING_LOOKS), "ready": ready}
+    return {"look": look, "choices": list(RING_LOOKS), "names": {c: RING_LOOK_NAMES.get(c, c) for c in RING_LOOKS}, "ready": ready}
 
 
 def set_ring_look(user_dir, look, running=None):
     if look not in RING_LOOKS:
-        raise DeskError(f"The ring look can be: {', '.join(RING_LOOKS)}.")
+        raise DeskError(f"The ring look can be: {', '.join(RING_LOOK_NAMES.get(c, c) for c in RING_LOOKS)}.")
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "Look", look, RINGS_FILE, "ascii")
 
@@ -1269,6 +1276,20 @@ def capture_bar_on(user_dir):
 def set_capture_bar(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "CaptureBar", 1 if on else 0)
+
+
+def map_counts_on(user_dir):
+    """The numbers of supply places and tech buildings on a map's picture in the menus: "MapCounts" in GXHud.ini, on
+    unless the line is there and is not a number other than 0 (the game: GameClient/GXMapCounts.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("mapcounts")
+    return True if value is None else _number(value) != 0
+
+
+def set_map_counts(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "MapCounts", 1 if on else 0)
 
 
 def online_play_on(user_dir):
@@ -3344,3 +3365,147 @@ def build_info(run_dir=RUN_DIR):
     except OSError:
         pass
     return out
+
+
+# ---- What's new: the things that came with the newest builds, each with its check; the user ticks what was tried.
+# The list ships with Field Desk (whats_new.json, one row a thing: id, day, title, try, right, setting). The ticks are
+# the user's own and stay beside the settings.
+
+NEWS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chaos_desk_app", "whats_new.json")
+NEWS_TICKS = os.path.join(os.path.dirname(SETTINGS), "news_ticks.json")
+NEWS_STATES = ("good", "problem")
+NEWS_NOTE_MAX = 300
+_NEWS_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def load_news(path=NEWS_FILE):
+    """The readable rows of the list, in the file's order. A row needs id, day (YYYY-MM-DD) and title; a second row
+    with an id that was already there is left out."""
+    rows, seen = [], set()
+    for r in _read_list(path)[0]:
+        if not isinstance(r, dict):
+            continue
+        words = {k: r.get(k) if isinstance(r.get(k), str) else "" for k in ("id", "day", "title", "try", "right", "setting")}
+        if not words["id"] or not words["title"] or not _NEWS_DAY.match(words["day"]) or words["id"] in seen:
+            continue
+        seen.add(words["id"])
+        rows.append(words)
+    return rows
+
+
+def load_news_ticks(path=NEWS_TICKS):
+    """{id: {"state": "good" or "problem", "note", "when"}}; empty when there is no readable file."""
+    out = {}
+    for t in _read_list(path)[0]:
+        if isinstance(t, dict) and isinstance(t.get("id"), str) and t.get("state") in NEWS_STATES:
+            out[t["id"]] = {"state": t["state"], "note": t["note"] if isinstance(t.get("note"), str) else "",
+                            "when": t["when"] if isinstance(t.get("when"), int) else 0}
+    return out
+
+
+def set_news_tick(ident, state, note="", path=NEWS_TICKS, now=time.time):
+    """Keep the user's word on one thing: "good", "problem" (with a note) or "" to take the tick away."""
+    if not isinstance(ident, str) or not ident.strip() or not (state == "" or state in NEWS_STATES):
+        raise DeskError("That is not a thing to tick.")
+    note = note.strip()[:NEWS_NOTE_MAX] if isinstance(note, str) and state == "problem" else ""
+    with _WRITING:
+        readable = _read_list(path)[1]
+        ticks = load_news_ticks(path)
+        ticks.pop(ident, None)
+        if state:
+            ticks[ident] = {"state": state, "note": note, "when": int(now())}
+        try:
+            _write_list([dict(t, id=i) for i, t in sorted(ticks.items())], path, readable, indent=1)
+        except OSError as e:
+            raise DeskError(f"Could not keep the tick: {e}") from e
+
+
+def news_page(rows, ticks):
+    """{"count", "open", "good", "problem", "groups": [{"day", "rows": [row + state, note, when]}]}: newest day first,
+    the list's own order inside a day."""
+    days, tally = {}, {"good": 0, "problem": 0}
+    for r in rows:
+        t = ticks.get(r["id"]) or {"state": "", "note": "", "when": 0}
+        if t["state"]:
+            tally[t["state"]] += 1
+        days.setdefault(r["day"], []).append({"id": r["id"], "title": r["title"], "try": r["try"], "right": r["right"],
+                                              "setting": r["setting"], "state": t["state"], "note": t["note"], "when": t["when"]})
+    return {"count": len(rows), "open": len(rows) - tally["good"] - tally["problem"], "good": tally["good"],
+            "problem": tally["problem"], "groups": [{"day": d, "rows": days[d]} for d in sorted(days, reverse=True)]}
+# ---- Report a problem: everything a bug hunt asks for in one zip file on this PC. Nothing is sent anywhere.
+
+REPORT_DIR = "ProblemReports"
+REPORT_LOGS = (GAME_LOG, "generals-stderr-prev.log", "ReleaseCrashInfo.txt", "ReleaseCrashInfoPrev.txt")
+REPORT_LOG_MAX = 32 * 1024 * 1024                   # of a longer diary only the end is packed
+REPORT_FILE_MAX = 1024 * 1024                       # a settings file is small; anything larger is left out and named
+
+
+def problem_report(user_dir, run_dir, settings_path=SETTINGS, now=time.localtime, log_max=REPORT_LOG_MAX,
+                   file_max=REPORT_FILE_MAX):
+    """Pack the game's diary and crash note, the settings files of the user folder, BUILD.txt, the newest save and
+    Field Desk's own settings into <user_dir>\\ProblemReports\\problem-<date>-<time>.zip, with a report.txt that lists
+    them. Only reads the game's files. {"file", "bytes", "files"} (report.txt is not counted)."""
+    import zipfile
+    if not user_dir or not os.path.isdir(user_dir):
+        raise DeskError("The game's settings folder is not there.")
+    packed, notes = [], []                           # [(name in the zip, bytes)], lines for report.txt
+
+    def read(path, limit, tail):
+        try:
+            size = os.path.getsize(path)
+            if size > limit and not tail:
+                notes.append(f"{os.path.basename(path)}: left out, {size} bytes is more than a settings file has")
+                return None
+            with open(path, "rb") as f:
+                if size > limit:
+                    f.seek(size - limit)
+                    notes.append(f"{os.path.basename(path)}: only its last {limit} bytes of {size}")
+                return f.read()
+        except OSError as e:
+            if not isinstance(e, FileNotFoundError):
+                notes.append(f"{os.path.basename(path)}: could not be read ({e.strerror or e})")
+            return None
+
+    wanted = [(os.path.join(user_dir, n), n, log_max, True) for n in REPORT_LOGS]
+    try:
+        plain = sorted(n for n in os.listdir(user_dir) if os.path.isfile(os.path.join(user_dir, n)))
+    except OSError:
+        plain = []
+    wanted += [(os.path.join(user_dir, n), n, file_max, False) for n in plain
+               if n not in REPORT_LOGS and (n.lower().endswith(".ini") or (n.lower().endswith(".txt") and n.startswith("GX")))]
+    wanted.append((os.path.join(run_dir or "", "BUILD.txt"), "BUILD.txt", file_max, False))
+    saves = os.path.join(user_dir, SAVE_DIR)
+    try:
+        newest = max((n for n in os.listdir(saves) if n.lower().endswith(".sav")),
+                     key=lambda n: os.path.getmtime(os.path.join(saves, n)), default=None)
+    except OSError:
+        newest = None
+    if newest:
+        wanted.append((os.path.join(saves, newest), "Save/" + newest, log_max, False))
+    wanted.append((settings_path, "FieldDesk/" + os.path.basename(settings_path), file_max, False))
+
+    found = [(name, data) for path, name, limit, tail in wanted for data in [read(path, limit, tail)] if data is not None]
+    if not any(name in REPORT_LOGS or name.lower().endswith(".ini") for name, _ in found):
+        raise DeskError("There is nothing to pack yet: the game has not written a diary or a settings file.")
+    when = now()
+    build = build_info(run_dir) if run_dir else {}
+    lines = ["Field Desk problem report", "Made: " + time.strftime("%Y-%m-%d %H:%M:%S", when),
+             "Build: " + (f"{build.get('ref', '?')} {build.get('commit', '?')}" if build else "no BUILD.txt found"), "",
+             "Files:"] + [f"  {name}  {len(data)} bytes" for name, data in found]
+    if notes:
+        lines += ["", "Notes:"] + ["  " + n for n in notes]
+    folder = os.path.join(user_dir, REPORT_DIR)
+    stamp, target, n = time.strftime("problem-%Y-%m-%d-%H%M%S", when), None, 1
+    try:
+        os.makedirs(folder, exist_ok=True)
+        while target is None or os.path.exists(target):
+            target = os.path.join(folder, stamp + ("" if n == 1 else f"-{n}") + ".zip")
+            n += 1
+        with zipfile.ZipFile(target + ".new", "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("report.txt", "\n".join(lines) + "\n")
+            for name, data in found:
+                z.writestr(name, data)
+        os.replace(target + ".new", target)
+    except OSError as e:
+        raise DeskError(f"Could not write the report: {e}") from e
+    return {"file": target, "bytes": os.path.getsize(target), "files": len(found)}

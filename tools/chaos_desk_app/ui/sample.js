@@ -60,7 +60,7 @@
     engine_fixes: [{ key: "PassengersOffGrid", name: "Passengers stay out of the collision grid", note: "A change of the map border no longer puts every passenger back in. It made GLA07 and GLA08 lag once Heroic Comanches flew.", on: true, required: true }, { key: "AiDozerSearchOnce", name: "The enemy looks for a dozer once, not once per lost building", note: "A computer player with a wrecked base and no dozer searched every unit and every unit type again for each building it wanted back, every 2 seconds. A small hitch on a steady beat.", on: true, required: true }],
     hud: { icons: true, bar: "usage", picture: false, theme: true },
     rings: true,
-    ring_look: { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: true },
+    ring_look: { look: "scope-lock", choices: ["Classic", "Lite", "Busy", "hud-glow", "bar-scope", "scope-ruler", "scope-lock", "dash-glow", "spokes", "zone", "soft-zone", "radar"], names: { "hud-glow": "A HUD Glow", "bar-scope": "B Bar Scope", "scope-ruler": "C Scope Ruler", "scope-lock": "D Scope Lock", "dash-glow": "E Dash Glow", "spokes": "F Spokes", "zone": "G Zone", "soft-zone": "H Soft Zone", "radar": "I Radar" }, ready: true },
     guard: { mode: "hold", choices: ["plain", "close", "hold"] },
     subtitles: true,
     subtitles_eva: true,
@@ -78,7 +78,7 @@
     portrait_look: "hd",
     both_generals: true,
     side_pictures: { usa: { on: true, path: "D:\\Pictures\\general-usa.png" }, china: { on: false, path: "" }, gla: { on: false, path: "" } },
-    setting_pictures: ["aim circles", "both generals at the end", "build tabs", "challenge medals", "faction logo", "general icon", "general portrait", "selected units", "skirmish medals", "tooltip cards"],
+    setting_pictures: ["aim circles", "both generals at the end", "build tabs", "challenge medals", "faction logo", "general icon", "general portrait", "selected units", "skirmish medals", "tooltip cards"].concat(["classic", "lite", "busy", "hud-glow", "bar-scope", "scope-ruler", "scope-lock", "dash-glow", "spokes", "zone", "soft-zone", "radar"].map(function (c) { return "ring look: " + c; })),
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
@@ -126,6 +126,7 @@
     escort: true,
     scene_skip: true,
     capture_bar: true,
+    map_counts: true,
     online_play: false,
     official_launcher: true,
     groups_all_fire: true,
@@ -136,6 +137,7 @@
     salvage: { on: true, cost: 4000, seconds: 60 },
     girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
+    report: { note: "" },
     zoom: { height: 450, choices: [310, 350, 400, 450, 500, 600] },
     steps: { now: 60, have: [60, 30] },
     hotkeys: { on: true, corner: "BottomLeft", corners: ["BottomLeft", "BottomRight", "TopLeft", "TopRight"] },
@@ -164,6 +166,7 @@
   };
   // Stand-in pictures for looking at the page in a browser: drawn here, never the game's own art.
   window.sampleAddonPicture = function (name, large) {       // a drawing, so the page can be looked at without files
+    if (/^ring look: /.test(name)) return "../../../previews/ring-look/" + name.slice(11) + ".jpg";   // the real pictures, when they are on this PC
     var hue = (name.length * 47) % 360, w = large ? 1200 : 480, h = large ? 900 : 270;
     var svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 " + w + " " + h + "'>"
       + "<rect width='100%' height='100%' fill='hsl(" + hue + ",30%,22%)'/>";
@@ -226,6 +229,28 @@
       { what: "Game diary and logs", kind: "", bytes: 76000, files: 2 }];
   };
   state.backups = { folder: "D:\\Docs\\Field Desk backups", count: 3, last: "2026-12-20 201500", when: 1797721200, note: "" };
+  state.news = { count: 6, open: 3, good: 2, problem: 1, groups: [
+    { day: "2027-01-01", rows: [
+      { id: "fair-eyes", title: "Fair eyes", setting: "Fair eyes", state: "", note: "", when: 0,
+        try: "Play a mission and sit just outside an enemy base with long-range units.",
+        right: "Enemies leave you alone until they see you or you hit them. Are the defenders too passive?" }] },
+    { day: "2026-12-31", rows: [
+      { id: "capture-bar", title: "Capture bar", setting: "Capture bar", state: "good", note: "", when: 1798700000,
+        try: "Capture a building. Let an enemy capture one of yours. Walk the soldier off.",
+        right: "A bar in your colour with the seconds left; the enemy's in their colour with a red blinking edge." },
+      { id: "wrecks-stay", title: "Wrecks stay", setting: "", state: "problem", note: "GLA04, minute 40: tanks drove around a wreck pile", when: 1798700000,
+        try: "Play a long match. The row is on Settings, Battle effects: Wrecks stay.",
+        right: "Wrecks lie there to the end. Units drive freely and you can build on them." },
+      { id: "scene-skip", title: "Skip scenes with Space", setting: "Skip scenes with Space", state: "", note: "", when: 0,
+        try: "Start a mission with an opening scene (USA01, GLA06) and press Space.",
+        right: "\"Space: skip\" stands in the bottom right corner and the scene runs to its end." },
+      { id: "groups-all-fire", title: "Groups all fire", setting: "Groups all fire", state: "", note: "", when: 0,
+        try: "Send 15 or more tanks at a building or a parked enemy.",
+        right: "The back row fires too, and no tanks park inside each other." }] },
+    { day: "2026-12-30", rows: [
+      { id: "promotion-speed", title: "Promotion speed", setting: "Promotion speed", state: "good", note: "", when: 1798600000,
+        try: "Set Promotion speed to 200% and start a new match.",
+        right: "The gold ring fills twice as fast." }] }] };
   state.replays = { found: true, rows: [
     { file: "00000000.rep", folder: "Replays", when: 1798150000, seconds: 2710, map: "USA11 Chaos Laser - Soft", players: ["ME"], computers: ["Hard", "Hard", "Brutal"], bytes: 9400000, last: true, read: true },
     { file: "20261224_124235.rep", folder: "ArchivedReplays", when: 1798090875, seconds: 80, map: "CrownFlat32ZHv1", players: ["ME"], computers: ["Easy"], bytes: 927831, last: false, read: true },
@@ -316,6 +341,7 @@
     if (name === "set_escort") state.escort = args[0];
     if (name === "set_scene_skip") state.scene_skip = args[0];
     if (name === "set_capture_bar") state.capture_bar = args[0];
+    if (name === "set_map_counts") state.map_counts = args[0];
     if (name === "set_online_play") state.online_play = args[0];
     if (name === "set_groups_all_fire") state.groups_all_fire = args[0];
     if (name === "set_fair_eyes") state.fair_eyes = args[0];
@@ -361,6 +387,7 @@
     if (name === "set_strikes") state.strikes[args[0]] = args[1];
     if (name === "set_hotkeys") state.hotkeys[args[0]] = args[1];
     if (name === "set_recorder") state.recorder = args[0];
+    if (name === "problem_report") state.report = { note: "problem-2027-01-01-120409.zip, 31 files, 2840 KB" };
     if (name === "set_zoom") state.zoom.height = args[0];
     if (name === "set_font") { state.font.name = args[0]; state.font.file = args[0] ? "D:\\Fonts\\" + args[0] : ""; }
     if (name === "remove_picture") { if (args[0]) state.side_pictures[args[0]] = { on: false, path: "" }; else state.hud.picture = false; }
@@ -374,6 +401,14 @@
     if (name === "backup") state.backups = { folder: "D:\\Docs\\Field Desk backups", count: 4, last: "2026-12-25 121004", when: 1798153011, note: "58 files copied to 2026-12-25 121004" };
     if (name === "remove_shots") { state.shots.rows = state.shots.rows.filter(function (r) { return args[0].indexOf(r.file) < 0; }); state.shots.count = state.shots.rows.length; }
     if (name === "remove_shot") { state.shots.rows = state.shots.rows.filter(function (r) { return r.file !== args[0]; }); state.shots.count = state.shots.rows.length; }
+    if (name === "set_news_tick") {
+      var tally = { "": 0, good: 0, problem: 0 };
+      state.news.groups.forEach(function (g) { g.rows.forEach(function (r) {
+        if (r.id === args[0]) { r.state = args[1]; r.note = args[1] === "problem" ? args[2] : ""; }
+        tally[r.state]++;
+      }); });
+      state.news.open = tally[""]; state.news.good = tally.good; state.news.problem = tally.problem;
+    }
     if (name === "set_option") state.options[args[0]] = args[1];
     if (name === "set_display_mode") state.graphics.display_mode = args[0];
     if (name === "set_cool_card") state.graphics.cool_card.on = args[0];

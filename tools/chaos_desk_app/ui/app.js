@@ -139,6 +139,7 @@
     "Rebuild what I lost": "wrench",
     "Promotion speed": "star",
     "Capture bar": "flag",
+    "What is on a map": "map",
     "Online play": "globe",
     "Mission subtitles": "speech",
     "Skip scenes with Space": "film",
@@ -153,6 +154,7 @@
     "EVA\u2019s words too": "bell",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
+    "Report a problem": "alert",
     "Font for the whole game": "type",
     "Names on buttons": "tag",
     "Badges on buttons": "medal",
@@ -756,10 +758,42 @@
       "Rings when you select a defense or place one. Holding Caps Lock shows all your defenses either way.", "",
       function (on) { call("set_rings", on); }));
     var rl = state.ring_look || { look: "Classic", choices: ["Classic", "Lite", "Busy"], ready: false };
-    rings.appendChild(pickRow("Ring look",
-      "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. Enemy rings and strike rings stay Classic."
-        + (rl.ready ? "" : " The pictures for Lite and Busy are not in your game folder yet, so the game draws Classic."), "",
-      buttons("Ring look", rl.choices.map(function (c) { return [c, c]; }), rl.look, function (v) { call("set_ring_look", v); })));
+    var ringRow = pickRow("Ring look",
+      "How your own range rings are drawn: Classic is the plain line, Lite and Busy have their own look for USA, China and GLA. A to I are the nine tactical looks. Point at a look to see its picture. Enemy rings and strike rings stay Classic."
+        + (rl.ready ? "" : " The pictures for the looks are not in your game folder yet, so the game draws Classic."), "",
+      buttons("Ring look", rl.choices.map(function (c) { return [c, (rl.names || {})[c] || c]; }), rl.look, function (v) { call("set_ring_look", v); }));
+    ringRow.classList.add("many");
+    var lookKey = function (c) { return "ring look: " + c.toLowerCase(); };
+    var hasLook = function (c) { return (state.setting_pictures || []).indexOf(lookKey(c)) >= 0; };
+    if (rl.choices.some(hasLook)) {                    // a picture of the look: yours, or the one under the mouse
+      var lookView = el("span", "lookview"), lookShot = el("button", "shot"), lookCap = el("span", "cap"), lookShown = null;
+      lookShot.type = "button";
+      lookShot.title = "See the picture";
+      var showLook = function (c) {
+        var nm = (rl.names || {})[c] || c;
+        lookShown = c;
+        lookShot.style.backgroundImage = "";
+        lookShot.classList.remove("got");
+        lookShot.disabled = !hasLook(c);
+        lookShot.setAttribute("aria-label", "Picture of the ring look " + nm);
+        lookCap.textContent = nm + (c === rl.look ? " (your look)" : "") + (hasLook(c) ? "" : ": no picture of it yet");
+        if (hasLook(c)) askPicture("setting_picture", lookKey(c), true, function (uri) {
+          if (lookShown === c && uri) { lookShot.style.backgroundImage = "url(" + JSON.stringify(uri) + ")"; lookShot.classList.add("got"); }
+        });
+      };
+      lookShot.addEventListener("click", function () { openPicture("Ring look: " + ((rl.names || {})[lookShown] || lookShown), "", "setting_picture", lookKey(lookShown)); });
+      var lookBox = ringRow.querySelector(".choice");
+      [].forEach.call(lookBox.children, function (btn, i) {
+        btn.addEventListener("mouseenter", function () { showLook(rl.choices[i]); });
+        btn.addEventListener("focus", function () { showLook(rl.choices[i]); });
+      });
+      lookBox.addEventListener("mouseleave", function () { showLook(rl.look); });
+      lookView.appendChild(lookShot);
+      lookView.appendChild(lookCap);
+      ringRow.querySelector(".ctl").appendChild(lookView);
+      showLook(rl.look);
+    }
+    rings.appendChild(ringRow);
     rings.appendChild(withPicture(flipRow(state.aim_circles !== false, false, "Aim circles",
       "The circle under the mouse while you aim Guard, a power or an area weapon moves, closes in and flashes on the click, and selected guards show the spot they hold. Off gives the game\u2019s plain circle.", "",
       function (on) { call("set_aim_circles", on); }), "Aim circles", "Six shots from a loaded game: gold is Guard, the other colours are powers"));
@@ -875,6 +909,9 @@
     captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
       "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
       function (on) { call("set_capture_bar", on); }));
+    captureBar.appendChild(flipRow(state.map_counts !== false, false, "What is on a map",
+      "A map\u2019s picture in the game\u2019s menus says how many supply places and tech buildings the map has, beside the small marks the game already puts on it.", "",
+      function (on) { call("set_map_counts", on); }));
     var online = $("online-play");
     online.innerHTML = "";
     online.appendChild(flipRow(state.online_play === true, false, "Online play",
@@ -954,6 +991,16 @@
     rec.appendChild(flipRow(state.recorder !== false, false, "Flight recorder",
       "The game keeps a diary while you play: what the new features did, pictures of them, and frame timing. Your screenshot key leaves a mark in it.", "",
       function (on) { call("set_recorder", on); }));
+    var pack = el("button", "quiet out"), packIcon = el("span", "ic");
+    pack.type = "button";
+    pack.disabled = !!state.busy;
+    window.setIcon(packIcon, "box");
+    pack.appendChild(packIcon);
+    pack.appendChild(el("span", "label", "Pack a report"));
+    pack.addEventListener("click", function () { call("problem_report"); });
+    rec.appendChild(pickRow("Report a problem",
+      "Something went wrong in a match? One click packs the game\u2019s diary, the last crash note, your settings, the build name and your newest save into one zip file, and opens its folder. It stays on this PC: nothing is sent anywhere.",
+      state.report && state.report.note ? "Made " + state.report.note : "", pack, false));
     var corner = $("hotkey-corner");
     corner.innerHTML = "";
     rowHead(corner, "Letter corner");
@@ -2006,6 +2053,117 @@
     });
   }
 
+  // ---- the What's new page: what came with the newest builds, each with its check; the ticks are the user's own
+  var newsDrawn = null, newsOpenOnly = false, newsNoteOpen = "";
+
+  function longDay(ymd) {
+    var p = ymd.split("-");
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  }
+
+  function newsMark(cls, icon, words, on, click) {
+    var b = el("button", "mark " + cls), ic = el("span", "ic");
+    b.type = "button";
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    ic.setAttribute("data-size", "15");
+    window.setIcon(ic, icon);
+    b.appendChild(ic);
+    b.appendChild(el("span", "label", words));
+    b.addEventListener("click", click);
+    return b;
+  }
+
+  function newsWords(label, text) {
+    var p = el("p", "words");
+    p.appendChild(el("b", "", label));
+    p.appendChild(el("span", "", text));
+    return p;
+  }
+
+  function showSettingOf(name) {
+    page = "settings";
+    showPage();
+    var row = settingRows().filter(function (r) { return r.name === name; })[0];
+    if (row) goToSetting(row);
+  }
+
+  function drawNews() {
+    var p = state && state.news, chip = $("news-chip");
+    chip.hidden = !(p && p.open);
+    chip.textContent = p ? String(p.open) : "";
+    var typing = document.activeElement && document.activeElement.classList.contains("newsnote");
+    var mark = JSON.stringify(p) + newsOpenOnly + newsNoteOpen;
+    if (mark === newsDrawn || typing) return;
+    newsDrawn = mark;
+    var list = $("news-list");
+    list.innerHTML = "";
+    $("news-open-only").setAttribute("aria-pressed", newsOpenOnly ? "true" : "false");
+    $("news-open-only").hidden = !(p && p.count);
+    $("news-lead").textContent = !p || !p.count ? "Nothing new is listed."
+      : p.count + " things came with the newest builds. " + (p.open ? p.open + " not tried yet" : "You tried them all")
+        + (p.good ? ", " + p.good + (p.good === 1 ? " works" : " work") : "")
+        + (p.problem ? ", " + p.problem + (p.problem === 1 ? " has a problem" : " have a problem") : "") + ".";
+    (p ? p.groups : []).forEach(function (g) {
+      var rows = g.rows.filter(function (r) { return !newsOpenOnly || !r.state; });
+      if (!rows.length) return;
+      var box = el("section", "newsday"), head = el("h3"), ul = el("ul", "newslist");
+      var open = g.rows.filter(function (r) { return !r.state; }).length;
+      head.appendChild(el("span", "", "In your game since " + longDay(g.day)));
+      head.appendChild(el("span", "n", open ? open + " not tried" : "all tried"));
+      box.appendChild(head);
+      rows.forEach(function (r) {
+        var li = el("li", r.state || ""), top = el("div", "newstop"), marks = el("div", "marks");
+        top.appendChild(el("span", "name", r.title));
+        if (r.setting) {
+          var go = el("button", "goto", "Show its switch");
+          go.type = "button";
+          go.addEventListener("click", function () { showSettingOf(r.setting); });
+          top.appendChild(go);
+        }
+        li.appendChild(top);
+        marks.appendChild(newsMark("good", "check", "Works", r.state === "good", function () {
+          newsNoteOpen = "";
+          call("set_news_tick", r.id, r.state === "good" ? "" : "good", "");
+        }));
+        marks.appendChild(newsMark("problem", "alert", "Problem", r.state === "problem", function () {
+          newsNoteOpen = r.state === "problem" ? "" : r.id;
+          call("set_news_tick", r.id, r.state === "problem" ? "" : "problem", "");
+        }));
+        li.appendChild(marks);
+        if (r.try) li.appendChild(newsWords("Try", r.try));
+        if (r.right) li.appendChild(newsWords("Right when", r.right));
+        if (r.state === "problem") {
+          var line = el("div", "noterow");
+          if (newsNoteOpen === r.id || !r.note) {
+            var box2 = el("input", "newsnote"), keep = el("button", "quiet", "Keep note");
+            box2.type = "text";
+            box2.maxLength = 300;
+            box2.value = r.note;
+            box2.placeholder = "What went wrong? Which mission, which minute?";
+            box2.setAttribute("aria-label", "What went wrong with " + r.title);
+            keep.type = "button";
+            var send = function () { newsNoteOpen = ""; box2.blur(); call("set_news_tick", r.id, "problem", box2.value); };
+            keep.addEventListener("click", send);
+            box2.addEventListener("keydown", function (e) { if (e.key === "Enter") send(); });
+            line.appendChild(box2);
+            line.appendChild(keep);
+          } else {
+            var change = el("button", "goto", "Change note");
+            change.type = "button";
+            change.addEventListener("click", function () { newsNoteOpen = r.id; drawNews(); });
+            line.appendChild(el("span", "said", "\u201C" + r.note + "\u201D"));
+            line.appendChild(change);
+          }
+          li.appendChild(line);
+        }
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      list.appendChild(box);
+    });
+    if (p && p.count && !list.firstChild) list.appendChild(el("p", "newsdone", "Nothing left to try. Well played."));
+  }
+
   // ---- the Screenshots page: the game's screenshots by day; nothing here changes anything
   var shotsDrawn = null, picking = false, picked = {};
 
@@ -2083,6 +2241,9 @@
 
   function showPage() {
     drawBackup();
+    drawNews();
+    $("news-page").hidden = page !== "news";
+    $("page-news").setAttribute("aria-pressed", page === "news" ? "true" : "false");
     drawReplays();
     $("replays-page").hidden = page !== "replays";
     $("page-replays").setAttribute("aria-pressed", page === "replays" ? "true" : "false");
@@ -2290,6 +2451,8 @@
   $("open-backups").addEventListener("click", function () { call("open_folder", "backups"); });
   $("page-replays").addEventListener("click", function () { page = "replays"; showPage(); call("state"); });
   $("open-replays").addEventListener("click", function () { call("open_folder", "replays"); });
+  $("page-news").addEventListener("click", function () { page = "news"; showPage(); call("state"); });
+  $("news-open-only").addEventListener("click", function () { newsOpenOnly = !newsOpenOnly; drawNews(); });
   $("viewer-open").addEventListener("click", function () { if (viewerOpens) viewerOpens(); });
   $("viewer-bin").addEventListener("click", function () {
     if (!viewerBins) return;
@@ -2351,7 +2514,7 @@
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
-    if (["mods", "settings", "keys", "saves", "maps", "shots", "replays"].indexOf(page) < 0) page = "mods";
+    if (["mods", "settings", "keys", "saves", "maps", "shots", "replays", "news"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(graphics|sound|controls|screen|effects|person|patches|storage)/) || [])[1] || "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";

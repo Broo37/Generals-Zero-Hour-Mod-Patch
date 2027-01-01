@@ -16,6 +16,7 @@
     <button type="button" id="page-saves" aria-pressed="false"><span class="ic" data-icon="save"></span>Saves</button>
     <button type="button" id="page-shots" aria-pressed="false"><span class="ic" data-icon="camera"></span>Screenshots</button>
     <button type="button" id="page-replays" aria-pressed="false"><span class="ic" data-icon="film"></span>Replays</button>
+    <button type="button" id="page-news" aria-pressed="false"><span class="ic" data-icon="star"></span>What&#8217;s new<span class="chip" id="news-chip" hidden title="Not tried yet"></span></button>
   </nav>
   <p class="build" id="build"></p>
   <button type="button" class="gear" id="page-settings" aria-pressed="false" aria-label="Settings" title="Settings">
@@ -156,6 +157,20 @@
     <button type="button" class="quiet out" id="open-backups"><span class="ic" data-icon="folder"></span>Open backups folder</button>
     <span id="backup-state"></span>
   </p>
+ </div>
+
+ <div class="keys news" id="news-page" hidden>
+  <div class="keyshead">
+    <div class="title">
+      <h2>What&#8217;s new</h2>
+      <p id="news-lead"></p>
+    </div>
+    <div class="find">
+      <button type="button" class="quiet" id="news-open-only" aria-pressed="false"><span class="ic" data-icon="eye"></span><span class="label">Show not tried only</span></button>
+    </div>
+  </div>
+  <div id="news-list"></div>
+  <p class="keysnote">Your ticks and notes stay on this PC, beside Field Desk&#8217;s settings. Nothing here changes the game.</p>
  </div>
 
  <div class="keys saves replays" id="replays-page" hidden>

@@ -1799,7 +1799,7 @@ class RingsAndFontTests(unittest.TestCase):
         self.assertTrue(cd.build_has(cd.LIVE_MARK, run))
 
     def test_ring_look_is_classic_until_picked_and_keeps_the_other_lines(self):
-        self.assertEqual(cd.ring_look(""), {"look": "Classic", "choices": ["Classic", "Lite", "Busy"], "ready": False})
+        self.assertEqual(cd.ring_look(""), {"look": "Classic", "choices": ["Classic", "Lite", "Busy", "hud-glow", "bar-scope", "scope-ruler", "scope-lock", "dash-glow", "spokes", "zone", "soft-zone", "radar"], "names": {c: cd.RING_LOOK_NAMES.get(c, c) for c in cd.RING_LOOKS}, "ready": False})
         self.assertEqual(cd.ring_look(self.user)["look"], "Classic")
         with open(os.path.join(self.user, "GXRings.ini"), "w") as f:
             f.write("Rings = Off\nDashes = Pieces\nlook = busy\n")
@@ -1816,6 +1816,21 @@ class RingsAndFontTests(unittest.TestCase):
         with self.assertRaises(cd.DeskError) as e:
             cd.set_ring_look(self.user, "Lite", running=lambda: True)
         self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+
+    def test_ring_look_writes_the_games_word_for_a_tactical_look(self):
+        cd.set_ring_look(self.user, "scope-lock", running=lambda: False)
+        with open(os.path.join(self.user, "GXRings.ini")) as f:
+            self.assertEqual(f.read().split(), "Look = scope-lock".split())
+        got = cd.ring_look(self.user)
+        self.assertEqual((got["look"], got["names"]["scope-lock"], got["names"]["Lite"]), ("scope-lock", "D Scope Lock", "Lite"))
+        self.assertEqual(len(got["choices"]), 12)
+        with self.assertRaises(cd.DeskError):
+            cd.set_ring_look(self.user, "D Scope Lock", running=lambda: False)     # the shown name is not the game's word
+
+    def test_every_ring_look_has_a_place_for_its_preview_picture(self):
+        for look in cd.RING_LOOKS:
+            self.assertEqual(cd.SETTING_PICTURES[f"ring look: {look.lower()}"], f"previews/ring-look/{look.lower()}.jpg")
+        self.assertEqual(cd.setting_picture_file("Ring look: Radar", repo=self.user), "")      # not on this PC: no picture
 
     def test_ring_look_is_ready_with_its_layer_list_and_pictures(self):
         self.assertFalse(cd.ring_look(self.user)["ready"])
@@ -2323,6 +2338,16 @@ class EscortAndPromotionTests(unittest.TestCase):
         self.assertIs(cd.scene_skip_on(self.user), False)
         cd.set_scene_skip(self.user, True, running=self.closed)
         self.assertIs(cd.scene_skip_on(self.user), True)
+
+    def test_the_map_counts_switch_is_on_and_writes_its_line(self):
+        self.assertIs(cd.map_counts_on(""), True)
+        self.assertIs(cd.map_counts_on(self.user), True)
+        with self.assertRaises(cd.DeskError):
+            cd.set_map_counts(self.user, False, running=lambda: True)
+        cd.set_map_counts(self.user, False, running=self.closed)
+        self.assertEqual((self.text(), cd.map_counts_on(self.user)), ("MapCounts = 0\r\n", False))
+        cd.set_map_counts(self.user, True, running=self.closed)
+        self.assertIs(cd.map_counts_on(self.user), True)
 
     def test_the_capture_bar_switch_is_on_and_writes_its_line(self):
         self.assertIs(cd.capture_bar_on(""), True)
