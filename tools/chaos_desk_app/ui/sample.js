@@ -81,6 +81,7 @@
     setting_pictures: ["aim circles", "both generals at the end", "build tabs", "challenge medals", "faction logo", "general icon", "general portrait", "selected units", "skirmish medals", "tooltip cards"].concat(["classic", "lite", "busy", "hud-glow", "bar-scope", "scope-ruler", "scope-lock", "dash-glow", "spokes", "zone", "soft-zone", "radar"].map(function (c) { return "ring look: " + c; })),
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
+      {"part": "Blasts", "key": "BigBlasts", "value": 0, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Big 3D explosions", "note": "Fuel air bombs and the MOAB are one rolling cloud of fire, dust and smoke. Works with the Native renderer only.", "cost": "Costs some FPS"},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
       {"part": "Blasts", "key": "Craters", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "shadow-flat", "name": "Craters", "note": "Big blasts leave a dent in the ground. For the eye only: units drive over it as before.", "cost": ""},
       {"part": "Blasts", "key": "ShockwaveRings", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "rings", "name": "Shockwave rings", "note": "A ring of dust runs out from big blasts.", "cost": ""},
@@ -352,7 +353,7 @@
     if (name === "set_auto_save") state.auto_save.minutes = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
-    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
+    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" || r.key === "BigBlasts" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
     if (name === "set_first_person") state.first_person.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
     if (name === "reset_first_person") state.first_person.forEach(function (r) { r.value = r.usual; });
     if (name === "set_first_person" || name === "reset_first_person") {      // as cd.first_person counts them

@@ -877,6 +877,8 @@ off and on are a line of buttons: Camera shake, Round fog edge, Rain. All of the
   small; all of them together about a fifth of the frame rate in a staged big fight.
 - **Skidding planes** (`PlaneSkid`, fork branch `plane-skid`, 2026-12-31): on without its line, as its neighbours. An older game
   build does not know the line. The rules are in `GXPlaneSkid.h` in the fork.
+- **Big 3D explosions** (`BigBlasts`, fork branch `big-blasts`, 2027-01-01): OFF without its line, and "All of them" leaves it
+  off, as the 3D toxin fog. Fuel air bombs and the MOAB; Native renderer only, on another one the classic blasts stay.
 - "Soft fog of war" on the Graphics page is Vanguard's own (the fog fades in time); "Round fog edge" here is the fog's shape.
 
 Needs a game build with those branches; an older one does not know the lines and ignores them.
