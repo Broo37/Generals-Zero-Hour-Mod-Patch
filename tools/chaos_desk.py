@@ -1518,7 +1518,7 @@ COSTS_MOST, COSTS_SOME = "Costs the most FPS", "Costs some FPS"
 # With two choices the row is a switch, with more a line of buttons. Keep the values in step with the game's.
 BATTLE_LOOKS = (
     ("Blasts", "NewFire", 1, OFF_ON, "heat", "New fire", "Flames and fireballs roll and burn out instead of being one flat picture.", ""),
-    ("Blasts", "BigBlasts", 0, OFF_ON, "burst", "Big 3D explosions", "Fuel air bombs and the MOAB are one rolling cloud of fire, dust and smoke. Works with the Native renderer only.", COSTS_SOME),
+    ("Blasts", "BigBlasts", 0, OFF_ON, "burst", "Big 3D explosions", "Fuel air bombs and the MOAB are one rolling cloud of fire, dust and smoke. Works with the Native renderer only.", ""),
     ("Blasts", "BattleScars", 1, OFF_ON, "texture", "Battle scars", "Burn marks stay on the ground for 15 minutes.", ""),
     ("Blasts", "Craters", 1, OFF_ON, "shadow-flat", "Craters", "Big blasts leave a dent in the ground. For the eye only: units drive over it as before.", ""),
     ("Blasts", "ShockwaveRings", 1, OFF_ON, "rings", "Shockwave rings", "A ring of dust runs out from big blasts.", ""),

@@ -879,6 +879,7 @@ off and on are a line of buttons: Camera shake, Round fog edge, Rain. All of the
   build does not know the line. The rules are in `GXPlaneSkid.h` in the fork.
 - **Big 3D explosions** (`BigBlasts`, fork branch `big-blasts`, 2027-01-01): OFF without its line, and "All of them" leaves it
   off, as the 3D toxin fog. Fuel air bombs and the MOAB; Native renderer only, on another one the classic blasts stay.
+  No cost in words: with the battle frozen it ran as fast as the old fire or faster (374 against 366 FPS, 340 against 254).
 - "Soft fog of war" on the Graphics page is Vanguard's own (the fog fades in time); "Round fog edge" here is the fog's shape.
 
 Needs a game build with those branches; an older one does not know the lines and ignores them.
