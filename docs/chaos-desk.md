@@ -12,7 +12,7 @@ Design: [specs/2026-12-23-vanguard-launcher-design.md](superpowers/specs/2026-12
 
 ## Start it
 
-Desktop shortcut **Field Desk** (icon `tools\chaos_desk_app\field-desk.ico`: a star over two stripes) (made by `tools\chaos_desk_app\make_shortcut.ps1`), or:
+Desktop shortcut **Field Desk** (icon `tools\chaos_desk_app\field-desk.ico`: since 2027-01-02 a folding table with a map under three gold stars on a blue badge) (made by `tools\chaos_desk_app\make_shortcut.ps1`), or:
 
 ```powershell
 pythonw -I tools\chaos_desk_app\app.py
@@ -1057,3 +1057,16 @@ counter before its first count.
 
 User checks: (1) the side menu shows the new pages and every old row is still somewhere; (2) More opens and closes;
 (3) change a few rows, search once, then What you use shows the counts; (4) the search box still jumps to the right row.
+
+## A better Field Desk logo (2027-01-02)
+
+The user: "field desk logo we use is first version can we make better version". Codex drew three options in the
+finish of the game's crest (sheet: `previews/field-desk-logo-options.png`, not in git); the user left the pick to
+Claude: B, the commander's desk (a folding table with a map, three gold stars, blue badge), because it says "field
+desk" and its blue is told apart from the red crest in the taskbar. `field-desk.ico` holds the drawing at 256 to 64
+pixels and a simplified one (no map details) at 48 to 16. `ui/desk.png` (64 px, the simplified one) stands before
+the words "Field Desk" in the top bar. The shortcut reads the same .ico file, so it needs no new shortcut.
+Sources and briefs are in the git-ignored `dist\field-desk-logo`.
+
+User checks: (1) the desktop shortcut and the taskbar show the new blue logo (Windows may show the old one until
+its icon cache refreshes); (2) the small logo stands before "Field Desk" in the top bar.
