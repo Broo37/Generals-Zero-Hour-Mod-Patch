@@ -1311,6 +1311,20 @@ def set_fair_eyes(user_dir, on, running=None):
     _hud_write(user_dir, "FairEyes", 1 if on else 0)
 
 
+def rebuild_lost_on(user_dir):
+    """Lost buildings stay on a list and Ctrl+R has them rebuilt: "RebuildLost" in GXHud.ini, on unless the line is there
+    and is not a number other than 0 (the game: GameClient/GXRebuildLost.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("rebuildlost")
+    return True if value is None else _number(value) != 0
+
+
+def set_rebuild_lost(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "RebuildLost", 1 if on else 0)
+
+
 PROMOTION_SPEEDS = (50, 100, 150, 200, 300, 500)    # percent; the game takes any number from 50 to 500
 
 
