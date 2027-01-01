@@ -3427,6 +3427,79 @@ def set_news_tick(ident, state, note="", path=NEWS_TICKS, now=time.time):
             raise DeskError(f"Could not keep the tick: {e}") from e
 
 
+# ---- What you use: counts of what the user changes, opens and searches on the Settings pages, so that real numbers can
+# say later which rows nobody needs. The page tells of each one (note_use). The file stays on this PC: nothing reads it
+# but the page "What you use", and no report packs it.
+
+USAGE = os.path.join(os.path.dirname(SETTINGS), "usage.json")
+USE_KINDS = ("change", "section", "search", "found")
+USE_NAME_MAX = 120
+SEARCHES_KEEP = 200
+
+
+def _count(value):
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
+def _read_usage(path):
+    """(the counts in `path`, readable), like _read_list for a file that holds an object. What is not a count is left
+    out. A file that is there but cannot be opened right now raises OSError: it is not damaged, so it must stay."""
+    usage = {"since": 0, "rows": {}, "sections": {}, "searches": []}
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return usage, True
+    except (ValueError, RecursionError):
+        return usage, False
+    if not isinstance(data, dict):
+        return usage, False
+    part = {k: data.get(k) if isinstance(data.get(k), dict) else {} for k in ("rows", "sections")}
+    usage["since"] = _count(data.get("since"))
+    usage["rows"] = {n: {k: _count(r.get(k)) for k in ("changed", "found", "last")}
+                     for n, r in part["rows"].items() if isinstance(r, dict)}
+    usage["sections"] = {n: _count(c) for n, c in part["sections"].items() if _count(c)}
+    searches = data.get("searches") if isinstance(data.get("searches"), list) else []
+    usage["searches"] = [{"words": s["words"], "at": _count(s.get("at"))} for s in searches
+                         if isinstance(s, dict) and isinstance(s.get("words"), str)][-SEARCHES_KEEP:]
+    return usage, True
+
+
+def load_usage(path=USAGE):
+    """{"since": the first count's time or 0, "rows": {name: {"changed", "found", "last": the last change's time or 0}},
+    "sections": {name: times opened}, "searches": [{"words", "at"}] oldest first}. Never raises."""
+    try:
+        with _WRITING:                                 # not in the middle of a swap
+            return _read_usage(path)[0]
+    except OSError:
+        return {"since": 0, "rows": {}, "sections": {}, "searches": []}
+
+
+def note_use(kind, name, path=USAGE, now=None):
+    """Count one thing the user did on the Settings pages: "change" = changed the row `name`, "found" = opened it from
+    the search, "section" = opened the page `name`, "search" = looked for the words `name`. Anything else is ignored.
+    Never raises: a count must not stop the row's own work."""
+    try:
+        name = name.strip() if isinstance(name, str) else ""
+        if kind not in USE_KINDS or not name or len(name) > USE_NAME_MAX:
+            return
+        at = int(time.time() if now is None else now)
+        with _WRITING:
+            usage, readable = _read_usage(path)
+            usage["since"] = usage["since"] or at
+            if kind == "search":
+                usage["searches"] = (usage["searches"] + [{"words": name.lower(), "at": at}])[-SEARCHES_KEEP:]
+            elif kind == "section":
+                usage["sections"][name] = usage["sections"].get(name, 0) + 1
+            else:
+                row = usage["rows"].setdefault(name, {"changed": 0, "found": 0, "last": 0})
+                row["changed" if kind == "change" else "found"] += 1
+                if kind == "change":
+                    row["last"] = at
+            _write_list(usage, path, readable, indent=1)
+    except Exception:                                  # noqa: BLE001
+        pass
+
 def news_page(rows, ticks):
     """{"count", "open", "good", "problem", "groups": [{"day", "rows": [row + state, note, when]}]}: newest day first,
     the list's own order inside a day."""

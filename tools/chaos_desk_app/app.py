@@ -79,6 +79,7 @@ class Api:
         self._portrait_dir = os.path.join(os.path.dirname(settings_path), "portraits")
         self._done_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.DONE))
         self._news_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.NEWS_TICKS))
+        self._usage_path = os.path.join(os.path.dirname(settings_path), os.path.basename(cd.USAGE))
         self._backup_note = ""                      # what the last backup of this run did
         self._report_note = ""                      # the last problem report of this run
         self._claude = {"state": "idle", "answer": "", "note": "", "folder": ""}   # Report to Claude: idle, busy, done, failed
@@ -119,7 +120,7 @@ class Api:
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [], "engine_fixes": cd.engine_fixes(),
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
                     "rings": True, "ring_look": cd.ring_look(""), "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "build_tabs": cd.BUILD_TABS_USUAL, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
-                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "news": cd.news_page([], {}), "report": {"note": ""}, "claude": {"state": "idle", "answer": "", "note": "", "folder": "", "ready": False}, "backups": None, "played": cd.play_time([]), "progress": None, "message": self._message}
+                    "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "news": cd.news_page([], {}), "report": {"note": ""}, "claude": {"state": "idle", "answer": "", "note": "", "folder": "", "ready": False}, "backups": None, "played": cd.play_time([]), "usage": cd.load_usage(self._usage_path), "progress": None, "message": self._message}
 
     def _read_state(self):
         mods = self._mods()
@@ -214,6 +215,7 @@ class Api:
             "played": cd.play_time(cd.load_sessions(self._plays_path)),
             "replays": cd.replays_page(self._user_dir, [r["folder"] for g in maps["groups"] for r in g["rows"]]),
             "news": cd.news_page(cd.load_news(), cd.load_news_ticks(self._news_path)),
+            "usage": cd.load_usage(self._usage_path),
             "report": {"note": self._report_note},
             "claude": dict(self._claude, ready=bool(cd.claude_exe())),
             "options": cd.option_settings(self._user_dir) if self._user_dir and os.path.isdir(self._user_dir) else None,
@@ -867,6 +869,10 @@ class Api:
     def set_news_tick(self, ident, state, note=""):
         """What's new: the user's word on one thing ("good", "problem" with a note, "" = not tried)."""
         return self._do(lambda: cd.set_news_tick(ident, state, note, self._news_path))
+
+    def note_use(self, kind, name):
+        """What you use: count one change, page, search or find. The page does not wait for it and gets no answer."""
+        cd.note_use(kind, name, self._usage_path)
 
     def backup(self):
         """Copy the saves and the settings files into a new dated folder beside the game's user folder."""
