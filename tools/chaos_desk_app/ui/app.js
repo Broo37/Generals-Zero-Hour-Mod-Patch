@@ -146,6 +146,9 @@
     "Skip scenes with Space": "film",
     "Automatic saves": "save",
     "Aim circles": "focus",
+    "Builder lines": "hammer",
+    "Aircraft lines": "plane",
+    "Order lines": "follow",
     "Selected units": "shapes",
     "Build tabs": "wrench",
     "Tooltip cards": "tag",
@@ -799,6 +802,17 @@
     rings.appendChild(withPicture(flipRow(state.aim_circles !== false, false, "Aim circles",
       "The circle under the mouse while you aim Guard, a power or an area weapon moves, closes in and flashes on the click, and selected guards show the spot they hold. Off gives the game\u2019s plain circle.", "",
       function (on) { call("set_aim_circles", on); }), "Aim circles", "Six shots from a loaded game: gold is Guard, the other colours are powers"));
+    var ul = state.unit_lines || { builders: true, air: "selected", orders: true };
+    rings.appendChild(withPicture(flipRow(ul.builders !== false, false, "Builder lines",
+      "Dashes in your colour run from each of your builders to the site it is on its way to, with nothing selected. They go when it starts building.", "",
+      function (on) { call("set_unit_line", "builders", on); }), "Builder lines", "From a loaded game"));
+    rings.appendChild(withPicture(pickRow("Aircraft lines",
+      "A thin line straight down from an aircraft, with a small ring on the ground, so you see which spot it is over. Selected: the ones you selected and the one under the mouse. All: every aircraft you can see, in its owner\u2019s colour.", "",
+      buttons("Aircraft lines", [["off", "Off"], ["selected", "Selected"], ["all", "All"]], ul.air || "selected",
+        function (v) { call("set_unit_line", "air", v); })), "Aircraft lines", "From a loaded game"));
+    rings.appendChild(withPicture(flipRow(ul.orders !== false, false, "Order lines",
+      "Dashes along the ground from your selected units to where they go. Green is move, orange attack-move, red attack, gold guard, blue get in, dock or repair.", "",
+      function (on) { call("set_unit_line", "orders", on); }), "Order lines", "From a loaded game"));
     var k = state.strikes || { on: true, seconds: 60, choices: [] };
     rings = $("warnings");
     rings.innerHTML = "";

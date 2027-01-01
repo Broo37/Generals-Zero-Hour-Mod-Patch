@@ -546,6 +546,13 @@ scrolling* (`EnforceMaxCameraHeight`). Sound: *Battle in the main menu* (`ShellM
 `SagePatch.ini`, where one line of the GameData block is changed. That file's `KeyboardScrollSpeedFactor` does nothing: the game
 puts `ScrollFactor` of `Options.ini` over it, and that is the row *Scroll speed*.
 
+**Lines on the map** (Game screen, under Aim circles; asked 2027-01-01, the builder's line seen in Zero Hour Reforged):
+*Builder lines* (`BuilderLines = 1 / 0`): dashes in your colour from each of your builders to the site it is on its way to,
+gone when it builds. *Aircraft lines* (`AirLines`, 0 off, 1 the selected ones and the one under the mouse, 2 all in sight): a
+line straight down to the ground with a small ring. *Order lines* (`OrderLines = 1 / 0`): dashes along the ground from your
+selected units to where they go; green move, orange attack-move, red attack, gold guard, blue get in, dock or repair. All in
+`GXHud.ini`, on without their line (aircraft: 1). Display only. Need a game build with the fork branch `unit-lines` in it.
+
 **Capture bar** (Game screen; asked 2026-12-31, idea from Zero Hour Reforged): a building that is being captured shows a bar
 with the time left, like the one on a building that is being put up, filled with the capturer's colour. For your captures and
 for captures of your buildings; there the edge blinks red. `CaptureBar = 1 / 0` in `GXHud.ini`, on without the line. Needs a
