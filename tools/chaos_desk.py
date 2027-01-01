@@ -1298,6 +1298,19 @@ def set_groups_all_fire(user_dir, on, running=None):
     _hud_write(user_dir, "GroupsAllFire", 1 if on else 0)
 
 
+def fair_eyes_on(user_dir):
+    """Enemy units only pick targets their own side can see: "FairEyes" in GXHud.ini, OFF unless the line is there with a
+    number other than 0 (the game: Common/GXFairEyes.h)."""
+    if not user_dir:
+        return False
+    return _number(_hud_lines(user_dir).get("faireyes")) != 0
+
+
+def set_fair_eyes(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "FairEyes", 1 if on else 0)
+
+
 PROMOTION_SPEEDS = (50, 100, 150, 200, 300, 500)    # percent; the game takes any number from 50 to 500
 
 

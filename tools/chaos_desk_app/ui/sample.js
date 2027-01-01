@@ -128,6 +128,7 @@
     online_play: false,
     official_launcher: true,
     groups_all_fire: true,
+    fair_eyes: false,
     auto_save: { minutes: 5, choices: [0, 3, 5, 10] },
     promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
@@ -315,6 +316,7 @@
     if (name === "set_capture_bar") state.capture_bar = args[0];
     if (name === "set_online_play") state.online_play = args[0];
     if (name === "set_groups_all_fire") state.groups_all_fire = args[0];
+    if (name === "set_fair_eyes") state.fair_eyes = args[0];
     if (name === "set_promotion_speed") state.promotion.speed = args[0];
     if (name === "set_auto_save") state.auto_save.minutes = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
