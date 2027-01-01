@@ -37,7 +37,7 @@ installed after that has been in a match of the user yet.
 | 11 | GLA06: the win no longer waits for 15 hidden Demo Traps | none, three lines in `map.ini` | repo branch `gla06-win` 732c976 | installed in both Maps folders, seen; **not merged** |
 | 12 | Flamethrower jet | `FlameJet` | `flame-jet` fc1c078, Field Desk `flame-jet-desk` dc212b3 | **parked: the user said no.** Do not offer it again |
 | 13 | Big 3D explosions: fuel air bomb and MOAB are one rolling cloud of fire, dust and smoke. Native renderer only | `BigBlasts`, **off** without the line | `big-blasts` 538eb2fb, Field Desk `big-blasts-desk` | seen; on the list for the next build |
-| 14 | Big 3D nukes: the Nuclear Missile keeps Chaos's white flash, then one 3D mushroom. Native renderer only | `BigNukes`, **off** without the line | `big-nukes` c85e3e42 (contains row 13), builds 53182612899 / 53182617662, Field Desk `big-nukes-desk` 519a120 (not merged) | seen hidden, SWEEP OK on both; on the list for the next build |
+| 14 | Big 3D nukes: the Nuclear Missile keeps Chaos's white flash, then one 3D mushroom. Native renderer only | `BigNukes`, **off** without the line | `big-nukes` c85e3e42 (contains row 13), builds 53182612899 / 53182617662, Field Desk `big-nukes-desk` 519a120 (not merged) | seen hidden, a real missile too; SWEEP OK on both; FPS on / off, battle frozen: 278 / 271 in the flash (0.8 s), 375 / 321 under the mushroom (3.7 s). A second nuke on a spot that still burns is half hidden by the first one's radiation haze for about 4 s. On the list for the next build (row 4) |
 
 Where each Field Desk row is described: [chaos-desk.md](chaos-desk.md), on `vanguard-mods-list` for the newest ones.
 
