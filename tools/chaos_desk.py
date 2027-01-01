@@ -3309,3 +3309,82 @@ def build_info(run_dir=RUN_DIR):
     except OSError:
         pass
     return out
+
+
+# ---- Report a problem: everything a bug hunt asks for in one zip file on this PC. Nothing is sent anywhere.
+
+REPORT_DIR = "ProblemReports"
+REPORT_LOGS = (GAME_LOG, "generals-stderr-prev.log", "ReleaseCrashInfo.txt", "ReleaseCrashInfoPrev.txt")
+REPORT_LOG_MAX = 32 * 1024 * 1024                   # of a longer diary only the end is packed
+REPORT_FILE_MAX = 1024 * 1024                       # a settings file is small; anything larger is left out and named
+
+
+def problem_report(user_dir, run_dir, settings_path=SETTINGS, now=time.localtime, log_max=REPORT_LOG_MAX,
+                   file_max=REPORT_FILE_MAX):
+    """Pack the game's diary and crash note, the settings files of the user folder, BUILD.txt, the newest save and
+    Field Desk's own settings into <user_dir>\\ProblemReports\\problem-<date>-<time>.zip, with a report.txt that lists
+    them. Only reads the game's files. {"file", "bytes", "files"} (report.txt is not counted)."""
+    import zipfile
+    if not user_dir or not os.path.isdir(user_dir):
+        raise DeskError("The game's settings folder is not there.")
+    packed, notes = [], []                           # [(name in the zip, bytes)], lines for report.txt
+
+    def read(path, limit, tail):
+        try:
+            size = os.path.getsize(path)
+            if size > limit and not tail:
+                notes.append(f"{os.path.basename(path)}: left out, {size} bytes is more than a settings file has")
+                return None
+            with open(path, "rb") as f:
+                if size > limit:
+                    f.seek(size - limit)
+                    notes.append(f"{os.path.basename(path)}: only its last {limit} bytes of {size}")
+                return f.read()
+        except OSError as e:
+            if not isinstance(e, FileNotFoundError):
+                notes.append(f"{os.path.basename(path)}: could not be read ({e.strerror or e})")
+            return None
+
+    wanted = [(os.path.join(user_dir, n), n, log_max, True) for n in REPORT_LOGS]
+    try:
+        plain = sorted(n for n in os.listdir(user_dir) if os.path.isfile(os.path.join(user_dir, n)))
+    except OSError:
+        plain = []
+    wanted += [(os.path.join(user_dir, n), n, file_max, False) for n in plain
+               if n not in REPORT_LOGS and (n.lower().endswith(".ini") or (n.lower().endswith(".txt") and n.startswith("GX")))]
+    wanted.append((os.path.join(run_dir or "", "BUILD.txt"), "BUILD.txt", file_max, False))
+    saves = os.path.join(user_dir, SAVE_DIR)
+    try:
+        newest = max((n for n in os.listdir(saves) if n.lower().endswith(".sav")),
+                     key=lambda n: os.path.getmtime(os.path.join(saves, n)), default=None)
+    except OSError:
+        newest = None
+    if newest:
+        wanted.append((os.path.join(saves, newest), "Save/" + newest, log_max, False))
+    wanted.append((settings_path, "FieldDesk/" + os.path.basename(settings_path), file_max, False))
+
+    found = [(name, data) for path, name, limit, tail in wanted for data in [read(path, limit, tail)] if data is not None]
+    if not any(name in REPORT_LOGS or name.lower().endswith(".ini") for name, _ in found):
+        raise DeskError("There is nothing to pack yet: the game has not written a diary or a settings file.")
+    when = now()
+    build = build_info(run_dir) if run_dir else {}
+    lines = ["Field Desk problem report", "Made: " + time.strftime("%Y-%m-%d %H:%M:%S", when),
+             "Build: " + (f"{build.get('ref', '?')} {build.get('commit', '?')}" if build else "no BUILD.txt found"), "",
+             "Files:"] + [f"  {name}  {len(data)} bytes" for name, data in found]
+    if notes:
+        lines += ["", "Notes:"] + ["  " + n for n in notes]
+    folder = os.path.join(user_dir, REPORT_DIR)
+    stamp, target, n = time.strftime("problem-%Y-%m-%d-%H%M%S", when), None, 1
+    try:
+        os.makedirs(folder, exist_ok=True)
+        while target is None or os.path.exists(target):
+            target = os.path.join(folder, stamp + ("" if n == 1 else f"-{n}") + ".zip")
+            n += 1
+        with zipfile.ZipFile(target + ".new", "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("report.txt", "\n".join(lines) + "\n")
+            for name, data in found:
+                z.writestr(name, data)
+        os.replace(target + ".new", target)
+    except OSError as e:
+        raise DeskError(f"Could not write the report: {e}") from e
+    return {"file": target, "bytes": os.path.getsize(target), "files": len(found)}

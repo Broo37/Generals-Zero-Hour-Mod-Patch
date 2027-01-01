@@ -959,3 +959,11 @@ Settings, Game screen, a group of its own. All of it shows from the next start o
 - **Logo with your picture**: Corner badge (`PlayerPictureLogo = 1`, the game's own) / Behind the picture (`2`) / No logo
   (`0`). Behind shows only where the picture is see-through.
 - Needs a game build with the fork branch `logo-look` in it; an older one ignores the lines.
+
+## Report a problem
+
+Settings, Game screen, under Flight recorder: "Pack a report" writes `ProblemReports\problem-<date>-<time>.zip` in the game's
+user folder and opens that folder. Inside: `generals-stderr.log` and its `-prev` (of a diary over 32 MB only the end),
+`ReleaseCrashInfo*.txt`, every `.ini` and `GX*.txt` of the user folder, `BUILD.txt`, the newest save, Field Desk's
+`settings.json` and a `report.txt` that lists them. It only reads the game's files and sends nothing anywhere; it also
+works while the game runs. Look: `previews/field-desk-report-a-problem.png` (sample data).
