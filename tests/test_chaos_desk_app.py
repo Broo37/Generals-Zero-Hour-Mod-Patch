@@ -294,7 +294,7 @@ class ApiTests(unittest.TestCase):
                                   "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud",
                                   "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick", "set_online_play", "set_option", "set_order_queue", "set_patch",
                                   "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_rebuild_lost", "set_recorder", "set_ring_look", "set_rings",
-                                  "set_salvage", "set_scene_skip", "set_selection_box", "set_steps", "set_strikes", "set_subtitles",
+                                  "set_salvage", "set_scene_skip", "set_selection_box", "set_shift_build", "set_steps", "set_strikes", "set_subtitles",
                                   "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
@@ -852,6 +852,8 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.set_rebuild_lost(False)["rebuild_lost"], False)
         self.assertIs(api.state()["order_queue"], True)
         self.assertIs(api.set_order_queue(False)["order_queue"], False)
+        self.assertIs(api.state()["shift_build"], True)
+        self.assertIs(api.set_shift_build(False)["shift_build"], False)
         self.assertEqual(api.state()["promotion"]["speed"], 100)
         self.assertEqual(api.set_promotion_speed(200)["promotion"]["speed"], 200)
         self.assertEqual(api.state()["auto_save"]["minutes"], 5)

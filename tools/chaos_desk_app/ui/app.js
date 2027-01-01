@@ -139,6 +139,7 @@
     "Fair eyes": "eye",
     "Rebuild what I lost": "wrench",
     "Orders in a row": "route",
+    "Build more with Shift": "hammer",
     "Promotion speed": "star",
     "Capture bar": "flag",
     "What is on a map": "map",
@@ -976,6 +977,11 @@
     orderQueue.appendChild(flipRow(state.order_queue !== false, false, "Orders in a row",
       "Hold Shift and give your units one order after the other: go there, attack that, get repaired, then guard here. They do them in that order, and numbers on the ground show what comes next. An order without Shift, or Stop, ends the list. Off: every order counts at once. The list is not kept in a save. Not in LAN or online matches.", "",
       function (on) { call("set_order_queue", on); }));
+    var shiftBuild = $("shift-build");
+    shiftBuild.innerHTML = "";
+    shiftBuild.appendChild(flipRow(state.shift_build !== false, false, "Build more with Shift",
+      "Hold Shift while you place a building to place several: you pay each one right away, and the same builder puts them up one after the other. On a unit's button Shift queues 5 and Ctrl fills the whole queue (9), as far as the money goes. Off: only if you tick it in Pro Rules, on the Skirmish screen. Not in LAN or online matches.", "",
+      function (on) { call("set_shift_build", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";
