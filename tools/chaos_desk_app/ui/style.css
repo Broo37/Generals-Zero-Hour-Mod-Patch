@@ -65,8 +65,16 @@ button:disabled { cursor: default; }
 
 /* ---- top bar */
 .top { grid-row: 1; display: flex; align-items: center; gap: 30px; padding: 0 24px; background: var(--bar); min-width: 0; }
-.mark { font-weight: 900; font-size: 19px; letter-spacing: .02em; white-space: nowrap; }
-.nav { display: flex; gap: 6px; }
+.mark { display: flex; flex-direction: column; gap: 2px; white-space: nowrap; }  /* the game's name, and under it this window's */
+.mark .game { font-weight: 900; font-size: 15px; letter-spacing: .03em; line-height: 1.1; }
+.mark .desk { font-weight: 500; font-size: 11.5px; letter-spacing: .06em; line-height: 1.1; color: var(--dim); }
+.nav { display: flex; gap: 6px; flex: none; white-space: nowrap; }
+@media (max-width: 1120px) {   /* a narrow window: the name on two lines, as wide as the old mark was */
+  .top { gap: 18px; }
+  .mark .game { font-size: 12.5px; }
+  .mark .game span { display: block; }
+  .mark .desk { display: none; }
+}
 .nav button {
   position: relative; display: inline-flex; align-items: center; gap: 8px; height: 56px; padding: 0 10px; background: none; border: 0;
   font-weight: 500; color: var(--dim); transition: color .15s ease;
