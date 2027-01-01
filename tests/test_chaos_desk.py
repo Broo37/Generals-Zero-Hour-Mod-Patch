@@ -2311,6 +2311,16 @@ class EscortAndPromotionTests(unittest.TestCase):
         cd.set_scene_skip(self.user, True, running=self.closed)
         self.assertIs(cd.scene_skip_on(self.user), True)
 
+    def test_the_map_counts_switch_is_on_and_writes_its_line(self):
+        self.assertIs(cd.map_counts_on(""), True)
+        self.assertIs(cd.map_counts_on(self.user), True)
+        with self.assertRaises(cd.DeskError):
+            cd.set_map_counts(self.user, False, running=lambda: True)
+        cd.set_map_counts(self.user, False, running=self.closed)
+        self.assertEqual((self.text(), cd.map_counts_on(self.user)), ("MapCounts = 0\r\n", False))
+        cd.set_map_counts(self.user, True, running=self.closed)
+        self.assertIs(cd.map_counts_on(self.user), True)
+
     def test_the_capture_bar_switch_is_on_and_writes_its_line(self):
         self.assertIs(cd.capture_bar_on(""), True)
         self.assertIs(cd.capture_bar_on(self.user), True)
