@@ -148,6 +148,7 @@
     "Aim circles": "focus",
     "Builder lines": "hammer",
     "Aircraft lines": "plane",
+    "Aircraft mark": "aim",
     "Order lines": "follow",
     "Selected units": "shapes",
     "Build tabs": "wrench",
@@ -807,9 +808,13 @@
       "Dashes in your colour run from each of your builders to the site it is on its way to, with nothing selected. They go when it starts building.", "",
       function (on) { call("set_unit_line", "builders", on); }), "Builder lines", "From a loaded game"));
     rings.appendChild(withPicture(pickRow("Aircraft lines",
-      "A thin line straight down from an aircraft, with a small ring on the ground, so you see which spot it is over. Selected: the ones you selected and the one under the mouse. All: every aircraft you can see, in its owner\u2019s colour.", "",
+      "A thin line straight down from an aircraft, with a mark on the ground, so you see which spot it is over. Selected: the ones you selected and the one under the mouse. All: every aircraft you can see, in its owner\u2019s colour.", "",
       buttons("Aircraft lines", [["off", "Off"], ["selected", "Selected"], ["all", "All"]], ul.air || "selected",
         function (v) { call("set_unit_line", "air", v); })), "Aircraft lines", "From a loaded game"));
+    rings.appendChild(withPicture(pickRow("Aircraft mark",
+      "The shape on the ground under an aircraft. Scope: a broken ring that turns slowly, with a cross. Brackets: a locked square. Arrow: points where the aircraft is heading. Ring: a plain circle. All but Ring have a height scale on the line.", "",
+      buttons("Aircraft mark", [["scope", "Scope"], ["brackets", "Brackets"], ["arrow", "Arrow"], ["ring", "Ring"]], ul.air_look || "scope",
+        function (v) { call("set_unit_line", "air_look", v); }), ul.air === "off"), "Aircraft mark", "Scope, brackets, arrow and ring, from a loaded game"));
     rings.appendChild(withPicture(flipRow(ul.orders !== false, false, "Order lines",
       "Dashes along the ground from your selected units to where they go. Green is move, orange attack-move, red attack, gold guard, blue get in, dock or repair.", "",
       function (on) { call("set_unit_line", "orders", on); }), "Order lines", "From a loaded game"));

@@ -549,7 +549,8 @@ puts `ScrollFactor` of `Options.ini` over it, and that is the row *Scroll speed*
 **Lines on the map** (Game screen, under Aim circles; asked 2027-01-01, the builder's line seen in Zero Hour Reforged):
 *Builder lines* (`BuilderLines = 1 / 0`): dashes in your colour from each of your builders to the site it is on its way to,
 gone when it builds. *Aircraft lines* (`AirLines`, 0 off, 1 the selected ones and the one under the mouse, 2 all in sight): a
-line straight down to the ground with a small ring. *Order lines* (`OrderLines = 1 / 0`): dashes along the ground from your
+line straight down to the ground with a mark there. *Aircraft mark* (`AirLineLook`, 0 ring, 1 scope, 2 brackets, 3 arrow; 1 without
+the line; the arrow points where it is heading). *Order lines* (`OrderLines = 1 / 0`): dashes along the ground from your
 selected units to where they go; green move, orange attack-move, red attack, gold guard, blue get in, dock or repair. All in
 `GXHud.ini`, on without their line (aircraft: 1). Display only. Need a game build with the fork branch `unit-lines` in it.
 
