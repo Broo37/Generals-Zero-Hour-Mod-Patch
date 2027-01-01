@@ -134,6 +134,10 @@ button:disabled { cursor: default; }
 .thumb { flex: none; width: 36px; height: 36px; border-radius: 5px; background: var(--line) center / cover no-repeat; }
 .sections li button { padding: 6px 12px; }
 .sections .modlists h2 { padding: 4px 12px; }
+@media (max-height: 1080px) {   /* fifteen pages: in a low window each is one line, so all of them show */
+  .sections li button small { display: none; }
+  .sections li button { padding: 4px 12px; }
+}
 .folders { display: grid; gap: 6px; }
 .back {
   display: flex; align-items: center; gap: 8px; padding: 9px 10px; margin-bottom: 2px;
