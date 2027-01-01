@@ -563,6 +563,12 @@ this, hunt) are not touched. `FairEyes = 1 / 0` in `GXHud.ini`, OFF without the 
 you, not in LAN or online matches. Needs a game build with the fork branch `fair-eyes` in it. In-game check, open: a
 mission's defenders are not too passive.
 
+**Rebuild what I lost** (Game screen; asked 2027-01-01): a building you lose leaves a see-through picture of itself with its
+price. Ctrl+R sends free builders to put everything back, power first, then what makes builders, then defences; Ctrl+R again
+stops. Right click a price to forget that one. Nothing is sent where an enemy stands or where it was just lost.
+`RebuildLost = 1 / 0` in `GXHud.ini`, on without the line; the key is `GXRebuildKey` on the Keys page. Not in LAN or online
+matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.

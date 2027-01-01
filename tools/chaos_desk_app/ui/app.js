@@ -136,6 +136,7 @@
     "Escorts keep up": "speed",
     "Groups all fire": "tank",
     "Fair eyes": "eye",
+    "Rebuild what I lost": "wrench",
     "Promotion speed": "star",
     "Capture bar": "flag",
     "Online play": "globe",
@@ -884,6 +885,11 @@
     fairEyes.appendChild(flipRow(state.fair_eyes === true, false, "Fair eyes",
       "Enemy units only pick targets their own side can see, as yours do. They still fight back at whoever hits them, and a mission's own attack waves still come. Off: they pick targets through the fog, as the game always did. Not in LAN or online matches.", "",
       function (on) { call("set_fair_eyes", on); }));
+    var rebuild = $("rebuild-lost");
+    rebuild.innerHTML = "";
+    rebuild.appendChild(flipRow(state.rebuild_lost !== false, false, "Rebuild what I lost",
+      "A building you lose leaves a see-through picture with its price. Ctrl+R sends free builders to put them all back, power first; Ctrl+R again stops. Right click a price to forget that building. Off: a lost building is just gone. Not in LAN or online matches.", "",
+      function (on) { call("set_rebuild_lost", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";
