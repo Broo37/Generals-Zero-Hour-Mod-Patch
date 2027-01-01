@@ -8,7 +8,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="mark"><span class="game">COMRADE AND <span>CONQUEST</span></span><span class="desk">Field Desk</span></div>
+  <div class="mark"><img src="crest.png" alt="" width="40" height="40"><div><span class="game">COMRADE AND <span>CONQUEST</span></span><span class="desk"><img src="desk.png" alt="" width="16" height="16">Field Desk</span></div></div>
   <nav class="nav" aria-label="Page">
     <button type="button" id="page-mods" aria-pressed="true"><span class="ic" data-icon="library"></span>Library<span class="dot" id="mods-dot" hidden title="Changes not built yet"></span></button>
     <button type="button" id="page-keys" aria-pressed="false"><span class="ic" data-icon="keyboard"></span>Keys</button>
@@ -220,23 +220,37 @@
       <p class="count" id="settings-nohit" hidden>No setting has those words.</p>
     </div>
     <div class="modlists">
-      <h2>Settings for every mod</h2>
+      <h2>The game's own</h2>
       <ul>
         <li><button type="button" id="section-graphics"><span class="ic" data-icon="monitor" data-size="20"></span><span>Graphics<small>Vanguard's own settings</small></span></button></li>
         <li><button type="button" id="section-sound"><span class="ic" data-icon="sound" data-size="20"></span><span>Sound<small>Volumes</small></span></button></li>
         <li><button type="button" id="section-controls"><span class="ic" data-icon="mouse" data-size="20"></span><span>Controls<small>Mouse, scrolling, clocks</small></span></button></li>
-        <li><button type="button" id="section-screen"><span class="ic" data-icon="hud" data-size="20"></span><span>Game screen<small>Our build's extras</small></span></button></li>
+      </ul>
+      <h2>Our build's extras</h2>
+      <ul>
+        <li><button type="button" id="section-screen"><span class="ic" data-icon="hud" data-size="20"></span><span>Top bar and pictures<small>Money row, logos, your picture</small></span></button></li>
+        <li><button type="button" id="section-rings"><span class="ic" data-icon="rings" data-size="20"></span><span>Rings and warnings<small>Ranges, aiming, alarms</small></span></button></li>
+        <li><button type="button" id="section-girl"><span class="ic" data-icon="aide" data-size="20"></span><span>Faction girl<small>Her news, tips and voice</small></span></button></li>
+        <li><button type="button" id="section-buttons"><span class="ic" data-icon="keycap" data-size="20"></span><span>Buttons and tooltips<small>Names, key letters, cards</small></span></button></li>
+        <li><button type="button" id="section-missions"><span class="ic" data-icon="flag" data-size="20"></span><span>Missions and orders<small>Saves, camera, your units</small></span></button></li>
+        <li><button type="button" id="section-whole"><span class="ic" data-icon="globe" data-size="20"></span><span>The whole game<small>Online, font, reports</small></span></button></li>
         <li><button type="button" id="section-effects"><span class="ic" data-icon="burst" data-size="20"></span><span>Battle effects<small>Fire, wrecks, wind, fog</small></span></button></li>
         <li><button type="button" id="section-person"><span class="ic" data-icon="eye" data-size="20"></span><span>First person<small>See and play as a unit</small></span></button></li>
+      </ul>
+      <h2>This PC</h2>
+      <ul>
         <li><button type="button" id="section-patches"><span class="ic" data-icon="wrench" data-size="20"></span><span>Patches<small>Only for this copy of the game</small></span></button></li>
         <li><button type="button" id="section-storage"><span class="ic" data-icon="disk" data-size="20"></span><span>Disk space<small>What the game keeps on this PC</small></span></button></li>
+        <li><button type="button" id="section-usage"><span class="ic" data-icon="gauge" data-size="20"></span><span>What you use<small>Which rows you change</small></span></button></li>
       </ul>
     </div>
   </nav>
 
   <section class="sheet" aria-live="polite">
+   <!-- Our build's extras: six pages (one until 2027-01-02, then called Game screen; "screen" stays the first one's id).
+        A new row goes into the page it fits; one that is set once also goes into SET_ONCE in app.js. -->
    <div id="settings-screen">
-    <div class="title"><h2>Game screen</h2><p>Our build's extras. They show from the next time the game starts.</p></div>
+    <div class="title"><h2>Top bar and pictures</h2><p>The row with your money and power, the logos, and your own picture. They show from the next time the game starts.</p></div>
     <h3 class="part">Top bar</h3>
     <ul class="switches" id="hud"></ul>
     <div class="choice" id="hud-bar" role="radiogroup" aria-label="Power bar"></div>
@@ -275,15 +289,20 @@
       <span class="path" id="picture-path-gla" hidden></span>
     </div>
     <ul class="switches" id="picture-logo"></ul>
+   </div>
 
+   <div id="settings-rings">
+    <div class="title"><h2>Rings and warnings</h2><p>What the map shows around your defenses and under the mouse, and who warns you. They show from the next time the game starts.</p></div>
     <h3 class="part">Rings and aiming</h3>
     <ul class="switches" id="rings"></ul>
 
     <h3 class="part">Warnings</h3>
     <ul class="switches" id="warnings"></ul>
     <div class="choice" id="strike-seconds" role="radiogroup" aria-label="Early warning"></div>
+   </div>
 
-    <h3 class="part">Faction girl</h3>
+   <div id="settings-girl">
+    <div class="title"><h2>Faction girl</h2><p>The drawn aide of your side and what she tells you. She shows from the next time the game starts.</p></div>
     <ul class="switches" id="girls"></ul>
     <div class="picture girls">
       <span class="name">Her pictures</span>
@@ -291,7 +310,10 @@
       <button type="button" class="quiet out" id="girls-folder"><span class="ic" data-icon="folder"></span>Choose folder</button>
       <span class="path" id="girls-path" hidden></span>
     </div>
+   </div>
 
+   <div id="settings-buttons">
+    <div class="title"><h2>Buttons and tooltips</h2><p>What stands on the command buttons, and the card that opens over them. They show from the next time the game starts.</p></div>
     <h3 class="part">Command buttons</h3>
     <ul class="switches" id="names"></ul>
     <div class="choice" id="name-size" role="radiogroup" aria-label="Name size"></div>
@@ -302,7 +324,10 @@
     <ul class="switches" id="cards"></ul>
     <div class="choice" id="card-size" role="radiogroup" aria-label="Tooltip card size"></div>
     <ul class="switches" id="card-girl"></ul>
+   </div>
 
+   <div id="settings-missions">
+    <div class="title"><h2>Missions and orders</h2><p>Help in a mission, the camera, and how your units carry out orders. They count from the next time the game starts.</p></div>
     <h3 class="part">Missions</h3>
     <ul class="switches" id="subtitles"></ul>
     <ul class="switches" id="scene-skip"></ul>
@@ -319,8 +344,10 @@
     <ul class="switches" id="rebuild-lost"></ul>
     <div class="choice" id="promotion-speed" role="radiogroup" aria-label="Promotion speed"></div>
     <ul class="switches" id="salvage"></ul>
+   </div>
 
-    <h3 class="part">The whole game</h3>
+   <div id="settings-whole">
+    <div class="title"><h2>The whole game</h2><p>Online play, the font, the steps a second, and the game's diary. They count from the next time the game starts.</p></div>
     <ul class="switches" id="online-play"></ul>
     <div class="picture font">
       <span class="name">Font for the whole game</span>
@@ -328,7 +355,7 @@
       <button type="button" class="quiet out" id="font-folder"><span class="ic" data-icon="folder"></span>Choose folder</button>
       <span class="path" id="font-path" hidden></span>
     </div>
-    <div class="fonts" id="fonts" role="radiogroup" aria-label="Font"></div>
+    <div class="fonts" id="fonts" data-row="Font for the whole game" role="radiogroup" aria-label="Font"></div>
     <div class="choice" id="sim-steps" role="radiogroup" aria-label="Simulation steps"></div>
     <ul class="switches" id="recorder"></ul>
    </div>
@@ -377,6 +404,25 @@
    <div id="settings-storage">
     <div class="title"><h2>Disk space</h2><p id="storage-lead">What the game&#8217;s folders hold on this PC. Nothing here removes anything.</p></div>
     <ul class="storage" id="storage"></ul>
+   </div>
+
+   <div id="settings-usage">
+    <div class="title"><h2>What you use</h2><p id="usage-lead"></p></div>
+    <dl class="tally">
+      <div><dt>Rows never changed</dt><dd id="usage-never"></dd></div>
+      <div><dt>Rows changed</dt><dd id="usage-changed"></dd></div>
+      <div><dt>Searches made</dt><dd id="usage-searches"></dd></div>
+    </dl>
+    <table class="usage">
+      <thead><tr>
+        <th scope="col"><button type="button" id="usage-by-name">Row</button></th>
+        <th scope="col"><button type="button" id="usage-by-order">Page</button></th>
+        <th scope="col" class="n"><button type="button" id="usage-by-changed">Changed</button></th>
+        <th scope="col" class="n"><button type="button" id="usage-by-found">Found by search</button></th>
+        <th scope="col"><button type="button" id="usage-by-last">Last changed</button></th>
+      </tr></thead>
+      <tbody id="usage"></tbody>
+    </table>
    </div>
   </section>
  </div>

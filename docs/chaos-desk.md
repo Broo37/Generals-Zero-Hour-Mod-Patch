@@ -12,7 +12,7 @@ Design: [specs/2026-12-23-vanguard-launcher-design.md](superpowers/specs/2026-12
 
 ## Start it
 
-Desktop shortcut **Field Desk** (icon `tools\chaos_desk_app\field-desk.ico`: a star over two stripes) (made by `tools\chaos_desk_app\make_shortcut.ps1`), or:
+Desktop shortcut **Field Desk** (icon `tools\chaos_desk_app\field-desk.ico`: since 2027-01-02 a folding table with a map under three gold stars on a blue badge) (made by `tools\chaos_desk_app\make_shortcut.ps1`), or:
 
 ```powershell
 pythonw -I tools\chaos_desk_app\app.py
@@ -1007,3 +1007,66 @@ lines without the small line, so it takes the room the old mark took. The window
 
 User checks: (1) the top left reads COMRADE AND CONQUEST, Field Desk under it; (2) make the window narrow: the name
 goes to two lines and the tabs stay on one line.
+
+Later the same day, the user: "add its logo too in field desk". The game's crest (our own drawing, the one in the
+exe's icon; `ui/crest.png`, 128 px) stands left of the name, 40 px, 32 px in a narrow window. So that the build's
+number stays whole beside it, the note loses " from <branch>" under 1480 px and "Our build" under 1340 px; the whole
+line is in its hint. User check: (3) the crest stands left of the name and the build number at the right is whole.
+
+## Settings tidy: smaller pages, More lines, what you use (2027-01-02)
+
+The user: "we need to review all the setting we have made because i think it already have too many setting". Settings had
+about 150 rows, 57 of them on one page. No row was removed or renamed.
+
+**Smaller pages.** The page Game screen is six pages now. Where an older note in this file says "Game screen", look here:
+
+| Page | Id | Groups of the old page |
+|---|---|---|
+| Top bar and pictures | `screen` | Top bar; Faction logo and your picture |
+| Rings and warnings | `rings` | Rings and aiming; Warnings |
+| Faction girl | `girl` | Faction girl |
+| Buttons and tooltips | `buttons` | Command buttons; Tooltips |
+| Missions and orders | `missions` | Missions; Camera, orders and upgrades |
+| The whole game | `whole` | The whole game |
+
+The first one keeps the id `screen`, so `?section=screen` and code that opens it still land somewhere. The side menu has
+three headings: The game's own, Our build's extras, This PC. The pages and their order are `SECTIONS` in `ui/app.js`; each
+has a button `section-<id>` and a box `settings-<id>` in `ui/index.html`. In a low window the side menu scrolls.
+
+**More lines.** Rows that are set once and then left alone stand behind "More (n)" at the end of their group, closed at
+every start: the table `SET_ONCE` in `ui/app.js`, drawn by `foldRows` after every draw. Pointing at the line names the
+rows behind it. The search and "Show its switch" open the fold before they jump.
+
+**What you use** (`usage`, under This PC). Field Desk counts what is changed, opened and searched on the Settings pages, so
+that real numbers can say later which rows nobody needs. The table shows every row, least used first; a click on a column's
+head sorts by it. Rows that are always on (engine fixes, a required patch) stand at the end and are in none of the three
+numbers; Disk space has no settings and is left out. It only shows: nothing is hidden or removed by it.
+
+- The counts are in `usage.json` beside the settings (`cd.note_use`, `cd.load_usage`), on this PC only. No report packs it.
+- A press on a row's control counts as a change, also one that is refused because the game is open, and a file box that is
+  then cancelled. For "Report a problem" and "Report to Claude" it means the button was used. Not counted: a press on the
+  choice that is already on, and a look at a row's picture.
+- A page counts when it is opened from the side menu (not the one Settings opens with, not a jump from the search).
+- A search counts once, when a hit is clicked or the box is left with words in it; the last 200 are kept.
+
+**For a chat that adds a row:** a new row of our build goes into one of the six pages (or Battle effects, First person). A
+row that is set once goes into `SET_ONCE` too. The counter, the search and the table need nothing: they read the page.
+
+For a look in a browser: `?state=normal;page=settings;section=<id>`, `;more=1` opens the More lines, `;usage=none` is the
+counter before its first count.
+
+User checks: (1) the side menu shows the new pages and every old row is still somewhere; (2) More opens and closes;
+(3) change a few rows, search once, then What you use shows the counts; (4) the search box still jumps to the right row.
+
+## A better Field Desk logo (2027-01-02)
+
+The user: "field desk logo we use is first version can we make better version". Codex drew three options in the
+finish of the game's crest (sheet: `previews/field-desk-logo-options.png`, not in git); the user left the pick to
+Claude: B, the commander's desk (a folding table with a map, three gold stars, blue badge), because it says "field
+desk" and its blue is told apart from the red crest in the taskbar. `field-desk.ico` holds the drawing at 256 to 64
+pixels and a simplified one (no map details) at 48 to 16. `ui/desk.png` (64 px, the simplified one) stands before
+the words "Field Desk" in the top bar. The shortcut reads the same .ico file, so it needs no new shortcut.
+Sources and briefs are in the git-ignored `dist\field-desk-logo`.
+
+User checks: (1) the desktop shortcut and the taskbar show the new blue logo (Windows may show the old one until
+its icon cache refreshes); (2) the small logo stands before "Field Desk" in the top bar.
