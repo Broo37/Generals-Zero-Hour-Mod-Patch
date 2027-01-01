@@ -997,3 +997,13 @@ Claude Code run starts in that folder (`cd.claude_ask`: `claude -p`, model sonne
 only, 10 minutes at most) and its answer is shown in the row and kept as `answer.md` in the folder. The run uses the
 account Field Desk was started with and a little of its plan (a first real run: 31 seconds, about $0.45). Nothing is
 sent anywhere else. A modding chat can be pointed at the folder: `answer.md` has a "For the modding chat" part.
+
+## The game's name in the top bar (2027-01-02)
+
+The user: "on field desk can we add too the comrade and conquest title". The mark at the top left now reads
+COMRADE AND CONQUEST with "Field Desk" small under it. In a window narrower than 1120 px the name stands on two
+lines without the small line, so it takes the room the old mark took. The window's own title and the shortcut stay
+"Field Desk" (`cd.APP_NAME`: the one-window check and `restart.ps1` find the window by it). The tabs no longer wrap.
+
+User checks: (1) the top left reads COMRADE AND CONQUEST, Field Desk under it; (2) make the window narrow: the name
+goes to two lines and the tabs stay on one line.
