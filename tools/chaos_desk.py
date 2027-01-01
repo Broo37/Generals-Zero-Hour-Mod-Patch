@@ -3144,6 +3144,12 @@ def keep_log(user_dir, keep=RECORDER_KEEP):
         source = os.path.join(user_dir, GAME_LOG)
         with open(source, "rb") as f:
             data = f.read()
+        for part in ("generals-stderr-mid.log", "generals-stderr-start.log"):   # a long match: the older parts in front
+            try:
+                with open(os.path.join(user_dir, part), "rb") as f:
+                    data = f.read() + data
+            except OSError:
+                pass
         if b"[GXREC]" not in data and b"[GXGFX] frame=" not in data:
             return ""
         folder = os.path.join(user_dir, RECORDER_DIR)
