@@ -78,7 +78,7 @@
     portrait_look: "hd",
     both_generals: true,
     side_pictures: { usa: { on: true, path: "D:\\Pictures\\general-usa.png" }, china: { on: false, path: "" }, gla: { on: false, path: "" } },
-    setting_pictures: ["aim circles", "both generals at the end", "build tabs", "challenge medals", "faction logo", "general icon", "general portrait", "selected units", "skirmish medals", "tooltip cards"].concat(["lite", "hud-glow", "bar-scope", "scope-ruler", "scope-lock", "dash-glow", "spokes", "zone", "soft-zone", "radar"].map(function (c) { return "ring look: " + c; })),
+    setting_pictures: ["aim circles", "both generals at the end", "build tabs", "challenge medals", "faction logo", "general icon", "general portrait", "selected units", "skirmish medals", "tooltip cards"].concat(["classic", "lite", "busy", "hud-glow", "bar-scope", "scope-ruler", "scope-lock", "dash-glow", "spokes", "zone", "soft-zone", "radar"].map(function (c) { return "ring look: " + c; })),
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
