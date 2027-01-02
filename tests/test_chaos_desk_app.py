@@ -294,7 +294,7 @@ class ApiTests(unittest.TestCase):
                                   "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud",
                                   "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick", "set_online_play", "set_option", "set_patch",
                                   "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_rebuild_lost", "set_recorder", "set_ring_look", "set_rings",
-                                  "set_salvage", "set_scene_skip", "set_selection_box", "set_steps", "set_strikes", "set_subtitles",
+                                  "set_salvage", "set_scene_skip", "set_selection_box", "set_steps", "set_strikes", "set_subtitle_box", "set_subtitles",
                                   "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
@@ -857,6 +857,8 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.state()["subtitles"], False)
         self.assertIs(api.set_subtitles(True)["subtitles"], True)
         self.assertIs(api.set_subtitles(False)["subtitles"], False)
+        self.assertIs(api.state()["subtitle_box"], True)
+        self.assertIs(api.set_subtitle_box(False)["subtitle_box"], False)
         self.assertIs(api.state()["subtitles_eva"], False)
         self.assertIs(api.set_subtitles_eva(True)["subtitles_eva"], True)
         self.assertNotIn("objectives", api.state())                     # retired: the game always shows the list

@@ -1972,6 +1972,39 @@ class RingsAndFontTests(unittest.TestCase):
 quiet = lambda: False
 
 
+class SubtitleBoxTests(unittest.TestCase):
+    """The row Subtitle box: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.subtitle_box_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"SubtitleBox = {written}\r\n")
+            self.assertIs(cd.subtitle_box_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("Subtitles = 1\r\n")
+        for on in (True, False):
+            cd.set_subtitle_box(self.user, on, running=lambda: False)
+            with open(self.path, encoding="latin-1", newline="") as f:
+                self.assertEqual(f.read(), f"Subtitles = 1\r\nSubtitleBox = {int(on)}\r\n")
+            self.assertIs(cd.subtitle_box_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_subtitle_box(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
 class SubtitleTests(unittest.TestCase):
     """The Mission subtitles switch: one line of the game's GXHud.ini."""
 
