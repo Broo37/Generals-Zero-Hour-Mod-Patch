@@ -1972,6 +1972,39 @@ class RingsAndFontTests(unittest.TestCase):
 quiet = lambda: False
 
 
+class SubtitleBoxTests(unittest.TestCase):
+    """The row Subtitle box: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.subtitle_box_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"SubtitleBox = {written}\r\n")
+            self.assertIs(cd.subtitle_box_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("Subtitles = 1\r\n")
+        for on in (True, False):
+            cd.set_subtitle_box(self.user, on, running=lambda: False)
+            with open(self.path, encoding="latin-1", newline="") as f:
+                self.assertEqual(f.read(), f"Subtitles = 1\r\nSubtitleBox = {int(on)}\r\n")
+            self.assertIs(cd.subtitle_box_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_subtitle_box(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
 class SubtitleTests(unittest.TestCase):
     """The Mission subtitles switch: one line of the game's GXHud.ini."""
 
@@ -2164,6 +2197,33 @@ class SubtitleTests(unittest.TestCase):
         self.assertEqual(blasts()["value"], 1)
         self.assertIn("BigBlasts = 1", self.text())
         self.assertIn("Native", blasts()["note"])
+
+    def test_the_big_nukes_have_a_switch_of_their_own(self):
+        nukes = lambda: next(r for r in cd.battle_looks(self.user) if r["key"] == "BigNukes")
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual((nukes()["value"], nukes()["part"]), (0, "Blasts"))
+        cd.set_battle_look(self.user, "BigNukes", 1, running=self.closed)
+        self.assertEqual(nukes()["value"], 1)
+        self.assertEqual(next(r["value"] for r in cd.battle_looks(self.user) if r["key"] == "BigBlasts"), 0)
+        self.assertIn("Native", nukes()["note"])
+
+    def test_the_small_nukes_have_a_switch_of_their_own(self):
+        value = lambda key: next(r["value"] for r in cd.battle_looks(self.user) if r["key"] == key)
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual(value("SmallNukes"), 0)
+        cd.set_battle_look(self.user, "SmallNukes", 1, running=self.closed)
+        self.assertEqual((value("SmallNukes"), value("BigNukes")), (1, 0))
+        self.assertIn("SmallNukes = 1", self.text())
+        self.assertIn("Native", next(r["note"] for r in cd.battle_looks(self.user) if r["key"] == "SmallNukes"))
+
+    def test_the_bomb_trucks_have_a_switch_of_their_own(self):
+        value = lambda key: next(r["value"] for r in cd.battle_looks(self.user) if r["key"] == key)
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual(value("FireTrucks"), 0)
+        cd.set_battle_look(self.user, "FireTrucks", 1, running=self.closed)
+        self.assertEqual((value("FireTrucks"), value("SmallNukes"), value("BigBlasts")), (1, 0, 0))
+        self.assertIn("FireTrucks = 1", self.text())
+        self.assertIn("Native", next(r["note"] for r in cd.battle_looks(self.user) if r["key"] == "FireTrucks"))
 
     def test_every_battle_effect_has_a_drawn_icon(self):
         ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")
@@ -2442,6 +2502,25 @@ class EscortAndPromotionTests(unittest.TestCase):
         cd.set_map_counts(self.user, True, running=self.closed)
         self.assertIs(cd.map_counts_on(self.user), True)
 
+    def test_the_lines_on_the_map_are_on_and_write_their_own_line(self):
+        usual = {"air_look": "arrow", "air_looks": ["ring", "scope", "brackets", "arrow"], "builders": True, "orders": True, "air": "selected", "air_choices": ["off", "selected", "all"]}
+        self.assertEqual((cd.unit_lines(""), cd.unit_lines(self.user)), (usual, usual))
+        for part, value, line in (("builders", False, "BuilderLines = 0"), ("orders", False, "OrderLines = 0"),
+                                  ("air", "off", "AirLines = 0"), ("air", "all", "AirLines = 2"), ("air", "selected", "AirLines = 1"),
+                                  ("builders", True, "BuilderLines = 1"), ("air_look", "ring", "AirLineLook = 0"),
+                                  ("air_look", "arrow", "AirLineLook = 3"), ("air_look", "scope", "AirLineLook = 1")):
+            cd.set_unit_line(self.user, part, value, running=self.closed)
+            self.assertIn(line + "\r\n", self.text())
+            self.assertEqual(cd.unit_lines(self.user)[part], value)
+        for wrong in (("ships", True), ("air", "some"), ("air", True), ("air_look", "star"), ("air_look", 1)):
+            with self.assertRaises(cd.DeskError):
+                cd.set_unit_line(self.user, *wrong, running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_unit_line(self.user, "orders", True, running=lambda: True)
+        with open(os.path.join(self.user, "GXHud.ini"), "w", newline="") as f:
+            f.write("AirLines = 7\r\nAirLineLook = 7\r\n")
+        self.assertEqual((cd.unit_lines(self.user)["air"], cd.unit_lines(self.user)["air_look"]), ("all", "arrow"))     # as the game reads it
+
     def test_the_capture_bar_switch_is_on_and_writes_its_line(self):
         self.assertIs(cd.capture_bar_on(""), True)
         self.assertIs(cd.capture_bar_on(self.user), True)
@@ -2550,6 +2629,42 @@ class GroupsAllFireTests(unittest.TestCase):
         self.assertFalse(os.path.exists(self.path))
 
 
+class RallyRemoveTests(unittest.TestCase):
+    """The row Remove a rally point: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def text(self):
+        with open(self.path, encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.rally_remove_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"RallyRemove = {written}\r\n")
+            self.assertIs(cd.rally_remove_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("CaptureBar = 1\r\n")
+        for on in (True, False):
+            cd.set_rally_remove(self.user, on, running=lambda: False)
+            self.assertEqual(self.text(), f"CaptureBar = 1\r\nRallyRemove = {int(on)}\r\n")
+            self.assertIs(cd.rally_remove_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_rally_remove(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
 class FairEyesTests(unittest.TestCase):
     """The row Fair eyes: one line in the game's GXHud.ini, off without it."""
 
@@ -2586,6 +2701,42 @@ class FairEyesTests(unittest.TestCase):
         self.assertFalse(os.path.exists(self.path))
 
 
+class RepeatBuildTests(unittest.TestCase):
+    """The row Repeat production: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def text(self):
+        with open(self.path, encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.repeat_build_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"RepeatBuild = {written}\r\n")
+            self.assertIs(cd.repeat_build_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("RebuildLost = 1\r\n")
+        for on in (True, False):
+            cd.set_repeat_build(self.user, on, running=lambda: False)
+            self.assertEqual(self.text(), f"RebuildLost = 1\r\nRepeatBuild = {int(on)}\r\n")
+            self.assertIs(cd.repeat_build_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_repeat_build(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
 class RebuildLostTests(unittest.TestCase):
     """The row Rebuild what I lost: one line in the game's GXHud.ini, on without it."""
 
@@ -2618,6 +2769,105 @@ class RebuildLostTests(unittest.TestCase):
     def test_nothing_changes_while_the_game_runs(self):
         with self.assertRaises(cd.DeskError) as e:
             cd.set_rebuild_lost(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
+class OrderQueueTests(unittest.TestCase):
+    """The row Orders in a row: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.order_queue_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"OrderQueue = {written}\r\n")
+            self.assertIs(cd.order_queue_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("RebuildLost = 1\r\n")
+        for on in (True, False):
+            cd.set_order_queue(self.user, on, running=lambda: False)
+            with open(self.path, encoding="latin-1", newline="") as f:
+                self.assertEqual(f.read(), f"RebuildLost = 1\r\nOrderQueue = {int(on)}\r\n")
+            self.assertIs(cd.order_queue_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_order_queue(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
+class ShiftBuildTests(unittest.TestCase):
+    """The row Build more with Shift: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.shift_build_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"ShiftBuild = {written}\r\n")
+            self.assertIs(cd.shift_build_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("RebuildLost = 1\r\n")
+        for on in (True, False):
+            cd.set_shift_build(self.user, on, running=lambda: False)
+            with open(self.path, encoding="latin-1", newline="") as f:
+                self.assertEqual(f.read(), f"RebuildLost = 1\r\nShiftBuild = {int(on)}\r\n")
+            self.assertIs(cd.shift_build_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_shift_build(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
+class RallyAllTests(unittest.TestCase):
+    """The row One rally point for all: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.rally_all_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"RallyAll = {written}\r\n")
+            self.assertIs(cd.rally_all_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("RebuildLost = 1\r\n")
+        for on in (True, False):
+            cd.set_rally_all(self.user, on, running=lambda: False)
+            with open(self.path, encoding="latin-1", newline="") as f:
+                self.assertEqual(f.read(), f"RebuildLost = 1\r\nRallyAll = {int(on)}\r\n")
+            self.assertIs(cd.rally_all_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_rally_all(self.user, True, running=lambda: True)
         self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
         self.assertFalse(os.path.exists(self.path))
 
@@ -2752,9 +3002,62 @@ class GirlTests(unittest.TestCase):
                     self.assertLessEqual(len(line), 48, line)               # a small note stays small
                     self.assertNotIn(line, said, "two girls say the same line")
                     said.add(line)
-        self.assertEqual(len(cd.GIRL_MOMENTS), 16)
-        self.assertEqual(cd.GIRL_MOMENTS[-2:], ("MoneyPiling", "IdleBuilder"))     # the game's names (GXGirl.h)
-        self.assertLess(len("\r\n".join(cd.girl_voice_lines()).encode("utf-8")), 6500)   # the game reads 8191 bytes
+        self.assertEqual(len(cd.GIRL_MOMENTS), 20)
+        self.assertEqual(cd.GIRL_MOMENTS[-6:], ("MoneyPiling", "IdleBuilder", "SparePoints", "PowerUnused", "IdleFactory",
+                                                "Defeat"))                      # the game's names (GXGirl.h)
+        self.assertLess(len("\r\n".join(cd.girl_voice_lines()).encode("utf-8")), 7500)   # the game reads 8191 bytes
+
+    def test_lines_of_an_older_field_desk_are_brought_up_to_date(self):
+        cd.set_girl_voices(self.user, True, running=self.closed)
+        cd.set_girl_tips(self.user, False, running=self.closed)
+        now = self.text()
+        old = "".join(x for x in now.splitlines(keepends=True) if "SparePoints" not in x and "Defeat" not in x)
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write(old)
+        self.assertFalse(cd.refresh_girl_voices(self.user, running=lambda: True))     # the game reads the file: not now
+        self.assertEqual(self.text(), old)
+        self.assertTrue(cd.refresh_girl_voices(self.user, running=self.closed))
+        self.assertEqual(sorted(self.text().splitlines()), sorted(now.splitlines()))
+        self.assertFalse(cd.girls_state(self.user)["tips"])                           # the switches stay
+        self.assertFalse(cd.refresh_girl_voices(self.user, running=self.closed))      # up to date: nothing is written
+        cd.set_girl_voices(self.user, False, running=self.closed)
+        off = self.text()
+        self.assertFalse(cd.refresh_girl_voices(self.user, running=self.closed))      # switched off: stays off
+        self.assertEqual(self.text(), off)
+        self.assertFalse(cd.refresh_girl_voices("", running=self.closed))
+
+    def test_reminders_and_comfort_have_a_switch_each(self):
+        s = cd.girls_state(self.user)
+        self.assertEqual((s["reminders"], s["comfort"]), (True, True))                # on until the file says off
+        cd.set_girl_reminders(self.user, False, running=self.closed)
+        s = cd.girls_state(self.user)
+        self.assertEqual((s["reminders"], s["comfort"], s["tips"]), (False, True, True))
+        cd.set_girl_comfort(self.user, False, running=self.closed)
+        cd.set_girl_reminders(self.user, True, running=self.closed)
+        self.assertEqual(self.text().split(), "Reminders = On Comfort = Off".split())
+        s = cd.girls_state(self.user)
+        self.assertEqual((s["reminders"], s["comfort"]), (True, False))
+        for change in (cd.set_girl_reminders, cd.set_girl_comfort):
+            with self.assertRaises(cd.DeskError):
+                change(self.user, False, running=lambda: True)
+
+    def test_her_place_is_one_line_the_game_reads_the_same_way(self):
+        self.assertEqual(cd.girls_state(self.user)["place"], "bar")                  # above the bar until the file says so
+        self.assertEqual(cd.girls_state("")["place"], "bar")
+        cd.set_girl_place(self.user, "right", running=self.closed)
+        self.assertEqual(self.text().split(), "Place = Right".split())
+        self.assertEqual(cd.girls_state(self.user)["place"], "right")
+        cd.set_girl_place(self.user, "left", running=self.closed)
+        self.assertEqual(self.text().split(), "Place = Left".split())              # the line is changed, not added again
+        cd.set_girl_place(self.user, "bar", running=self.closed)
+        self.assertEqual(cd.girls_state(self.user)["place"], "bar")
+        for value, place in (("Right", "right"), ("LEFT", "left"), ('"Right"', "right"), ("1", "right"), ("2", "left"),
+                             ("Bar", "bar"), ("", "bar"), ("somewhere", "bar"), ("0", "bar")):
+            self.assertEqual(cd.girl_place(value), place, value)
+        with self.assertRaises(cd.DeskError):
+            cd.set_girl_place(self.user, "top", running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_girl_place(self.user, "right", running=lambda: True)
 
     def test_her_own_voice_goes_into_the_file_and_out_again(self):
         mine = "Girls = Off\r\nLine.Victory = My own line for all\r\n"
@@ -3226,6 +3529,176 @@ class KeyListTests(unittest.TestCase):
         with open(os.path.join(self.user, "GXKeyList.txt"), "wb") as f:
             f.write(b"# GXKeyList 1\n# mod=\nmap\tSTOP\tKEY_S\tNONE\tDOWN\tGAME\tCONTROL\t\xff\xfe<b>Stop</b>\t\n")
         self.assertEqual(len(self.rows()), 1)
+
+
+class RallyInsideTests(unittest.TestCase):
+    """The row Rally into bunkers: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.rally_inside_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"RallyInside = {written}\r\n")
+            self.assertIs(cd.rally_inside_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("RebuildLost = 1\r\n")
+        for on in (True, False):
+            cd.set_rally_inside(self.user, on, running=lambda: False)
+            with open(self.path, encoding="latin-1", newline="") as f:
+                self.assertEqual(f.read(), f"RebuildLost = 1\r\nRallyInside = {int(on)}\r\n")
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError):
+            cd.set_rally_inside(self.user, True, running=lambda: True)
+        self.assertFalse(os.path.exists(self.path))
+
+
+class QuickSaveTests(unittest.TestCase):
+    """The row Quick save and quick load: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def text(self):
+        with open(self.path, encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.quick_save_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"QuickSave = {written}\r\n")
+            self.assertIs(cd.quick_save_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("AutoSaveMinutes = 5\r\n")
+        for on in (True, False):
+            cd.set_quick_save(self.user, on, running=lambda: False)
+            self.assertEqual(self.text(), f"AutoSaveMinutes = 5\r\nQuickSave = {int(on)}\r\n")
+            self.assertIs(cd.quick_save_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_quick_save(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
+class SupplyWarnTests(unittest.TestCase):
+    """The row Low supply warning: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def text(self):
+        with open(self.path, encoding="latin-1", newline="") as f:
+            return f.read()
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.supply_warn_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"SupplyWarn = {written}\r\n")
+            self.assertIs(cd.supply_warn_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("CaptureBar = 1\r\n")
+        for on in (True, False):
+            cd.set_supply_warn(self.user, on, running=lambda: False)
+            self.assertEqual(self.text(), f"CaptureBar = 1\r\nSupplyWarn = {int(on)}\r\n")
+            self.assertIs(cd.supply_warn_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_supply_warn(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
+class NewsFeedTests(unittest.TestCase):
+    """The row News feed: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.news_feed_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"NewsFeed = {written}\r\n")
+            self.assertIs(cd.news_feed_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("CaptureBar = 1\r\n")
+        for on in (True, False):
+            cd.set_news_feed(self.user, on, running=lambda: False)
+            with open(self.path, encoding="latin-1", newline="") as f:
+                self.assertEqual(f.read(), f"CaptureBar = 1\r\nNewsFeed = {int(on)}\r\n")
+            self.assertIs(cd.news_feed_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_news_feed(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
+
+class UnitStancesTests(unittest.TestCase):
+    """The row Unit stances: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.unit_stances_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"UnitStances = {written}\r\n")
+            self.assertIs(cd.unit_stances_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("CaptureBar = 1\r\n")
+        for on in (True, False):
+            cd.set_unit_stances(self.user, on, running=lambda: False)
+            with open(self.path, encoding="latin-1", newline="") as f:
+                self.assertEqual(f.read(), f"CaptureBar = 1\r\nUnitStances = {int(on)}\r\n")
+            self.assertIs(cd.unit_stances_on(self.user), on)
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError) as e:
+            cd.set_unit_stances(self.user, True, running=lambda: True)
+        self.assertEqual(str(e.exception), cd.CLOSE_FIRST)
+        self.assertFalse(os.path.exists(self.path))
+
 
 if __name__ == "__main__":
     unittest.main()
