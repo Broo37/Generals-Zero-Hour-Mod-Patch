@@ -974,7 +974,7 @@
     var rallyAll = $("rally-all");
     rallyAll.innerHTML = "";
     rallyAll.appendChild(flipRow(state.rally_all !== false, false, "One rally point for all",
-      "Hold Shift while you set a factory's rally point: all your barracks, war factories and airfields send their new units there. Supply and command centers keep their own. Without Shift only the one you picked. Off: always only the one you picked. Not in LAN or online matches.", "",
+      "Hold Shift while you set a factory's rally point: every building of yours that trains soldiers, tanks or aircraft sends its new units there. Supply and command centers keep their own. Without Shift only the one you picked. Off: always only the one you picked. Not in LAN or online matches.", "",
       function (on) { call("set_rally_all", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");

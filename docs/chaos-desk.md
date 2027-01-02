@@ -572,13 +572,14 @@ stops. Right click a price to forget that one. Nothing is sent where an enemy st
 matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
 
 **One rally point for all** (Missions and orders; asked 2027-01-02): hold Shift while you set a factory's rally point, with the
-order click on the ground or with the Set Rally Point button, and every barracks, war factory and airfield you own gets it. One line
-on the screen says for how many; a factory that has no way there keeps its old point. Supply centers, command centers and
-other buildings are left alone, and with one of those selected Shift changes nothing. Without Shift: only the selected
-factory, as before. `RallyAll = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches. Needs a game build
-with the fork branch `rally-all` in it. User checks, all open: (1) Shift: new units of every barracks, war factory and
-airfield go to the one spot; (2) without Shift only the selected factory's point moves; (3) a supply center keeps its own
-point, its trucks do not drive to the front.
+order click on the ground or with the Set Rally Point button, and every building of yours that trains soldiers, tanks or
+aircraft gets it: barracks, war factories and airfields, also bunkers, airpads and propaganda centers. One line on the screen
+says for how many; a factory that has no way there keeps its old point. Supply centers, command centers and other buildings
+are left alone, and with one of those selected Shift changes nothing. Without Shift: only the selected factory, as before.
+`RallyAll = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches. Needs a game build with the fork branch
+`rally-all` in it. User checks, all open: (1) Shift: new units of every building that trains soldiers, tanks or aircraft go
+to the one spot, also from a bunker, an airpad or a propaganda center; (2) without Shift only the selected factory's point
+moves; (3) a supply center keeps its own point, its trucks do not drive to the front.
 
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The

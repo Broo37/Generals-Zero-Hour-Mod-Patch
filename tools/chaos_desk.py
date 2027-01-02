@@ -1348,8 +1348,8 @@ def set_rebuild_lost(user_dir, on, running=None):
 
 
 def rally_all_on(user_dir):
-    """Shift sets one rally point for every barracks, war factory and airfield: "RallyAll" in GXHud.ini, on unless the
-    line is there and is not a number other than 0."""
+    """Shift sets one rally point for every building that trains soldiers, tanks or aircraft: "RallyAll" in GXHud.ini, on
+    unless the line is there and is not a number other than 0."""
     if not user_dir:
         return True
     value = _hud_lines(user_dir).get("rallyall")
