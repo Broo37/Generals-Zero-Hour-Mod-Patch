@@ -569,6 +569,13 @@ the line; the arrow points where it is heading). *Order lines* (`OrderLines = 1 
 selected units to where they go; green move, orange attack-move, red attack, gold guard, blue get in, dock or repair. All in
 `GXHud.ini`, on without their line (aircraft: 1). Display only. Need a game build with the fork branch `unit-lines` in it.
 
+**Remove a rally point** (Game screen, under Capture bar; asked 2027-01-01): retail can only move a rally point. Select a
+building that has one and give the rally point click on its own flag (within 14 map units, less than a tank's length): the
+point is gone and new units stop at the door again. A click beside the flag moves it as always. The line "Rally point
+removed: <building>" confirms it. `RallyRemove = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches.
+Needs a game build with the fork branch `rally-remove` in it. In-game checks, open: Y1 the flag goes after the click; Y2 the
+next unit stops at the door; Y3 a new rally point can be set afterwards.
+
 **Capture bar** (Game screen; asked 2026-12-31, idea from Zero Hour Reforged): a building that is being captured shows a bar
 with the time left, like the one on a building that is being put up, filled with the capturer's colour. For your captures and
 for captures of your buildings; there the edge blinks red. `CaptureBar = 1 / 0` in `GXHud.ini`, on without the line. Needs a

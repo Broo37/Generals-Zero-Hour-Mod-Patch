@@ -1335,6 +1335,20 @@ def set_capture_bar(user_dir, on, running=None):
     _hud_write(user_dir, "CaptureBar", 1 if on else 0)
 
 
+def rally_remove_on(user_dir):
+    """The rally point click on a building's own flag takes its rally point away: "RallyRemove" in GXHud.ini, on unless the
+    line is there and is not a number other than 0 (the game: Common/GXRallyRemove.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("rallyremove")
+    return True if value is None else _number(value) != 0
+
+
+def set_rally_remove(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "RallyRemove", 1 if on else 0)
+
+
 def map_counts_on(user_dir):
     """The numbers of supply places and tech buildings on a map's picture in the menus: "MapCounts" in GXHud.ini, on
     unless the line is there and is not a number other than 0 (the game: GameClient/GXMapCounts.h)."""
