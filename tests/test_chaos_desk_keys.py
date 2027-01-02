@@ -23,6 +23,7 @@ LIST = [("map", "SCATTER", "KEY_X", "NONE", "DOWN", "GAME", "CONTROL", "Scatter"
         ("general", "GXLoadUpKey", "KEY_V", "CTRL", "DOWN", "GAME", "-", "Load up"),
         ("general", "GXStrikePlanKey", "KEY_K", "NONE", "DOWN", "GAME", "-", "Strike plan"),
         ("general", "GXRebuildKey", "KEY_R", "CTRL", "DOWN", "GAME", "-", "Rebuild what I lost"),
+        ("general", "GXQuickSaveKey", "KEY_S", "CTRL", "DOWN", "GAME", "-", "Quick save"),
         ("general", "GXFriendsKey", "KEY_F5", "NONE", "DOWN", "GAME", "-", "Friends list"),
         ("ours", "RingsHoldKey", "KEY_CAPSLOCK", "NONE", "DOWN", "GAME", "-", "Range rings")]
 
@@ -234,6 +235,7 @@ class CheckTests(KeyCase):
         for i, k, mods, fine in (("GXGuardCloseKey", "Z", "NONE", False), ("GXStrikePlanKey", "HOME", "NONE", True),
                                  ("GXStrikePlanKey", "Z", "NONE", False), ("GXStrikePlanKey", "K", "NONE", True),
                                  ("GXRebuildKey", "R", "NONE", False), ("GXRebuildKey", "B", "CTRL", True),
+                                 ("GXQuickSaveKey", "S", "NONE", False), ("GXQuickSaveKey", "F9", "CTRL", True),
                                  ("GXFriendsKey", "F9", "NONE", True), ("GXFriendsKey", "F9", "CTRL", False),
                                  ("SELECT_NEXT_IDLE_WORKER", "Z", "NONE", False),
                                  ("GXLoadUpKey", "NONE", "NONE", False), ("TOGGLE_PAUSE", "NONE", "NONE", False)):

@@ -1544,6 +1544,20 @@ def set_auto_save(user_dir, minutes, running=None):
     _hud_write(user_dir, "AutoSaveMinutes", minutes)
 
 
+def quick_save_on(user_dir):
+    """Ctrl+S saves the match, Ctrl+L goes back to it: "QuickSave" in GXHud.ini, on unless the line is there and is not a
+    number other than 0 (the game: GameClient/GXQuickSave.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("quicksave")
+    return True if value is None else _number(value) != 0
+
+
+def set_quick_save(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "QuickSave", 1 if on else 0)
+
+
 def subtitles_on(user_dir):
     """Mission subtitles of our Vanguard build: "Subtitles" in GXHud.ini, off unless it is a number other than 0
     (the game: Common/GXSubtitle.h)."""

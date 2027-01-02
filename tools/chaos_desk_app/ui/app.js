@@ -153,6 +153,7 @@
     "Mission subtitles": "speech",
     "Skip scenes with Space": "film",
     "Automatic saves": "save",
+    "Quick save and quick load": "save",
     "Aim circles": "focus",
     "Builder lines": "hammer",
     "Aircraft lines": "plane",
@@ -979,6 +980,9 @@
       "The game saves itself while you play, so after a loss or a crash you go back a few minutes. It keeps the last three, called Auto-save in the Load list, and never touches your own saves. Not in LAN or online matches.", "",
       buttons("Automatic saves", au.choices.map(function (c) { return [c, c === 0 ? "Off" : c + " min"]; }), au.minutes,
         function (v) { call("set_auto_save", v); })));
+    sceneSkip.appendChild(flipRow(state.quick_save !== false, false, "Quick save and quick load",
+      "Ctrl+S saves the match at once, without the menu. Ctrl+L goes back to that save: the first press asks, the second one loads. It is one slot of its own, called Quick save in the Load list, and never touches your own saves. Both keys can be changed on the Keys page. Off: the two keys do nothing. Not in LAN or online matches.", "",
+      function (on) { call("set_quick_save", on); }));
     var escort = $("escort");
     escort.innerHTML = "";
     escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
