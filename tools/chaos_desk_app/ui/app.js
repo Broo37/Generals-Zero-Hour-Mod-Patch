@@ -138,6 +138,8 @@
     "Groups all fire": "tank",
     "Fair eyes": "eye",
     "Rebuild what I lost": "wrench",
+    "Orders in a row": "route",
+    "Build more with Shift": "hammer",
     "One rally point for all": "rally",
     "Promotion speed": "star",
     "Capture bar": "flag",
@@ -971,6 +973,16 @@
     rebuild.appendChild(flipRow(state.rebuild_lost !== false, false, "Rebuild what I lost",
       "A building you lose leaves a see-through picture with its price. Ctrl+R sends free builders to put them all back, power first when it is low; Ctrl+R again stops. Right click a price to forget that building. Off: a lost building is just gone. Not in LAN or online matches.", "",
       function (on) { call("set_rebuild_lost", on); }));
+    var orderQueue = $("order-queue");
+    orderQueue.innerHTML = "";
+    orderQueue.appendChild(flipRow(state.order_queue !== false, false, "Orders in a row",
+      "Hold Shift and give your units one order after the other: go there, attack that, get repaired, then guard here. They do them in that order, and numbers on the ground show what comes next. An order without Shift, or Stop, ends the list. Off: every order counts at once. The list is not kept in a save. Not in LAN or online matches.", "",
+      function (on) { call("set_order_queue", on); }));
+    var shiftBuild = $("shift-build");
+    shiftBuild.innerHTML = "";
+    shiftBuild.appendChild(flipRow(state.shift_build !== false, false, "Build more with Shift",
+      "Hold Shift while you place a building to place several: you pay each one right away, and the same builder puts them up one after the other. On a unit's button Shift queues 5 and Ctrl fills the whole queue (9), as far as the money goes. Off: only if you tick it in Pro Rules, on the Skirmish screen. Not in LAN or online matches.", "",
+      function (on) { call("set_shift_build", on); }));
     var rallyAll = $("rally-all");
     rallyAll.innerHTML = "";
     rallyAll.appendChild(flipRow(state.rally_all !== false, false, "One rally point for all",

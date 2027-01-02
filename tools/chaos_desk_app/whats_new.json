@@ -2,6 +2,9 @@
  {"id": "rally-all", "day": "2027-01-02", "title": "One rally point for all", "setting": "One rally point for all",
   "try": "With a barracks, a war factory and a supply center built, select the barracks, hold Shift and right click a spot. Build a unit in each.",
   "right": "One line says for how many factories it was set, and new soldiers and tanks go to that spot. Supply trucks do not. Without Shift only the barracks gets the point."},
+ {"id": "order-queue", "day": "2027-01-02", "title": "Orders in a row", "setting": "Orders in a row",
+  "try": "Select some tanks, hold Shift, click a spot, then an enemy, then use Guard on a third spot.",
+  "right": "Numbers 1, 2, 3 show on the ground and the tanks do them in that order. A click without Shift ends the list."},
  {
   "id": "big-blasts",
   "day": "2027-01-01",
@@ -10,6 +13,9 @@
   "try": "Comes with the next build of the game. Then: Settings, Battle effects: switch on Big 3D explosions, with Renderer on Native. Drop a fuel air bomb or a MOAB.",
   "right": "One rolling cloud of fire that turns into black smoke over burning ground. No stutter as it goes off."
  },
+ {"id": "shift-build", "day": "2027-01-01", "title": "Build more with Shift", "setting": "Build more with Shift",
+  "try": "In a mission, pick a building, hold Shift and place three of them. Then Shift+click a unit in a factory.",
+  "right": "One builder puts up all three, one after the other, and the factory gets five of the unit."},
  {"id": "long-diary", "day": "2027-01-01", "title": "The diary covers a whole long match", "setting": "",
   "try": "Play a match longer than an hour, then use Report to Claude or Pack a report.",
   "right": "The report also tells about the last part of the match, not only the first 50 minutes."},
