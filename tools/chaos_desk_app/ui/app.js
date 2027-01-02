@@ -1015,7 +1015,7 @@
       "She says so when 10,000 or more has been lying around for a minute, and when a dozer or worker has had nothing to do for half a minute (Space goes to it).", "",
       function (on) { call("set_girl_tips", on); }));
     girls.appendChild(flipRow(g.on && g.reminders !== false, !g.on, "Her reminders",
-      "She says so when promotion points wait to be spent, when a general's power or superweapon has been ready for a minute and a half, and when a barracks, war factory or airfield that could build stands still (Space goes to it). Each is told once. While your base is under attack she only tells a ready power.", "",
+      "She says so when promotion points wait to be spent, when a general's power or superweapon has been ready for a minute and a half, and when a barracks, war factory or airfield that could build stands still (Space goes to it). Each is told once, several ready powers in one note. While you are under attack, points and factories wait longer.", "",
       function (on) { call("set_girl_reminders", on); }));
     girls.appendChild(flipRow(g.on && g.comfort !== false, !g.on, "A kind word after a defeat",
       "When you lose, she stays at your side with the same report as at a victory: match time, losses and what you destroyed.", "",
