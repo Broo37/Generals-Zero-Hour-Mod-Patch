@@ -37,7 +37,8 @@ installed after that has been in a match of the user yet.
 | 11 | GLA06: the win no longer waits for 15 hidden Demo Traps | none, three lines in `map.ini` | repo branch `gla06-win` 732c976 | installed in both Maps folders, seen; **not merged** |
 | 12 | Flamethrower jet | `FlameJet` | `flame-jet` fc1c078, Field Desk `flame-jet-desk` dc212b3 | **parked: the user said no.** Do not offer it again |
 | 13 | Big 3D explosions: fuel air bomb and MOAB are one rolling cloud of fire, dust and smoke. Native renderer only | `BigBlasts`, **off** without the line | `big-blasts` 538eb2fb, Field Desk `big-blasts-desk` | seen; on the list for the next build |
-| 14 | Big 3D nukes: the Nuclear Missile keeps Chaos's white flash, then one 3D mushroom. Native renderer only | `BigNukes`, **off** without the line | `big-nukes` c85e3e42 (contains row 13), builds 53182612899 / 53182617662, Field Desk `big-nukes-desk` 519a120 (not merged) | seen hidden, a real missile too; SWEEP OK on both; FPS on / off, battle frozen: 278 / 271 in the flash (0.8 s), 375 / 321 under the mushroom (3.7 s). A second nuke on a spot that still burns is half hidden by the first one's radiation haze for about 4 s. On the list for the next build (row 4) |
+| 14 | Big 3D nukes: the Nuclear Missile keeps Chaos's white flash, then one 3D mushroom. Native renderer only | `BigNukes`, **off** without the line | `big-nukes` c85e3e42 (contains row 13), builds 53182612899 / 53182617662, Field Desk `big-nukes-desk` 519a120 (not merged) | seen hidden, a real missile too; SWEEP OK on both; FPS on / off, battle frozen: 278 / 271 in the flash (0.8 s), 375 / 321 under the mushroom (3.7 s). A second nuke on a spot that still burns is half hidden by the first one's radiation haze for about 4 s. On the list for the next build (row 4). The cap's shadow was cut off in a straight line on the ground with a low sun: fixed in row 15's branch, so ship this one from there |
+| 15 | Small 3D nukes: Nuke Cannon, nuclear MiG and Helix, Demolition bomb truck, dying reactor, nuclear tank and missile silo raise a small 3D mushroom in five sizes. Native renderer only | `SmallNukes`, **off** without the line | `small-nukes` 98ca37e0 (contains rows 13 and 14), builds 53233573157 / 53233577307, Field Desk `small-nukes-desk` (on `big-nukes-desk`, not merged) | seen hidden: a real Nuke Cannon shot, a reactor, a nuclear Overlord and a silo killed, 20 in a row (16 in 3D, 4 classic), a real missile with both switches on; SWEEP OK on both. FPS on / off with 12 at once, battle frozen: about 163 / 245 right after the blasts, 218 / 302 later. A save loaded while a mushroom stands shows what is left of the old one |
 
 Where each Field Desk row is described: [chaos-desk.md](chaos-desk.md), on `vanguard-mods-list` for the newest ones.
 
@@ -58,6 +59,7 @@ Rounds one and two have their own checks: B1 to B12 and B13 to B20 in their file
 | CC9 Keys page | Edit keys, change Scatter to Ctrl+D, Save, play | Ctrl+D scatters, X does nothing (checks 6 to 9 in chaos-desk.md) |
 | CC10 Big explosions (after installing) | Renderer = Native, switch on, drop a fuel air bomb and a MOAB, some on a hill or over water | One cloud without stripes or green gas in it, no stutter, units readable afterwards |
 | CC11 Big 3D nukes (after installing) | Renderer = Native, switch on, fire a Nuclear Missile, zoomed in and out | White flash, one mushroom on a stem, no stutter; orange haze strong after 12 to 17 s |
+| CC12 Small 3D nukes (after installing) | Renderer = Native, switch on, play the nuclear general: Nuke Cannons in a fight, lose a reactor | A small mushroom per shell, no dark square on the ground, no stutter with many shells; radiation still visible |
 
 If one fails: the switch in Field Desk turns it off. Write the mission and the minute here.
 
@@ -68,7 +70,8 @@ Nobody has started these. The user decides which one comes next.
 | Idea | What is known | Size |
 |---|---|---|
 | **More big explosions** (Remastered 1.1.0): neutron shell, EMP, bomb trucks, Aurora and the other fuel air weapons, black napalm, SCUD Storm | The fuel air bomb and the MOAB are row 13; the way is open now: a new kind of cloud beside `gx_fog_blast.frag`, and Chaos's effect names in `W3DRemasterFuelAirMath.h`. Remastered itself switches these off for a mod with its own effects, so each one must be matched to Chaos by hand | medium each |
-| **Smaller nukes in 3D** | The Nuclear Missile is done (row 14). Left: Nuke Cannon (`WeaponFX_NukeCannon`), `FX_Nuke`, GLA and demo nukes | medium |
+| Smaller nukes in 3D | Done, row 15 | done |
+| **Fire blasts in 3D** | GLA bomb truck, oil derricks, refineries and some buildings go up in a 3D fire cloud (`FireTrucks`). Built by the chat vanguard-mod-manager on `fire-trucks`, checked here; not finished | medium |
 | **Mission difficulty row** (Easy / Medium / Hard) | Missions from the Skirmish menu always start on Medium: `SkirmishGameOptionsMenu.cpp`, `reallyDoStart` sets `DIFFICULTY_NORMAL`. Of 36 missions looked at, 15 have big differences between the levels, 16 small ones, 5 none (China02, 04, 07, USA02, 05). Shown to the user, who picked Fair eyes first: do not push it | small |
 | **Mark strike targets by hand**, and a screen button for the strike plan key K | Named as follow-ups of the strike plan, nothing worked out | unknown |
 | **Grass, new water, day and night** | Remastered ties them to its own renderer. Vanguard has water options of its own: try those first | large |
