@@ -1,4 +1,15 @@
 [
+ {"id": "unit-lines", "day": "2027-01-02", "title": "Builder, aircraft and order lines", "setting": "Aircraft lines",
+  "try": "Comes with the next build of the game. Send a builder to a far building site. Select a helicopter or jet in the air, then put the mouse on an enemy one. Select tanks and give them a move or attack order.",
+  "right": "Dashes run from the builder to its site until it starts building. Under the aircraft a line with a height scale ends in an arrow on the ground that points where it is heading. Dashes show where the selected units go, each kind of order in its own colour."},
+ {
+  "id": "big-blasts",
+  "day": "2027-01-01",
+  "title": "Big 3D explosions",
+  "setting": "",
+  "try": "Comes with the next build of the game. Then: Settings, Battle effects: switch on Big 3D explosions, with Renderer on Native. Drop a fuel air bomb or a MOAB.",
+  "right": "One rolling cloud of fire that turns into black smoke over burning ground. No stutter as it goes off."
+ },
  {"id": "long-diary", "day": "2027-01-01", "title": "The diary covers a whole long match", "setting": "",
   "try": "Play a match longer than an hour, then use Report to Claude or Pack a report.",
   "right": "The report also tells about the last part of the match, not only the first 50 minutes."},

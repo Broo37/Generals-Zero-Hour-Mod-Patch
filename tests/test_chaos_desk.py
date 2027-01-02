@@ -1222,6 +1222,82 @@ class PlayTimeAndStorageTests(Folders):
             ("Backups", "backups", 9, 1)])
 
 
+class UsageTests(Folders):
+    """What you use: the counts behind the page of that name."""
+
+    EMPTY = {"since": 0, "rows": {}, "sections": {}, "searches": []}
+
+    def setUp(self):
+        super().setUp()
+        self.file = self.path("desk", "usage.json")
+
+    def test_counts(self):
+        import time
+        self.assertEqual(cd.load_usage(self.file), self.EMPTY)
+        self.assertFalse(os.path.exists(self.file))                     # reading makes no file
+        for kind, name, now in (("section", "Sound", 100), ("change", "Music", 110), ("change", " Music ", 120.9),
+                                ("search", "Scroll SPEED", 130), ("found", "Scroll speed", 131), ("section", "Sound", 140)):
+            cd.note_use(kind, name, self.file, now=now)
+        self.assertEqual(cd.load_usage(self.file), {
+            "since": 100, "sections": {"Sound": 2}, "searches": [{"words": "scroll speed", "at": 130}],
+            "rows": {"Music": {"changed": 2, "found": 0, "last": 120}, "Scroll speed": {"changed": 0, "found": 1, "last": 0}}})
+        cd.note_use("change", "Music", self.file)                       # without a time: now
+        self.assertAlmostEqual(cd.load_usage(self.file)["rows"]["Music"]["last"], time.time(), delta=5)
+
+    def test_what_is_not_counted(self):
+        for kind, name in (("delete", "Music"), ("", "Music"), (None, "Music"), (["change"], "Music"), ("change", ""), ("change", "  "),
+                           ("change", None), ("change", 7), ("change", "x" * 121), ("search", "x" * 121)):
+            cd.note_use(kind, name, self.file, now=1)
+        self.assertFalse(os.path.exists(self.file))
+        cd.note_use("change", "x" * 120, self.file, now=1)
+        self.assertEqual(list(cd.load_usage(self.file)["rows"]), ["x" * 120])
+
+    def test_the_last_200_searches_stay(self):
+        for n in range(205):
+            cd.note_use("search", f"word {n}", self.file, now=n + 1)
+        searches = cd.load_usage(self.file)["searches"]
+        self.assertEqual((len(searches), searches[0]["words"], searches[-1]), (200, "word 5", {"words": "word 204", "at": 205}))
+
+    def test_a_damaged_file_is_kept_and_a_bad_entry_left_out(self):
+        for broken in (b"{broken", b"[1, 2]", b"\xff\xfe\x00"):
+            self.write(os.path.join("desk", "usage.json"), broken)
+            self.assertEqual(cd.load_usage(self.file), self.EMPTY)
+            cd.note_use("change", "Music", self.file, now=5)
+            with open(self.file + ".bad", "rb") as f:
+                self.assertEqual(f.read(), broken)
+            self.assertEqual(cd.load_usage(self.file)["rows"], {"Music": {"changed": 1, "found": 0, "last": 5}})
+        self.write(os.path.join("desk", "usage.json"), b'{"since": "x", "rows": {"A": {"changed": 3, "last": -1}, "B": 4, "C": {"changed": true}},'
+                   b' "sections": {"Sound": 2, "Bad": "2"}, "searches": [{"words": "a"}, {"words": 1}, 5]}')
+        self.assertEqual(cd.load_usage(self.file), {
+            "since": 0, "rows": {"A": {"changed": 3, "found": 0, "last": 0}, "C": {"changed": 0, "found": 0, "last": 0}},
+            "sections": {"Sound": 2}, "searches": [{"words": "a", "at": 0}]})
+
+    def test_a_file_that_cannot_be_opened_right_now_stays(self):
+        from unittest import mock
+        cd.note_use("change", "Music", self.file, now=5)
+        with mock.patch("builtins.open", side_effect=PermissionError("held")):
+            self.assertEqual(cd.load_usage(self.file), self.EMPTY)
+            cd.note_use("change", "Music", self.file, now=6)            # this one count is lost, not the file
+        self.assertEqual(cd.load_usage(self.file)["rows"]["Music"]["changed"], 1)
+        self.assertFalse(os.path.exists(self.file + ".bad"))
+
+    def test_two_threads_lose_no_count(self):
+        import threading
+
+        def work(name):
+            for _ in range(40):
+                cd.note_use("change", "Both", self.file)
+                cd.note_use("section", name, self.file)
+                cd.load_usage(self.file)
+        threads = [threading.Thread(target=work, args=(n,)) for n in ("One", "Two")]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        u = cd.load_usage(self.file)
+        self.assertEqual((u["rows"]["Both"]["changed"], u["sections"]), (80, {"One": 40, "Two": 40}))
+
+
 class GameOverTests(unittest.TestCase):
     """Field Desk hides while the game runs: when is the game over?"""
 
@@ -2078,6 +2154,16 @@ class SubtitleTests(unittest.TestCase):
         cd.set_battle_look(self.user, "ToxinFog", 2, running=self.closed)
         self.assertEqual(fog()["value"], 2)
         self.assertIn("Native", fog()["note"])
+
+    def test_the_big_explosions_stay_off_until_the_player_picks_them(self):
+        blasts = lambda: next(r for r in cd.battle_looks(self.user) if r["key"] == "BigBlasts")
+        self.assertEqual((blasts()["value"], blasts()["part"], blasts()["flip"]), (0, "Blasts", True))
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual(blasts()["value"], 0)
+        cd.set_battle_look(self.user, "BigBlasts", 1, running=self.closed)
+        self.assertEqual(blasts()["value"], 1)
+        self.assertIn("BigBlasts = 1", self.text())
+        self.assertIn("Native", blasts()["note"])
 
     def test_every_battle_effect_has_a_drawn_icon(self):
         ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")

@@ -65,8 +65,23 @@ button:disabled { cursor: default; }
 
 /* ---- top bar */
 .top { grid-row: 1; display: flex; align-items: center; gap: 30px; padding: 0 24px; background: var(--bar); min-width: 0; }
-.mark { font-weight: 900; font-size: 19px; letter-spacing: .02em; white-space: nowrap; }
-.nav { display: flex; gap: 6px; }
+.mark { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.mark > img { flex: none; width: 40px; height: 40px; }   /* the game's crest (our own drawing) */
+.mark div { display: flex; flex-direction: column; gap: 2px; }  /* the game's name, and under it this window's */
+.mark .game { font-weight: 900; font-size: 15px; letter-spacing: .03em; line-height: 1.1; }
+.mark .desk img { flex: none; width: 16px; height: 16px; }   /* this window's own logo */
+.mark .desk { display: flex; align-items: center; gap: 5px; font-weight: 500; font-size: 11.5px; letter-spacing: .06em; line-height: 1.1; color: var(--dim); }
+.nav { display: flex; gap: 6px; flex: none; white-space: nowrap; }
+@media (max-width: 1480px) { .top { gap: 20px; } .build .from { display: none; } }
+@media (max-width: 1340px) { .build .lead { display: none; } }   /* the build's number is what matters; its branch is in the hint */
+@media (max-width: 1120px) {   /* a narrow window: the name on two lines, as wide as the old mark was */
+  .top { gap: 18px; }
+  .mark .game { font-size: 12.5px; }
+  .mark .game span { display: block; }
+  .mark .desk { display: none; }
+  .mark { gap: 8px; }
+  .mark > img { width: 32px; height: 32px; }
+}
 .nav button {
   position: relative; display: inline-flex; align-items: center; gap: 8px; height: 56px; padding: 0 10px; background: none; border: 0;
   font-weight: 500; color: var(--dim); transition: color .15s ease;
@@ -118,7 +133,12 @@ button:disabled { cursor: default; }
 .lib li .ic { color: var(--dim); }
 .lib li button[aria-current="true"] .ic { color: var(--blue-up); }
 .thumb { flex: none; width: 36px; height: 36px; border-radius: 5px; background: var(--line) center / cover no-repeat; }
-.sections li button { padding: 11px 12px; }
+.sections li button { padding: 6px 12px; }
+.sections .modlists h2 { padding: 4px 12px; }
+@media (max-height: 1080px) {   /* fifteen pages: in a low window each is one line, so all of them show */
+  .sections li button small { display: none; }
+  .sections li button { padding: 4px 12px; }
+}
 .folders { display: grid; gap: 6px; }
 .back {
   display: flex; align-items: center; gap: 8px; padding: 9px 10px; margin-bottom: 2px;
@@ -359,6 +379,11 @@ button.mappic.got:hover { border-color: var(--slate); }
 .sheet h3.part { margin: 0; padding: 30px 0 8px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 13px; font-weight: 500; }
 .sheet .title + h3.part { padding-top: 14px; }
 .switches li.head { display: block; padding: 22px 0 8px; border-bottom: 1px solid var(--line); color: var(--soft); font-size: 13px; font-weight: 500; }
+/* the rows that are set once, behind a quiet line at the end of their group */
+.folded { display: none !important; }
+.sheet .more, .switches li.more { display: block; padding: 6px 0 6px 50px; border-bottom: 1px solid #202834; }
+.more button { padding: 5px 12px; background: none; border: 0; border-radius: 6px; color: var(--dim); font-size: 13.5px; font-weight: 500; transition: background .15s ease, color .15s ease; }
+.more button:hover { background: var(--panel); color: var(--ink); }
 .rowic { width: 48px; color: var(--dim); }                  /* the row's icon, in the strip on its left */
 .switches li.pick { align-items: center; }
 .switches li.pick .ctl { display: flex; align-items: center; gap: 12px; }
@@ -614,3 +639,22 @@ select option:disabled { color: var(--dim); }
 .newslist .said { color: var(--ink); font-size: 14px; }
 .newsdone { margin-top: 28px; color: var(--soft); }
 @media (max-width: 900px) { .newslist li { grid-template-columns: minmax(0, 1fr); } .newslist .marks { grid-column: 1; grid-row: auto; margin: 6px 0 2px; } }
+
+/* ---- Settings, What you use: three numbers, then every row with its counts */
+.tally { display: flex; flex-wrap: wrap; gap: 12px 48px; margin: 0; padding: 18px 0 20px; }
+.tally div { display: flex; flex-direction: column-reverse; }
+.tally dt { color: var(--dim); font-size: 13px; }
+.tally dd { margin: 0; font-size: 24px; font-weight: 700; line-height: 1.2; }
+.usage { width: 100%; border-collapse: collapse; font-size: 14px; }
+.usage th, .usage td { padding: 7px 14px 7px 0; border-bottom: 1px solid #202834; color: var(--dim); font-weight: 400; text-align: left; vertical-align: baseline; }
+.usage tbody th { color: var(--ink); font-weight: 500; }
+.usage .some { color: var(--ink); }
+.usage .n { padding-right: 32px; text-align: right; white-space: nowrap; }
+.usage td:last-child { white-space: nowrap; }
+.usage thead th { position: sticky; top: -30px; background: var(--page); border-bottom-color: var(--line); }
+.usage thead button { padding: 6px 0; background: none; border: 0; color: var(--soft); font-size: 13px; font-weight: 500; white-space: nowrap; }
+.usage thead button:hover { color: var(--ink); }
+.usage thead [aria-sort] button { color: var(--ink); }
+.usage thead [aria-sort] button::after { content: "\2191"; margin-left: 6px; color: var(--blue-up); }
+.usage thead [aria-sort="descending"] button::after { content: "\2193"; }
+@media (max-width: 900px) { .usage .n { padding-right: 18px; } .usage thead th { top: -22px; } .usage thead button { white-space: normal; text-align: inherit; } }

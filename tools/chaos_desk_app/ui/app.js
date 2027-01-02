@@ -180,6 +180,29 @@
     "All of it": "again"
   };
 
+  // Rows that are set once and then left alone (names as in ROW_ICONS, a test checks them): they stand behind a "More"
+  // line at the end of their group, closed at every start. See foldRows.
+  var SET_ONCE = [
+    "Letter corner",
+    "Name size",
+    "Your picture as USA",
+    "Your picture as China",
+    "Your picture as GLA",
+    "Logo with your picture",
+    "Closest zoom",
+    "Ground drawn farther",
+    "Zoom-out limit while scrolling",
+    "Battle in the main menu",
+    "Tooltip card size",
+    "Early warning",
+    "Her pictures",
+    "Show the scroll anchor",
+    "Anchor follows the mouse",
+    "Screenshot quality",
+    "Upscale level",
+    "Upscale sharpness"
+  ];
+
   var PICTURE_SIDES = ["usa", "china", "gla"];
 
   function rowIcon(name, icon) {
@@ -219,8 +242,16 @@
 
   // The start of a row that is not in a list (its buttons follow): its icon and its name.
   function rowHead(box, name, more) {
+    var words = el("span", "name", name + (more || ""));
+    if (more) words.setAttribute("data-row", name);            // the row's own name, without what it is now
     box.appendChild(rowIcon(name));
-    box.appendChild(el("span", "name", name + (more || "")));
+    box.appendChild(words);
+  }
+
+  // The name of the row `node` is, "" when it is none (a head, a "More" line).
+  function rowName(node) {
+    var words = node.querySelector(".name");
+    return node.getAttribute("data-row") || (words ? words.getAttribute("data-row") || words.textContent : "");
   }
 
   // A row with a slider: a volume or a speed. Written when the slider is let go, not while it moves.
@@ -238,7 +269,7 @@
     input.addEventListener("pointerdown", function () { sliding = true; });
     input.addEventListener("change", function () { sent = true; onchange(Number(input.value)); });
     // "Game's own" sits in the middle: a click that leaves it there still means "this value"
-    input.addEventListener("click", function () { if (value == null && !sent) { sent = true; onchange(Number(input.value)); } });
+    input.addEventListener("click", function () { if (value == null && !sent) { sent = true; noteUse("change", name); onchange(Number(input.value)); } });
     box.appendChild(input);
     box.appendChild(out);
     return pickRow(name, note, "", box, !!locked, icon);
@@ -548,9 +579,10 @@
     var b = state.build || {};
     $("build").innerHTML = "";
     if (b.commit) {
-      $("build").appendChild(document.createTextNode("Our build "));
+      $("build").appendChild(el("span", "lead", "Our build "));
       $("build").appendChild(el("b", "", b.commit.slice(0, 7)));
-      if (b.ref) $("build").appendChild(document.createTextNode(" from " + b.ref));
+      if (b.ref) $("build").appendChild(el("span", "from", " from " + b.ref));   // left out in a window with no room for it
+      $("build").title = "Our build " + b.commit.slice(0, 7) + (b.ref ? " from " + b.ref : "");
     } else {
       $("build").textContent = "Our build is not staged";
     }
@@ -677,14 +709,18 @@
     var patches = $("patches");
     patches.innerHTML = "";
     state.patches.forEach(function (p) {
-      patches.appendChild(flipRow(p.on, p.required || p.missing, p.label, p.label !== p.file ? p.file : "",
+      var patch = flipRow(p.on, p.required || p.missing, p.label, p.label !== p.file ? p.file : "",
         p.required ? "required" : p.missing ? "not in this copy" : "",
-        function (on) { call("set_patch", p.file, on); }, PATCH_ICON));
+        function (on) { call("set_patch", p.file, on); }, PATCH_ICON);
+      patch.classList.toggle("fixed", !!p.required);            // What you use: a row nobody can change
+      patches.appendChild(patch);
     });
     var fixes = $("engine-fixes");
     fixes.innerHTML = "";
     (state.engine_fixes || []).forEach(function (f) {
-      fixes.appendChild(flipRow(f.on, true, f.name, f.note, "required", function () {}, PATCH_ICON));
+      var fix = flipRow(f.on, true, f.name, f.note, "required", function () {}, PATCH_ICON);
+      fix.classList.add("fixed");
+      fixes.appendChild(fix);
     });
 
     var h = state.hud || { icons: false, bar: "old", picture: false };
@@ -2326,16 +2362,21 @@
     $("page-mods").setAttribute("aria-pressed", page === "mods" ? "true" : "false");
     $("page-settings").setAttribute("aria-pressed", page === "settings" ? "true" : "false");
     $("mods-dot").hidden = !(state && state.pending && page === "settings");
-    ["graphics", "sound", "controls", "screen", "effects", "person", "patches", "storage"].forEach(function (s) {
+    SECTIONS.forEach(function (s) {
       $("settings-" + s).hidden = s !== section;
       if (s === section) $("section-" + s).setAttribute("aria-current", "true");
       else $("section-" + s).removeAttribute("aria-current");
     });
+    foldRows();
+    drawUsage();
     markFound();
   }
 
   // ---- Settings, Find a setting: the rows are read from the page itself, so a new row is found without a line here
-  var SECTIONS = ["graphics", "sound", "controls", "screen", "effects", "person", "patches", "storage"];
+  // The pages in the order of the side menu: each has a button "section-<id>" and a box "settings-<id>". "screen" is Top
+  // bar and pictures, the first of the six that were one page called Game screen.
+  var SECTIONS = ["graphics", "sound", "controls", "screen", "rings", "girl", "buttons", "missions", "whole", "effects", "person",
+    "patches", "storage", "usage"];
   var found = null;                   // { section, name, until }: the row to blink; a draw rebuilds the rows, so it is kept by name
 
   function settingRows() {
@@ -2346,13 +2387,128 @@
       Array.prototype.forEach.call(root.querySelectorAll("h3.part, .switches > li, .choice, .picture, .storage > li"), function (n) {
         if (n.matches("h3.part, li.head")) { group = n.textContent; return; }
         var gone = n.closest("[hidden]"), name = n.querySelector(".name");
-        if ((gone && gone !== root) || !name || n.parentNode.closest(".switches > li, .choice, .picture")) return;
+        if ((gone && gone !== root && root.contains(gone)) || !name || n.parentNode.closest(".switches > li, .choice, .picture")) return;
         var note = n.querySelector(".note");
-        rows.push({ section: s, node: n, name: name.textContent, where: title + (group ? ", " + group : ""),
+        rows.push({ section: s, group: group, node: n, name: rowName(n), fixed: n.classList.contains("fixed"),
+          where: title + (group ? ", " + group : ""),
           words: (name.textContent + " " + (note ? note.textContent : "") + " " + group + " " + title).toLowerCase() });
       });
     });
     return rows;
+  }
+
+  // ---- Settings, the "More" lines: every draw builds the rows anew, so this runs after each one. The line itself and
+  // whether it is open are kept here, by page and group.
+  var folds = {};                     // "page/group" -> { open, line, button }
+  var openFolds = sample && /more=1/.test(location.search);
+
+  function foldRows() {
+    var groups = {};
+    settingRows().forEach(function (r) {
+      var key = r.section + "/" + r.group;
+      (groups[key] = groups[key] || []).push(r);
+    });
+    var folded = function (r) { return SET_ONCE.indexOf(r.name) >= 0; };
+    Object.keys(folds).forEach(function (key) {                 // its rows are not there now, e.g. without a settings folder
+      if (!(groups[key] || []).some(folded)) folds[key].line.remove();
+    });
+    Object.keys(groups).forEach(function (key) {
+      var rows = groups[key], once = rows.filter(folded);
+      if (!once.length) return;
+      // the group's end: in a list with heads of its own after its last row, else before the next group of the page
+      var end = rows[rows.length - 1].node, page = $("settings-" + rows[0].section);
+      var inList = !!end.parentNode.querySelector(":scope > li.head"), fold = folds[key];
+      if (!fold) {
+        fold = folds[key] = { open: openFolds, line: el(inList ? "li" : "div", "more"), button: el("button") };
+        fold.button.type = "button";
+        fold.button.id = "more-" + Object.keys(folds).length;            // a draw gives the keyboard's place back by it
+        fold.button.addEventListener("click", function () { fold.open = !fold.open; foldRows(); });
+        fold.line.appendChild(fold.button);
+      }
+      if (!inList) {
+        while (end.parentNode !== page) end = end.parentNode;
+        while (end.nextElementSibling && end.nextElementSibling !== fold.line && !end.nextElementSibling.matches("h3.part")) end = end.nextElementSibling;
+      }
+      if (end.nextElementSibling !== fold.line) end.parentNode.insertBefore(fold.line, end.nextElementSibling);
+      once.forEach(function (r) { r.node.classList.toggle("folded", !fold.open); });
+      fold.button.textContent = fold.open ? "Less" : "More (" + once.length + ")";
+      fold.button.title = once.map(function (r) { return r.name; }).join(", ");
+      fold.button.setAttribute("aria-expanded", fold.open ? "true" : "false");
+    });
+  }
+
+  // ---- Settings, What you use: each change, opened page and search is told to Python, which counts it in a file on this
+  // PC (cd.note_use). Told a moment later, so the row's own call goes first; no answer is waited for.
+  function noteUse(kind, name) {
+    setTimeout(function () {
+      if (sample) window.sampleCall("note_use", [kind, name]);
+      else if (api() && api().note_use) api().note_use(kind, name).catch(function () {});
+    }, 0);
+  }
+
+  // One ear for every row, whatever its control is made of and whoever draws it: a new row needs no line here. Every
+  // press counts, even one that is then refused because the game is open. Not counted: a press on the choice that is
+  // already on, and a look at a row's picture.
+  function rowPressed(e) {
+    var t = e.target.closest(e.type === "click" ? "button" : "select, input");
+    if (!t || t.disabled || t.matches(".shot, [role=radio][aria-checked=true]")) return;
+    var row = t.closest(".switches > li, .choice:not(.inline), .picture, .fonts"), name = row && rowName(row);
+    if (name) noteUse("change", name);
+  }
+
+  var searchTold = "";                // one search is told once: at its first hit, or when the box is left
+  function tellSearch() {
+    var words = $("settings-search").value.trim().toLowerCase();
+    if (!words || words === searchTold) return;
+    searchTold = words;
+    noteUse("search", words);
+  }
+
+  // A page's name as the side menu says it.
+  function sectionName(s) { return $("section-" + s).querySelector("span:not(.ic)").firstChild.textContent; }
+
+  // The table: every row the search knows, but for Disk space, which has sizes and no settings. It only shows.
+  var SEARCHES_KEEP = 200;            // as in tools/chaos_desk.py: a full list means "this many or more"
+  var usageSort = "changed", usageDown = false;
+  var USAGE_COLUMNS = ["name", "order", "changed", "found", "last"];
+
+  function drawUsage() {
+    if (!state || section !== "usage") return;
+    var u = state.usage || { since: 0, rows: {}, sections: {}, searches: [] }, body = $("usage");
+    var rows = settingRows().filter(function (r) { return r.section !== "storage"; }).map(function (r, i) {
+      var c = u.rows[r.name] || { changed: 0, found: 0, last: 0 };
+      return { name: r.name, page: sectionName(r.section), fixed: r.fixed, order: i, changed: c.changed, found: c.found, last: c.last };
+    });
+    var by = [usageSort, "changed", "found", "last", "order"];            // what is equal falls back to "least used first"
+    rows.sort(function (a, b) {
+      if (a.fixed !== b.fixed) return a.fixed ? 1 : -1;
+      for (var i = 0; i < by.length; i++) {
+        var x = a[by[i]], y = b[by[i]];
+        if (x !== y) return (x < y ? -1 : 1) * (i === 0 && usageDown ? -1 : 1);
+      }
+      return 0;
+    });
+    USAGE_COLUMNS.forEach(function (c) {
+      var head = $("usage-by-" + c).parentNode;
+      if (c === usageSort) head.setAttribute("aria-sort", usageDown ? "descending" : "ascending");
+      else head.removeAttribute("aria-sort");
+    });
+    $("usage-lead").textContent = (u.since ? "Counting since " + day(u.since) + "." : "Nothing is counted yet: change a row or search for one.")
+      + " The numbers stay on this PC; nothing is sent anywhere.";
+    $("usage-never").textContent = String(rows.filter(function (r) { return !r.fixed && !r.changed; }).length);
+    $("usage-changed").textContent = String(rows.filter(function (r) { return r.changed; }).length);
+    $("usage-searches").textContent = u.searches.length >= SEARCHES_KEEP ? SEARCHES_KEEP + "+" : String(u.searches.length);
+    body.innerHTML = "";
+    rows.forEach(function (r) {
+      var tr = el("tr"), name = el("th", "", r.name);
+      name.scope = "row";
+      tr.appendChild(name);
+      tr.appendChild(el("td", "", r.page));
+      tr.appendChild(el("td", "n" + (r.changed ? " some" : ""), r.fixed ? "always on" : String(r.changed)));
+      tr.appendChild(el("td", "n" + (r.found ? " some" : ""), String(r.found)));
+      tr.appendChild(el("td", r.last ? "some" : "", r.last ? day(r.last) : r.fixed ? "" : "never"));
+      body.appendChild(tr);
+    });
   }
 
   function markFound() {
@@ -2367,11 +2523,23 @@
     return row;
   }
 
+  function openSection(s) {
+    if (s !== section) document.querySelector("#settings-page .sheet").scrollTop = 0;
+    section = s;
+    showPage();
+    if (s === "storage") askStorage();
+    if (s === "person" || s === "usage") call("state");                  // a fresh read
+    noteUse("section", sectionName(s));
+  }
+
   function goToSetting(row) {
+    var fold = folds[row.section + "/" + row.group];
+    if (fold && SET_ONCE.indexOf(row.name) >= 0) fold.open = true;        // it stands behind a "More" line
     section = row.section;
     found = { section: row.section, name: row.name, until: Date.now() + 2200 };
     showPage();
     if (section === "storage") askStorage();
+    $("section-" + section).scrollIntoView({ block: "nearest" });         // the side menu may be longer than the window
     var hit = markFound();
     if (hit) hit.node.scrollIntoView({ block: "center" });
     setTimeout(markFound, 2300);
@@ -2389,7 +2557,11 @@
       var li = el("li"), btn = el("button", "", r.name);
       btn.type = "button";
       btn.appendChild(el("small", "", r.where));
-      btn.addEventListener("click", function () { goToSetting(r); });
+      btn.addEventListener("click", function () {
+        tellSearch();
+        noteUse("found", r.name);
+        goToSetting(r);
+      });
       li.appendChild(btn);
       list.appendChild(li);
     });
@@ -2528,20 +2700,25 @@
     page = page === "settings" ? "mods" : "settings";
     showPage();
     if (page === "settings" && section === "storage") askStorage();
+    if (page === "settings" && section === "usage") call("state");
   });
   $("settings-back").addEventListener("click", function () { page = "mods"; showPage(); $("page-settings").focus(); });
   $("log-toggle").addEventListener("click", function () { showLog = !showLog; draw(state); });
   $("tab-addons").addEventListener("click", function () { tab = "addons"; showPage(); });
   $("tab-contents").addEventListener("click", function () { tab = "contents"; showPage(); });
-  ["graphics", "sound", "controls", "screen", "effects", "person", "patches", "storage"].forEach(function (s) {
-    $("section-" + s).addEventListener("click", function () {
-      section = s;
-      showPage();
-      if (s === "storage") askStorage();
-      if (s === "person") call("state");
+  SECTIONS.forEach(function (s) { $("section-" + s).addEventListener("click", function () { openSection(s); }); });
+  ["click", "change"].forEach(function (what) {          // before the row's own work: that draws the row anew
+    document.querySelector("#settings-page .sheet").addEventListener(what, rowPressed, true);
+  });
+  USAGE_COLUMNS.forEach(function (c) {
+    $("usage-by-" + c).addEventListener("click", function () {
+      usageDown = c === usageSort && !usageDown;
+      usageSort = c;
+      drawUsage();
     });
   });
-  $("settings-search").addEventListener("input", drawSettingHits);
+  $("settings-search").addEventListener("input", function () { searchTold = ""; drawSettingHits(); });
+  $("settings-search").addEventListener("blur", tellSearch);
   $("settings-search").addEventListener("keydown", function (e) {
     var first = document.querySelector("#settings-hits button");
     if (e.key === "Enter" && first) first.click();
@@ -2560,19 +2737,20 @@
   });
   // the game's own First Person page writes the same lines: a game started some other way may have changed them
   window.addEventListener("focus", function () { if (page === "settings" && section === "person" && !sliding) call("state"); });
-  // the rows of Game screen that stand in index.html
-  Array.prototype.forEach.call(document.querySelectorAll("#settings-screen .picture > .name"), function (n) {
+  // the rows that stand in index.html
+  Array.prototype.forEach.call(document.querySelectorAll("#settings-page .picture > .name"), function (n) {
     n.parentNode.insertBefore(rowIcon(n.textContent), n);
   });
   if (sample) {         // for looking at a page in a browser: ?state=normal&page=settings&section=screen
     page = (location.search.match(/page=(\w+)/) || [])[1] || "mods";
     if (["mods", "settings", "keys", "saves", "maps", "shots", "replays", "news"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
-    section = (location.search.match(/section=(graphics|sound|controls|screen|effects|person|patches|storage)/) || [])[1] || "graphics";
+    section = (location.search.match(/section=(\w+)/) || [])[1];           // an id of SECTIONS; ?more=1 opens the "More" lines
+    if (SECTIONS.indexOf(section) < 0) section = "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
     if (/sfind=/.test(location.search)) window.addEventListener("load", function () {          // ?sfind=zoom[&sgo=1]: the settings search
       setTimeout(function () {
-        $("settings-search").value = decodeURIComponent(location.search.match(/sfind=([^&]+)/)[1]);
+        $("settings-search").value = decodeURIComponent(location.search.match(/sfind=([^&;]+)/)[1]);
         drawSettingHits();
         var first = document.querySelector("#settings-hits button");
         if (/sgo=1/.test(location.search) && first) first.click();
