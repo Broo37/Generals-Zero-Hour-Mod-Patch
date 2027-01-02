@@ -884,9 +884,12 @@ off and on are a line of buttons: Camera shake, Round fog edge, Rain. All of the
   Nuclear Missile (also the mega and the cobalt one); Native renderer only. Nuke Cannons and nuclear deaths have their own row, the next one.
   The radiation hurts as before, but its orange haze is faint until the smoke clears (12 to 17 s after the blast).
   With the battle frozen 3.7 s after the blast: 359 FPS against 293 with the old look.
-- **Small 3D nukes** (`SmallNukes`, fork branch `small-nukes`, 2027-01-02): OFF without its line, "All of them" leaves it off. Four
-  sizes: nuclear tanks that die, nuclear carpet bombs and the Rad Cannon; the Nuke Cannon, the nuclear MiG and Helix and a dying
-  reactor; the nuclear bomb truck; a dying missile silo. Native renderer only. The neutron shell keeps its look.
+- **Small 3D nukes** (`SmallNukes`, fork branch `small-nukes`, 2027-01-02): OFF without its line, "All of them" leaves it off. Five
+  sizes: nuclear tanks that die, nuclear carpet bombs and the Rad Cannon; the Nuke Cannon, the nuclear MiG and a dying
+  reactor; the nuclear general's own cannon and Helix; the nuclear bomb truck; a dying missile silo. Native renderer only. The neutron shell keeps its look.
+  The radiation's yellow glow is faint until the smoke clears; it hurts as before. At most 16 at once, the rest look classic.
+  Twelve at once, battle frozen: about 163 FPS against 245 right after the blasts, 218 against 302 with the mushrooms standing.
+  A save loaded while a mushroom stands shows what is left of the old one.
 - "Soft fog of war" on the Graphics page is Vanguard's own (the fog fades in time); "Round fog edge" here is the fog's shape.
 
 Needs a game build with those branches; an older one does not know the lines and ignores them.
