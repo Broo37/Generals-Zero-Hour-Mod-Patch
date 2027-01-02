@@ -3375,12 +3375,14 @@ def build_info(run_dir=RUN_DIR):
 
 
 # ---- What's new: the things that came with the newest builds, each with its check; the user ticks what was tried.
-# The list ships with Field Desk (whats_new.json, one row a thing: id, day, title, try, right, setting). The ticks are
+# The list ships with Field Desk (whats_new.json, one row a thing: id, day, title, try, right, setting, kind). The ticks are
 # the user's own and stay beside the settings.
 
 NEWS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chaos_desk_app", "whats_new.json")
 NEWS_TICKS = os.path.join(os.path.dirname(SETTINGS), "news_ticks.json")
 NEWS_STATES = ("good", "problem")
+# What a thing is, for the page's filter: a comfort the old game does not have, a new way to play, a new look, a fix.
+NEWS_KINDS = ("comfort", "play", "look", "fix")
 NEWS_NOTE_MAX = 300
 _NEWS_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -3392,7 +3394,9 @@ def load_news(path=NEWS_FILE):
     for r in _read_list(path)[0]:
         if not isinstance(r, dict):
             continue
-        words = {k: r.get(k) if isinstance(r.get(k), str) else "" for k in ("id", "day", "title", "try", "right", "setting")}
+        words = {k: r.get(k) if isinstance(r.get(k), str) else "" for k in ("id", "day", "title", "try", "right", "setting", "kind")}
+        if words["kind"] not in NEWS_KINDS:
+            words["kind"] = ""                      # not sorted yet: it shows under All only
         if not words["id"] or not words["title"] or not _NEWS_DAY.match(words["day"]) or words["id"] in seen:
             continue
         seen.add(words["id"])
@@ -3501,17 +3505,21 @@ def note_use(kind, name, path=USAGE, now=None):
         pass
 
 def news_page(rows, ticks):
-    """{"count", "open", "good", "problem", "groups": [{"day", "rows": [row + state, note, when]}]}: newest day first,
+    """{"count", "open", "good", "problem", "kinds": {kind: how many}, "groups": [{"day", "rows": [row + state, note, when]}]}: newest day first,
     the list's own order inside a day."""
     days, tally = {}, {"good": 0, "problem": 0}
+    kinds = {k: 0 for k in NEWS_KINDS}
     for r in rows:
         t = ticks.get(r["id"]) or {"state": "", "note": "", "when": 0}
         if t["state"]:
             tally[t["state"]] += 1
         days.setdefault(r["day"], []).append({"id": r["id"], "title": r["title"], "try": r["try"], "right": r["right"],
-                                              "setting": r["setting"], "state": t["state"], "note": t["note"], "when": t["when"]})
+                                              "setting": r["setting"], "kind": r.get("kind", ""),
+                                              "state": t["state"], "note": t["note"], "when": t["when"]})
+        if r.get("kind") in kinds:
+            kinds[r["kind"]] += 1
     return {"count": len(rows), "open": len(rows) - tally["good"] - tally["problem"], "good": tally["good"],
-            "problem": tally["problem"], "groups": [{"day": d, "rows": days[d]} for d in sorted(days, reverse=True)]}
+            "problem": tally["problem"], "kinds": kinds, "groups": [{"day": d, "rows": days[d]} for d in sorted(days, reverse=True)]}
 # ---- Report a problem: everything a bug hunt asks for in one zip file on this PC. Nothing is sent anywhere.
 
 REPORT_DIR = "ProblemReports"

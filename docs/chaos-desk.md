@@ -982,6 +982,9 @@ switch" goes to the row on the Settings page. The number on the nav button is wh
 The list is `tools/chaos_desk_app/whats_new.json`: one row a thing (`id`, `day`, `title`, `try`, `right`, `setting` = the
 exact name of a Settings row, or empty). **A chat that stages a build adds its rows at the top.** Never reuse or rename an
 id: the user's ticks hang on it. Look: `previews/field-desk-whats-new.png` (sample data).
+
+**Kinds and the comfort list** (asked 2027-01-02: "are we have quality of life and comfort list zone that old zero hour generals dont have?", then "yes bro go"): every row has `kind` = `comfort` (a comfort the old game does not have), `play` (a new way to play), `look` or `fix` (`cd.NEWS_KINDS`; the page's words are `NEWS_KINDS` in app.js, a test keeps the two the same). A strip over the list filters: All, Comforts, New ways to play, Looks, Fixes, each with its count; a kind with no rows has no button. Under All each row wears its kind as a tag. A row with a `setting` also shows what that Settings row stands on now (On, Off, or the picked choice), read from the Settings page itself. **A chat that adds a row gives it a kind**: a test fails on a shipped row without one and names its id. The sorting of the first 60 rows is field-desk-app's own call (31 comfort, 8 play, 14 look, 7 fix); the user has not gone through it. Check: N1 What's new, Comforts: only comforts show, the lead counts them, and On / Off beside a name matches its switch in Settings.
+
 ## Report a problem
 
 Settings, Game screen, under Flight recorder: "Pack a report" writes `ProblemReports\problem-<date>-<time>.zip` in the game's

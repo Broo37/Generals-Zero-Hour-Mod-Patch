@@ -2137,7 +2137,20 @@
   }
 
   // ---- the What's new page: what came with the newest builds, each with its check; the ticks are the user's own
-  var newsDrawn = null, newsOpenOnly = false, newsNoteOpen = "";
+  var newsDrawn = null, newsOpenOnly = false, newsNoteOpen = "", newsKind = "";
+  // What a thing is (tools/chaos_desk.py NEWS_KINDS): the filter's words, the row's tag, and the lead when it is picked.
+  var NEWS_KINDS = [["comfort", "Comforts", "Comfort", "comforts the old game does not have"], ["play", "New ways to play", "New way to play", "new ways to play"],
+    ["look", "Looks", "Look", "new looks"], ["fix", "Fixes", "Fix", "fixes"]];
+
+  // What the Settings row of that name stands on now: "On", "Off", the picked choice, "" when it is neither kind of row.
+  function settingsNow() {
+    var now = {};
+    settingRows().forEach(function (r) {
+      var lever = r.node.querySelector("[role=switch]"), pick = r.node.querySelector("[role=radio][aria-checked=true]");
+      now[r.name] = lever ? (lever.getAttribute("aria-checked") === "true" ? "On" : "Off") : pick ? pick.textContent : "";
+    });
+    return now;
+  }
 
   function longDay(ymd) {
     var p = ymd.split("-");
@@ -2175,28 +2188,52 @@
     chip.hidden = !(p && p.open);
     chip.textContent = p ? String(p.open) : "";
     var typing = document.activeElement && document.activeElement.classList.contains("newsnote");
-    var mark = JSON.stringify(p) + newsOpenOnly + newsNoteOpen;
+    var now = page === "news" ? settingsNow() : {};
+    var mark = JSON.stringify(p) + newsOpenOnly + newsNoteOpen + newsKind + JSON.stringify(now);
     if (mark === newsDrawn || typing) return;
     newsDrawn = mark;
-    var list = $("news-list");
+    var list = $("news-list"), strip = $("news-kinds"), counts = (p && p.kinds) || {};
+    var ofKind = function (r) { return !newsKind || r.kind === newsKind; };
     list.innerHTML = "";
+    strip.innerHTML = "";
+    strip.hidden = !(p && p.count);
+    if (newsKind && !counts[newsKind]) newsKind = "";
+    [["", "All", "", ""]].concat(NEWS_KINDS).forEach(function (k) {
+      var n = k[0] ? counts[k[0]] || 0 : p ? p.count : 0;
+      if (k[0] && !n) return;
+      var b = el("button", "", k[1]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", newsKind === k[0] ? "true" : "false");
+      b.appendChild(el("span", "n", String(n)));
+      b.addEventListener("click", function () { newsKind = k[0]; drawNews(); });
+      strip.appendChild(b);
+    });
+    var kindOf = NEWS_KINDS.filter(function (k) { return k[0] === newsKind; })[0];
+    var openOf = 0;
+    (p ? p.groups : []).forEach(function (g) { g.rows.forEach(function (r) { if (ofKind(r) && !r.state) openOf++; }); });
     $("news-open-only").setAttribute("aria-pressed", newsOpenOnly ? "true" : "false");
     $("news-open-only").hidden = !(p && p.count);
     $("news-lead").textContent = !p || !p.count ? "Nothing new is listed."
       : p.count + " things came with the newest builds. " + (p.open ? p.open + " not tried yet" : "You tried them all")
         + (p.good ? ", " + p.good + (p.good === 1 ? " works" : " work") : "")
         + (p.problem ? ", " + p.problem + (p.problem === 1 ? " has a problem" : " have a problem") : "") + ".";
+    if (kindOf) $("news-lead").textContent = counts[newsKind] + " " + kindOf[3] + ". " + (openOf ? openOf + " not tried yet." : "You tried them all.");
     (p ? p.groups : []).forEach(function (g) {
-      var rows = g.rows.filter(function (r) { return !newsOpenOnly || !r.state; });
+      var all = g.rows.filter(ofKind);
+      var rows = all.filter(function (r) { return !newsOpenOnly || !r.state; });
       if (!rows.length) return;
       var box = el("section", "newsday"), head = el("h3"), ul = el("ul", "newslist");
-      var open = g.rows.filter(function (r) { return !r.state; }).length;
+      var open = all.filter(function (r) { return !r.state; }).length;
       head.appendChild(el("span", "", "In your game since " + longDay(g.day)));
       head.appendChild(el("span", "n", open ? open + " not tried" : "all tried"));
       box.appendChild(head);
       rows.forEach(function (r) {
         var li = el("li", r.state || ""), top = el("div", "newstop"), marks = el("div", "marks");
         top.appendChild(el("span", "name", r.title));
+        var kind = NEWS_KINDS.filter(function (k) { return k[0] === r.kind; })[0];
+        if (kind && !newsKind) top.appendChild(el("span", "kind k-" + r.kind, kind[2]));
+        if (r.setting && now[r.setting]) top.appendChild(el("span", "now" + (now[r.setting] === "Off" ? " off" : ""), now[r.setting]));
         if (r.setting) {
           var go = el("button", "goto", "Show its switch");
           go.type = "button";
@@ -2741,6 +2778,7 @@
     if (["mods", "settings", "keys", "saves", "maps", "shots", "replays", "news"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(\w+)/) || [])[1];           // an id of SECTIONS; ?more=1 opens the "More" lines
+    newsKind = (location.search.match(/kind=(\w+)/) || [])[1] || "";       // ?kind=comfort: the What's new filter
     if (SECTIONS.indexOf(section) < 0) section = "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
     if (/sfind=/.test(location.search)) window.addEventListener("load", function () {          // ?sfind=zoom[&sgo=1]: the settings search
