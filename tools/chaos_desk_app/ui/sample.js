@@ -232,26 +232,26 @@
       { what: "Game diary and logs", kind: "", bytes: 76000, files: 2 }];
   };
   state.backups = { folder: "D:\\Docs\\Field Desk backups", count: 3, last: "2026-12-20 201500", when: 1797721200, note: "" };
-  state.news = { count: 6, open: 3, good: 2, problem: 1, groups: [
+  state.news = { count: 6, open: 3, good: 2, problem: 1, kinds: { comfort: 3, play: 2, look: 1, fix: 0 }, groups: [
     { day: "2027-01-01", rows: [
-      { id: "fair-eyes", title: "Fair eyes", setting: "Fair eyes", state: "", note: "", when: 0,
+      { id: "fair-eyes", kind: "play", title: "Fair eyes", setting: "Fair eyes", state: "", note: "", when: 0,
         try: "Play a mission and sit just outside an enemy base with long-range units.",
         right: "Enemies leave you alone until they see you or you hit them. Are the defenders too passive?" }] },
     { day: "2026-12-31", rows: [
-      { id: "capture-bar", title: "Capture bar", setting: "Capture bar", state: "good", note: "", when: 1798700000,
+      { id: "capture-bar", kind: "comfort", title: "Capture bar", setting: "Capture bar", state: "good", note: "", when: 1798700000,
         try: "Capture a building. Let an enemy capture one of yours. Walk the soldier off.",
         right: "A bar in your colour with the seconds left; the enemy's in their colour with a red blinking edge." },
-      { id: "wrecks-stay", title: "Wrecks stay", setting: "", state: "problem", note: "GLA04, minute 40: tanks drove around a wreck pile", when: 1798700000,
+      { id: "wrecks-stay", kind: "look", title: "Wrecks stay", setting: "", state: "problem", note: "GLA04, minute 40: tanks drove around a wreck pile", when: 1798700000,
         try: "Play a long match. The row is on Settings, Battle effects: Wrecks stay.",
         right: "Wrecks lie there to the end. Units drive freely and you can build on them." },
-      { id: "scene-skip", title: "Skip scenes with Space", setting: "Skip scenes with Space", state: "", note: "", when: 0,
+      { id: "scene-skip", kind: "comfort", title: "Skip scenes with Space", setting: "Skip scenes with Space", state: "", note: "", when: 0,
         try: "Start a mission with an opening scene (USA01, GLA06) and press Space.",
         right: "\"Space: skip\" stands in the bottom right corner and the scene runs to its end." },
-      { id: "groups-all-fire", title: "Groups all fire", setting: "Groups all fire", state: "", note: "", when: 0,
+      { id: "groups-all-fire", kind: "comfort", title: "Groups all fire", setting: "Groups all fire", state: "", note: "", when: 0,
         try: "Send 15 or more tanks at a building or a parked enemy.",
         right: "The back row fires too, and no tanks park inside each other." }] },
     { day: "2026-12-30", rows: [
-      { id: "promotion-speed", title: "Promotion speed", setting: "Promotion speed", state: "good", note: "", when: 1798600000,
+      { id: "promotion-speed", kind: "play", title: "Promotion speed", setting: "Promotion speed", state: "good", note: "", when: 1798600000,
         try: "Set Promotion speed to 200% and start a new match.",
         right: "The gold ring fills twice as fast." }] }] };
   state.usage = /usage=none/.test(location.search) ? { since: 0, rows: {}, sections: {}, searches: [] } : { since: 1796200000, rows: {
