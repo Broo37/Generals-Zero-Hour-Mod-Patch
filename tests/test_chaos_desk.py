@@ -2165,6 +2165,33 @@ class SubtitleTests(unittest.TestCase):
         self.assertIn("BigBlasts = 1", self.text())
         self.assertIn("Native", blasts()["note"])
 
+    def test_the_big_nukes_have_a_switch_of_their_own(self):
+        nukes = lambda: next(r for r in cd.battle_looks(self.user) if r["key"] == "BigNukes")
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual((nukes()["value"], nukes()["part"]), (0, "Blasts"))
+        cd.set_battle_look(self.user, "BigNukes", 1, running=self.closed)
+        self.assertEqual(nukes()["value"], 1)
+        self.assertEqual(next(r["value"] for r in cd.battle_looks(self.user) if r["key"] == "BigBlasts"), 0)
+        self.assertIn("Native", nukes()["note"])
+
+    def test_the_small_nukes_have_a_switch_of_their_own(self):
+        value = lambda key: next(r["value"] for r in cd.battle_looks(self.user) if r["key"] == key)
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual(value("SmallNukes"), 0)
+        cd.set_battle_look(self.user, "SmallNukes", 1, running=self.closed)
+        self.assertEqual((value("SmallNukes"), value("BigNukes")), (1, 0))
+        self.assertIn("SmallNukes = 1", self.text())
+        self.assertIn("Native", next(r["note"] for r in cd.battle_looks(self.user) if r["key"] == "SmallNukes"))
+
+    def test_the_bomb_trucks_have_a_switch_of_their_own(self):
+        value = lambda key: next(r["value"] for r in cd.battle_looks(self.user) if r["key"] == key)
+        cd.set_all_battle_looks(self.user, True, running=self.closed)
+        self.assertEqual(value("FireTrucks"), 0)
+        cd.set_battle_look(self.user, "FireTrucks", 1, running=self.closed)
+        self.assertEqual((value("FireTrucks"), value("SmallNukes"), value("BigBlasts")), (1, 0, 0))
+        self.assertIn("FireTrucks = 1", self.text())
+        self.assertIn("Native", next(r["note"] for r in cd.battle_looks(self.user) if r["key"] == "FireTrucks"))
+
     def test_every_battle_effect_has_a_drawn_icon(self):
         ui = os.path.join(os.path.dirname(cd.__file__), "chaos_desk_app", "ui", "icons.js")
         with open(ui, encoding="utf-8") as f:

@@ -1,4 +1,25 @@
 [
+ {"id": "fire-trucks",
+  "day": "2027-01-02",
+  "title": "Fire blasts in 3D",
+  "setting": "",
+  "try": "Comes with the next build of the game. Then: Settings, Battle effects: switch on Fire blasts in 3D, with Renderer on Native. Drive a GLA Bomb Truck into something, or destroy an oil derrick.",
+  "right": "It goes up as one rolling cloud of fire that turns to smoke, gone after about 8 seconds. The truck's poison field stays on the ground. It hurts as before."
+ },
+ {"id": "small-nukes",
+  "day": "2027-01-02",
+  "title": "Small 3D nukes",
+  "setting": "",
+  "try": "Comes with the next build of the game. Then: Settings, Battle effects: switch on Small 3D nukes, with Renderer on Native. Fire a Nuke Cannon at something.",
+  "right": "Each shell makes a short flash and a small mushroom that is gone after about 9 seconds. It hurts as before."
+ },
+ {"id": "big-nukes",
+  "day": "2027-01-02",
+  "title": "Big 3D nukes",
+  "setting": "",
+  "try": "Comes with the next build of the game. Then: Settings, Battle effects: switch on Big 3D nukes, with Renderer on Native. Fire a Nuclear Missile and zoom out.",
+  "right": "A white flash, then one rolling mushroom on a stem over burning ground. The orange radiation haze gets strong as the smoke clears; keep units out before that too."
+ },
  {
   "id": "big-blasts", "kind": "look",
   "day": "2027-01-01",
