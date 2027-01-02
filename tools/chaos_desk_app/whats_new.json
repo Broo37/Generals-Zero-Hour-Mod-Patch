@@ -4,7 +4,7 @@
   "title": "Fire blasts in 3D",
   "setting": "",
   "try": "Comes with the next build of the game. Then: Settings, Battle effects: switch on Fire blasts in 3D, with Renderer on Native. Drive a GLA Bomb Truck into something, or destroy an oil derrick.",
-  "right": "It goes up as one rolling cloud of fire that turns to smoke, gone after about 8 seconds. The truck's green poison stays. It hurts as before."
+  "right": "It goes up as one rolling cloud of fire that turns to smoke, gone after about 8 seconds. The truck's poison field stays on the ground. It hurts as before."
  },
  {"id": "small-nukes",
   "day": "2027-01-02",

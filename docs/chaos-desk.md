@@ -892,7 +892,7 @@ off and on are a line of buttons: Camera shake, Round fog edge, Rain. All of the
   A save loaded while a mushroom stands shows what is left of the old one.
 - **Fire blasts in 3D** (`FireTrucks`, fork branch `fire-trucks`, 2027-01-02): OFF without its line, "All of them" leaves it off. The
   fuel air bomb's fire cloud, smaller and quicker, for five of Chaos's effect lists. The GLA bomb truck (it always carries toxin:
-  its fire becomes the cloud, its green smoke and the poison field stay), and what Chaos blows up with the plain bomb truck lists:
+  its fire and green smoke become the cloud, the poison field on the ground stays), and what Chaos blows up with the plain bomb truck lists:
   oil derricks, refineries, artillery platforms, war fortresses, civilian buildings and props, a Scud Storm, a few weapons.
   Trucks with anthrax keep their blue blast (the colour tells the upgrade), the Demolition general's truck is nuclear (row above).
   Native renderer only. At most 8 at once; more than 40 above the ground (a bridge) it keeps the old look.
