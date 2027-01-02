@@ -6,7 +6,7 @@ The rule: would it still make sense with plain Zero Hour loaded? Then it is engi
 
 | Home | Count | Means |
 |---|---|---|
-| engine | 98 | code in our exe; works on any Zero Hour data |
+| engine | 100 | code in our exe; works on any Zero Hour data |
 | base | 16 | our rework every pack gets: code plus our own pictures, fonts or settings |
 | base+list | 18 | works on any data, but holds a list of the mod's names that must move into the pack |
 | chaos | 37 | only makes sense with Shockwave Chaos loaded |
@@ -20,6 +20,7 @@ The rule: would it still make sense with plain Zero Hour loaded? Then it is engi
 | AimCircles | engine |  |
 | AirLineLook | engine |  |
 | AirLines | engine |  |
+| AutoRepair | engine |  |
 | AutoSaveMinutes | engine |  |
 | BetterSnow | engine |  |
 | BetterSound | engine |  |
@@ -95,6 +96,7 @@ The rule: would it still make sense with plain Zero Hour loaded? Then it is engi
 | SoldierHealth | engine |  |
 | SpectatorHideDead | engine |  |
 | SpectatorUI | engine |  |
+| StanceSymbols | engine |  |
 | SubtitleBox | engine |  |
 | Subtitles | engine |  |
 | SubtitlesEva | engine |  |
