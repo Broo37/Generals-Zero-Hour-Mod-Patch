@@ -78,6 +78,23 @@ Nobody has started these. The user decides which one comes next.
 | **Mark strike targets by hand**, and a screen button for the strike plan key K | Named as follow-ups of the strike plan, nothing worked out | unknown |
 | **Grass, new water, day and night** | Remastered ties them to its own renderer. Vanguard has water options of its own: try those first | large |
 
+### Comfort features from Remastered (looked up 2027-01-02, nothing built)
+
+Read in Remastered's commits and compared with our code at 98ca37e0. None of it tried. "Commit" is theirs.
+
+| # | Idea | Commit | Ours today | Size |
+|---|---|---|---|---|
+| C1 | **Battles stay loud when zoomed out** | 6eb47fe4 | `GameAudio.cpp` takes off up to 20 % as the camera rises, and the listening point stays at 50 above the middle of the screen. At the user's height (setting 450, 570 in the log) the full 20 % is off | small |
+| C2 | **More battle sounds at once**, with a limiter against crackling | d2a0cf52 | 25 at most (`SampleCount3D` in Chaos's `AudioSettings.ini`). Theirs: 24 to 48. Check first what OpenAL Soft's own limiter already does | small |
+| C3 | **Same scroll speed in every direction** | ca7830c8 | Sideways factor 1.6, up and down 2.0, and diagonal is the sum of both (`LookAtXlat.cpp`) | small |
+| C4 | **Team colours at full strength on dark maps** | b4eae85b | Map light darkens them. Theirs is nine lines in `W3DAssetManager.cpp`, `Recolor_Vertex_Material`; not checked on the Native renderer | small |
+| C5 | Skip the EA logo at the start (3 s) | 9c6914da | The game already knows `-nologo`; only a Field Desk row is missing. Off by default: upstream shows the logo on purpose | tiny |
+| C6 | Alt+Enter switches window / borderless / fullscreen in the game | aaf85173 | Field Desk's Window row, needs a restart. Theirs is tied to its own DirectX 11 renderer | medium |
+| C7 | One master volume | 9c6914da | Five separate sliders | small |
+
+Already ours: replay pause, speed and seek; camera tilt (Options, Extras); scroll speed; sound that follows a changed output
+device; borderless; map search and favourites; key editor; frame rate, clock and money per minute on screen; saves newest first.
+
 Looked at and dropped:
 
 | Idea | Why |
