@@ -1,4 +1,10 @@
 [
+ {"id": "girl-reminders", "day": "2027-01-02", "title": "She reminds you of unused things", "setting": "Her reminders",
+  "try": "Comes with the next build of the game. In a match leave a promotion point unspent for a minute, or a power ready for two.",
+  "right": "A note with her raised finger says what is waiting, once for each. Helpful, or too much?"},
+ {"id": "girl-comfort", "day": "2027-01-02", "title": "A kind word after a defeat", "setting": "A kind word after a defeat",
+  "try": "Comes with the next build of the game. Lose a match (a hard one, or sell everything).",
+  "right": "She stands at the right with a kind word and your match report, long enough to read."},
  {
   "id": "big-blasts",
   "day": "2027-01-01",

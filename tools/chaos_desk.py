@@ -1041,6 +1041,8 @@ def girls_state(user_dir):
     return {"on": lines.get("girls", "on").strip().lower() not in _SAYS_OFF,
             "good_news": lines.get("goodnews", "on").strip().lower() not in _SAYS_OFF,
             "tips": lines.get("tips", "on").strip().lower() not in _SAYS_OFF,
+            "reminders": lines.get("reminders", "on").strip().lower() not in _SAYS_OFF,
+            "comfort": lines.get("comfort", "on").strip().lower() not in _SAYS_OFF,
             "have": have, "missing": [n for n in wanted if n not in have],
             "voices": bool(user_dir) and VOICES_START in [x.strip() for x in _girls_text(user_dir).splitlines()]}
 
@@ -1094,6 +1096,20 @@ def set_girl_voices(user_dir, on, running=None):
             raise DeskError(f"Could not write {GIRLS_FILE}: {e}") from e
 
 
+def refresh_girl_voices(user_dir, running=None):
+    """Her own lines are on, but an older Field Desk wrote them: put today's in (a new moment has new lines). True when
+    the file was written. Never while the game runs, and never when they are switched off."""
+    if not user_dir or (running or game_running)():
+        return False
+    lines = [x.strip() for x in _girls_text(user_dir).splitlines()]
+    if VOICES_START not in lines or VOICES_END not in lines:
+        return False
+    if lines[lines.index(VOICES_START) + 1:lines.index(VOICES_END)] == girl_voice_lines():
+        return False
+    set_girl_voices(user_dir, True, running=running)
+    return True
+
+
 def set_girls(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "Girls", "On" if on else "Off", GIRLS_FILE, "utf-8")
@@ -1108,6 +1124,18 @@ def set_girl_tips(user_dir, on, running=None):
     """Her tips: money that has been lying around, a builder with nothing to do (the game: GXGirl.h, isTip)."""
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "Tips", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def set_girl_reminders(user_dir, on, running=None):
+    """Her reminders: promotion points, a ready power, a factory nobody uses (the game: GXGirl.h, isReminder)."""
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Reminders", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def set_girl_comfort(user_dir, on, running=None):
+    """Her kind word and the match report after a defeat."""
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Comfort", "On" if on else "Off", GIRLS_FILE, "utf-8")
 
 
 def import_girls(user_dir, folder, running=None):

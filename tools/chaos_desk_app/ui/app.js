@@ -124,6 +124,8 @@
     "Faction girls": "aide",
     "Good news too": "star",
     "Her tips": "coin",
+    "Her reminders": "bell",
+    "A kind word after a defeat": "heart",
     "Her own voice": "mic",
     "Her pictures": "picture",
     "Shortcut letter on buttons": "keycap",
@@ -1012,6 +1014,12 @@
     girls.appendChild(flipRow(g.on && g.tips !== false, !g.on, "Her tips",
       "She says so when 10,000 or more has been lying around for a minute, and when a dozer or worker has had nothing to do for half a minute (Space goes to it).", "",
       function (on) { call("set_girl_tips", on); }));
+    girls.appendChild(flipRow(g.on && g.reminders !== false, !g.on, "Her reminders",
+      "She says so when promotion points wait to be spent, when a general's power or superweapon has been ready for a minute and a half, and when a barracks, war factory or airfield that could build stands still (Space goes to it). Each is told once. While your base is under attack she only tells a ready power.", "",
+      function (on) { call("set_girl_reminders", on); }));
+    girls.appendChild(flipRow(g.on && g.comfort !== false, !g.on, "A kind word after a defeat",
+      "When you lose, she stays at your side with the same report as at a victory: match time, losses and what you destroyed.", "",
+      function (on) { call("set_girl_comfort", on); }));
     girls.appendChild(flipRow(g.on && g.voices, !g.on, "Her own voice",
       "Each girl speaks her own lines: mission control for the USA, a proud foreman for China, a desert mechanic for the GLA. Off: all three share the same lines.", "",
       function (on) { call("set_girl_voices", on); }));
