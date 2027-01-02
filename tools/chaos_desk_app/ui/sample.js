@@ -64,6 +64,7 @@
     guard: { mode: "hold", choices: ["plain", "close", "hold"] },
     subtitles: true,
     subtitles_eva: true,
+    subtitle_box: true,
     aim_circles: true,
     unit_lines: { air_look: "arrow", air_looks: ["ring", "scope", "brackets", "arrow"], builders: true, air: "selected", orders: true, air_choices: ["off", "selected", "all"] },
     tooltip_card: true,
@@ -405,6 +406,7 @@
       state.first_person.forEach(function (r) { r.counts = r.key === "UnitEyes" || (pv.UnitEyes !== 0 && (!needs[r.key] || pv[needs[r.key]] !== 0)); });
     }
     if (name === "set_subtitles_eva") state.subtitles_eva = args[0];
+    if (name === "set_subtitle_box") state.subtitle_box = args[0];
     if (name === "set_aim_circles") state.aim_circles = args[0];
     if (name === "set_unit_line") state.unit_lines[args[0]] = args[1];
     if (name === "set_tooltip_card") state.tooltip_card = args[0];

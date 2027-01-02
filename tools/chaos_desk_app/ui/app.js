@@ -169,6 +169,7 @@
     "Full Salvage upgrade": "wrench",
     "Low supply warning": "coin",
     "EVA\u2019s words too": "bell",
+    "Subtitle box": "speech",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
     "Report a problem": "alert",
@@ -910,6 +911,9 @@
     subs.appendChild(flipRow(state.subtitles === true && state.subtitles_eva === true, state.subtitles !== true, "EVA\u2019s words too",
       "Her everyday calls as well: unit lost, low power, building under attack. In every match, not only missions.", "",
       function (on) { call("set_subtitles_eva", on); }));
+    subs.appendChild(flipRow(state.subtitle_box !== false, false, "Subtitle box",
+      "The typed mission captions and the spoken lines sit on a dark plate with a coloured bar and a small tag that says who speaks: TRANSMISSION, RADIO or EVA. Off: the bare words, as before.", "",
+      function (on) { call("set_subtitle_box", on); }));
     subs.appendChild(withPicture(pickRow("Build tabs",
       "The four tabs over the commands: buildings, soldiers, vehicles and aircraft from anywhere, without selecting the factory or the builder. The gold number is how many are being made.", "",
       buttons("Build tabs", [["symbols", "Symbols"], ["words", "Words"]], state.build_tabs || "symbols",

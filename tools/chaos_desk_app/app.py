@@ -199,6 +199,7 @@ class Api:
             "quick_save": cd.quick_save_on(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
+            "subtitle_box": cd.subtitle_box_on(self._user_dir),
             "aim_circles": cd.aim_circles_on(self._user_dir),
             "tooltip_card": cd.tooltip_card_on(self._user_dir),
             "tooltip_girl": cd.tooltip_girl_on(self._user_dir),
@@ -551,6 +552,9 @@ class Api:
 
     def set_subtitles(self, on):
         return self._do(lambda: cd.set_subtitles(self._user_dir, bool(on), running=self._running))
+
+    def set_subtitle_box(self, on):
+        return self._do(lambda: cd.set_subtitle_box(self._user_dir, bool(on), running=self._running))
 
     def set_subtitles_eva(self, on):
         return self._do(lambda: cd.set_subtitles_eva(self._user_dir, bool(on), running=self._running))

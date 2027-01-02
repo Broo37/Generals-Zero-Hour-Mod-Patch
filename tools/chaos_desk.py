@@ -1941,6 +1941,20 @@ def set_subtitles_eva(user_dir, on, running=None):
     _hud_write(user_dir, "SubtitlesEva", 1 if on else 0)
 
 
+def subtitle_box_on(user_dir):
+    """A plate with a speaker tag behind the typed mission caption and the spoken lines: "SubtitleBox" in GXHud.ini,
+    on unless the line is there and is not a number other than 0 (the game: GameClient/GXSubtitleBox.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("subtitlebox")
+    return True if value is None else _number(value) != 0
+
+
+def set_subtitle_box(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "SubtitleBox", 1 if on else 0)
+
+
 def font_file(user_dir):
     """The full path the game is told to take its font from, or "" for its own fonts."""
     if not user_dir:
