@@ -572,7 +572,9 @@ stops. Right click a price to forget that one. Nothing is sent where an enemy st
 matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
 
 **Rally into bunkers** (asked 2027-01-02, idea from Reforged): a factory's rally point on a bunker, a garrison, a tunnel or a
-parked transport sends its new units in. `RallyInside = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches.
+parked transport sends its new units in. The click
+needs the Alternate Mouse (orders on the right button): with the classic mouse that click selects the building, and Chaos has no
+Rally Point button. `RallyInside = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches.
 Needs a game build with the fork branch `rally-inside` in it.
 
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
