@@ -472,6 +472,15 @@ class Api:
     def set_girl_tips(self, on):
         return self._do(lambda: cd.set_girl_tips(self._user_dir, bool(on), running=self._running))
 
+    def set_girl_reminders(self, on):
+        return self._do(lambda: cd.set_girl_reminders(self._user_dir, bool(on), running=self._running))
+
+    def set_girl_comfort(self, on):
+        return self._do(lambda: cd.set_girl_comfort(self._user_dir, bool(on), running=self._running))
+
+    def set_girl_place(self, place):
+        return self._do(lambda: cd.set_girl_place(self._user_dir, place, running=self._running))
+
     def set_ring_look(self, look):
         return self._do(lambda: cd.set_ring_look(self._user_dir, look, running=self._running))
 
@@ -1100,6 +1109,10 @@ def main(argv=None):
         return
     import webview
     api = Api()
+    try:
+        cd.refresh_girl_voices(api._user_dir)
+    except cd.DeskError:                    # a file that cannot be read or written must not stop the window
+        pass
     api._window = webview.create_window(cd.APP_NAME, url=UI, js_api=api, width=1300, height=900,
                                         min_size=(900, 620), background_color="#12161c")
     webview.start()

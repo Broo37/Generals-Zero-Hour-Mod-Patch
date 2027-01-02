@@ -1,4 +1,13 @@
 [
+ {"id": "girl-place", "kind": "look", "day": "2027-01-02", "title": "Her place, and she keeps off the subtitles", "setting": "Her place",
+  "try": "Comes with the next build of the game. Pick Right corner, then in a match get promoted or have a superweapon ready.",
+  "right": "The whole girl stands in the free corner beside the command bar with her bubble over her head. Above the bar she steps up when spoken words would cover her."},
+ {"id": "girl-reminders", "kind": "comfort", "day": "2027-01-02", "title": "She reminds you of unused things", "setting": "Her reminders",
+  "try": "Comes with the next build of the game. In a match leave a promotion point unspent for a minute, or a power ready for two.",
+  "right": "A note with her raised finger says what is waiting, once for each. Helpful, or too much?"},
+ {"id": "girl-comfort", "kind": "look", "day": "2027-01-02", "title": "A kind word after a defeat", "setting": "A kind word after a defeat",
+  "try": "Comes with the next build of the game. Lose a match (a hard one, or sell everything).",
+  "right": "She stands at the right with a kind word and your match report, long enough to read."},
  {"id": "rally-inside", "kind": "comfort", "day": "2027-01-02", "title": "Rally into bunkers", "setting": "Rally into bunkers",
   "try": "Comes with the next build of the game. Select a Barracks and right-click one of your bunkers, a house, a tunnel or a parked transport. Then train soldiers.",
   "right": "The flag stands on the roof and the line runs to it. New soldiers walk there and get in by themselves. When it is full, the rest wait beside it. A tank at a bunker waits beside it too."},

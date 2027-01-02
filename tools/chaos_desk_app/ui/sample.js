@@ -144,7 +144,7 @@
     auto_save: { minutes: 5, choices: [0, 3, 5, 10] },
     promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
-    girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
+    girls: { on: true, good_news: true, tips: true, reminders: true, comfort: true, place: "bar", places: ["bar", "right", "left"], voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
     recorder: true,
     report: { note: "" },
     claude: { state: "done", ready: true, note: "problem-2027-01-01-153012, about $0.21 of your Claude plan", folder: "C:\\Users\\you\\Documents\\GeneralsX\\GeneralsZH\\ProblemReports\\problem-2027-01-01-153012",
@@ -364,6 +364,9 @@
     if (name === "set_girls") state.girls.on = args[0];
     if (name === "set_girl_news") state.girls.good_news = args[0];
     if (name === "set_girl_tips") state.girls.tips = args[0];
+    if (name === "set_girl_reminders") state.girls.reminders = args[0];
+    if (name === "set_girl_comfort") state.girls.comfort = args[0];
+    if (name === "set_girl_place") state.girls.place = args[0];
     if (name === "set_girl_voices") state.girls.voices = args[0];
     if (name === "set_steps") state.steps.now = args[0];
     if (name === "set_guard") state.guard.mode = args[0];

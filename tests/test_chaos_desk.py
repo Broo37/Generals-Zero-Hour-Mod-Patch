@@ -2897,9 +2897,62 @@ class GirlTests(unittest.TestCase):
                     self.assertLessEqual(len(line), 48, line)               # a small note stays small
                     self.assertNotIn(line, said, "two girls say the same line")
                     said.add(line)
-        self.assertEqual(len(cd.GIRL_MOMENTS), 16)
-        self.assertEqual(cd.GIRL_MOMENTS[-2:], ("MoneyPiling", "IdleBuilder"))     # the game's names (GXGirl.h)
-        self.assertLess(len("\r\n".join(cd.girl_voice_lines()).encode("utf-8")), 6500)   # the game reads 8191 bytes
+        self.assertEqual(len(cd.GIRL_MOMENTS), 20)
+        self.assertEqual(cd.GIRL_MOMENTS[-6:], ("MoneyPiling", "IdleBuilder", "SparePoints", "PowerUnused", "IdleFactory",
+                                                "Defeat"))                      # the game's names (GXGirl.h)
+        self.assertLess(len("\r\n".join(cd.girl_voice_lines()).encode("utf-8")), 7500)   # the game reads 8191 bytes
+
+    def test_lines_of_an_older_field_desk_are_brought_up_to_date(self):
+        cd.set_girl_voices(self.user, True, running=self.closed)
+        cd.set_girl_tips(self.user, False, running=self.closed)
+        now = self.text()
+        old = "".join(x for x in now.splitlines(keepends=True) if "SparePoints" not in x and "Defeat" not in x)
+        with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:
+            f.write(old)
+        self.assertFalse(cd.refresh_girl_voices(self.user, running=lambda: True))     # the game reads the file: not now
+        self.assertEqual(self.text(), old)
+        self.assertTrue(cd.refresh_girl_voices(self.user, running=self.closed))
+        self.assertEqual(sorted(self.text().splitlines()), sorted(now.splitlines()))
+        self.assertFalse(cd.girls_state(self.user)["tips"])                           # the switches stay
+        self.assertFalse(cd.refresh_girl_voices(self.user, running=self.closed))      # up to date: nothing is written
+        cd.set_girl_voices(self.user, False, running=self.closed)
+        off = self.text()
+        self.assertFalse(cd.refresh_girl_voices(self.user, running=self.closed))      # switched off: stays off
+        self.assertEqual(self.text(), off)
+        self.assertFalse(cd.refresh_girl_voices("", running=self.closed))
+
+    def test_reminders_and_comfort_have_a_switch_each(self):
+        s = cd.girls_state(self.user)
+        self.assertEqual((s["reminders"], s["comfort"]), (True, True))                # on until the file says off
+        cd.set_girl_reminders(self.user, False, running=self.closed)
+        s = cd.girls_state(self.user)
+        self.assertEqual((s["reminders"], s["comfort"], s["tips"]), (False, True, True))
+        cd.set_girl_comfort(self.user, False, running=self.closed)
+        cd.set_girl_reminders(self.user, True, running=self.closed)
+        self.assertEqual(self.text().split(), "Reminders = On Comfort = Off".split())
+        s = cd.girls_state(self.user)
+        self.assertEqual((s["reminders"], s["comfort"]), (True, False))
+        for change in (cd.set_girl_reminders, cd.set_girl_comfort):
+            with self.assertRaises(cd.DeskError):
+                change(self.user, False, running=lambda: True)
+
+    def test_her_place_is_one_line_the_game_reads_the_same_way(self):
+        self.assertEqual(cd.girls_state(self.user)["place"], "bar")                  # above the bar until the file says so
+        self.assertEqual(cd.girls_state("")["place"], "bar")
+        cd.set_girl_place(self.user, "right", running=self.closed)
+        self.assertEqual(self.text().split(), "Place = Right".split())
+        self.assertEqual(cd.girls_state(self.user)["place"], "right")
+        cd.set_girl_place(self.user, "left", running=self.closed)
+        self.assertEqual(self.text().split(), "Place = Left".split())              # the line is changed, not added again
+        cd.set_girl_place(self.user, "bar", running=self.closed)
+        self.assertEqual(cd.girls_state(self.user)["place"], "bar")
+        for value, place in (("Right", "right"), ("LEFT", "left"), ('"Right"', "right"), ("1", "right"), ("2", "left"),
+                             ("Bar", "bar"), ("", "bar"), ("somewhere", "bar"), ("0", "bar")):
+            self.assertEqual(cd.girl_place(value), place, value)
+        with self.assertRaises(cd.DeskError):
+            cd.set_girl_place(self.user, "top", running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_girl_place(self.user, "right", running=lambda: True)
 
     def test_her_own_voice_goes_into_the_file_and_out_again(self):
         mine = "Girls = Off\r\nLine.Victory = My own line for all\r\n"
