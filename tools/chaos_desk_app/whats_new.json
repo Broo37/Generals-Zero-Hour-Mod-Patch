@@ -1,4 +1,7 @@
 [
+ {"id": "rally-all", "day": "2027-01-02", "title": "One rally point for all", "setting": "One rally point for all",
+  "try": "With a barracks, a war factory and a supply center built, select the barracks, hold Shift and right click a spot. Build a unit in each.",
+  "right": "One line says for how many factories it was set, and new soldiers and tanks go to that spot. Supply trucks do not. Without Shift only the barracks gets the point."},
  {
   "id": "big-blasts",
   "day": "2027-01-01",

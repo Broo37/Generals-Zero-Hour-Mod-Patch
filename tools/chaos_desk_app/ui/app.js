@@ -138,6 +138,7 @@
     "Groups all fire": "tank",
     "Fair eyes": "eye",
     "Rebuild what I lost": "wrench",
+    "One rally point for all": "rally",
     "Promotion speed": "star",
     "Capture bar": "flag",
     "What is on a map": "map",
@@ -970,6 +971,11 @@
     rebuild.appendChild(flipRow(state.rebuild_lost !== false, false, "Rebuild what I lost",
       "A building you lose leaves a see-through picture with its price. Ctrl+R sends free builders to put them all back, power first when it is low; Ctrl+R again stops. Right click a price to forget that building. Off: a lost building is just gone. Not in LAN or online matches.", "",
       function (on) { call("set_rebuild_lost", on); }));
+    var rallyAll = $("rally-all");
+    rallyAll.innerHTML = "";
+    rallyAll.appendChild(flipRow(state.rally_all !== false, false, "One rally point for all",
+      "Hold Shift while you set a factory's rally point: all your barracks, war factories and airfields send their new units there. Supply and command centers keep their own. Without Shift only the one you picked. Off: always only the one you picked. Not in LAN or online matches.", "",
+      function (on) { call("set_rally_all", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";
