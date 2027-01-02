@@ -887,10 +887,12 @@ off and on are a line of buttons: Camera shake, Round fog edge, Rain. All of the
 - **Small 3D nukes** (`SmallNukes`, fork branch `small-nukes`, 2027-01-02): OFF without its line, "All of them" leaves it off. Four
   sizes: nuclear tanks that die, nuclear carpet bombs and the Rad Cannon; the Nuke Cannon, the nuclear MiG and Helix and a dying
   reactor; the nuclear bomb truck; a dying missile silo. Native renderer only. The neutron shell keeps its look.
-- **Bomb trucks in 3D** (`FireTrucks`, fork branch `fire-trucks`, 2027-01-02): OFF without its line, "All of them" leaves it off. The
-  plain and the high explosive bomb truck, also the Demolition general's, go off as the fuel air bomb's fire cloud, smaller and
-  quicker. The toxin trucks keep their look, the nuclear one belongs to the row above. Native renderer only. A few other big bangs
-  of Chaos use the plain truck's effect list and get the cloud too. At most 8 at once; on a bridge it keeps the old look.
+- **Fire blasts in 3D** (`FireTrucks`, fork branch `fire-trucks`, 2027-01-02): OFF without its line, "All of them" leaves it off. The
+  fuel air bomb's fire cloud, smaller and quicker, for five of Chaos's effect lists. The GLA bomb truck (it always carries toxin:
+  its fire becomes the cloud, its green smoke and the poison field stay), and what Chaos blows up with the plain bomb truck lists:
+  oil derricks, refineries, artillery platforms, war fortresses, civilian buildings and props, a Scud Storm, a few weapons.
+  Trucks with anthrax keep their blue blast (the colour tells the upgrade), the Demolition general's truck is nuclear (row above).
+  Native renderer only. At most 8 at once; more than 40 above the ground (a bridge) it keeps the old look.
 - "Soft fog of war" on the Graphics page is Vanguard's own (the fog fades in time); "Round fog edge" here is the fog's shape.
 
 Needs a game build with those branches; an older one does not know the lines and ignores them.
