@@ -40,7 +40,7 @@ SWITCHES.update(_all(_E, "", """
     SceneSkip CaptureBar OnlinePlay WrecksStay FairEyes RebuildLost RepeatBuild QuickSave RallyRemove SupplyWarn
     NewsFeed UnlimitedMoney MapCounts ShiftBuild OrderQueue RallyAll GroupStrip BuilderLines AirLines AirLineLook
     OrderLines SubtitleBox RallyInside UnitStances FillBuildings FixHurtUnits CopyBuilding CheerOffline PlacePower
-    PlaceCover BetterSound LiveSwitches EscCancels BoxArmy
+    PlaceCover BetterSound LiveSwitches EscCancels BoxArmy StanceSymbols AutoRepair HealthBars
 """))
 SWITCHES.update(_all(_B, _ART, """
     PlayerHudIcons PlayerHudTheme PlayerLogoLook PlayerPictureLogo PlayerMedalLook PlayerHonorLook
