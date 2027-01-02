@@ -1,4 +1,11 @@
 [
+ {"id": "small-nukes",
+  "day": "2027-01-02",
+  "title": "Small 3D nukes",
+  "setting": "",
+  "try": "Comes with the next build of the game. Then: Settings, Battle effects: switch on Small 3D nukes, with Renderer on Native. Fire a Nuke Cannon at something.",
+  "right": "Each shell makes a short flash and a small mushroom that is gone after about 9 seconds. It hurts as before."
+ },
  {"id": "big-nukes",
   "day": "2027-01-02",
   "title": "Big 3D nukes",
