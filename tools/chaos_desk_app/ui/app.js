@@ -149,6 +149,7 @@
     "Promotion speed": "star",
     "Capture bar": "flag",
     "Remove a rally point": "flag",
+    "News feed": "bell",
     "What is on a map": "map",
     "Online play": "globe",
     "Mission subtitles": "speech",
@@ -1001,6 +1002,9 @@
     captureBar.appendChild(flipRow(state.rally_remove !== false, false, "Remove a rally point",
       "Select a factory that has a rally point and give the rally point click on its own flag: the rally point is gone and new units stop at the door again. A click beside the flag moves it as always. Off: a click on the flag just sets it there again. Not in LAN or online matches.", "",
       function (on) { call("set_rally_remove", on); }));
+    captureBar.appendChild(flipRow(state.news_feed !== false, false, "News feed",
+      "Every line the game tells you becomes a row with a colour and a mark at the left: red danger, amber warning, green good news, blue news. A repeat counts up (x3), and a row with a place takes a click: the camera goes there. The newest danger is a banner at the top. The NEWS tab opens the last 16 lines. Off: the plain white lines.", "",
+      function (on) { call("set_news_feed", on); }));
     captureBar.appendChild(flipRow(state.map_counts !== false, false, "What is on a map",
       "A map\u2019s picture in the game\u2019s menus says how many supply places and tech buildings the map has, beside the small marks the game already puts on it.", "",
       function (on) { call("set_map_counts", on); }));

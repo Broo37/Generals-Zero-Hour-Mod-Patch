@@ -132,6 +132,7 @@
     scene_skip: true,
     capture_bar: true,
     rally_remove: true,
+    news_feed: true,
     map_counts: true,
     online_play: false,
     official_launcher: true,
@@ -379,6 +380,7 @@
     if (name === "set_scene_skip") state.scene_skip = args[0];
     if (name === "set_capture_bar") state.capture_bar = args[0];
     if (name === "set_rally_remove") state.rally_remove = args[0];
+    if (name === "set_news_feed") state.news_feed = args[0];
     if (name === "set_map_counts") state.map_counts = args[0];
     if (name === "set_online_play") state.online_play = args[0];
     if (name === "set_groups_all_fire") state.groups_all_fire = args[0];

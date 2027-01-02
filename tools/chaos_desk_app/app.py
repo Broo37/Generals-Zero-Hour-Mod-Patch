@@ -180,6 +180,7 @@ class Api:
             "scene_skip": cd.scene_skip_on(self._user_dir),
             "capture_bar": cd.capture_bar_on(self._user_dir),
             "rally_remove": cd.rally_remove_on(self._user_dir),
+            "news_feed": cd.news_feed_on(self._user_dir),
             "map_counts": cd.map_counts_on(self._user_dir),
             "unit_lines": cd.unit_lines(self._user_dir),
             "online_play": cd.online_play_on(self._user_dir),
@@ -499,6 +500,9 @@ class Api:
 
     def set_map_counts(self, on):
         return self._do(lambda: cd.set_map_counts(self._user_dir, bool(on), running=self._running))
+
+    def set_news_feed(self, on):
+        return self._do(lambda: cd.set_news_feed(self._user_dir, bool(on), running=self._running))
 
     def set_capture_bar(self, on):
         return self._do(lambda: cd.set_capture_bar(self._user_dir, bool(on), running=self._running))
