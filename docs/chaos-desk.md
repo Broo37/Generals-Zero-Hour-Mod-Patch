@@ -1134,7 +1134,9 @@ sent anywhere else. A modding chat can be pointed at the folder: `answer.md` has
 The user: "on field desk can we add too the comrade and conquest title". The mark at the top left now reads
 COMRADE AND CONQUEST with "Field Desk" small under it. In a window narrower than 1120 px the name stands on two
 lines without the small line, so it takes the room the old mark took. The window's own title and the shortcut stay
-"Field Desk" (`cd.APP_NAME`: the one-window check and `restart.ps1` find the window by it). The tabs no longer wrap.
+"Field Desk" (`cd.APP_NAME`: the one-window check and `restart.ps1` find the window by it, and by its WinForms class:
+the Windows taskbar keeps hidden windows with the same title, and Restart once asked one of those to close, so the old
+Field Desk stayed open, 2027-01-02). `restart.ps1` says whether it really restarted. The tabs no longer wrap.
 
 User checks: (1) the top left reads COMRADE AND CONQUEST, Field Desk under it; (2) make the window narrow: the name
 goes to two lines and the tabs stay on one line.

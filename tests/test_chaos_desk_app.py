@@ -1286,6 +1286,30 @@ class FirstCopyTests(unittest.TestCase):
                 raise OSError("no")
         self.assertTrue(desk_app.first_copy(windows=Broken()))
 
+    def test_windows_own_taskbar_copies_of_the_title_are_not_field_desk(self):
+        """Seen 2027-01-02: the taskbar keeps windows with the same title, ahead of ours. Restart asked one of those to
+        close, and the new Field Desk gave up without a word."""
+        proxy, ours = "Windows.Internal.Shell.TabProxyWindow", "WindowsForms10.Window.8.app.0.aec740_r22_ad1"
+
+        def find(*classes):
+            class User32:
+                def FindWindowW(self, kind, title):
+                    return 1 if classes else None
+
+                def FindWindowExW(self, parent, after, kind, title):
+                    at = (after or 0) + 1                                   # window n has the n-th class
+                    return at if title == "Field Desk" and at <= len(classes) else None
+
+                def GetClassNameW(self, window, text, size):
+                    text.value = classes[window - 1]
+            w = desk_app._Windows.__new__(desk_app._Windows)
+            w._u = User32()
+            return w.find("Field Desk")
+        self.assertEqual(find(proxy, proxy, ours), 3)
+        self.assertEqual(find(ours, proxy), 1)
+        self.assertFalse(find(proxy, proxy))
+        self.assertFalse(find())
+
     def test_restart_asks_the_open_one_to_close_and_takes_its_place(self):
         w = self.Windows(True)
         left = [7, 7, 0]                                # the window is there, still there, then gone
