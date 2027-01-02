@@ -39,6 +39,7 @@ OFFICIAL_LAUNCHER = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs",
 
 
 class Api:
+
     def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
@@ -119,7 +120,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [], "engine_fixes": cd.engine_fixes(),
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "ring_look": cd.ring_look(""), "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "build_tabs": cd.BUILD_TABS_USUAL, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "rings": True, "ring_look": cd.ring_look(""), "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "build_tabs": cd.BUILD_TABS_USUAL, "unit_lines": cd.unit_lines(""), "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "news": cd.news_page([], {}), "report": {"note": ""}, "claude": {"state": "idle", "answer": "", "note": "", "folder": "", "ready": False}, "backups": None, "played": cd.play_time([]), "usage": cd.load_usage(self._usage_path), "progress": None, "message": self._message}
 
     def _read_state(self):
@@ -178,17 +179,28 @@ class Api:
             "escort": cd.escort_on(self._user_dir),
             "scene_skip": cd.scene_skip_on(self._user_dir),
             "capture_bar": cd.capture_bar_on(self._user_dir),
+            "rally_remove": cd.rally_remove_on(self._user_dir),
+            "news_feed": cd.news_feed_on(self._user_dir),
+            "unit_stances": cd.unit_stances_on(self._user_dir),
             "map_counts": cd.map_counts_on(self._user_dir),
+            "unit_lines": cd.unit_lines(self._user_dir),
             "online_play": cd.online_play_on(self._user_dir),
             "official_launcher": os.path.isfile(self._official),
 
             "groups_all_fire": cd.groups_all_fire(self._user_dir),
             "fair_eyes": cd.fair_eyes_on(self._user_dir),
             "rebuild_lost": cd.rebuild_lost_on(self._user_dir),
+            "order_queue": cd.order_queue_on(self._user_dir),
+            "shift_build": cd.shift_build_on(self._user_dir),
+            "rally_all": cd.rally_all_on(self._user_dir),
+            "rally_inside": cd.rally_inside_on(self._user_dir),
+            "repeat_build": cd.repeat_build_on(self._user_dir),
             "promotion": cd.promotion_speed(self._user_dir),
             "auto_save": cd.auto_save(self._user_dir),
+            "quick_save": cd.quick_save_on(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
             "subtitles_eva": cd.subtitles_eva(self._user_dir),
+            "subtitle_box": cd.subtitle_box_on(self._user_dir),
             "aim_circles": cd.aim_circles_on(self._user_dir),
             "tooltip_card": cd.tooltip_card_on(self._user_dir),
             "tooltip_girl": cd.tooltip_girl_on(self._user_dir),
@@ -199,6 +211,7 @@ class Api:
             "looks": cd.battle_looks(self._user_dir),
             "first_person": cd.first_person(self._user_dir, self._run_dir),
             "salvage": cd.salvage_state(self._user_dir),
+            "supply_warn": cd.supply_warn_on(self._user_dir),
             "girls": dict(cd.girls_state(self._user_dir), note=self._girls_note),
             "paths": self._paths(),
             "zoom": {"height": cd.zoom_height(self._user_dir), "choices": list(cd.ZOOM_HEIGHTS)},
@@ -466,6 +479,15 @@ class Api:
     def set_girl_tips(self, on):
         return self._do(lambda: cd.set_girl_tips(self._user_dir, bool(on), running=self._running))
 
+    def set_girl_reminders(self, on):
+        return self._do(lambda: cd.set_girl_reminders(self._user_dir, bool(on), running=self._running))
+
+    def set_girl_comfort(self, on):
+        return self._do(lambda: cd.set_girl_comfort(self._user_dir, bool(on), running=self._running))
+
+    def set_girl_place(self, place):
+        return self._do(lambda: cd.set_girl_place(self._user_dir, place, running=self._running))
+
     def set_ring_look(self, look):
         return self._do(lambda: cd.set_ring_look(self._user_dir, look, running=self._running))
 
@@ -475,11 +497,23 @@ class Api:
     def set_escort(self, on):
         return self._do(lambda: cd.set_escort(self._user_dir, bool(on), running=self._running))
 
+    def set_unit_line(self, part, value):
+        return self._do(lambda: cd.set_unit_line(self._user_dir, part, value, running=self._running))
+
     def set_map_counts(self, on):
         return self._do(lambda: cd.set_map_counts(self._user_dir, bool(on), running=self._running))
 
+    def set_news_feed(self, on):
+        return self._do(lambda: cd.set_news_feed(self._user_dir, bool(on), running=self._running))
+
+    def set_unit_stances(self, on):
+        return self._do(lambda: cd.set_unit_stances(self._user_dir, bool(on), running=self._running))
+
     def set_capture_bar(self, on):
         return self._do(lambda: cd.set_capture_bar(self._user_dir, bool(on), running=self._running))
+
+    def set_rally_remove(self, on):
+        return self._do(lambda: cd.set_rally_remove(self._user_dir, bool(on), running=self._running))
 
     def set_online_play(self, on):
         return self._do(lambda: cd.set_online_play(self._user_dir, bool(on), running=self._running))
@@ -496,14 +530,35 @@ class Api:
     def set_rebuild_lost(self, on):
         return self._do(lambda: cd.set_rebuild_lost(self._user_dir, bool(on), running=self._running))
 
+    def set_order_queue(self, on):
+        return self._do(lambda: cd.set_order_queue(self._user_dir, bool(on), running=self._running))
+
+    def set_shift_build(self, on):
+        return self._do(lambda: cd.set_shift_build(self._user_dir, bool(on), running=self._running))
+
+    def set_rally_all(self, on):
+        return self._do(lambda: cd.set_rally_all(self._user_dir, bool(on), running=self._running))
+
+    def set_rally_inside(self, on):
+        return self._do(lambda: cd.set_rally_inside(self._user_dir, bool(on), running=self._running))
+
+    def set_repeat_build(self, on):
+        return self._do(lambda: cd.set_repeat_build(self._user_dir, bool(on), running=self._running))
+
     def set_promotion_speed(self, speed):
         return self._do(lambda: cd.set_promotion_speed(self._user_dir, speed, running=self._running))
 
     def set_auto_save(self, minutes):
         return self._do(lambda: cd.set_auto_save(self._user_dir, minutes, running=self._running))
 
+    def set_quick_save(self, on):
+        return self._do(lambda: cd.set_quick_save(self._user_dir, bool(on), running=self._running))
+
     def set_subtitles(self, on):
         return self._do(lambda: cd.set_subtitles(self._user_dir, bool(on), running=self._running))
+
+    def set_subtitle_box(self, on):
+        return self._do(lambda: cd.set_subtitle_box(self._user_dir, bool(on), running=self._running))
 
     def set_subtitles_eva(self, on):
         return self._do(lambda: cd.set_subtitles_eva(self._user_dir, bool(on), running=self._running))
@@ -539,6 +594,9 @@ class Api:
 
     def reset_first_person(self):
         return self._do(lambda: cd.reset_first_person(self._user_dir, self._run_dir, running=self._running))
+
+    def set_supply_warn(self, on):
+        return self._do(lambda: cd.set_supply_warn(self._user_dir, bool(on), running=self._running))
 
     def set_salvage(self, on):
         return self._do(lambda: cd.set_salvage(self._user_dir, bool(on), running=self._running))
@@ -794,6 +852,7 @@ class Api:
             watch()
 
     @staticmethod
+
     def _come_back(window):
         try:
             window.show()
@@ -937,9 +996,22 @@ class Api:
         except Exception:                             # noqa: BLE001 - a page question must not raise
             return []
 
+    def _shown_folder(self, kind):
+        """The folder behind a row that shows a path (the page names the row, never the path): the folder itself, or
+        the one the row's picture is in. "" when the row shows none."""
+        if kind in ("girls", "font"):
+            return self._paths()[kind]
+        if kind == "notes":
+            return self._settings.get("guides_dir") or ""
+        file = (self._paths()["picture"] if kind == "picture"
+                else (self._side_pictures().get(kind[len("picture-"):]) or {}).get("path", ""))
+        return os.path.dirname(file) if file else ""
+
     def open_folder(self, kind):
         def action():
-            folder = (self._mod_path() if kind == "mod" else os.path.join(self._user_dir, cd.SAVE_DIR) if kind == "saves"
+            shown = isinstance(kind, str) and (kind in ("girls", "font", "notes", "picture") or kind.startswith("picture-"))
+            folder = (self._shown_folder(kind) if shown
+                      else self._mod_path() if kind == "mod" else os.path.join(self._user_dir, cd.SAVE_DIR) if kind == "saves"
                       else os.path.join(self._user_dir, cd.SHOTS_DIR) if kind == "shots"
                       else os.path.join(self._user_dir, cd.REPLAY_DIRS[1]) if kind == "replays"
                       else cd.backups_dir(self._user_dir) if kind == "backups" and self._user_dir
@@ -966,8 +1038,9 @@ class _Windows:
         self._err = ctypes.get_last_error
         self._k.CreateMutexW.restype = wintypes.HANDLE
         self._k.CreateMutexW.argtypes = (ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR)
-        self._u.FindWindowW.restype = wintypes.HWND
-        self._u.FindWindowW.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR)
+        self._u.FindWindowExW.restype = wintypes.HWND
+        self._u.FindWindowExW.argtypes = (wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR)
+        self._u.GetClassNameW.argtypes = (wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
         for f in (self._u.IsWindowVisible, self._u.IsIconic, self._u.SetForegroundWindow):
             f.argtypes = (wintypes.HWND,)
         self._u.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
@@ -979,7 +1052,18 @@ class _Windows:
         return handle, self._err() == 183              # ERROR_ALREADY_EXISTS
 
     def find(self, title):
-        return self._u.FindWindowW(None, title)
+        """Field Desk's own window. The title alone is not enough: the Windows taskbar keeps hidden windows with the
+        same title, often ahead of ours, and a folder can have that name too. Ours is a WinForms one (pywebview)."""
+        import ctypes
+        window, kind = None, ctypes.create_unicode_buffer(256)
+        for _ in range(100):                           # windows open and close meanwhile: never look forever
+            window = self._u.FindWindowExW(None, window, None, title)
+            if not window:
+                break
+            self._u.GetClassNameW(window, kind, len(kind))
+            if kind.value.startswith("WindowsForms10.Window."):
+                return window
+        return None
 
     def close(self, window):
         self._u.PostMessageW(window, 0x0010, 0, 0)     # WM_CLOSE: as a click on the window's own close button
@@ -1065,6 +1149,10 @@ def main(argv=None):
         return
     import webview
     api = Api()
+    try:
+        cd.refresh_girl_voices(api._user_dir)
+    except cd.DeskError:                    # a file that cannot be read or written must not stop the window
+        pass
     api._window = webview.create_window(cd.APP_NAME, url=UI, js_api=api, width=1300, height=900,
                                         min_size=(900, 620), background_color="#12161c")
     webview.start()

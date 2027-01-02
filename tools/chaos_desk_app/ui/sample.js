@@ -64,7 +64,9 @@
     guard: { mode: "hold", choices: ["plain", "close", "hold"] },
     subtitles: true,
     subtitles_eva: true,
+    subtitle_box: true,
     aim_circles: true,
+    unit_lines: { air_look: "arrow", air_looks: ["ring", "scope", "brackets", "arrow"], builders: true, air: "selected", orders: true, air_choices: ["off", "selected", "all"] },
     tooltip_card: true,
     tooltip_girl: true,
     selection_box: "units",
@@ -82,6 +84,9 @@
     looks: [        // cd.battle_looks("")
       {"part": "Blasts", "key": "NewFire", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "heat", "name": "New fire", "note": "Flames and fireballs roll and burn out instead of being one flat picture.", "cost": ""},
       {"part": "Blasts", "key": "BigBlasts", "value": 0, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Big 3D explosions", "note": "Fuel air bombs and the MOAB are one rolling cloud of fire, dust and smoke. Works with the Native renderer only.", "cost": ""},
+      {"part": "Blasts", "key": "BigNukes", "value": 0, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Big 3D nukes", "note": "The Nuclear Missile raises a rolling 3D mushroom on a stem out of its white flash. Works with the Native renderer only.", "cost": ""},
+      {"part": "Blasts", "key": "SmallNukes", "value": 0, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Small 3D nukes", "note": "Nuke Cannon shells, nuclear bomb trucks and dying reactors and nuclear tanks raise a small 3D mushroom. Works with the Native renderer only.", "cost": "Some FPS when many go off at once"},
+      {"part": "Blasts", "key": "FireTrucks", "value": 0, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "burst", "name": "Fire blasts in 3D", "note": "The GLA bomb truck, oil derricks, refineries and some other buildings go up in a rolling 3D fire cloud. Trucks with anthrax keep their blue blast; the Demolition general's nuclear truck belongs to Small 3D nukes. Works with the Native renderer only.", "cost": ""},
       {"part": "Blasts", "key": "BattleScars", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "texture", "name": "Battle scars", "note": "Burn marks stay on the ground for 15 minutes.", "cost": ""},
       {"part": "Blasts", "key": "Craters", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "shadow-flat", "name": "Craters", "note": "Big blasts leave a dent in the ground. For the eye only: units drive over it as before.", "cost": ""},
       {"part": "Blasts", "key": "ShockwaveRings", "value": 1, "choices": [[0, "Off"], [1, "On"]], "flip": true, "icon": "rings", "name": "Shockwave rings", "note": "A ring of dust runs out from big blasts.", "cost": ""},
@@ -127,16 +132,26 @@
     escort: true,
     scene_skip: true,
     capture_bar: true,
+    rally_remove: true,
+    news_feed: true,
+    unit_stances: true,
     map_counts: true,
     online_play: false,
     official_launcher: true,
     groups_all_fire: true,
     fair_eyes: false,
     rebuild_lost: true,
+    order_queue: true,
+    shift_build: true,
+    rally_all: true,
+    rally_inside: true,
+    repeat_build: true,
     auto_save: { minutes: 5, choices: [0, 3, 5, 10] },
+    quick_save: true,
     promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
-    girls: { on: true, good_news: true, tips: true, voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
+    girls: { on: true, good_news: true, tips: true, reminders: true, comfort: true, place: "bar", places: ["bar", "right", "left"], voices: true, have: ["usa_happy", "usa_panic"], missing: ["usa_calm", "usa_worried", "usa_angry", "china_calm", "china_happy", "china_worried", "china_panic", "china_angry", "gla_calm", "gla_happy", "gla_worried", "gla_panic", "gla_angry"], note: "" },
+    supply_warn: true,
     recorder: true,
     report: { note: "" },
     claude: { state: "done", ready: true, note: "problem-2027-01-01-153012, about $0.21 of your Claude plan", folder: "C:\\Users\\you\\Documents\\GeneralsX\\GeneralsZH\\ProblemReports\\problem-2027-01-01-153012",
@@ -232,26 +247,26 @@
       { what: "Game diary and logs", kind: "", bytes: 76000, files: 2 }];
   };
   state.backups = { folder: "D:\\Docs\\Field Desk backups", count: 3, last: "2026-12-20 201500", when: 1797721200, note: "" };
-  state.news = { count: 6, open: 3, good: 2, problem: 1, groups: [
+  state.news = { count: 6, open: 3, good: 2, problem: 1, kinds: { comfort: 3, play: 2, look: 1, fix: 0 }, groups: [
     { day: "2027-01-01", rows: [
-      { id: "fair-eyes", title: "Fair eyes", setting: "Fair eyes", state: "", note: "", when: 0,
+      { id: "fair-eyes", kind: "play", title: "Fair eyes", setting: "Fair eyes", state: "", note: "", when: 0,
         try: "Play a mission and sit just outside an enemy base with long-range units.",
         right: "Enemies leave you alone until they see you or you hit them. Are the defenders too passive?" }] },
     { day: "2026-12-31", rows: [
-      { id: "capture-bar", title: "Capture bar", setting: "Capture bar", state: "good", note: "", when: 1798700000,
+      { id: "capture-bar", kind: "comfort", title: "Capture bar", setting: "Capture bar", state: "good", note: "", when: 1798700000,
         try: "Capture a building. Let an enemy capture one of yours. Walk the soldier off.",
         right: "A bar in your colour with the seconds left; the enemy's in their colour with a red blinking edge." },
-      { id: "wrecks-stay", title: "Wrecks stay", setting: "", state: "problem", note: "GLA04, minute 40: tanks drove around a wreck pile", when: 1798700000,
+      { id: "wrecks-stay", kind: "look", title: "Wrecks stay", setting: "", state: "problem", note: "GLA04, minute 40: tanks drove around a wreck pile", when: 1798700000,
         try: "Play a long match. The row is on Settings, Battle effects: Wrecks stay.",
         right: "Wrecks lie there to the end. Units drive freely and you can build on them." },
-      { id: "scene-skip", title: "Skip scenes with Space", setting: "Skip scenes with Space", state: "", note: "", when: 0,
+      { id: "scene-skip", kind: "comfort", title: "Skip scenes with Space", setting: "Skip scenes with Space", state: "", note: "", when: 0,
         try: "Start a mission with an opening scene (USA01, GLA06) and press Space.",
         right: "\"Space: skip\" stands in the bottom right corner and the scene runs to its end." },
-      { id: "groups-all-fire", title: "Groups all fire", setting: "Groups all fire", state: "", note: "", when: 0,
+      { id: "groups-all-fire", kind: "comfort", title: "Groups all fire", setting: "Groups all fire", state: "", note: "", when: 0,
         try: "Send 15 or more tanks at a building or a parked enemy.",
         right: "The back row fires too, and no tanks park inside each other." }] },
     { day: "2026-12-30", rows: [
-      { id: "promotion-speed", title: "Promotion speed", setting: "Promotion speed", state: "good", note: "", when: 1798600000,
+      { id: "promotion-speed", kind: "play", title: "Promotion speed", setting: "Promotion speed", state: "good", note: "", when: 1798600000,
         try: "Set Promotion speed to 200% and start a new match.",
         right: "The gold ring fills twice as fast." }] }] };
   state.usage = /usage=none/.test(location.search) ? { since: 0, rows: {}, sections: {}, searches: [] } : { since: 1796200000, rows: {
@@ -356,22 +371,34 @@
     if (name === "set_girls") state.girls.on = args[0];
     if (name === "set_girl_news") state.girls.good_news = args[0];
     if (name === "set_girl_tips") state.girls.tips = args[0];
+    if (name === "set_girl_reminders") state.girls.reminders = args[0];
+    if (name === "set_girl_comfort") state.girls.comfort = args[0];
+    if (name === "set_girl_place") state.girls.place = args[0];
     if (name === "set_girl_voices") state.girls.voices = args[0];
     if (name === "set_steps") state.steps.now = args[0];
     if (name === "set_guard") state.guard.mode = args[0];
     if (name === "set_escort") state.escort = args[0];
     if (name === "set_scene_skip") state.scene_skip = args[0];
     if (name === "set_capture_bar") state.capture_bar = args[0];
+    if (name === "set_rally_remove") state.rally_remove = args[0];
+    if (name === "set_news_feed") state.news_feed = args[0];
+    if (name === "set_unit_stances") state.unit_stances = args[0];
     if (name === "set_map_counts") state.map_counts = args[0];
     if (name === "set_online_play") state.online_play = args[0];
     if (name === "set_groups_all_fire") state.groups_all_fire = args[0];
     if (name === "set_fair_eyes") state.fair_eyes = args[0];
     if (name === "set_rebuild_lost") state.rebuild_lost = args[0];
+    if (name === "set_order_queue") state.order_queue = args[0];
+    if (name === "set_shift_build") state.shift_build = args[0];
+    if (name === "set_rally_all") state.rally_all = args[0];
+    if (name === "set_rally_inside") state.rally_inside = args[0];
+    if (name === "set_repeat_build") state.repeat_build = args[0];
     if (name === "set_promotion_speed") state.promotion.speed = args[0];
     if (name === "set_auto_save") state.auto_save.minutes = args[0];
+    if (name === "set_quick_save") state.quick_save = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];
     if (name === "set_battle_look") state.looks.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
-    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" || r.key === "BigBlasts" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
+    if (name === "set_all_battle_looks") state.looks.forEach(function (r) { if (r.key !== "CameraShakeStrength") r.value = !args[0] || r.key === "Rain" || r.key === "ToxinFog" || r.key === "BigBlasts" || r.key === "BigNukes" || r.key === "SmallNukes" || r.key === "FireTrucks" ? 0 : r.key === "SmoothFog" ? 2 : 1; });
     if (name === "set_first_person") state.first_person.forEach(function (r) { if (r.key === args[0]) r.value = args[1]; });
     if (name === "reset_first_person") state.first_person.forEach(function (r) { r.value = r.usual; });
     if (name === "set_first_person" || name === "reset_first_person") {      // as cd.first_person counts them
@@ -381,13 +408,16 @@
       state.first_person.forEach(function (r) { r.counts = r.key === "UnitEyes" || (pv.UnitEyes !== 0 && (!needs[r.key] || pv[needs[r.key]] !== 0)); });
     }
     if (name === "set_subtitles_eva") state.subtitles_eva = args[0];
+    if (name === "set_subtitle_box") state.subtitle_box = args[0];
     if (name === "set_aim_circles") state.aim_circles = args[0];
+    if (name === "set_unit_line") state.unit_lines[args[0]] = args[1];
     if (name === "set_tooltip_card") state.tooltip_card = args[0];
     if (name === "set_tooltip_girl") state.tooltip_girl = args[0];
     if (name === "set_build_tabs") state.build_tabs = args[0];
     if (name === "set_selection_box") state.selection_box = args[0];
     if (name === "set_card_size") state.card_size.size = args[0];
     if (name === "set_salvage") state.salvage.on = args[0];
+    if (name === "set_supply_warn") state.supply_warn = args[0];
     if (name === "choose_girls_folder") state.girls.note = "2 pictures taken";
     if (name === "set_names") state.names[args[0]] = args[1];
     if (name === "use_my_keys") state.keys.on = args[0];

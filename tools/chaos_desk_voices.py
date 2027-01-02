@@ -6,7 +6,7 @@ A moment's name is the game's own (GXGirl.h, rowOf)."""
 
 GIRL_MOMENTS = ("StrikeFired", "StrikeSoon", "UnderAttack", "BuildingLost", "UnitLost", "LowPower", "NoMoney",
                 "Stolen", "BuildingDone", "UpgradeDone", "MatchStart", "RankUp", "OwnSuperReady", "Victory",
-                "MoneyPiling", "IdleBuilder")
+                "MoneyPiling", "IdleBuilder", "SparePoints", "PowerUnused", "IdleFactory", "Defeat")
 
 GIRL_VOICES = {
     "usa": {
@@ -26,6 +26,10 @@ GIRL_VOICES = {
         "Victory": ("Mission accomplished! Great work!", "That is a win. Cake is on me!"),
         "MoneyPiling": ("Unspent budget on the books, Commander.", "Funds are stacking up. Spend order?"),
         "IdleBuilder": ("A dozer is waiting for orders. Press Space.", "Idle builder on my screen, Commander."),
+        "SparePoints": ("Your clearance has unused points, Commander.", "HQ asks what reward you want."),
+        "PowerUnused": ("Asset on standby. Awaiting a target.", "It is green on my board, Commander."),
+        "IdleFactory": ("Empty production line. Press Space.", "Nobody is building there, Commander."),
+        "Defeat": ("Debrief later. Coffee first, Commander.", "Logged as practice. We go again."),
     },
     "china": {
         "StrikeFired": ("Aiya! It is falling on us, General!", "Take cover! Protect the factories!"),
@@ -44,6 +48,10 @@ GIRL_VOICES = {
         "Victory": ("Victory! China stands tall!", "We won, General! Fireworks tonight!"),
         "MoneyPiling": ("The treasury overflows. Build, General!", "Idle money builds nothing, General."),
         "IdleBuilder": ("A dozer stands idle! Press Space, General.", "No resting on my site! Give it work."),
+        "SparePoints": ("An honour is waiting, General. Choose!", "Do not leave your medals in the box."),
+        "PowerUnused": ("It is ready, General. Point at something!", "So much strength, just waiting."),
+        "IdleFactory": ("A silent factory hurts me. Press Space.", "The workers wait for a plan, General."),
+        "Defeat": ("We rebuild, General. Twice as strong.", "One bad day. My helmet stays on."),
     },
     "gla": {
         "StrikeFired": ("Yalla, run! Something big is coming!", "Boss! The sky is falling! Move it!"),
@@ -62,5 +70,9 @@ GIRL_VOICES = {
         "Victory": ("We won! Tea for everyone!", "Victory, Boss! The desert is ours!"),
         "MoneyPiling": ("Boss, the cash box is full. Go shopping!", "So much money! Buy me a new wrench?"),
         "IdleBuilder": ("A worker is napping, Boss. Press Space.", "Somebody is slacking off, Boss."),
+        "SparePoints": ("Boss, you forgot to pick your prize!", "Free stuff, Boss! Go and choose."),
+        "PowerUnused": ("It is all set, Boss. Who gets it?", "That one is getting dusty, Boss."),
+        "IdleFactory": ("The garage is empty, Boss. Press Space.", "No work in the shop? Order something."),
+        "Defeat": ("We hide, we fix, we come back, Boss.", "Nobody beats us twice. Tea first."),
     },
 }

@@ -12,6 +12,7 @@ from tests.test_chaos_desk import FakeBuilder, YAML
 
 class FakeCool:
     """tools/cool_card.py without Windows: the permission is given unless `refuse` says why not."""
+
     def __init__(self):
         self.card, self.set_up, self.refuse, self.calls = True, False, "", []
 
@@ -35,6 +36,7 @@ class FakeCool:
 
 
 class ApiTests(unittest.TestCase):
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         r = self.root = self.tmp.name
@@ -68,6 +70,7 @@ class ApiTests(unittest.TestCase):
         self.tmp.cleanup()
 
     @staticmethod
+
     def put(path, data=b"x"):
         with open(path, "wb") as f:
             f.write(data)
@@ -187,6 +190,7 @@ class ApiTests(unittest.TestCase):
         s = api.set_graphics("upscaler", "fsr1")["graphics"]
         self.assertEqual((s["upscaler"], s["upscale_level"], s["upscale_percent"]), ("fsr1", "quality", 67))
         self.assertEqual(api.set_graphics("upscaler", "dlss")["message"], "That is not a graphics choice.")
+
     def test_the_state_carries_the_keys_page(self):
         keys = self.api().state()["keys"]
         self.assertEqual((keys["found"], keys["sections"], keys["can"]), (False, [], False))
@@ -268,6 +272,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.mod_picture(cd.ZERO_HOUR), "data:x")
         self.assertEqual(api.mod_picture("No Such Mod"), "")
         self.assertEqual(asked, [os.path.join(self.mods, vm.MOD_NAME), self.game])
+
     def test_addon_pictures(self):
         from PIL import Image
         folder = os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Ctrl Bar Pro")
@@ -290,12 +295,15 @@ class ApiTests(unittest.TestCase):
                                   "open_settings", "open_shot", "pick_mod", "play", "problem_report", "remove_picture", "remove_shot", "remove_shots", "report_to_claude",
                                   "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_auto_save", "set_battle_look",
                                   "set_both_generals", "set_build_tabs", "set_capture_bar", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_fair_eyes",
-                                  "set_first_person", "set_font", "set_general_look", "set_girl_news", "set_girl_tips", "set_girl_voices",
+                                  "set_first_person", "set_font", "set_general_look", "set_girl_comfort", "set_girl_news", "set_girl_place", "set_girl_reminders", "set_girl_tips", "set_girl_voices",
                                   "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud",
-                                  "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick", "set_online_play", "set_option", "set_patch",
-                                  "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_rebuild_lost", "set_recorder", "set_ring_look", "set_rings",
-                                  "set_salvage", "set_scene_skip", "set_selection_box", "set_steps", "set_strikes", "set_subtitles",
-                                  "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
+                                  "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_feed",
+                                  "set_news_tick", "set_online_play", "set_option", "set_order_queue", "set_patch", "set_picture_logo",
+                                  "set_portrait_look", "set_promotion_speed", "set_quick_save", "set_rally_all", "set_rally_inside",
+                                  "set_rally_remove", "set_rebuild_lost", "set_recorder", "set_repeat_build", "set_ring_look", "set_rings",
+                                  "set_salvage", "set_scene_skip", "set_selection_box", "set_shift_build", "set_steps", "set_strikes",
+                                  "set_subtitle_box", "set_subtitles", "set_subtitles_eva", "set_supply_warn", "set_tooltip_card",
+                                  "set_tooltip_girl", "set_unit_line", "set_unit_stances", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
     def test_what_you_use_is_counted_beside_the_settings(self):
@@ -827,6 +835,11 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(g["tips"])
         self.assertFalse(api.set_girl_tips(False)["girls"]["tips"])
         self.assertTrue(api.set_girl_tips(True)["girls"]["tips"])
+        self.assertTrue(g["reminders"] and g["comfort"])
+        self.assertFalse(api.set_girl_reminders(False)["girls"]["reminders"])
+        self.assertFalse(api.set_girl_comfort(False)["girls"]["comfort"])
+        self.assertEqual((g["place"], g["places"]), ("bar", ["bar", "right", "left"]))
+        self.assertEqual(api.set_girl_place("right")["girls"]["place"], "right")
         self.assertFalse(g["voices"])
         self.assertEqual(api.state()["steps"], {"now": 60, "have": [60]})
         self.assertIn("30", api.set_steps(30)["message"])
@@ -835,8 +848,17 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.set_guard("plain")["guard"]["mode"], "plain")
         self.assertIs(api.state()["escort"], True)
         self.assertIs(api.set_escort(False)["escort"], False)
+        self.assertIs(api.state()["unit_stances"], True)
+        self.assertIs(api.set_unit_stances(False)["unit_stances"], False)
         self.assertIs(api.state()["capture_bar"], True)
         self.assertIs(api.set_capture_bar(False)["capture_bar"], False)
+        self.assertEqual(api.state()["unit_lines"]["air"], "selected")
+        self.assertEqual(api.set_unit_line("air", "all")["unit_lines"]["air"], "all")
+        self.assertIs(api.set_unit_line("orders", False)["unit_lines"]["orders"], False)
+        self.assertIs(api.state()["rally_remove"], True)
+        self.assertIs(api.set_rally_remove(False)["rally_remove"], False)
+        self.assertIs(api.state()["news_feed"], True)
+        self.assertIs(api.set_news_feed(False)["news_feed"], False)
         self.assertIs(api.state()["map_counts"], True)
         self.assertIs(api.set_map_counts(False)["map_counts"], False)
         self.assertIs(api.state()["online_play"], False)
@@ -850,13 +872,27 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.set_fair_eyes(True)["fair_eyes"], True)
         self.assertIs(api.state()["rebuild_lost"], True)
         self.assertIs(api.set_rebuild_lost(False)["rebuild_lost"], False)
+        self.assertIs(api.state()["order_queue"], True)
+        self.assertIs(api.set_order_queue(False)["order_queue"], False)
+        self.assertIs(api.state()["shift_build"], True)
+        self.assertIs(api.set_shift_build(False)["shift_build"], False)
+        self.assertIs(api.state()["rally_all"], True)
+        self.assertIs(api.set_rally_all(False)["rally_all"], False)
+        self.assertIs(api.state()["rally_inside"], True)
+        self.assertIs(api.set_rally_inside(False)["rally_inside"], False)
+        self.assertIs(api.state()["repeat_build"], True)
+        self.assertIs(api.set_repeat_build(False)["repeat_build"], False)
         self.assertEqual(api.state()["promotion"]["speed"], 100)
         self.assertEqual(api.set_promotion_speed(200)["promotion"]["speed"], 200)
         self.assertEqual(api.state()["auto_save"]["minutes"], 5)
         self.assertEqual(api.set_auto_save(0)["auto_save"]["minutes"], 0)
+        self.assertIs(api.state()["quick_save"], True)
+        self.assertIs(api.set_quick_save(False)["quick_save"], False)
         self.assertIs(api.state()["subtitles"], False)
         self.assertIs(api.set_subtitles(True)["subtitles"], True)
         self.assertIs(api.set_subtitles(False)["subtitles"], False)
+        self.assertIs(api.state()["subtitle_box"], True)
+        self.assertIs(api.set_subtitle_box(False)["subtitle_box"], False)
         self.assertIs(api.state()["subtitles_eva"], False)
         self.assertIs(api.set_subtitles_eva(True)["subtitles_eva"], True)
         self.assertNotIn("objectives", api.state())                     # retired: the game always shows the list
@@ -896,6 +932,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.state()["salvage"], {"on": False, "cost": 4000, "seconds": 60})
         self.assertIs(api.set_salvage(True)["salvage"]["on"], True)
         self.assertIs(api.set_salvage(False)["salvage"]["on"], False)
+        self.assertIs(api.state()["supply_warn"], True)
+        self.assertIs(api.set_supply_warn(False)["supply_warn"], False)
         self.assertTrue(api.set_girl_voices(True)["girls"]["voices"])
         self.assertFalse(api.set_girl_voices(False)["girls"]["voices"])
         s = api.choose_girls_folder()
@@ -1088,6 +1126,7 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(self.settings), "news_ticks.json")))
         self.assertEqual(api.set_news_tick(first, "")["news"]["problem"], 0)
         self.assertEqual(api.set_news_tick(first, "maybe")["message"], "That is not a thing to tick.")
+
     def test_problem_report_packs_a_zip_and_opens_its_folder(self):
         docs = os.path.dirname(self.maps)
         self.put(os.path.join(docs, "generals-stderr.log"))
@@ -1167,6 +1206,30 @@ class ApiTests(unittest.TestCase):
         api.open_folder("C:\\Windows")                                   # anything else is the maps folder
         self.assertEqual(self.opened[-1], self.maps)
 
+    def test_open_folder_of_a_row_that_shows_a_path(self):
+        from PIL import Image
+        pics, fonts, notes = (os.path.join(self.root, n) for n in ("my girls", "my fonts", "my notes"))
+        for d in (pics, fonts, notes):
+            os.makedirs(d)
+        source = os.path.join(pics, "gla_happy.png")
+        Image.new("RGBA", (64, 64), (1, 2, 3, 255)).save(source, "PNG")
+        api = self.api()
+        for kind in ("picture", "picture-gla", "girls", "font", "notes"):       # nothing chosen yet: nothing to open
+            self.assertEqual(api.open_folder(kind)["message"], "That folder is not there.", kind)
+        self.assertEqual(self.opened, [])
+        api = self.api(picker=lambda: source, folder_picker=lambda: pics)
+        api.choose_picture()
+        api.choose_picture("gla")
+        api.choose_girls_folder()
+        self.api(folder_picker=lambda: fonts).choose_font_folder()
+        self.api(folder_picker=lambda: notes).choose_guides_folder()
+        api = self.api()
+        for kind in ("picture", "picture-gla", "girls", "font", "notes"):
+            self.assertEqual(api.open_folder(kind)["message"], "", kind)
+        self.assertEqual(self.opened, [pics, pics, pics, fonts, notes])          # a picture opens the folder it is in
+        self.assertEqual(api.open_folder("picture-usa")["message"], "That folder is not there.")    # no picture for that side
+        self.assertEqual(api.open_folder("picture-boss")["message"], "That folder is not there.")
+
 
 class FirstCopyTests(unittest.TestCase):
     class Windows:
@@ -1222,6 +1285,30 @@ class FirstCopyTests(unittest.TestCase):
             def mark(self, name):
                 raise OSError("no")
         self.assertTrue(desk_app.first_copy(windows=Broken()))
+
+    def test_windows_own_taskbar_copies_of_the_title_are_not_field_desk(self):
+        """Seen 2027-01-02: the taskbar keeps windows with the same title, ahead of ours. Restart asked one of those to
+        close, and the new Field Desk gave up without a word."""
+        proxy, ours = "Windows.Internal.Shell.TabProxyWindow", "WindowsForms10.Window.8.app.0.aec740_r22_ad1"
+
+        def find(*classes):
+            class User32:
+                def FindWindowW(self, kind, title):
+                    return 1 if classes else None
+
+                def FindWindowExW(self, parent, after, kind, title):
+                    at = (after or 0) + 1                                   # window n has the n-th class
+                    return at if title == "Field Desk" and at <= len(classes) else None
+
+                def GetClassNameW(self, window, text, size):
+                    text.value = classes[window - 1]
+            w = desk_app._Windows.__new__(desk_app._Windows)
+            w._u = User32()
+            return w.find("Field Desk")
+        self.assertEqual(find(proxy, proxy, ours), 3)
+        self.assertEqual(find(ours, proxy), 1)
+        self.assertFalse(find(proxy, proxy))
+        self.assertFalse(find())
 
     def test_restart_asks_the_open_one_to_close_and_takes_its_place(self):
         w = self.Windows(True)
@@ -1282,6 +1369,7 @@ class RowIconTests(unittest.TestCase):
     """The icons of the Settings rows: ROW_ICONS in ui/app.js names drawings that ui/icons.js must have."""
 
     @staticmethod
+
     def ui(name):
         with open(os.path.join(os.path.dirname(desk_app.__file__), "ui", name), encoding="utf-8") as f:
             return f.read()

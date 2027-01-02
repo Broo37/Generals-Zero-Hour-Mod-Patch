@@ -207,6 +207,8 @@ def mod_picture(folder, cache_dir=PICTURE_DIR, entries=None):
 
 
 # ---------------------------------------------------------------- mods
+
+
 def list_mods(mods_dir):
     """Zero Hour, then every folder of the Mods folder by name. `ours`: our tools built it (it holds the list our
     build's MODS screen reads); the rest came with Vanguard or its own launcher."""
@@ -358,8 +360,13 @@ def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=
 SETTING_PICTURES = {     # the row's name, lower case -> a file in the repository
     "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
     "build tabs": "previews/vanguard-hud-10-tab-symbols.png",
+    "builder lines": "previews/vanguard-unit-lines-builder.jpg",
+    "aircraft lines": "previews/vanguard-unit-lines-air.jpg",
+    "aircraft mark": "previews/vanguard-unit-lines-air-marks.jpg",
+    "order lines": "previews/vanguard-unit-lines-orders.jpg",
     "faction logo": "previews/field-desk-logo-looks.png",
     "general icon": "previews/field-desk-general-icons.png",
+    "rally into bunkers": "previews/vanguard-rally-inside.jpg",
     "selected units": "previews/vanguard-hud-9-pick-units.png",
     "challenge medals": "previews/field-desk-challenge-medals.png",
     "skirmish medals": "previews/field-desk-skirmish-medals.png",
@@ -512,6 +519,7 @@ PATCH_NOTES = {
 def list_patches(patch_dir=PATCH_DIR):
     """The patch archives of our copy: optional ones (optional.txt: file|label|default) as listed, then the required
     ones (required.txt: file). `on`: the archive is there under its own name; `missing`: neither on nor off."""
+
     def lines(name):
         try:
             with open(os.path.join(patch_dir, name), encoding="utf-8-sig", errors="replace") as f:   # they carry a BOM
@@ -1031,6 +1039,7 @@ _SAYS_OFF = ("off", "no", "false", "0")
 GIRLS_FILE_LIMIT = 8000                             # the game reads 8191 bytes of the file and no more
 VOICES_START = "; each girl's own lines: Field Desk writes this part, from here"
 VOICES_END = "; each girl's own lines: to here"
+GIRL_PLACES = ("bar", "right", "left")              # "Place" in GXGirl.ini, read by the game's GXGirlPlace.h
 
 
 def girls_state(user_dir):
@@ -1041,6 +1050,9 @@ def girls_state(user_dir):
     return {"on": lines.get("girls", "on").strip().lower() not in _SAYS_OFF,
             "good_news": lines.get("goodnews", "on").strip().lower() not in _SAYS_OFF,
             "tips": lines.get("tips", "on").strip().lower() not in _SAYS_OFF,
+            "reminders": lines.get("reminders", "on").strip().lower() not in _SAYS_OFF,
+            "comfort": lines.get("comfort", "on").strip().lower() not in _SAYS_OFF,
+            "place": girl_place(lines.get("place", "")), "places": list(GIRL_PLACES),
             "have": have, "missing": [n for n in wanted if n not in have],
             "voices": bool(user_dir) and VOICES_START in [x.strip() for x in _girls_text(user_dir).splitlines()]}
 
@@ -1094,6 +1106,20 @@ def set_girl_voices(user_dir, on, running=None):
             raise DeskError(f"Could not write {GIRLS_FILE}: {e}") from e
 
 
+def refresh_girl_voices(user_dir, running=None):
+    """Her own lines are on, but an older Field Desk wrote them: put today's in (a new moment has new lines). True when
+    the file was written. Never while the game runs, and never when they are switched off."""
+    if not user_dir or (running or game_running)():
+        return False
+    lines = [x.strip() for x in _girls_text(user_dir).splitlines()]
+    if VOICES_START not in lines or VOICES_END not in lines:
+        return False
+    if lines[lines.index(VOICES_START) + 1:lines.index(VOICES_END)] == girl_voice_lines():
+        return False
+    set_girl_voices(user_dir, True, running=running)
+    return True
+
+
 def set_girls(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "Girls", "On" if on else "Off", GIRLS_FILE, "utf-8")
@@ -1108,6 +1134,37 @@ def set_girl_tips(user_dir, on, running=None):
     """Her tips: money that has been lying around, a builder with nothing to do (the game: GXGirl.h, isTip)."""
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "Tips", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def set_girl_reminders(user_dir, on, running=None):
+    """Her reminders: promotion points, a ready power, a factory nobody uses (the game: GXGirl.h, isReminder)."""
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Reminders", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def girl_place(value):
+    """Where the whole girl stands, as the game reads the "Place" line: right and left are the free corners beside
+    the command bar, anything else is above the bar."""
+    word = value.strip().strip('"').lower()
+    if word.startswith("right") or word.startswith("1"):
+        return "right"
+    if word.startswith("left") or word.startswith("2"):
+        return "left"
+    return "bar"
+
+
+def set_girl_place(user_dir, place, running=None):
+    """Her place: above the command bar (as before), or in the free corner right or left of it."""
+    if place not in GIRL_PLACES:
+        raise DeskError(f"Her place is one of {', '.join(GIRL_PLACES)}, not {place!r}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Place", place.capitalize(), GIRLS_FILE, "utf-8")
+
+
+def set_girl_comfort(user_dir, on, running=None):
+    """Her kind word and the match report after a defeat."""
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Comfort", "On" if on else "Off", GIRLS_FILE, "utf-8")
 
 
 def import_girls(user_dir, folder, running=None):
@@ -1264,6 +1321,34 @@ def set_scene_skip(user_dir, on, running=None):
     _hud_write(user_dir, "SceneSkip", 1 if on else 0)
 
 
+def news_feed_on(user_dir):
+    """Every line the game tells you as a row with a colour and a mark, the newest danger as a banner: "NewsFeed" in
+    GXHud.ini, on unless the line is there and is not a number other than 0 (the game: GameClient/GXNewsFeed.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("newsfeed")
+    return True if value is None else _number(value) != 0
+
+
+def set_news_feed(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "NewsFeed", 1 if on else 0)
+
+
+def unit_stances_on(user_dir):
+    """Free fire, stand ground, hold fire for your own units, from a chip over the money row: "UnitStances" in
+    GXHud.ini, on unless the line is there and is not a number other than 0 (the game: GameLogic/GXStance.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("unitstances")
+    return True if value is None else _number(value) != 0
+
+
+def set_unit_stances(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "UnitStances", 1 if on else 0)
+
+
 def capture_bar_on(user_dir):
     """The bar with the time left on a building that is being captured: "CaptureBar" in GXHud.ini, on unless the line is
     there and is not a number other than 0 (the game: GameClient/GXCaptureBar.h)."""
@@ -1278,6 +1363,20 @@ def set_capture_bar(user_dir, on, running=None):
     _hud_write(user_dir, "CaptureBar", 1 if on else 0)
 
 
+def rally_remove_on(user_dir):
+    """The rally point click on a building's own flag takes its rally point away: "RallyRemove" in GXHud.ini, on unless the
+    line is there and is not a number other than 0 (the game: Common/GXRallyRemove.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("rallyremove")
+    return True if value is None else _number(value) != 0
+
+
+def set_rally_remove(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "RallyRemove", 1 if on else 0)
+
+
 def map_counts_on(user_dir):
     """The numbers of supply places and tech buildings on a map's picture in the menus: "MapCounts" in GXHud.ini, on
     unless the line is there and is not a number other than 0 (the game: GameClient/GXMapCounts.h)."""
@@ -1290,6 +1389,39 @@ def map_counts_on(user_dir):
 def set_map_counts(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "MapCounts", 1 if on else 0)
+
+
+AIR_LINES = ("off", "selected", "all")               # AirLines 0 / 1 / 2 (the game: GameClient/GXUnitLines.h)
+AIR_LINE_LOOKS = ("ring", "scope", "brackets", "arrow")    # AirLineLook 0 to 3, any other number is the arrow
+UNIT_LINES = {"builders": "BuilderLines", "air": "AirLines", "air_look": "AirLineLook", "orders": "OrderLines"}
+
+
+def unit_lines(user_dir):
+    """The thin lines on the map, in GXHud.ini: "BuilderLines" from a builder to its site, "OrderLines" from a selected unit
+    to where it goes (both on unless the line is there and is not a number other than 0), and "AirLines" from an aircraft
+    down to the ground: 0 off, 1 the selected ones and the one under the mouse (also without the line), 2 all in sight.
+    "AirLineLook" is the shape on the ground under it."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+
+    def number(part):
+        value = lines.get(UNIT_LINES[part].lower())
+        return 1 if value is None else _number(value)
+    look = _number(lines.get("airlinelook", "3"))
+    return {"air_look": AIR_LINE_LOOKS[look if 0 <= look < len(AIR_LINE_LOOKS) else 3], "air_looks": list(AIR_LINE_LOOKS),
+            "builders": number("builders") != 0, "orders": number("orders") != 0,
+            "air": AIR_LINES[min(max(number("air"), 0), len(AIR_LINES) - 1)], "air_choices": list(AIR_LINES)}
+
+
+def set_unit_line(user_dir, part, value, running=None):
+    if part not in UNIT_LINES:
+        raise DeskError(f"The lines are: {', '.join(UNIT_LINES)}.")
+    if part == "air" and value not in AIR_LINES:
+        raise DeskError(f"The aircraft lines can be: {', '.join(AIR_LINES)}.")
+    if part == "air_look" and value not in AIR_LINE_LOOKS:
+        raise DeskError(f"The mark under an aircraft can be: {', '.join(AIR_LINE_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    number = {"air": AIR_LINES, "air_look": AIR_LINE_LOOKS}.get(part, (False, True)).index(value if part in ("air", "air_look") else bool(value))
+    _hud_write(user_dir, UNIT_LINES[part], number)
 
 
 def online_play_on(user_dir):
@@ -1347,6 +1479,76 @@ def set_rebuild_lost(user_dir, on, running=None):
     _hud_write(user_dir, "RebuildLost", 1 if on else 0)
 
 
+def order_queue_on(user_dir):
+    """An order given with Shift held waits its turn: "OrderQueue" in GXHud.ini, on unless the line is there and is not a
+    number other than 0 (the game: Common/GXOrderQueue.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("orderqueue")
+    return True if value is None else _number(value) != 0
+
+
+def set_order_queue(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "OrderQueue", 1 if on else 0)
+
+
+def shift_build_on(user_dir):
+    """Shift places buildings in a row and queues units in batches: "ShiftBuild" in GXHud.ini, on unless the line is there
+    and is not a number other than 0 (the game: Common/GXShiftBuild.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("shiftbuild")
+    return True if value is None else _number(value) != 0
+
+
+def set_shift_build(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "ShiftBuild", 1 if on else 0)
+
+
+def rally_all_on(user_dir):
+    """Shift sets one rally point for every building that trains soldiers, tanks or aircraft: "RallyAll" in GXHud.ini, on
+    unless the line is there and is not a number other than 0."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("rallyall")
+    return True if value is None else _number(value) != 0
+
+
+def set_rally_all(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "RallyAll", 1 if on else 0)
+
+
+def rally_inside_on(user_dir):
+    """A rally point on a bunker, garrison, tunnel or transport sends new units in: "RallyInside" in GXHud.ini, on unless
+    the line is there and is not a number other than 0 (the game: Common/GXRallyInside.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("rallyinside")
+    return True if value is None else _number(value) != 0
+
+
+def set_rally_inside(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "RallyInside", 1 if on else 0)
+
+
+def repeat_build_on(user_dir):
+    """Alt + click on a unit's build button keeps its factory making it: "RepeatBuild" in GXHud.ini, on unless the line is
+    there and is not a number other than 0 (the game: Common/GXRepeatBuild.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("repeatbuild")
+    return True if value is None else _number(value) != 0
+
+
+def set_repeat_build(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "RepeatBuild", 1 if on else 0)
+
+
 PROMOTION_SPEEDS = (50, 100, 150, 200, 300, 500)    # percent; the game takes any number from 50 to 500
 
 
@@ -1382,6 +1584,20 @@ def set_auto_save(user_dir, minutes, running=None):
         raise DeskError("The game can save itself every 3, 5 or 10 minutes, or not at all.")
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "AutoSaveMinutes", minutes)
+
+
+def quick_save_on(user_dir):
+    """Ctrl+S saves the match, Ctrl+L goes back to it: "QuickSave" in GXHud.ini, on unless the line is there and is not a
+    number other than 0 (the game: GameClient/GXQuickSave.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("quicksave")
+    return True if value is None else _number(value) != 0
+
+
+def set_quick_save(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "QuickSave", 1 if on else 0)
 
 
 def subtitles_on(user_dir):
@@ -1519,6 +1735,9 @@ COSTS_MOST, COSTS_SOME = "Costs the most FPS", "Costs some FPS"
 BATTLE_LOOKS = (
     ("Blasts", "NewFire", 1, OFF_ON, "heat", "New fire", "Flames and fireballs roll and burn out instead of being one flat picture.", ""),
     ("Blasts", "BigBlasts", 0, OFF_ON, "burst", "Big 3D explosions", "Fuel air bombs and the MOAB are one rolling cloud of fire, dust and smoke. Works with the Native renderer only.", ""),
+    ("Blasts", "BigNukes", 0, OFF_ON, "burst", "Big 3D nukes", "The Nuclear Missile raises a rolling 3D mushroom on a stem out of its white flash. Works with the Native renderer only.", ""),
+    ("Blasts", "SmallNukes", 0, OFF_ON, "burst", "Small 3D nukes", "Nuke Cannon shells, nuclear bomb trucks and dying reactors and nuclear tanks raise a small 3D mushroom. Works with the Native renderer only.", "Some FPS when many go off at once"),
+    ("Blasts", "FireTrucks", 0, OFF_ON, "burst", "Fire blasts in 3D", "The GLA bomb truck, oil derricks, refineries and some other buildings go up in a rolling 3D fire cloud. Trucks with anthrax keep their blue blast; the Demolition general's nuclear truck belongs to Small 3D nukes. Works with the Native renderer only.", ""),
     ("Blasts", "BattleScars", 1, OFF_ON, "texture", "Battle scars", "Burn marks stay on the ground for 15 minutes.", ""),
     ("Blasts", "Craters", 1, OFF_ON, "shadow-flat", "Craters", "Big blasts leave a dent in the ground. For the eye only: units drive over it as before.", ""),
     ("Blasts", "ShockwaveRings", 1, OFF_ON, "rings", "Shockwave rings", "A ring of dust runs out from big blasts.", ""),
@@ -1665,6 +1884,20 @@ SALVAGE_ART = os.path.join(REPO, "tools", "pictures", "gx_full_salvage.png")
 SALVAGE_SIDE, SALVAGE_SIZE = 256, (250, 200)
 
 
+def supply_warn_on(user_dir):
+    """A line and a radar ping when a supply pile at your supply centre runs low: "SupplyWarn" in GXHud.ini, on unless the
+    line is there and is not a number other than 0 (the game: GameClient/GXSupplyWarn.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("supplywarn")
+    return True if value is None else _number(value) != 0
+
+
+def set_supply_warn(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "SupplyWarn", 1 if on else 0)
+
+
 def salvage_state(user_dir):
     """The Full Salvage upgrade of our Vanguard build: a Black Market upgrade that gives every vehicle its full
     salvage level. "FullSalvageUpgrade" in GXHud.ini puts its button there (off unless a number other than 0);
@@ -1720,6 +1953,20 @@ def subtitles_eva(user_dir):
 def set_subtitles_eva(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "SubtitlesEva", 1 if on else 0)
+
+
+def subtitle_box_on(user_dir):
+    """A plate with a speaker tag behind the typed mission caption and the spoken lines: "SubtitleBox" in GXHud.ini,
+    on unless the line is there and is not a number other than 0 (the game: GameClient/GXSubtitleBox.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("subtitlebox")
+    return True if value is None else _number(value) != 0
+
+
+def set_subtitle_box(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "SubtitleBox", 1 if on else 0)
 
 
 def font_file(user_dir):
@@ -3375,12 +3622,14 @@ def build_info(run_dir=RUN_DIR):
 
 
 # ---- What's new: the things that came with the newest builds, each with its check; the user ticks what was tried.
-# The list ships with Field Desk (whats_new.json, one row a thing: id, day, title, try, right, setting). The ticks are
+# The list ships with Field Desk (whats_new.json, one row a thing: id, day, title, try, right, setting, kind). The ticks are
 # the user's own and stay beside the settings.
 
 NEWS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chaos_desk_app", "whats_new.json")
 NEWS_TICKS = os.path.join(os.path.dirname(SETTINGS), "news_ticks.json")
 NEWS_STATES = ("good", "problem")
+# What a thing is, for the page's filter: a comfort the old game does not have, a new way to play, a new look, a fix.
+NEWS_KINDS = ("comfort", "play", "look", "fix")
 NEWS_NOTE_MAX = 300
 _NEWS_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -3392,7 +3641,9 @@ def load_news(path=NEWS_FILE):
     for r in _read_list(path)[0]:
         if not isinstance(r, dict):
             continue
-        words = {k: r.get(k) if isinstance(r.get(k), str) else "" for k in ("id", "day", "title", "try", "right", "setting")}
+        words = {k: r.get(k) if isinstance(r.get(k), str) else "" for k in ("id", "day", "title", "try", "right", "setting", "kind")}
+        if words["kind"] not in NEWS_KINDS:
+            words["kind"] = ""                      # not sorted yet: it shows under All only
         if not words["id"] or not words["title"] or not _NEWS_DAY.match(words["day"]) or words["id"] in seen:
             continue
         seen.add(words["id"])
@@ -3501,17 +3752,21 @@ def note_use(kind, name, path=USAGE, now=None):
         pass
 
 def news_page(rows, ticks):
-    """{"count", "open", "good", "problem", "groups": [{"day", "rows": [row + state, note, when]}]}: newest day first,
+    """{"count", "open", "good", "problem", "kinds": {kind: how many}, "groups": [{"day", "rows": [row + state, note, when]}]}: newest day first,
     the list's own order inside a day."""
     days, tally = {}, {"good": 0, "problem": 0}
+    kinds = {k: 0 for k in NEWS_KINDS}
     for r in rows:
         t = ticks.get(r["id"]) or {"state": "", "note": "", "when": 0}
         if t["state"]:
             tally[t["state"]] += 1
         days.setdefault(r["day"], []).append({"id": r["id"], "title": r["title"], "try": r["try"], "right": r["right"],
-                                              "setting": r["setting"], "state": t["state"], "note": t["note"], "when": t["when"]})
+                                              "setting": r["setting"], "kind": r.get("kind", ""),
+                                              "state": t["state"], "note": t["note"], "when": t["when"]})
+        if r.get("kind") in kinds:
+            kinds[r["kind"]] += 1
     return {"count": len(rows), "open": len(rows) - tally["good"] - tally["problem"], "good": tally["good"],
-            "problem": tally["problem"], "groups": [{"day": d, "rows": days[d]} for d in sorted(days, reverse=True)]}
+            "problem": tally["problem"], "kinds": kinds, "groups": [{"day": d, "rows": days[d]} for d in sorted(days, reverse=True)]}
 # ---- Report a problem: everything a bug hunt asks for in one zip file on this PC. Nothing is sent anywhere.
 
 REPORT_DIR = "ProblemReports"

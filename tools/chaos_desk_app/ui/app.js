@@ -124,6 +124,9 @@
     "Faction girls": "aide",
     "Good news too": "star",
     "Her tips": "coin",
+    "Her reminders": "bell",
+    "A kind word after a defeat": "heart",
+    "Her place": "corner",
     "Her own voice": "mic",
     "Her pictures": "picture",
     "Shortcut letter on buttons": "keycap",
@@ -138,21 +141,36 @@
     "Groups all fire": "tank",
     "Fair eyes": "eye",
     "Rebuild what I lost": "wrench",
+    "Orders in a row": "route",
+    "Build more with Shift": "hammer",
+    "One rally point for all": "rally",
+    "Rally into bunkers": "flag",
+    "Repeat production": "wrench",
     "Promotion speed": "star",
     "Capture bar": "flag",
+    "Remove a rally point": "flag",
+    "News feed": "bell",
+    "Unit stances": "flag",
     "What is on a map": "map",
     "Online play": "globe",
     "Mission subtitles": "speech",
     "Skip scenes with Space": "film",
     "Automatic saves": "save",
+    "Quick save and quick load": "save",
     "Aim circles": "focus",
+    "Builder lines": "hammer",
+    "Aircraft lines": "plane",
+    "Aircraft mark": "aim",
+    "Order lines": "follow",
     "Selected units": "shapes",
     "Build tabs": "wrench",
     "Tooltip cards": "tag",
     "Her comment on the card": "speech",
     "Tooltip card size": "resize",
     "Full Salvage upgrade": "wrench",
+    "Low supply warning": "coin",
     "EVA\u2019s words too": "bell",
+    "Subtitle box": "speech",
     "Simulation steps": "pulse",
     "Flight recorder": "diary",
     "Report a problem": "alert",
@@ -190,6 +208,7 @@
     "Zoom-out limit while scrolling",
     "Battle in the main menu",
     "Tooltip card size",
+    "Her place",
     "Early warning",
     "Her pictures",
     "Show the scroll anchor",
@@ -274,11 +293,25 @@
   function headRow(words) { return el("li", "head", words); }
 
   // The file or folder a row was given, on a line of its own under it; nothing while there is none.
-  function showPath(id, path) {
+  // The path under a row that takes a file or a folder, with a button that opens that place (kind: a word of
+  // open_folder; the program looks the path up itself).
+  function showPath(id, path, kind) {
     var line = $(id);
     line.hidden = !path;
-    line.textContent = path || "";
-    line.title = path || "";
+    line.textContent = "";
+    if (!path) return;
+    var text = el("span", "where", path);
+    text.title = path;
+    line.appendChild(text);
+    if (!kind) return;
+    var b = el("button", "quiet out"), ic = el("span", "ic");
+    b.type = "button";
+    window.setIcon(ic, "folder");
+    b.appendChild(ic);
+    b.appendChild(document.createTextNode("Open folder"));
+    b.setAttribute("aria-label", "Open folder: " + path);
+    b.addEventListener("click", function () { call("open_folder", kind); });
+    line.appendChild(b);
   }
 
   // Settings, Battle effects: the rows come from tools/chaos_desk.py (BATTLE_LOOKS), so a new effect needs no code here.
@@ -745,13 +778,13 @@
     $("hud-example").alt = "Example of the row with " + (h.icons ? "pictures" : "words") + " and " + barName;
     $("hud-example-note").textContent = "Example with " + (h.icons ? "pictures" : "words") + " and " + barName + " (a drawing, not your game)";
     $("picture-state").textContent = h.picture ? "chosen" : "none";
-    showPath("picture-path", (state.paths || {}).picture);
+    showPath("picture-path", (state.paths || {}).picture, "picture");
     $("picture-choose").disabled = state.busy;
     $("picture-remove").disabled = state.busy || !h.picture;
     PICTURE_SIDES.forEach(function (side) {
       var own = (state.side_pictures || {})[side] || { on: false, path: "" };
       $("picture-state-" + side).textContent = own.on ? "chosen" : h.picture ? "the one above" : "none";
-      showPath("picture-path-" + side, own.path);
+      showPath("picture-path-" + side, own.path, "picture-" + side);
       $("picture-choose-" + side).disabled = state.busy;
       $("picture-remove-" + side).disabled = state.busy || !own.on;
     });
@@ -835,6 +868,21 @@
     rings.appendChild(withPicture(flipRow(state.aim_circles !== false, false, "Aim circles",
       "The circle under the mouse while you aim Guard, a power or an area weapon moves, closes in and flashes on the click, and selected guards show the spot they hold. Off gives the game\u2019s plain circle.", "",
       function (on) { call("set_aim_circles", on); }), "Aim circles", "Six shots from a loaded game: gold is Guard, the other colours are powers"));
+    var ul = state.unit_lines || { builders: true, air: "selected", orders: true };
+    rings.appendChild(withPicture(flipRow(ul.builders !== false, false, "Builder lines",
+      "Dashes in your colour run from each of your builders to the site it is on its way to, with nothing selected. They go when it starts building.", "",
+      function (on) { call("set_unit_line", "builders", on); }), "Builder lines", "From a loaded game"));
+    rings.appendChild(withPicture(pickRow("Aircraft lines",
+      "A thin line straight down from an aircraft, with a mark on the ground, so you see which spot it is over. Selected: the ones you selected and the one under the mouse. All: every aircraft you can see, in its owner\u2019s colour.", "",
+      buttons("Aircraft lines", [["off", "Off"], ["selected", "Selected"], ["all", "All"]], ul.air || "selected",
+        function (v) { call("set_unit_line", "air", v); })), "Aircraft lines", "From a loaded game"));
+    rings.appendChild(withPicture(pickRow("Aircraft mark",
+      "The shape on the ground under an aircraft. Arrow: points where the aircraft is heading. Scope: a broken ring that turns slowly, with a cross. Brackets: a locked square. Ring: a plain circle. All but Ring have a height scale on the line.", "",
+      buttons("Aircraft mark", [["arrow", "Arrow"], ["scope", "Scope"], ["brackets", "Brackets"], ["ring", "Ring"]], ul.air_look || "arrow",
+        function (v) { call("set_unit_line", "air_look", v); }), ul.air === "off"), "Aircraft mark", "Arrow, scope, brackets and ring, from a loaded game"));
+    rings.appendChild(withPicture(flipRow(ul.orders !== false, false, "Order lines",
+      "Dashes along the ground from your selected units to where they go. Green is move, orange attack-move, red attack, gold guard, blue get in, dock or repair.", "",
+      function (on) { call("set_unit_line", "orders", on); }), "Order lines", "From a loaded game"));
     var k = state.strikes || { on: true, seconds: 60, choices: [] };
     rings = $("warnings");
     rings.innerHTML = "";
@@ -864,6 +912,9 @@
     subs.appendChild(flipRow(state.subtitles === true && state.subtitles_eva === true, state.subtitles !== true, "EVA\u2019s words too",
       "Her everyday calls as well: unit lost, low power, building under attack. In every match, not only missions.", "",
       function (on) { call("set_subtitles_eva", on); }));
+    subs.appendChild(flipRow(state.subtitle_box !== false, false, "Subtitle box",
+      "The typed mission captions and the spoken lines sit on a dark plate with a coloured bar and a small tag that says who speaks: TRANSMISSION, RADIO or EVA. Off: the bare words, as before.", "",
+      function (on) { call("set_subtitle_box", on); }));
     subs.appendChild(withPicture(pickRow("Build tabs",
       "The four tabs over the commands: buildings, soldiers, vehicles and aircraft from anywhere, without selecting the factory or the builder. The gold number is how many are being made.", "",
       buttons("Build tabs", [["symbols", "Symbols"], ["words", "Words"]], state.build_tabs || "symbols",
@@ -890,6 +941,9 @@
     subs.appendChild(flipRow(sv.on === true, false, "Full Salvage upgrade",
       "A new upgrade on the GLA Black Market ($" + sv.cost + ", " + sv.seconds + " s): every vehicle that can use salvage gets its full salvage level at once, and so do the ones you build or capture later. For matches against the computer.", "",
       function (on) { call("set_salvage", on); }));
+    subs.appendChild(flipRow(state.supply_warn !== false, false, "Low supply warning",
+      "A line and a radar ping when a supply pile next to one of your supply centres has $3,000 or less left, and again when it has run out. So you can move on before the money stops. It only watches; nothing in the match changes.", "",
+      function (on) { call("set_supply_warn", on); }));
     var cs = state.card_size || { size: "compact", choices: ["large", "tight", "compact", "small"] };
     var sizes = $("card-size");
     sizes.innerHTML = "";
@@ -937,6 +991,9 @@
       "The game saves itself while you play, so after a loss or a crash you go back a few minutes. It keeps the last three, called Auto-save in the Load list, and never touches your own saves. Not in LAN or online matches.", "",
       buttons("Automatic saves", au.choices.map(function (c) { return [c, c === 0 ? "Off" : c + " min"]; }), au.minutes,
         function (v) { call("set_auto_save", v); })));
+    sceneSkip.appendChild(flipRow(state.quick_save !== false, false, "Quick save and quick load",
+      "Ctrl+S saves the match at once, without the menu. Ctrl+L goes back to that save: the first press asks, the second one loads. It is one slot of its own, called Quick save in the Load list, and never touches your own saves. Both keys can be changed on the Keys page. Off: the two keys do nothing. Not in LAN or online matches.", "",
+      function (on) { call("set_quick_save", on); }));
     var escort = $("escort");
     escort.innerHTML = "";
     escort.appendChild(flipRow(state.escort !== false, false, "Escorts keep up",
@@ -947,6 +1004,15 @@
     captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
       "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
       function (on) { call("set_capture_bar", on); }));
+    captureBar.appendChild(flipRow(state.rally_remove !== false, false, "Remove a rally point",
+      "Select a factory that has a rally point and give the rally point click on its own flag: the rally point is gone and new units stop at the door again. A click beside the flag moves it as always. Off: a click on the flag just sets it there again. Not in LAN or online matches.", "",
+      function (on) { call("set_rally_remove", on); }));
+    captureBar.appendChild(flipRow(state.news_feed !== false, false, "News feed",
+      "Every line the game tells you becomes a row with a colour and a mark at the left: red danger, amber warning, green good news, blue news. A repeat counts up (x3), and a row with a place takes a click: the camera goes there. The newest danger is a banner at the top. The NEWS tab opens the last 16 lines. Off: the plain white lines.", "",
+      function (on) { call("set_news_feed", on); }));
+    captureBar.appendChild(flipRow(state.unit_stances !== false, false, "Unit stances",
+      "With your own fighting units selected, three parts show over the money row: FREE FIRE (as always), STAND GROUND (shoots what comes in reach, never runs after an attacker) and HOLD FIRE (takes no target by itself; an attack you order still goes). Click a part to set it. Missions and skirmish only; a loaded save starts on free fire.", "",
+      function (on) { call("set_unit_stances", on); }));
     captureBar.appendChild(flipRow(state.map_counts !== false, false, "What is on a map",
       "A map\u2019s picture in the game\u2019s menus says how many supply places and tech buildings the map has, beside the small marks the game already puts on it.", "",
       function (on) { call("set_map_counts", on); }));
@@ -970,6 +1036,29 @@
     rebuild.appendChild(flipRow(state.rebuild_lost !== false, false, "Rebuild what I lost",
       "A building you lose leaves a see-through picture with its price. Ctrl+R sends free builders to put them all back, power first when it is low; Ctrl+R again stops. Right click a price to forget that building. Off: a lost building is just gone. Not in LAN or online matches.", "",
       function (on) { call("set_rebuild_lost", on); }));
+    rebuild.appendChild(withPicture(flipRow(state.rally_inside !== false, false, "Rally into bunkers",
+      "Select a factory and right-click a bunker, a building soldiers can garrison, a tunnel or a parked transport: its flag goes on the roof, and new units walk there and get in. Who does not fit waits beside it. Needs orders on the right mouse button (the game\u2019s Alternate Mouse). Not in LAN or online matches.", "",
+      function (on) { call("set_rally_inside", on); }), "Rally into bunkers", "From a loaded game"));
+    var orderQueue = $("order-queue");
+    orderQueue.innerHTML = "";
+    orderQueue.appendChild(flipRow(state.order_queue !== false, false, "Orders in a row",
+      "Hold Shift and give your units one order after the other: go there, attack that, get repaired, then guard here. They do them in that order, and numbers on the ground show what comes next. An order without Shift, or Stop, ends the list. Off: every order counts at once. The list is not kept in a save. Not in LAN or online matches.", "",
+      function (on) { call("set_order_queue", on); }));
+    var shiftBuild = $("shift-build");
+    shiftBuild.innerHTML = "";
+    shiftBuild.appendChild(flipRow(state.shift_build !== false, false, "Build more with Shift",
+      "Hold Shift while you place a building to place several: you pay each one right away, and the same builder puts them up one after the other. On a unit's button Shift queues 5 and Ctrl fills the whole queue (9), as far as the money goes. Off: only if you tick it in Pro Rules, on the Skirmish screen. Not in LAN or online matches.", "",
+      function (on) { call("set_shift_build", on); }));
+    var rallyAll = $("rally-all");
+    rallyAll.innerHTML = "";
+    rallyAll.appendChild(flipRow(state.rally_all !== false, false, "One rally point for all",
+      "Hold Shift while you set a factory's rally point: every building of yours that trains soldiers, tanks or aircraft sends its new units there. Supply and command centers keep their own. Without Shift only the one you picked. Off: always only the one you picked. Not in LAN or online matches.", "",
+      function (on) { call("set_rally_all", on); }));
+    var repeat = $("repeat-build");
+    repeat.innerHTML = "";
+    repeat.appendChild(flipRow(state.repeat_build !== false, false, "Repeat production",
+      "Alt + click a unit's build button and its factory keeps making that unit, one after the other, at the usual price. A green frame marks the button. Alt + click again, or take the unit out of the queue, and it stops. With no money it waits. Off: Alt + click is a plain click. Not in LAN or online matches; forgotten when a save is loaded.", "",
+      function (on) { call("set_repeat_build", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";
@@ -1012,12 +1101,35 @@
     girls.appendChild(flipRow(g.on && g.tips !== false, !g.on, "Her tips",
       "She says so when 10,000 or more has been lying around for a minute, and when a dozer or worker has had nothing to do for half a minute (Space goes to it).", "",
       function (on) { call("set_girl_tips", on); }));
+    girls.appendChild(flipRow(g.on && g.reminders !== false, !g.on, "Her reminders",
+      "She says so when promotion points wait to be spent, when a general's power or superweapon has been ready for a minute and a half, and when a barracks, war factory or airfield that could build stands still (Space goes to it). Each is told once, several ready powers in one note. While you are under attack, points and factories wait longer.", "",
+      function (on) { call("set_girl_reminders", on); }));
+    girls.appendChild(flipRow(g.on && g.comfort !== false, !g.on, "A kind word after a defeat",
+      "When you lose, she stays at your side with the same report as at a victory: match time, losses and what you destroyed.", "",
+      function (on) { call("set_girl_comfort", on); }));
+    var places = $("girl-place");
+    places.innerHTML = "";
+    rowHead(places, "Her place");
+    [["bar", "Above the bar", "As before: the whole girl stands above the command bar, left of the side bar, her bubble beside her. She steps up when spoken words or a mission caption would cover her."],
+     ["right", "Right corner", "In the free corner between the command bar and the unit box, her bubble over her head. The spoken words end above her there. On a screen with no free corner she stands above the bar."],
+     ["left", "Left corner", "In the free corner between the minimap and the command bar, her bubble over her head. On a screen with no free corner she stands above the bar."]
+    ].forEach(function (c) {
+      if ((g.places || ["bar", "right", "left"]).indexOf(c[0]) < 0) return;
+      var btn = el("button", "", c[1]);
+      btn.type = "button";
+      btn.title = c[2];
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", (g.place || "bar") === c[0] ? "true" : "false");
+      btn.disabled = state.busy || !g.on;
+      btn.addEventListener("click", function () { call("set_girl_place", c[0]); });
+      places.appendChild(btn);
+    });
     girls.appendChild(flipRow(g.on && g.voices, !g.on, "Her own voice",
       "Each girl speaks her own lines: mission control for the USA, a proud foreman for China, a desert mechanic for the GLA. Off: all three share the same lines.", "",
       function (on) { call("set_girl_voices", on); }));
     $("girls-state").textContent = g.note || (g.have.length + " of " + (g.have.length + g.missing.length) + " pictures (named like usa_happy.png)");
     $("girls-folder").disabled = state.busy;
-    showPath("girls-path", (state.paths || {}).girls);
+    showPath("girls-path", (state.paths || {}).girls, "girls");
     var hk = state.hotkeys || { on: true, corner: "BottomLeft", corners: [] };
     var keys = $("hotkeys");
     keys.innerHTML = "";
@@ -1116,7 +1228,7 @@
     var f = state.font || { file: "", name: "", folder: "", fonts: [] };
     $("font-state").textContent = f.name || "game default";
     $("font-folder").disabled = state.busy;
-    showPath("font-path", (state.paths || {}).font);
+    showPath("font-path", (state.paths || {}).font, "font");
     var fonts = $("fonts");
     fonts.innerHTML = "";
     [""].concat(f.fonts).forEach(function (name) {
@@ -1947,7 +2059,7 @@
     $("notes-state").textContent = !notes.folder ? "Have mission notes (scout reports, guides)? Choose their folder and each map with a note gets a button to open it."
       : notes.count ? notes.count + (notes.count === 1 ? " mission note" : " mission notes") + " found. A map with a note has a book button."
       : "No mission notes found. It looks for folders like \u201cChina Chaos Tank\u201d with notes like \u201cChina02 - Scout Report.md\u201d.";
-    showPath("notes-path", notes.folder);
+    showPath("notes-path", notes.folder, "notes");
     if (!found) { filterMaps(); return; }
     if (m.sides.indexOf(mapSide) < 0) mapSide = "All";
     ["All"].concat(m.sides).forEach(function (s) {
@@ -2123,7 +2235,20 @@
   }
 
   // ---- the What's new page: what came with the newest builds, each with its check; the ticks are the user's own
-  var newsDrawn = null, newsOpenOnly = false, newsNoteOpen = "";
+  var newsDrawn = null, newsOpenOnly = false, newsNoteOpen = "", newsKind = "";
+  // What a thing is (tools/chaos_desk.py NEWS_KINDS): the filter's words, the row's tag, and the lead when it is picked.
+  var NEWS_KINDS = [["comfort", "Comforts", "Comfort", "comforts the old game does not have"], ["play", "New ways to play", "New way to play", "new ways to play"],
+    ["look", "Looks", "Look", "new looks"], ["fix", "Fixes", "Fix", "fixes"]];
+
+  // What the Settings row of that name stands on now: "On", "Off", the picked choice, "" when it is neither kind of row.
+  function settingsNow() {
+    var now = {};
+    settingRows().forEach(function (r) {
+      var lever = r.node.querySelector("[role=switch]"), pick = r.node.querySelector("[role=radio][aria-checked=true]");
+      now[r.name] = lever ? (lever.getAttribute("aria-checked") === "true" ? "On" : "Off") : pick ? pick.textContent : "";
+    });
+    return now;
+  }
 
   function longDay(ymd) {
     var p = ymd.split("-");
@@ -2161,28 +2286,52 @@
     chip.hidden = !(p && p.open);
     chip.textContent = p ? String(p.open) : "";
     var typing = document.activeElement && document.activeElement.classList.contains("newsnote");
-    var mark = JSON.stringify(p) + newsOpenOnly + newsNoteOpen;
+    var now = page === "news" ? settingsNow() : {};
+    var mark = JSON.stringify(p) + newsOpenOnly + newsNoteOpen + newsKind + JSON.stringify(now);
     if (mark === newsDrawn || typing) return;
     newsDrawn = mark;
-    var list = $("news-list");
+    var list = $("news-list"), strip = $("news-kinds"), counts = (p && p.kinds) || {};
+    var ofKind = function (r) { return !newsKind || r.kind === newsKind; };
     list.innerHTML = "";
+    strip.innerHTML = "";
+    strip.hidden = !(p && p.count);
+    if (newsKind && !counts[newsKind]) newsKind = "";
+    [["", "All", "", ""]].concat(NEWS_KINDS).forEach(function (k) {
+      var n = k[0] ? counts[k[0]] || 0 : p ? p.count : 0;
+      if (k[0] && !n) return;
+      var b = el("button", "", k[1]);
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", newsKind === k[0] ? "true" : "false");
+      b.appendChild(el("span", "n", String(n)));
+      b.addEventListener("click", function () { newsKind = k[0]; drawNews(); });
+      strip.appendChild(b);
+    });
+    var kindOf = NEWS_KINDS.filter(function (k) { return k[0] === newsKind; })[0];
+    var openOf = 0;
+    (p ? p.groups : []).forEach(function (g) { g.rows.forEach(function (r) { if (ofKind(r) && !r.state) openOf++; }); });
     $("news-open-only").setAttribute("aria-pressed", newsOpenOnly ? "true" : "false");
     $("news-open-only").hidden = !(p && p.count);
     $("news-lead").textContent = !p || !p.count ? "Nothing new is listed."
       : p.count + " things came with the newest builds. " + (p.open ? p.open + " not tried yet" : "You tried them all")
         + (p.good ? ", " + p.good + (p.good === 1 ? " works" : " work") : "")
         + (p.problem ? ", " + p.problem + (p.problem === 1 ? " has a problem" : " have a problem") : "") + ".";
+    if (kindOf) $("news-lead").textContent = counts[newsKind] + " " + kindOf[3] + ". " + (openOf ? openOf + " not tried yet." : "You tried them all.");
     (p ? p.groups : []).forEach(function (g) {
-      var rows = g.rows.filter(function (r) { return !newsOpenOnly || !r.state; });
+      var all = g.rows.filter(ofKind);
+      var rows = all.filter(function (r) { return !newsOpenOnly || !r.state; });
       if (!rows.length) return;
       var box = el("section", "newsday"), head = el("h3"), ul = el("ul", "newslist");
-      var open = g.rows.filter(function (r) { return !r.state; }).length;
+      var open = all.filter(function (r) { return !r.state; }).length;
       head.appendChild(el("span", "", "In your game since " + longDay(g.day)));
       head.appendChild(el("span", "n", open ? open + " not tried" : "all tried"));
       box.appendChild(head);
       rows.forEach(function (r) {
         var li = el("li", r.state || ""), top = el("div", "newstop"), marks = el("div", "marks");
         top.appendChild(el("span", "name", r.title));
+        var kind = NEWS_KINDS.filter(function (k) { return k[0] === r.kind; })[0];
+        if (kind && !newsKind) top.appendChild(el("span", "kind k-" + r.kind, kind[2]));
+        if (r.setting && now[r.setting]) top.appendChild(el("span", "now" + (now[r.setting] === "Off" ? " off" : ""), now[r.setting]));
         if (r.setting) {
           var go = el("button", "goto", "Show its switch");
           go.type = "button";
@@ -2727,6 +2876,7 @@
     if (["mods", "settings", "keys", "saves", "maps", "shots", "replays", "news"].indexOf(page) < 0) page = "mods";
     $("keys-search").value = decodeURIComponent((location.search.match(/find=([^&]+)/) || [])[1] || "");
     section = (location.search.match(/section=(\w+)/) || [])[1];           // an id of SECTIONS; ?more=1 opens the "More" lines
+    newsKind = (location.search.match(/kind=(\w+)/) || [])[1] || "";       // ?kind=comfort: the What's new filter
     if (SECTIONS.indexOf(section) < 0) section = "graphics";
     tab = /tab=contents/.test(location.search) ? "contents" : "addons";
     if (/sfind=/.test(location.search)) window.addEventListener("load", function () {          // ?sfind=zoom[&sgo=1]: the settings search

@@ -501,15 +501,30 @@ large and sharp, Esc closes it; (3) Field Desk opens as fast as before.
 **Selected units** (Game screen, under Objective list; asked 2026-12-29: "if too many kind we cannot choose the hidden one, maybe we can make it like starcraft"): the box at the bottom right while units of several kinds are selected. Every unit (`PickTypes = 2` in GXHud.ini, also without the line): a small picture for each unit with a health bar, tanks first, then aircraft, then soldiers, up to 36 a page on a 1440p screen, page numbers at the left, the mouse wheel turns them; click keeps that unit, Ctrl+click its kind, Shift+click takes it out, Ctrl+Shift+click its kind out. Each kind (`1`): one picture a kind with its count, with pages from ten kinds on. Off (`0`): the first unit only. Needs a build with fork branch `pick-units`; an older one reads 2 as 1.
 **Paths on the rows that take one** (asked 2026-12-28: "can you show the path on option who need path"): Your picture in the emblem box, Her pictures, Font for the whole game (Game screen) and the notes folder (Maps) show the file or folder under the row, the whole path. Field Desk keeps where the emblem picture and the girls' pictures were taken from (settings picture_file, girls_folder; state paths); for ones set before it kept that, the row shows the game's own copy (Textures\GXOwnPicture.tga, the Textures folder). No path while nothing is chosen. Check: P1 choose a picture, a girls folder and a font folder: each row shows the place you picked, and still does after a restart.
 
+**Open folder beside each of those paths** (asked 2027-01-02: "on setting that has folder location add go to location too"): the path line of Your picture in the emblem box, Your picture as USA / China / GLA, Her pictures, Font for the whole game and the notes folder (Maps) ends with an "Open folder" button. The page sends only the row's word (`open_folder("picture" | "picture-usa" | "girls" | "font" | "notes")`); the program looks the path up itself (`Api._shown_folder`), and for a picture it opens the folder the file is in. A place that was moved or deleted since gives "That folder is not there." Check: O1 each of those rows with a path opens the right folder in Explorer.
+
 **Objective list** (Game screen; asked 2026-12-25, preview previews/vanguard-objectives-1.png picked 2026-12-26): a mission tells its objectives, hints and radio messages only as captions that are gone after a few seconds. The game now keeps them for the match in a list on the left: a tab "OBJECTIVES" (shown once the mission has told something, with a yellow dot when something new came in) that opens by a click or Alt+O (GXPlayObjectivesKey in CommandButtonHotKeys.ini) into three parts, Mission, Transmissions and Hints, newest first, each line with the match time it was told, and the side's girl with a line of her own on top (when the girls are on). Read only. The switch writes Objectives in GXHud.ini (on unless 0). Three things the game does not know are worked out, and can be wrong: *kind* comes from the words before the caption's colon (objective/goal, hint/tip, everything else is a transmission); *done* is ticked by a caption that says "complete" (the objective with the same words, else the oldest open one), by a newer main objective (the ones before it), and by winning; *where* is the place the map pointed at (a radar ping or a camera move of a script) at most 8 seconds before the caption or 5 after it: only such a line has its time in blue and can be clicked (the camera goes there and the radar pings). Not shown during a film; not kept in a saved game (a loaded game starts with an empty list); at most 24 lines, radio messages are forgotten first. Needs try-all d9e8150 or newer. In-game checks, all open: O1 a mission's first caption: the tab appears with the yellow dot; O2 click the tab and Alt+O: opens and folds, clicks on it select nothing behind it; O3 the lines are sorted into the right parts; O4 a line with a blue time: click, the camera goes to a place that fits; O5 a second main objective ticks the first; O6 switch off: no tab.
 
 **Full Salvage upgrade** (Game screen; asked 2026-12-26): a new upgrade on the GLA Black Market, every GLA general's and the Salvage general's Scrap Yard. When it is bought, every vehicle of yours that can use salvage crates gets its full salvage level at once (the last weapons and the last armour two crates would give), and so does every such vehicle you build or capture afterwards. Off unless switched on. The switch writes FullSalvageUpgrade in GXHud.ini and copies the button's picture (tools/pictures/gx_full_salvage.png, drawn by Codex) to Textures\GXFullSalvage.tga in the game's settings folder; price and time are the lines FullSalvageCost (4000) and FullSalvageSeconds (60) of the same file, changed by hand for now. The game has no INI way to give a salvage level, so the effect, the upgrade and the button are in our build (Common/GXFullSalvage.h): the button takes the Black Market's first free slot, whatever add-on changed that menu, and its words are in the code because the string file belongs to the mod. The computer never buys it. A saved game with the upgrade loads with the switch off too. For matches against the computer: a LAN or online match would go out of step with a player whose game has no such button. Needs a build with fork branch full-salvage. In-game checks, all open: S1 a GLA Black Market shows the button with its picture, name and price; S2 buy it: a Technical, a Marauder and a Quad Cannon standing around get their full guns at once; S3 one built afterwards comes out with full guns; S4 a vehicle that cannot use salvage (Scud Launcher of the plain GLA, a Radar Van) is unchanged; S5 switch off: no button.
 
 **Her tips** (Game screen, with the faction girls): two pieces of advice and a report. *Money piling up*: when your cash has been at 10,000 or more for a minute she says so in a note, again only after it dropped under that and climbed back, at most every three minutes, and not for a side with no builder and no production building. *Idle builder*: when a dozer or worker has had nothing to do for half a minute (the game's own idea of idle, the one behind its idle-worker button) she says so, with the count when there are several, at most every two minutes; Space goes to the one standing longest. Neither in a match's first two minutes, over a film, after the win or in a replay. *Report*: at a victory she stays twelve seconds and a small card under her bubble shows the match's length, units and buildings lost, enemy units and buildings destroyed (the player's own score sheet). The switch writes Tips in GXGirl.ini; by hand the numbers can be changed there too (TipMoney, TipMoneySeconds, TipIdleSeconds; 0 switches one off). Each girl has two lines of her own for both tips. In-game checks, all open: P1 sit on 10,000+ for a minute after minute two: the MONEY PILING UP note; P2 leave a dozer alone for half a minute: IDLE BUILDER, and Space goes to it; P3 win a skirmish or mission: her report card is readable before the score screen; P4 Her tips off: neither note, the report stays.
 
+**Her place** (Faction girl page; asked 2027-01-02: "the position girl bubble chat sometimes got overlapped by subtitles and i think girl position can be adjusted too", then "the space between map and hud then hud with unit portrait at right can we utilized it?"). Two things. *She keeps off the words*, always, no switch: while spoken mission lines, EVA's words or a typed mission caption would lie on the whole girl, her bubble or her report card, all three slide up and stand just above the words, and back about 0.7 seconds after the words are gone; each part is asked alone, so a short line that passes under her bubble moves nobody. *Her place*, three choices: Above the bar (as before), Right corner (the free corner between the command bar and the unit box) and Left corner (between the minimap and the command bar). In a corner her bubble sits over her head and wraps to the corner's width, her report stands on the bubble; the spoken words end above her there. A bar with no free corner (a narrow screen, another bar) puts her above the bar. The choice writes Place = Bar / Right / Left in GXGirl.ini; without the line she stands above the bar. Her small notes at the top right do not move. Needs a build with fork branch girl-place (which holds girl-clear, the keeping off). In-game checks, all open: P5 Above the bar, a promotion while somebody talks for two rows or more: she stands above the words; P6 Right corner, a promotion: she stands in the corner beside the unit box, bubble over her head, nothing of the bar covered; P7 Right corner, win a match: her report is readable over her; P8 Left corner: the same beside the minimap.
+
+**Her reminders** and **A kind word after a defeat** (Faction girl page; asked 2027-01-02, "are we have enhancement or QoL mod for girls?", then "take decision for me bro"). *Reminders*, notes with her explaining face: promotion points that could buy something, 45 seconds after they came, again only when more come; a power on the side bar that has been ready for 90 seconds, by its name, or several in one note ("5 POWERS ARE READY"), a note of powers at most every three minutes, each again only after it was used (scans, repairs, cash and the like are never told: the strike warnings' own list of harmless powers); a barracks, war factory or airfield with an empty queue for 90 seconds that could start a unit right now (not with every unit at its limit, a full airfield or less than 2,000 in cash), with the count when there are several, each told once until it has built something; Space goes to the one standing longest. Never in a match's first two minutes, over a film, while a strike box shows, or within 45 seconds of another reminder or 20 of a tip; points and factories wait three times as long while her last UNDER ATTACK note is under 25 seconds old (not for good: some matches are one long fight). The switch writes Reminders in GXGirl.ini; the numbers can be changed there by hand (RemindPointsSeconds, RemindPowerSeconds, RemindFactorySeconds, RemindFactoryMoney; 0 seconds switches one off). *After a defeat* the whole girl stays twelve seconds with a kind word and the same report card as at a victory, also when an ally fights on; the notes about everything blowing up are left out then. The switch writes Comfort in GXGirl.ini. Each girl has two lines of her own for all four; Field Desk brings an older lines part of GXGirl.ini up to date when it starts. Needs a build with fork branch girl-reminders. In-game checks, all open: R1 leave a promotion point for a minute: PROMOTION POINT TO SPEND; R2 leave a power ready for a minute and a half: its name IS READY, once; R3 leave a war factory idle with money: FACTORY IDLE, and Space goes to it; R4 lose a match: her card is readable before the score screen; R5 both switches off: nothing of it.
+
 **Rows left out** (2026-12-25, the user's call): the add-on list does not show Chaos Zoom Out (Zoom-out height on the Game screen does it) and Classic Cameos for SW (never installed); their folders stay, and one that is switched on still shows so it can be switched off (`ADDON_HIDDEN`). The Bottom bar cards are the two bar add-ons only: the card for the mod's own bar is gone, and with neither picked the game shows the mod's own bar.
 
 **Mission subtitles** (Game screen): what the voices in a mission say, written at the bottom of the screen in our Vanguard build. The game's text file already holds the words of 902 mission lines (and of the Generals Challenge taunts); the English ones carry a mark that tells the retail game to hide them, and the switch shows them anyway: white on a dark strip above the command bar, up to three lines at once, each for as long as it takes to read. Only speech a map plays through its scripts and that has words in the text file: in udr's Chaos missions that is nearly every line of missions 8 to 12 and almost none of missions 1 to 7 (their voice files have no written words anywhere in the game; 3033 of 6845 speech uses over all mission maps). Screen only, nothing of the match changes. Written as Subtitles in GXHud.ini, read at each match's start; the game's diary says `[GXSUB] subtitles 1`. In-game checks, all open: T1 switch on, China08 Chaos Tank (or any mission 8 to 12): the intro's voice has its words on the screen, in step with the voice; T2 a long line wraps and stays long enough to read; T3 the words do not sit on the command bar, the side bar or the map's own yellow captions; T4 switch off: no words. **EVA's words too** (asked 2026-12-25): a second switch under it, usable only with Mission subtitles on, writes SubtitlesEva in GXHud.ini. EVA's everyday calls then show as well, in every kind of match: 96 of Chaos's 106 EVA sounds have words in the game's text (not the Chaos level-up calls and the soldier voices that stand in for EVA). The same words still on the screen stay longer instead of showing twice. Needs try-all b3ee8eb or newer. Checks: T5 both on, skirmish: "Unit lost" and "Low power" show as text when EVA says them; T6 EVA's switch off: mission lines only.
+
+**Subtitle box** (Game screen, under EVA's words too; asked 2027-01-02: "in-game subtitle need design too box, its only word
+now"): the typed mission caption (`InGameUI::militarySubtitle`, bare words until now) and the spoken lines (a plain dark
+strip until now) sit on one kind of plate: a dark body with a thin frame, a coloured bar at the left, a corner mark, and a
+small tag on top that says who speaks: TRANSMISSION for the typed caption (in the caption's own colour), RADIO for a
+mission voice (amber), EVA for the base computer (blue). The caption's plate has its full size from the first letter.
+`SubtitleBox = 1 / 0` in `GXHud.ini`, on without the line; off = as before. Needs a game build with the fork branch
+`subtitle-box` in it. In-game checks, open: B1 a mission's typed caption sits on its plate and the plate does not cover the
+objectives tab; B2 a spoken mission line says RADIO and EVA's line says EVA; B3 switch off: bare words again.
 
 **Skip scenes with Space** (Game screen, under Missions; asked 2026-12-30, idea from Zero Hour Reforged): while a mission
 plays a scene with its own units and the black bars, Space runs it to its end at up to 20 times the speed, with voices and
@@ -523,6 +538,15 @@ written over; the player's own saves are never touched. They stand in the game's
 "Auto-save 45:12, <map>". Not during a scene, with a menu open, after the end, or in replays, LAN or online matches.
 `AutoSaveMinutes = 5` in `GXHud.ini`, by hand 0 (off) to 60, 5 without the line. Needs a game build with the fork branch
 `auto-save` in it.
+
+**Quick save and quick load** (Game screen, under Automatic saves; asked 2027-01-01): Ctrl+S saves the match at once,
+without the menu; Ctrl+L goes back to that save. The first Ctrl+L only asks ("press again"), a second one within 4 seconds
+loads. One file of its own, `QuickSave.sav`, shown in the Load list as "Quick save 45:12, <map>"; the player's own saves are
+never touched. Saving works in the moments the automatic save may save; going back also works while paused and after a lost
+match. Not in replays, LAN or online matches. `QuickSave = 1 / 0` in `GXHud.ini`, on without the line; the keys are
+`GXQuickSaveKey` and `GXQuickLoadKey` on the Keys page, and a key a mod already uses keeps it. Needs a game build with the
+fork branch `quick-save` in it. In-game checks, open: Q1 Ctrl+S in a mission shows "Quick save" with the time; Q2 Ctrl+L
+twice goes back to that moment; Q3 one Ctrl+L alone changes nothing; Q4 the quick save stands in the Load list.
 
 **Guard orders** (Game screen): how your own units guard in our Vanguard build, three choices. *As the mod made it*: the Guard button chases, as always. *Never chase*: the Guard button gives the Guard Close order (the game's guard without pursuit), on every unit, also the many that have no Guard Close button. *Never chase, never move*: as before, and a guarding unit stays on its spot, fires at what its biggest gun reaches from where it stands and lets everything else be (the game's own guard area is 1.8 times the unit's sight, not its gun range). The last one changes game rules, so the game never applies it in a LAN or online match; a unit that must touch its target is left out. Written as GuardNoChase and GuardHoldGround in GXHud.ini, read when the game starts. Apart from the row, Ctrl+G (GXGuardCloseKey in CommandButtonHotKeys.ini) arms Guard Close for any selection that can guard. In-game checks, all open: K1 Ctrl+G then a click on a unit without the button: it guards and does not chase; K2 Never chase: the plain Guard button behaves the same; K3 Never chase, never move: an artillery unit on guard fires at an enemy inside its gun range and outside its sight, and a tank on guard does not drive to an enemy it sees but cannot reach; K4 back on As the mod made it: Guard chases again.
 
@@ -545,6 +569,21 @@ exe and the patch archives the mod folder is built against come from our own cop
 scrolling* (`EnforceMaxCameraHeight`). Sound: *Battle in the main menu* (`ShellMapSoundVolumeScale`). Those two exist only in
 `SagePatch.ini`, where one line of the GameData block is changed. That file's `KeyboardScrollSpeedFactor` does nothing: the game
 puts `ScrollFactor` of `Options.ini` over it, and that is the row *Scroll speed*.
+
+**Lines on the map** (Game screen, under Aim circles; asked 2027-01-01, the builder's line seen in Zero Hour Reforged):
+*Builder lines* (`BuilderLines = 1 / 0`): dashes in your colour from each of your builders to the site it is on its way to,
+gone when it builds. *Aircraft lines* (`AirLines`, 0 off, 1 the selected ones and the one under the mouse, 2 all in sight): a
+line straight down to the ground with a mark there. *Aircraft mark* (`AirLineLook`, 0 ring, 1 scope, 2 brackets, 3 arrow; 3 without
+the line; the arrow points where it is heading). *Order lines* (`OrderLines = 1 / 0`): dashes along the ground from your
+selected units to where they go; green move, orange attack-move, red attack, gold guard, blue get in, dock or repair. All in
+`GXHud.ini`, on without their line (aircraft: 1). Display only. Need a game build with the fork branch `unit-lines` in it.
+
+**Remove a rally point** (Game screen, under Capture bar; asked 2027-01-01): retail can only move a rally point. Select a
+building that has one and give the rally point click on its own flag (within 14 map units, less than a tank's length): the
+point is gone and new units stop at the door again. A click beside the flag moves it as always. The line "Rally point
+removed: <building>" confirms it. `RallyRemove = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches.
+Needs a game build with the fork branch `rally-remove` in it. In-game checks, open: Y1 the flag goes after the click; Y2 the
+next unit stops at the door; Y3 a new rally point can be set afterwards.
 
 **Capture bar** (Game screen; asked 2026-12-31, idea from Zero Hour Reforged): a building that is being captured shows a bar
 with the time left, like the one on a building that is being put up, filled with the capturer's colour. For your captures and
@@ -570,6 +609,79 @@ price. Ctrl+R sends free builders to put everything back: power first when it is
 stops. Right click a price to forget that one. Nothing is sent where an enemy stands or where it was just lost.
 `RebuildLost = 1 / 0` in `GXHud.ini`, on without the line; the key is `GXRebuildKey` on the Keys page. Not in LAN or online
 matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
+
+**Orders in a row** (Missions and orders; asked 2027-01-01, from a Reddit wish list): an order given with Shift held waits until the
+units are done with the one before: move, attack move, attack, force attack, guard, go in, repair, heal, supplies, a dozer's
+repairs and half built sites, up to 12 for each unit. A group goes on together; on a plain move the ones that are stuck are
+waited for 5 seconds. A guard has no end: in the middle of a list the
+units go to its spot and then on. Jets land and reload between two targets. Number 1 is what the units do now. The Attack Move
+and Guard keys work with Shift held. An order whose target is gone is
+left out. An order without Shift, or Stop, ends the list. Numbers and lines on the ground show the list of what is selected.
+Shift + right click on your own transport or depot works with the alternate mouse only: with the classic mouse that click adds
+to the selection. `OrderQueue = 1 / 0` in `GXHud.ini`, on without the line. Not kept in a save. Not in LAN or online matches.
+Needs a game build with the fork branch `order-queue` in it.
+
+**Build more with Shift** (Missions and orders; asked 2027-01-01): hold Shift while placing a building to place several; each is paid
+when it is placed and the same builder puts them up in that order; letting go of Shift ends the placing. On a unit's build
+button (and its key) Shift queues 5 and Ctrl fills the queue (the game asks for 20, a factory's queue holds 9), as far as the
+money goes; a right click with the same keys takes them back out. An order you
+give that builder by hand ends its list; the sites stay, paid. Both are two of Vanguard's Pro Rules, which only the
+Skirmish and lobby screens have; this row brings them to missions and the Challenge too, without the other rules.
+`ShiftBuild = 1 / 0` in `GXHud.ini`, on without the line. It is not kept in a save. Not in LAN or online matches. Needs a game
+build with the fork branch `shift-orders` in it.
+
+**One rally point for all** (Missions and orders; asked 2027-01-02): hold Shift while you set a factory's rally point, with the
+order click on the ground or with the Set Rally Point button, and every building of yours that trains soldiers, tanks or
+aircraft gets it: barracks, war factories and airfields, also bunkers, airpads and propaganda centers. One line on the screen
+says for how many; a factory that has no way there keeps its old point. Supply centers, command centers and other buildings
+are left alone, and with one of those selected Shift changes nothing. Without Shift: only the selected factory, as before.
+`RallyAll = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches. Needs a game build with the fork branch
+`rally-all` in it. User checks, all open: (1) Shift: new units of every building that trains soldiers, tanks or aircraft go
+to the one spot, also from a bunker, an airpad or a propaganda center; (2) without Shift only the selected factory's point
+moves; (3) a supply center keeps its own point, its trucks do not drive to the front.
+**Rally into bunkers** (asked 2027-01-02, idea from Reforged): a factory's rally point on a bunker, a garrison, a tunnel or a
+parked transport sends its new units in. The click
+needs the Alternate Mouse (orders on the right button): with the classic mouse that click selects the building, and Chaos has no
+Rally Point button. `RallyInside = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches.
+Needs a game build with the fork branch `rally-inside` in it.
+
+**Repeat production** (Game screen; asked 2027-01-01): Alt + click on a unit's build button, on the bar or in the build
+tabs, and its factory keeps making that unit: whenever none of it is left in the queue, one more is ordered at the usual
+price and time. A green frame and the word REPEAT mark the button. Alt + click again, or taking the unit out of the queue,
+stops it; with no money, a full queue or full parking places it waits. `RepeatBuild = 1 / 0` in `GXHud.ini`, on without the
+line. Not in LAN or online matches; forgotten when a save is loaded. Needs a game build with the fork branch `repeat-build`
+in it. In-game checks, open: R1 a War Factory keeps making a tank while money lasts; R2 it waits at $0 and goes on when
+money comes; R3 Alt + click again stops it and the unit in the making still comes out; R4 the same from a build tab.
+
+**Low supply warning** (Game screen, under Full Salvage upgrade; asked 2027-01-01): retail only speaks when a supply truck
+finds its pile empty. Every two seconds the game looks at the supply piles within 450 map units of your own supply centres
+and says once, with a radar ping on the pile, when one has $3,000 or less left, and once more when it has run out. The
+first look in a match or after a load is silent. It only reads the match, so nothing in it changes, and it also runs in LAN
+and online matches. `SupplyWarn = 1 / 0` in `GXHud.ini`, on without the line. Needs a game build with the fork branch
+`supply-warn` in it. In-game checks, open: W1 the line comes when a pile you harvest gets low; W2 the second line when it
+is empty; W3 no line for a pile far from your supply centres.
+
+**News feed** (Game screen, under Capture bar; asked 2027-01-02, the user picked look C of `previews\vanguard-news-feed-mock-1.png`
+and kept the girl's cards): every line the game tells the player (they all pass `InGameUI::addMessageText`) becomes a slim
+row at the left under the objectives tab: a kind by its words (danger red, warning amber, good news green, news blue, a
+coloured line is chat), a headline when the line has one ("Rally point removed: War Factory"), a count when it repeats. A
+radar ping of the same moment gives the row its place: a click moves the camera there, and the newest such row says SPACE
+(the game's own key for the last alert). The newest danger is a banner at the top centre. The NEWS tab opens the last 16
+lines with their match time. Lines the girl tells with a card of her own (low power, no money) are left to her.
+`NewsFeed = 1 / 0` in `GXHud.ini`, on without the line; off = the plain white lines. Needs a game build with the fork
+branch `news-feed` in it. In-game checks, open: N1 an attack on your base shows the red banner, and a click on it goes
+there; N2 chat and mission lines still arrive; N3 the NEWS tab lists what you missed.
+
+**Unit stances** (Game screen, under Capture bar; asked 2027-01-02, the last of the comfort list): with own units that can
+fight selected, a chip of three parts stands over the right end of the economy row. FREE FIRE is the game as it was. STAND
+GROUND: the unit shoots what comes in reach but is left out when friends run after an attacker (the game's retaliation).
+HOLD FIRE: it takes no target by itself, and lets go of the one it has; an attack the player orders still goes. The lit
+part is the selection's stance; a mixed selection has its stances underlined. A click sends the order `MSG_GX_STANCE`, so a
+replay plays it again. Missions, challenge and skirmish only. Not saved: a loaded game starts with every unit on free
+fire. No key yet (the key file is changed by several waiting branches). `UnitStances = 1 / 0` in `GXHud.ini`, on without
+the line; off = no chip. Needs a game build with the fork branch `unit-stances` in it. In-game checks, open: S1 units on
+HOLD FIRE let an enemy pass, and shoot again on FREE FIRE; S2 units on STAND GROUND stay when a neighbour is shot; S3 the
+chip does not sit on the build tabs.
 
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
@@ -880,6 +992,22 @@ off and on are a line of buttons: Camera shake, Round fog edge, Rain. All of the
 - **Big 3D explosions** (`BigBlasts`, fork branch `big-blasts`, 2027-01-01): OFF without its line, and "All of them" leaves it
   off, as the 3D toxin fog. Fuel air bombs and the MOAB; Native renderer only, on another one the classic blasts stay.
   No cost in words: with the battle frozen it ran as fast as the old fire or faster (374 against 366 FPS, 340 against 254).
+- **Big 3D nukes** (`BigNukes`, fork branch `big-nukes`, 2027-01-02): OFF without its line, "All of them" leaves it off. The
+  Nuclear Missile (also the mega and the cobalt one); Native renderer only. Nuke Cannons and nuclear deaths have their own row, the next one.
+  The radiation hurts as before, but its orange haze is faint until the smoke clears (12 to 17 s after the blast).
+  With the battle frozen 3.7 s after the blast: 359 FPS against 293 with the old look.
+- **Small 3D nukes** (`SmallNukes`, fork branch `small-nukes`, 2027-01-02): OFF without its line, "All of them" leaves it off. Five
+  sizes: nuclear tanks that die, nuclear carpet bombs and the Rad Cannon; the Nuke Cannon, the nuclear MiG and a dying
+  reactor; the nuclear general's own cannon and Helix; the nuclear bomb truck; a dying missile silo. Native renderer only. The neutron shell keeps its look.
+  The radiation's yellow glow is faint until the smoke clears; it hurts as before. At most 16 at once, the rest look classic.
+  Twelve at once, battle frozen: about 163 FPS against 245 right after the blasts, 218 against 302 with the mushrooms standing.
+  A save loaded while a mushroom stands shows what is left of the old one.
+- **Fire blasts in 3D** (`FireTrucks`, fork branch `fire-trucks`, 2027-01-02): OFF without its line, "All of them" leaves it off. The
+  fuel air bomb's fire cloud, smaller and quicker, for five of Chaos's effect lists. The GLA bomb truck (it always carries toxin:
+  its fire and green smoke become the cloud, the poison field on the ground stays), and what Chaos blows up with the plain bomb truck lists:
+  oil derricks, refineries, artillery platforms, war fortresses, civilian buildings and props, a Scud Storm, a few weapons.
+  Trucks with anthrax keep their blue blast (the colour tells the upgrade), the Demolition general's truck is nuclear (row above).
+  Native renderer only. At most 8 at once; more than 40 above the ground (a bridge) it keeps the old look.
 - "Soft fog of war" on the Graphics page is Vanguard's own (the fog fades in time); "Round fog edge" here is the fog's shape.
 
 Needs a game build with those branches; an older one does not know the lines and ignores them.
@@ -980,6 +1108,9 @@ switch" goes to the row on the Settings page. The number on the nav button is wh
 The list is `tools/chaos_desk_app/whats_new.json`: one row a thing (`id`, `day`, `title`, `try`, `right`, `setting` = the
 exact name of a Settings row, or empty). **A chat that stages a build adds its rows at the top.** Never reuse or rename an
 id: the user's ticks hang on it. Look: `previews/field-desk-whats-new.png` (sample data).
+
+**Kinds and the comfort list** (asked 2027-01-02: "are we have quality of life and comfort list zone that old zero hour generals dont have?", then "yes bro go"): every row has `kind` = `comfort` (a comfort the old game does not have), `play` (a new way to play), `look` or `fix` (`cd.NEWS_KINDS`; the page's words are `NEWS_KINDS` in app.js, a test keeps the two the same). A strip over the list filters: All, Comforts, New ways to play, Looks, Fixes, each with its count; a kind with no rows has no button. Under All each row wears its kind as a tag. A row with a `setting` also shows what that Settings row stands on now (On, Off, or the picked choice), read from the Settings page itself. **A chat that adds a row gives it a kind**: a test fails on a shipped row without one and names its id. The sorting of the first 60 rows is field-desk-app's own call (31 comfort, 8 play, 14 look, 7 fix); the user has not gone through it. Check: N1 What's new, Comforts: only comforts show, the lead counts them, and On / Off beside a name matches its switch in Settings.
+
 ## Report a problem
 
 Settings, Game screen, under Flight recorder: "Pack a report" writes `ProblemReports\problem-<date>-<time>.zip` in the game's
@@ -1003,7 +1134,9 @@ sent anywhere else. A modding chat can be pointed at the folder: `answer.md` has
 The user: "on field desk can we add too the comrade and conquest title". The mark at the top left now reads
 COMRADE AND CONQUEST with "Field Desk" small under it. In a window narrower than 1120 px the name stands on two
 lines without the small line, so it takes the room the old mark took. The window's own title and the shortcut stay
-"Field Desk" (`cd.APP_NAME`: the one-window check and `restart.ps1` find the window by it). The tabs no longer wrap.
+"Field Desk" (`cd.APP_NAME`: the one-window check and `restart.ps1` find the window by it, and by its WinForms class:
+the Windows taskbar keeps hidden windows with the same title, and Restart once asked one of those to close, so the old
+Field Desk stayed open, 2027-01-02). `restart.ps1` says whether it really restarted. The tabs no longer wrap.
 
 User checks: (1) the top left reads COMRADE AND CONQUEST, Field Desk under it; (2) make the window narrow: the name
 goes to two lines and the tabs stay on one line.
