@@ -360,6 +360,7 @@ SETTING_PICTURES = {     # the row's name, lower case -> a file in the repositor
     "build tabs": "previews/vanguard-hud-10-tab-symbols.png",
     "faction logo": "previews/field-desk-logo-looks.png",
     "general icon": "previews/field-desk-general-icons.png",
+    "rally into bunkers": "previews/vanguard-rally-inside.jpg",
     "selected units": "previews/vanguard-hud-9-pick-units.png",
     "challenge medals": "previews/field-desk-challenge-medals.png",
     "skirmish medals": "previews/field-desk-skirmish-medals.png",
@@ -1345,6 +1346,20 @@ def rebuild_lost_on(user_dir):
 def set_rebuild_lost(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "RebuildLost", 1 if on else 0)
+
+
+def rally_inside_on(user_dir):
+    """A rally point on a bunker, garrison, tunnel or transport sends new units in: "RallyInside" in GXHud.ini, on unless
+    the line is there and is not a number other than 0 (the game: Common/GXRallyInside.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("rallyinside")
+    return True if value is None else _number(value) != 0
+
+
+def set_rally_inside(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "RallyInside", 1 if on else 0)
 
 
 PROMOTION_SPEEDS = (50, 100, 150, 200, 300, 500)    # percent; the game takes any number from 50 to 500

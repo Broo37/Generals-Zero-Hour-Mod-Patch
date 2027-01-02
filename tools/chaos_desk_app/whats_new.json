@@ -1,4 +1,7 @@
 [
+ {"id": "rally-inside", "day": "2027-01-02", "title": "Rally into bunkers", "setting": "Rally into bunkers",
+  "try": "Comes with the next build of the game. Select a Barracks and right-click one of your bunkers, a house, a tunnel or a parked transport. Then train soldiers.",
+  "right": "The flag stands on the roof and the line runs to it. New soldiers walk there and get in by themselves. When it is full, the rest wait beside it. A tank at a bunker waits beside it too."},
  {
   "id": "big-blasts",
   "day": "2027-01-01",

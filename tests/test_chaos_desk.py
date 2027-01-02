@@ -2622,6 +2622,37 @@ class RebuildLostTests(unittest.TestCase):
         self.assertFalse(os.path.exists(self.path))
 
 
+class RallyInsideTests(unittest.TestCase):
+    """The row Rally into bunkers: one line in the game's GXHud.ini, on without it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.user = self.tmp.name
+        self.path = os.path.join(self.user, cd.HUD_FILE)
+
+    def test_on_unless_the_line_says_0(self):
+        for user in (self.user, ""):
+            self.assertIs(cd.rally_inside_on(user), True)
+        for written, on in (("0", False), ("1", True), ("yes", False)):
+            with open(self.path, "w", encoding="latin-1", newline="") as f:
+                f.write(f"RallyInside = {written}\r\n")
+            self.assertIs(cd.rally_inside_on(self.user), on, written)
+
+    def test_the_switch_writes_its_line_and_leaves_the_others(self):
+        with open(self.path, "w", encoding="latin-1", newline="") as f:
+            f.write("RebuildLost = 1\r\n")
+        for on in (True, False):
+            cd.set_rally_inside(self.user, on, running=lambda: False)
+            with open(self.path, encoding="latin-1", newline="") as f:
+                self.assertEqual(f.read(), f"RebuildLost = 1\r\nRallyInside = {int(on)}\r\n")
+
+    def test_nothing_changes_while_the_game_runs(self):
+        with self.assertRaises(cd.DeskError):
+            cd.set_rally_inside(self.user, True, running=lambda: True)
+        self.assertFalse(os.path.exists(self.path))
+
+
 class StepsTests(unittest.TestCase):
     """Simulation steps: the same build compiled twice, the picked one is the game's exe."""
 
