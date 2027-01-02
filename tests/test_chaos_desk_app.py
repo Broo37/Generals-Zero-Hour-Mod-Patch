@@ -1167,6 +1167,30 @@ class ApiTests(unittest.TestCase):
         api.open_folder("C:\\Windows")                                   # anything else is the maps folder
         self.assertEqual(self.opened[-1], self.maps)
 
+    def test_open_folder_of_a_row_that_shows_a_path(self):
+        from PIL import Image
+        pics, fonts, notes = (os.path.join(self.root, n) for n in ("my girls", "my fonts", "my notes"))
+        for d in (pics, fonts, notes):
+            os.makedirs(d)
+        source = os.path.join(pics, "gla_happy.png")
+        Image.new("RGBA", (64, 64), (1, 2, 3, 255)).save(source, "PNG")
+        api = self.api()
+        for kind in ("picture", "picture-gla", "girls", "font", "notes"):       # nothing chosen yet: nothing to open
+            self.assertEqual(api.open_folder(kind)["message"], "That folder is not there.", kind)
+        self.assertEqual(self.opened, [])
+        api = self.api(picker=lambda: source, folder_picker=lambda: pics)
+        api.choose_picture()
+        api.choose_picture("gla")
+        api.choose_girls_folder()
+        self.api(folder_picker=lambda: fonts).choose_font_folder()
+        self.api(folder_picker=lambda: notes).choose_guides_folder()
+        api = self.api()
+        for kind in ("picture", "picture-gla", "girls", "font", "notes"):
+            self.assertEqual(api.open_folder(kind)["message"], "", kind)
+        self.assertEqual(self.opened, [pics, pics, pics, fonts, notes])          # a picture opens the folder it is in
+        self.assertEqual(api.open_folder("picture-usa")["message"], "That folder is not there.")    # no picture for that side
+        self.assertEqual(api.open_folder("picture-boss")["message"], "That folder is not there.")
+
 
 class FirstCopyTests(unittest.TestCase):
     class Windows:

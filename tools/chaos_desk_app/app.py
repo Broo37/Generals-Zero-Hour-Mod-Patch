@@ -937,9 +937,22 @@ class Api:
         except Exception:                             # noqa: BLE001 - a page question must not raise
             return []
 
+    def _shown_folder(self, kind):
+        """The folder behind a row that shows a path (the page names the row, never the path): the folder itself, or
+        the one the row's picture is in. "" when the row shows none."""
+        if kind in ("girls", "font"):
+            return self._paths()[kind]
+        if kind == "notes":
+            return self._settings.get("guides_dir") or ""
+        file = (self._paths()["picture"] if kind == "picture"
+                else (self._side_pictures().get(kind[len("picture-"):]) or {}).get("path", ""))
+        return os.path.dirname(file) if file else ""
+
     def open_folder(self, kind):
         def action():
-            folder = (self._mod_path() if kind == "mod" else os.path.join(self._user_dir, cd.SAVE_DIR) if kind == "saves"
+            shown = isinstance(kind, str) and (kind in ("girls", "font", "notes", "picture") or kind.startswith("picture-"))
+            folder = (self._shown_folder(kind) if shown
+                      else self._mod_path() if kind == "mod" else os.path.join(self._user_dir, cd.SAVE_DIR) if kind == "saves"
                       else os.path.join(self._user_dir, cd.SHOTS_DIR) if kind == "shots"
                       else os.path.join(self._user_dir, cd.REPLAY_DIRS[1]) if kind == "replays"
                       else cd.backups_dir(self._user_dir) if kind == "backups" and self._user_dir

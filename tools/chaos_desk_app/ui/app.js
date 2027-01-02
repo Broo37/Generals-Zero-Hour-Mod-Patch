@@ -274,11 +274,25 @@
   function headRow(words) { return el("li", "head", words); }
 
   // The file or folder a row was given, on a line of its own under it; nothing while there is none.
-  function showPath(id, path) {
+  // The path under a row that takes a file or a folder, with a button that opens that place (kind: a word of
+  // open_folder; the program looks the path up itself).
+  function showPath(id, path, kind) {
     var line = $(id);
     line.hidden = !path;
-    line.textContent = path || "";
-    line.title = path || "";
+    line.textContent = "";
+    if (!path) return;
+    var text = el("span", "where", path);
+    text.title = path;
+    line.appendChild(text);
+    if (!kind) return;
+    var b = el("button", "quiet out"), ic = el("span", "ic");
+    b.type = "button";
+    window.setIcon(ic, "folder");
+    b.appendChild(ic);
+    b.appendChild(document.createTextNode("Open folder"));
+    b.setAttribute("aria-label", "Open folder: " + path);
+    b.addEventListener("click", function () { call("open_folder", kind); });
+    line.appendChild(b);
   }
 
   // Settings, Battle effects: the rows come from tools/chaos_desk.py (BATTLE_LOOKS), so a new effect needs no code here.
@@ -745,13 +759,13 @@
     $("hud-example").alt = "Example of the row with " + (h.icons ? "pictures" : "words") + " and " + barName;
     $("hud-example-note").textContent = "Example with " + (h.icons ? "pictures" : "words") + " and " + barName + " (a drawing, not your game)";
     $("picture-state").textContent = h.picture ? "chosen" : "none";
-    showPath("picture-path", (state.paths || {}).picture);
+    showPath("picture-path", (state.paths || {}).picture, "picture");
     $("picture-choose").disabled = state.busy;
     $("picture-remove").disabled = state.busy || !h.picture;
     PICTURE_SIDES.forEach(function (side) {
       var own = (state.side_pictures || {})[side] || { on: false, path: "" };
       $("picture-state-" + side).textContent = own.on ? "chosen" : h.picture ? "the one above" : "none";
-      showPath("picture-path-" + side, own.path);
+      showPath("picture-path-" + side, own.path, "picture-" + side);
       $("picture-choose-" + side).disabled = state.busy;
       $("picture-remove-" + side).disabled = state.busy || !own.on;
     });
@@ -1017,7 +1031,7 @@
       function (on) { call("set_girl_voices", on); }));
     $("girls-state").textContent = g.note || (g.have.length + " of " + (g.have.length + g.missing.length) + " pictures (named like usa_happy.png)");
     $("girls-folder").disabled = state.busy;
-    showPath("girls-path", (state.paths || {}).girls);
+    showPath("girls-path", (state.paths || {}).girls, "girls");
     var hk = state.hotkeys || { on: true, corner: "BottomLeft", corners: [] };
     var keys = $("hotkeys");
     keys.innerHTML = "";
@@ -1116,7 +1130,7 @@
     var f = state.font || { file: "", name: "", folder: "", fonts: [] };
     $("font-state").textContent = f.name || "game default";
     $("font-folder").disabled = state.busy;
-    showPath("font-path", (state.paths || {}).font);
+    showPath("font-path", (state.paths || {}).font, "font");
     var fonts = $("fonts");
     fonts.innerHTML = "";
     [""].concat(f.fonts).forEach(function (name) {
@@ -1947,7 +1961,7 @@
     $("notes-state").textContent = !notes.folder ? "Have mission notes (scout reports, guides)? Choose their folder and each map with a note gets a button to open it."
       : notes.count ? notes.count + (notes.count === 1 ? " mission note" : " mission notes") + " found. A map with a note has a book button."
       : "No mission notes found. It looks for folders like \u201cChina Chaos Tank\u201d with notes like \u201cChina02 - Scout Report.md\u201d.";
-    showPath("notes-path", notes.folder);
+    showPath("notes-path", notes.folder, "notes");
     if (!found) { filterMaps(); return; }
     if (m.sides.indexOf(mapSide) < 0) mapSide = "All";
     ["All"].concat(m.sides).forEach(function (s) {
