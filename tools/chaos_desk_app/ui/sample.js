@@ -127,6 +127,7 @@
     escort: true,
     scene_skip: true,
     capture_bar: true,
+    unit_stances: true,
     map_counts: true,
     online_play: false,
     official_launcher: true,
@@ -362,6 +363,7 @@
     if (name === "set_escort") state.escort = args[0];
     if (name === "set_scene_skip") state.scene_skip = args[0];
     if (name === "set_capture_bar") state.capture_bar = args[0];
+    if (name === "set_unit_stances") state.unit_stances = args[0];
     if (name === "set_map_counts") state.map_counts = args[0];
     if (name === "set_online_play") state.online_play = args[0];
     if (name === "set_groups_all_fire") state.groups_all_fire = args[0];

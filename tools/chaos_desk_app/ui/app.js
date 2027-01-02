@@ -140,6 +140,7 @@
     "Rebuild what I lost": "wrench",
     "Promotion speed": "star",
     "Capture bar": "flag",
+    "Unit stances": "flag",
     "What is on a map": "map",
     "Online play": "globe",
     "Mission subtitles": "speech",
@@ -961,6 +962,9 @@
     captureBar.appendChild(flipRow(state.capture_bar !== false, false, "Capture bar",
       "A building that is being captured shows a bar with the time left, in the capturer's colour. For your captures, and when somebody captures yours: then its edge blinks red.", "",
       function (on) { call("set_capture_bar", on); }));
+    captureBar.appendChild(flipRow(state.unit_stances !== false, false, "Unit stances",
+      "With your own fighting units selected, three parts show over the money row: FREE FIRE (as always), STAND GROUND (shoots what comes in reach, never runs after an attacker) and HOLD FIRE (takes no target by itself; an attack you order still goes). Click a part to set it. Missions and skirmish only; a loaded save starts on free fire.", "",
+      function (on) { call("set_unit_stances", on); }));
     captureBar.appendChild(flipRow(state.map_counts !== false, false, "What is on a map",
       "A map\u2019s picture in the game\u2019s menus says how many supply places and tech buildings the map has, beside the small marks the game already puts on it.", "",
       function (on) { call("set_map_counts", on); }));
