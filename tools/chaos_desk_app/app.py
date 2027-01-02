@@ -1038,8 +1038,9 @@ class _Windows:
         self._err = ctypes.get_last_error
         self._k.CreateMutexW.restype = wintypes.HANDLE
         self._k.CreateMutexW.argtypes = (ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR)
-        self._u.FindWindowW.restype = wintypes.HWND
-        self._u.FindWindowW.argtypes = (wintypes.LPCWSTR, wintypes.LPCWSTR)
+        self._u.FindWindowExW.restype = wintypes.HWND
+        self._u.FindWindowExW.argtypes = (wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR)
+        self._u.GetClassNameW.argtypes = (wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
         for f in (self._u.IsWindowVisible, self._u.IsIconic, self._u.SetForegroundWindow):
             f.argtypes = (wintypes.HWND,)
         self._u.ShowWindow.argtypes = (wintypes.HWND, ctypes.c_int)
@@ -1051,7 +1052,18 @@ class _Windows:
         return handle, self._err() == 183              # ERROR_ALREADY_EXISTS
 
     def find(self, title):
-        return self._u.FindWindowW(None, title)
+        """Field Desk's own window. The title alone is not enough: the Windows taskbar keeps hidden windows with the
+        same title, often ahead of ours, and a folder can have that name too. Ours is a WinForms one (pywebview)."""
+        import ctypes
+        window, kind = None, ctypes.create_unicode_buffer(256)
+        for _ in range(100):                           # windows open and close meanwhile: never look forever
+            window = self._u.FindWindowExW(None, window, None, title)
+            if not window:
+                break
+            self._u.GetClassNameW(window, kind, len(kind))
+            if kind.value.startswith("WindowsForms10.Window."):
+                return window
+        return None
 
     def close(self, window):
         self._u.PostMessageW(window, 0x0010, 0, 0)     # WM_CLOSE: as a click on the window's own close button
