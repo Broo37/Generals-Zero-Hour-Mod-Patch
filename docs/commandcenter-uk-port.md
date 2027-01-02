@@ -8,14 +8,14 @@ build, now named Comrade and Conquest. Any Claude account may pick work from her
 
 | | |
 |---|---|
-| Installed game | read `C:\dev\GeneralsX-run\BUILD.txt`, it moves often. On 2027-01-01 in the evening: fork `hitch-diary-join` **e2d76b2**, which contains 3e6805d and so everything marked "installed" below |
+| Installed game | read `C:\dev\GeneralsX-run\BUILD.txt`, it moves often. Since 2027-01-02: fork `next-build-2027-01-02` **2229993f** (60 exe `AF5E0359`, 30 exe `09AED535`), with every row up to 16 in it |
 | **Who installs** | **only the chat `vanguard-mod-manager`** (user's rule, 2027-01-01). Every other chat builds, tests and hands over |
 | Next installed build | must contain the commit in `BUILD.txt`, or features get lost |
-| This chat's last build pair, 3e6805d (`C:\dev\gx-artifacts`) | `53011328263-fair60` (exe `5D366BD8`), `53011347879-fair30` (exe `13D9F507`) |
-| Backup of the build before that pair | `C:\dev\gx-artifacts\staged-before-53011328263` |
-| Field Desk | branch `vanguard-mods-list` 98ce2f0, local, 39 commits ahead of `main`, not pushed |
-| Built, not installed | **big 3D explosions** (row 13): 538eb2fb, runs 53162344156 (60, exe `14471B6D`) and 53162348508 (30, exe `80003121`), `SWEEP OK` with the switch in it. Branched from e2d76b2 |
-| Waiting for | the user's word on row 13, and the user's own matches |
+| This chat's last build pair, `better-sound` c67863b8 (`C:\dev\gx-artifacts`) | `53257801284-better-sound-60` (exe `1525DB6F`), `53257805934-better-sound-30` (exe `D9AE8992`), `SWEEP OK` on both |
+| Backup of the build before the installed one | `C:\dev\gx-artifacts\staged-before-53249212429` |
+| Field Desk | branch `vanguard-mods-list` 40c694a, local, not pushed |
+| Built, not installed | **Better battle sound** (row 17), handed to vanguard-mod-manager for the next joined build |
+| Waiting for | the next joined build, and the user's own matches |
 
 ## What was built
 
@@ -36,10 +36,11 @@ installed after that has been in a match of the user yet.
 | 10 | Fair eyes: enemy units pick only targets their own side can see | `FairEyes`, off without the line; the user has it on | `fair-eyes` 3e6805d | installed, seen |
 | 11 | GLA06: the win no longer waits for 15 hidden Demo Traps | none, three lines in `map.ini` | repo branch `gla06-win` 732c976 | installed in both Maps folders, seen; **not merged** |
 | 12 | Flamethrower jet | `FlameJet` | `flame-jet` fc1c078, Field Desk `flame-jet-desk` dc212b3 | **parked: the user said no.** Do not offer it again |
-| 13 | Big 3D explosions: fuel air bomb and MOAB are one rolling cloud of fire, dust and smoke. Native renderer only | `BigBlasts`, **off** without the line | `big-blasts` 538eb2fb, Field Desk `big-blasts-desk` | seen; on the list for the next build |
-| 14 | Big 3D nukes: the Nuclear Missile keeps Chaos's white flash, then one 3D mushroom. Native renderer only | `BigNukes`, **off** without the line | `big-nukes` c85e3e42 (contains row 13), builds 53182612899 / 53182617662, Field Desk `big-nukes-desk` 519a120 (not merged) | seen hidden, a real missile too; SWEEP OK on both; FPS on / off, battle frozen: 278 / 271 in the flash (0.8 s), 375 / 321 under the mushroom (3.7 s). A second nuke on a spot that still burns is half hidden by the first one's radiation haze for about 4 s. On the list for the next build (row 4). The cap's shadow was cut off in a straight line on the ground with a low sun: fixed in row 15's branch, so ship this one from there |
-| 15 | Small 3D nukes: Nuke Cannon, nuclear MiG and Helix, Demolition bomb truck, dying reactor, nuclear tank and missile silo raise a small 3D mushroom in five sizes. Native renderer only | `SmallNukes`, **off** without the line | `small-nukes` 98ca37e0 (contains rows 13 and 14), builds 53233573157 / 53233577307, Field Desk `small-nukes-desk` (on `big-nukes-desk`, not merged) | seen hidden: a real Nuke Cannon shot, a reactor, a nuclear Overlord and a silo killed, 20 in a row (16 in 3D, 4 classic), a real missile with both switches on; SWEEP OK on both. FPS on / off with 12 at once, battle frozen: about 163 / 245 right after the blasts, 218 / 302 later. A save loaded while a mushroom stands shows what is left of the old one |
-| 16 | Fire blasts in 3D: the GLA bomb truck, oil derricks, refineries and some other buildings go up in a rolling 3D fire cloud. Trucks with anthrax keep their blue blast; the Demolition general's truck is row 15. Native renderer only | `FireTrucks`, **off** without the line | `fire-trucks` bd0912e6, built by the chat vanguard-mod-manager (contains rows 13 to 15), builds 53238764128 / 53238781342, Field Desk `fire-trucks-desk` 0176f56 (not merged) | seen hidden: a real truck, an anthrax truck (unchanged), a derrick, a refinery and an oil tank killed, a MOAB, a fuel air bomb and a small nuke beside them; SWEEP OK on both; no FPS cost measured with two at once (about 366 on, 359 off). Most 8 at once, the rest classic |
+| 13 | Big 3D explosions: fuel air bomb and MOAB are one rolling cloud of fire, dust and smoke. Native renderer only | `BigBlasts`, **off** without the line | `big-blasts` 538eb2fb, Field Desk `big-blasts-desk` | seen; installed 2027-01-02 |
+| 14 | Big 3D nukes: the Nuclear Missile keeps Chaos's white flash, then one 3D mushroom. Native renderer only | `BigNukes`, **off** without the line | `big-nukes` c85e3e42 (contains row 13), builds 53182612899 / 53182617662, Field Desk `big-nukes-desk` 519a120 (merged) | seen hidden, a real missile too; SWEEP OK on both; FPS on / off, battle frozen: 278 / 271 in the flash (0.8 s), 375 / 321 under the mushroom (3.7 s). A second nuke on a spot that still burns is half hidden by the first one's radiation haze for about 4 s. Installed 2027-01-02. The cap's shadow was cut off in a straight line on the ground with a low sun: fixed in row 15's branch, so ship this one from there |
+| 15 | Small 3D nukes: Nuke Cannon, nuclear MiG and Helix, Demolition bomb truck, dying reactor, nuclear tank and missile silo raise a small 3D mushroom in five sizes. Native renderer only | `SmallNukes`, **off** without the line | `small-nukes` 98ca37e0 (contains rows 13 and 14), builds 53233573157 / 53233577307, Field Desk `small-nukes-desk` (on `big-nukes-desk`, merged) | seen hidden: a real Nuke Cannon shot, a reactor, a nuclear Overlord and a silo killed, 20 in a row (16 in 3D, 4 classic), a real missile with both switches on; SWEEP OK on both. FPS on / off with 12 at once, battle frozen: about 163 / 245 right after the blasts, 218 / 302 later. A save loaded while a mushroom stands shows what is left of the old one. Installed 2027-01-02 |
+| 16 | Fire blasts in 3D: the GLA bomb truck, oil derricks, refineries and some other buildings go up in a rolling 3D fire cloud. Trucks with anthrax keep their blue blast; the Demolition general's truck is row 15. Native renderer only | `FireTrucks`, **off** without the line | `fire-trucks` bd0912e6, built by the chat vanguard-mod-manager (contains rows 13 to 15), builds 53238764128 / 53238781342, Field Desk `fire-trucks-desk` 0176f56 (merged) | seen hidden: a real truck, an anthrax truck (unchanged), a derrick, a refinery and an oil tank killed, a MOAB, a fuel air bomb and a small nuke beside them; SWEEP OK on both; no FPS cost measured with two at once (about 366 on, 359 off). Most 8 at once, the rest classic. Installed 2027-01-02 |
+| 17 | Better battle sound: zoomed out, fights at the edge of the screen and just outside it are heard; more guns at once; a limiter for the loudest moments. Engines, fires and wind stay as they were | `BetterSound`, **off** without the line | `better-sound` b16174d4 (builds are c67863b8; only a comment differs), Field Desk `better-sound-desk` fc48969 (not merged) | not heard by anyone yet, measured: a 72-unit battle recorded to a file, farthest zoom, two rounds. Just outside the screen +9 to +10 dB, at the edge +2 dB, in the middle -4 dB (limiter; without the switch it passes the highest level by 8 dB). 71 sounds at once on average instead of 53 |
 
 Where each Field Desk row is described: [chaos-desk.md](chaos-desk.md), on `vanguard-mods-list` for the newest ones.
 
@@ -58,10 +59,11 @@ Rounds one and two have their own checks: B1 to B12 and B13 to B20 in their file
 | CC7 Toxin fog | Alt+Tab, then a second match, fields on water | Still right |
 | CC8 GLA06 | Destroy the enemy's main base | The win banner comes although traps are left in the west corner |
 | CC9 Keys page | Edit keys, change Scatter to Ctrl+D, Save, play | Ctrl+D scatters, X does nothing (checks 6 to 9 in chaos-desk.md) |
-| CC10 Big explosions (after installing) | Renderer = Native, switch on, drop a fuel air bomb and a MOAB, some on a hill or over water | One cloud without stripes or green gas in it, no stutter, units readable afterwards |
-| CC11 Big 3D nukes (after installing) | Renderer = Native, switch on, fire a Nuclear Missile, zoomed in and out | White flash, one mushroom on a stem, no stutter; orange haze strong after 12 to 17 s |
-| CC12 Small 3D nukes (after installing) | Renderer = Native, switch on, play the nuclear general: Nuke Cannons in a fight, lose a reactor | A small mushroom per shell, no dark square on the ground, no stutter with many shells; radiation still visible |
-| CC13 Fire blasts in 3D (after installing) | Renderer = Native, switch on, play GLA or against it: bomb trucks with and without anthrax, blow up oil derricks | One rolling fire cloud and a black smoke column, green poison stays on the ground, blue blast with anthrax |
+| CC10 Big explosions | Renderer = Native, switch on, drop a fuel air bomb and a MOAB, some on a hill or over water | One cloud without stripes or green gas in it, no stutter, units readable afterwards |
+| CC11 Big 3D nukes | Renderer = Native, switch on, fire a Nuclear Missile, zoomed in and out | White flash, one mushroom on a stem, no stutter; orange haze strong after 12 to 17 s |
+| CC12 Small 3D nukes | Renderer = Native, switch on, play the nuclear general: Nuke Cannons in a fight, lose a reactor | A small mushroom per shell, no dark square on the ground, no stutter with many shells; radiation still visible |
+| CC13 Fire blasts in 3D | Renderer = Native, switch on, play GLA or against it: bomb trucks with and without anthrax, blow up oil derricks | One rolling fire cloud and a black smoke column, green poison stays on the ground, blue blast with anthrax |
+| CC14 Better battle sound (after installing) | Switch on, zoom all the way out, a big fight at the edge of the screen and one just outside | You hear it clearly, no crackling, voices still easy to understand; if it is too busy, switch it off |
 
 If one fails: the switch in Field Desk turns it off. Write the mission and the minute here.
 
@@ -78,14 +80,14 @@ Nobody has started these. The user decides which one comes next.
 | **Mark strike targets by hand**, and a screen button for the strike plan key K | Named as follow-ups of the strike plan, nothing worked out | unknown |
 | **Grass, new water, day and night** | Remastered ties them to its own renderer. Vanguard has water options of its own: try those first | large |
 
-### Comfort features from Remastered (looked up 2027-01-02, nothing built)
+### Comfort features from Remastered (looked up 2027-01-02; C1 and C2 built the same day, row 17)
 
 Read in Remastered's commits and compared with our code at 98ca37e0. None of it tried. "Commit" is theirs.
 
 | # | Idea | Commit | Ours today | Size |
 |---|---|---|---|---|
-| C1 | **Battles stay loud when zoomed out** | 6eb47fe4 | `GameAudio.cpp` takes off up to 20 % as the camera rises, and the listening point stays at 50 above the middle of the screen. At the user's height (setting 450, 570 in the log) the full 20 % is off | small |
-| C2 | **More battle sounds at once**, with a limiter against crackling | d2a0cf52 | 25 at most (`SampleCount3D` in Chaos's `AudioSettings.ini`). Theirs: 24 to 48. Check first what OpenAL Soft's own limiter already does | small |
+| C1 | **Battles stay loud when zoomed out** | 6eb47fe4 | `GameAudio.cpp` takes off up to 20 % as the camera rises, and the listening point stays at 50 above the middle of the screen. At the user's height (setting 450, 570 in the log) the full 20 % is off | **built, row 17**. Not the volume part: with engines and fires nearer too, a zoomed-out base was 7 dB louder |
+| C2 | **More battle sounds at once**, with a limiter against crackling | d2a0cf52 | 25, but urgent sounds pass it (77 seen) (`SampleCount3D` in Chaos's `AudioSettings.ini`). Theirs: 24 to 48. Check first what OpenAL Soft's own limiter already does | **built, row 17** |
 | C3 | **Same scroll speed in every direction** | ca7830c8 | Sideways factor 1.6, up and down 2.0, and diagonal is the sum of both (`LookAtXlat.cpp`) | small |
 | C4 | **Team colours at full strength on dark maps** | b4eae85b | Map light darkens them. Theirs is nine lines in `W3DAssetManager.cpp`, `Recolor_Vertex_Material`; not checked on the Native renderer | small |
 | C5 | Skip the EA logo at the start (3 s) | 9c6914da | The game already knows `-nologo`; only a Field Desk row is missing. Off by default: upstream shows the logo on purpose | tiny |
@@ -136,6 +138,10 @@ Looked at and dropped:
 | Measuring FPS | Separate runs of one scene differ too much. Freeze the battle and switch the effect within one run |
 | Win conditions | A Demo Trap or a sentry gun can count as a building and hold up a mission's win |
 | `GXUserKeys.ini` | An unknown action name in it stops the game from starting |
+
+- A hidden run can write the game's sound to a file: `-Sound` of `hidden_run.ps1`. `-noaudio` does nothing in release builds; until
+  2027-01-02 every hidden run opened the real speakers. The runner now uses OpenAL Soft's "null" driver.
+- A test battle needs a real enemy: `players` first. Player 1 is a neutral civilian in save 44, and nobody shot.
 
 ## Where the code is
 
