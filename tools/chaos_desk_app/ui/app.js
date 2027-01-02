@@ -145,6 +145,7 @@
     "Build more with Shift": "hammer",
     "One rally point for all": "rally",
     "Rally into bunkers": "flag",
+    "Repeat production": "wrench",
     "Promotion speed": "star",
     "Capture bar": "flag",
     "What is on a map": "map",
@@ -1029,6 +1030,11 @@
     rallyAll.appendChild(flipRow(state.rally_all !== false, false, "One rally point for all",
       "Hold Shift while you set a factory's rally point: every building of yours that trains soldiers, tanks or aircraft sends its new units there. Supply and command centers keep their own. Without Shift only the one you picked. Off: always only the one you picked. Not in LAN or online matches.", "",
       function (on) { call("set_rally_all", on); }));
+    var repeat = $("repeat-build");
+    repeat.innerHTML = "";
+    repeat.appendChild(flipRow(state.repeat_build !== false, false, "Repeat production",
+      "Alt + click a unit's build button and its factory keeps making that unit, one after the other, at the usual price. A green frame marks the button. Alt + click again, or take the unit out of the queue, and it stops. With no money it waits. Off: Alt + click is a plain click. Not in LAN or online matches; forgotten when a save is loaded.", "",
+      function (on) { call("set_repeat_build", on); }));
     var ps = state.promotion || { speed: 100, choices: [50, 100, 150, 200, 300, 500] };
     var promo = $("promotion-speed");
     promo.innerHTML = "";

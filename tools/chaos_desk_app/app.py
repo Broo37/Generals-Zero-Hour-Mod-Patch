@@ -191,6 +191,7 @@ class Api:
             "shift_build": cd.shift_build_on(self._user_dir),
             "rally_all": cd.rally_all_on(self._user_dir),
             "rally_inside": cd.rally_inside_on(self._user_dir),
+            "repeat_build": cd.repeat_build_on(self._user_dir),
             "promotion": cd.promotion_speed(self._user_dir),
             "auto_save": cd.auto_save(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
@@ -525,6 +526,9 @@ class Api:
 
     def set_rally_inside(self, on):
         return self._do(lambda: cd.set_rally_inside(self._user_dir, bool(on), running=self._running))
+
+    def set_repeat_build(self, on):
+        return self._do(lambda: cd.set_repeat_build(self._user_dir, bool(on), running=self._running))
 
     def set_promotion_speed(self, speed):
         return self._do(lambda: cd.set_promotion_speed(self._user_dir, speed, running=self._running))

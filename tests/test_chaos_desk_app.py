@@ -12,6 +12,7 @@ from tests.test_chaos_desk import FakeBuilder, YAML
 
 class FakeCool:
     """tools/cool_card.py without Windows: the permission is given unless `refuse` says why not."""
+
     def __init__(self):
         self.card, self.set_up, self.refuse, self.calls = True, False, "", []
 
@@ -35,6 +36,7 @@ class FakeCool:
 
 
 class ApiTests(unittest.TestCase):
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         r = self.root = self.tmp.name
@@ -68,6 +70,7 @@ class ApiTests(unittest.TestCase):
         self.tmp.cleanup()
 
     @staticmethod
+
     def put(path, data=b"x"):
         with open(path, "wb") as f:
             f.write(data)
@@ -187,6 +190,7 @@ class ApiTests(unittest.TestCase):
         s = api.set_graphics("upscaler", "fsr1")["graphics"]
         self.assertEqual((s["upscaler"], s["upscale_level"], s["upscale_percent"]), ("fsr1", "quality", 67))
         self.assertEqual(api.set_graphics("upscaler", "dlss")["message"], "That is not a graphics choice.")
+
     def test_the_state_carries_the_keys_page(self):
         keys = self.api().state()["keys"]
         self.assertEqual((keys["found"], keys["sections"], keys["can"]), (False, [], False))
@@ -268,6 +272,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.mod_picture(cd.ZERO_HOUR), "data:x")
         self.assertEqual(api.mod_picture("No Such Mod"), "")
         self.assertEqual(asked, [os.path.join(self.mods, vm.MOD_NAME), self.game])
+
     def test_addon_pictures(self):
         from PIL import Image
         folder = os.path.join(self.game, "GLM", vm.CHAOS, "Addons", "Ctrl Bar Pro")
@@ -294,10 +299,10 @@ class ApiTests(unittest.TestCase):
                                   "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud",
                                   "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick",
                                   "set_online_play", "set_option", "set_order_queue", "set_patch", "set_picture_logo", "set_portrait_look",
-                                  "set_promotion_speed", "set_rally_all", "set_rally_inside", "set_rebuild_lost", "set_recorder", "set_ring_look",
-                                  "set_rings", "set_salvage", "set_scene_skip", "set_selection_box", "set_shift_build", "set_steps", "set_strikes",
-                                  "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_unit_line", "set_zoom",
-                                  "setting_picture",
+                                  "set_promotion_speed", "set_rally_all", "set_rally_inside", "set_rebuild_lost", "set_recorder", "set_repeat_build",
+                                  "set_ring_look", "set_rings", "set_salvage", "set_scene_skip", "set_selection_box", "set_shift_build", "set_steps",
+                                  "set_strikes", "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_unit_line",
+                                  "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
     def test_what_you_use_is_counted_beside_the_settings(self):
@@ -868,6 +873,8 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.set_rally_all(False)["rally_all"], False)
         self.assertIs(api.state()["rally_inside"], True)
         self.assertIs(api.set_rally_inside(False)["rally_inside"], False)
+        self.assertIs(api.state()["repeat_build"], True)
+        self.assertIs(api.set_repeat_build(False)["repeat_build"], False)
         self.assertEqual(api.state()["promotion"]["speed"], 100)
         self.assertEqual(api.set_promotion_speed(200)["promotion"]["speed"], 200)
         self.assertEqual(api.state()["auto_save"]["minutes"], 5)
@@ -1106,6 +1113,7 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(os.path.dirname(self.settings), "news_ticks.json")))
         self.assertEqual(api.set_news_tick(first, "")["news"]["problem"], 0)
         self.assertEqual(api.set_news_tick(first, "maybe")["message"], "That is not a thing to tick.")
+
     def test_problem_report_packs_a_zip_and_opens_its_folder(self):
         docs = os.path.dirname(self.maps)
         self.put(os.path.join(docs, "generals-stderr.log"))
@@ -1324,6 +1332,7 @@ class RowIconTests(unittest.TestCase):
     """The icons of the Settings rows: ROW_ICONS in ui/app.js names drawings that ui/icons.js must have."""
 
     @staticmethod
+
     def ui(name):
         with open(os.path.join(os.path.dirname(desk_app.__file__), "ui", name), encoding="utf-8") as f:
             return f.read()
