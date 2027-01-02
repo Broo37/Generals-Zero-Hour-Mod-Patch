@@ -207,6 +207,8 @@ def mod_picture(folder, cache_dir=PICTURE_DIR, entries=None):
 
 
 # ---------------------------------------------------------------- mods
+
+
 def list_mods(mods_dir):
     """Zero Hour, then every folder of the Mods folder by name. `ours`: our tools built it (it holds the list our
     build's MODS screen reads); the rest came with Vanguard or its own launcher."""
@@ -364,6 +366,7 @@ SETTING_PICTURES = {     # the row's name, lower case -> a file in the repositor
     "order lines": "previews/vanguard-unit-lines-orders.jpg",
     "faction logo": "previews/field-desk-logo-looks.png",
     "general icon": "previews/field-desk-general-icons.png",
+    "rally into bunkers": "previews/vanguard-rally-inside.jpg",
     "selected units": "previews/vanguard-hud-9-pick-units.png",
     "challenge medals": "previews/field-desk-challenge-medals.png",
     "skirmish medals": "previews/field-desk-skirmish-medals.png",
@@ -516,6 +519,7 @@ PATCH_NOTES = {
 def list_patches(patch_dir=PATCH_DIR):
     """The patch archives of our copy: optional ones (optional.txt: file|label|default) as listed, then the required
     ones (required.txt: file). `on`: the archive is there under its own name; `missing`: neither on nor off."""
+
     def lines(name):
         try:
             with open(os.path.join(patch_dir, name), encoding="utf-8-sig", errors="replace") as f:   # they carry a BOM
@@ -1424,6 +1428,20 @@ def rally_all_on(user_dir):
 def set_rally_all(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "RallyAll", 1 if on else 0)
+
+
+def rally_inside_on(user_dir):
+    """A rally point on a bunker, garrison, tunnel or transport sends new units in: "RallyInside" in GXHud.ini, on unless
+    the line is there and is not a number other than 0 (the game: Common/GXRallyInside.h)."""
+    if not user_dir:
+        return True
+    value = _hud_lines(user_dir).get("rallyinside")
+    return True if value is None else _number(value) != 0
+
+
+def set_rally_inside(user_dir, on, running=None):
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "RallyInside", 1 if on else 0)
 
 
 PROMOTION_SPEEDS = (50, 100, 150, 200, 300, 500)    # percent; the game takes any number from 50 to 500

@@ -141,6 +141,7 @@
     "Orders in a row": "route",
     "Build more with Shift": "hammer",
     "One rally point for all": "rally",
+    "Rally into bunkers": "flag",
     "Promotion speed": "star",
     "Capture bar": "flag",
     "What is on a map": "map",
@@ -1006,6 +1007,9 @@
     rebuild.appendChild(flipRow(state.rebuild_lost !== false, false, "Rebuild what I lost",
       "A building you lose leaves a see-through picture with its price. Ctrl+R sends free builders to put them all back, power first when it is low; Ctrl+R again stops. Right click a price to forget that building. Off: a lost building is just gone. Not in LAN or online matches.", "",
       function (on) { call("set_rebuild_lost", on); }));
+    rebuild.appendChild(withPicture(flipRow(state.rally_inside !== false, false, "Rally into bunkers",
+      "Select a factory and right-click a bunker, a building soldiers can garrison, a tunnel or a parked transport: its flag goes on the roof, and new units walk there and get in. Who does not fit waits beside it. Needs orders on the right mouse button (the game\u2019s Alternate Mouse). Not in LAN or online matches.", "",
+      function (on) { call("set_rally_inside", on); }), "Rally into bunkers", "From a loaded game"));
     var orderQueue = $("order-queue");
     orderQueue.innerHTML = "";
     orderQueue.appendChild(flipRow(state.order_queue !== false, false, "Orders in a row",

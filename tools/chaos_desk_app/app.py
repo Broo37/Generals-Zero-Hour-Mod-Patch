@@ -39,6 +39,7 @@ OFFICIAL_LAUNCHER = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs",
 
 
 class Api:
+
     def __init__(self, settings_path=cd.SETTINGS, mods_dir=None, game_dir=vm.GAME_DIR, run_dir=cd.RUN_DIR,
                  running=cd.game_running, builder=vm, start=subprocess.Popen, opener=None,
                  official=OFFICIAL_LAUNCHER, yaml_path=vm.YAML, threaded=True, warn=build_warnings,
@@ -189,6 +190,7 @@ class Api:
             "order_queue": cd.order_queue_on(self._user_dir),
             "shift_build": cd.shift_build_on(self._user_dir),
             "rally_all": cd.rally_all_on(self._user_dir),
+            "rally_inside": cd.rally_inside_on(self._user_dir),
             "promotion": cd.promotion_speed(self._user_dir),
             "auto_save": cd.auto_save(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
@@ -512,6 +514,9 @@ class Api:
     def set_rally_all(self, on):
         return self._do(lambda: cd.set_rally_all(self._user_dir, bool(on), running=self._running))
 
+    def set_rally_inside(self, on):
+        return self._do(lambda: cd.set_rally_inside(self._user_dir, bool(on), running=self._running))
+
     def set_promotion_speed(self, speed):
         return self._do(lambda: cd.set_promotion_speed(self._user_dir, speed, running=self._running))
 
@@ -810,6 +815,7 @@ class Api:
             watch()
 
     @staticmethod
+
     def _come_back(window):
         try:
             window.show()

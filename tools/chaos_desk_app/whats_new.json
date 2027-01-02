@@ -1,4 +1,7 @@
 [
+ {"id": "rally-inside", "kind": "comfort", "day": "2027-01-02", "title": "Rally into bunkers", "setting": "Rally into bunkers",
+  "try": "Comes with the next build of the game. Select a Barracks and right-click one of your bunkers, a house, a tunnel or a parked transport. Then train soldiers.",
+  "right": "The flag stands on the roof and the line runs to it. New soldiers walk there and get in by themselves. When it is full, the rest wait beside it. A tank at a bunker waits beside it too."},
  {"id": "unit-lines", "kind": "look", "day": "2027-01-02", "title": "Builder, aircraft and order lines", "setting": "Aircraft lines",
   "try": "Comes with the next build of the game. Send a builder to a far building site. Select a helicopter or jet in the air, then put the mouse on an enemy one. Select tanks and give them a move or attack order.",
   "right": "Dashes run from the builder to its site until it starts building. Under the aircraft a line with a height scale ends in an arrow on the ground that points where it is heading. Dashes show where the selected units go, each kind of order in its own colour."},

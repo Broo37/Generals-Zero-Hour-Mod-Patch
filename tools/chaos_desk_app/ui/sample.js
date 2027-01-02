@@ -140,6 +140,7 @@
     order_queue: true,
     shift_build: true,
     rally_all: true,
+    rally_inside: true,
     auto_save: { minutes: 5, choices: [0, 3, 5, 10] },
     promotion: { speed: 100, choices: [50, 100, 150, 200, 300, 500] },
     salvage: { on: true, cost: 4000, seconds: 60 },
@@ -377,6 +378,7 @@
     if (name === "set_order_queue") state.order_queue = args[0];
     if (name === "set_shift_build") state.shift_build = args[0];
     if (name === "set_rally_all") state.rally_all = args[0];
+    if (name === "set_rally_inside") state.rally_inside = args[0];
     if (name === "set_promotion_speed") state.promotion.speed = args[0];
     if (name === "set_auto_save") state.auto_save.minutes = args[0];
     if (name === "set_subtitles") state.subtitles = args[0];

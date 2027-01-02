@@ -610,6 +610,11 @@ are left alone, and with one of those selected Shift changes nothing. Without Sh
 `rally-all` in it. User checks, all open: (1) Shift: new units of every building that trains soldiers, tanks or aircraft go
 to the one spot, also from a bunker, an airpad or a propaganda center; (2) without Shift only the selected factory's point
 moves; (3) a supply center keeps its own point, its trucks do not drive to the front.
+**Rally into bunkers** (asked 2027-01-02, idea from Reforged): a factory's rally point on a bunker, a garrison, a tunnel or a
+parked transport sends its new units in. The click
+needs the Alternate Mouse (orders on the right button): with the classic mouse that click selects the building, and Chaos has no
+Rally Point button. `RallyInside = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches.
+Needs a game build with the fork branch `rally-inside` in it.
 
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
