@@ -65,6 +65,7 @@
     subtitles: true,
     subtitles_eva: true,
     aim_circles: true,
+    unit_lines: { air_look: "arrow", air_looks: ["ring", "scope", "brackets", "arrow"], builders: true, air: "selected", orders: true, air_choices: ["off", "selected", "all"] },
     tooltip_card: true,
     tooltip_girl: true,
     selection_box: "units",
@@ -391,6 +392,7 @@
     }
     if (name === "set_subtitles_eva") state.subtitles_eva = args[0];
     if (name === "set_aim_circles") state.aim_circles = args[0];
+    if (name === "set_unit_line") state.unit_lines[args[0]] = args[1];
     if (name === "set_tooltip_card") state.tooltip_card = args[0];
     if (name === "set_tooltip_girl") state.tooltip_girl = args[0];
     if (name === "set_build_tabs") state.build_tabs = args[0];

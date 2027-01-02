@@ -1,4 +1,7 @@
 [
+ {"id": "unit-lines", "kind": "look", "day": "2027-01-02", "title": "Builder, aircraft and order lines", "setting": "Aircraft lines",
+  "try": "Comes with the next build of the game. Send a builder to a far building site. Select a helicopter or jet in the air, then put the mouse on an enemy one. Select tanks and give them a move or attack order.",
+  "right": "Dashes run from the builder to its site until it starts building. Under the aircraft a line with a height scale ends in an arrow on the ground that points where it is heading. Dashes show where the selected units go, each kind of order in its own colour."},
  {"id": "rally-all", "kind": "comfort", "day": "2027-01-02", "title": "One rally point for all", "setting": "One rally point for all",
   "try": "With a barracks, a war factory and a supply center built, select the barracks, hold Shift and right click a spot. Build a unit in each.",
   "right": "One line says for how many factories it was set, and new soldiers and tanks go to that spot. Supply trucks do not. Without Shift only the barracks gets the point."},

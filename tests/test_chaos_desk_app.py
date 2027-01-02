@@ -292,10 +292,12 @@ class ApiTests(unittest.TestCase):
                                   "set_both_generals", "set_build_tabs", "set_capture_bar", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_fair_eyes",
                                   "set_first_person", "set_font", "set_general_look", "set_girl_news", "set_girl_tips", "set_girl_voices",
                                   "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud",
-                                  "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick", "set_online_play", "set_option", "set_order_queue", "set_patch",
-                                  "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_rally_all", "set_rebuild_lost", "set_recorder", "set_ring_look", "set_rings",
-                                  "set_salvage", "set_scene_skip", "set_selection_box", "set_shift_build", "set_steps", "set_strikes", "set_subtitles",
-                                  "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_zoom", "setting_picture",
+                                  "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick",
+                                  "set_online_play", "set_option", "set_order_queue", "set_patch", "set_picture_logo", "set_portrait_look",
+                                  "set_promotion_speed", "set_rally_all", "set_rebuild_lost", "set_recorder", "set_ring_look", "set_rings",
+                                  "set_salvage", "set_scene_skip", "set_selection_box", "set_shift_build", "set_steps", "set_strikes",
+                                  "set_subtitles", "set_subtitles_eva", "set_tooltip_card", "set_tooltip_girl", "set_unit_line", "set_zoom",
+                                  "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
     def test_what_you_use_is_counted_beside_the_settings(self):
@@ -837,6 +839,9 @@ class ApiTests(unittest.TestCase):
         self.assertIs(api.set_escort(False)["escort"], False)
         self.assertIs(api.state()["capture_bar"], True)
         self.assertIs(api.set_capture_bar(False)["capture_bar"], False)
+        self.assertEqual(api.state()["unit_lines"]["air"], "selected")
+        self.assertEqual(api.set_unit_line("air", "all")["unit_lines"]["air"], "all")
+        self.assertIs(api.set_unit_line("orders", False)["unit_lines"]["orders"], False)
         self.assertIs(api.state()["map_counts"], True)
         self.assertIs(api.set_map_counts(False)["map_counts"], False)
         self.assertIs(api.state()["online_play"], False)

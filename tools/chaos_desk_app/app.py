@@ -119,7 +119,7 @@ class Api:
                     "details": {"archives": 0, "bytes": 0, "built": None, "rows": []}, "addons": [],
                     "pending": cd.pending(self._settings), "busy": self._busy, "log": [], "patches": [], "engine_fixes": cd.engine_fixes(),
                     "hud": {"icons": False, "bar": cd.HUD_BARS[0], "picture": False, "theme": False},
-                    "rings": True, "ring_look": cd.ring_look(""), "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "build_tabs": cd.BUILD_TABS_USUAL, "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
+                    "rings": True, "ring_look": cd.ring_look(""), "guard": {"mode": cd.GUARD_MODES[0], "choices": list(cd.GUARD_MODES)}, "subtitles": False, "subtitles_eva": False, "objectives": True, "aim_circles": True, "tooltip_card": True, "selection_box": cd.SELECTION_USUAL, "build_tabs": cd.BUILD_TABS_USUAL, "unit_lines": cd.unit_lines(""), "card_size": {"size": cd.CARD_SIZE_USUAL, "choices": list(cd.CARD_SIZES)}, "setting_pictures": [], "salvage": {"on": False, "cost": cd.SALVAGE_COST, "seconds": cd.SALVAGE_SECONDS},"looks": [], "girls": None, "font": {"file": "", "name": "", "folder": "", "fonts": []}, "graphics": None,
                     "keys": None, "saves": None, "maps": None, "shots": None, "options": None, "replays": None, "news": cd.news_page([], {}), "report": {"note": ""}, "claude": {"state": "idle", "answer": "", "note": "", "folder": "", "ready": False}, "backups": None, "played": cd.play_time([]), "usage": cd.load_usage(self._usage_path), "progress": None, "message": self._message}
 
     def _read_state(self):
@@ -179,6 +179,7 @@ class Api:
             "scene_skip": cd.scene_skip_on(self._user_dir),
             "capture_bar": cd.capture_bar_on(self._user_dir),
             "map_counts": cd.map_counts_on(self._user_dir),
+            "unit_lines": cd.unit_lines(self._user_dir),
             "online_play": cd.online_play_on(self._user_dir),
             "official_launcher": os.path.isfile(self._official),
 
@@ -477,6 +478,9 @@ class Api:
 
     def set_escort(self, on):
         return self._do(lambda: cd.set_escort(self._user_dir, bool(on), running=self._running))
+
+    def set_unit_line(self, part, value):
+        return self._do(lambda: cd.set_unit_line(self._user_dir, part, value, running=self._running))
 
     def set_map_counts(self, on):
         return self._do(lambda: cd.set_map_counts(self._user_dir, bool(on), running=self._running))

@@ -358,6 +358,10 @@ def addon_picture(name, large=False, game_dir=vm.GAME_DIR, repo=REPO, cache_dir=
 SETTING_PICTURES = {     # the row's name, lower case -> a file in the repository
     "aim circles": "previews/vanguard-aim-circles-4-ingame.png",
     "build tabs": "previews/vanguard-hud-10-tab-symbols.png",
+    "builder lines": "previews/vanguard-unit-lines-builder.jpg",
+    "aircraft lines": "previews/vanguard-unit-lines-air.jpg",
+    "aircraft mark": "previews/vanguard-unit-lines-air-marks.jpg",
+    "order lines": "previews/vanguard-unit-lines-orders.jpg",
     "faction logo": "previews/field-desk-logo-looks.png",
     "general icon": "previews/field-desk-general-icons.png",
     "selected units": "previews/vanguard-hud-9-pick-units.png",
@@ -1290,6 +1294,39 @@ def map_counts_on(user_dir):
 def set_map_counts(user_dir, on, running=None):
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "MapCounts", 1 if on else 0)
+
+
+AIR_LINES = ("off", "selected", "all")               # AirLines 0 / 1 / 2 (the game: GameClient/GXUnitLines.h)
+AIR_LINE_LOOKS = ("ring", "scope", "brackets", "arrow")    # AirLineLook 0 to 3, any other number is the arrow
+UNIT_LINES = {"builders": "BuilderLines", "air": "AirLines", "air_look": "AirLineLook", "orders": "OrderLines"}
+
+
+def unit_lines(user_dir):
+    """The thin lines on the map, in GXHud.ini: "BuilderLines" from a builder to its site, "OrderLines" from a selected unit
+    to where it goes (both on unless the line is there and is not a number other than 0), and "AirLines" from an aircraft
+    down to the ground: 0 off, 1 the selected ones and the one under the mouse (also without the line), 2 all in sight.
+    "AirLineLook" is the shape on the ground under it."""
+    lines = _hud_lines(user_dir) if user_dir else {}
+
+    def number(part):
+        value = lines.get(UNIT_LINES[part].lower())
+        return 1 if value is None else _number(value)
+    look = _number(lines.get("airlinelook", "3"))
+    return {"air_look": AIR_LINE_LOOKS[look if 0 <= look < len(AIR_LINE_LOOKS) else 3], "air_looks": list(AIR_LINE_LOOKS),
+            "builders": number("builders") != 0, "orders": number("orders") != 0,
+            "air": AIR_LINES[min(max(number("air"), 0), len(AIR_LINES) - 1)], "air_choices": list(AIR_LINES)}
+
+
+def set_unit_line(user_dir, part, value, running=None):
+    if part not in UNIT_LINES:
+        raise DeskError(f"The lines are: {', '.join(UNIT_LINES)}.")
+    if part == "air" and value not in AIR_LINES:
+        raise DeskError(f"The aircraft lines can be: {', '.join(AIR_LINES)}.")
+    if part == "air_look" and value not in AIR_LINE_LOOKS:
+        raise DeskError(f"The mark under an aircraft can be: {', '.join(AIR_LINE_LOOKS)}.")
+    _hud_gate(user_dir, running)
+    number = {"air": AIR_LINES, "air_look": AIR_LINE_LOOKS}.get(part, (False, True)).index(value if part in ("air", "air_look") else bool(value))
+    _hud_write(user_dir, UNIT_LINES[part], number)
 
 
 def online_play_on(user_dir):
