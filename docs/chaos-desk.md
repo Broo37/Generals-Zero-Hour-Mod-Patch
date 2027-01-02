@@ -672,6 +672,17 @@ lines with their match time. Lines the girl tells with a card of her own (low po
 branch `news-feed` in it. In-game checks, open: N1 an attack on your base shows the red banner, and a click on it goes
 there; N2 chat and mission lines still arrive; N3 the NEWS tab lists what you missed.
 
+**Unit stances** (Game screen, under Capture bar; asked 2027-01-02, the last of the comfort list): with own units that can
+fight selected, a chip of three parts stands over the right end of the economy row. FREE FIRE is the game as it was. STAND
+GROUND: the unit shoots what comes in reach but is left out when friends run after an attacker (the game's retaliation).
+HOLD FIRE: it takes no target by itself, and lets go of the one it has; an attack the player orders still goes. The lit
+part is the selection's stance; a mixed selection has its stances underlined. A click sends the order `MSG_GX_STANCE`, so a
+replay plays it again. Missions, challenge and skirmish only. Not saved: a loaded game starts with every unit on free
+fire. No key yet (the key file is changed by several waiting branches). `UnitStances = 1 / 0` in `GXHud.ini`, on without
+the line; off = no chip. Needs a game build with the fork branch `unit-stances` in it. In-game checks, open: S1 units on
+HOLD FIRE let an enemy pass, and shoot again on FREE FIRE; S2 units on STAND GROUND stay when a neighbour is shot; S3 the
+chip does not sit on the build tabs.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.

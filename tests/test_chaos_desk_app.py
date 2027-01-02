@@ -303,7 +303,7 @@ class ApiTests(unittest.TestCase):
                                   "set_rally_remove", "set_rebuild_lost", "set_recorder", "set_repeat_build", "set_ring_look", "set_rings",
                                   "set_salvage", "set_scene_skip", "set_selection_box", "set_shift_build", "set_steps", "set_strikes",
                                   "set_subtitle_box", "set_subtitles", "set_subtitles_eva", "set_supply_warn", "set_tooltip_card",
-                                  "set_tooltip_girl", "set_unit_line", "set_zoom", "setting_picture",
+                                  "set_tooltip_girl", "set_unit_line", "set_unit_stances", "set_zoom", "setting_picture",
                                   "shot_picture", "state", "storage", "toggle_addon", "try_key", "use_my_keys"])
 
     def test_what_you_use_is_counted_beside_the_settings(self):
@@ -848,6 +848,8 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(api.set_guard("plain")["guard"]["mode"], "plain")
         self.assertIs(api.state()["escort"], True)
         self.assertIs(api.set_escort(False)["escort"], False)
+        self.assertIs(api.state()["unit_stances"], True)
+        self.assertIs(api.set_unit_stances(False)["unit_stances"], False)
         self.assertIs(api.state()["capture_bar"], True)
         self.assertIs(api.set_capture_bar(False)["capture_bar"], False)
         self.assertEqual(api.state()["unit_lines"]["air"], "selected")
