@@ -644,6 +644,14 @@ line. Not in LAN or online matches; forgotten when a save is loaded. Needs a gam
 in it. In-game checks, open: R1 a War Factory keeps making a tank while money lasts; R2 it waits at $0 and goes on when
 money comes; R3 Alt + click again stops it and the unit in the making still comes out; R4 the same from a build tab.
 
+**Low supply warning** (Game screen, under Full Salvage upgrade; asked 2027-01-01): retail only speaks when a supply truck
+finds its pile empty. Every two seconds the game looks at the supply piles within 450 map units of your own supply centres
+and says once, with a radar ping on the pile, when one has $3,000 or less left, and once more when it has run out. The
+first look in a match or after a load is silent. It only reads the match, so nothing in it changes, and it also runs in LAN
+and online matches. `SupplyWarn = 1 / 0` in `GXHud.ini`, on without the line. Needs a game build with the fork branch
+`supply-warn` in it. In-game checks, open: W1 the line comes when a pile you harvest gets low; W2 the second line when it
+is empty; W3 no line for a pile far from your supply centres.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.

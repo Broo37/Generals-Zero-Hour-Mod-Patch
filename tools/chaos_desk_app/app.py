@@ -208,6 +208,7 @@ class Api:
             "looks": cd.battle_looks(self._user_dir),
             "first_person": cd.first_person(self._user_dir, self._run_dir),
             "salvage": cd.salvage_state(self._user_dir),
+            "supply_warn": cd.supply_warn_on(self._user_dir),
             "girls": dict(cd.girls_state(self._user_dir), note=self._girls_note),
             "paths": self._paths(),
             "zoom": {"height": cd.zoom_height(self._user_dir), "choices": list(cd.ZOOM_HEIGHTS)},
@@ -581,6 +582,9 @@ class Api:
 
     def reset_first_person(self):
         return self._do(lambda: cd.reset_first_person(self._user_dir, self._run_dir, running=self._running))
+
+    def set_supply_warn(self, on):
+        return self._do(lambda: cd.set_supply_warn(self._user_dir, bool(on), running=self._running))
 
     def set_salvage(self, on):
         return self._do(lambda: cd.set_salvage(self._user_dir, bool(on), running=self._running))
