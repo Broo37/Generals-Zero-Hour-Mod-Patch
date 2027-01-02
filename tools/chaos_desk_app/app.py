@@ -185,6 +185,9 @@ class Api:
             "groups_all_fire": cd.groups_all_fire(self._user_dir),
             "fair_eyes": cd.fair_eyes_on(self._user_dir),
             "rebuild_lost": cd.rebuild_lost_on(self._user_dir),
+            "order_queue": cd.order_queue_on(self._user_dir),
+            "shift_build": cd.shift_build_on(self._user_dir),
+            "rally_all": cd.rally_all_on(self._user_dir),
             "promotion": cd.promotion_speed(self._user_dir),
             "auto_save": cd.auto_save(self._user_dir),
             "subtitles": cd.subtitles_on(self._user_dir),
@@ -495,6 +498,15 @@ class Api:
 
     def set_rebuild_lost(self, on):
         return self._do(lambda: cd.set_rebuild_lost(self._user_dir, bool(on), running=self._running))
+
+    def set_order_queue(self, on):
+        return self._do(lambda: cd.set_order_queue(self._user_dir, bool(on), running=self._running))
+
+    def set_shift_build(self, on):
+        return self._do(lambda: cd.set_shift_build(self._user_dir, bool(on), running=self._running))
+
+    def set_rally_all(self, on):
+        return self._do(lambda: cd.set_rally_all(self._user_dir, bool(on), running=self._running))
 
     def set_promotion_speed(self, speed):
         return self._do(lambda: cd.set_promotion_speed(self._user_dir, speed, running=self._running))

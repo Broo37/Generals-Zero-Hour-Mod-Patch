@@ -573,6 +573,36 @@ stops. Right click a price to forget that one. Nothing is sent where an enemy st
 `RebuildLost = 1 / 0` in `GXHud.ini`, on without the line; the key is `GXRebuildKey` on the Keys page. Not in LAN or online
 matches; the list is forgotten when a save is loaded. Needs a game build with the fork branch `rebuild-lost` in it.
 
+**Orders in a row** (Missions and orders; asked 2027-01-01, from a Reddit wish list): an order given with Shift held waits until the
+units are done with the one before: move, attack move, attack, force attack, guard, go in, repair, heal, supplies, a dozer's
+repairs and half built sites, up to 12 for each unit. A group goes on together; on a plain move the ones that are stuck are
+waited for 5 seconds. A guard has no end: in the middle of a list the
+units go to its spot and then on. Jets land and reload between two targets. Number 1 is what the units do now. The Attack Move
+and Guard keys work with Shift held. An order whose target is gone is
+left out. An order without Shift, or Stop, ends the list. Numbers and lines on the ground show the list of what is selected.
+Shift + right click on your own transport or depot works with the alternate mouse only: with the classic mouse that click adds
+to the selection. `OrderQueue = 1 / 0` in `GXHud.ini`, on without the line. Not kept in a save. Not in LAN or online matches.
+Needs a game build with the fork branch `order-queue` in it.
+
+**Build more with Shift** (Missions and orders; asked 2027-01-01): hold Shift while placing a building to place several; each is paid
+when it is placed and the same builder puts them up in that order; letting go of Shift ends the placing. On a unit's build
+button (and its key) Shift queues 5 and Ctrl fills the queue (the game asks for 20, a factory's queue holds 9), as far as the
+money goes; a right click with the same keys takes them back out. An order you
+give that builder by hand ends its list; the sites stay, paid. Both are two of Vanguard's Pro Rules, which only the
+Skirmish and lobby screens have; this row brings them to missions and the Challenge too, without the other rules.
+`ShiftBuild = 1 / 0` in `GXHud.ini`, on without the line. It is not kept in a save. Not in LAN or online matches. Needs a game
+build with the fork branch `shift-orders` in it.
+
+**One rally point for all** (Missions and orders; asked 2027-01-02): hold Shift while you set a factory's rally point, with the
+order click on the ground or with the Set Rally Point button, and every building of yours that trains soldiers, tanks or
+aircraft gets it: barracks, war factories and airfields, also bunkers, airpads and propaganda centers. One line on the screen
+says for how many; a factory that has no way there keeps its old point. Supply centers, command centers and other buildings
+are left alone, and with one of those selected Shift changes nothing. Without Shift: only the selected factory, as before.
+`RallyAll = 1 / 0` in `GXHud.ini`, on without the line. Not in LAN or online matches. Needs a game build with the fork branch
+`rally-all` in it. User checks, all open: (1) Shift: new units of every building that trains soldiers, tanks or aircraft go
+to the one spot, also from a bunker, an airpad or a propaganda center; (2) without Shift only the selected factory's point
+moves; (3) a supply center keeps its own point, its trucks do not drive to the front.
+
 **Promotion speed** (Game screen; asked 2026-12-30, same source): your kills and special abilities give 50, 100, 150, 200,
 300 or 500 percent of the general's points. `PromotionSpeed = 100` in `GXHud.ini`; by hand any number from 50 to 500. The
 computer's points, points a mission gives, the highest rank a mission allows, and LAN or online matches stay as they were.
