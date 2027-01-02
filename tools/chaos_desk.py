@@ -1031,6 +1031,7 @@ _SAYS_OFF = ("off", "no", "false", "0")
 GIRLS_FILE_LIMIT = 8000                             # the game reads 8191 bytes of the file and no more
 VOICES_START = "; each girl's own lines: Field Desk writes this part, from here"
 VOICES_END = "; each girl's own lines: to here"
+GIRL_PLACES = ("bar", "right", "left")              # "Place" in GXGirl.ini, read by the game's GXGirlPlace.h
 
 
 def girls_state(user_dir):
@@ -1043,6 +1044,7 @@ def girls_state(user_dir):
             "tips": lines.get("tips", "on").strip().lower() not in _SAYS_OFF,
             "reminders": lines.get("reminders", "on").strip().lower() not in _SAYS_OFF,
             "comfort": lines.get("comfort", "on").strip().lower() not in _SAYS_OFF,
+            "place": girl_place(lines.get("place", "")), "places": list(GIRL_PLACES),
             "have": have, "missing": [n for n in wanted if n not in have],
             "voices": bool(user_dir) and VOICES_START in [x.strip() for x in _girls_text(user_dir).splitlines()]}
 
@@ -1130,6 +1132,25 @@ def set_girl_reminders(user_dir, on, running=None):
     """Her reminders: promotion points, a ready power, a factory nobody uses (the game: GXGirl.h, isReminder)."""
     _hud_gate(user_dir, running)
     _hud_write(user_dir, "Reminders", "On" if on else "Off", GIRLS_FILE, "utf-8")
+
+
+def girl_place(value):
+    """Where the whole girl stands, as the game reads the "Place" line: right and left are the free corners beside
+    the command bar, anything else is above the bar."""
+    word = value.strip().strip('"').lower()
+    if word.startswith("right") or word.startswith("1"):
+        return "right"
+    if word.startswith("left") or word.startswith("2"):
+        return "left"
+    return "bar"
+
+
+def set_girl_place(user_dir, place, running=None):
+    """Her place: above the command bar (as before), or in the free corner right or left of it."""
+    if place not in GIRL_PLACES:
+        raise DeskError(f"Her place is one of {', '.join(GIRL_PLACES)}, not {place!r}.")
+    _hud_gate(user_dir, running)
+    _hud_write(user_dir, "Place", place.capitalize(), GIRLS_FILE, "utf-8")
 
 
 def set_girl_comfort(user_dir, on, running=None):

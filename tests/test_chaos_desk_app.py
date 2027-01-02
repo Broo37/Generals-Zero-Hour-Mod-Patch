@@ -290,7 +290,7 @@ class ApiTests(unittest.TestCase):
                                   "open_settings", "open_shot", "pick_mod", "play", "problem_report", "remove_picture", "remove_shot", "remove_shots", "report_to_claude",
                                   "reset_first_person", "restart", "save_keys", "set_aim_circles", "set_all_battle_looks", "set_auto_save", "set_battle_look",
                                   "set_both_generals", "set_build_tabs", "set_capture_bar", "set_card_size", "set_cool_card", "set_display_mode", "set_escort", "set_fair_eyes",
-                                  "set_first_person", "set_font", "set_general_look", "set_girl_comfort", "set_girl_news", "set_girl_reminders", "set_girl_tips", "set_girl_voices",
+                                  "set_first_person", "set_font", "set_general_look", "set_girl_comfort", "set_girl_news", "set_girl_place", "set_girl_reminders", "set_girl_tips", "set_girl_voices",
                                   "set_girls", "set_graphics", "set_groups_all_fire", "set_guard", "set_honor_look", "set_hotkeys", "set_hud",
                                   "set_logo_look", "set_map_counts", "set_map_done", "set_max_fps", "set_medal_look", "set_names", "set_news_tick", "set_online_play", "set_option", "set_patch",
                                   "set_picture_logo", "set_portrait_look", "set_promotion_speed", "set_rebuild_lost", "set_recorder", "set_ring_look", "set_rings",
@@ -830,6 +830,8 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(g["reminders"] and g["comfort"])
         self.assertFalse(api.set_girl_reminders(False)["girls"]["reminders"])
         self.assertFalse(api.set_girl_comfort(False)["girls"]["comfort"])
+        self.assertEqual((g["place"], g["places"]), ("bar", ["bar", "right", "left"]))
+        self.assertEqual(api.set_girl_place("right")["girls"]["place"], "right")
         self.assertFalse(g["voices"])
         self.assertEqual(api.state()["steps"], {"now": 60, "have": [60]})
         self.assertIn("30", api.set_steps(30)["message"])

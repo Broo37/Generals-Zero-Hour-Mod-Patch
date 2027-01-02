@@ -2791,6 +2791,24 @@ class GirlTests(unittest.TestCase):
             with self.assertRaises(cd.DeskError):
                 change(self.user, False, running=lambda: True)
 
+    def test_her_place_is_one_line_the_game_reads_the_same_way(self):
+        self.assertEqual(cd.girls_state(self.user)["place"], "bar")                  # above the bar until the file says so
+        self.assertEqual(cd.girls_state("")["place"], "bar")
+        cd.set_girl_place(self.user, "right", running=self.closed)
+        self.assertEqual(self.text().split(), "Place = Right".split())
+        self.assertEqual(cd.girls_state(self.user)["place"], "right")
+        cd.set_girl_place(self.user, "left", running=self.closed)
+        self.assertEqual(self.text().split(), "Place = Left".split())              # the line is changed, not added again
+        cd.set_girl_place(self.user, "bar", running=self.closed)
+        self.assertEqual(cd.girls_state(self.user)["place"], "bar")
+        for value, place in (("Right", "right"), ("LEFT", "left"), ('"Right"', "right"), ("1", "right"), ("2", "left"),
+                             ("Bar", "bar"), ("", "bar"), ("somewhere", "bar"), ("0", "bar")):
+            self.assertEqual(cd.girl_place(value), place, value)
+        with self.assertRaises(cd.DeskError):
+            cd.set_girl_place(self.user, "top", running=self.closed)
+        with self.assertRaises(cd.DeskError):
+            cd.set_girl_place(self.user, "right", running=lambda: True)
+
     def test_her_own_voice_goes_into_the_file_and_out_again(self):
         mine = "Girls = Off\r\nLine.Victory = My own line for all\r\n"
         with open(os.path.join(self.user, cd.GIRLS_FILE), "w", encoding="utf-8", newline="") as f:

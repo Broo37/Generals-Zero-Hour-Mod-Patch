@@ -126,6 +126,7 @@
     "Her tips": "coin",
     "Her reminders": "bell",
     "A kind word after a defeat": "heart",
+    "Her place": "corner",
     "Her own voice": "mic",
     "Her pictures": "picture",
     "Shortcut letter on buttons": "keycap",
@@ -192,6 +193,7 @@
     "Zoom-out limit while scrolling",
     "Battle in the main menu",
     "Tooltip card size",
+    "Her place",
     "Early warning",
     "Her pictures",
     "Show the scroll anchor",
@@ -1020,6 +1022,23 @@
     girls.appendChild(flipRow(g.on && g.comfort !== false, !g.on, "A kind word after a defeat",
       "When you lose, she stays at your side with the same report as at a victory: match time, losses and what you destroyed.", "",
       function (on) { call("set_girl_comfort", on); }));
+    var places = $("girl-place");
+    places.innerHTML = "";
+    rowHead(places, "Her place");
+    [["bar", "Above the bar", "As before: the whole girl stands above the command bar, left of the side bar, her bubble beside her. She steps up when spoken words or a mission caption would cover her."],
+     ["right", "Right corner", "In the free corner between the command bar and the unit box, her bubble over her head. The spoken words end above her there. On a screen with no free corner she stands above the bar."],
+     ["left", "Left corner", "In the free corner between the minimap and the command bar, her bubble over her head. On a screen with no free corner she stands above the bar."]
+    ].forEach(function (c) {
+      if ((g.places || ["bar", "right", "left"]).indexOf(c[0]) < 0) return;
+      var btn = el("button", "", c[1]);
+      btn.type = "button";
+      btn.title = c[2];
+      btn.setAttribute("role", "radio");
+      btn.setAttribute("aria-checked", (g.place || "bar") === c[0] ? "true" : "false");
+      btn.disabled = state.busy || !g.on;
+      btn.addEventListener("click", function () { call("set_girl_place", c[0]); });
+      places.appendChild(btn);
+    });
     girls.appendChild(flipRow(g.on && g.voices, !g.on, "Her own voice",
       "Each girl speaks her own lines: mission control for the USA, a proud foreman for China, a desert mechanic for the GLA. Off: all three share the same lines.", "",
       function (on) { call("set_girl_voices", on); }));

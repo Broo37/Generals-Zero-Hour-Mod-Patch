@@ -472,6 +472,9 @@ class Api:
     def set_girl_comfort(self, on):
         return self._do(lambda: cd.set_girl_comfort(self._user_dir, bool(on), running=self._running))
 
+    def set_girl_place(self, place):
+        return self._do(lambda: cd.set_girl_place(self._user_dir, place, running=self._running))
+
     def set_ring_look(self, look):
         return self._do(lambda: cd.set_ring_look(self._user_dir, look, running=self._running))
 
